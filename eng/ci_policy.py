@@ -57,7 +57,8 @@ def compose_input(path):
     return package_input(path) or path.startswith(
         ("deployment/", "db/", "src/", "web/", "contracts/", "eng/licenses/", "eng/ClaimGrind.ContractGenerator/")
     ) or path in {
-        ".dockerignore", "eng/compose-restart-smoke.sh", "eng/check-server-image.sh", "eng/source-archive.sh",
+        ".dockerignore", "eng/compose-restart-smoke.sh", "eng/check-server-image.sh",
+        "eng/capture-image-evidence.sh", "eng/source-archive.sh",
         "eng/prepare-browser-catalogs.sh", "eng/ci_policy.py",
         ".github/workflows/ci.yml", ".github/workflows/compose.yml",
     }

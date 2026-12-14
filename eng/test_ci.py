@@ -137,10 +137,12 @@ class QualificationTests(unittest.TestCase):
             qualification("pull_request", [".github/actions/alpine/action.yml"]),
             {"docs_only": False, "advisories": True, "compose_restart": False},
         )
-        self.assertEqual(
-            qualification("pull_request", ["eng/check-server-image.sh"]),
-            {"docs_only": False, "advisories": False, "compose_restart": True},
-        )
+        for path in ("eng/check-server-image.sh", "eng/capture-image-evidence.sh"):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    qualification("pull_request", [path]),
+                    {"docs_only": False, "advisories": False, "compose_restart": True},
+                )
         self.assertEqual(
             qualification("pull_request", ["contracts/client.ts", "web/src/main.tsx"]),
             {"docs_only": False, "advisories": False, "compose_restart": True},
