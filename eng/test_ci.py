@@ -2,19 +2,55 @@ import contextlib
 from copy import deepcopy
 import io
 import json
+import os
 from pathlib import Path
+import re
+import subprocess
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
 from ci_policy import (
     browser_matrix, check_dotnet_servicing, gate_failures, native_platforms, platform_failures,
-    qualification, release_targets,
+    pinned_node_image, qualification, release_targets,
 )
 from validate_advisories import expected_frameworks, findings
 
 
 class QualificationTests(unittest.TestCase):
+    def test_dispatch_plan_uses_the_pinned_node_from_the_deployment_dockerfile(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "outputs"
+            subprocess.run(
+                [sys.executable, "eng/ci_policy.py", "plan"],
+                cwd=root,
+                env=os.environ | {"EVENT_NAME": "workflow_dispatch", "GITHUB_OUTPUT": str(output)},
+                check=True,
+            )
+            outputs = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
+
+        version = (root / ".node-version").read_text(encoding="utf-8").strip()
+        self.assertRegex(outputs["node_image"], rf"^node:{re.escape(version)}(?:-[^@]+)?@sha256:[0-9a-f]{{64}}$")
+        self.assertIn(outputs["node_image"], (root / "deployment/Dockerfile").read_text(encoding="utf-8"))
+        self.assertEqual(outputs["compose_restart"], "true")
+
+    def test_node_image_requires_one_digest_pinned_stage(self):
+        digest = "a" * 64
+        pinned = f"FROM --platform=$BUILDPLATFORM node:26.15.0-bookworm@sha256:{digest} AS node"
+        unpinned = pinned.replace(f"@sha256:{digest}", "")
+        for dockerfile in (
+            pinned.replace(" AS node", " AS another_stage"),
+            pinned + "\n" + pinned,
+            pinned + "\n" + unpinned,
+            unpinned,
+            pinned.replace(digest, "a" * 63),
+        ):
+            with self.subTest(dockerfile=dockerfile):
+                with self.assertRaisesRegex(ValueError, "Expected one digest-pinned Node stage"):
+                    pinned_node_image(dockerfile)
+
     def test_playwright_updates_require_complete_firefox_qualification(self):
         firefox = {"engine": "firefox", "shard": "1/1"}
         self.assertIn(firefox, browser_matrix(False, True))

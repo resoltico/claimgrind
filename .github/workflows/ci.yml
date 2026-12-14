@@ -341,6 +341,13 @@ jobs:
           set -euo pipefail
           bash eng/build-release-artifacts.sh "$RELEASE_ARTIFACTS" claimgrind-server:ci
           (cd "$RELEASE_ARTIFACTS" && shasum -a 256 -c SHA256SUMS)
+      - name: Hand the release files to native qualification
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-candidate
+          retention-days: 3
+          if-no-files-found: error
+          path: ${{ runner.temp }}/claimgrind-release/*
       - name: Capture amd64 image parity evidence
         if: needs.configuration.outputs.compose_restart == 'true'
         env:
@@ -378,13 +385,6 @@ jobs:
           retention-days: 3
           if-no-files-found: error
           path: ${{ runner.temp }}/claimgrind-image-evidence/
-      - name: Hand the release files to native qualification
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-candidate
-          retention-days: 3
-          if-no-files-found: error
-          path: ${{ runner.temp }}/claimgrind-release/*
 
   distribution:
     name: Release distribution
