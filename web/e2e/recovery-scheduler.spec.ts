@@ -13,6 +13,8 @@ test("ready recovery work passes another identity's backoff and the next tab tak
   const modules = new Map([
     ["/recovery/scheduler.js", moduleSource("../src/recovery/recoveryLookup.ts")],
     ["/utils/waitUntil", moduleSource("../src/utils/waitUntil.ts")],
+    ["/protocol/delivery", moduleSource("../src/protocol/delivery.ts")],
+    ["/contracts/client.js", moduleSource("../../contracts/client.ts")],
     [
       "/api/service",
       'export const service = {operationGet: async (id) => (await fetch("/lookup?id=" + id)).json()};',
@@ -39,7 +41,7 @@ test("ready recovery work passes another identity's backoff and the next tab tak
           ? {
               kind: "hostFailure",
               status: 429,
-              failure: { code: "RATE_LIMITED" },
+              failure: { code: "RATE_LIMITED", phase: "NOT_STARTED" },
               retryAfterMs: 3500,
             }
           : { kind: "outcome", value: { outcome: { kind: "NOT_ACCEPTED" } } },
@@ -55,7 +57,9 @@ test("ready recovery work passes another identity's backoff and the next tab tak
       return;
     }
     response.setHeader("content-type", "text/html");
-    response.end("<title>Synthetic account recovery</title>");
+    response.end(
+      '<title>Synthetic account recovery</title><script type="importmap">{"imports":{"@contracts/client":"/contracts/client.js"}}</script>',
+    );
   });
   await new Promise<void>((resolve) => {
     host.listen(0, "127.0.0.1", resolve);
