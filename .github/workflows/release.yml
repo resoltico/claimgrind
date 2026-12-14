@@ -56,8 +56,8 @@ jobs:
           test "$(git cat-file -t "refs/tags/$TAG")" = "tag"
           sha="$(git rev-parse "refs/tags/$TAG^{commit}")"
           test "$sha" = "$EXPECTED_SHA"
-          # GitHub provenance records the dispatch commit from the runner's OIDC token, and
-          # native qualification checks out the same commit.
+          # GitHub provenance records the dispatch commit from the runner's OIDC token. The
+          # build uses this job's checkout of that commit, and native qualification checks it out too.
           if [[ "$sha" != "$GITHUB_SHA" ]]; then
             echo "The release tag must identify the main commit that started this run." >&2
             exit 1
@@ -70,10 +70,6 @@ jobs:
 
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ steps.candidate.outputs.sha }}
-          persist-credentials: false
       - name: Plan native qualification of every release target
         id: plan
         env:
