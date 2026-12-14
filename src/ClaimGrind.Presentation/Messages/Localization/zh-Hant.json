@@ -2390,8 +2390,8 @@
     "machineMade": true
   },
   "group.decision.rule": {
-    "text": "保留賠付決定、更新所選資料或清空決定。金額和幣種須一起提交。",
-    "source": "76320d908964",
+    "text": "保留賠付決定、更新所選資料或清空決定。清空決定時，請將該決定的欄位留空。您仍可更新登記資料。金額和幣種須一起提交。",
+    "source": "70dd65bc24b4",
     "machineMade": true
   },
   "group.decision.hint": {
@@ -5955,8 +5955,8 @@
     "machineMade": true
   },
   "label.conflictReviewed": {
-    "text": "您檢視的值",
-    "source": "4c9b92607c03",
+    "text": "您的草稿所依據的值",
+    "source": "262f6aca7356",
     "machineMade": true
   },
   "label.conflictDraft": {

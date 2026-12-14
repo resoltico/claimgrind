@@ -171,13 +171,11 @@ const authoredCollections = (
   return { inputs, submittedRows: Object.freeze(submittedRows) };
 };
 /** Preserve declared tokens and nulls; collection row keys remain local correlation metadata. */
-export const assembleTask = (
+export const assembleTaskInputs = (
   task: OperationTaskId,
   values: FormValues,
-  binding: OperationBinding,
-  operationId: string,
   control?: OperationAffordance,
-): TaskSubmission => {
+) => {
   const declaration = operationTask(task);
   if (control !== undefined) {
     if (control.task !== task) {
@@ -196,9 +194,26 @@ export const assembleTask = (
   if (issues.length > 0) {
     throw new SelectionIssues(issues, collection.submittedRows);
   }
-  const inputs = { ...scalars, ...collection.inputs };
+  return { inputs: { ...scalars, ...collection.inputs }, submittedRows: collection.submittedRows };
+};
+
+export const bindTaskSubmission = (
+  task: OperationTaskId,
+  binding: OperationBinding,
+  operationId: string,
+  { inputs, submittedRows }: ReturnType<typeof assembleTaskInputs>,
+): TaskSubmission => {
   // Acquisition builds a declared envelope; Core performs closed admission and business validation.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Generic declaration acquisition preserves tokens; Core owns admission of the envelope.
   const command = { operationId, task, binding, inputs } as OperationSubmission;
-  return { command, submittedRows: collection.submittedRows };
+  return { command, submittedRows };
 };
+
+export const assembleTask = (
+  task: OperationTaskId,
+  values: FormValues,
+  binding: OperationBinding,
+  operationId: string,
+  control?: OperationAffordance,
+): TaskSubmission =>
+  bindTaskSubmission(task, binding, operationId, assembleTaskInputs(task, values, control));

@@ -23,7 +23,7 @@ import { editDraft, editDraftFields, captureDraftDate, clearDraftDates } from ".
 import {
   conflictFromCaseChange,
   conflictFromRefusal,
-  sameConflictTarget,
+  matchesConflictReview,
 } from "./operationConflict";
 import { operationEntry } from "../protocol/operationCatalog";
 import { taskForAct } from "../protocol/taskCatalog";
@@ -293,10 +293,11 @@ const reviewLatest = (
     return state;
   }
   if (
-    !sameConflictTarget(
+    !matchesConflictReview(
       snapshot.source.prepared.input,
       action.source.prepared.input,
       snapshot.target,
+      basis.revision,
     )
   ) {
     return state;

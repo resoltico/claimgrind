@@ -205,6 +205,10 @@
     "text": "Loading the latest version…",
     "terms": ["version"]
   },
+  "ui.conflict.compareLatest": {
+    "text": "Compare with latest",
+    "terms": []
+  },
   "ui.conflict.reviewLatest": {
     "text": "Review against latest",
     "terms": []

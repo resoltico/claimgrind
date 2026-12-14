@@ -1313,6 +1313,7 @@ export type MessageArgs = {
   "ui.clearFilter": { readonly "filter": string; readonly "value": string };
   "ui.clearFilters": Readonly<Record<string, never>>;
   "ui.close": Readonly<Record<string, never>>;
+  "ui.conflict.compareLatest": Readonly<Record<string, never>>;
   "ui.conflict.kept": Readonly<Record<string, never>>;
   "ui.conflict.loading": Readonly<Record<string, never>>;
   "ui.conflict.reviewLatest": Readonly<Record<string, never>>;

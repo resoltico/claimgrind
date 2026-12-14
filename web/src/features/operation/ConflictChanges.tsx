@@ -26,6 +26,7 @@ import { NoticeView } from "../../presentation/Message";
 import type { Notice } from "../../protocol/notices";
 import type { RevisionConflictSnapshot } from "../../operation/operationTypes";
 import type { OperationModel } from "../../operation/useOperation";
+import type { FormValues } from "../../protocol/forms";
 import {} from "./conflict.css";
 const historyDisclosure = (document: HumanDocument): HistoryDisclosure | null => {
   switch (document.disclosure) {
@@ -192,19 +193,31 @@ const comparisonValue = (
   }
 };
 
-const ConflictComparison = ({ snapshot }: { snapshot: RevisionConflictSnapshot }) => {
+// An available seed map represents an omitted value as absent. An unavailable map proves nothing.
+const seedValue = (seeds: FormValues | null, input: TaskInputId) =>
+  seeds === null ? undefined : (seeds[input] ?? null);
+
+const ConflictComparison = ({
+  snapshot,
+  draft,
+}: {
+  snapshot: RevisionConflictSnapshot;
+  draft: Readonly<Record<string, unknown>> | null;
+}) => {
   const p = usePresentation();
   const { source, latest } = snapshot;
-  const { task, inputs } = source.prepared.input;
-  const fields = operationTask(task).inputs.filter(
-    ({ id, source: inputSource, fixedSeed }) =>
-      inputSource === "AUTHORED" && !fixedSeed && Object.hasOwn(inputs, id),
-  );
-  if (fields.length === 0 || latest === null || snapshot.erased) {
+  if (latest === null || draft === null || snapshot.erased) {
     return null;
   }
-  const reviewed = latest.current.history === "FULL" ? source.reviewedSeeds : undefined;
-  const draft: Readonly<Record<string, unknown>> = inputs;
+  const { task } = source.prepared.input;
+  const fields = operationTask(task).inputs.filter(
+    ({ id, source: inputSource, fixedSeed }) =>
+      inputSource === "AUTHORED" && !fixedSeed && Object.hasOwn(draft, id),
+  );
+  if (fields.length === 0) {
+    return null;
+  }
+  const reviewed = latest.current.history === "FULL" ? (source.reviewedSeeds ?? null) : null;
   return (
     <table className="conflict-comparison">
       <thead>
@@ -228,10 +241,10 @@ const ConflictComparison = ({ snapshot }: { snapshot: RevisionConflictSnapshot }
           <tr key={id}>
             <th scope="row">{renderCatalogKey(p, taskInput(id).labelId)}</th>
             <td>
-              <bdi>{comparisonValue(p, id, latest.latestSeeds[id])}</bdi>
+              <bdi>{comparisonValue(p, id, seedValue(latest.latestSeeds, id))}</bdi>
             </td>
             <td>
-              <bdi>{comparisonValue(p, id, reviewed?.[id])}</bdi>
+              <bdi>{comparisonValue(p, id, seedValue(reviewed, id))}</bdi>
             </td>
             <td>
               <bdi>{comparisonValue(p, id, draft[id])}</bdi>
@@ -316,6 +329,7 @@ export const ConflictChanges = ({
     | "revalidateDisclosure"
     | "revalidateErasedConflict"
     | "reviewLatest"
+    | "comparisonInputs"
   >;
   snapshot: RevisionConflictSnapshot;
   onClose: () => void;
@@ -342,7 +356,7 @@ export const ConflictChanges = ({
       {snapshot.latest === null ? null : (
         <ScreenView view={snapshot.latest.current.screen} roles={["NOTICE"]} />
       )}
-      <ConflictComparison snapshot={snapshot} />
+      <ConflictComparison snapshot={snapshot} draft={model.comparisonInputs} />
       {changes === null || historyDisclosure(changes) === null || !metadataAllowed ? (
         <ConflictHistoryFallback snapshot={snapshot} />
       ) : (

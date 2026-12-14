@@ -744,6 +744,11 @@
     "source": "69b1810710e3",
     "machineMade": true
   },
+  "ui.conflict.compareLatest": {
+    "text": "最新の内容と比較",
+    "source": "9d02a957fce9",
+    "machineMade": true
+  },
   "ui.conflict.reviewLatest": {
     "text": "最新版と照合して確認",
     "source": "f0124537d549",

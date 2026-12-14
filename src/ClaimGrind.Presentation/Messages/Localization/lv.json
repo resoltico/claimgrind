@@ -2525,8 +2525,8 @@
     "machineMade": true
   },
   "group.decision.rule": {
-    "text": "Saglabājiet lēmumu, atjauniniet atlasītos datus vai notīriet lēmumu. Summa un valūta jānorāda kopā.",
-    "source": "76320d908964",
+    "text": "Saglabājiet lēmumu, atjauniniet atlasītos datus vai notīriet lēmumu. Notīrot lēmumu, atstājiet tā laukus tukšus. Reģistrācijas datus joprojām varat atjaunināt. Summa un valūta jānorāda kopā.",
+    "source": "70dd65bc24b4",
     "machineMade": true
   },
   "group.decision.hint": {
@@ -5955,8 +5955,8 @@
     "machineMade": true
   },
   "label.conflictReviewed": {
-    "text": "Jūsu pārskatītā vērtība",
-    "source": "4c9b92607c03",
+    "text": "Vērtība, uz kuru balstījās jūsu melnraksts",
+    "source": "262f6aca7356",
     "machineMade": true
   },
   "label.conflictDraft": {

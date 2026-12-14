@@ -2390,8 +2390,8 @@
     "machineMade": true
   },
   "group.decision.rule": {
-    "text": "保留赔付决定、更新所选资料或清空决定。金额和币种须一起提交。",
-    "source": "76320d908964",
+    "text": "保留赔付决定、更新所选资料或清空决定。清空决定时，请将该决定的字段留空。您仍可更新登记信息。金额和币种须一起提交。",
+    "source": "70dd65bc24b4",
     "machineMade": true
   },
   "group.decision.hint": {
@@ -5955,8 +5955,8 @@
     "machineMade": true
   },
   "label.conflictReviewed": {
-    "text": "你审核的值",
-    "source": "4c9b92607c03",
+    "text": "您的草稿所依据的值",
+    "source": "262f6aca7356",
     "machineMade": true
   },
   "label.conflictDraft": {

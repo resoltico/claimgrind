@@ -152,11 +152,12 @@ export const sameCaseAction = (selected: OperationAffordance, action: Affordance
 export const hasCaseAction = (current: CurrentCase, selected: OperationAffordance) =>
   allActions(current).some((action) => sameCaseAction(selected, action));
 
-/** Rebasing preserves the selected entity and operation task. */
-export const sameConflictTarget = (
+/** Fresh review uses the admitted revision of the same selected entity and task. */
+export const matchesConflictReview = (
   before: OperationSubmission,
   after: OperationSubmission,
   target: RevisionConflictSnapshot["target"],
+  revision: number,
 ): boolean => {
   const left = before.binding;
   const right = after.binding;
@@ -170,5 +171,7 @@ export const sameConflictTarget = (
   ) {
     return false;
   }
-  return sameChild(left, right);
+  return (
+    "expectedRevision" in right && right.expectedRevision === revision && sameChild(left, right)
+  );
 };

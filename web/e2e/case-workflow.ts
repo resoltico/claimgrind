@@ -123,9 +123,11 @@ export const recordReviewed = async (page: Page): Promise<void> => {
     throw new Error("Expected authorized case readback.");
   }
   expectAcceptedRevision(current.outcome.data, subject);
+  const { state } = current.outcome.data;
+  const policyRecorded = state.kind !== "ERASED" && Boolean(state.fields.registration.policyNumber);
   await expect(
     page.locator(".case-workspace .entries-view [data-entry='policyNumber']"),
-  ).toHaveCount(receipt.disclosure === "CURRENT" ? 1 : 0);
+  ).toHaveCount(receipt.disclosure === "CURRENT" && policyRecorded ? 1 : 0);
   await expectCaseReadsSettled(page);
   await progress("accepted-receipt");
 };

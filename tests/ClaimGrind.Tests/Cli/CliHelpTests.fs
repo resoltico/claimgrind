@@ -169,6 +169,80 @@ let dryRunUsage =
             "Dry-run admits an omitted revision")
 
 [<Tests>]
+let moneyUsage =
+    testCase
+        "CLI usage groups only paired money options and shows paired clears as one alternative"
+        (fun () ->
+            let rendering = RenderingContext.forLanguage "en"
+
+            let claimed =
+                "[--claimed-amount VALUE --claimed-currency VALUE | --clear-claimed-amount --clear-claimed-currency]"
+
+            let payable = "[--payable-amount VALUE --payable-currency VALUE]"
+
+            for verb, expected, excluded in
+                [
+                    "open", [ "[--claimed-amount VALUE --claimed-currency VALUE]" ], []
+                    "amend-registration", [ claimed; "[--clear-policy-number]" ], []
+                    "correct", [ claimed; payable ], []
+                    "revise-decision", [ payable ], []
+                    "decide",
+                    [ "--payable-amount VALUE --payable-currency VALUE" ],
+                    [ "[--payable-amount"; "[--payable-currency" ]
+                    "record-payment",
+                    [ "--paid-amount VALUE --paid-currency VALUE" ],
+                    [ "[--paid-amount"; "[--paid-currency" ]
+                    "correct-payment", [ "[--paid-amount VALUE] [--paid-currency VALUE]" ], []
+                ] do
+                let words = [ "case"; verb ]
+
+                let operation =
+                    CommandGrammar.operations
+                    |> List.find (fun id -> CommandGrammar.words id = words)
+
+                let text = Discovery.commandHelp rendering words |> Option.get
+                let bytes = Discovery.commandHelpJson rendering words |> Option.get
+                use document = System.Text.Json.JsonDocument.Parse(bytes: byte array)
+                let entry = document.RootElement.GetProperty("operations")[0]
+
+                let json =
+                    match entry.GetProperty("synopsis").GetString() with
+                    | null -> failwith "Expected a JSON synopsis string."
+                    | value -> value
+
+                let textUsage =
+                    text.Split '\n'
+                    |> Array.filter (fun line -> line.Contains("claimgrind case " + verb + " "))
+
+                Expect.equal
+                    textUsage[0]
+                    ("claimgrind " + json)
+                    "Text and JSON share execution usage"
+
+                let draft = CommandGrammar.synopsisForDraft true operation
+
+                if draft <> json then
+                    Expect.equal
+                        textUsage.Length
+                        2
+                        "Text help also publishes different draft usage"
+
+                for synopsis in json :: draft :: Array.toList textUsage do
+                    for fragment in expected do
+                        Expect.stringContains synopsis fragment verb
+
+                    for fragment in
+                        excluded @ [ "[--clear-claimed-amount]"; "[--clear-claimed-currency]" ] do
+                        Expect.isFalse (synopsis.Contains fragment) verb
+
+            let correction = Discovery.commandHelp rendering [ "case"; "correct" ] |> Option.get
+
+            Expect.stringContains
+                correction
+                "When clearing the decision, leave its fields blank. You can still update registration facts."
+                "The decision selector explains the scope of the clear rule")
+
+[<Tests>]
 let usageRequiredness =
     testCase "usage reflects executable and draft requirements and lists schema exports" (fun () ->
         let erase = "case.erase"

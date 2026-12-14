@@ -98,6 +98,7 @@ const snapshot: RevisionConflictSnapshot = {
   latest: null,
 };
 const model = () => ({
+  comparisonInputs: null,
   busy: false,
   revalidating: false,
   invalidateDisclosure: vi.fn(),

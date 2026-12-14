@@ -234,6 +234,11 @@
     "source": "69b1810710e3",
     "machineMade": true
   },
+  "ui.conflict.compareLatest": {
+    "text": "Salīdzināt ar jaunāko versiju",
+    "source": "9d02a957fce9",
+    "machineMade": true
+  },
   "ui.conflict.reviewLatest": {
     "text": "Pārskatīt pret jaunāko versiju",
     "source": "f0124537d549",

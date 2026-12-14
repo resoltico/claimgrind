@@ -102,7 +102,7 @@ const observe = async (
   signal: AbortSignal,
 ): Promise<Result> => {
   if (current.disclosure === "ERASED") {
-    return { kind: "observed", value: { current, revision: null, latestSeeds: {} } };
+    return { kind: "observed", value: { current, revision: null, latestSeeds: null } };
   }
   if (current.disclosure !== "CURRENT") {
     return incomplete;
@@ -117,7 +117,7 @@ const observe = async (
       : null;
   return revision !== null && revision < effect.minimumRevision
     ? incomplete
-    : { kind: "observed", value: { current, revision, latestSeeds: action?.seeds ?? {} } };
+    : { kind: "observed", value: { current, revision, latestSeeds: action?.seeds ?? null } };
 };
 export const readConflict = async (
   effect: Effect,

@@ -2831,7 +2831,7 @@
     ]
   },
   "group.decision.rule": {
-    "text": "Keep the decision, update selected facts, or clear it. Amount and currency must be asserted together.",
+    "text": "Keep the decision, update selected facts, or clear it. When clearing the decision, leave its fields blank. You can still update registration facts. Amount and currency must be asserted together.",
     "terms": [
       "clear"
     ]
@@ -6580,8 +6580,9 @@
     "terms": []
   },
   "label.conflictReviewed": {
-    "text": "Value you reviewed",
-    "terms": []
+    "text": "Value your draft was based on",
+    "terms": [],
+    "context": "Comparison column for the original value used to start a draft, whether or not the draft was previewed."
   },
   "label.conflictDraft": {
     "text": "Your draft value",

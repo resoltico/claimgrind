@@ -2390,8 +2390,8 @@
     "machineMade": true
   },
   "group.decision.rule": {
-    "text": "Conserva la decisión, actualiza los datos seleccionados o vacía la decisión. Indica el importe y la moneda juntos.",
-    "source": "76320d908964",
+    "text": "Conserva la decisión, actualiza los datos seleccionados o vacía la decisión. Al vaciar la decisión, deja sus campos en blanco. Puedes seguir actualizando los datos de registro. Indica el importe y la moneda juntos.",
+    "source": "70dd65bc24b4",
     "machineMade": true
   },
   "group.decision.hint": {
@@ -5955,8 +5955,8 @@
     "machineMade": true
   },
   "label.conflictReviewed": {
-    "text": "Valor que revisaste",
-    "source": "4c9b92607c03",
+    "text": "Valor en el que se basó su borrador",
+    "source": "262f6aca7356",
     "machineMade": true
   },
   "label.conflictDraft": {

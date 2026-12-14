@@ -281,7 +281,7 @@ const EnterOperation = (props: Props) => {
             disabled={model.busy || model.revalidating}
             onClick={() => void model.reviewChangedCase()}
           >
-            {p.text("ui.conflict.reviewLatest")}
+            {p.text("ui.conflict.compareLatest")}
           </button>
         </section>
       ) : null}

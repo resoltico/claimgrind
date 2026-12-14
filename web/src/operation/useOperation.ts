@@ -1,5 +1,10 @@
 import { SessionDraftContext } from "../session/SessionDraft";
-import { SelectionIssues } from "./taskForm";
+import {
+  assembleTaskInputs,
+  bindTaskSubmission,
+  SelectionIssues,
+  type TaskSubmission,
+} from "./taskForm";
 import { useRecoverySubscription } from "../recovery/RecoveryContext";
 import { OperationFeedbackContext } from "../hooks/OperationFeedbackContext";
 import { initialSubmissionBinding, InvalidAmountEntry } from "./submissionAssembly";
@@ -42,7 +47,7 @@ import { caseChanged, conflictReviewBasis } from "./operationDisclosure";
 import { prepareRequest } from "../protocol/preparedRequest";
 import type { FormValues, FormValue } from "../protocol/forms";
 import type { OperationBinding } from "@contracts/client";
-import { initialOperationValues, assembleOperation } from "./operationForm";
+import { assembleOperation, initialOperationValues } from "./operationForm";
 import { operationEntry } from "../protocol/operationCatalog";
 import {
   operationReducer,
@@ -433,30 +438,24 @@ const useLock = (
   }, [locked, onLockChange]);
 };
 type Dispatch = React.Dispatch<OperationAction>;
-const prepareValues = (
-  state: OperationState,
-  options: Options,
-  values: FormValues,
-  binding: OperationBinding = state.draft.binding,
-): LocalSource => {
+const normalizeDraft = (state: OperationState, options: Options) => {
   const task = operationEntry(state.draft.entry);
   const affordance = currentAffordance(state, options);
   if (affordance === undefined || affordance.blocked !== null) {
     throw new Error("A current Core affordance is required.");
   }
-  const submission = assembleOperation(
-    task,
-    options.normalizeValues?.(values, task) ?? values,
-    binding,
-    mintOperationId(),
-    affordance,
-  );
+  const { values } = state.draft;
   return {
-    prepared: prepareRequest(apiEndpoints.operationExecute, submission.command),
-    submittedRows: submission.submittedRows,
-    reviewedSeeds: affordance.seeds,
+    task,
+    values: options.normalizeValues?.(values, task) ?? values,
+    affordance,
   };
 };
+const prepareSubmission = (submission: TaskSubmission, reviewedSeeds: FormValues): LocalSource => ({
+  prepared: prepareRequest(apiEndpoints.operationExecute, submission.command),
+  submittedRows: submission.submittedRows,
+  reviewedSeeds,
+});
 const preparationRefusal = (error: unknown): OperationAction => {
   const selection = error instanceof SelectionIssues ? error : null;
   const amount = error instanceof InvalidAmountEntry ? error.field : null;
@@ -472,40 +471,63 @@ const preparationRefusal = (error: unknown): OperationAction => {
     disclosure: false,
   };
 };
+const comparisonDraft = (state: OperationState, options: Options) => {
+  const { conflict } = state.disclosed;
+  if (conflict === null || conflict.latest === null || conflict.erased) {
+    return null;
+  }
+  try {
+    const { task, values, affordance } = normalizeDraft(state, options);
+    return {
+      draft: {
+        task: task.id,
+        authored: assembleTaskInputs(task.id, values, affordance),
+        reviewedSeeds: affordance.seeds,
+      },
+    };
+  } catch (error) {
+    return { refusal: preparationRefusal(error) };
+  }
+};
 const reviewLatestDraft = (
   state: OperationState,
   dispatch: Dispatch,
   options: Options,
+  comparison: ReturnType<typeof comparisonDraft>,
 ): Promise<void> => {
   const { conflict } = state.disclosed;
   const basis = conflict === null ? null : conflictReviewBasis(conflict);
   if (
     conflict === null ||
     basis === null ||
+    comparison === null ||
     state.disclosed.read !== null ||
     state.disclosed.refused
   ) {
     return Promise.resolve();
   }
+  if ("refusal" in comparison) {
+    dispatch(comparison.refusal);
+    return Promise.resolve();
+  }
   try {
-    const { values } = state.draft;
-    const source = prepareValues(
-      state,
-      options,
-      values,
-      rebasedOperationBinding(
-        conflict.source.prepared.input,
-        conflict.target,
-        basis.revision,
-        documentActions(basis.current),
-      ),
+    const binding = rebasedOperationBinding(
+      conflict.source.prepared.input,
+      conflict.target,
+      basis.revision,
+      documentActions(basis.current),
+    );
+    const { draft } = comparison;
+    const source = prepareSubmission(
+      bindTaskSubmission(draft.task, binding, mintOperationId(), draft.authored),
+      draft.reviewedSeeds,
     );
     dispatch({
       type: "REVIEW_LATEST",
       conflictId: conflict.identity.id,
       generation: state.draft.generation,
       identity: identity(options, state.disclosed.context.generation),
-      values,
+      values: state.draft.values,
       source,
     });
   } catch (error) {
@@ -520,7 +542,11 @@ const previewDraft = (
   type: "PREVIEW" | "REVIEW_CHANGED_CASE" = "PREVIEW",
 ): Promise<void> => {
   try {
-    const source = prepareValues(state, options, state.draft.values);
+    const { task, values, affordance } = normalizeDraft(state, options);
+    const source = prepareSubmission(
+      assembleOperation(task, values, state.draft.binding, mintOperationId(), affordance),
+      affordance.seeds,
+    );
     dispatch({
       type,
       source,
@@ -545,6 +571,7 @@ const editing = (
     view.priorUncertain ||
     view.phase === "ACCEPTED" ||
     state.draft.target !== targetKey(options);
+  const comparison = blocked ? null : comparisonDraft(state, options);
   const revalidate = (erased?: true) => {
     const canRead =
       state.draft.owner !== null &&
@@ -607,7 +634,8 @@ const editing = (
         });
       }
     },
-    reviewLatest: () => (blocked ? Promise.resolve() : reviewLatestDraft(state, dispatch, options)),
+    comparisonInputs: comparison?.draft?.authored.inputs ?? null,
+    reviewLatest: () => reviewLatestDraft(state, dispatch, options, comparison),
     revalidateDisclosure: () => {
       revalidate();
     },
