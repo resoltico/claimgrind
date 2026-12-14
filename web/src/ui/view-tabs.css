@@ -1,0 +1,55 @@
+@layer components {
+  .view-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    min-inline-size: 0;
+    gap: var(--space-2);
+    margin-block: var(--view-tabs-margin);
+  }
+  .view-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-target);
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-block-end: var(--tab-indicator-width) solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .view-tab[data-selected] {
+    color: var(--accent-text);
+    border-block-end-color: var(--accent-solid);
+  }
+  .view-tab[data-focus-visible] {
+    outline: var(--focus-width) solid var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  .view-count {
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-xs);
+  }
+  .view-tab:not([data-selected]) .view-count {
+    color: var(--text-secondary);
+  }
+  .view-count:empty {
+    display: none;
+  }
+}
+
+@layer components {
+  .view-tabs-bar {
+    display: flex;
+    min-inline-size: 0;
+    flex-wrap: var(--view-tabs-bar-wrap, wrap);
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .view-tab-measure {
+    display: var(--view-tab-measure-display, none);
+  }
+}

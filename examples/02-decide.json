@@ -1,0 +1,19 @@
+{
+  "endpoint": "operation.execute",
+  "input": {
+    "task": "case.decide",
+    "binding": {
+      "kind": "CASE",
+      "target": {
+        "kind": "ID",
+        "caseId": "10000000-0000-7000-8000-000000000001"
+      },
+      "expectedRevision": 1
+    },
+    "inputs": {
+      "field:paymentDecisionDate": "2026-08-15",
+      "field:payableAmount": "750.00",
+      "field:payableCurrency": "EUR"
+    }
+  }
+}

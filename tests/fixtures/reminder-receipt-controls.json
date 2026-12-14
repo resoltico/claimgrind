@@ -1,0 +1,321 @@
+{
+  "source": "Independently authored causal receipt controls; structural JSON/schema validity alone is insufficient.",
+  "cases": [
+    {
+      "name": "reminder-accepted-COMPLETE_AND_PLAN_NEXT",
+      "endpoint": "operation.execute",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "ACCEPTED",
+          "data": {
+            "operationId": "10000000-0000-7000-8000-000000000001",
+            "position": {
+              "sequence": 5,
+              "entryHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "recordedAt": "2026-11-02T04:00:00.000000Z",
+            "recordedBy": {
+              "kind": "ACTOR",
+              "actor": {
+                "actorId": "40000000-0000-7000-8000-000000000001",
+                "displayName": {
+                  "kind": "ERASED"
+                },
+                "principalKind": "HUMAN",
+                "availability": "AVAILABLE"
+              }
+            },
+            "subject": {
+              "kind": "REMINDER",
+              "caseId": "20000000-0000-7000-8000-000000000001",
+              "caseReference": "CC-55KW-SSJ4-8HMS-G1BH-73",
+              "act": "reminder.completeAndPlanNext",
+              "effects": {
+                "kind": "COMPLETED_AND_PLANNED",
+                "completed": {
+                  "reminderId": "30000000-0000-7000-8000-000000000001",
+                  "revision": 4,
+                  "snapshot": {
+                    "kind": "DISCLOSED",
+                    "view": {
+                      "reminderId": "30000000-0000-7000-8000-000000000001",
+                      "caseId": "20000000-0000-7000-8000-000000000001",
+                      "revision": 4,
+                      "action": "Contact insurer",
+                      "dueDate": "2026-11-10",
+                      "kind": "FOLLOW_UP",
+                      "state": "COMPLETED",
+                      "doneOn": "2026-11-04"
+                    }
+                  }
+                },
+                "next": {
+                  "reminderId": "10000000-0000-7000-8000-000000000001",
+                  "revision": 1,
+                  "snapshot": {
+                    "kind": "DISCLOSED",
+                    "view": {
+                      "reminderId": "10000000-0000-7000-8000-000000000001",
+                      "caseId": "20000000-0000-7000-8000-000000000001",
+                      "revision": 1,
+                      "action": "Review response",
+                      "dueDate": "2026-11-11",
+                      "kind": "FOLLOW_UP",
+                      "state": "PENDING",
+                      "doneOn": null
+                    }
+                  }
+                }
+              }
+            },
+            "basis": {
+              "observedAt": "2026-11-04T12:00:00.000000Z",
+              "businessDate": "2026-11-04",
+              "timeZone": "Etc/UTC"
+            }
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "compound-wrong-next-id",
+      "endpoint": "operation.execute",
+      "valid": false,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "ACCEPTED",
+          "data": {
+            "operationId": "10000000-0000-7000-8000-000000000001",
+            "position": {
+              "sequence": 5,
+              "entryHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "recordedAt": "2026-11-02T04:00:00.000000Z",
+            "recordedBy": {
+              "kind": "ACTOR",
+              "actor": {
+                "actorId": "40000000-0000-7000-8000-000000000001",
+                "displayName": {
+                  "kind": "ERASED"
+                },
+                "principalKind": "HUMAN",
+                "availability": "AVAILABLE"
+              }
+            },
+            "subject": {
+              "kind": "REMINDER",
+              "caseId": "20000000-0000-7000-8000-000000000001",
+              "caseReference": "CC-55KW-SSJ4-8HMS-G1BH-73",
+              "act": "reminder.completeAndPlanNext",
+              "effects": {
+                "kind": "COMPLETED_AND_PLANNED",
+                "completed": {
+                  "reminderId": "30000000-0000-7000-8000-000000000001",
+                  "revision": 4,
+                  "snapshot": {
+                    "kind": "DISCLOSED",
+                    "view": {
+                      "reminderId": "30000000-0000-7000-8000-000000000001",
+                      "caseId": "20000000-0000-7000-8000-000000000001",
+                      "revision": 4,
+                      "action": "Contact insurer",
+                      "dueDate": "2026-11-10",
+                      "kind": "FOLLOW_UP",
+                      "state": "COMPLETED",
+                      "doneOn": "2026-11-04"
+                    }
+                  }
+                },
+                "next": {
+                  "reminderId": "30000000-0000-7000-8000-000000000001",
+                  "revision": 1,
+                  "snapshot": {
+                    "kind": "DISCLOSED",
+                    "view": {
+                      "reminderId": "10000000-0000-7000-8000-000000000001",
+                      "caseId": "20000000-0000-7000-8000-000000000001",
+                      "revision": 1,
+                      "action": "Review response",
+                      "dueDate": "2026-11-11",
+                      "kind": "FOLLOW_UP",
+                      "state": "PENDING",
+                      "doneOn": null
+                    }
+                  }
+                }
+              }
+            },
+            "basis": {
+              "observedAt": "2026-11-04T12:00:00.000000Z",
+              "businessDate": "2026-11-04",
+              "timeZone": "Etc/UTC"
+            }
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "compound-wrong-next-state",
+      "endpoint": "operation.execute",
+      "valid": false,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "ACCEPTED",
+          "data": {
+            "operationId": "10000000-0000-7000-8000-000000000001",
+            "position": {
+              "sequence": 5,
+              "entryHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "recordedAt": "2026-11-02T04:00:00.000000Z",
+            "recordedBy": {
+              "kind": "ACTOR",
+              "actor": {
+                "actorId": "40000000-0000-7000-8000-000000000001",
+                "displayName": {
+                  "kind": "ERASED"
+                },
+                "principalKind": "HUMAN",
+                "availability": "AVAILABLE"
+              }
+            },
+            "subject": {
+              "kind": "REMINDER",
+              "caseId": "20000000-0000-7000-8000-000000000001",
+              "caseReference": "CC-55KW-SSJ4-8HMS-G1BH-73",
+              "act": "reminder.completeAndPlanNext",
+              "effects": {
+                "kind": "COMPLETED_AND_PLANNED",
+                "completed": {
+                  "reminderId": "30000000-0000-7000-8000-000000000001",
+                  "revision": 4,
+                  "snapshot": {
+                    "kind": "DISCLOSED",
+                    "view": {
+                      "reminderId": "30000000-0000-7000-8000-000000000001",
+                      "caseId": "20000000-0000-7000-8000-000000000001",
+                      "revision": 4,
+                      "action": "Contact insurer",
+                      "dueDate": "2026-11-10",
+                      "kind": "FOLLOW_UP",
+                      "state": "COMPLETED",
+                      "doneOn": "2026-11-04"
+                    }
+                  }
+                },
+                "next": {
+                  "reminderId": "10000000-0000-7000-8000-000000000001",
+                  "revision": 1,
+                  "snapshot": {
+                    "kind": "DISCLOSED",
+                    "view": {
+                      "reminderId": "10000000-0000-7000-8000-000000000001",
+                      "caseId": "20000000-0000-7000-8000-000000000001",
+                      "revision": 1,
+                      "action": "Review response",
+                      "dueDate": "2026-11-11",
+                      "kind": "FOLLOW_UP",
+                      "state": "COMPLETED",
+                      "doneOn": "2026-11-04"
+                    }
+                  }
+                }
+              }
+            },
+            "basis": {
+              "observedAt": "2026-11-04T12:00:00.000000Z",
+              "businessDate": "2026-11-04",
+              "timeZone": "Etc/UTC"
+            }
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "compound-wrong-parent",
+      "endpoint": "operation.execute",
+      "valid": false,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "ACCEPTED",
+          "data": {
+            "operationId": "10000000-0000-7000-8000-000000000001",
+            "position": {
+              "sequence": 5,
+              "entryHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "recordedAt": "2026-11-02T04:00:00.000000Z",
+            "recordedBy": {
+              "kind": "ACTOR",
+              "actor": {
+                "actorId": "40000000-0000-7000-8000-000000000001",
+                "displayName": {
+                  "kind": "ERASED"
+                },
+                "principalKind": "HUMAN",
+                "availability": "AVAILABLE"
+              }
+            },
+            "subject": {
+              "kind": "REMINDER",
+              "caseId": "20000000-0000-7000-8000-000000000001",
+              "caseReference": "CC-55KW-SSJ4-8HMS-G1BH-73",
+              "act": "reminder.completeAndPlanNext",
+              "effects": {
+                "kind": "COMPLETED_AND_PLANNED",
+                "completed": {
+                  "reminderId": "30000000-0000-7000-8000-000000000001",
+                  "revision": 4,
+                  "snapshot": {
+                    "kind": "DISCLOSED",
+                    "view": {
+                      "reminderId": "30000000-0000-7000-8000-000000000001",
+                      "caseId": "20000000-0000-7000-8000-000000000099",
+                      "revision": 4,
+                      "action": "Contact insurer",
+                      "dueDate": "2026-11-10",
+                      "kind": "FOLLOW_UP",
+                      "state": "COMPLETED",
+                      "doneOn": "2026-11-04"
+                    }
+                  }
+                },
+                "next": {
+                  "reminderId": "10000000-0000-7000-8000-000000000001",
+                  "revision": 1,
+                  "snapshot": {
+                    "kind": "DISCLOSED",
+                    "view": {
+                      "reminderId": "10000000-0000-7000-8000-000000000001",
+                      "caseId": "20000000-0000-7000-8000-000000000001",
+                      "revision": 1,
+                      "action": "Review response",
+                      "dueDate": "2026-11-11",
+                      "kind": "FOLLOW_UP",
+                      "state": "PENDING",
+                      "doneOn": null
+                    }
+                  }
+                }
+              }
+            },
+            "basis": {
+              "observedAt": "2026-11-04T12:00:00.000000Z",
+              "businessDate": "2026-11-04",
+              "timeZone": "Etc/UTC"
+            }
+          }
+        },
+        "representation": "DATA"
+      }
+    }
+  ]
+}

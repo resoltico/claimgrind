@@ -1,0 +1,356 @@
+{
+  "format": 1,
+  "scope": "Reviewed notices for redistributed packages and apphosts. Platform shared frameworks and container images are separate redistribution inputs.",
+  "texts": [
+    {
+      "file": "Microsoft-MIT.txt",
+      "sha256": "480d420fd388a3ce0cecb73d79aee3f02f70fee060e95f4727b1335feff33201",
+      "source": "https://raw.githubusercontent.com/dotnet/dotnet/d203efbcc95e6e682202de9bfe890a1bfd20a3f9/src/fsharp/License.txt"
+    },
+    {
+      "file": "IdentityModel-MIT.txt",
+      "sha256": "cba03f5387b05405e56b688376421acae396136af4b5116738dc6e5160f87ddd",
+      "source": "https://raw.githubusercontent.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/8b16f418b3d587416d293e9ba34c5d310781cdb3/LICENSE.txt"
+    },
+    {
+      "file": "DotNet-Foundation-MIT.txt",
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310",
+      "source": "https://raw.githubusercontent.com/dotnet/dotnet/d203efbcc95e6e682202de9bfe890a1bfd20a3f9/src/runtime/LICENSE.TXT"
+    },
+    {
+      "file": "AspNetCore-NOTICES.txt",
+      "sha256": "fe970484b338399def0b81b24d8a6005122d5c9f559a257c2ad22cbb83644cab",
+      "source": "https://raw.githubusercontent.com/dotnet/dotnet/d203efbcc95e6e682202de9bfe890a1bfd20a3f9/src/aspnetcore/THIRD-PARTY-NOTICES.txt"
+    },
+    {
+      "file": "Runtime-NOTICES.txt",
+      "sha256": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
+      "source": "https://raw.githubusercontent.com/dotnet/dotnet/d203efbcc95e6e682202de9bfe890a1bfd20a3f9/src/runtime/THIRD-PARTY-NOTICES.TXT"
+    },
+    {
+      "file": "SDK-Host-NOTICES.txt",
+      "sha256": "837cceee3c6c32726edbc08ae9f07c45be7d50191e318b7e2f9a2ec103723c29",
+      "source": "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-osx-arm64.tar.gz (SHA-512-verified SDK distribution root ThirdPartyNotices.txt)"
+    },
+    {
+      "file": "PostgreSQL-NPGSQL.txt",
+      "sha256": "3c0c71ba8971ad9a06b1b0f9626fca6d9ca3def83ace0c88b15981eb976728fc",
+      "source": "https://raw.githubusercontent.com/npgsql/npgsql/4d174200ed48e3e3ab16419dbf84dd655da59de6/LICENSE"
+    },
+    {
+      "file": "Duende-Apache-2.0.txt",
+      "sha256": "4ee4cb22a80a0c00799b326949ce89349502418bd08abc0e75f53b55b11441f1",
+      "source": "https://raw.githubusercontent.com/DuendeSoftware/foss/ab00474eb5311c3b4431b992e7296e779f5904aa/LICENSE (identical at IdentityModel revision 47a77f2dbda08f418ec95af04fc75529768dc1e2)"
+    },
+    {
+      "file": "Wcwidth-MIT.txt",
+      "sha256": "29f03aba55e0761c5cb75a266839cd5cd25f013514fbe034bfb5a9b7529e8cce",
+      "source": "https://github.com/spectreconsole/wcwidth/blob/1097dd9e3eb724a6cede8b4e0ad0a76154510bf6/LICENSE.md"
+    },
+    {
+      "file": "MailKit-MIT.txt",
+      "sha256": "35b9fc9bfb7a201a6e0b9e3ce71b639a830a2347d4aea55a2b1affbc487a1fb3",
+      "source": "https://raw.githubusercontent.com/jstedfast/MailKit/967f36428aade6bd85eb47d4b6207353ffcc422f/LICENSE"
+    },
+    {
+      "file": "MimeKit-MIT.txt",
+      "sha256": "c613af70a219d1cafd732f2cefd4fca9f1462ac5696f8461108a7d643513f3bf",
+      "source": "https://raw.githubusercontent.com/jstedfast/MimeKit/3512184d59fac3cd7d2f3514b7756de83b9a0fe6/LICENSE"
+    },
+    {
+      "file": "Acornima-BSD-3-Clause.txt",
+      "sha256": "4182d3e7ce42f69b01f35c6ed27d075d26794a3c2f0b0182aa475be6ca565bab",
+      "source": "https://raw.githubusercontent.com/adams85/acornima/1796747ae0cc095acd564c51c130796a3aeec896/LICENSE"
+    },
+    {
+      "file": "Meziantou-MIT.txt",
+      "sha256": "e129f6513bb481326d4cb27a26270626ed369e7f9092b60d8b24418abd02aeec",
+      "source": "https://raw.githubusercontent.com/meziantou/Meziantou.Framework/de261ee39564e5013e41dcd582e4bcfdcb5473f0/LICENSE.txt"
+    },
+    {
+      "file": "Unicode-3.0.txt",
+      "sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
+      "source": "https://www.unicode.org/license.txt (Unicode License V3)"
+    }
+  ],
+  "packages": [
+    {
+      "id": "Duende.IdentityModel.OidcClient",
+      "version": "7.1.1",
+      "repository": "https://github.com/DuendeSoftware/foss",
+      "texts": [
+        "Duende-Apache-2.0.txt"
+      ],
+      "assets": [
+        "runtime:Duende.IdentityModel.OidcClient.dll"
+      ],
+      "packageRevision": "ab00474eb5311c3b4431b992e7296e779f5904aa",
+      "licenseRevision": "ab00474eb5311c3b4431b992e7296e779f5904aa"
+    },
+    {
+      "id": "Duende.IdentityModel",
+      "version": "8.1.0",
+      "repository": "https://github.com/DuendeSoftware/foss",
+      "texts": [
+        "Duende-Apache-2.0.txt"
+      ],
+      "assets": [
+        "runtime:Duende.IdentityModel.dll"
+      ],
+      "packageRevision": "47a77f2dbda08f418ec95af04fc75529768dc1e2",
+      "licenseRevision": "47a77f2dbda08f418ec95af04fc75529768dc1e2"
+    },
+    {
+      "id": "FSharp.Core",
+      "version": "11.0.102",
+      "repository": "https://github.com/dotnet/dotnet",
+      "texts": [
+        "Microsoft-MIT.txt"
+      ],
+      "assets": [
+        "resources:cs/FSharp.Core.resources.dll",
+        "resources:de/FSharp.Core.resources.dll",
+        "resources:es/FSharp.Core.resources.dll",
+        "resources:fr/FSharp.Core.resources.dll",
+        "resources:it/FSharp.Core.resources.dll",
+        "resources:ja/FSharp.Core.resources.dll",
+        "resources:ko/FSharp.Core.resources.dll",
+        "resources:pl/FSharp.Core.resources.dll",
+        "resources:pt-BR/FSharp.Core.resources.dll",
+        "resources:ru/FSharp.Core.resources.dll",
+        "resources:tr/FSharp.Core.resources.dll",
+        "resources:zh-Hans/FSharp.Core.resources.dll",
+        "resources:zh-Hant/FSharp.Core.resources.dll",
+        "runtime:FSharp.Core.dll"
+      ],
+      "packageRevision": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9",
+      "licenseRevision": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9"
+    },
+    {
+      "id": "Microsoft.AspNetCore.Authentication.JwtBearer",
+      "version": "11.0.1",
+      "repository": "https://github.com/dotnet/dotnet",
+      "texts": [
+        "Microsoft-MIT.txt",
+        "DotNet-Foundation-MIT.txt",
+        "AspNetCore-NOTICES.txt"
+      ],
+      "assets": [
+        "runtime:Microsoft.AspNetCore.Authentication.JwtBearer.dll"
+      ],
+      "packageRevision": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9",
+      "licenseRevision": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9"
+    },
+    {
+      "id": "Microsoft.AspNetCore.Authentication.OpenIdConnect",
+      "version": "11.0.1",
+      "repository": "https://github.com/dotnet/dotnet",
+      "texts": [
+        "Microsoft-MIT.txt",
+        "DotNet-Foundation-MIT.txt",
+        "AspNetCore-NOTICES.txt"
+      ],
+      "assets": [
+        "runtime:Microsoft.AspNetCore.Authentication.OpenIdConnect.dll"
+      ],
+      "packageRevision": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9",
+      "licenseRevision": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9"
+    },
+    {
+      "id": "Microsoft.Bcl.Cryptography",
+      "version": "11.0.1",
+      "repository": "https://github.com/dotnet/dotnet",
+      "texts": [
+        "Microsoft-MIT.txt",
+        "DotNet-Foundation-MIT.txt",
+        "Runtime-NOTICES.txt"
+      ],
+      "assets": [
+        "runtime:Microsoft.Bcl.Cryptography.dll"
+      ],
+      "packageRevision": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9",
+      "licenseRevision": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9"
+    },
+    {
+      "id": "Microsoft.IdentityModel.Abstractions",
+      "version": "8.23.0",
+      "repository": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+      "texts": [
+        "IdentityModel-MIT.txt"
+      ],
+      "assets": [
+        "runtime:Microsoft.IdentityModel.Abstractions.dll"
+      ],
+      "packageRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3",
+      "licenseRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3"
+    },
+    {
+      "id": "Microsoft.IdentityModel.JsonWebTokens",
+      "version": "8.23.0",
+      "repository": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+      "texts": [
+        "IdentityModel-MIT.txt"
+      ],
+      "assets": [
+        "runtime:Microsoft.IdentityModel.JsonWebTokens.dll"
+      ],
+      "packageRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3",
+      "licenseRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3"
+    },
+    {
+      "id": "Microsoft.IdentityModel.Logging",
+      "version": "8.23.0",
+      "repository": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+      "texts": [
+        "IdentityModel-MIT.txt"
+      ],
+      "assets": [
+        "runtime:Microsoft.IdentityModel.Logging.dll"
+      ],
+      "packageRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3",
+      "licenseRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3"
+    },
+    {
+      "id": "Microsoft.IdentityModel.Protocols.OpenIdConnect",
+      "version": "8.23.0",
+      "repository": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+      "texts": [
+        "IdentityModel-MIT.txt"
+      ],
+      "assets": [
+        "runtime:Microsoft.IdentityModel.Protocols.OpenIdConnect.dll"
+      ],
+      "packageRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3",
+      "licenseRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3"
+    },
+    {
+      "id": "Microsoft.IdentityModel.Protocols",
+      "version": "8.23.0",
+      "repository": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+      "texts": [
+        "IdentityModel-MIT.txt"
+      ],
+      "assets": [
+        "runtime:Microsoft.IdentityModel.Protocols.dll"
+      ],
+      "packageRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3",
+      "licenseRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3"
+    },
+    {
+      "id": "Microsoft.IdentityModel.Tokens",
+      "version": "8.23.0",
+      "repository": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+      "texts": [
+        "IdentityModel-MIT.txt"
+      ],
+      "assets": [
+        "runtime:Microsoft.IdentityModel.Tokens.dll"
+      ],
+      "packageRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3",
+      "licenseRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3"
+    },
+    {
+      "id": "Npgsql",
+      "version": "11.0.0",
+      "repository": "https://github.com/npgsql/npgsql",
+      "texts": [
+        "PostgreSQL-NPGSQL.txt"
+      ],
+      "assets": [
+        "runtime:Npgsql.dll"
+      ],
+      "packageRevision": "4d174200ed48e3e3ab16419dbf84dd655da59de6",
+      "licenseRevision": "4d174200ed48e3e3ab16419dbf84dd655da59de6"
+    },
+    {
+      "id": "System.IdentityModel.Tokens.Jwt",
+      "version": "8.23.0",
+      "repository": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+      "texts": [
+        "IdentityModel-MIT.txt"
+      ],
+      "assets": [
+        "runtime:System.IdentityModel.Tokens.Jwt.dll"
+      ],
+      "packageRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3",
+      "licenseRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3"
+    },
+    {
+      "id": "Wcwidth",
+      "version": "5.0.2",
+      "repository": "https://github.com/spectreconsole/wcwidth",
+      "texts": [
+        "Wcwidth-MIT.txt"
+      ],
+      "assets": [
+        "runtime:Wcwidth.dll"
+      ],
+      "packageRevision": "1097dd9e3eb724a6cede8b4e0ad0a76154510bf6",
+      "licenseRevision": "1097dd9e3eb724a6cede8b4e0ad0a76154510bf6"
+    },
+    {
+      "id": "MailKit",
+      "version": "5.1.0",
+      "repository": "https://github.com/jstedfast/MailKit",
+      "texts": [
+        "MailKit-MIT.txt"
+      ],
+      "assets": [
+        "runtime:MailKit.dll"
+      ],
+      "packageRevision": "967f36428aade6bd85eb47d4b6207353ffcc422f",
+      "licenseRevision": "967f36428aade6bd85eb47d4b6207353ffcc422f"
+    },
+    {
+      "id": "MimeKit.Core",
+      "version": "5.1.0",
+      "repository": "https://github.com/jstedfast/MimeKit",
+      "texts": [
+        "MimeKit-MIT.txt"
+      ],
+      "assets": [
+        "runtime:MimeKit.Core.dll"
+      ],
+      "packageRevision": "3512184d59fac3cd7d2f3514b7756de83b9a0fe6",
+      "licenseRevision": "3512184d59fac3cd7d2f3514b7756de83b9a0fe6"
+    },
+    {
+      "id": "Acornima",
+      "version": "1.9.4",
+      "repository": "https://github.com/adams85/acornima",
+      "texts": [
+        "Acornima-BSD-3-Clause.txt"
+      ],
+      "assets": [
+        "runtime:Acornima.dll"
+      ],
+      "packageRevision": "1796747ae0cc095acd564c51c130796a3aeec896",
+      "licenseRevision": "1796747ae0cc095acd564c51c130796a3aeec896"
+    },
+    {
+      "id": "Meziantou.Framework.Unicode",
+      "version": "2.0.19",
+      "repository": "https://github.com/meziantou/Meziantou.Framework",
+      "texts": [
+        "Meziantou-MIT.txt",
+        "Unicode-3.0.txt"
+      ],
+      "assets": [
+        "runtime:Meziantou.Framework.Unicode.dll"
+      ],
+      "packageRevision": "de261ee39564e5013e41dcd582e4bcfdcb5473f0",
+      "licenseRevision": "de261ee39564e5013e41dcd582e4bcfdcb5473f0"
+    }
+  ],
+  "host": {
+    "assets": [
+      "claimgrind",
+      "claimgrind-server"
+    ],
+    "texts": [
+      "DotNet-Foundation-MIT.txt",
+      "Runtime-NOTICES.txt",
+      "SDK-Host-NOTICES.txt"
+    ]
+  }
+}

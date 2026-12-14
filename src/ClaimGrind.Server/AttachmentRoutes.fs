@@ -1,0 +1,301 @@
+namespace ClaimGrind.Server
+
+open System
+open System.Threading
+open System.Threading.Tasks
+open Microsoft.AspNetCore.Http
+open Microsoft.Extensions.DependencyInjection
+open Microsoft.Extensions.Hosting
+open ClaimGrind.Application
+open ClaimGrind.Application.Contracts
+open ClaimGrind.Json
+open ClaimGrind.Server.Composition
+open ClaimGrind.Wire
+
+module internal AttachmentRoutes =
+    let private reply classification wire =
+        {
+            RouteReply.Response = RouteBody.Json { Class = classification; Wire = wire }
+            RecordedBy = None
+        }
+
+    let private failure value =
+        let classification =
+            match value with
+            | AttachmentTransferFailure.Rejected _ -> ReplyKind.Rejected
+            | AttachmentTransferFailure.Failed _ -> ReplyKind.Failed
+
+        reply classification (AttachmentTransport.failure.Write value)
+
+    let private uploadReply selection (released: Released<ExecuteReply>) =
+        let outcome = released.Value
+
+        let represented =
+            match selection with
+            | Representation.Human -> RepresentationReply.Human(HumanReplies.execute outcome)
+            | Representation.Data -> RepresentationReply.Data outcome
+
+        {
+            RouteReply.Response = RouteBody.Json(Endpoint.reply Api.operationExecute represented)
+            RecordedBy = ApiRoutes.executionActor outcome
+        }
+
+    [<NoComparison; NoEquality>]
+    type private Intake =
+        | Upload of OperationSubmission * ReadOnlyMemory<byte>
+        | Read of AttachmentReadRequest
+
+    let private intake transfer manifestLimit context token =
+        task {
+            match transfer with
+            | AttachmentTransfer.Upload ->
+                HttpBody.setTransportLimit
+                    (AttachmentTransport.maximumUploadBytes manifestLimit)
+                    context
+
+                let! result =
+                    AttachmentMultipart.read
+                        (AttachmentMultipart.boundary context |> Option.get)
+                        manifestLimit
+                        Service.attachmentUploadIntent
+                        context.Request.Body
+                        token
+
+                let! result = HttpBody.completeRead context result
+
+                return
+                    result
+                    |> Result.map Upload
+                    |> Result.mapError (RouteSupport.bodyFailureReason context)
+            | AttachmentTransfer.Download
+            | AttachmentTransfer.Preview ->
+                HttpBody.setTransportLimit manifestLimit context
+
+                let! read = HttpBody.readWithin manifestLimit context.Request.Body token
+
+                match! HttpBody.completeRead context read with
+                | Error problem -> return Error(RouteSupport.bodyFailureReason context problem)
+                | Ok bytes ->
+                    return
+                        Codec.decode manifestLimit AttachmentTransport.request bytes
+                        |> Result.map Read
+                        |> Result.mapError (fun _ -> HostFailureReason.InputInvalid)
+        }
+
+    let private invoke
+        transfer
+        representation
+        installation
+        input
+        services
+        (context: HttpContext)
+        (token: CancellationToken)
+        =
+        task {
+            token.ThrowIfCancellationRequested()
+            RouteSupport.markDispatched context
+
+            match input with
+            | Upload(submission, bytes) ->
+                RequestLog.operation submission.OperationId context
+
+                let! outcome =
+                    Service.Disclosure.executeAttachmentUpload
+                        services
+                        submission
+                        bytes
+                        CancellationToken.None
+
+                RouteSupport.markCompleted context
+                return Ok(uploadReply representation outcome)
+            | Read request ->
+                let services = Service.withReadCancellation context.RequestAborted services
+
+                let action =
+                    match transfer with
+                    | AttachmentTransfer.Download -> Service.Disclosure.downloadAttachment
+                    | AttachmentTransfer.Preview -> Service.Disclosure.previewAttachment
+                    | AttachmentTransfer.Upload ->
+                        invalidArg (nameof transfer) "Upload uses a manifest."
+
+                let! outcome = action services request token
+                RouteSupport.markCompleted context
+
+                return
+                    Ok(
+                        match outcome with
+                        | Outcome.Succeeded content ->
+                            {
+                                RouteReply.Response =
+                                    RouteBody.Attachment(transfer, content, installation)
+                                RecordedBy = None
+                            }
+                        | Outcome.Rejected refusal ->
+                            failure (
+                                AttachmentTransferFailure.Rejected(
+                                    HumanReplies.transferRejection refusal
+                                )
+                            )
+                        | Outcome.Failed fault -> failure (AttachmentTransferFailure.Failed fault)
+                    )
+        }
+
+    let handle
+        transfer
+        (configuration: WebConfiguration)
+        installationId
+        withActor
+        (context: HttpContext)
+        : Task =
+        task {
+            HttpHeaders.noStore context
+
+            let manifestLimit = Limits.MaximumRequestBytes
+            let upload = transfer = AttachmentTransfer.Upload
+
+            let send (result: IResult) = result.ExecuteAsync context
+
+            let gate =
+                if upload then
+                    ApiRoutes.admitPost
+                        (RequestGate.actorUpload (fun context ->
+                            (AttachmentMultipart.boundary context).IsSome
+                            && AttachmentMultipart.acceptsIdentity context))
+                        (AttachmentTransport.maximumUploadBytes manifestLimit)
+                        configuration
+                else
+                    ApiRoutes.admit configuration
+
+            let representation =
+                if upload then
+                    ApiRoutes.representation context
+                elif ApiRoutes.withoutRepresentation context then
+                    Ok Representation.defaultSelection
+                else
+                    Error()
+
+            match representation, ApiRoutes.installationBinding context with
+            | _ when not (ApiRoutes.handshake context) ->
+                do! send (RouteSupport.hostFailure context HostFailureReason.ContractMismatch)
+            | Error(), _
+            | _, None -> do! send (RouteSupport.hostFailure context HostFailureReason.InputInvalid)
+            | Ok representation, Some installation ->
+                match! gate context with
+                | Error problem -> do! send (RouteSupport.gateFailure context problem)
+                | Ok _ when installation <> installationId ->
+                    do!
+                        send (
+                            RouteSupport.hostFailure context HostFailureReason.InstallationMismatch
+                        )
+                | Ok principal ->
+                    let identity = AuthenticatedPrincipals.key principal
+
+                    let transferAdmission =
+                        context.RequestServices.GetRequiredService<AttachmentTransferAdmission>()
+
+                    match transferAdmission.TryAcquire identity with
+                    | None ->
+                        do! send (RouteSupport.hostFailure context HostFailureReason.RateLimited)
+                    | Some lease ->
+                        use _lease = lease
+
+                        let stopping =
+                            context.RequestServices
+                                .GetRequiredService<IHostApplicationLifetime>()
+                                .ApplicationStopping
+
+                        use deadline =
+                            CancellationTokenSource.CreateLinkedTokenSource(
+                                context.RequestAborted,
+                                stopping
+                            )
+
+                        let interrupt () =
+                            let cause =
+                                if stopping.IsCancellationRequested then
+                                    DeliveryInterruption.HostStopping
+                                elif context.RequestAborted.IsCancellationRequested then
+                                    DeliveryInterruption.ClientDisconnected
+                                else
+                                    DeliveryInterruption.TransferDeadline
+
+                            RouteSupport.abort cause context
+
+                        deadline.CancelAfter AdmissionPolicy.attachmentTransferDeadline
+
+                        try
+                            let! received = intake transfer manifestLimit context deadline.Token
+
+                            match received with
+                            | Error reason ->
+                                if reason <> HostFailureReason.RuntimeStopping then
+                                    deadline.Token.ThrowIfCancellationRequested()
+
+                                do! send (RouteSupport.hostFailure context reason)
+                            | Ok input ->
+                                deadline.Token.ThrowIfCancellationRequested()
+
+                                let admission =
+                                    context.RequestServices.GetRequiredService<PrincipalAdmission>()
+
+                                let workload =
+                                    if upload then
+                                        RequestWorkload.Write
+                                    else
+                                        RequestWorkload.Read
+
+                                let! outcome =
+                                    task {
+                                        match!
+                                            admission.Acquire(identity, workload, deadline.Token)
+                                        with
+                                        | None -> return Ok(Error HostFailureReason.RateLimited)
+                                        | Some provider ->
+                                            use _provider = provider
+
+                                            return!
+                                                withActor identity deadline.Token (fun core ->
+                                                    let core =
+                                                        AuthenticatedPrincipals.serviceContext
+                                                            principal
+                                                            core
+
+                                                    invoke
+                                                        transfer
+                                                        representation
+                                                        installation
+                                                        input
+                                                        core
+                                                        context
+                                                        deadline.Token)
+                                    }
+
+                                match outcome with
+                                | Ok(Ok result) -> RouteSupport.recordActorReply result context
+                                | _ -> ()
+
+                                deadline.Token.ThrowIfCancellationRequested()
+
+                                use _abort = deadline.Token.Register(Action interrupt)
+
+                                match outcome with
+                                | Ok(Error reason) ->
+                                    do! send (RouteSupport.hostFailure context reason)
+                                | Ok(Ok result) ->
+                                    context.Response.Headers["ClaimGrind-Installation"] <-
+                                        installation.ToString("D")
+
+                                    do! send (RouteSupport.renderActorReply result)
+                                | Error refusal ->
+                                    do! send (RouteSupport.actorAdmission context refusal)
+
+                                if not (StorageFailureLog.clientDisconnected ()) then
+                                    do! context.Response.CompleteAsync()
+                        with :? OperationCanceledException as error when
+                            error.CancellationToken = deadline.Token
+                            && deadline.IsCancellationRequested ->
+                            if StorageFailureLog.clientDisconnected () then
+                                context.RequestAborted.ThrowIfCancellationRequested()
+                            else
+                                interrupt ()
+        }

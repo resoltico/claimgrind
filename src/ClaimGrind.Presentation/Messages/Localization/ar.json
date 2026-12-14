@@ -1,0 +1,6447 @@
+{
+  "label.partyChoice": {
+    "text": "{name} ({role})",
+    "source": "7f0526e40e7e",
+    "machineMade": true
+  },
+  "label.partyChoiceUnnamed": {
+    "text": "طرف بلا اسم ({role})",
+    "source": "d8ec69a1fe25",
+    "machineMade": true
+  },
+  "label.personChoice": {
+    "text": "{person}",
+    "source": "c0f31295e50a",
+    "machineMade": true
+  },
+  "label.choiceNotListed": {
+    "text": "الخيار الحالي غير مدرج في القائمة.",
+    "source": "949daf1f61f3",
+    "machineMade": true
+  },
+  "notice.unsupportedDatabaseProfile": {
+    "text": "استخدم ترميز UTF8 والإعدادات المحلية المضمّنة C.UTF-8، ومجموعة PostgreSQL مع تفعيل المجاميع الاختبارية للبيانات.",
+    "source": "65d336cc3bee",
+    "machineMade": true
+  },
+  "diagnostic.CASE_DATE_RANGE": {
+    "text": "اضبط {field} على تاريخ يوافق تاريخ البداية أو يأتي بعده.",
+    "source": "ba65df5311c2",
+    "machineMade": true
+  },
+  "task.people.changeSignInIdentity.label": {
+    "text": "تغيير هوية تسجيل الدخول",
+    "source": "d6e69a570915",
+    "machineMade": true
+  },
+  "task.people.changeSignInIdentity.meaning": {
+    "text": "اربط هذا الحساب بجهة إصدار ومعرّف مستخدم جديدين. يحتفظ الحساب بأدواره وأعماله المسجّلة.",
+    "source": "b336d0025bb8",
+    "machineMade": true
+  },
+  "task.people.changeSignInIdentity.done": {
+    "text": "تم تغيير هوية تسجيل الدخول.",
+    "source": "9a28ccbca4ce",
+    "machineMade": true
+  },
+  "task.people.recoverOwner.label": {
+    "text": "استعادة وصول مالك التثبيت",
+    "source": "bbb46788e17a",
+    "machineMade": true
+  },
+  "task.people.recoverOwner.meaning": {
+    "text": "استعد صلاحيات مالك التثبيت لحساب أو سجّل مالكًا جديدًا.",
+    "source": "ba92124f89ac",
+    "machineMade": true
+  },
+  "diagnostic.IDENTITY_RESERVED": {
+    "text": "هوية تسجيل الدخول هذه محجوزة لحساب آخر.",
+    "source": "72ab98b5f222",
+    "machineMade": true
+  },
+  "diagnostic.NO_CHANGES": {
+    "text": "غيّر قيمة واحدة على الأقل.",
+    "source": "819e0906065e",
+    "machineMade": true
+  },
+  "notice.changesOwnSignInIdentity": {
+    "text": "لن تتمكّن من فتح هذا الحساب بتسجيل الدخول باستخدام هويتك الحالية.",
+    "source": "cb71619ca387",
+    "machineMade": true
+  },
+  "task.case.amendRegistration.label": {
+    "text": "تحديث بيانات المطالبة",
+    "source": "5ae6604c4520",
+    "machineMade": true
+  },
+  "task.case.amendRegistration.meaning": {
+    "text": "تغيير تفاصيل المطالبة المحددة. تبقى التفاصيل غير المحددة ومرجع الملف كما هي.",
+    "source": "2c651083c926",
+    "machineMade": true
+  },
+  "task.case.close.label": {
+    "text": "إغلاق الملف",
+    "source": "5cad104f0e26",
+    "machineMade": true
+  },
+  "task.case.close.meaning": {
+    "text": "سجّل سبب انتهاء المعالجة وأضف ملاحظة إغلاق عند الحاجة.",
+    "source": "55533de5afb6",
+    "machineMade": true
+  },
+  "task.case.correct.label": {
+    "text": "تصحيح وقائع الملف",
+    "source": "e3eeb9561f2e",
+    "machineMade": true
+  },
+  "task.case.correct.meaning": {
+    "text": "صحّح بيانات التسجيل أو القرار المحددة في هذا الملف.",
+    "source": "b0e150983674",
+    "machineMade": true
+  },
+  "task.case.decide.label": {
+    "text": "تسجيل قرار الدفع",
+    "source": "17b6161410d5",
+    "machineMade": true
+  },
+  "task.case.decide.meaning": {
+    "text": "سجّل تاريخ القرار والمبلغ المستحق. لا يؤدي هذا الإجراء إلى تحويل الأموال.",
+    "source": "d2bc13447440",
+    "machineMade": true
+  },
+  "task.people.disable.label": {
+    "text": "تعطيل الحساب",
+    "source": "9f024ada2282",
+    "machineMade": true
+  },
+  "task.people.disable.meaning": {
+    "text": "منع هذا الحساب من استخدام ClaimGrind. تبقى تغييراته المسجلة محفوظة.",
+    "source": "26d846c2a162",
+    "machineMade": true
+  },
+  "task.people.enable.label": {
+    "text": "تمكين الحساب",
+    "source": "1965185f3488",
+    "machineMade": true
+  },
+  "task.people.enable.meaning": {
+    "text": "السماح لهذا الحساب باستخدام ClaimGrind مجددًا بأدواره الحالية.",
+    "source": "510049518565",
+    "machineMade": true
+  },
+  "task.case.erase.label": {
+    "text": "محو الملف",
+    "source": "29b338cac964",
+    "machineMade": true
+  },
+  "task.case.erase.meaning": {
+    "text": "امحُ تفاصيل الملف الخاصة وملاحظات الملفات المرتبطة والروابط إليها من السجل النشط. يبقى معرّف الملف ومرجعها وسجل تغييراتها. وتظل النسخ المحفوظة في أماكن أخرى كما هي.",
+    "source": "dcda559d78d8",
+    "machineMade": true
+  },
+  "task.people.eraseProfile.label": {
+    "text": "محو الملف الشخصي",
+    "source": "55056e69d504",
+    "machineMade": true
+  },
+  "task.people.eraseProfile.meaning": {
+    "text": "امحُ الاسم وبيانات الاتصال المحفوظة لهذا الحساب. تبقى هوية تسجيل الدخول والأدوار والعمل المسجل. تعرض التغييرات السابقة «الحساب السابق».",
+    "source": "4da51952f1fb",
+    "machineMade": true
+  },
+  "task.people.grant.label": {
+    "text": "منح دور",
+    "source": "4549a77f3b6c",
+    "machineMade": true
+  },
+  "task.people.grant.meaning": {
+    "text": "عيّن الدور المحدد لهذا الحساب.",
+    "source": "c0ad11901493",
+    "machineMade": true
+  },
+  "task.case.open.label": {
+    "text": "فتح ملف",
+    "source": "100d2c104336",
+    "machineMade": true
+  },
+  "task.case.open.meaning": {
+    "text": "افتح ملفًا ببيانات التسجيل التي تعرفها. يعيّن ClaimGrind مرجعًا دائمًا للملف.",
+    "source": "752897b39267",
+    "machineMade": true
+  },
+  "task.people.provisionOwner.label": {
+    "text": "إعداد المالك الأول",
+    "source": "2a7018cea51b",
+    "machineMade": true
+  },
+  "task.case.recordPayment.label": {
+    "text": "تسجيل الدفع الفعلي",
+    "source": "0d13e856322a",
+    "machineMade": true
+  },
+  "task.case.recordPayment.meaning": {
+    "text": "سجّل المبلغ المدفوع أو المُعاد فعليًا مع تاريخ القيد ومبلغه وعملته.",
+    "source": "2d46eea4d339",
+    "machineMade": true
+  },
+  "task.people.register.label": {
+    "text": "تسجيل حساب",
+    "source": "2ce51f0219a2",
+    "machineMade": true
+  },
+  "task.people.register.meaning": {
+    "text": "إضافة حساب باسم وبيانات اتصال اختيارية. تُسند الأدوار بشكل منفصل.",
+    "source": "b056b3b46015",
+    "machineMade": true
+  },
+  "task.case.reinstate.label": {
+    "text": "إعادة تفعيل الملف",
+    "source": "d28eb327714f",
+    "machineMade": true
+  },
+  "task.case.reinstate.meaning": {
+    "text": "أعد الملف إلى حالته المفتوحة أو المغلقة التي كانت سارية قبل الإبطال.",
+    "source": "91fba3c074d8",
+    "machineMade": true
+  },
+  "task.reminder.cancel.label": {
+    "text": "إلغاء التذكير",
+    "source": "948e115bd6a0",
+    "machineMade": true
+  },
+  "task.reminder.cancel.meaning": {
+    "text": "إلغاء هذا الإجراء دون اعتباره مكتملًا. يبقى سجله محفوظًا.",
+    "source": "0d349a8b5a58",
+    "machineMade": true
+  },
+  "task.reminder.complete.label": {
+    "text": "إكمال التذكير",
+    "source": "80f73f9e9a9b",
+    "machineMade": true
+  },
+  "task.reminder.complete.meaning": {
+    "text": "تحديد هذا التذكير كمكتمل. إذا كان الأخير، فسيحتاج الملف إلى تذكير تالٍ.",
+    "source": "6b2eddcedcf1",
+    "machineMade": true
+  },
+  "task.reminder.completeAndPlanNext.label": {
+    "text": "إكمال وتخطيط التذكير التالي",
+    "source": "21000a21bc5a",
+    "machineMade": true
+  },
+  "task.reminder.completeAndPlanNext.meaning": {
+    "text": "أكمل هذا التذكير وخطط للإجراء التالي معًا.",
+    "source": "081e37c869f8",
+    "machineMade": true
+  },
+  "task.reminder.create.label": {
+    "text": "إضافة تذكير",
+    "source": "cd566803bf39",
+    "machineMade": true
+  },
+  "task.reminder.create.meaning": {
+    "text": "خطط للتذكير التالي لهذا الملف.",
+    "source": "6fae74668c67",
+    "machineMade": true
+  },
+  "task.reminder.reopen.label": {
+    "text": "إعادة فتح التذكير",
+    "source": "a1dceb5971c8",
+    "machineMade": true
+  },
+  "task.reminder.reopen.meaning": {
+    "text": "إعادة هذا الإجراء إلى حالة الانتظار بتاريخ استحقاق جديد.",
+    "source": "00cf210f8d8f",
+    "machineMade": true
+  },
+  "task.reminder.update.label": {
+    "text": "تحديث التذكير",
+    "source": "5a4f907e9a23",
+    "machineMade": true
+  },
+  "task.reminder.update.meaning": {
+    "text": "غيّر الإجراء أو التاريخ لهذا التذكير المعلّق. تبقى الإصدارات السابقة في السجل.",
+    "source": "d87307f6a6cd",
+    "machineMade": true
+  },
+  "task.case.reopen.label": {
+    "text": "إعادة فتح الملف",
+    "source": "e1469dc1ace7",
+    "machineMade": true
+  },
+  "task.case.reopen.meaning": {
+    "text": "اذكر سبب استئناف العمل على هذا الملف.",
+    "source": "86773e93a4e6",
+    "machineMade": true
+  },
+  "task.people.revoke.label": {
+    "text": "سحب دور",
+    "source": "13287c1eda24",
+    "machineMade": true
+  },
+  "task.people.revoke.meaning": {
+    "text": "أزل تعيين الدور المحدد.",
+    "source": "4bd25ffa16ef",
+    "machineMade": true
+  },
+  "task.people.setProfile.label": {
+    "text": "تحديث الملف الشخصي",
+    "source": "34540d1107b7",
+    "machineMade": true
+  },
+  "task.people.setProfile.meaning": {
+    "text": "تسجيل اسم عرض وبيانات اتصال اختيارية للحساب. لا يغيّر ذلك هويته أو صلاحيات وصوله.",
+    "source": "eee65a67f467",
+    "machineMade": true
+  },
+  "task.work.update.label": {
+    "text": "تحديث عمل الملف",
+    "source": "a55a9d3a672f",
+    "machineMade": true
+  },
+  "task.work.update.meaning": {
+    "text": "غيّر المسؤول أو حدّث ملخص المعالجة.",
+    "source": "3d22d9afd8ec",
+    "machineMade": true
+  },
+  "task.case.void.label": {
+    "text": "إبطال سجل الملف",
+    "source": "dcb1ab478602",
+    "machineMade": true
+  },
+  "task.case.void.meaning": {
+    "text": "إيقاف جميع الأعمال على هذا الملف، مثلًا إذا أُدخل بالخطأ. يبقى الملف وسجله محفوظين.",
+    "source": "692f8455f851",
+    "machineMade": true
+  },
+  "task.case.withdrawDecision.label": {
+    "text": "سحب قرار الدفع",
+    "source": "5094d2f8f699",
+    "machineMade": true
+  },
+  "task.case.withdrawDecision.meaning": {
+    "text": "اسحب القرار. تبقى قيود الدفع وسجل القرار محفوظة.",
+    "source": "8600af714946",
+    "machineMade": true
+  },
+  "actFamily.BUSINESS.label": {
+    "text": "مهام الملف",
+    "source": "8439fe454033",
+    "machineMade": true
+  },
+  "actFamily.STEWARDSHIP.label": {
+    "text": "الإبطال والمحو",
+    "source": "9a6bb27ba4f4",
+    "machineMade": true
+  },
+  "actorAvailability.AVAILABLE.label": {
+    "text": "متاح",
+    "source": "e674447337e8",
+    "machineMade": true
+  },
+  "actorAvailability.AVAILABLE.meaning": {
+    "text": "الحساب مفعّل ومتاح في هذا السياق.",
+    "source": "db97f1889d60",
+    "machineMade": true
+  },
+  "actorAvailability.DISABLED.meaning": {
+    "text": "تم تعطيل الحساب.",
+    "source": "63ff145c9d59",
+    "machineMade": true
+  },
+  "actorAvailability.NOT_ELIGIBLE.label": {
+    "text": "غير مؤهل",
+    "source": "1add22631d49",
+    "machineMade": true
+  },
+  "actorAvailability.NOT_ELIGIBLE.meaning": {
+    "text": "لا يمكن إسناد مسؤولية هذا الملف إلى هذا الحساب.",
+    "source": "20010096f28e",
+    "machineMade": true
+  },
+  "assignment.ASSIGNED_TO_ME.label": {
+    "text": "معيّن لي",
+    "source": "82adb506e0a7",
+    "machineMade": true
+  },
+  "assignment.ASSIGNED_TO_ME.meaning": {
+    "text": "العمل المسجّل باسمي ضمن العرض الحالي وصلاحيات القراءة المتاحة لي.",
+    "source": "b09f03943849",
+    "machineMade": true
+  },
+  "assignment.UNASSIGNED.label": {
+    "text": "دون مسؤول",
+    "source": "14d33bd014e6",
+    "machineMade": true
+  },
+  "attention.ASSIGNEE_UNAVAILABLE.label": {
+    "text": "الشخص المسؤول غير متاح",
+    "source": "f5a70e0c561b",
+    "machineMade": true
+  },
+  "attention.DUE_TODAY.label": {
+    "text": "موعدها اليوم",
+    "source": "19e82138c35f",
+    "machineMade": true
+  },
+  "attention.NO_PENDING_REMINDER.label": {
+    "text": "لا يوجد تذكير تالٍ",
+    "source": "6b50d5836921",
+    "machineMade": true
+  },
+  "attention.OVERDUE.label": {
+    "text": "متأخرة",
+    "source": "d660945bc299",
+    "machineMade": true
+  },
+  "attention.READY_TO_CLOSE.label": {
+    "text": "جاهز للإغلاق",
+    "source": "1081a44daea5",
+    "machineMade": true
+  },
+  "capability.CLOSE.label": {
+    "text": "إغلاق الملفات وإعادة فتحها",
+    "source": "f4f11e40da2c",
+    "machineMade": true
+  },
+  "capability.DECIDE.label": {
+    "text": "تسجيل قرارات الدفع",
+    "source": "2ff9882dcfbc",
+    "machineMade": true
+  },
+  "capability.MANAGE_ACCESS.label": {
+    "text": "إدارة الحسابات والصلاحيات",
+    "source": "fee02d09b2f1",
+    "machineMade": true
+  },
+  "capability.MANAGE_CASE_WORK.label": {
+    "text": "إدارة عمل الملف",
+    "source": "df43d3bc49f6",
+    "machineMade": true
+  },
+  "capability.READ_ACCESS.label": {
+    "text": "عرض الصلاحيات",
+    "source": "f5462009cf42",
+    "machineMade": true
+  },
+  "capability.READ_CASE.label": {
+    "text": "عرض الملفات",
+    "source": "62759e412473",
+    "machineMade": true
+  },
+  "capability.READ_HISTORY.label": {
+    "text": "عرض السجل",
+    "source": "a5932bc4ce51",
+    "machineMade": true
+  },
+  "capability.READ_HISTORY_FULL.label": {
+    "text": "عرض السجل الكامل",
+    "source": "51a994aaec25",
+    "machineMade": true
+  },
+  "capability.RECORD_PAYMENT.label": {
+    "text": "تسجيل المدفوعات",
+    "source": "05bd5b78c069",
+    "machineMade": true
+  },
+  "capability.REGISTER.label": {
+    "text": "تسجيل تفاصيل المطالبة",
+    "source": "7c721aff6c01",
+    "machineMade": true
+  },
+  "capability.STEWARD.label": {
+    "text": "إبطال الملفات وإعادة تفعيلها ومحوها",
+    "source": "06f9c12509e0",
+    "machineMade": true
+  },
+  "caseOrder.NEXT_REMINDER.label": {
+    "text": "التذكير التالي",
+    "source": "153fddb917f5",
+    "machineMade": true
+  },
+  "caseOrder.RECEIVED.label": {
+    "text": "تاريخ الاستلام (الأقدم أولًا)",
+    "source": "9861820ae493",
+    "machineMade": true
+  },
+  "caseOrder.RECENT.label": {
+    "text": "المعدلة مؤخرًا",
+    "source": "5c79d33c3443",
+    "machineMade": true
+  },
+  "correction.CLEAR.label": {
+    "text": "إفراغ القيمة المسجّلة",
+    "source": "726a6f95d697",
+    "machineMade": true
+  },
+  "correction.KEEP.label": {
+    "text": "إبقاء التفاصيل الحالية",
+    "source": "050456df4077",
+    "machineMade": true
+  },
+  "correction.UPDATE.label": {
+    "text": "تحديث البيانات المحددة",
+    "source": "785112e99896",
+    "machineMade": true
+  },
+  "diagnostic.ACTOR_ALREADY_REGISTERED": {
+    "text": "هذا الحساب مسجل بالفعل.",
+    "source": "a1560e33dbb6",
+    "machineMade": true
+  },
+  "diagnostic.ACTOR_ID_REQUIRED": {
+    "text": "أدخل معرّف UUID لحساب غير فارغ.",
+    "source": "b4b444a028f2",
+    "machineMade": true
+  },
+  "diagnostic.ACTOR_UNKNOWN": {
+    "text": "هذا الحساب غير مسجل.",
+    "source": "8ba445f43510",
+    "machineMade": true
+  },
+  "diagnostic.ASSIGNEE_UNAVAILABLE": {
+    "text": "لا يمكن حاليًا إسناد هذا الملف إلى الحساب المحدد.",
+    "source": "8e166e36f9ad",
+    "machineMade": true
+  },
+  "diagnostic.CALENDAR_DATE_REQUIRED": {
+    "text": "استخدم تاريخًا تقويميًا صالحًا واحدًا بالصيغة YYYY-MM-DD.",
+    "source": "568f83da1b98",
+    "machineMade": true
+  },
+  "diagnostic.CONTROL_CHARACTERS": {
+    "text": "أحرف التحكم غير مسموحة.",
+    "source": "27b9975ce3fa",
+    "machineMade": true
+  },
+  "diagnostic.CORRECTION_REQUIRES_EXISTING_VALUE": {
+    "text": "يمكن للتصحيح استبدال أو إفراغ قيمة مسجّلة بالفعل في هذا الملف فقط.",
+    "source": "50abf836badc",
+    "machineMade": true
+  },
+  "diagnostic.COUNTRY_FORMAT": {
+    "text": "استخدم رمز بلد معيّنًا رسميًا وفق ISO 3166-1 أو XK. راجع مخطط المساعدة للرموز المدعومة.",
+    "source": "2b5cbb97f5f0",
+    "machineMade": true
+  },
+  "diagnostic.CURRENCY_FORMAT": {
+    "text": "استخدم رمز عملة نشطًا ومدعومًا وفق ISO 4217. لا تُقبل رموز الصناديق أو الرموز غير الوطنية. راجع help schema.",
+    "source": "b7b6bcfa5ddb",
+    "machineMade": true
+  },
+  "diagnostic.DECIMAL_FORMAT": {
+    "text": "استخدم نصًا عشريًا غير سالب: حتى {maximumIntegerDigits} رقمًا صحيحًا و{maximumFractionalDigits} أرقام كسرية؛ دون إشارة أو أس. دون أصفار بادئة زائدة: 0.10 صحيح؛ 00.10 غير صحيح.",
+    "source": "9aeeb09dbc51",
+    "machineMade": true
+  },
+  "diagnostic.EXPECTED_REVISION_RANGE": {
+    "text": "استخدم رقم إصدار صحيحًا صالحًا لهذا الطلب، لا يتجاوز 9007199254740991.",
+    "source": "c019a05caf2d",
+    "machineMade": true
+  },
+  "diagnostic.FORMATTING_CHARACTER": {
+    "text": "أحرف التنسيق غير المرئية غير مسموحة.",
+    "source": "74ecb01e93d6",
+    "machineMade": true
+  },
+  "diagnostic.FUTURE_DATE": {
+    "text": "هذا التاريخ في المستقبل. استخدم تاريخ وقوع الحدث.",
+    "source": "0194b02210ae",
+    "machineMade": true
+  },
+  "diagnostic.HUMAN_PRINCIPAL_REQUIRED": {
+    "text": "يمكن لحساب بشري فقط الحصول على هذا الدور.",
+    "source": "85bbe298ed56",
+    "machineMade": true
+  },
+  "diagnostic.IDEMPOTENCY_CONFLICT": {
+    "text": "استُخدم معرّف العملية هذا لتغيير مختلف. استخدم معرّفًا جديدًا.",
+    "source": "82f8d1154e37",
+    "machineMade": true
+  },
+  "diagnostic.INVALID_CURSOR": {
+    "text": "رابط الصفحة هذا لم يعد صالحًا. ابدأ من الصفحة الأولى.",
+    "source": "aad4386ef728",
+    "machineMade": true
+  },
+  "diagnostic.INVALID_INPUT": {
+    "text": "الحقول المطلوب التحقق منها: {issueCount}.",
+    "source": "a9f9cf5ee60b",
+    "machineMade": true
+  },
+  "diagnostic.LAST_OWNER": {
+    "text": "يحتاج ClaimGrind إلى حساب بشري مفعّل واحد على الأقل له دور المالك.",
+    "source": "887f951cdc57",
+    "machineMade": true
+  },
+  "diagnostic.MALFORMED_UNICODE": {
+    "text": "يحتوي النص على أحرف غير صالحة.",
+    "source": "a60aa3e9de29",
+    "machineMade": true
+  },
+  "diagnostic.NOT_AUTHORIZED": {
+    "text": "تحتاج إلى دور {required} لاستخدام هذه الميزة. اطلب من المالك منحك حق الوصول.",
+    "source": "b1b6fc7322fa",
+    "machineMade": true
+  },
+  "diagnostic.OPERATION_ID_REQUIRED": {
+    "text": "استخدم UUID بالإصدار 7 يُنشأ عند إرسال التغيير.",
+    "source": "9d01762ebb48",
+    "machineMade": true
+  },
+  "diagnostic.PAGE_LIMIT_RANGE": {
+    "text": "استخدم قيمة من 1 إلى {maximumPageSize}.",
+    "source": "2dcace3f1d8c",
+    "machineMade": true
+  },
+  "diagnostic.PRINCIPAL_FORMAT": {
+    "text": "استخدم جهة إصدار HTTPS معيارية ومعرّف موضوع صالحًا لنوع هوية تسجيل الدخول.",
+    "source": "94ca113632de",
+    "machineMade": true
+  },
+  "diagnostic.REFERENCE_FORMAT": {
+    "text": "استخدم مرجع الملف الكامل الذي عيّنه ClaimGrind، بما في ذلك أرقام التحقق.",
+    "source": "9a56a456a32e",
+    "machineMade": true
+  },
+  "diagnostic.REGISTER_MAINTENANCE": {
+    "text": "التغييرات موقوفة للصيانة. لا يزال بإمكانك عرض الملفات والتحقق من التغييرات السابقة.",
+    "source": "432576d29a33",
+    "machineMade": true
+  },
+  "diagnostic.REMINDER_ID_REQUIRED": {
+    "text": "استخدم معرف UUID غير فارغ للتذكير.",
+    "source": "6909c3db0033",
+    "machineMade": true
+  },
+  "diagnostic.RESOURCE_UNAVAILABLE": {
+    "text": "هذا العنصر غير موجود أو ليس لديك صلاحية الوصول إليه.",
+    "source": "cca0cfa8f6ae",
+    "machineMade": true
+  },
+  "diagnostic.REVISION_CONFLICT": {
+    "text": "تغير هذا العنصر بعد فتحه. راجع أحدث إصدار وحاول مجددًا.",
+    "source": "ed6b3d85f1e2",
+    "machineMade": true
+  },
+  "diagnostic.ROLE_SCOPE_NOT_APPLICABLE": {
+    "text": "لا يمنح هذا الدور صلاحيات للملفات المحددة.",
+    "source": "6cf233013821",
+    "machineMade": true
+  },
+  "diagnostic.SURROUNDING_WHITESPACE": {
+    "text": "أزل المسافات من البداية أو النهاية.",
+    "source": "b192c15c9a18",
+    "machineMade": true
+  },
+  "diagnostic.TEXT_REQUIRED": {
+    "text": "يجب إدخال قيمة غير فارغة.",
+    "source": "5cdc2a00a4ad",
+    "machineMade": true
+  },
+  "diagnostic.TOO_LONG": {
+    "text": "استخدم {maximumCharacters} حرفًا كحد أقصى.",
+    "source": "2de6ea967f87",
+    "machineMade": true
+  },
+  "diagnostic.UPDATE_REQUIRED": {
+    "text": "حدّد قيمة واحدة على الأقل لتحديثها أو إفراغ خانتها.",
+    "source": "bb8165d6ecb9",
+    "machineMade": true
+  },
+  "nextReminderTiming.INACTIVE.label": {
+    "text": "عمل غير نشط",
+    "source": "346b4b8084da",
+    "machineMade": true
+  },
+  "nextReminderTiming.TODAY.label": {
+    "text": "موعدها اليوم",
+    "source": "19e82138c35f",
+    "machineMade": true
+  },
+  "nextReminderTiming.UNSCHEDULED.label": {
+    "text": "لا يوجد تذكير معلق",
+    "source": "6b50d5836921",
+    "machineMade": true
+  },
+  "endpoint.people.grants.label": {
+    "text": "عرض الأدوار",
+    "source": "baa2809b34eb",
+    "machineMade": true
+  },
+  "endpoint.people.grants.meaning": {
+    "text": "اسرد الأدوار المعيّنة لحساب.",
+    "source": "a0171895698a",
+    "machineMade": true
+  },
+  "endpoint.people.history.label": {
+    "text": "سجل الصلاحيات",
+    "source": "29e9d0964e33",
+    "machineMade": true
+  },
+  "endpoint.people.history.meaning": {
+    "text": "عرض تغييرات الصلاحيات بدءًا من الأحدث.",
+    "source": "5f18e1d68412",
+    "machineMade": true
+  },
+  "endpoint.people.list.label": {
+    "text": "قائمة الحسابات",
+    "source": "e26b707730e7",
+    "machineMade": true
+  },
+  "endpoint.people.list.meaning": {
+    "text": "سرد الحسابات وتغييرات الصلاحيات المتاحة.",
+    "source": "b16e0b16d7eb",
+    "machineMade": true
+  },
+  "endpoint.case.assignees.label": {
+    "text": "الأشخاص المؤهلون للمسؤولية",
+    "source": "5560b349dac5",
+    "machineMade": true
+  },
+  "endpoint.case.parties.label": {
+    "text": "الأطراف الحالية في الملف",
+    "source": "5d8f5eacf8ed",
+    "machineMade": true
+  },
+  "endpoint.case.parties.meaning": {
+    "text": "اعرض الأطراف الحالية في هذا الملف.",
+    "source": "e7f7b6ed470d",
+    "machineMade": true
+  },
+  "endpoint.case.assignees.meaning": {
+    "text": "اسرد الحسابات البشرية المؤهلة لتولي المسؤولية عن هذا الملف.",
+    "source": "0e44dc9dc608",
+    "machineMade": true
+  },
+  "endpoint.case.get.label": {
+    "text": "عرض ملف",
+    "source": "c97d0b105cd4",
+    "machineMade": true
+  },
+  "endpoint.case.get.meaning": {
+    "text": "عرض تفاصيل الملف الحالية والإجراءات المتاحة.",
+    "source": "d265e9c0f6aa",
+    "machineMade": true
+  },
+  "endpoint.case.list.label": {
+    "text": "قائمة الملفات",
+    "source": "12c7a3ff4e39",
+    "machineMade": true
+  },
+  "endpoint.case.list.meaning": {
+    "text": "سرد الملفات التي يمكنك عرضها.",
+    "source": "6957d8aada53",
+    "machineMade": true
+  },
+  "endpoint.case.summary.label": {
+    "text": "ملخص الملفات",
+    "source": "8c0199f1bc6e",
+    "machineMade": true
+  },
+  "endpoint.case.summary.meaning": {
+    "text": "حساب الملفات التي يمكنك عرضها وجمع المبالغ المطالب بها والمستحقة حسب العملة.",
+    "source": "b414c5910736",
+    "machineMade": true
+  },
+  "endpoint.case.timeline.label": {
+    "text": "نشاط الملف",
+    "source": "036bae65f4a0",
+    "machineMade": true
+  },
+  "endpoint.case.timeline.meaning": {
+    "text": "التغييرات على تفاصيل الملف وأعماله وتذكيراته التي يُسمح لك بعرضها.",
+    "source": "1713809c0bcc",
+    "machineMade": true
+  },
+  "endpoint.context.label": {
+    "text": "صلاحياتك",
+    "source": "ecedb386ba91",
+    "machineMade": true
+  },
+  "endpoint.context.meaning": {
+    "text": "عرض صلاحياتك والموارد المتاحة.",
+    "source": "220246d207ce",
+    "machineMade": true
+  },
+  "endpoint.reminder.get.label": {
+    "text": "عرض تذكير",
+    "source": "691d84da66f5",
+    "machineMade": true
+  },
+  "endpoint.reminder.get.meaning": {
+    "text": "عرض هذا التذكير، بما في ذلك ما إذا كان مكتملًا أو ملغى.",
+    "source": "4a5ad0df1e1d",
+    "machineMade": true
+  },
+  "endpoint.reminder.list.label": {
+    "text": "قائمة التذكيرات",
+    "source": "fc1c0d238a20",
+    "machineMade": true
+  },
+  "endpoint.reminder.list.meaning": {
+    "text": "سرد التذكيرات التي يمكنك عرضها بدءًا من أقرب تاريخ استحقاق.",
+    "source": "05f50edee841",
+    "machineMade": true
+  },
+  "fault.CORE_INTERNAL_ERROR": {
+    "text": "حدث خطأ داخلي. توقف وتحقق من السبب.",
+    "source": "049cb5302172",
+    "machineMade": true
+  },
+  "fault.CORE_OPERATION_CONTENT_CONFLICT": {
+    "text": "محتوى العملية المخزّن غير متسق. توقف وتحقق من السبب.",
+    "source": "7b096a48b141",
+    "machineMade": true
+  },
+  "fault.CORE_SCHEMA_MISMATCH": {
+    "text": "البيانات المحفوظة لا تتطابق مع هذا الإصدار من ClaimGrind. توقف واطلب من المسؤول استخدام إصدار البرنامج المطابق.",
+    "source": "23b2a7dbacd7",
+    "machineMade": true
+  },
+  "fault.CORE_STORE_INTEGRITY_ERROR": {
+    "text": "فشل التحقق من سلامة البيانات المحفوظة. توقف واطلب من المسؤول إجراء التحقق.",
+    "source": "2fb7ba4515d8",
+    "machineMade": true
+  },
+  "fault.CORE_STORE_UNAVAILABLE": {
+    "text": "تخزين ClaimGrind غير متاح. حاول مجددًا بعد قليل.",
+    "source": "b627cf2ce49c",
+    "machineMade": true
+  },
+  "field.caseReference.label": {
+    "text": "مرجع الملف",
+    "source": "14546393a90a",
+    "machineMade": true
+  },
+  "field.claimedAmount.label": {
+    "text": "المبلغ المطالب به",
+    "source": "36ea8f5c9f5f",
+    "machineMade": true
+  },
+  "field.claimedCurrency.label": {
+    "text": "عملة المبلغ المطالب به",
+    "source": "481a8c64afe5",
+    "machineMade": true
+  },
+  "field.cursor.label": {
+    "text": "مؤشر التصفح",
+    "source": "2c014f8f8986",
+    "machineMade": true
+  },
+  "field.expectedReminderRevision.label": {
+    "text": "إصدار التذكير الذي راجعته",
+    "source": "515d50bce7de",
+    "machineMade": true
+  },
+  "field.expectedRevision.label": {
+    "text": "الإصدار الذي تمت مراجعته",
+    "source": "7fad0956f33c",
+    "machineMade": true
+  },
+  "field.expectedWorkRevision.label": {
+    "text": "إصدار العمل الذي راجعته",
+    "source": "834da46f286c",
+    "machineMade": true
+  },
+  "field.handlingSummary.label": {
+    "text": "ملخص المعالجة",
+    "source": "d7b36b2157ea",
+    "machineMade": true
+  },
+  "field.incidentCountry.label": {
+    "text": "بلد الواقعة",
+    "source": "701d021d08c5",
+    "machineMade": true
+  },
+  "field.incidentDate.label": {
+    "text": "تاريخ الواقعة",
+    "source": "b84a71703fe5",
+    "machineMade": true
+  },
+  "field.incidentDescription.label": {
+    "text": "وصف الواقعة",
+    "source": "521e33aecb98",
+    "machineMade": true
+  },
+  "field.receivedDate.label": {
+    "text": "تاريخ الاستلام",
+    "source": "31b37c027ba0",
+    "machineMade": true
+  },
+  "field.limit.label": {
+    "text": "حجم الصفحة",
+    "source": "bd69e66e00ef",
+    "machineMade": true
+  },
+  "field.operationId.label": {
+    "text": "معرّف العملية",
+    "source": "05a6857f87c5",
+    "machineMade": true
+  },
+  "field.payableAmount.label": {
+    "text": "المبلغ المستحق",
+    "source": "670a8027f911",
+    "machineMade": true
+  },
+  "field.payableCurrency.label": {
+    "text": "عملة المبلغ المستحق",
+    "source": "886f33e49d8f",
+    "machineMade": true
+  },
+  "field.paymentDate.label": {
+    "text": "تاريخ الدفع",
+    "source": "65d5165f2587",
+    "machineMade": true
+  },
+  "field.paymentDecisionDate.label": {
+    "text": "تاريخ قرار الدفع",
+    "source": "72bc76e515ef",
+    "machineMade": true
+  },
+  "field.principal.issuer.label": {
+    "text": "موفر تسجيل الدخول",
+    "source": "b4dae55609bd",
+    "machineMade": true
+  },
+  "field.principal.kind.label": {
+    "text": "نوع الحساب",
+    "source": "dac7998fba76",
+    "machineMade": true
+  },
+  "field.principal.subject.label": {
+    "text": "معرّف تسجيل الدخول",
+    "source": "2b715e4af906",
+    "machineMade": true
+  },
+  "field.profile.contact.label": {
+    "text": "بيانات الاتصال",
+    "source": "9681395de456",
+    "machineMade": true
+  },
+  "field.profile.displayName.label": {
+    "text": "اسم العرض",
+    "source": "dcd1d5223f73",
+    "machineMade": true
+  },
+  "field.reason.label": {
+    "text": "سبب إدارة السجل",
+    "source": "f81ab834de5f",
+    "machineMade": true
+  },
+  "field.reminderAction.label": {
+    "text": "الإجراء",
+    "source": "64cff1319d2f",
+    "machineMade": true
+  },
+  "field.reminderDueDate.label": {
+    "text": "تاريخ الاستحقاق",
+    "source": "e1cb6d30fa3f",
+    "machineMade": true
+  },
+  "field.reminderId.label": {
+    "text": "معرف التذكير",
+    "source": "58236ec5a691",
+    "machineMade": true
+  },
+  "field.responsibleActor.label": {
+    "text": "الشخص المسؤول",
+    "source": "9b1c45de70ba",
+    "machineMade": true
+  },
+  "field.role.label": {
+    "text": "الدور",
+    "source": "14736a2eb9f4",
+    "machineMade": true
+  },
+  "field.status.label": {
+    "text": "حالة الملف",
+    "source": "1ee95710aa59",
+    "machineMade": true
+  },
+  "field.text.label": {
+    "text": "نص البحث",
+    "source": "38d268a10995",
+    "machineMade": true
+  },
+  "group.decision.label": {
+    "text": "قرار الدفع",
+    "source": "57372fefe301",
+    "machineMade": true
+  },
+  "group.payment.label": {
+    "text": "الدفع",
+    "source": "7048f38b33f1",
+    "machineMade": true
+  },
+  "group.registration.label": {
+    "text": "المطالبة",
+    "source": "4ca41db02825",
+    "machineMade": true
+  },
+  "headline.NO_PAYMENT_DUE.label": {
+    "text": "لا توجد دفعة مستحقة",
+    "source": "0caa7591b0dc",
+    "machineMade": true
+  },
+  "headline.PAYABLE_COVERED.label": {
+    "text": "تمت تغطية الدفع",
+    "source": "fcc6b387f771",
+    "machineMade": true
+  },
+  "host.ANTIFORGERY_REJECTED": {
+    "text": "تعذر التحقق من جلستك. أعد تحميل الصفحة.",
+    "source": "a82d5ec518fe",
+    "machineMade": true
+  },
+  "host.BODY_TOO_LARGE": {
+    "text": "محتوى الطلب كبير جدًا.",
+    "source": "bc4da98a5fba",
+    "machineMade": true
+  },
+  "host.CONNECTION_REJECTED": {
+    "text": "رُفض الاتصال.",
+    "source": "15b5cfb18ced",
+    "machineMade": true
+  },
+  "host.CONTRACT_MISMATCH": {
+    "text": "هذه الصفحة قديمة. أعد تحميلها.",
+    "source": "f5508408c837",
+    "machineMade": true
+  },
+  "host.ENDPOINT_MISSING": {
+    "text": "هذه الوظيفة غير موجودة.",
+    "source": "0416406dde0b",
+    "machineMade": true
+  },
+  "host.INPUT_INVALID": {
+    "text": "الطلب ليس بالتنسيق المتوقع.",
+    "source": "7680f2f10141",
+    "machineMade": true
+  },
+  "host.INSTALLATION_MISMATCH": {
+    "text": "أُعيد تثبيت ClaimGrind. أعد تحميل الصفحة قبل إجراء تغييرات. لم يُسجل شيء.",
+    "source": "6f9239465975",
+    "machineMade": true
+  },
+  "host.INTERNAL": {
+    "text": "تعذر إكمال الطلب.",
+    "source": "4c9681ac326d",
+    "machineMade": true
+  },
+  "host.MEDIA_TYPE_REJECTED": {
+    "text": "استخدم نوع المحتوى المحدد لنقطة النهاية.",
+    "source": "d42dd52f3768",
+    "machineMade": true
+  },
+  "host.METHOD_REJECTED": {
+    "text": "الطريقة غير مدعومة.",
+    "source": "275f6c878f1e",
+    "machineMade": true
+  },
+  "host.ORIGIN_REJECTED": {
+    "text": "الطلبات من هذا العنوان غير مسموحة.",
+    "source": "89e09d7f5a5b",
+    "machineMade": true
+  },
+  "host.RATE_LIMITED": {
+    "text": "ClaimGrind مشغول. حاول مجددًا بعد لحظة.",
+    "source": "40db932ff8d4",
+    "machineMade": true
+  },
+  "host.RESPONSE_FAILED": {
+    "text": "تعذر تسليم النتيجة.",
+    "source": "d9c4c308c7dc",
+    "machineMade": true
+  },
+  "host.SESSION_STORE_UNAVAILABLE": {
+    "text": "مخزن جلسات المتصفح غير متاح مؤقتًا. حاول مرة أخرى.",
+    "source": "4025df686b3d",
+    "machineMade": true
+  },
+  "host.LOGOUT_UNCONFIRMED": {
+    "text": "تعذّر تأكيد تسجيل الخروج. حاول تسجيل الخروج مرة أخرى.",
+    "source": "c120bf57a2d4",
+    "machineMade": true
+  },
+  "host.RUNTIME_STOPPING": {
+    "text": "الخدمة قيد الإيقاف. حاول مرة أخرى عند توفرها.",
+    "source": "269cce971c5c",
+    "machineMade": true
+  },
+  "host.WITNESS_UNAVAILABLE": {
+    "text": "شاهد الاسترداد غير متاح مؤقتًا. حاول مرة أخرى.",
+    "source": "c56decf95001",
+    "machineMade": true
+  },
+  "host.WITNESS_INACTIVE": {
+    "text": "لم يتحقق شاهد الاسترداد من جيل السجل هذا.",
+    "source": "8cacd6863423",
+    "machineMade": true
+  },
+  "host.SESSION_REJECTED": {
+    "text": "أنت مسجل الخروج. سجل الدخول مجددًا.",
+    "source": "94e410fdef27",
+    "machineMade": true
+  },
+  "input.actorId.label": {
+    "text": "معرّف الحساب",
+    "source": "919bb4cb2182",
+    "machineMade": true
+  },
+  "input.assignment.label": {
+    "text": "المسؤولية",
+    "source": "c91217be093a",
+    "machineMade": true
+  },
+  "input.caseId.label": {
+    "text": "معرّف الملف",
+    "source": "e0aed7cf64e8",
+    "machineMade": true
+  },
+  "input.caseView.label": {
+    "text": "عرض الملفات",
+    "source": "b60903f2b2c4",
+    "machineMade": true
+  },
+  "input.nextReminderTiming.label": {
+    "text": "توقيت التذكير التالي",
+    "source": "c3b1f8066d12",
+    "machineMade": true
+  },
+  "input.includeInactive.label": {
+    "text": "تضمين عمل الملفات غير النشطة",
+    "source": "8ca6c3a219c2",
+    "machineMade": true
+  },
+  "input.lifecycle.label": {
+    "text": "دورة حياة الملف",
+    "source": "46459b1fa919",
+    "machineMade": true
+  },
+  "input.order.label": {
+    "text": "الترتيب",
+    "source": "6be090825c99",
+    "machineMade": true
+  },
+  "input.progress.label": {
+    "text": "تقدم الدفع",
+    "source": "8ea5e4c38208",
+    "machineMade": true
+  },
+  "input.reminderDue.label": {
+    "text": "استحقاق التذكير",
+    "source": "6335b2d2a1be",
+    "machineMade": true
+  },
+  "input.reminderState.label": {
+    "text": "حالة التذكير",
+    "source": "9320b222ccb0",
+    "machineMade": true
+  },
+  "input.reminderView.label": {
+    "text": "طريقة عرض التذكيرات",
+    "source": "7c0dac288f81",
+    "machineMade": true
+  },
+  "input.scope.label": {
+    "text": "نطاق الصلاحية",
+    "source": "d6417785a41b",
+    "machineMade": true
+  },
+  "input.status.label": {
+    "text": "مرشح الحالة",
+    "source": "9bfe8b184f0c",
+    "machineMade": true
+  },
+  "input.timelineFilter.label": {
+    "text": "إدخالات الخط الزمني",
+    "source": "f2af358c083c",
+    "machineMade": true
+  },
+  "label.action": {
+    "text": "المهمة",
+    "source": "4bc74b21357c",
+    "machineMade": true
+  },
+  "label.actionableCases": {
+    "text": "الملفات النشطة المفتوحة",
+    "source": "0ce8e52850a7",
+    "machineMade": true
+  },
+  "label.assigneeAvailable": {
+    "text": "متاح للإسناد",
+    "source": "21e8e18cb4d5",
+    "machineMade": true
+  },
+  "label.assigneeUnavailable": {
+    "text": "غير متاح لإسناد جديد",
+    "source": "35bfe79f6e80",
+    "machineMade": true
+  },
+  "label.attentionCases": {
+    "text": "عدد الملفات التي تحتاج إلى اهتمام (دون تكرار)",
+    "source": "e15ec6ddf438",
+    "machineMade": true
+  },
+  "label.availableActs": {
+    "text": "الإجراءات المتاحة",
+    "source": "6a70c39bf17c",
+    "machineMade": true
+  },
+  "label.changedAt": {
+    "text": "تغيير حقائق الملف",
+    "source": "40a2f47ae1b0",
+    "machineMade": true
+  },
+  "label.characterWarning": {
+    "text": "يحتوي على {characters}",
+    "source": "0bf51abc0a77",
+    "machineMade": true
+  },
+  "label.enabled": {
+    "text": "مفعّل",
+    "source": "92c1cdfdf4cb",
+    "machineMade": true
+  },
+  "label.financialFactsPreserved": {
+    "text": "تحفظ الحقائق المالية للملف وسجلات الدفع.",
+    "source": "8df077677daa",
+    "machineMade": true
+  },
+  "label.formerAccount": {
+    "text": "حساب سابق {id}",
+    "source": "3a235c6fa105",
+    "machineMade": true
+  },
+  "label.missingPlanCases": {
+    "text": "الملفات بلا تذكير تال",
+    "source": "e29e9daeead7",
+    "machineMade": true
+  },
+  "label.morePendingReminders.zero": {
+    "text": "تذكيرات إضافية: {count}",
+    "source": "f38709773c32",
+    "machineMade": true
+  },
+  "label.morePendingReminders.one": {
+    "text": "تذكير إضافي: {count}",
+    "source": "5c78a2199fd1",
+    "machineMade": true
+  },
+  "label.morePendingReminders.two": {
+    "text": "تذكيران إضافيان: {count}",
+    "source": "f38709773c32",
+    "machineMade": true
+  },
+  "label.morePendingReminders.few": {
+    "text": "تذكيرات إضافية: {count}",
+    "source": "f38709773c32",
+    "machineMade": true
+  },
+  "label.morePendingReminders.many": {
+    "text": "تذكيرات إضافية: {count}",
+    "source": "f38709773c32",
+    "machineMade": true
+  },
+  "label.morePendingReminders.other": {
+    "text": "تذكيرات إضافية: {count}",
+    "source": "f38709773c32",
+    "machineMade": true
+  },
+  "label.nextReminderDate": {
+    "text": "تاريخ التذكير التالي",
+    "source": "b7f2b22ea438",
+    "machineMade": true
+  },
+  "label.noPendingReminder": {
+    "text": "لا يوجد تذكير تالٍ مخطط لهذا الملف المفتوح.",
+    "source": "af9a83c43185",
+    "machineMade": true
+  },
+  "label.notRecorded": {
+    "text": "غير مسجّل",
+    "source": "b37c7879f6c3",
+    "machineMade": true
+  },
+  "label.observedCaseFacts": {
+    "text": "تفاصيل الملف وقت المراجعة",
+    "source": "16075c6245f6",
+    "machineMade": true
+  },
+  "label.overdueCases": {
+    "text": "الملفات ذات العمل المتأخر",
+    "source": "9a2a9e55b47e",
+    "machineMade": true
+  },
+  "label.overdueReminders": {
+    "text": "التذكيرات المتأخرة",
+    "source": "051cc2b13b7f",
+    "machineMade": true
+  },
+  "label.pendingReminders": {
+    "text": "التذكيرات المعلقة",
+    "source": "352897daa5d5",
+    "machineMade": true
+  },
+  "label.reminderRevision": {
+    "text": "إصدار التذكير",
+    "source": "fc9a5f8da6ef",
+    "machineMade": true
+  },
+  "label.reviewTitle": {
+    "text": "مراجعة التغييرات",
+    "source": "6a47708f4e14",
+    "machineMade": true
+  },
+  "label.revisionLabel": {
+    "text": "الإصدار",
+    "source": "dd167905de0d",
+    "machineMade": true
+  },
+  "label.unassignedCases": {
+    "text": "ملفات دون مسؤول",
+    "source": "c43513ee0ef3",
+    "machineMade": true
+  },
+  "label.unavailableAssigneeCases": {
+    "text": "ملفات لا يتوفر الشخص المسؤول عنها",
+    "source": "4c573bf9ebf2",
+    "machineMade": true
+  },
+  "label.workChangedAt": {
+    "text": "وقت تغيير العمل",
+    "source": "0167782775c3",
+    "machineMade": true
+  },
+  "label.workRecordedBy": {
+    "text": "مسجل العمل",
+    "source": "0b1a104be688",
+    "machineMade": true
+  },
+  "label.workRevision": {
+    "text": "إصدار العمل",
+    "source": "8ec5818d9824",
+    "machineMade": true
+  },
+  "lifecycle.ACTIVE.label": {
+    "text": "نشط",
+    "source": "92340695899b",
+    "machineMade": true
+  },
+  "lifecycle.ERASED.label": {
+    "text": "تم المحو",
+    "source": "1c9a70fabcb6",
+    "machineMade": true
+  },
+  "lifecycle.ERASED.meaning": {
+    "text": "مُحيت الملف. يبقى معرّف الملف ومرجعها وسجل تغييراتها.",
+    "source": "d2e2e959534f",
+    "machineMade": true
+  },
+  "lifecycle.VOIDED.label": {
+    "text": "مُبطَل",
+    "source": "9f9ae2c9bcba",
+    "machineMade": true
+  },
+  "lifecycle.VOIDED.meaning": {
+    "text": "مبطل، مثلًا لأنه أُدخل بالخطأ.",
+    "source": "22c3d6b6318a",
+    "machineMade": true
+  },
+  "notice.accepted": {
+    "text": "سُجل التغيير ({operationId}).",
+    "source": "50f1f6209809",
+    "machineMade": true
+  },
+  "notice.alternativeRoles": {
+    "text": "{first} أو {second}",
+    "source": "2939fae649a3",
+    "machineMade": true
+  },
+  "notice.cancelled": {
+    "text": "ألغيت هذا الطلب. إذا كان قد أُرسل بالفعل، فتحقق مما إذا كان قد سُجل.",
+    "source": "7517c2209f4f",
+    "machineMade": true
+  },
+  "notice.definitionMismatch": {
+    "text": "حُدّث ClaimGrind. أعد تحميل الصفحة.",
+    "source": "9f1e8ed4f107",
+    "machineMade": true
+  },
+  "notice.fileTooLarge": {
+    "text": "يتجاوز الملف المحدد {maximumBytes} بايت.",
+    "source": "6ad4db126777",
+    "machineMade": true
+  },
+  "notice.fileUnreadable": {
+    "text": "تعذرت قراءة الملف المحدد.",
+    "source": "3345dd67f1a3",
+    "machineMade": true
+  },
+  "notice.invalidHttp": {
+    "text": "أرسل ClaimGrind استجابة غير متوقعة (HTTP {status}).",
+    "source": "2a11d22804f1",
+    "machineMade": true
+  },
+  "notice.invalidInput": {
+    "text": "أكمل هذا الحقل بالتنسيق المطلوب.",
+    "source": "c9cc4e51b5ba",
+    "machineMade": true
+  },
+  "notice.invalidSession": {
+    "text": "تعذرت قراءة جلستك. سجل الدخول مجددًا.",
+    "source": "63d1b6c2fe16",
+    "machineMade": true
+  },
+  "notice.missingCsrf": {
+    "text": "لم يكتمل تسجيل الدخول. أعد تحميل الصفحة وسجل الدخول مجددًا.",
+    "source": "d6cf8a04cf6f",
+    "machineMade": true
+  },
+  "notice.notAccepted": {
+    "text": "لم يُسجَّل هذا التغيير في السجل الحالي. بعد الاستعادة، اطلب من مشغّل التثبيت تأكيد أن السجل المستعاد يغطي النتيجة السابقة قبل تكرار التغيير.",
+    "source": "a91c7c51f54b",
+    "machineMade": true
+  },
+  "notice.incompleteExport": {
+    "text": "انتهى تصدير CSV قبل تسليم جميع الصفوف.",
+    "source": "cb89d1c5f460",
+    "machineMade": true
+  },
+  "notice.receiptUnavailable": {
+    "text": "الإيصال غير متاح. ابحث عن العملية باستخدام معرّف العملية الأصلي.",
+    "source": "f23e5cdf6158",
+    "machineMade": true
+  },
+  "notice.outcomeUnknown": {
+    "text": "تعذر تأكيد تسجيل هذا التغيير. أرسله مجددًا؛ لا يمكن تسجيله مرتين.",
+    "source": "eee61e7f5874",
+    "machineMade": true
+  },
+  "notice.responseTimeout": {
+    "text": "لم يستجب ClaimGrind في الوقت المحدد.",
+    "source": "e2db7dbcad83",
+    "machineMade": true
+  },
+  "notice.unknownDiagnostic": {
+    "text": "أرسل ClaimGrind رسالة لا تتعرف عليها هذه الصفحة. أعد تحميل الصفحة.",
+    "source": "0f798714782e",
+    "machineMade": true
+  },
+  "notice.unreachable": {
+    "text": "تعذر الاتصال بـ ClaimGrind. تحقق من اتصالك.",
+    "source": "26d14d0ae740",
+    "machineMade": true
+  },
+  "principalKind.HUMAN.label": {
+    "text": "شخص",
+    "source": "6007db63e18e",
+    "machineMade": true
+  },
+  "principalKind.SERVICE.label": {
+    "text": "حساب خدمة",
+    "source": "ce5e9df4a78f",
+    "machineMade": true
+  },
+  "progress.DECIDED.label": {
+    "text": "بقرار",
+    "source": "30ba702eee51",
+    "machineMade": true
+  },
+  "progress.PAID.label": {
+    "text": "مدفوع",
+    "source": "fb81b961af45",
+    "machineMade": true
+  },
+  "progress.UNDECIDED.label": {
+    "text": "دون قرار",
+    "source": "00cc364fc524",
+    "machineMade": true
+  },
+  "reminderDue.OVERDUE.label": {
+    "text": "متأخر",
+    "source": "d660945bc299",
+    "machineMade": true
+  },
+  "reminderDue.TODAY.label": {
+    "text": "اليوم",
+    "source": "2b065c7c9ce4",
+    "machineMade": true
+  },
+  "reminderDue.UPCOMING.label": {
+    "text": "قادم",
+    "source": "5f1a2542e4e4",
+    "machineMade": true
+  },
+  "reminderState.CANCELLED.label": {
+    "text": "ملغى",
+    "source": "d353a99eb455",
+    "machineMade": true
+  },
+  "reminderState.COMPLETED.label": {
+    "text": "مكتمل",
+    "source": "22a970d2e5b1",
+    "machineMade": true
+  },
+  "reminderState.PENDING.label": {
+    "text": "معلق",
+    "source": "331551b0de41",
+    "machineMade": true
+  },
+  "role.AUDITOR.label": {
+    "text": "المدقق",
+    "source": "465b5967e292",
+    "machineMade": true
+  },
+  "role.CASE_HANDLER.label": {
+    "text": "معالج الملفات",
+    "source": "0bf2c330a44f",
+    "machineMade": true
+  },
+  "role.CASE_READER.label": {
+    "text": "قارئ الملفات",
+    "source": "dcad0afd58ac",
+    "machineMade": true
+  },
+  "role.CASE_REGISTRAR.label": {
+    "text": "مسجل الملفات",
+    "source": "36159b333d10",
+    "machineMade": true
+  },
+  "role.DATA_STEWARD.label": {
+    "text": "مسؤول البيانات",
+    "source": "154bcf4ddf7d",
+    "machineMade": true
+  },
+  "role.OWNER.label": {
+    "text": "المالك",
+    "source": "4b1b8aa3608a",
+    "machineMade": true
+  },
+  "role.PAYMENT_RECORDER.label": {
+    "text": "مسجل المدفوعات",
+    "source": "700b2825d9eb",
+    "machineMade": true
+  },
+  "scope.CASE.label": {
+    "text": "ملف واحد",
+    "source": "bb4ad0b2b38b",
+    "machineMade": true
+  },
+  "scope.INSTALLATION.label": {
+    "text": "جميع الملفات",
+    "source": "a593cc9212ab",
+    "machineMade": true
+  },
+  "section.work.label": {
+    "text": "العمل",
+    "source": "104ab9213e28",
+    "machineMade": true
+  },
+  "status.CLOSED.label": {
+    "text": "مغلق",
+    "source": "c21ead0614e7",
+    "machineMade": true
+  },
+  "status.OPENED.label": {
+    "text": "مفتوح",
+    "source": "ed077f3d8125",
+    "machineMade": true
+  },
+  "subject.PEOPLE.label": {
+    "text": "الصلاحيات",
+    "source": "ec5ba0abb717",
+    "machineMade": true
+  },
+  "subject.CASE.label": {
+    "text": "ملف",
+    "source": "15f86e24ed25",
+    "machineMade": true
+  },
+  "subject.REMINDER.label": {
+    "text": "التذكير",
+    "source": "31757bbfa17e",
+    "machineMade": true
+  },
+  "subject.WORK.label": {
+    "text": "عمل الملف",
+    "source": "a81fc1d573ac",
+    "machineMade": true
+  },
+  "timelineFilter.FACTS.label": {
+    "text": "وقائع الملف",
+    "source": "986828668c71",
+    "machineMade": true
+  },
+  "timelineFilter.WORK.label": {
+    "text": "العمل والتذكيرات",
+    "source": "182bf8f45bb5",
+    "machineMade": true
+  },
+  "timelineKind.CASE_FACT.label": {
+    "text": "واقعة الملف",
+    "source": "98e3e674db65",
+    "machineMade": true
+  },
+  "view.ALL.label": {
+    "text": "الكل",
+    "source": "a52ace420f21",
+    "machineMade": true
+  },
+  "view.CANCELLED.label": {
+    "text": "ملغاة",
+    "source": "d353a99eb455",
+    "machineMade": true
+  },
+  "view.CLOSED.label": {
+    "text": "مغلقة",
+    "source": "c21ead0614e7",
+    "machineMade": true
+  },
+  "view.COMPLETED.label": {
+    "text": "مكتملة",
+    "source": "22a970d2e5b1",
+    "machineMade": true
+  },
+  "view.DECIDED_UNPAID.label": {
+    "text": "صُدر القرار ولم يُدفع بالكامل",
+    "source": "7f02a3b67eef",
+    "machineMade": true
+  },
+  "view.DUE_TODAY.label": {
+    "text": "مستحقة اليوم",
+    "source": "19e82138c35f",
+    "machineMade": true
+  },
+  "view.MINE.label": {
+    "text": "ملفاتي",
+    "source": "f57afb7d275a",
+    "machineMade": true
+  },
+  "view.NEEDS_ATTENTION.label": {
+    "text": "تحتاج إلى انتباه",
+    "source": "c1ebc7817870",
+    "machineMade": true
+  },
+  "view.NO_PENDING_REMINDER.label": {
+    "text": "لا يوجد تذكير تالٍ",
+    "source": "6b50d5836921",
+    "machineMade": true
+  },
+  "view.OVERDUE.label": {
+    "text": "متأخرة",
+    "source": "d660945bc299",
+    "machineMade": true
+  },
+  "view.PENDING.label": {
+    "text": "قيد الانتظار",
+    "source": "331551b0de41",
+    "machineMade": true
+  },
+  "view.TODAY.label": {
+    "text": "اليوم",
+    "source": "2b065c7c9ce4",
+    "machineMade": true
+  },
+  "view.UNASSIGNED.label": {
+    "text": "غير معيّنة",
+    "source": "14d33bd014e6",
+    "machineMade": true
+  },
+  "view.UNDECIDED.label": {
+    "text": "دون قرار",
+    "source": "00cc364fc524",
+    "machineMade": true
+  },
+  "view.UPCOMING.label": {
+    "text": "قادمة",
+    "source": "5f1a2542e4e4",
+    "machineMade": true
+  },
+  "view.VOIDED.label": {
+    "text": "مُبطَلة",
+    "source": "9f9ae2c9bcba",
+    "machineMade": true
+  },
+  "workChange.CLEAR.label": {
+    "text": "إفراغ",
+    "source": "83b12c2216ef",
+    "machineMade": true
+  },
+  "workChange.SET.label": {
+    "text": "تعيين",
+    "source": "b6f6f3ad07b3",
+    "machineMade": true
+  },
+  "requesterState.ACTIVE.label": {
+    "text": "حساب مفعّل",
+    "source": "26582b656dcf",
+    "machineMade": true
+  },
+  "requesterState.ACTIVE.meaning": {
+    "text": "الحساب مفعّل وله أدوار معيّنة. تظل كل عملية خاضعة للتحقق من الأهلية والتفويض.",
+    "source": "3d9d53cbd83c",
+    "machineMade": true
+  },
+  "requesterState.NO_ROLES.meaning": {
+    "text": "ليس لهذا الحساب أدوار وصول. اطلب من المالك منح الوصول.",
+    "source": "2555e663c0d6",
+    "machineMade": true
+  },
+  "requesterState.DISABLED.label": {
+    "text": "الحساب معطّل",
+    "source": "dbada5f67e74",
+    "machineMade": true
+  },
+  "requesterState.DISABLED.meaning": {
+    "text": "تم تعطيل هذا الحساب. اطلب من المالك تفعيل الوصول.",
+    "source": "1465f2b6264a",
+    "machineMade": true
+  },
+  "requesterState.NOT_REGISTERED.label": {
+    "text": "طلب الوصول",
+    "source": "b06f1662da4a",
+    "machineMade": true
+  },
+  "requesterState.NOT_REGISTERED.meaning": {
+    "text": "أرسل طلبًا ليتمكن أحد المالكين من قبول هوية تسجيل الدخول هذه.",
+    "source": "af80a6ed5417",
+    "machineMade": true
+  },
+  "endpoint.disclosure.trail.label": {
+    "text": "سجل الوصول والتصدير",
+    "source": "2876eee333ad",
+    "machineMade": true
+  },
+  "endpoint.disclosure.trail.meaning": {
+    "text": "راجع عمليات الوصول والتصدير والرفض المسجّلة.",
+    "source": "547dfe102ef2",
+    "machineMade": true
+  },
+  "capability.READ_DISCLOSURE_TRAIL.label": {
+    "text": "عرض سجل الوصول والتصدير",
+    "source": "637731605ab4",
+    "machineMade": true
+  },
+  "disclosureKind.ACCESS_REQUESTS.label": {
+    "text": "طلبات الوصول",
+    "source": "34185554f83d",
+    "machineMade": true
+  },
+  "disclosureKind.ATTACHMENT_LIST.label": {
+    "text": "قائمة المرفقات",
+    "source": "422ce0f0e16a",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_ASSIGNEES.label": {
+    "text": "الأشخاص المسؤولون عن الملفات",
+    "source": "484e079f6527",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_LIST.label": {
+    "text": "قائمة الملفات",
+    "source": "6e5d67948527",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_NOTES.label": {
+    "text": "ملاحظات الملف",
+    "source": "54c2a0df2066",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_PARTIES.label": {
+    "text": "أطراف الملف",
+    "source": "8eb8f1a7c97c",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_PAYMENTS.label": {
+    "text": "مدفوعات الملف",
+    "source": "335c4b827ec6",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_SUMMARY.label": {
+    "text": "ملخص الملفات",
+    "source": "8c0199f1bc6e",
+    "machineMade": true
+  },
+  "disclosureKind.OPERATION_PREVIEW.label": {
+    "text": "معاينة العملية",
+    "source": "beed811efa80",
+    "machineMade": true
+  },
+  "disclosureKind.REQUESTER_CONTEXT.label": {
+    "text": "سياق مقدّم الطلب",
+    "source": "5611b1b66c86",
+    "machineMade": true
+  },
+  "disclosureKind.SESSION_TERMINATION.label": {
+    "text": "إنهاء الجلسات",
+    "source": "1e5344765c6d",
+    "machineMade": true
+  },
+  "disclosureKind.OPERATION_LOOKUP.label": {
+    "text": "البحث عن العملية",
+    "source": "2bc69d814487",
+    "machineMade": true
+  },
+  "disclosureKind.OPERATION_RECEIPT.label": {
+    "text": "إيصال العملية",
+    "source": "c625af47a567",
+    "machineMade": true
+  },
+  "disclosureKind.PEOPLE_DIRECTORY.label": {
+    "text": "دليل الحسابات",
+    "source": "3132b11c0d6a",
+    "machineMade": true
+  },
+  "disclosureKind.PEOPLE_GRANTS.label": {
+    "text": "تعيينات الأدوار",
+    "source": "920f9fb81509",
+    "machineMade": true
+  },
+  "disclosureKind.PEOPLE_HISTORY.label": {
+    "text": "سجل الحسابات",
+    "source": "fb6268d1fd68",
+    "machineMade": true
+  },
+  "disclosureKind.REMINDER_LIST.label": {
+    "text": "قائمة التذكيرات",
+    "source": "3ea8b43e40b0",
+    "machineMade": true
+  },
+  "disclosureKind.REMINDER_READ.label": {
+    "text": "عرض التذكير",
+    "source": "0cb40c947b2c",
+    "machineMade": true
+  },
+  "disclosureKind.WORK_VIEWS.label": {
+    "text": "أعداد عناصر العمل",
+    "source": "11bb51897a4f",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_TIMELINE.label": {
+    "text": "قراءة السجل الزمني للملف",
+    "source": "5f8675c4adb3",
+    "machineMade": true
+  },
+  "disclosureKind.REVISION_CONFLICT.label": {
+    "text": "تغييرات الملف منذ المراجعة",
+    "source": "e8267c9cd91a",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_READ.label": {
+    "text": "قراءة الملف",
+    "source": "2d7778153461",
+    "machineMade": true
+  },
+  "disclosureKind.ATTACHMENT_DOWNLOAD.label": {
+    "text": "السماح بتنزيل المرفق",
+    "source": "04e0f6179d20",
+    "machineMade": true
+  },
+  "disclosureKind.ATTACHMENT_PREVIEW.label": {
+    "text": "السماح بمعاينة المرفق",
+    "source": "5e82512366e5",
+    "machineMade": true
+  },
+  "disclosureKind.DIGEST.label": {
+    "text": "الموجز الخاص بالتذكيرات",
+    "source": "b0c80c0e513f",
+    "machineMade": true
+  },
+  "disclosureKind.EXPORT.label": {
+    "text": "التصدير",
+    "source": "3664895579f0",
+    "machineMade": true
+  },
+  "disclosureKind.TRAIL_READ.label": {
+    "text": "قراءة سجل الوصول والتصدير",
+    "source": "42bd45e7fe95",
+    "machineMade": true
+  },
+  "disclosureOutcome.SUCCEEDED.label": {
+    "text": "تم بنجاح",
+    "source": "6d9a6f97a5fd",
+    "machineMade": true
+  },
+  "disclosureOutcome.REFUSED.label": {
+    "text": "مرفوض",
+    "source": "66b873543aeb",
+    "machineMade": true
+  },
+  "input.disclosureKind.label": {
+    "text": "نوع الحدث",
+    "source": "7e047de1d852",
+    "machineMade": true
+  },
+  "input.disclosureKind.hint": {
+    "text": "اختر نوع حدث لتصفية السجل.",
+    "source": "c3a76737f118",
+    "machineMade": true
+  },
+  "input.disclosureKind.rule": {
+    "text": "استخدم نوع حدث إفصاح معروفًا.",
+    "source": "164fcd0efd4a",
+    "machineMade": true
+  },
+  "input.disclosureCaseId.hint": {
+    "text": "أدخل معرّف الملف لتصفية السجل.",
+    "source": "d23a16269a61",
+    "machineMade": true
+  },
+  "input.disclosureCaseId.rule": {
+    "text": "أدخل معرّف الملف بتنسيق UUID.",
+    "source": "172a4f1fca6b",
+    "machineMade": true
+  },
+  "input.disclosureFrom.label": {
+    "text": "من (شامل)",
+    "source": "0186c425ca2e",
+    "machineMade": true
+  },
+  "input.disclosureFrom.hint": {
+    "text": "استخدم UTC بست خانات لكسر الثانية، مثل 2026-11-21T09:30:00.000000Z.",
+    "source": "e36c1c702d68",
+    "machineMade": true
+  },
+  "input.disclosureFrom.rule": {
+    "text": "استخدم وقت UTC يوافق نهاية النطاق أو يسبقها.",
+    "source": "406c5d1a2c26",
+    "machineMade": true
+  },
+  "input.disclosureUntil.label": {
+    "text": "إلى (غير شامل)",
+    "source": "fac51096ac56",
+    "machineMade": true
+  },
+  "input.disclosureUntil.hint": {
+    "text": "أدخل نهاية النطاق بتوقيت UTC بست خانات لكسر الثانية.",
+    "source": "747373b6c910",
+    "machineMade": true
+  },
+  "input.disclosureUntil.rule": {
+    "text": "استخدم وقت UTC يوافق بداية النطاق أو يليها.",
+    "source": "65efce282118",
+    "machineMade": true
+  },
+  "label.disclosureAnyKind": {
+    "text": "كل أنواع الأحداث",
+    "source": "2dcabacd08dc",
+    "machineMade": true
+  },
+  "label.disclosureOutcome": {
+    "text": "نتيجة الإفصاح",
+    "source": "eef0e7aec0f3",
+    "machineMade": true
+  },
+  "label.disclosureExportQuery": {
+    "text": "استعلام التصدير",
+    "source": "9facf63acd8f",
+    "machineMade": true
+  },
+  "label.disclosureExportSelection": {
+    "text": "نطاق التصدير",
+    "source": "c015ee6b5e6e",
+    "machineMade": true
+  },
+  "label.disclosureRowCount": {
+    "text": "الصفوف المعروضة",
+    "source": "0d86103584eb",
+    "machineMade": true
+  },
+  "label.disclosedCases": {
+    "text": "الملفات المفصح عنها",
+    "source": "34ed8ace3cb4",
+    "machineMade": true
+  },
+  "label.disclosedPeople": {
+    "text": "الحسابات المفصح عنها",
+    "source": "5b856c5553bc",
+    "machineMade": true
+  },
+  "label.disclosureExportRowCount": {
+    "text": "الصفوف المصدّرة",
+    "source": "eed4b8cd8379",
+    "machineMade": true
+  },
+  "endpoint.people.requests.label": {
+    "text": "طلبات الوصول",
+    "source": "34185554f83d",
+    "machineMade": true
+  },
+  "endpoint.people.requests.meaning": {
+    "text": "سرد طلبات تسجيل الدخول التي تنتظر صلاحية الوصول.",
+    "source": "cf0e3a6ea687",
+    "machineMade": true
+  },
+  "endpoint.people.requests.dismiss.label": {
+    "text": "تجاهل طلب الوصول",
+    "source": "83aeff49e156",
+    "machineMade": true
+  },
+  "endpoint.people.requests.dismiss.meaning": {
+    "text": "إزالة هذا الطلب دون منح الوصول.",
+    "source": "0201b260d157",
+    "machineMade": true
+  },
+  "caseStage.OPENED.label": {
+    "text": "مفتوح",
+    "source": "b19fb8d1b395",
+    "machineMade": true
+  },
+  "caseStage.DECIDED.label": {
+    "text": "بقرار",
+    "source": "30ba702eee51",
+    "machineMade": true
+  },
+  "caseStage.PAID.label": {
+    "text": "تغطية الدفع",
+    "source": "6be717107bb3",
+    "machineMade": true
+  },
+  "caseStage.CLOSED.label": {
+    "text": "مغلق",
+    "source": "c21ead0614e7",
+    "machineMade": true
+  },
+  "input.responsibleActorFilter.label": {
+    "text": "مرشح الشخص المسؤول",
+    "source": "e2839a467cdc",
+    "machineMade": true
+  },
+  "diagnostic.NOT_OFFERED": {
+    "text": "هذا الإجراء غير متاح. حالة الملف الحالي: {state}. راجع أحدث بيانات المطالبة.",
+    "source": "73e12fd5253c",
+    "machineMade": true
+  },
+  "diagnostic.REMINDER_NOT_OFFERED": {
+    "text": "هذا التذكير غير متاح. حالة التذكير الحالية: {state}. راجع أحدث بيانات التذكير.",
+    "source": "1ae8310d09d9",
+    "machineMade": true
+  },
+  "task.people.admit.label": {
+    "text": "إضافة من طلب وصول",
+    "source": "dfc39a02ed75",
+    "machineMade": true
+  },
+  "task.people.admit.meaning": {
+    "text": "إضافة شخص أو حساب خدمة باسم وأدواره الأولى.",
+    "source": "9ac2ddd33439",
+    "machineMade": true
+  },
+  "field.grants.label": {
+    "text": "الأدوار",
+    "source": "c25337055464",
+    "machineMade": true
+  },
+  "diagnostic.GRANT_COUNT_RANGE": {
+    "text": "اختر عددًا من الأدوار بين 1 و{maximumGrants}.",
+    "source": "478dfffa2d20",
+    "machineMade": true
+  },
+  "diagnostic.DUPLICATE_GRANT": {
+    "text": "اختر كل زوج من الدور والنطاق مرة واحدة فقط.",
+    "source": "0987eca85974",
+    "machineMade": true
+  },
+  "accountState.ACTIVE.label": {
+    "text": "مفعّل وله أدوار",
+    "source": "1ae3edef3f1d",
+    "machineMade": true
+  },
+  "accountState.ACTIVE.meaning": {
+    "text": "الحساب مفعّل وله أدوار معيّنة. تظل كل عملية خاضعة للتحقق من الأهلية والتفويض.",
+    "source": "3d7f59a88f38",
+    "machineMade": true
+  },
+  "accountState.NO_ROLES.label": {
+    "text": "لم يتم تعيين أدوار",
+    "source": "0d59908d2b75",
+    "machineMade": true
+  },
+  "accountState.NO_ROLES.meaning": {
+    "text": "الحساب مسجّل ومفعّل ولكن لم يتم تعيين أدوار له.",
+    "source": "865ca1078a74",
+    "machineMade": true
+  },
+  "accountState.DISABLED.label": {
+    "text": "معطّل",
+    "source": "75081b593d15",
+    "machineMade": true
+  },
+  "accountState.DISABLED.meaning": {
+    "text": "الحساب معطّل. تظل الأدوار المعيّنة مرئية لمراجعة الصلاحيات.",
+    "source": "eb438244f3bd",
+    "machineMade": true
+  },
+  "label.attention": {
+    "text": "يحتاج إلى الانتباه",
+    "source": "c2eb8cd9d956",
+    "machineMade": true
+  },
+  "label.recommendedNext": {
+    "text": "التوصية",
+    "source": "bc92e0e35c9a",
+    "machineMade": true
+  },
+  "label.notApplicable": {
+    "text": "لا ينطبق",
+    "source": "5237c96ac1a2",
+    "machineMade": true
+  },
+  "label.recordedAt": {
+    "text": "وقت التسجيل",
+    "source": "e4cea0827a11",
+    "machineMade": true
+  },
+  "label.installationOperator": {
+    "text": "مشغّل التثبيت",
+    "source": "50798fd4c355",
+    "machineMade": true
+  },
+  "label.recordedBy": {
+    "text": "سجّله",
+    "source": "cebc8d0d5452",
+    "machineMade": true
+  },
+  "label.before": {
+    "text": "قبل",
+    "source": "9bb725005055",
+    "machineMade": true
+  },
+  "label.after": {
+    "text": "بعد",
+    "source": "7b68fe551085",
+    "machineMade": true
+  },
+  "label.changes": {
+    "text": "التغييرات",
+    "source": "bbd4b6a86bc6",
+    "machineMade": true
+  },
+  "label.unchanged": {
+    "text": "دون تغيير",
+    "source": "88b6f7429ce7",
+    "machineMade": true
+  },
+  "label.changesWithheld": {
+    "text": "ليس لديك صلاحية الوصول إلى هذه التغييرات.",
+    "source": "d6194fd34931",
+    "machineMade": true
+  },
+  "label.changesErased": {
+    "text": "مُحيت التغييرات.",
+    "source": "0a63d396429e",
+    "machineMade": true
+  },
+  "field.incidentDate.hint": {
+    "text": "متى وقعت الواقعة.",
+    "source": "ddc981f4ff37",
+    "machineMade": true
+  },
+  "field.receivedDate.hint": {
+    "text": "تاريخ استلام مكتبك لهذه المطالبة.",
+    "source": "2b179e8a82d2",
+    "machineMade": true
+  },
+  "field.incidentCountry.rule": {
+    "text": "استخدم رمزًا معيّنًا رسميًا وفق ISO 3166-1 أو XK.",
+    "source": "1842dd6e8029",
+    "machineMade": true
+  },
+  "field.incidentCountry.hint": {
+    "text": "أين وقعت الواقعة.",
+    "source": "5d6dde720543",
+    "machineMade": true
+  },
+  "field.incidentDescription.hint": {
+    "text": "ما الذي حدث. أضف التفاصيل المهمة لهذه المطالبة.",
+    "source": "85ee20de7828",
+    "machineMade": true
+  },
+  "field.claimedAmount.rule": {
+    "text": "استخدم حتى {maximumIntegerDigits} رقمًا قبل النقطة العشرية وعدد المنازل العشرية الذي تسمح به العملة. استخدم أرقام ASCII والنقطة، دون مسافات أو إشارات أو فواصل أو أصفار زائدة في البداية.",
+    "source": "1d737c355bc8",
+    "machineMade": true
+  },
+  "field.claimedAmount.hint": {
+    "text": "المبلغ الذي يطلبه المطالب.",
+    "source": "f0ed705645cd",
+    "machineMade": true
+  },
+  "field.claimedCurrency.rule": {
+    "text": "{length} أحرف ASCII كبيرة من قائمة عملات ISO 4217 النشطة المدعومة؛ لا تُقبل رموز الصناديق أو الرموز غير الوطنية.",
+    "source": "b28bec5ff787",
+    "machineMade": true
+  },
+  "field.claimedCurrency.hint": {
+    "text": "اختر العملة التي طُلب بها المبلغ.",
+    "source": "a9c7400c8361",
+    "machineMade": true
+  },
+  "field.caseReference.rule": {
+    "text": "استخدم مرجع الملف المعيّن كاملاً، بما يصل إلى {maximumCharacters} محرف ASCII ورقمي التحقق.",
+    "source": "56f5f95bc680",
+    "machineMade": true
+  },
+  "field.caseReference.hint": {
+    "text": "أدخل المرجع المعيّن عند فتح الملف.",
+    "source": "9a782faae879",
+    "machineMade": true
+  },
+  "field.paymentDecisionDate.hint": {
+    "text": "متى تقرر المبلغ الواجب دفعه.",
+    "source": "bb91da5a3bc7",
+    "machineMade": true
+  },
+  "field.payableAmount.rule": {
+    "text": "استخدم حتى {maximumIntegerDigits} رقمًا قبل النقطة العشرية وعدد المنازل العشرية الذي تسمح به العملة. استخدم أرقام ASCII والنقطة، دون مسافات أو إشارات أو فواصل أو أصفار زائدة في البداية.",
+    "source": "1d737c355bc8",
+    "machineMade": true
+  },
+  "field.payableAmount.hint": {
+    "text": "المبلغ الذي تقرر دفعه.",
+    "source": "4f043cfac46b",
+    "machineMade": true
+  },
+  "field.payableCurrency.rule": {
+    "text": "{length} أحرف ASCII كبيرة من قائمة عملات ISO 4217 النشطة المدعومة؛ لا تُقبل رموز الصناديق أو الرموز غير الوطنية.",
+    "source": "b28bec5ff787",
+    "machineMade": true
+  },
+  "field.payableCurrency.hint": {
+    "text": "اختر العملة التي سيُدفع بها المبلغ.",
+    "source": "50e0cf22224e",
+    "machineMade": true
+  },
+  "field.paymentDate.hint": {
+    "text": "متى دُفع هذا المبلغ أو رُدّ.",
+    "source": "a348fea3ea91",
+    "machineMade": true
+  },
+  "field.status.rule": {
+    "text": "هل الملف مفتوح أم مغلق. إغلاق الملف لا يعني أن الدفع قد تمّ.",
+    "source": "ff336eb1fedf",
+    "machineMade": true
+  },
+  "field.status.hint": {
+    "text": "هل ما زال العمل على هذا الملف مفتوحًا.",
+    "source": "fffd4956b488",
+    "machineMade": true
+  },
+  "field.responsibleActor.rule": {
+    "text": "استخدم معرّف UUID الدقيق للحساب المسجل.",
+    "source": "0b1ca0dd22d3",
+    "machineMade": true
+  },
+  "field.responsibleActor.hint": {
+    "text": "من يتولى هذا الملف.",
+    "source": "3512f100a1a3",
+    "machineMade": true
+  },
+  "field.handlingSummary.hint": {
+    "text": "الوضع الحالي وما يلزم عمله.",
+    "source": "005333f39f9d",
+    "machineMade": true
+  },
+  "field.operationId.rule": {
+    "text": "UUID بالإصدار 7 يعرّف هذا التغيير. أعد استخدامه فقط لإعادة محاولة التغيير نفسه.",
+    "source": "f6d7498097ed",
+    "machineMade": true
+  },
+  "field.operationId.hint": {
+    "text": "احتفظ بهذا المعرّف إذا احتجت إلى التحقق من نتيجة التغيير.",
+    "source": "e8127247ede6",
+    "machineMade": true
+  },
+  "field.expectedRevision.rule": {
+    "text": "استخدم إصدار العنصر الذي راجعته. يتطلب إنشاء الحساب صفرًا.",
+    "source": "571e2d58954c",
+    "machineMade": true
+  },
+  "field.expectedRevision.hint": {
+    "text": "راجع أحدث حالة للعنصر قبل تغييره.",
+    "source": "b34e81e4f1ba",
+    "machineMade": true
+  },
+  "field.reason.hint": {
+    "text": "لماذا يلزم هذا التغيير.",
+    "source": "5807ee313f68",
+    "machineMade": true
+  },
+  "field.principal.kind.rule": {
+    "text": "هل تنتمي هوية تسجيل الدخول إلى حساب بشري أم حساب خدمة؟",
+    "source": "47ee5fa95d50",
+    "machineMade": true
+  },
+  "field.principal.kind.hint": {
+    "text": "اختر حسابًا بشريًا أو حساب خدمة.",
+    "source": "f3f87211e7cd",
+    "machineMade": true
+  },
+  "field.principal.issuer.rule": {
+    "text": "جهة إصدار HTTPS المطابقة لهوية تسجيل الدخول المستهدفة.",
+    "source": "beb302020cde",
+    "machineMade": true
+  },
+  "field.principal.issuer.hint": {
+    "text": "موفر تسجيل الدخول لهذا الحساب.",
+    "source": "f498f8b21cc0",
+    "machineMade": true
+  },
+  "field.principal.subject.rule": {
+    "text": "معرّف الموضوع أو العميل الثابت لهوية تسجيل الدخول المستهدفة.",
+    "source": "d1266b4fe2bd",
+    "machineMade": true
+  },
+  "field.principal.subject.hint": {
+    "text": "معرّف الحساب لدى موفر تسجيل الدخول.",
+    "source": "e507ab2a5a13",
+    "machineMade": true
+  },
+  "field.profile.displayName.hint": {
+    "text": "الاسم الذي سيظهر للآخرين في ClaimGrind.",
+    "source": "c4c16a9ce4b7",
+    "machineMade": true
+  },
+  "field.profile.contact.hint": {
+    "text": "بيانات اختيارية للتواصل مع هذا الحساب.",
+    "source": "c40419be0609",
+    "machineMade": true
+  },
+  "field.grants.rule": {
+    "text": "من 1 إلى {maximumGrants} من أزواج الدور والملف المختلفة. حدد الملف بمرجعه الدقيق.",
+    "source": "d0ade9e832a8",
+    "machineMade": true
+  },
+  "field.grants.hint": {
+    "text": "أضف الأدوار التي يحتاجها الحساب وحدد أين تنطبق.",
+    "source": "d5157eb5b897",
+    "machineMade": true
+  },
+  "field.role.rule": {
+    "text": "دور القدرة المراد منحه أو سحبه.",
+    "source": "5200f053cb35",
+    "machineMade": true
+  },
+  "field.role.hint": {
+    "text": "ما الصلاحيات التي ينبغي منحها لهذا الحساب.",
+    "source": "82f74f6f8210",
+    "machineMade": true
+  },
+  "field.limit.rule": {
+    "text": "الحد الأقصى لعدد الصفوف المعادة في هذه الصفحة.",
+    "source": "3be08d2294cb",
+    "machineMade": true
+  },
+  "field.limit.hint": {
+    "text": "كم نتيجة تُعرض في كل مرة.",
+    "source": "862c69b216db",
+    "machineMade": true
+  },
+  "field.cursor.rule": {
+    "text": "مؤشر الصفحة التالية من الاستجابة السابقة.",
+    "source": "28ace76eeb26",
+    "machineMade": true
+  },
+  "field.cursor.hint": {
+    "text": "تابع إلى النتائج التالية.",
+    "source": "d0f6191b7a15",
+    "machineMade": true
+  },
+  "field.text.hint": {
+    "text": "ابحث عن ملف بالمرجع أو المطالب أو شركة التأمين.",
+    "source": "85c1e3c50baf",
+    "machineMade": true
+  },
+  "field.reminderId.rule": {
+    "text": "المعرف الثابت لتذكير واحد في هذا الملف.",
+    "source": "75b144c00d7f",
+    "machineMade": true
+  },
+  "field.reminderId.hint": {
+    "text": "اختر التذكير الذي تريد تغييره.",
+    "source": "45cd075a5640",
+    "machineMade": true
+  },
+  "field.reminderAction.rule": {
+    "text": "استخدم سطرًا واحدًا من النص العادي، حتى {maximumScalars} قيمة Unicode مفردة.",
+    "source": "c43c883a8a17",
+    "machineMade": true
+  },
+  "field.reminderAction.hint": {
+    "text": "ما الذي يجب فعله بعد ذلك.",
+    "source": "519a734862e6",
+    "machineMade": true
+  },
+  "field.reminderDueDate.rule": {
+    "text": "استخدم تاريخًا ميلاديًا بصيغة YYYY-MM-DD. تُقبل التواريخ الماضية والمستقبلية.",
+    "source": "5ba5ae626394",
+    "machineMade": true
+  },
+  "field.reminderDueDate.hint": {
+    "text": "متى يحين موعد هذا الإجراء.",
+    "source": "869b1b89088f",
+    "machineMade": true
+  },
+  "field.expectedWorkRevision.rule": {
+    "text": "إصدار العمل الذي راجعته. إصدارات الحقائق المالية مستقلة.",
+    "source": "8367845c96d8",
+    "machineMade": true
+  },
+  "field.expectedWorkRevision.hint": {
+    "text": "راجع أحدث تفاصيل عمل الملف قبل تغييرها.",
+    "source": "c027907e839b",
+    "machineMade": true
+  },
+  "field.expectedReminderRevision.rule": {
+    "text": "استخدم رقم الإصدار الموجب لهذا التذكير كما راجعته. للتذكيرات الأخرى إصدارات مستقلة.",
+    "source": "0d06e24db334",
+    "machineMade": true
+  },
+  "field.expectedReminderRevision.hint": {
+    "text": "راجع أحدث تذكير قبل تغييره.",
+    "source": "212bd0b60272",
+    "machineMade": true
+  },
+  "input.scope.rule": {
+    "text": "ما إذا كان الدور ينطبق على التثبيت أو على ملف واحد.",
+    "source": "203e1f55cc8f",
+    "machineMade": true
+  },
+  "input.scope.hint": {
+    "text": "اختر أين ينطبق هذا الدور.",
+    "source": "784a1e8ee628",
+    "machineMade": true
+  },
+  "input.actorId.rule": {
+    "text": "أدخل معرّف UUID للحساب.",
+    "source": "80981e297dbb",
+    "machineMade": true
+  },
+  "input.actorId.hint": {
+    "text": "اختر الحساب الذي تريد مراجعة صلاحياته.",
+    "source": "e258953ada04",
+    "machineMade": true
+  },
+  "input.caseId.rule": {
+    "text": "معرّف UUID الثابت لعملية OPEN المقبولة.",
+    "source": "82ff12a11221",
+    "machineMade": true
+  },
+  "input.caseId.hint": {
+    "text": "اختر الملف.",
+    "source": "a227ac8a86b0",
+    "machineMade": true
+  },
+  "input.lifecycle.rule": {
+    "text": "احصر النتائج في دورات الحياة المختارة. إذا لم تحدد المرشح، تُدرج جميع دورات الحياة.",
+    "source": "ebd7b5d4233e",
+    "machineMade": true
+  },
+  "input.status.rule": {
+    "text": "حصر النتائج في ملفات الفتح أو الإغلاق المحددة. لا تحمل الملفات الممحوة حالة.",
+    "source": "4681d2777c7f",
+    "machineMade": true
+  },
+  "input.status.hint": {
+    "text": "هل ما زال العمل على هذا الملف مفتوحًا.",
+    "source": "fffd4956b488",
+    "machineMade": true
+  },
+  "input.progress.rule": {
+    "text": "حصر النتائج في الملفات التي لم يُتخذ فيها قرار أو اتُّخذ فيها قرار أو سُجّل دفعها. لا تحمل الملفات الممحوة تقدمًا للدفع.",
+    "source": "4b11514071d0",
+    "machineMade": true
+  },
+  "input.caseView.rule": {
+    "text": "اختر عرضًا محددًا للملفات. تحدد عوامل التصفية الأخرى النتائج بشكل إضافي.",
+    "source": "f7d985fc86fb",
+    "machineMade": true
+  },
+  "input.responsibleActorFilter.rule": {
+    "text": "اعرض الملفات الشخص المسؤولة إلى الشخص المسؤول المحدد ضمن نطاق الملفات التي يحق لك قراءتها، مع تطبيق عوامل التصفية الأخرى.",
+    "source": "285b686608d4",
+    "machineMade": true
+  },
+  "input.reminderView.rule": {
+    "text": "اختر طريقة عرض قياسية للتذكيرات. تُضيّق عوامل تصفية الحالة والإسناد والتاريخ والنص والملف المحددة النتائج أكثر.",
+    "source": "f7854da89426",
+    "machineMade": true
+  },
+  "input.timelineFilter.rule": {
+    "text": "اعرض وقائع الملف أو العمل والتذكيرات. اترك الخيار فارغًا لعرض الاثنين.",
+    "source": "b509fa37dbfc",
+    "machineMade": true
+  },
+  "input.timelineFilter.hint": {
+    "text": "اختر التغييرات التي تريد عرضها.",
+    "source": "2e4de5dc64ba",
+    "machineMade": true
+  },
+  "input.order.rule": {
+    "text": "رتب حسب المرجع أو آخر تغيير في بيانات الملف أو تاريخ الاستلام أو أقرب تاريخ لتذكير معلق. تظهر التغييرات الأحدث أولًا. تظهر تواريخ الاستلام والتذكير الأقدم أولًا، وتظهر التواريخ غير المسجلة في النهاية. يكسر المرجع التعادل.",
+    "source": "9bf08ffbeef7",
+    "machineMade": true
+  },
+  "input.order.hint": {
+    "text": "اختر ترتيب النتائج.",
+    "source": "605e54f803e9",
+    "machineMade": true
+  },
+  "input.assignment.rule": {
+    "text": "تصفية الملفات التي يمكنك عرضها حسب الشخص المسؤول. صلاحية العرض وحدها لا تجعل أحدًا مسؤولًا.",
+    "source": "c1fd9ddc9516",
+    "machineMade": true
+  },
+  "input.nextReminderTiming.rule": {
+    "text": "تصنيف كل ملف بحسب أقرب تذكير معلق: متأخر أو اليوم أو قادم أو بلا تذكير معلق أو غير نشط. لتواريخ التذكيرات الفردية مرشح منفصل في القائمة.",
+    "source": "4ee74c3f8c1a",
+    "machineMade": true
+  },
+  "input.reminderState.rule": {
+    "text": "اختر السجلات الحالية المعلقة أو المكتملة أو الملغاة. الإغفال يختار التذكيرات المعلقة.",
+    "source": "dc7650ae567a",
+    "machineMade": true
+  },
+  "input.reminderDue.rule": {
+    "text": "ترشيح تواريخ التذكيرات الفردية بحسب تاريخ العمل للتثبيت؛ ويختلف عن أقرب استحقاق للملف.",
+    "source": "e22d6ed24c26",
+    "machineMade": true
+  },
+  "input.includeInactive.rule": {
+    "text": "تضمين العمل على الملفات المغلقة أو المبطلة صراحة. تحتفظ التذكيرات المعلقة بتواريخها وحالتها.",
+    "source": "c8addb209dac",
+    "machineMade": true
+  },
+  "group.registration.rule": {
+    "text": "إبقاء بيانات التسجيل أو تحديث البيانات المختارة. تبقى البيانات غير المحددة كما هي، ويجب إدخال المبلغ والعملة معًا.",
+    "source": "b1e2f43d3bf8",
+    "machineMade": true
+  },
+  "group.registration.hint": {
+    "text": "اختر التفاصيل التي تريد تغييرها.",
+    "source": "d7cfcb3fc991",
+    "machineMade": true
+  },
+  "group.decision.rule": {
+    "text": "احتفظ بالقرار أو حدّث البيانات المختارة أو أفرغ خانة القرار. يجب إدخال المبلغ والعملة معًا.",
+    "source": "76320d908964",
+    "machineMade": true
+  },
+  "group.decision.hint": {
+    "text": "اختر التفاصيل التي تريد تغييرها.",
+    "source": "d7cfcb3fc991",
+    "machineMade": true
+  },
+  "group.payment.rule": {
+    "text": "احتفظ بتاريخ الدفع المسجّل أو استبدله أو أكّده مجددًا أو أفرغ خانته. يظل التاريخ نفسه عند إعادة تأكيده. لا يؤدي إفراغ الخانة إلى رد الأموال.",
+    "source": "91a10732687a",
+    "machineMade": true
+  },
+  "group.payment.hint": {
+    "text": "اختر التفاصيل التي تريد تغييرها.",
+    "source": "d7cfcb3fc991",
+    "machineMade": true
+  },
+  "diagnostic.CALENDAR_DATE_REQUIRED.gui": {
+    "text": "أدخل تاريخًا صحيحًا.",
+    "source": "8d5f43e9e470",
+    "machineMade": true
+  },
+  "diagnostic.COUNTRY_FORMAT.gui": {
+    "text": "اختر رمز بلد مدعومًا مثل LV أو XK.",
+    "source": "03cf24c49011",
+    "machineMade": true
+  },
+  "diagnostic.CURRENCY_FORMAT.gui": {
+    "text": "اختر رمز عملة مدعومًا، مثل EUR. لا تُقبل رموز الصناديق أو الرموز غير الوطنية.",
+    "source": "02e7d4481412",
+    "machineMade": true
+  },
+  "diagnostic.EXPECTED_REVISION_RANGE.gui": {
+    "text": "راجع أحدث سجل قبل تغييره.",
+    "source": "02df940bf32a",
+    "machineMade": true
+  },
+  "diagnostic.REFERENCE_FORMAT.gui": {
+    "text": "تحقق من مرجع الملف الكامل، بما في ذلك الشرطات وأرقام التحقق.",
+    "source": "ceed13883bd3",
+    "machineMade": true
+  },
+  "diagnostic.ROLE_SCOPE_NOT_APPLICABLE.gui": {
+    "text": "اختر دورًا يمكن استخدامه هنا.",
+    "source": "bc1c13776d33",
+    "machineMade": true
+  },
+  "diagnostic.DUPLICATE_GRANT.gui": {
+    "text": "اختر كل دور ومكان تطبيقه مرة واحدة فقط.",
+    "source": "7a0f01238fda",
+    "machineMade": true
+  },
+  "task.case.open.done": {
+    "text": "فُتح الملف.",
+    "source": "87e4c2288a79",
+    "machineMade": true
+  },
+  "task.case.amendRegistration.done": {
+    "text": "حُدّثت بيانات التسجيل.",
+    "source": "bf64cd9ad6ac",
+    "machineMade": true
+  },
+  "task.case.correct.done": {
+    "text": "صُحّحت بيانات الملف.",
+    "source": "a36e2011a7df",
+    "machineMade": true
+  },
+  "task.case.decide.done": {
+    "text": "سُجّل قرار الدفع.",
+    "source": "5c37a8e391bc",
+    "machineMade": true
+  },
+  "task.case.withdrawDecision.done": {
+    "text": "سُحب قرار الدفع.",
+    "source": "264b3e2b75e7",
+    "machineMade": true
+  },
+  "task.case.recordPayment.done": {
+    "text": "سُجّل الدفع.",
+    "source": "08d843e2c987",
+    "machineMade": true
+  },
+  "task.case.close.done": {
+    "text": "أُغلق الملف.",
+    "source": "e474c5de64f5",
+    "machineMade": true
+  },
+  "task.case.reopen.done": {
+    "text": "أُعيد فتح الملف.",
+    "source": "2f0851679340",
+    "machineMade": true
+  },
+  "task.case.void.done": {
+    "text": "أُبطل الملف.",
+    "source": "3879f4c74f67",
+    "machineMade": true
+  },
+  "task.case.void.consequence": {
+    "text": "يبقى الملف مسجلًا ويخرج من العمل اليومي حتى يُعاد تفعيله.",
+    "source": "b10ae3c17e24",
+    "machineMade": true
+  },
+  "task.case.reinstate.done": {
+    "text": "أُعيد تفعيل الملف.",
+    "source": "e8b79ac26253",
+    "machineMade": true
+  },
+  "task.case.reinstate.consequence": {
+    "text": "يصبح الملف نشطًا مجددًا. وتبقى حالته مفتوحة أو مغلقة كما هي.",
+    "source": "d174ff361378",
+    "machineMade": true
+  },
+  "task.case.erase.done": {
+    "text": "مُحي الملف.",
+    "source": "c808ff2c3abd",
+    "machineMade": true
+  },
+  "task.case.erase.consequence": {
+    "text": "يؤدي هذا الإجراء إلى محو البيانات الخاصة والمرفقات وملاحظات الملفات المرتبطة وأهدافها من السجل النشط نهائيًا. يبقى معرّف الملف والمرجع وسجل التغييرات. ولا تتأثر النسخ المحفوظة في أماكن أخرى.",
+    "source": "f321e6898ede",
+    "machineMade": true
+  },
+  "task.people.register.done": {
+    "text": "سُجّل الحساب.",
+    "source": "8beb0718d0ce",
+    "machineMade": true
+  },
+  "task.people.admit.done": {
+    "text": "تمت إضافة الحساب.",
+    "source": "4797d0681dd3",
+    "machineMade": true
+  },
+  "task.people.admit.consequence": {
+    "text": "يضيف هذا الحساب ويحفظ ملفه الحسابي ويسجل جميع الأدوار المحددة معًا.",
+    "source": "9f450fe5937d",
+    "machineMade": true
+  },
+  "task.people.setProfile.done": {
+    "text": "حُدّث الملف الشخصي.",
+    "source": "3a06720a52cb",
+    "machineMade": true
+  },
+  "task.people.eraseProfile.done": {
+    "text": "مُحي الملف الشخصي.",
+    "source": "3f92d421b5a7",
+    "machineMade": true
+  },
+  "task.people.eraseProfile.consequence": {
+    "text": "يؤدي هذا إلى محو الاسم وبيانات الاتصال المحفوظة نهائيًا. وتظهر التغييرات السابقة باسم حساب مجهول.",
+    "source": "a8af8c3aa4bc",
+    "machineMade": true
+  },
+  "task.people.grant.done": {
+    "text": "مُنح الدور.",
+    "source": "58d5cb320b79",
+    "machineMade": true
+  },
+  "task.people.grant.consequence": {
+    "text": "يسجل هذا تعيين الدور المحدد لهذا الحساب.",
+    "source": "2516ad2235ce",
+    "machineMade": true
+  },
+  "task.people.revoke.done": {
+    "text": "سُحب الدور.",
+    "source": "8cb5dd549927",
+    "machineMade": true
+  },
+  "task.people.revoke.consequence": {
+    "text": "يزيل هذا الإجراء تعيين الدور المحدد.",
+    "source": "04f9c1d1eb16",
+    "machineMade": true
+  },
+  "task.people.enable.done": {
+    "text": "فُعّل الحساب.",
+    "source": "bc5cec779f5e",
+    "machineMade": true
+  },
+  "task.people.disable.done": {
+    "text": "عُطّل الحساب.",
+    "source": "baa0517c0ffc",
+    "machineMade": true
+  },
+  "task.people.disable.consequence": {
+    "text": "يفقد هذا الحساب الوصول إلى ClaimGrind. وتبقى تغييراته المسجلة محفوظة.",
+    "source": "e77c8b1688f3",
+    "machineMade": true
+  },
+  "task.work.update.done": {
+    "text": "حُدّث عمل الملف.",
+    "source": "fbdedb4562e0",
+    "machineMade": true
+  },
+  "task.reminder.create.done": {
+    "text": "أُضيف التذكير.",
+    "source": "5e9e2dcc0b92",
+    "machineMade": true
+  },
+  "task.reminder.update.done": {
+    "text": "حُدّث التذكير.",
+    "source": "b744baec4246",
+    "machineMade": true
+  },
+  "task.reminder.complete.done": {
+    "text": "أُكمل التذكير.",
+    "source": "7b359664f423",
+    "machineMade": true
+  },
+  "task.reminder.cancel.done": {
+    "text": "أُلغي التذكير.",
+    "source": "d4f1d5514d81",
+    "machineMade": true
+  },
+  "task.reminder.reopen.done": {
+    "text": "أُعيد فتح التذكير.",
+    "source": "8b94105daf2b",
+    "machineMade": true
+  },
+  "task.reminder.completeAndPlanNext.done": {
+    "text": "أُكمل التذكير وخُطط للإجراء التالي.",
+    "source": "517d4d197f41",
+    "machineMade": true
+  },
+  "endpoint.people.requests.dismiss.done": {
+    "text": "تم استبعاد طلب الوصول.",
+    "source": "5dcca45467bc",
+    "machineMade": true
+  },
+  "label.accountState": {
+    "text": "حالة الحساب",
+    "source": "f4d5f36fe0e2",
+    "machineMade": true
+  },
+  "label.responsibleCases": {
+    "text": "الملفات المفتوحة التي يتولاها المسؤول",
+    "source": "a47fb8d59c46",
+    "machineMade": true
+  },
+  "label.account": {
+    "text": "الحساب",
+    "source": "7e1b0d5641f2",
+    "machineMade": true
+  },
+  "label.targetAccount": {
+    "text": "الحساب المعدّل",
+    "source": "ee6c6ad65095",
+    "machineMade": true
+  },
+  "label.sequence": {
+    "text": "رقم السجل",
+    "source": "262fca96392a",
+    "machineMade": true
+  },
+  "label.requestedName": {
+    "text": "الاسم الإرشادي",
+    "source": "741265bd9824",
+    "machineMade": true
+  },
+  "label.requestedUsername": {
+    "text": "اسم المستخدم الإرشادي",
+    "source": "75bb7e312e9b",
+    "machineMade": true
+  },
+  "label.requestedEmail": {
+    "text": "البريد الإلكتروني الإرشادي",
+    "source": "fa8e4fb681b6",
+    "machineMade": true
+  },
+  "label.accessRequest": {
+    "text": "طلب الوصول",
+    "source": "8096ea7049c2",
+    "machineMade": true
+  },
+  "label.profileHintStatus": {
+    "text": "معلومات الاسم واسم المستخدم",
+    "source": "fa2a1e0507a9",
+    "machineMade": true
+  },
+  "label.emailHintStatus": {
+    "text": "التحقق من البريد الإلكتروني",
+    "source": "4d225196c4e2",
+    "machineMade": true
+  },
+  "label.unverifiedProviderHint": {
+    "text": "قدّم موفّر الهوية هذه المعلومات دون التحقّق منها.",
+    "source": "fb9aebf8d4a1",
+    "machineMade": true
+  },
+  "label.providerVerifiedEmail": {
+    "text": "تحقّق موفّر الهوية من عنوان البريد الإلكتروني هذا.",
+    "source": "8ad97fcd3941",
+    "machineMade": true
+  },
+  "label.firstSeen": {
+    "text": "أول طلب",
+    "source": "e2b217b3bde9",
+    "machineMade": true
+  },
+  "label.lastSeen": {
+    "text": "آخر طلب",
+    "source": "45003edbe039",
+    "machineMade": true
+  },
+  "label.capabilities": {
+    "text": "الأذونات",
+    "source": "abccc78cc93c",
+    "machineMade": true
+  },
+  "label.views": {
+    "text": "العروض المتاحة",
+    "source": "a9a9831ca336",
+    "machineMade": true
+  },
+  "label.installationId": {
+    "text": "معرّف التثبيت",
+    "source": "a20e85bba3cf",
+    "machineMade": true
+  },
+  "label.productVersion": {
+    "text": "إصدار المنتج",
+    "source": "9bb14a0cefac",
+    "machineMade": true
+  },
+  "label.businessDate": {
+    "text": "تاريخ العمل",
+    "source": "e727f917d3c3",
+    "machineMade": true
+  },
+  "label.timeZone": {
+    "text": "المنطقة الزمنية",
+    "source": "b9fe1464783e",
+    "machineMade": true
+  },
+  "label.total": {
+    "text": "الإجمالي",
+    "source": "c9b3c38247f7",
+    "machineMade": true
+  },
+  "label.cases": {
+    "text": "الملفات",
+    "source": "2249bd503ec4",
+    "machineMade": true
+  },
+  "label.claimedTotals": {
+    "text": "إجمالي المطالبات حسب العملة",
+    "source": "03421d768ad1",
+    "machineMade": true
+  },
+  "label.payableTotals": {
+    "text": "إجمالي المبالغ المستحقة حسب العملة",
+    "source": "5132fda471f1",
+    "machineMade": true
+  },
+  "boolean.TRUE.label": {
+    "text": "نعم",
+    "source": "85a39ab345d6",
+    "machineMade": true
+  },
+  "boolean.FALSE.label": {
+    "text": "لا",
+    "source": "1ea442a134b2",
+    "machineMade": true
+  },
+  "view.CASES.label": {
+    "text": "الملفات",
+    "source": "2249bd503ec4",
+    "machineMade": true
+  },
+  "view.PEOPLE.label": {
+    "text": "الحسابات والوصول",
+    "source": "e5e5c1404727",
+    "machineMade": true
+  },
+  "view.OPERATIONS.label": {
+    "text": "العمليات",
+    "source": "358cc201f87d",
+    "machineMade": true
+  },
+  "label.details": {
+    "text": "التفاصيل",
+    "source": "45989de49fb7",
+    "machineMade": true
+  },
+  "field.directorySearch.label": {
+    "text": "البحث عن حسابات",
+    "source": "904f3f107245",
+    "machineMade": true
+  },
+  "field.directorySearch.hint": {
+    "text": "ابحث في الأسماء أو بيانات الاتصال المحفوظة حاليًا.",
+    "source": "67c9d6f805b1",
+    "machineMade": true
+  },
+  "field.directorySearch.rule": {
+    "text": "استخدم حتى {maximumCharacters} حرفًا. لا تهم حالة الأحرف.",
+    "source": "93fa90aba753",
+    "machineMade": true
+  },
+  "label.installationRoleAssigned": {
+    "text": "دور معيّن على مستوى التثبيت",
+    "source": "334357fa72e6",
+    "machineMade": true
+  },
+  "label.caseRoleAssignments": {
+    "text": "إسنادات الدور للملفات",
+    "source": "56c44e688151",
+    "machineMade": true
+  },
+  "label.directRoles": {
+    "text": "الأدوار المباشرة",
+    "source": "57010719ec0f",
+    "machineMade": true
+  },
+  "label.inheritedRoles": {
+    "text": "أدوار التثبيت",
+    "source": "b9277081250e",
+    "machineMade": true
+  },
+  "label.effect": {
+    "text": "الأثر",
+    "source": "2252d5cf9376",
+    "machineMade": true
+  },
+  "label.recordedChange": {
+    "text": "التغيير المسجّل",
+    "source": "595214b94033",
+    "machineMade": true
+  },
+  "label.recordedFacts": {
+    "text": "البيانات المسجّلة",
+    "source": "2c506eb5768e",
+    "machineMade": true
+  },
+  "label.detailsWithheld": {
+    "text": "ليس لديك صلاحية الوصول إلى هذه التفاصيل.",
+    "source": "d23b2f106566",
+    "machineMade": true
+  },
+  "label.technicalDetails": {
+    "text": "التفاصيل الفنية",
+    "source": "890ab358a55d",
+    "machineMade": true
+  },
+  "label.recorded": {
+    "text": "تم التسجيل.",
+    "source": "6f77cb394836",
+    "machineMade": true
+  },
+  "label.alreadyRecorded": {
+    "text": "مسجّل بالفعل.",
+    "source": "02a4fc57f331",
+    "machineMade": true
+  },
+  "label.stages": {
+    "text": "مراحل الملف",
+    "source": "8a706bf4add1",
+    "machineMade": true
+  },
+  "label.currentStage": {
+    "text": "المرحلة الحالية",
+    "source": "91766a00731b",
+    "machineMade": true
+  },
+  "label.stageCompleted": {
+    "text": "مكتملة",
+    "source": "22a970d2e5b1",
+    "machineMade": true
+  },
+  "label.stageDate": {
+    "text": "التاريخ",
+    "source": "99c40ab40592",
+    "machineMade": true
+  },
+  "label.stageAmount": {
+    "text": "المبلغ",
+    "source": "49e96d7cdf58",
+    "machineMade": true
+  },
+  "label.stageReinstated": {
+    "text": "أُعيد تفعيل الملف. تبقى تواريخ المراحل السابقة ضمن البيانات المسجّلة.",
+    "source": "fcb51fd4effa",
+    "machineMade": true
+  },
+  "label.summaryChangedAt": {
+    "text": "تاريخ تعديل الملخص",
+    "source": "7a864ec4cf9a",
+    "machineMade": true
+  },
+  "label.summaryRecordedBy": {
+    "text": "كاتب الملخص",
+    "source": "0a42850c2ef1",
+    "machineMade": true
+  },
+  "label.unavailableActions": {
+    "text": "الإجراءات غير المتاحة",
+    "source": "8c8d95b95e90",
+    "machineMade": true
+  },
+  "label.authenticated": {
+    "text": "تمت المصادقة",
+    "source": "6ab694cfc6fa",
+    "machineMade": true
+  },
+  "label.contractIdentity": {
+    "text": "معرّف العقد",
+    "source": "002a152b2dfc",
+    "machineMade": true
+  },
+  "label.signedOut": {
+    "text": "تم تسجيل الخروج.",
+    "source": "c99a647715b4",
+    "machineMade": true
+  },
+  "input.roleFilter.label": {
+    "text": "تصفية حسب الدور",
+    "source": "919616461a99",
+    "machineMade": true
+  },
+  "input.roleFilter.hint": {
+    "text": "ابحث عن الحسابات التي لها هذا الدور، بما فيها الحسابات المعطلة.",
+    "source": "fb3112ed6597",
+    "machineMade": true
+  },
+  "input.roleFilter.rule": {
+    "text": "طابق تعيينات الأدوار المعترف بها على مستوى التثبيت أو الملفات الفردية. لا يختبر المرشح الصلاحيات الحالية أو ما إذا كان الحساب مفعّلًا.",
+    "source": "7c1f18508d0a",
+    "machineMade": true
+  },
+  "role.OWNER.meaning": {
+    "text": "يدير الحسابات والملفات الحسابية والأدوار. لا يمنح صلاحية الوصول إلى الملفات.",
+    "source": "f4922d2fcc44",
+    "machineMade": true
+  },
+  "role.CASE_READER.meaning": {
+    "text": "يعرض الملفات وسجلها الأساسي.",
+    "source": "ed9a4b343f15",
+    "machineMade": true
+  },
+  "role.CASE_REGISTRAR.meaning": {
+    "text": "يسجل تفاصيل المطالبات ويصححها ويعرض الملفات وسجلها الأساسي. يتطلب فتح ملفات جديدة هذا الدور لجميع الملفات.",
+    "source": "1c5e9dc7aa0f",
+    "machineMade": true
+  },
+  "role.CASE_HANDLER.meaning": {
+    "text": "يتولى الملفات: يسجل القرارات ويغلق الملفات ويعيد فتحها ويعرض السجل الكامل. يتولى الحسابات فقط المسؤوليات والملخصات والتذكيرات. يتطلب فتح ملفات جديدة هذا الدور لجميع الملفات.",
+    "source": "7093544b3e28",
+    "machineMade": true
+  },
+  "role.PAYMENT_RECORDER.meaning": {
+    "text": "يسجّل تواريخ الدفع ويفرغ خاناتها، ويعرض الملفات وسجلّها الأساسي. لا يرسل المال.",
+    "source": "fdc63f0a37f2",
+    "machineMade": true
+  },
+  "role.DATA_STEWARD.meaning": {
+    "text": "يبطل الملفات ويعيد تفعيلها ويمحوها ويعرض الملفات وسجلها الأساسي. للحسابات فقط.",
+    "source": "908b83e17f56",
+    "machineMade": true
+  },
+  "role.AUDITOR.meaning": {
+    "text": "يعرض الملفات وسجلها الكامل. ومع هذا الدور لجميع الملفات، يعرض أيضًا الحسابات والصلاحيات وسجل الوصول والتصدير. لا يمكنه تغيير شيء.",
+    "source": "ad459d365859",
+    "machineMade": true
+  },
+  "timeline.event.responsibilityAssigned": {
+    "text": "أُسندت المسؤولية إلى {person}",
+    "source": "1cea0340442f",
+    "machineMade": true
+  },
+  "timeline.event.responsibilityCleared": {
+    "text": "لم يعد {person} مسؤولًا",
+    "source": "c7f660305433",
+    "machineMade": true
+  },
+  "timeline.event.handlingSummaryAdded": {
+    "text": "أُضيف ملخص المعالجة",
+    "source": "3a01b6b4766a",
+    "machineMade": true
+  },
+  "timeline.event.handlingSummaryChanged": {
+    "text": "عُدّل ملخص المعالجة",
+    "source": "d3f10a0b9c6d",
+    "machineMade": true
+  },
+  "timeline.event.handlingSummaryCleared": {
+    "text": "أُفرغ ملخص المعالجة",
+    "source": "36f0669f42f8",
+    "machineMade": true
+  },
+  "timeline.event.reminderPlanned": {
+    "text": "خُطط للتذكير «{action}» بتاريخ {due}",
+    "source": "bc4358db80c1",
+    "machineMade": true
+  },
+  "timeline.event.reminderChanged": {
+    "text": "عُدّل التذكير «{action}»",
+    "source": "d9b3c3c176d0",
+    "machineMade": true
+  },
+  "timeline.event.reminderCompleted": {
+    "text": "أُكمل التذكير «{action}»",
+    "source": "75b9b8bb82a7",
+    "machineMade": true
+  },
+  "timeline.event.reminderCancelled": {
+    "text": "أُلغي التذكير «{action}»",
+    "source": "db0f0854bd37",
+    "machineMade": true
+  },
+  "timeline.event.reminderReopened": {
+    "text": "أُعيد فتح التذكير «{action}» بتاريخ {due}",
+    "source": "8c4f1a5f4c44",
+    "machineMade": true
+  },
+  "timeline.event.reminderCompletedAndPlanned": {
+    "text": "أُكمل «{completedAction}»؛ وخُطط لـ«{nextReminder}» بتاريخ {nextDue}",
+    "source": "d5f74459e998",
+    "machineMade": true
+  },
+  "diagnostic.OPERATION_ID_OUT_OF_WINDOW": {
+    "text": "أُعد هذا التغيير منذ مدة طويلة، أو ساعة هذا الجهاز غير صحيحة. أعد إعداده.",
+    "source": "989756780f37",
+    "machineMade": true
+  },
+  "endpoint.operation.get.label": {
+    "text": "التحقق من تغيير",
+    "source": "026230b34d61",
+    "machineMade": true
+  },
+  "endpoint.operation.get.meaning": {
+    "text": "يبين ما إذا كان التغيير قد سُجّل في السجل الحالي. بعد مرور {window} على إعداد التغيير، يمكن للتحقق الناجح أن يؤكد نهائيًا عدم تسجيله في السجل الحالي.",
+    "source": "94dd8cc746bc",
+    "machineMade": true
+  },
+  "endpoint.work.views.label": {
+    "text": "عروض العمل",
+    "source": "f48e918dd51a",
+    "machineMade": true
+  },
+  "endpoint.work.views.meaning": {
+    "text": "عدد الملفات والتذكيرات في كل عرض اليوم.",
+    "source": "e6e16f38405a",
+    "machineMade": true
+  },
+  "historyAccess.NONE.label": {
+    "text": "لا توجد صلاحية لعرض السجل",
+    "source": "7b14d63fd5c6",
+    "machineMade": true
+  },
+  "historyAccess.SUMMARY.label": {
+    "text": "معلومات السجل الأساسية",
+    "source": "b3c1f0c9b2d9",
+    "machineMade": true
+  },
+  "historyAccess.FULL.label": {
+    "text": "السجل الكامل",
+    "source": "0036ce42c23e",
+    "machineMade": true
+  },
+  "label.reminders": {
+    "text": "التذكيرات",
+    "source": "7971dd752669",
+    "machineMade": true
+  },
+  "scalar.calendarDate.guidance": {
+    "text": "استخدم YYYY-MM-DD، مثل 2026-10-06.",
+    "source": "4be0526a5f3c",
+    "machineMade": true
+  },
+  "scalar.text.guidance": {
+    "text": "حتى {maximumCharacters} محرفًا.",
+    "source": "caa21d8eaae9",
+    "machineMade": true
+  },
+  "scalar.narrative.guidance": {
+    "text": "اختياري. حتى {maximumScalars} حرفًا؛ يُسمح بفواصل الأسطر. تُحفظ المسافات والكتابة كما أُدخلت؛ لا يُسمح بأحرف التحكم أو اتجاه النص.",
+    "source": "0d501fb19878",
+    "machineMade": true
+  },
+  "label.operationWindow": {
+    "text": "{minutes} دقائق",
+    "source": "fc339bac371e",
+    "machineMade": true
+  },
+  "diagnostic.PRINCIPAL_FORMAT.gui": {
+    "text": "تحقق من موفر تسجيل الدخول ومعرّف الحساب.",
+    "source": "5a875ddb5598",
+    "machineMade": true
+  },
+  "field.policyNumber.label": {
+    "text": "رقم وثيقة التأمين",
+    "source": "10ca5fde6a02",
+    "machineMade": true
+  },
+  "field.policyNumber.hint": {
+    "text": "رقم وثيقة التأمين الذي تستخدمه شركة التأمين.",
+    "source": "f0e7244930f5",
+    "machineMade": true
+  },
+  "field.insurerClaimReference.label": {
+    "text": "مرجع المطالبة لدى شركة التأمين",
+    "source": "2d8dd08ee82e",
+    "machineMade": true
+  },
+  "field.insurerClaimReference.hint": {
+    "text": "المرجع الذي تستخدمه شركة التأمين لهذه المطالبة.",
+    "source": "7686a3e64d99",
+    "machineMade": true
+  },
+  "label.observedAt": {
+    "text": "وقت المعاينة",
+    "source": "2f4add0f4415",
+    "machineMade": true
+  },
+  "label.nextCursor": {
+    "text": "مؤشر الصفحة التالية",
+    "source": "a6a87af2fefb",
+    "machineMade": true
+  },
+  "label.exactReference": {
+    "text": "تطابق المرجع تمامًا",
+    "source": "9b014424509f",
+    "machineMade": true
+  },
+  "label.maintenance": {
+    "text": "الصيانة",
+    "source": "17ccfa5b681e",
+    "machineMade": true
+  },
+  "label.operationPending": {
+    "text": "جارٍ التحقق مما إذا كان التغيير قد سُجّل. الإجابة النهائية بحلول:",
+    "source": "ce14f32771aa",
+    "machineMade": true
+  },
+  "label.operationNotAccepted": {
+    "text": "لم يُسجّل هذا التغيير.",
+    "source": "2b5a10b7c7ee",
+    "machineMade": true
+  },
+  "label.results": {
+    "text": "النتائج",
+    "source": "219c4a6c86a7",
+    "machineMade": true
+  },
+  "label.grantedAt": {
+    "text": "مُنح في",
+    "source": "62026a42b239",
+    "machineMade": true
+  },
+  "label.grantedBy": {
+    "text": "المانح",
+    "source": "b6f1129ef877",
+    "machineMade": true
+  },
+  "task.case.removePayment.label": {
+    "text": "إزالة دفعة",
+    "source": "3765d89e8401",
+    "machineMade": true
+  },
+  "task.case.removePayment.selectionPrompt": {
+    "text": "اختر قيد الدفعة المراد إزالته.",
+    "source": "58f0e00f40b7",
+    "machineMade": true
+  },
+  "task.case.removePayment.meaning": {
+    "text": "إزالة دفعة سُجلت بالخطأ. لا يؤدي ذلك إلى رد المال أو عكس التحويل. يبقى السجل السابق.",
+    "source": "839063316dd5",
+    "machineMade": true
+  },
+  "task.case.removePayment.done": {
+    "text": "أُزيلت الدفعة.",
+    "source": "0aa96c610f64",
+    "machineMade": true
+  },
+  "field.paidAmount.label": {
+    "text": "المبلغ المدفوع",
+    "source": "8ceb7388d942",
+    "machineMade": true
+  },
+  "field.paidAmount.hint": {
+    "text": "المبلغ المدفوع أو المُعاد في هذا القيد.",
+    "source": "e34e07142d65",
+    "machineMade": true
+  },
+  "field.paidAmount.rule": {
+    "text": "أدخل مبلغًا موجبًا بما لا يزيد عن {maximumIntegerDigits} رقمًا قبل النقطة وعدد المنازل العشرية الذي تسمح به العملة. استخدم أرقام ASCII ونقطة.",
+    "source": "b8c8a70d35ec",
+    "machineMade": true
+  },
+  "field.paidCurrency.label": {
+    "text": "عملة الدفع",
+    "source": "c29297adba4a",
+    "machineMade": true
+  },
+  "field.paidCurrency.hint": {
+    "text": "استخدم عملة هذا القيد.",
+    "source": "505516de0d59",
+    "machineMade": true
+  },
+  "field.paidCurrency.rule": {
+    "text": "أدخل {length} أحرف ASCII كبيرة من قائمة عملات ISO 4217 النشطة والمدعومة.",
+    "source": "77f925050f81",
+    "machineMade": true
+  },
+  "field.paymentId.label": {
+    "text": "معرّف الدفعة",
+    "source": "d9c9afd83681",
+    "machineMade": true
+  },
+  "field.paymentId.rule": {
+    "text": "معرّف UUID للعملية التي قُبلت بها دفعة في هذا الملف.",
+    "source": "4e0e99e689fe",
+    "machineMade": true
+  },
+  "field.paymentId.hint": {
+    "text": "اختر الدفعة المراد إزالتها.",
+    "source": "58f0e00f40b7",
+    "machineMade": true
+  },
+  "label.paymentDecisionAndPayments": {
+    "text": "قرار الدفع والدفعات",
+    "source": "7f45e69a0511",
+    "machineMade": true
+  },
+  "label.paymentTotals": {
+    "text": "إجماليات الدفعات",
+    "source": "0a5b354b39f8",
+    "machineMade": true
+  },
+  "label.payments": {
+    "text": "الدفعات",
+    "source": "632e1c583941",
+    "machineMade": true
+  },
+  "label.paid": {
+    "text": "المدفوع",
+    "source": "fb81b961af45",
+    "machineMade": true
+  },
+  "label.remaining": {
+    "text": "المتبقي",
+    "source": "f3e4352a5df6",
+    "machineMade": true
+  },
+  "label.paidTotals": {
+    "text": "صافي المدفوع حسب العملة",
+    "source": "3824e22f4f0f",
+    "machineMade": true
+  },
+  "label.paymentProgress": {
+    "text": "صافي المدفوع {paid} من {payable}",
+    "source": "56460f70ab2f",
+    "machineMade": true
+  },
+  "progress.PARTLY_PAID.label": {
+    "text": "مدفوع جزئيًا",
+    "source": "04739c2e8186",
+    "machineMade": true
+  },
+  "diagnostic.PAYMENT_AMOUNT_POSITIVE": {
+    "text": "أدخل مبلغ دفعة أكبر من الصفر.",
+    "source": "dc72fea18ef9",
+    "machineMade": true
+  },
+  "diagnostic.PAYMENT_ID_REQUIRED": {
+    "text": "استخدم معرّف UUID للعملية التي قُبلت بها الدفعة المسجلة.",
+    "source": "c9b9c991dc30",
+    "machineMade": true
+  },
+  "diagnostic.PAYMENT_NOT_FOUND": {
+    "text": "لم تعد هذه الدفعة موجودة. اقرأ الملف الحالي قبل المتابعة.",
+    "source": "ffdd2d61ba68",
+    "machineMade": true
+  },
+  "task.note.add.done": {
+    "text": "أُضيفت الملاحظة.",
+    "source": "26e0eaebce58",
+    "machineMade": true
+  },
+  "task.note.add.label": {
+    "text": "إضافة ملاحظة",
+    "source": "63565c0485fe",
+    "machineMade": true
+  },
+  "task.note.add.meaning": {
+    "text": "إضافة ملاحظة إلى هذا الملف دون تغيير وقائع المطالبة أو الدفعات.",
+    "source": "41497abc12f4",
+    "machineMade": true
+  },
+  "task.note.remove.done": {
+    "text": "أُزيلت الملاحظة.",
+    "source": "bb424a5bfe68",
+    "machineMade": true
+  },
+  "task.note.remove.label": {
+    "text": "إزالة الملاحظة",
+    "source": "c06bd11ad0f6",
+    "machineMade": true
+  },
+  "task.note.remove.meaning": {
+    "text": "إخفاء الملاحظة من الملاحظات الحالية. يبقى نصها في السجل الكامل حتى محو الملف.",
+    "source": "cf678694f353",
+    "machineMade": true
+  },
+  "diagnostic.NOTE_ID_REQUIRED": {
+    "text": "استخدم معرّف UUID لملاحظة.",
+    "source": "a31db485d9f0",
+    "machineMade": true
+  },
+  "endpoint.case.notes.label": {
+    "text": "عرض الملاحظات",
+    "source": "2d942e67f304",
+    "machineMade": true
+  },
+  "endpoint.case.notes.meaning": {
+    "text": "قراءة الملاحظات الحالية لهذا الملف، بدءًا بالأحدث.",
+    "source": "b8ea9e007695",
+    "machineMade": true
+  },
+  "field.noteId.hint": {
+    "text": "اختر ملاحظة حالية في هذا الملف.",
+    "source": "29e26279c2eb",
+    "machineMade": true
+  },
+  "field.noteId.label": {
+    "text": "معرّف الملاحظة",
+    "source": "8b9788063828",
+    "machineMade": true
+  },
+  "field.noteId.rule": {
+    "text": "استخدم معرّف UUID للعملية التي قُبلت بها الملاحظة.",
+    "source": "1f9b8c600ca2",
+    "machineMade": true
+  },
+  "field.noteText.hint": {
+    "text": "اكتب ملاحظة للعاملين على هذا الملف.",
+    "source": "0d2c4a00f945",
+    "machineMade": true
+  },
+  "field.noteText.label": {
+    "text": "ملاحظة",
+    "source": "d8da2c49df39",
+    "machineMade": true
+  },
+  "field.noteText.rule": {
+    "text": "استخدم من 1 إلى {maximumScalars} محرف Unicode. يُسمح بفواصل الأسطر.",
+    "source": "97b31e9df4ef",
+    "machineMade": true
+  },
+  "label.notesCount": {
+    "text": "الملاحظات",
+    "source": "8a7525b1492f",
+    "machineMade": true
+  },
+  "section.notes.label": {
+    "text": "الملاحظات",
+    "source": "8a7525b1492f",
+    "machineMade": true
+  },
+  "subject.NOTE.label": {
+    "text": "ملاحظة",
+    "source": "d8da2c49df39",
+    "machineMade": true
+  },
+  "diagnostic.PAYMENT_COUNT_LIMIT": {
+    "text": "بلغ عدد قيود الدفع الحد المدعوم للأعداد الصحيحة الدقيقة.",
+    "source": "69c5c62b381d",
+    "machineMade": true
+  },
+  "endpoint.case.payments.label": {
+    "text": "عرض الدفعات",
+    "source": "3dfb132d17d1",
+    "machineMade": true
+  },
+  "endpoint.case.payments.meaning": {
+    "text": "اقرأ الدفعات النشطة لهذا الملف، بدءًا من أحدث أثر مقبول.",
+    "source": "da08cd59df22",
+    "machineMade": true
+  },
+  "label.effectPosition": {
+    "text": "موضع الأثر",
+    "source": "5d28d0e1f16d",
+    "machineMade": true
+  },
+  "diagnostic.OPERATION_CLOCK_UNAVAILABLE": {
+    "text": "تسبق العملية حد انتهاء الصلاحية المؤكد. تحقّق من قبولها قبل إعداد تغيير آخر؛ وإذا أُعدّ هذا التغيير للتو، فاطلب من المشغّل التحقّق من الساعة.",
+    "source": "36382af1ed1b",
+    "machineMade": true
+  },
+  "label.operationHash": {
+    "text": "بصمة العملية",
+    "source": "1f0aeffb2f79",
+    "machineMade": true
+  },
+  "label.effectId": {
+    "text": "معرّف الأثر",
+    "source": "aa08b7d30ad9",
+    "machineMade": true
+  },
+  "diagnostic.ACTOR_CHANGED": {
+    "text": "تغير هذا الحساب منذ مراجعتك. راجع أحدث حالة للحساب قبل المحاولة مجددًا.",
+    "source": "357d6749b470",
+    "machineMade": true
+  },
+  "diagnostic.FAMILY_CHANGED": {
+    "text": "لم تعد مراجعة المحو سارية. اقرأ الملف الحالي وراجع المحو من جديد.",
+    "source": "557a2c5fec7b",
+    "machineMade": true
+  },
+  "field.erasureReviewToken.label": {
+    "text": "رمز مراجعة المحو",
+    "source": "2dfc6a6b977f",
+    "machineMade": true
+  },
+  "field.erasureReviewToken.rule": {
+    "text": "استخدم رمز مراجعة المحو الوارد عند قراءة الملف الحالي.",
+    "source": "3bd321be769e",
+    "machineMade": true
+  },
+  "field.erasureReviewToken.hint": {
+    "text": "اقرأ الملف مرة أخرى للحصول على رمز جديد.",
+    "source": "3295efe5f5f4",
+    "machineMade": true
+  },
+  "diagnostic.CASE_ID_REQUIRED": {
+    "text": "أدخل UUID غير فارغ للملف.",
+    "source": "857bfe9e40a1",
+    "machineMade": true
+  },
+  "diagnostic.RELATED_CASE_REQUIRED": {
+    "text": "اختر ملفًا مرتبطًا باستخدام المرجع أو المعرّف.",
+    "source": "02792c3e87b2",
+    "machineMade": true
+  },
+  "diagnostic.CASE_SELECTION_INVALID": {
+    "text": "اختر مرجع ملف واحدًا أو معرّفه لنطاق ملف؛ ولا تستخدم أيًا منهما لجميع الملفات.",
+    "source": "8cd27490b35d",
+    "machineMade": true
+  },
+  "diagnostic.CASE_ID_REQUIRED.gui": {
+    "text": "أدخل UUID غير فارغ للملف.",
+    "source": "857bfe9e40a1",
+    "machineMade": true
+  },
+  "diagnostic.RELATED_CASE_REQUIRED.gui": {
+    "text": "اختر ملفًا مرتبطًا باستخدام المرجع أو المعرّف.",
+    "source": "02792c3e87b2",
+    "machineMade": true
+  },
+  "diagnostic.CASE_SELECTION_INVALID.gui": {
+    "text": "اختر مرجع ملف واحدًا أو معرّفه لنطاق ملف؛ ولا تستخدم أيًا منهما لجميع الملفات.",
+    "source": "8cd27490b35d",
+    "machineMade": true
+  },
+  "timeline.event.noteRemoved": {
+    "text": "تمت إزالة الملاحظة",
+    "source": "b9096ff4a83e",
+    "machineMade": true
+  },
+  "change.NOTE.removed": {
+    "text": "تمت إزالة الملاحظة",
+    "source": "b9096ff4a83e",
+    "machineMade": true
+  },
+  "label.profile": {
+    "text": "الملف الشخصي المحفوظ",
+    "source": "52c48ed49e09",
+    "machineMade": true
+  },
+  "label.correctionSelection": {
+    "text": "اختر ما ينبغي فعله بكل مجموعة من التفاصيل.",
+    "source": "fe14963d4faf",
+    "machineMade": true
+  },
+  "label.roleNotAvailableAtScope": {
+    "text": "غير متاح للملفات المحددة",
+    "source": "008dd6597126",
+    "machineMade": true
+  },
+  "label.roleNotAvailableForService": {
+    "text": "غير متاح لحسابات الخدمة",
+    "source": "23a43af3092c",
+    "machineMade": true
+  },
+  "label.accessDisabled": {
+    "text": "هذا الحساب معطّل",
+    "source": "3c476460f303",
+    "machineMade": true
+  },
+  "label.accessPending": {
+    "text": "ليس لديك وصول بعد",
+    "source": "329f122dcf0f",
+    "machineMade": true
+  },
+  "label.accessRequested": {
+    "text": "سُجّل طلبك. يمكن لأحد المالكين منح هذا الحساب حق الوصول.",
+    "source": "7b609166d892",
+    "machineMade": true
+  },
+  "label.noPayments": {
+    "text": "لا توجد دفعات مسجلة.",
+    "source": "131347633495",
+    "machineMade": true
+  },
+  "label.noReminders": {
+    "text": "لا توجد تذكيرات تطابق هذا العرض.",
+    "source": "3200239466d8",
+    "machineMade": true
+  },
+  "label.reminderQueueHint": {
+    "text": "تنطبق عوامل تصفية الاستحقاق هنا على كل تذكير. تستخدم قوائم الملفات أقرب تذكير لكل ملف.",
+    "source": "f1ad60c57bf8",
+    "machineMade": true
+  },
+  "label.noPeople": {
+    "text": "لا يوجد حسابات لعرضهم.",
+    "source": "db059c51d2da",
+    "machineMade": true
+  },
+  "label.noCases": {
+    "text": "لا توجد ملفات لعرضها.",
+    "source": "4b74e082b9b3",
+    "machineMade": true
+  },
+  "label.noCasesForView": {
+    "text": "لا توجد ملفات تطابق طريقة العرض هذه.",
+    "source": "8b8a577e5f3b",
+    "machineMade": true
+  },
+  "label.noEligibleAccounts": {
+    "text": "لا توجد حسابات مؤهلة في هذه الصفحة.",
+    "source": "f9c5ece19d4b",
+    "machineMade": true
+  },
+  "label.caseDetail": {
+    "text": "تفاصيل الملف",
+    "source": "e6aad002458d",
+    "machineMade": true
+  },
+  "label.accessChange": {
+    "text": "تغيير الصلاحيات",
+    "source": "295239c1b29a",
+    "machineMade": true
+  },
+  "label.chooseRole": {
+    "text": "اختر دورًا",
+    "source": "a49c49b04c4d",
+    "machineMade": true
+  },
+  "label.existingCaseSelectionHint": {
+    "text": "اختر ملفًا موجودًا باستخدام مرجعه أو معرّفه.",
+    "source": "bd52439b9b7f",
+    "machineMade": true
+  },
+  "label.caseSelection": {
+    "text": "تحديد الملف بواسطة",
+    "source": "c1020f56efc0",
+    "machineMade": true
+  },
+  "label.queueDescription": {
+    "text": "ابحث عن أعمال الملفات التي تحتاج إلى اهتمام وتابعها.",
+    "source": "758595a14f42",
+    "machineMade": true
+  },
+  "label.caseChangedWhileEditing": {
+    "text": "تغيّر هذا الملف بعد أن فتحت النموذج.",
+    "source": "02e9e52d6f2f",
+    "machineMade": true
+  },
+  "label.recordChanged": {
+    "text": "تغيّر هذا السجل",
+    "source": "77ee8a08f97c",
+    "machineMade": true
+  },
+  "label.noAccessRequests": {
+    "text": "لا توجد طلبات وصول معلّقة.",
+    "source": "f258e3645b02",
+    "machineMade": true
+  },
+  "label.actionNotOffered": {
+    "text": "هذا الإجراء غير متاح حالياً لهذا الملف.",
+    "source": "78dafa13c3bd",
+    "machineMade": true
+  },
+  "task.case.correctPayment.label": {
+    "text": "تصحيح قيد دفعة",
+    "source": "22b058e234e0",
+    "machineMade": true
+  },
+  "task.case.correctPayment.selectionPrompt": {
+    "text": "اختر قيد الدفعة المراد تصحيحه.",
+    "source": "480d7f933767",
+    "machineMade": true
+  },
+  "task.case.correctPayment.meaning": {
+    "text": "غيّر البيانات المختارة في قيد الدفعة. اترك البيانات التي تريد الإبقاء عليها دون إدخال، بما فيها المستفيد الأصلي بعد إزالته. أفرغ خانة المرجع أو المستفيد صراحةً. يحدّد الإيصال القيدين.",
+    "source": "cc5e912ffeda",
+    "machineMade": true
+  },
+  "task.case.correctPayment.done": {
+    "text": "تم تصحيح قيد الدفعة.",
+    "source": "2439689c02ae",
+    "machineMade": true
+  },
+  "label.assignmentAction": {
+    "text": "إعادة الإسناد",
+    "source": "4591c339cfa6",
+    "machineMade": true
+  },
+  "endpoint.session.terminateOwn.label": {
+    "text": "إنهاء جلساتي في متصفح ClaimGrind",
+    "source": "572f333a71c2",
+    "machineMade": true
+  },
+  "endpoint.session.terminateOwn.meaning": {
+    "text": "أنه جميع جلساتك في متصفح ClaimGrind، بما فيها هذه الجلسة. تظل جلسات موفر الهوية وبيانات الاعتماد ورموز الحامل المستقلة صالحة. قد تبقى الجلسات المنشأة بعد الإكمال، وقد يكتمل العمل الذي سُمح به.",
+    "source": "ef8a54710a50",
+    "machineMade": true
+  },
+  "endpoint.people.terminateSessions.label": {
+    "text": "إنهاء جلسات هذا الحساب في متصفح ClaimGrind",
+    "source": "cf9be66e1001",
+    "machineMade": true
+  },
+  "endpoint.people.terminateSessions.meaning": {
+    "text": "أنه جميع جلسات هذا الحساب في متصفح ClaimGrind. تظل جلسات موفر الهوية وبيانات الاعتماد ورموز الحامل المستقلة صالحة. قد تبقى الجلسات المنشأة بعد الإكمال، وقد يكتمل العمل الذي سُمح به.",
+    "source": "26e38f46cf63",
+    "machineMade": true
+  },
+  "label.sessionsTerminated": {
+    "text": "انتهت جلسات متصفح ClaimGrind.",
+    "source": "6dc3460d3f48",
+    "machineMade": true
+  },
+  "label.browserSessionsEnded": {
+    "text": "جلسات المتصفح المنتهية",
+    "source": "fbb28e68f709",
+    "machineMade": true
+  },
+  "label.sessionTerminationUnknown": {
+    "text": "ربما أنهى الطلب جلسات المتصفح. كرّر الطلب باستخدام معرّف الطلب نفسه لاسترداد النتيجة. قد يؤدي استخدام معرّف جديد إلى إنهاء جلسات أحدث.",
+    "source": "d8331eda3989",
+    "machineMade": true
+  },
+  "label.exportLimitExceeded": {
+    "text": "يتجاوز التصدير حد حجم التنزيل. ضيّق نطاق الاختيار أو استخدم التصفح عبر سطر الأوامر.",
+    "source": "b139f6f90e4f",
+    "machineMade": true
+  },
+  "label.exportProcessingTimeout": {
+    "text": "لم يكتمل التصدير ضمن حد وقت المعالجة. حاول مجددًا أو ضيّق نطاق الاختيار.",
+    "source": "20181e95d0d9",
+    "machineMade": true
+  },
+  "label.exportInvalidContinuation": {
+    "text": "واجه التصدير متابعة غير صالحة. لم يتم تنزيل ملف CSV.",
+    "source": "2cfe661e5f65",
+    "machineMade": true
+  },
+  "label.exportCsv": {
+    "text": "تنزيل CSV",
+    "source": "a4023b89022f",
+    "machineMade": true
+  },
+  "label.caseReminders": {
+    "text": "تذكيرات هذا الملف",
+    "source": "faacc37040ae",
+    "machineMade": true
+  },
+  "label.remindersForCaseReference": {
+    "text": "تذكيرات الملف {case}",
+    "source": "a6e15367a09d",
+    "machineMade": true
+  },
+  "label.remindersForCaseId": {
+    "text": "تذكيرات معرّف الملف {case}",
+    "source": "f8c19ce78013",
+    "machineMade": true
+  },
+  "reminderStateSelection.ANY.label": {
+    "text": "الكل",
+    "source": "2b505597daa7",
+    "machineMade": true
+  },
+  "task.party.add.label": {
+    "text": "إضافة طرف",
+    "source": "bfb2a7177b88",
+    "machineMade": true
+  },
+  "task.party.add.meaning": {
+    "text": "تسجيل طرف مرتبط بهذا الملف.",
+    "source": "d020aaf4dece",
+    "machineMade": true
+  },
+  "task.party.add.done": {
+    "text": "تمت إضافة الطرف.",
+    "source": "1b16c8f13999",
+    "machineMade": true
+  },
+  "task.party.update.label": {
+    "text": "تحديث بيانات الطرف",
+    "source": "3f1af6971de5",
+    "machineMade": true
+  },
+  "task.party.update.meaning": {
+    "text": "تغيير دور هذا الطرف أو اسمه أو تفاصيله.",
+    "source": "ede0517933fb",
+    "machineMade": true
+  },
+  "task.party.update.done": {
+    "text": "تم تحديث بيانات الطرف.",
+    "source": "6b1a78c5238e",
+    "machineMade": true
+  },
+  "task.party.remove.label": {
+    "text": "إزالة الطرف",
+    "source": "e842bc4acd74",
+    "machineMade": true
+  },
+  "task.party.remove.meaning": {
+    "text": "إزالة هذا الطرف من الحالة الحالية للملف. تبقى التفاصيل السابقة في السجل.",
+    "source": "d3483defc1e0",
+    "machineMade": true
+  },
+  "task.party.remove.done": {
+    "text": "تمت إزالة الطرف.",
+    "source": "8eadc0c2cd4b",
+    "machineMade": true
+  },
+  "field.parties.label": {
+    "text": "الأطراف",
+    "source": "2729f5dd4807",
+    "machineMade": true
+  },
+  "field.parties.hint": {
+    "text": "أضف الأطراف المعروفة.",
+    "source": "7288151f7058",
+    "machineMade": true
+  },
+  "field.partyRole.label": {
+    "text": "دور الطرف",
+    "source": "bcc1ec813cc8",
+    "machineMade": true
+  },
+  "field.partyRole.hint": {
+    "text": "اختر دور الطرف في الملف.",
+    "source": "9caf1ecfe5c5",
+    "machineMade": true
+  },
+  "field.partyName.label": {
+    "text": "اسم الطرف",
+    "source": "10b5c2a3c214",
+    "machineMade": true
+  },
+  "field.partyName.hint": {
+    "text": "أدخل اسم الشخص أو المؤسسة إذا كان معروفًا.",
+    "source": "08818ee135dc",
+    "machineMade": true
+  },
+  "field.partyDetails.label": {
+    "text": "تفاصيل الطرف",
+    "source": "cdfd714a620f",
+    "machineMade": true
+  },
+  "field.partyDetails.hint": {
+    "text": "سجّل تفاصيل الاتصال أو العنوان إذا كانت معروفة.",
+    "source": "49f5990bbf51",
+    "machineMade": true
+  },
+  "field.partyDetails.rule": {
+    "text": "استخدم من 1 إلى {maximumScalars} محرف يونيكود. فواصل الأسطر مسموحة.",
+    "source": "97b31e9df4ef",
+    "machineMade": true
+  },
+  "field.partyId.label": {
+    "text": "معرّف الطرف",
+    "source": "0f3a13efedd3",
+    "machineMade": true
+  },
+  "field.partyId.hint": {
+    "text": "اختر طرفًا من هذا الملف.",
+    "source": "1f25f0b7d151",
+    "machineMade": true
+  },
+  "field.expectedPartyRevision.label": {
+    "text": "إصدار الطرف التي تمت مراجعتها",
+    "source": "c97597a3cfb7",
+    "machineMade": true
+  },
+  "field.expectedPartyRevision.hint": {
+    "text": "راجع أحدث بيانات الطرف قبل تغييرها.",
+    "source": "7750a2981772",
+    "machineMade": true
+  },
+  "diagnostic.PARTY_ID_REQUIRED": {
+    "text": "استخدم معرّف UUID للطرف.",
+    "source": "9eae2ce3d0bb",
+    "machineMade": true
+  },
+  "diagnostic.PARTY_ROLE_REQUIRED": {
+    "text": "اختر دور الطرف.",
+    "source": "8c0ee415877b",
+    "machineMade": true
+  },
+  "diagnostic.PARTY_CONTENT_REQUIRED": {
+    "text": "أدخل اسمًا أو تفاصيل.",
+    "source": "e2a83b363a1e",
+    "machineMade": true
+  },
+  "diagnostic.PARTY_LIMIT": {
+    "text": "بلغ هذا الملف الحد الأقصى للأطراف.",
+    "source": "8d0db8cfb80e",
+    "machineMade": true
+  },
+  "diagnostic.OPENING_CONTENT_TOO_LARGE": {
+    "text": "محتوى فتح الملف أكبر من أن يُسجَّل. اختصر أسماء الأطراف أو تفاصيلهم، أو أضف الأطراف بعد فتح الملف.",
+    "source": "5438d97d1e58",
+    "machineMade": true
+  },
+  "diagnostic.PARTY_COUNT_RANGE": {
+    "text": "يتجاوز عدد الأطراف المطلوب الحد المسموح.",
+    "source": "ca0d5bfc5351",
+    "machineMade": true
+  },
+  "label.claimants": {
+    "text": "المطالبون",
+    "source": "6f70ec3454b9",
+    "machineMade": true
+  },
+  "label.insurers": {
+    "text": "شركات التأمين",
+    "source": "87d705dce51f",
+    "machineMade": true
+  },
+  "partyRole.CLAIMANT.label": {
+    "text": "المطالب",
+    "source": "d64f853383af",
+    "machineMade": true
+  },
+  "partyRole.INSURER.label": {
+    "text": "شركة التأمين",
+    "source": "949b10334d29",
+    "machineMade": true
+  },
+  "partyRole.REPRESENTATIVE.label": {
+    "text": "الممثل",
+    "source": "5753cbd622eb",
+    "machineMade": true
+  },
+  "partyRole.OTHER.label": {
+    "text": "طرف آخر",
+    "source": "f97e9da0e3b8",
+    "machineMade": true
+  },
+  "subject.PARTY.label": {
+    "text": "طرف",
+    "source": "dfa82f21b3f3",
+    "machineMade": true
+  },
+  "partyRole.CLAIMANT.meaning": {
+    "text": "طرف يقدّم المطالبة.",
+    "source": "108eafc68665",
+    "machineMade": true
+  },
+  "partyRole.INSURER.meaning": {
+    "text": "طرف يقدّم التأمين المرتبط بالمطالبة.",
+    "source": "38237f8ce797",
+    "machineMade": true
+  },
+  "partyRole.REPRESENTATIVE.meaning": {
+    "text": "طرف يتصرف نيابةً عن شخص مشارك في الملف.",
+    "source": "32e2e342fd38",
+    "machineMade": true
+  },
+  "partyRole.OTHER.meaning": {
+    "text": "طرف مشارك في الملف بدور آخر.",
+    "source": "81ae50588caf",
+    "machineMade": true
+  },
+  "field.parties.rule": {
+    "text": "أضف ما يصل إلى {maximumParties} طرفًا.",
+    "source": "f9a268258939",
+    "machineMade": true
+  },
+  "field.partyRole.rule": {
+    "text": "اختر دورًا واحدًا من القائمة.",
+    "source": "7aafde55bcd0",
+    "machineMade": true
+  },
+  "field.partyId.rule": {
+    "text": "استخدم معرّف الطرف الذي تريد تغيير بياناته.",
+    "source": "e8b294381c5a",
+    "machineMade": true
+  },
+  "field.expectedPartyRevision.rule": {
+    "text": "استخدم رقم إصدار الطرف المحدد.",
+    "source": "f6e00e1e4aa8",
+    "machineMade": true
+  },
+  "paymentDirection.PAID.label": {
+    "text": "مدفوع",
+    "source": "fb81b961af45",
+    "machineMade": true
+  },
+  "paymentDirection.RETURNED.label": {
+    "text": "مُعاد",
+    "source": "3610231fdcab",
+    "machineMade": true
+  },
+  "paymentDirection.PAID.meaning": {
+    "text": "المبلغ المدفوع للمستفيد.",
+    "source": "adc1cd9ae074",
+    "machineMade": true
+  },
+  "paymentDirection.RETURNED.meaning": {
+    "text": "المبلغ الذي أعاده المستفيد.",
+    "source": "60aaebb58664",
+    "machineMade": true
+  },
+  "progress.OVERPAID.label": {
+    "text": "مدفوع زائد",
+    "source": "c93dce4211a4",
+    "machineMade": true
+  },
+  "attention.PAYMENTS_NEED_REVIEW.label": {
+    "text": "دفعات تستلزم المراجعة",
+    "source": "089412a8dedd",
+    "machineMade": true
+  },
+  "field.direction.label": {
+    "text": "اتجاه الدفع",
+    "source": "9c8a9579abe5",
+    "machineMade": true
+  },
+  "field.reference.label": {
+    "text": "مرجع خارجي",
+    "source": "5c54252e696c",
+    "machineMade": true
+  },
+  "field.payee.label": {
+    "text": "المستفيد",
+    "source": "59d75d3487df",
+    "machineMade": true
+  },
+  "field.direction.hint": {
+    "text": "اختر ما إذا كان المبلغ قد دُفع أم أُعيد.",
+    "source": "0c315e3c0f14",
+    "machineMade": true
+  },
+  "field.reference.hint": {
+    "text": "أدخل مرجع العملية المصرفية أو الخطاب.",
+    "source": "01f724213899",
+    "machineMade": true
+  },
+  "field.payee.hint": {
+    "text": "اختر الطرف الذي استلم المال أو أعاده.",
+    "source": "2386d2c68aff",
+    "machineMade": true
+  },
+  "field.direction.rule": {
+    "text": "اختر مدفوع أو مُعاد.",
+    "source": "af1d79824fdf",
+    "machineMade": true
+  },
+  "field.payee.rule": {
+    "text": "استخدم معرّف طرف حالي.",
+    "source": "c30e1b905b82",
+    "machineMade": true
+  },
+  "label.netPaid": {
+    "text": "صافي المدفوع",
+    "source": "9ba8e25ce3ed",
+    "machineMade": true
+  },
+  "label.contributingCases": {
+    "text": "الملفات المحتسبة",
+    "source": "5fc912b90f67",
+    "machineMade": true
+  },
+  "diagnostic.PAYMENT_DIRECTION_FORMAT": {
+    "text": "اختر مدفوع أو مُعاد.",
+    "source": "af1d79824fdf",
+    "machineMade": true
+  },
+  "diagnostic.PAYMENT_TOTAL_RANGE": {
+    "text": "ستجعل هذه الدفعة إجمالي العملة يتجاوز نطاقه الدقيق.",
+    "source": "9a5d02904c32",
+    "machineMade": true
+  },
+  "diagnostic.PAYEE_UNAVAILABLE": {
+    "text": "اختر طرفًا حاليًا في هذا الملف.",
+    "source": "cdfdf1e344d9",
+    "machineMade": true
+  },
+  "label.removedPayee": {
+    "text": "طرف أزيل",
+    "source": "551b332ea085",
+    "machineMade": true
+  },
+  "closureOutcome.SETTLED.label": {
+    "text": "تمت التسوية",
+    "source": "cc9bec8d2f50",
+    "machineMade": true
+  },
+  "closureOutcome.DECLINED.label": {
+    "text": "مرفوض",
+    "source": "dce083a2c47f",
+    "machineMade": true
+  },
+  "closureOutcome.WITHDRAWN.label": {
+    "text": "مسحوب",
+    "source": "00c0b03fcfa2",
+    "machineMade": true
+  },
+  "closureOutcome.DUPLICATE.label": {
+    "text": "مكرر",
+    "source": "02cdaabfca80",
+    "machineMade": true
+  },
+  "closureOutcome.OTHER.label": {
+    "text": "أخرى",
+    "source": "f97e9da0e3b8",
+    "machineMade": true
+  },
+  "closureOutcome.SETTLED.meaning": {
+    "text": "انتهت المعالجة بتسوية.",
+    "source": "17e7474789bc",
+    "machineMade": true
+  },
+  "closureOutcome.DECLINED.meaning": {
+    "text": "رُفضت المطالبة.",
+    "source": "90d1328f879e",
+    "machineMade": true
+  },
+  "closureOutcome.WITHDRAWN.meaning": {
+    "text": "سُحبت المطالبة.",
+    "source": "c5bf180354f0",
+    "machineMade": true
+  },
+  "closureOutcome.DUPLICATE.meaning": {
+    "text": "يغطي ملف آخر المطالبة نفسها.",
+    "source": "1de6fbb9df56",
+    "machineMade": true
+  },
+  "closureOutcome.OTHER.meaning": {
+    "text": "انتهت المعالجة لسبب آخر.",
+    "source": "4531c3292721",
+    "machineMade": true
+  },
+  "field.outcome.label": {
+    "text": "النتيجة",
+    "source": "4e80abb5b146",
+    "machineMade": true
+  },
+  "field.outcome.hint": {
+    "text": "اختر سبب انتهاء المعالجة.",
+    "source": "90a5174e36c7",
+    "machineMade": true
+  },
+  "field.outcome.rule": {
+    "text": "اختر نتيجة من القائمة.",
+    "source": "5e26dbf770b1",
+    "machineMade": true
+  },
+  "field.closingNote.label": {
+    "text": "ملاحظة الإغلاق",
+    "source": "965d7aa086a4",
+    "machineMade": true
+  },
+  "field.closingNote.hint": {
+    "text": "سجّل السياق المهم للإغلاق.",
+    "source": "799feb796687",
+    "machineMade": true
+  },
+  "field.decisionBasis.label": {
+    "text": "أساس القرار",
+    "source": "388fb0ebbd5e",
+    "machineMade": true
+  },
+  "field.decisionBasis.hint": {
+    "text": "سجّل الأدلة أو الأسباب التي استند إليها القرار.",
+    "source": "09d2b6d9d916",
+    "machineMade": true
+  },
+  "field.reopenReason.label": {
+    "text": "سبب إعادة الفتح",
+    "source": "64c5bfff1bbe",
+    "machineMade": true
+  },
+  "label.closure": {
+    "text": "الإغلاق",
+    "source": "e90d617d2b55",
+    "machineMade": true
+  },
+  "diagnostic.CLOSURE_OUTCOME_FORMAT": {
+    "text": "اختر نتيجة إغلاق من القائمة.",
+    "source": "ed45fada7999",
+    "machineMade": true
+  },
+  "field.reopenReason.hint": {
+    "text": "سبب استئناف المعالجة.",
+    "source": "52db5e07d84d",
+    "machineMade": true
+  },
+  "task.link.add.label": {
+    "text": "إضافة ملف مرتبط",
+    "source": "eb3cd3601534",
+    "machineMade": true
+  },
+  "task.link.add.meaning": {
+    "text": "اربط هذا الملف بملف آخر يمكنك الاطلاع عليه.",
+    "source": "d28cd72a8956",
+    "machineMade": true
+  },
+  "task.link.add.done": {
+    "text": "رُبط الملف المرتبط.",
+    "source": "aeec9d496c72",
+    "machineMade": true
+  },
+  "task.link.add.consequence": {
+    "text": "اختر ملفًا باستخدام مرجعه أو معرّفه.",
+    "source": "dcf4ee138912",
+    "machineMade": true
+  },
+  "task.link.remove.label": {
+    "text": "إزالة رابط بملف مرتبط",
+    "source": "f448df08a6a2",
+    "machineMade": true
+  },
+  "task.link.remove.meaning": {
+    "text": "أزل الارتباط المحدد من هذا الملف.",
+    "source": "b6a1194f2cbd",
+    "machineMade": true
+  },
+  "task.link.remove.done": {
+    "text": "أزيل رابط الملف المرتبط.",
+    "source": "1f4e65eb51e2",
+    "machineMade": true
+  },
+  "task.link.remove.consequence": {
+    "text": "أكّد إنهاء الارتباط بين الملفين هنا.",
+    "source": "750a818622cc",
+    "machineMade": true
+  },
+  "subject.LINK.label": {
+    "text": "ملف مرتبط",
+    "source": "6b9cb1614d67",
+    "machineMade": true
+  },
+  "field.linkId.label": {
+    "text": "معرّف الارتباط",
+    "source": "0897474545c6",
+    "machineMade": true
+  },
+  "field.linkId.rule": {
+    "text": "استخدم UUID لعملية تسجيل الارتباط.",
+    "source": "17a2e4b2f7f3",
+    "machineMade": true
+  },
+  "field.linkId.hint": {
+    "text": "يحدد الارتباط المراد إزالته.",
+    "source": "374c20224541",
+    "machineMade": true
+  },
+  "field.relatedCase.label": {
+    "text": "الملف المرتبط",
+    "source": "6445a4fbb446",
+    "machineMade": true
+  },
+  "field.relatedCaseReference.label": {
+    "text": "مرجع الملف المرتبط",
+    "source": "7b16a01cff1f",
+    "machineMade": true
+  },
+  "field.relatedCaseReference.rule": {
+    "text": "استخدم تنسيق مرجع الملف.",
+    "source": "b905bbf44b8b",
+    "machineMade": true
+  },
+  "field.relatedCaseReference.hint": {
+    "text": "أدخل مرجعًا أو استخدم حقل معرّف الملف المرتبط.",
+    "source": "9e42d91ab4f9",
+    "machineMade": true
+  },
+  "field.relatedCaseId.label": {
+    "text": "معرّف الملف المرتبط",
+    "source": "494844c9b812",
+    "machineMade": true
+  },
+  "field.relatedCaseId.rule": {
+    "text": "استخدم UUID الخاص بالملف.",
+    "source": "822311b5e0f7",
+    "machineMade": true
+  },
+  "field.relatedCaseId.hint": {
+    "text": "أدخل معرّفًا إذا تركت حقل المرجع فارغًا.",
+    "source": "3ecae06ac15d",
+    "machineMade": true
+  },
+  "field.linkNote.label": {
+    "text": "ملاحظة الارتباط",
+    "source": "97479a4da46e",
+    "machineMade": true
+  },
+  "field.linkNote.hint": {
+    "text": "اشرح سبب ارتباط هذين الملفين.",
+    "source": "ace79592f8ef",
+    "machineMade": true
+  },
+  "section.relatedCases.label": {
+    "text": "الملفات المرتبطة",
+    "source": "8b457da8f1af",
+    "machineMade": true
+  },
+  "section.relatedCases.outgoing": {
+    "text": "الارتباطات من هذا الملف",
+    "source": "4672620085ac",
+    "machineMade": true
+  },
+  "section.relatedCases.incoming": {
+    "text": "الارتباطات إلى هذا الملف",
+    "source": "b79c9a3247e6",
+    "machineMade": true
+  },
+  "label.relatedCaseUnavailable": {
+    "text": "الملف المرتبط غير متاح",
+    "source": "8d3e0b9b4838",
+    "machineMade": true
+  },
+  "label.readableIncomingLinks": {
+    "text": "الارتباطات الواردة المتاحة",
+    "source": "0b19bbdf75d7",
+    "machineMade": true
+  },
+  "diagnostic.LINK_ID_REQUIRED": {
+    "text": "حدّد رابط ملف مرتبط موجودًا بالفعل.",
+    "source": "e9d1ed956838",
+    "machineMade": true
+  },
+  "diagnostic.SELF_LINK": {
+    "text": "لا يمكن ربط الملف بنفسه.",
+    "source": "91412b1d0d98",
+    "machineMade": true
+  },
+  "diagnostic.DUPLICATE_LINK": {
+    "text": "هذا الملف مرتبط بالفعل بالملف المحدد.",
+    "source": "2ac00239aa1d",
+    "machineMade": true
+  },
+  "diagnostic.LINK_LIMIT_REACHED": {
+    "text": "أزل ارتباطًا موجودًا قبل إضافة ارتباط آخر.",
+    "source": "c4cb78743077",
+    "machineMade": true
+  },
+  "field.linkNote.rule": {
+    "text": "استخدم من 1 إلى {maximumScalars} محرف Unicode. يُسمح بفواصل الأسطر.",
+    "source": "97b31e9df4ef",
+    "machineMade": true
+  },
+  "reminderKind.FOLLOW_UP.label": {
+    "text": "متابعة",
+    "source": "09b2d9cd1123",
+    "machineMade": true
+  },
+  "reminderKind.FOLLOW_UP.description": {
+    "text": "إجراء يستلزم المتابعة.",
+    "source": "ddb9f60245d3",
+    "machineMade": true
+  },
+  "reminderKind.DEADLINE.label": {
+    "text": "مهلة",
+    "source": "6fcb38ddc858",
+    "machineMade": true
+  },
+  "reminderKind.DEADLINE.description": {
+    "text": "إجراء يجب إكماله بحلول تاريخ الاستحقاق.",
+    "source": "82557632989b",
+    "machineMade": true
+  },
+  "deadlineOutcome.OVERDUE.label": {
+    "text": "متأخر",
+    "source": "d660945bc299",
+    "machineMade": true
+  },
+  "deadlineOutcome.OVERDUE.description": {
+    "text": "انقضى تاريخ الاستحقاق وما زال الإجراء معلقًا.",
+    "source": "509bdc8331e5",
+    "machineMade": true
+  },
+  "deadlineOutcome.MET.label": {
+    "text": "مستوفى",
+    "source": "36a60559bb01",
+    "machineMade": true
+  },
+  "deadlineOutcome.MET.description": {
+    "text": "اكتمل الإجراء بحلول تاريخ الاستحقاق.",
+    "source": "c5115786a9dc",
+    "machineMade": true
+  },
+  "deadlineOutcome.MISSED.label": {
+    "text": "فائت",
+    "source": "3d86eb082e36",
+    "machineMade": true
+  },
+  "deadlineOutcome.MISSED.description": {
+    "text": "اكتمل الإجراء بعد تاريخ الاستحقاق.",
+    "source": "1ba0556d862c",
+    "machineMade": true
+  },
+  "deadlineOutcome.CANCELLED.label": {
+    "text": "ملغى",
+    "source": "d353a99eb455",
+    "machineMade": true
+  },
+  "deadlineOutcome.CANCELLED.description": {
+    "text": "أُلغيت المهلة.",
+    "source": "67cf25ba0e66",
+    "machineMade": true
+  },
+  "attention.DEADLINE_OVERDUE.label": {
+    "text": "مهلة متأخرة",
+    "source": "a3992441536e",
+    "machineMade": true
+  },
+  "attention.DEADLINE_OVERDUE.description": {
+    "text": "لهذا الملف المفتوح مهلة معلّقة تجاوزت موعدها.",
+    "source": "7e1744821734",
+    "machineMade": true
+  },
+  "reminderKindSelection.ANY.label": {
+    "text": "أي نوع",
+    "source": "2b505597daa7",
+    "machineMade": true
+  },
+  "field.kind.label": {
+    "text": "نوع التذكير",
+    "source": "f2d012a6ceef",
+    "machineMade": true
+  },
+  "field.kind.rule": {
+    "text": "اختر متابعة أو مهلة.",
+    "source": "a147b3933a7e",
+    "machineMade": true
+  },
+  "field.kind.hint": {
+    "text": "اختر طريقة تتبع هذا الإجراء.",
+    "source": "234f11e6ccab",
+    "machineMade": true
+  },
+  "field.doneOn.label": {
+    "text": "تاريخ الإكمال",
+    "source": "e578db73a3df",
+    "machineMade": true
+  },
+  "field.doneOn.rule": {
+    "text": "استخدم تاريخًا ميلاديًا بالتنسيق YYYY-MM-DD لا يتجاوز تاريخ العمل.",
+    "source": "c566e9bce00d",
+    "machineMade": true
+  },
+  "field.doneOn.hint": {
+    "text": "متى اكتمل العمل. لا يمكن أن يكون التاريخ بعد تاريخ العمل اليوم. اتركه فارغًا لاستخدام تاريخ اليوم.",
+    "source": "e6557cef8221",
+    "machineMade": true
+  },
+  "input.reminderKind.rule": {
+    "text": "صفِّ القائمة حسب نوع التذكير.",
+    "source": "8eda92c2b237",
+    "machineMade": true
+  },
+  "input.deadlineOutcome.label": {
+    "text": "نتيجة المهلة",
+    "source": "4e26095b423c",
+    "machineMade": true
+  },
+  "input.deadlineOutcome.rule": {
+    "text": "صفِّ القائمة حسب نتيجة المهلة.",
+    "source": "fe701387e12a",
+    "machineMade": true
+  },
+  "caseGrouping.REGISTERED_MONTH.meaning": {
+    "text": "تُجمع الملفات حسب شهر التسجيل.",
+    "source": "ae3d6f1c8ffc",
+    "machineMade": true
+  },
+  "caseGrouping.RECEIVED_MONTH.meaning": {
+    "text": "اجمع حسب شهر تاريخ الاستلام.",
+    "source": "3f185fe04ce7",
+    "machineMade": true
+  },
+  "caseGrouping.CLOSED_MONTH.meaning": {
+    "text": "تُجمع الملفات حسب شهر الإغلاق.",
+    "source": "c5d5dceb580f",
+    "machineMade": true
+  },
+  "caseGrouping.OUTCOME.meaning": {
+    "text": "تُجمع الملفات حسب سبب الإغلاق المسجل.",
+    "source": "a21f9b310b0b",
+    "machineMade": true
+  },
+  "caseGrouping.RESPONSIBLE.meaning": {
+    "text": "تُجمع الملفات حسب الحساب المسؤول.",
+    "source": "12d953944af4",
+    "machineMade": true
+  },
+  "caseGrouping.DAYS_OPEN.meaning": {
+    "text": "تُجمع الملفات حسب عدد الأيام من التسجيل إلى الإغلاق أو اليوم.",
+    "source": "b652cc66dd22",
+    "machineMade": true
+  },
+  "missingCaseGroup.NOT_RECORDED.meaning": {
+    "text": "لم يُسجّل تاريخ الاستلام.",
+    "source": "6766a5433f92",
+    "machineMade": true
+  },
+  "missingCaseGroup.NOT_CLOSED.meaning": {
+    "text": "لا يوجد إغلاق حالي للملف.",
+    "source": "76849d9b138b",
+    "machineMade": true
+  },
+  "missingCaseGroup.UNASSIGNED.meaning": {
+    "text": "ليس للملف شخص مسؤول.",
+    "source": "b55c00cd4ac0",
+    "machineMade": true
+  },
+  "daysOpenBand.0-30.meaning": {
+    "text": "ملفات ظلت مفتوحة لمدة ٠–٣٠ يومًا.",
+    "source": "d3c631833478",
+    "machineMade": true
+  },
+  "daysOpenBand.31-90.meaning": {
+    "text": "ملفات ظلت مفتوحة لمدة ٣١–٩٠ يومًا.",
+    "source": "5d2ccee1f1bd",
+    "machineMade": true
+  },
+  "daysOpenBand.91-180.meaning": {
+    "text": "ملفات ظلت مفتوحة لمدة ٩١–١٨٠ يومًا.",
+    "source": "2089667c657c",
+    "machineMade": true
+  },
+  "daysOpenBand.181-365.meaning": {
+    "text": "ملفات ظلت مفتوحة لمدة ١٨١–٣٦٥ يومًا.",
+    "source": "5819d0c5a152",
+    "machineMade": true
+  },
+  "daysOpenBand.366+.meaning": {
+    "text": "ملفات ظلت مفتوحة لمدة ٣٦٦ يومًا فأكثر.",
+    "source": "837d5938f0ed",
+    "machineMade": true
+  },
+  "input.groupBy.rule": {
+    "text": "اختر طريقة تجميع الملفات في هذا الملخص.",
+    "source": "b0fc5523db39",
+    "machineMade": true
+  },
+  "input.registeredFrom.label": {
+    "text": "تاريخ التسجيل من",
+    "source": "f4ae8ee9fe45",
+    "machineMade": true
+  },
+  "input.registeredThrough.label": {
+    "text": "تاريخ التسجيل حتى",
+    "source": "cee2eeb23c85",
+    "machineMade": true
+  },
+  "input.receivedFrom.label": {
+    "text": "تاريخ الاستلام من",
+    "source": "08849d7d137f",
+    "machineMade": true
+  },
+  "input.receivedThrough.label": {
+    "text": "تاريخ الاستلام حتى",
+    "source": "58fdde20b93f",
+    "machineMade": true
+  },
+  "input.closedFrom.label": {
+    "text": "تاريخ الإغلاق من",
+    "source": "e88f7e0a99b1",
+    "machineMade": true
+  },
+  "input.closedThrough.label": {
+    "text": "تاريخ الإغلاق حتى",
+    "source": "ee2948c8580d",
+    "machineMade": true
+  },
+  "input.inactiveSince.label": {
+    "text": "لا نشاط منذ",
+    "source": "a590f2135807",
+    "machineMade": true
+  },
+  "input.groupBy.label": {
+    "text": "التجميع حسب",
+    "source": "956a51f6b098",
+    "machineMade": true
+  },
+  "caseGrouping.REGISTERED_MONTH.label": {
+    "text": "شهر التسجيل",
+    "source": "dd554f0973f8",
+    "machineMade": true
+  },
+  "caseGrouping.RECEIVED_MONTH.label": {
+    "text": "شهر الاستلام",
+    "source": "00ffd9e08922",
+    "machineMade": true
+  },
+  "caseGrouping.CLOSED_MONTH.label": {
+    "text": "شهر الإغلاق",
+    "source": "93bb1e4268d2",
+    "machineMade": true
+  },
+  "caseGrouping.OUTCOME.label": {
+    "text": "نتيجة الإغلاق",
+    "source": "f6ddfa19a83e",
+    "machineMade": true
+  },
+  "caseGrouping.DAYS_OPEN.label": {
+    "text": "أيام فتح الحالة",
+    "source": "ae44008a27ba",
+    "machineMade": true
+  },
+  "missingCaseGroup.NOT_RECORDED.label": {
+    "text": "غير مسجل",
+    "source": "b37c7879f6c3",
+    "machineMade": true
+  },
+  "missingCaseGroup.NOT_CLOSED.label": {
+    "text": "غير مغلق",
+    "source": "b7cbf1a8527f",
+    "machineMade": true
+  },
+  "label.summaryGroups": {
+    "text": "مجموعات الملفات",
+    "source": "c295f65dce5d",
+    "machineMade": true
+  },
+  "label.reportingCurrency": {
+    "text": "العملة",
+    "source": "3ac1a9ec4fa7",
+    "machineMade": true
+  },
+  "label.claimedCases": {
+    "text": "الملفات التي سُجّل لها مبلغ مطالبة",
+    "source": "55cbe9265b02",
+    "machineMade": true
+  },
+  "label.payableCases": {
+    "text": "الملفات التي سُجّل لها مبلغ مستحق",
+    "source": "fab41a03a6d4",
+    "machineMade": true
+  },
+  "label.netPaidCases": {
+    "text": "الملفات التي سُجّلت لها مدفوعات",
+    "source": "18df4bc8ea1d",
+    "machineMade": true
+  },
+  "notice.summaryCurrentFacts": {
+    "text": "يعكس هذا الملخص بيانات الملفات وقت إعداده.",
+    "source": "c980016168ba",
+    "machineMade": true
+  },
+  "daysOpenBand.0-30.label": {
+    "text": "٠–٣٠ يومًا",
+    "source": "fd1c2f2bf857",
+    "machineMade": true
+  },
+  "daysOpenBand.31-90.label": {
+    "text": "٣١–٩٠ يومًا",
+    "source": "87125a3b4d35",
+    "machineMade": true
+  },
+  "daysOpenBand.91-180.label": {
+    "text": "٩١–١٨٠ يومًا",
+    "source": "646a622b89ab",
+    "machineMade": true
+  },
+  "daysOpenBand.181-365.label": {
+    "text": "١٨١–٣٦٥ يومًا",
+    "source": "3c50241e5503",
+    "machineMade": true
+  },
+  "daysOpenBand.366+.label": {
+    "text": "٣٦٦ يومًا فأكثر",
+    "source": "1741020c66e0",
+    "machineMade": true
+  },
+  "digest.subject.zero": {
+    "text": "الموجز اليومي للتذكيرات ({count})",
+    "source": "04909ee7d167",
+    "machineMade": true
+  },
+  "digest.subject.one": {
+    "text": "الموجز اليومي للتذكيرات ({count})",
+    "source": "04909ee7d167",
+    "machineMade": true
+  },
+  "digest.subject.two": {
+    "text": "الموجز اليومي للتذكيرات ({count})",
+    "source": "04909ee7d167",
+    "machineMade": true
+  },
+  "digest.subject.few": {
+    "text": "الموجز اليومي للتذكيرات ({count})",
+    "source": "04909ee7d167",
+    "machineMade": true
+  },
+  "digest.subject.many": {
+    "text": "الموجز اليومي للتذكيرات ({count})",
+    "source": "04909ee7d167",
+    "machineMade": true
+  },
+  "digest.subject.other": {
+    "text": "الموجز اليومي للتذكيرات ({count})",
+    "source": "04909ee7d167",
+    "machineMade": true
+  },
+  "digest.link": {
+    "text": "افتح تذكيراتك على {url}.",
+    "source": "92b8ddfac58b",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.label": {
+    "text": "المواعيد النهائية المتأخرة",
+    "source": "ecedff6e347d",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.label": {
+    "text": "المواعيد النهائية المستحقة اليوم",
+    "source": "9992a6012371",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.label": {
+    "text": "المواعيد النهائية القادمة",
+    "source": "883496a223d0",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.label": {
+    "text": "المتابعات المتأخرة",
+    "source": "dafff08429a6",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.label": {
+    "text": "المتابعات المستحقة اليوم",
+    "source": "e04e8b1f370c",
+    "machineMade": true
+  },
+  "field.profile.digestEmail.label": {
+    "text": "البريد الإلكتروني للموجز",
+    "source": "81eb0536cde2",
+    "machineMade": true
+  },
+  "field.profile.digestEmail.hint": {
+    "text": "أدخل عنوان البريد الإلكتروني للموجز اليومي للتذكيرات.",
+    "source": "a87bcf123cbf",
+    "machineMade": true
+  },
+  "field.profile.digestEmail.rule": {
+    "text": "استخدم عنوان بريد إلكتروني لا يتجاوز {maximumCharacters} محرفًا.",
+    "source": "838b9cde3f52",
+    "machineMade": true
+  },
+  "diagnostic.EMAIL_ADDRESS_INVALID": {
+    "text": "أدخل عنوان بريد إلكتروني من دون اسم عرض أو مسافات، مثل name@example.org.",
+    "source": "3a947ce8b15f",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.line.zero": {
+    "text": "المواعيد النهائية المتأخرة — {count}",
+    "source": "d13694d7d878",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.line.one": {
+    "text": "موعد نهائي متأخر — {count}",
+    "source": "9bf9d919b8da",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.line.two": {
+    "text": "موعدان نهائيان متأخران — {count}",
+    "source": "d13694d7d878",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.line.few": {
+    "text": "المواعيد النهائية المتأخرة — {count}",
+    "source": "d13694d7d878",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.line.many": {
+    "text": "المواعيد النهائية المتأخرة — {count}",
+    "source": "d13694d7d878",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.line.other": {
+    "text": "المواعيد النهائية المتأخرة — {count}",
+    "source": "d13694d7d878",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.zero": {
+    "text": "المواعيد النهائية المستحقة اليوم — {count}",
+    "source": "be73c5df67c2",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.one": {
+    "text": "موعد نهائي مستحق اليوم — {count}",
+    "source": "a9f02a4d5f9e",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.two": {
+    "text": "موعدان نهائيان مستحقان اليوم — {count}",
+    "source": "be73c5df67c2",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.few": {
+    "text": "المواعيد النهائية المستحقة اليوم — {count}",
+    "source": "be73c5df67c2",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.many": {
+    "text": "المواعيد النهائية المستحقة اليوم — {count}",
+    "source": "be73c5df67c2",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.other": {
+    "text": "المواعيد النهائية المستحقة اليوم — {count}",
+    "source": "be73c5df67c2",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.line.zero": {
+    "text": "المواعيد النهائية القادمة — {count}",
+    "source": "64006b90e7f4",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.line.one": {
+    "text": "موعد نهائي قادم — {count}",
+    "source": "2f036e89cb04",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.line.two": {
+    "text": "موعدان نهائيان قادمان — {count}",
+    "source": "64006b90e7f4",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.line.few": {
+    "text": "المواعيد النهائية القادمة — {count}",
+    "source": "64006b90e7f4",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.line.many": {
+    "text": "المواعيد النهائية القادمة — {count}",
+    "source": "64006b90e7f4",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.line.other": {
+    "text": "المواعيد النهائية القادمة — {count}",
+    "source": "64006b90e7f4",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.zero": {
+    "text": "المتابعات المتأخرة — {count}",
+    "source": "893563e7b52f",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.one": {
+    "text": "متابعة متأخرة — {count}",
+    "source": "a79d22497c94",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.two": {
+    "text": "متابعتان متأخرتان — {count}",
+    "source": "893563e7b52f",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.few": {
+    "text": "المتابعات المتأخرة — {count}",
+    "source": "893563e7b52f",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.many": {
+    "text": "المتابعات المتأخرة — {count}",
+    "source": "893563e7b52f",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.other": {
+    "text": "المتابعات المتأخرة — {count}",
+    "source": "893563e7b52f",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.zero": {
+    "text": "المتابعات المستحقة اليوم — {count}",
+    "source": "a54fcf895ccf",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.one": {
+    "text": "متابعة مستحقة اليوم — {count}",
+    "source": "afdb472a07af",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.two": {
+    "text": "متابعتان مستحقتان اليوم — {count}",
+    "source": "a54fcf895ccf",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.few": {
+    "text": "المتابعات المستحقة اليوم — {count}",
+    "source": "a54fcf895ccf",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.many": {
+    "text": "المتابعات المستحقة اليوم — {count}",
+    "source": "a54fcf895ccf",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.other": {
+    "text": "المتابعات المستحقة اليوم — {count}",
+    "source": "a54fcf895ccf",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.description": {
+    "text": "المواعيد النهائية المعلّقة التي مضى تاريخ استحقاقها.",
+    "source": "130012281e15",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.description": {
+    "text": "المواعيد النهائية المعلّقة المستحقة اليوم.",
+    "source": "f314b66407fe",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.description": {
+    "text": "المواعيد النهائية المعلّقة المستحقة خلال الأيام السبعة المقبلة.",
+    "source": "e56f4fbab1e7",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.description": {
+    "text": "المتابعات المعلّقة التي مضى تاريخ استحقاقها.",
+    "source": "6169d225f521",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.description": {
+    "text": "المتابعات المعلّقة المستحقة اليوم.",
+    "source": "2fdacdd03551",
+    "machineMade": true
+  },
+  "label.installationOperator.shortLabel": {
+    "text": "المشغّل",
+    "source": "291101a07fe9",
+    "machineMade": true
+  },
+  "label.installationOperator.description": {
+    "text": "الجهة التي تسجّل الإعداد الأولي واستعادة وصول المالك من خلال أوامر إدارة قاعدة البيانات.",
+    "source": "ee88ee15dfdb",
+    "machineMade": true
+  },
+  "task.attachment.add.label": {
+    "text": "إضافة مرفق",
+    "source": "ebda695e767a",
+    "machineMade": true
+  },
+  "task.attachment.add.meaning": {
+    "text": "أضف ملفًا إلى هذا الملف.",
+    "source": "8a784b5270e1",
+    "machineMade": true
+  },
+  "task.attachment.add.consequence": {
+    "text": "ارفع هذا الملف إلى الملف. يؤدي رفع محتوى ملف مسحوب مطابق تمامًا إلى إتاحته مجددًا بمعرّف مرفق جديد.",
+    "source": "0b2968896980",
+    "machineMade": true
+  },
+  "task.attachment.add.done": {
+    "text": "تمت إضافة المرفق.",
+    "source": "b7d1991663aa",
+    "machineMade": true
+  },
+  "task.attachment.withdraw.label": {
+    "text": "سحب المرفق",
+    "source": "affdecbd0abd",
+    "machineMade": true
+  },
+  "task.attachment.withdraw.meaning": {
+    "text": "اسحب هذا الملف من الملف.",
+    "source": "04df59792174",
+    "machineMade": true
+  },
+  "task.attachment.withdraw.consequence": {
+    "text": "لن يكون هذا الملف متاحًا في السجل بعد الآن. ويظل حجمه محسوبًا ضمن حدود تخزين الملف حتى محوها.",
+    "source": "801fa748ec70",
+    "machineMade": true
+  },
+  "task.attachment.withdraw.done": {
+    "text": "تم سحب المرفق.",
+    "source": "2db4eb3ab7f7",
+    "machineMade": true
+  },
+  "endpoint.case.attachments.label": {
+    "text": "عرض المرفقات",
+    "source": "6f47c1b68cd1",
+    "machineMade": true
+  },
+  "endpoint.case.attachments.meaning": {
+    "text": "اطّلع على المرفقات الحالية لهذا الملف.",
+    "source": "e4556254958a",
+    "machineMade": true
+  },
+  "field.attachmentId.label": {
+    "text": "معرّف المرفق",
+    "source": "b949685bdf56",
+    "machineMade": true
+  },
+  "field.attachmentId.hint": {
+    "text": "اختر مرفقًا حاليًا من هذا الملف.",
+    "source": "3f81eb25a627",
+    "machineMade": true
+  },
+  "field.attachmentId.rule": {
+    "text": "استخدم UUID العملية التي قُبل بها المرفق.",
+    "source": "6e62bbf793e6",
+    "machineMade": true
+  },
+  "field.attachmentName.label": {
+    "text": "اسم الملف",
+    "source": "971b974235a8",
+    "machineMade": true
+  },
+  "field.attachmentName.hint": {
+    "text": "اختر ملفًا لمراجعة اسمه.",
+    "source": "409d7e835262",
+    "machineMade": true
+  },
+  "field.attachmentName.rule": {
+    "text": "الاسم المحفوظ هو اسم ملف قابل للنقل لا يتجاوز 120 بايت بترميز UTF-8.",
+    "source": "6c22f387ff73",
+    "machineMade": true
+  },
+  "field.attachmentLength.label": {
+    "text": "الحجم بالبايت",
+    "source": "4e160c3973fd",
+    "machineMade": true
+  },
+  "field.attachmentLength.hint": {
+    "text": "يحدد الملف المختار هذا الحجم.",
+    "source": "867cebdd6372",
+    "machineMade": true
+  },
+  "field.attachmentLength.rule": {
+    "text": "أدخل عدد البايتات من 0 إلى 26214400 من دون أصفار بادئة.",
+    "source": "6cb51d1452b1",
+    "machineMade": true
+  },
+  "field.attachmentDigest.label": {
+    "text": "المجموع الاختباري للملف",
+    "source": "0ce38f748792",
+    "machineMade": true
+  },
+  "field.attachmentDigest.hint": {
+    "text": "يُحسب المجموع الاختباري للملف المختار.",
+    "source": "cdd4753f6424",
+    "machineMade": true
+  },
+  "field.attachmentDigest.rule": {
+    "text": "استخدم الأرقام السداسية العشرية الـ64 للمجموع الاختباري SHA-256.",
+    "source": "f657af02235d",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_ID_REQUIRED": {
+    "text": "استخدم معرّف مرفق.",
+    "source": "42983125cb88",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_NAME_INVALID": {
+    "text": "اختر ملفًا باسم مدعوم.",
+    "source": "f1d655317805",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_TYPE_REFUSED": {
+    "text": "يمكن للملفات من هذا النوع تشغيل برامج، ولذلك لا يمكن إرفاقها. ضع الملف في أرشيف إذا كان الملف بحاجة إليه.",
+    "source": "20ba6ec4e964",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_LENGTH_INVALID": {
+    "text": "استخدم عدد البايتات من دون أصفار بادئة لملف حجمه 25 ميبيبايت أو أقل.",
+    "source": "ee139d7317b1",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_DIGEST_INVALID": {
+    "text": "اختر الملف مجددًا لحساب مجموعه الاختباري.",
+    "source": "398a8c14aa19",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_PAYLOAD_REQUIRED": {
+    "text": "اختر الملف وارفعه لإضافة مرفق.",
+    "source": "4b3fbe47932c",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_PAYLOAD_MISMATCH": {
+    "text": "يختلف الملف المرفوع عن الملف الذي راجعته. اختره مجددًا وابدأ مراجعة جديدة.",
+    "source": "f11297a14f39",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_DUPLICATE": {
+    "text": "هذا الملف مرفق بالفعل بالملف.",
+    "source": "7c0f59f6f6f0",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_PREVIEW_UNAVAILABLE": {
+    "text": "لا يمكن معاينة هذا المرفق.",
+    "source": "a75175457556",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_CAPACITY_REACHED": {
+    "text": "بلغت الملف الحد الأقصى للمرفقات المحتفَظ بها.",
+    "source": "35e2ca915e42",
+    "machineMade": true
+  },
+  "section.attachments.label": {
+    "text": "المرفقات",
+    "source": "634de1147750",
+    "machineMade": true
+  },
+  "subject.ATTACHMENT.label": {
+    "text": "مرفق",
+    "source": "040d2b3689dd",
+    "machineMade": true
+  },
+  "endpoint.attachment.download.label": {
+    "text": "تنزيل",
+    "source": "d6eafe823591",
+    "machineMade": true
+  },
+  "endpoint.attachment.download.meaning": {
+    "text": "احفظ المرفق الحالي في ملف.",
+    "source": "6ff0b4d23f78",
+    "machineMade": true
+  },
+  "endpoint.attachment.preview.label": {
+    "text": "جرّب المعاينة",
+    "source": "ffae6dd64c06",
+    "machineMade": true
+  },
+  "endpoint.attachment.preview.meaning": {
+    "text": "اعرض المرفق الحالي داخل مساحة العمل.",
+    "source": "5e943e102857",
+    "machineMade": true
+  },
+  "headline.withDetail": {
+    "text": "{state}: {detail}",
+    "source": "4849dd0aea3d",
+    "machineMade": true
+  },
+  "collection.parties.item": {
+    "text": "الطرف {number}",
+    "source": "f05452041a6b",
+    "machineMade": true
+  },
+  "collection.parties.add": {
+    "text": "إضافة طرف",
+    "source": "bfb2a7177b88",
+    "machineMade": true
+  },
+  "collection.parties.remove": {
+    "text": "إزالة الطرف",
+    "source": "e842bc4acd74",
+    "machineMade": true
+  },
+  "empty.nextReminders": {
+    "text": "لا توجد تذكيرات معلّقة بهذا الملف.",
+    "source": "1e0fb393bbb4",
+    "machineMade": true
+  },
+  "empty.work": {
+    "text": "لم تُسجّل تفاصيل عمل الملف.",
+    "source": "882deeed66c1",
+    "machineMade": true
+  },
+  "task.case.reviseDecision.label": {
+    "text": "تغيير قرار الدفع",
+    "source": "4236683d2784",
+    "machineMade": true
+  },
+  "collection.peopleGrants.item": {
+    "text": "الدور {number}",
+    "source": "00fa69a81cab",
+    "machineMade": true
+  },
+  "collection.peopleGrants.add": {
+    "text": "إضافة دور",
+    "source": "e53a93625e74",
+    "machineMade": true
+  },
+  "collection.peopleGrants.remove": {
+    "text": "إزالة الدور",
+    "source": "9a1fb81f279f",
+    "machineMade": true
+  },
+  "empty.notes": {
+    "text": "لم تُسجّل ملاحظات.",
+    "source": "a567e3ebbe5c",
+    "machineMade": true
+  },
+  "empty.attachments": {
+    "text": "لا توجد مرفقات حالية.",
+    "source": "6d2a34c560f7",
+    "machineMade": true
+  },
+  "empty.relatedCases": {
+    "text": "لا توجد ملفات مرتبطة.",
+    "source": "633111ebc7ee",
+    "machineMade": true
+  },
+  "empty.activity": {
+    "text": "لا يوجد نشاط لعرضه.",
+    "source": "5ddccb9ef206",
+    "machineMade": true
+  },
+  "empty.accessHistory": {
+    "text": "لا توجد تغييرات وصول تطابق هذا الاختيار.",
+    "source": "551e9e8904a3",
+    "machineMade": true
+  },
+  "empty.disclosureTrail": {
+    "text": "لا توجد سجلات وصول أو تصدير تطابق هذا الاختيار.",
+    "source": "dfbdf8774ba3",
+    "machineMade": true
+  },
+  "label.reminderCompletedInactive": {
+    "text": "مكتمل (عمل غير نشط)",
+    "source": "fa843abf79cb",
+    "machineMade": true
+  },
+  "label.reminderCancelledInactive": {
+    "text": "ملغى (عمل غير نشط)",
+    "source": "0c7f57d2c13d",
+    "machineMade": true
+  },
+  "notice.signedOutTitle": {
+    "text": "سجّلت الخروج",
+    "source": "3ee85005ad9d",
+    "machineMade": true
+  },
+  "notice.signInIncomplete": {
+    "text": "لم يكتمل تسجيل الدخول.",
+    "source": "e5b084eddaec",
+    "machineMade": true
+  },
+  "label.administration": {
+    "text": "الإدارة",
+    "source": "4b42c6690ebe",
+    "machineMade": true
+  },
+  "label.remindersDue.zero": {
+    "text": "{count} مستحقة",
+    "source": "ab54b2cef767",
+    "machineMade": true
+  },
+  "label.remindersDue.one": {
+    "text": "{count} مستحق",
+    "source": "ab54b2cef767",
+    "machineMade": true
+  },
+  "label.remindersDue.two": {
+    "text": "{count} مستحقان",
+    "source": "ab54b2cef767",
+    "machineMade": true
+  },
+  "label.remindersDue.few": {
+    "text": "{count} مستحقة",
+    "source": "ab54b2cef767",
+    "machineMade": true
+  },
+  "label.remindersDue.many": {
+    "text": "{count} مستحقة",
+    "source": "ab54b2cef767",
+    "machineMade": true
+  },
+  "label.remindersDue.other": {
+    "text": "{count} مستحقة",
+    "source": "ab54b2cef767",
+    "machineMade": true
+  },
+  "label.businessDateCaption": {
+    "text": "{date}، {zone}",
+    "source": "5052078fedd8",
+    "machineMade": true
+  },
+  "label.recoveryCount.zero": {
+    "text": "تغييرات غير مؤكدة ({count})",
+    "source": "537d7c75a40f",
+    "machineMade": true
+  },
+  "label.recoveryCount.one": {
+    "text": "تغيير غير مؤكد ({count})",
+    "source": "871aba49d53b",
+    "machineMade": true
+  },
+  "label.recoveryCount.two": {
+    "text": "تغييران غير مؤكدين ({count})",
+    "source": "537d7c75a40f",
+    "machineMade": true
+  },
+  "label.recoveryCount.few": {
+    "text": "تغييرات غير مؤكدة ({count})",
+    "source": "537d7c75a40f",
+    "machineMade": true
+  },
+  "label.recoveryCount.many": {
+    "text": "تغييرات غير مؤكدة ({count})",
+    "source": "537d7c75a40f",
+    "machineMade": true
+  },
+  "label.recoveryCount.other": {
+    "text": "تغييرات غير مؤكدة ({count})",
+    "source": "537d7c75a40f",
+    "machineMade": true
+  },
+  "label.dataStewardship": {
+    "text": "الإشراف على البيانات",
+    "source": "3f1b2f078556",
+    "machineMade": true
+  },
+  "label.shown.cases.zero": {
+    "text": "لم تُعرض ملفات ({count})",
+    "source": "19e47162fe28",
+    "machineMade": true
+  },
+  "label.shown.cases.one": {
+    "text": "عُرض ملف واحد ({count})",
+    "source": "07be532c1f47",
+    "machineMade": true
+  },
+  "label.shown.cases.two": {
+    "text": "عُرض ملفان ({count})",
+    "source": "19e47162fe28",
+    "machineMade": true
+  },
+  "label.shown.cases.few": {
+    "text": "عُرضت {count} ملفات",
+    "source": "19e47162fe28",
+    "machineMade": true
+  },
+  "label.shown.cases.many": {
+    "text": "عُرض {count} ملف",
+    "source": "19e47162fe28",
+    "machineMade": true
+  },
+  "label.shown.cases.other": {
+    "text": "عُرض {count} ملف",
+    "source": "19e47162fe28",
+    "machineMade": true
+  },
+  "label.shown.reminders.zero": {
+    "text": "لم تُعرض تذكيرات ({count})",
+    "source": "27845c867e0f",
+    "machineMade": true
+  },
+  "label.shown.reminders.one": {
+    "text": "عُرض تذكير واحد ({count})",
+    "source": "960227e16c70",
+    "machineMade": true
+  },
+  "label.shown.reminders.two": {
+    "text": "عُرض تذكيران ({count})",
+    "source": "27845c867e0f",
+    "machineMade": true
+  },
+  "label.shown.reminders.few": {
+    "text": "عُرضت {count} تذكيرات",
+    "source": "27845c867e0f",
+    "machineMade": true
+  },
+  "label.shown.reminders.many": {
+    "text": "عُرض {count} تذكير",
+    "source": "27845c867e0f",
+    "machineMade": true
+  },
+  "label.shown.reminders.other": {
+    "text": "عُرض {count} تذكير",
+    "source": "27845c867e0f",
+    "machineMade": true
+  },
+  "label.shown.people.zero": {
+    "text": "لم يُعرض حسابات ({count})",
+    "source": "5a5aa987d6bd",
+    "machineMade": true
+  },
+  "label.shown.people.one": {
+    "text": "عُرض حساب واحد ({count})",
+    "source": "879450a2be8e",
+    "machineMade": true
+  },
+  "label.shown.people.two": {
+    "text": "عُرض حسابان ({count})",
+    "source": "5a5aa987d6bd",
+    "machineMade": true
+  },
+  "label.shown.people.few": {
+    "text": "عُرض {count} حسابات",
+    "source": "5a5aa987d6bd",
+    "machineMade": true
+  },
+  "label.shown.people.many": {
+    "text": "عُرض {count} حسابًا",
+    "source": "5a5aa987d6bd",
+    "machineMade": true
+  },
+  "label.shown.people.other": {
+    "text": "عُرض {count} حساب",
+    "source": "5a5aa987d6bd",
+    "machineMade": true
+  },
+  "task.reminder.complete.reviewed": {
+    "text": "إكمال مع التفاصيل…",
+    "source": "ae469d43b909",
+    "machineMade": true
+  },
+  "label.reviewNotEntered": {
+    "text": "لم يُدخل: {fields}",
+    "source": "0d20d2d4b6a2",
+    "machineMade": true
+  },
+  "label.addPerson": {
+    "text": "إضافة حساب",
+    "source": "ee7ee5830f09",
+    "machineMade": true
+  },
+  "label.caseWorklistCaption": {
+    "text": "{attention} تحتاج إلى الانتباه، {total} إجمالًا",
+    "source": "df743b5a0f30",
+    "machineMade": true
+  },
+  "empty.parties": {
+    "text": "لا توجد أطراف مسجّلة.",
+    "source": "b75b5bbce7cc",
+    "machineMade": true
+  },
+  "empty.caseGroups": {
+    "text": "لا توجد مجموعات ملفات تطابق هذا الاختيار.",
+    "source": "01f1acf91ba7",
+    "machineMade": true
+  },
+  "empty.workViews": {
+    "text": "لا تتوفر طرق عرض للعمل.",
+    "source": "3e86bd3913b7",
+    "machineMade": true
+  },
+  "task.reminder.complete.shortLabel": {
+    "text": "إكمال",
+    "source": "143b270a3260",
+    "machineMade": true
+  },
+  "task.case.close.shortLabel": {
+    "text": "إغلاق الملف",
+    "source": "dd2b37d18a3e",
+    "machineMade": true
+  },
+  "task.case.decide.shortLabel": {
+    "text": "تسجيل القرار",
+    "source": "0eb246db5087",
+    "machineMade": true
+  },
+  "task.case.recordPayment.shortLabel": {
+    "text": "تسجيل الدفعة",
+    "source": "1ef3fba4680a",
+    "machineMade": true
+  },
+  "task.case.reviseDecision.shortLabel": {
+    "text": "تغيير القرار",
+    "source": "a77099b9ff99",
+    "machineMade": true
+  },
+  "empty.paymentDecision": {
+    "text": "لا يوجد قرار دفع بعد",
+    "source": "fe604fb9208a",
+    "machineMade": true
+  },
+  "label.count.payments.zero": {
+    "text": "{count} دفعات",
+    "source": "b6c9d62a2202",
+    "machineMade": true
+  },
+  "label.count.payments.one": {
+    "text": "{count} دفعة",
+    "source": "0c8035196655",
+    "machineMade": true
+  },
+  "label.count.payments.two": {
+    "text": "{count} دفعتان",
+    "source": "b6c9d62a2202",
+    "machineMade": true
+  },
+  "label.count.payments.few": {
+    "text": "{count} دفعات",
+    "source": "b6c9d62a2202",
+    "machineMade": true
+  },
+  "label.count.payments.many": {
+    "text": "{count} دفعةً",
+    "source": "b6c9d62a2202",
+    "machineMade": true
+  },
+  "label.count.payments.other": {
+    "text": "{count} دفعة",
+    "source": "b6c9d62a2202",
+    "machineMade": true
+  },
+  "label.count.notes.zero": {
+    "text": "{count} ملاحظات",
+    "source": "ea8395656e1d",
+    "machineMade": true
+  },
+  "label.count.notes.one": {
+    "text": "{count} ملاحظة",
+    "source": "abc682d2bab5",
+    "machineMade": true
+  },
+  "label.count.notes.two": {
+    "text": "{count} ملاحظتان",
+    "source": "ea8395656e1d",
+    "machineMade": true
+  },
+  "label.count.notes.few": {
+    "text": "{count} ملاحظات",
+    "source": "ea8395656e1d",
+    "machineMade": true
+  },
+  "label.count.notes.many": {
+    "text": "{count} ملاحظةً",
+    "source": "ea8395656e1d",
+    "machineMade": true
+  },
+  "label.count.notes.other": {
+    "text": "{count} ملاحظة",
+    "source": "ea8395656e1d",
+    "machineMade": true
+  },
+  "label.count.attachments.zero": {
+    "text": "{count} مرفقات",
+    "source": "7bb1847693bc",
+    "machineMade": true
+  },
+  "label.count.attachments.one": {
+    "text": "{count} مرفق",
+    "source": "0ebf8f55aef6",
+    "machineMade": true
+  },
+  "label.count.attachments.two": {
+    "text": "{count} مرفقان",
+    "source": "7bb1847693bc",
+    "machineMade": true
+  },
+  "label.count.attachments.few": {
+    "text": "{count} مرفقات",
+    "source": "7bb1847693bc",
+    "machineMade": true
+  },
+  "label.count.attachments.many": {
+    "text": "{count} مرفقًا",
+    "source": "7bb1847693bc",
+    "machineMade": true
+  },
+  "label.count.attachments.other": {
+    "text": "{count} مرفق",
+    "source": "7bb1847693bc",
+    "machineMade": true
+  },
+  "label.count.activity.zero": {
+    "text": "{count} سجلات نشاط",
+    "source": "4c01cfb945ef",
+    "machineMade": true
+  },
+  "label.count.activity.one": {
+    "text": "{count} سجل نشاط",
+    "source": "0d9c66b5ba2e",
+    "machineMade": true
+  },
+  "label.count.activity.two": {
+    "text": "{count} سجلا نشاط",
+    "source": "4c01cfb945ef",
+    "machineMade": true
+  },
+  "label.count.activity.few": {
+    "text": "{count} سجلات نشاط",
+    "source": "4c01cfb945ef",
+    "machineMade": true
+  },
+  "label.count.activity.many": {
+    "text": "{count} سجل نشاط",
+    "source": "4c01cfb945ef",
+    "machineMade": true
+  },
+  "label.count.activity.other": {
+    "text": "{count} سجل نشاط",
+    "source": "4c01cfb945ef",
+    "machineMade": true
+  },
+  "label.count.accessRequests.zero": {
+    "text": "{count} طلبات وصول",
+    "source": "43a0751e47d9",
+    "machineMade": true
+  },
+  "label.count.accessRequests.one": {
+    "text": "{count} طلب وصول",
+    "source": "83cc6ef40e92",
+    "machineMade": true
+  },
+  "label.count.accessRequests.two": {
+    "text": "{count} طلبا وصول",
+    "source": "43a0751e47d9",
+    "machineMade": true
+  },
+  "label.count.accessRequests.few": {
+    "text": "{count} طلبات وصول",
+    "source": "43a0751e47d9",
+    "machineMade": true
+  },
+  "label.count.accessRequests.many": {
+    "text": "{count} طلب وصول",
+    "source": "43a0751e47d9",
+    "machineMade": true
+  },
+  "label.count.accessRequests.other": {
+    "text": "{count} طلب وصول",
+    "source": "43a0751e47d9",
+    "machineMade": true
+  },
+  "label.useAccountId": {
+    "text": "استخدام معرّف الحساب {id}",
+    "source": "2114d74198b7",
+    "machineMade": true
+  },
+  "label.optional": {
+    "text": "(اختياري)",
+    "source": "0059798b7f70",
+    "machineMade": true
+  },
+  "label.noCasesInScope": {
+    "text": "لا توجد ملفات ضمن نطاق وصولك.",
+    "source": "c012e1ce62e8",
+    "machineMade": true
+  },
+  "label.attachmentFileTooLarge": {
+    "text": "حجم الملف {actualBytes} بايت. اختر ملفًا لا يتجاوز {maximumBytes} بايت.",
+    "source": "3557e2c1cfae",
+    "machineMade": true
+  },
+  "label.attachmentFileUnreadable": {
+    "text": "تعذّرت قراءة الملف المحدد. اختر الملف مرة أخرى.",
+    "source": "f46bfa171169",
+    "machineMade": true
+  },
+  "label.attachmentFileChanged": {
+    "text": "تغيّر الملف أثناء قراءته. اختر الملف مرة أخرى.",
+    "source": "aa3223e6c972",
+    "machineMade": true
+  },
+  "label.attachmentSingleFile": {
+    "text": "أفلت أو ألصق ملفًا واحدًا في كل مرة.",
+    "source": "98f09bc70ddb",
+    "machineMade": true
+  },
+  "label.moneyPairOptional": {
+    "text": "اترك الحقلين فارغين، أو أدخل المبلغ والعملة معًا.",
+    "source": "f12bbc47ecaa",
+    "machineMade": true
+  },
+  "label.moneyPairTogether": {
+    "text": "أدخل المبلغ والعملة معًا.",
+    "source": "11da00ab5ba1",
+    "machineMade": true
+  },
+  "label.caseReferencePending": {
+    "text": "يُعيّن عند فتح الملف.",
+    "source": "9fcad855f05a",
+    "machineMade": true
+  },
+  "diagnostic.TRAVERSAL_CHANGED": {
+    "text": "تغيّرت النتائج. ابدأ مجددًا من الصفحة الأولى.",
+    "source": "665b6f15d945",
+    "machineMade": true
+  },
+  "host.IDENTITY_PROVIDER_UNAVAILABLE": {
+    "text": "موفّر الهوية غير متاح مؤقتًا.",
+    "source": "9e961be2f3bb",
+    "machineMade": true
+  },
+  "host.IDENTITY_PROVIDER_UNTRUSTED": {
+    "text": "تعذّر التحقق من موفّر الهوية.",
+    "source": "25a9d3b553db",
+    "machineMade": true
+  },
+  "digestOutcome.RELAY_ACCEPTED.label": {
+    "text": "قبّله خادم الترحيل",
+    "source": "63f7165a1f87",
+    "machineMade": true
+  },
+  "digestOutcome.FAILED_BEFORE_ACCEPTANCE.label": {
+    "text": "فشل قبل قبول خادم الترحيل",
+    "source": "5c880b1e5090",
+    "machineMade": true
+  },
+  "digestOutcome.UNKNOWN.label": {
+    "text": "قبول خادم الترحيل غير معلوم",
+    "source": "77ee1f586df5",
+    "machineMade": true
+  },
+  "diagnostic.DISTINCT_OWNER_REQUIRED": {
+    "text": "يلزم أن يسجّل مالك آخر دخوله لتغيير هوية تسجيل الدخول لهذا المالك.",
+    "source": "5841aa2d3007",
+    "machineMade": true
+  },
+  "endpoint.people.requests.submit.label": {
+    "text": "طلب الوصول",
+    "source": "b06f1662da4a",
+    "machineMade": true
+  },
+  "endpoint.people.requests.submit.meaning": {
+    "text": "أرسل طلب الوصول أو حدّثه.",
+    "source": "7f400ff5361f",
+    "machineMade": true
+  },
+  "requesterState.FORMER_IDENTITY.label": {
+    "text": "تم استبدال هوية تسجيل الدخول",
+    "source": "77f63171ae89",
+    "machineMade": true
+  },
+  "requesterState.FORMER_IDENTITY.meaning": {
+    "text": "سجّل الخروج واستخدم هوية تسجيل الدخول الحالية، أو اطلب المساعدة من أحد المالكين.",
+    "source": "d8fed4a88ce5",
+    "machineMade": true
+  },
+  "requesterState.SIGN_IN_REQUIRED.label": {
+    "text": "تسجيل الدخول مجددًا",
+    "source": "51fbe1dc8a73",
+    "machineMade": true
+  },
+  "requesterState.SIGN_IN_REQUIRED.meaning": {
+    "text": "سجّل الخروج ثم ادخل مجددًا لمتابعة استخدام هذا الحساب.",
+    "source": "6eaa28ff9e2f",
+    "machineMade": true
+  },
+  "requesterState.ACCESS_PENDING.label": {
+    "text": "تم طلب الوصول",
+    "source": "119387f35ffc",
+    "machineMade": true
+  },
+  "requesterState.ACCESS_PENDING.meaning": {
+    "text": "يحتاج المالك إلى قبول هذا الحساب قبل أن يتمكن من الوصول إلى ClaimGrind.",
+    "source": "31107348f7b7",
+    "machineMade": true
+  },
+  "input.settleOnly.label": {
+    "text": "استرداد النتيجة المحفوظة فقط",
+    "source": "9bb096ba5a38",
+    "machineMade": true
+  },
+  "input.settleOnly.rule": {
+    "text": "اعرض النتيجة المحفوظة لمعرّف الطلب هذا. اترك جلسات المتصفح كما هي.",
+    "source": "8f146aa73078",
+    "machineMade": true
+  },
+  "input.confirmRetirement.label": {
+    "text": "تأكيد إزالة النتائج المنتهية الصلاحية",
+    "source": "0cd4a8292d8c",
+    "machineMade": true
+  },
+  "input.confirmRetirement.rule": {
+    "text": "قدّم الحدّ المحفوظ لإزالة النتائج واترك جلسات المتصفح كما هي.",
+    "source": "1c32586dd444",
+    "machineMade": true
+  },
+  "label.sessionRetirementConfirmed": {
+    "text": "تأكدت إزالة نتائج إنهاء الجلسات المنتهية الصلاحية.",
+    "source": "f5bdfec416d5",
+    "machineMade": true
+  },
+  "label.paymentOverpayment": {
+    "text": "دفع زائد",
+    "source": "c401c8b19b9c",
+    "machineMade": true
+  },
+  "label.paymentNegativeBalance": {
+    "text": "رصيد سالب",
+    "source": "416ff745db5a",
+    "machineMade": true
+  },
+  "label.settledWithoutCoverage": {
+    "text": "تمت التسوية دون تغطية المبلغ المستحق",
+    "source": "4afd4a6b2823",
+    "machineMade": true
+  },
+  "label.keepCurrentSelection": {
+    "text": "الإبقاء على الاختيار الحالي",
+    "source": "d64220d1c205",
+    "machineMade": true
+  },
+  "label.latestTransferDate": {
+    "text": "تاريخ آخر تحويل",
+    "source": "86ea49748782",
+    "machineMade": true
+  },
+  "input.cases.label": {
+    "text": "اختيار الملفات (JSON)",
+    "source": "be31164a1edd",
+    "machineMade": true
+  },
+  "input.cases.rule": {
+    "text": "قدّم اختيار قائمة الملفات في كائن JSON دون حقول ترقيم الصفحات.",
+    "source": "140996d2ccdf",
+    "machineMade": true
+  },
+  "input.reminders.label": {
+    "text": "اختيار التذكيرات (JSON)",
+    "source": "a18143581948",
+    "machineMade": true
+  },
+  "input.reminders.rule": {
+    "text": "قدّم اختيار قائمة التذكيرات في كائن JSON دون حقول ترقيم الصفحات.",
+    "source": "c7f09f79feec",
+    "machineMade": true
+  },
+  "input.consistentSnapshot.label": {
+    "text": "الحفاظ على حالة السجل نفسها",
+    "source": "1eee71db4a0b",
+    "machineMade": true
+  },
+  "input.consistentSnapshot.rule": {
+    "text": "إذا تغيّر السجل أثناء تحميل المزيد، ابدأ من الصفحة الأولى من جديد.",
+    "source": "6a6641f6f2ee",
+    "machineMade": true
+  },
+  "label.review.exactInstruction": {
+    "text": "للتأكيد، اكتب {target} تمامًا كما يظهر.",
+    "source": "3241d11f8772",
+    "machineMade": true
+  },
+  "label.review.exactMismatch": {
+    "text": "القيمة غير مطابقة. اكتب القيمة كما تظهر تمامًا، مع مراعاة حالة الأحرف.",
+    "source": "bd3b4a2950e3",
+    "machineMade": true
+  },
+  "label.review.acknowledgement": {
+    "text": "أكّد لتسجيل التغيير الذي راجعته.",
+    "source": "f41997fa36ab",
+    "machineMade": true
+  },
+  "label.review.formerPayment": {
+    "text": "قيد الدفع السابق",
+    "source": "d894c701f9ce",
+    "machineMade": true
+  },
+  "label.review.recordedPayment": {
+    "text": "قيد الدفع المراد تسجيله",
+    "source": "2d3401520fe4",
+    "machineMade": true
+  },
+  "label.review.installationAccess": {
+    "text": "الصلاحيات على مستوى التثبيت",
+    "source": "68f5c846337a",
+    "machineMade": true
+  },
+  "label.review.selectedCaseAccess": {
+    "text": "صلاحيات الملف المحدد",
+    "source": "5a77abb3aeb3",
+    "machineMade": true
+  },
+  "label.review.otherCaseAccess": {
+    "text": "الصلاحيات الناتجة عن التعيينات في ملفات أخرى",
+    "source": "e11ffb8a56da",
+    "machineMade": true
+  },
+  "label.review.accessAvailable": {
+    "text": "متاح",
+    "source": "e674447337e8",
+    "machineMade": true
+  },
+  "label.review.accessUnavailable": {
+    "text": "غير متاح",
+    "source": "ca1844969742",
+    "machineMade": true
+  },
+  "label.review.recordedNoAssignmentChange": {
+    "text": "سُجّل الطلب. وظلت تعيينات الأدوار كما هي.",
+    "source": "477f33873008",
+    "machineMade": true
+  },
+  "diagnostic.MONEY_FRACTION_DIGITS": {
+    "text": "الحد الأقصى للخانات العشرية في هذه العملة هو {maximumFractionalDigits}.",
+    "source": "a9312fc3c10e",
+    "machineMade": true
+  },
+  "diagnostic.REQUESTER_NOT_ACTIVE": {
+    "text": "{state}.",
+    "source": "b862d3415e86",
+    "machineMade": true
+  },
+  "notice.caseReferenceCheckDigits": {
+    "text": "تحقّق من آخر رقمين في مرجع الملف.",
+    "source": "80fdd75fbcb3",
+    "machineMade": true
+  },
+  "task.case.reviseDecision.meaning": {
+    "text": "غيّر البيانات المحددة لقرار الدفع المسجّل. تبقى القيم التي لم تدخلها كما سُجّلت.",
+    "source": "0cbab19b7fbd",
+    "machineMade": true
+  },
+  "task.case.reviseDecision.done": {
+    "text": "تم تغيير قرار الدفع.",
+    "source": "b853b9393650",
+    "machineMade": true
+  },
+  "label.browserSessions": {
+    "text": "جلسات متصفح ClaimGrind",
+    "source": "903d729d6073",
+    "machineMade": true
+  },
+  "notice.recoveryCleanupUnavailable": {
+    "text": "النتيجة معروفة، لكن تعذّر إفراغ خانة هذه المحاولة المحلية. احتُفظ بهويتها؛ يمكنك التحقق من الحالة مجددًا.",
+    "source": "1dc1592f82ad",
+    "machineMade": true
+  },
+  "diagnostic.DISCLOSURE_DATE_RANGE": {
+    "text": "يجب أن يكون تاريخ الانتهاء في تاريخ البدء أو بعده.",
+    "source": "e2337a49cb24",
+    "machineMade": true
+  },
+  "label.conflictField": {
+    "text": "الحقل",
+    "source": "f45fc1dfdc96",
+    "machineMade": true
+  },
+  "label.conflictLatest": {
+    "text": "أحدث قيمة",
+    "source": "d166e735201a",
+    "machineMade": true
+  },
+  "label.conflictReviewed": {
+    "text": "القيمة التي راجعتها",
+    "source": "4c9b92607c03",
+    "machineMade": true
+  },
+  "label.conflictDraft": {
+    "text": "قيمة مسودتك",
+    "source": "9dc20dbb1e35",
+    "machineMade": true
+  },
+  "input.disclosureFromDate.label": {
+    "text": "من تاريخ العمل",
+    "source": "6d40a550f67a",
+    "machineMade": true
+  },
+  "input.disclosureThroughDate.label": {
+    "text": "حتى تاريخ العمل",
+    "source": "c301b4889769",
+    "machineMade": true
+  },
+  "label.nextPage": {
+    "text": "الصفحة التالية",
+    "source": "c08ac736a5e2",
+    "machineMade": true
+  },
+  "requesterState.SIGN_IN_REQUIRED.retry": {
+    "text": "حاول تسجيل الدخول مجددًا بعد هذا الوقت بالتوقيت العالمي المنسّق.",
+    "source": "5846105199a7",
+    "machineMade": true
+  },
+  "label.externalReferences": {
+    "text": "رقم الوثيقة ومرجع مطالبة شركة التأمين",
+    "source": "93de75de2ac5",
+    "machineMade": true
+  },
+  "label.workArea": {
+    "text": "مجال العمل",
+    "source": "6e04f9c51695",
+    "machineMade": true
+  },
+  "label.rowGroupWithCount.zero": {
+    "text": "{group}، {count}",
+    "source": "94e81146b9fd",
+    "machineMade": true
+  },
+  "label.rowGroupWithCount.one": {
+    "text": "{group}، {count}",
+    "source": "94e81146b9fd",
+    "machineMade": true
+  },
+  "label.rowGroupWithCount.two": {
+    "text": "{group}، {count}",
+    "source": "94e81146b9fd",
+    "machineMade": true
+  },
+  "label.rowGroupWithCount.few": {
+    "text": "{group}، {count}",
+    "source": "94e81146b9fd",
+    "machineMade": true
+  },
+  "label.rowGroupWithCount.many": {
+    "text": "{group}، {count}",
+    "source": "94e81146b9fd",
+    "machineMade": true
+  },
+  "label.rowGroupWithCount.other": {
+    "text": "{group}، {count}",
+    "source": "94e81146b9fd",
+    "machineMade": true
+  },
+  "label.count.cases.zero": {
+    "text": "{count} ملف",
+    "source": "b07d75f71eef",
+    "machineMade": true
+  },
+  "label.count.cases.one": {
+    "text": "ملف واحد ({count})",
+    "source": "69ae24d311e4",
+    "machineMade": true
+  },
+  "label.count.cases.two": {
+    "text": "ملفان ({count})",
+    "source": "b07d75f71eef",
+    "machineMade": true
+  },
+  "label.count.cases.few": {
+    "text": "{count} ملفات",
+    "source": "b07d75f71eef",
+    "machineMade": true
+  },
+  "label.count.cases.many": {
+    "text": "{count} ملفًا",
+    "source": "b07d75f71eef",
+    "machineMade": true
+  },
+  "label.count.cases.other": {
+    "text": "{count} ملف",
+    "source": "b07d75f71eef",
+    "machineMade": true
+  },
+  "label.count.reminders.zero": {
+    "text": "{count} تذكيرات",
+    "source": "5e9ab33272f9",
+    "machineMade": true
+  },
+  "label.count.reminders.one": {
+    "text": "{count} تذكير",
+    "source": "eefefd916045",
+    "machineMade": true
+  },
+  "label.count.reminders.two": {
+    "text": "{count} تذكيران",
+    "source": "5e9ab33272f9",
+    "machineMade": true
+  },
+  "label.count.reminders.few": {
+    "text": "{count} تذكيرات",
+    "source": "5e9ab33272f9",
+    "machineMade": true
+  },
+  "label.count.reminders.many": {
+    "text": "{count} تذكيرًا",
+    "source": "5e9ab33272f9",
+    "machineMade": true
+  },
+  "label.count.reminders.other": {
+    "text": "{count} تذكير",
+    "source": "5e9ab33272f9",
+    "machineMade": true
+  },
+  "label.count.links.zero": {
+    "text": "{count} ملفات مرتبطة",
+    "source": "51a4aae065d5",
+    "machineMade": true
+  },
+  "label.count.links.one": {
+    "text": "{count} ملف مرتبط",
+    "source": "757834d8df5a",
+    "machineMade": true
+  },
+  "label.count.links.two": {
+    "text": "{count} ملفان مرتبطان",
+    "source": "51a4aae065d5",
+    "machineMade": true
+  },
+  "label.count.links.few": {
+    "text": "{count} ملفات مرتبطة",
+    "source": "51a4aae065d5",
+    "machineMade": true
+  },
+  "label.count.links.many": {
+    "text": "{count} ملفًا مرتبطًا",
+    "source": "51a4aae065d5",
+    "machineMade": true
+  },
+  "label.count.links.other": {
+    "text": "{count} ملف مرتبط",
+    "source": "51a4aae065d5",
+    "machineMade": true
+  },
+  "label.overview": {
+    "text": "نظرة عامة",
+    "source": "d4b1ea5708dd",
+    "machineMade": true
+  },
+  "label.caseWorkAvailability": {
+    "text": "إتاحة عمل الملف",
+    "source": "fed64ee500df",
+    "machineMade": true
+  },
+  "diagnostic.HUMAN_ACCOUNT_REQUIRED": {
+    "text": "لا يمكن لحسابات الخدمة تنفيذ هذا الإجراء ({capability}).",
+    "source": "474b54ce1ae4",
+    "machineMade": true
+  },
+  "label.review.principalRestrictions": {
+    "text": "حدود نوع الحساب",
+    "source": "2964bb337a9f",
+    "machineMade": true
+  },
+  "label.review.restrictedCapabilities": {
+    "text": "الإمكانات غير المتاحة لهذا الحساب",
+    "source": "97a4b530488c",
+    "machineMade": true
+  },
+  "notice.attachmentStoredName": {
+    "text": "حُفظ باسم {stored} (من {supplied}).",
+    "source": "34762937277c",
+    "machineMade": true
+  },
+  "notice.paymentCurrencyMismatch": {
+    "text": "هذه الدفعة بعملة {entry} وقرار الدفع بعملة {decision}. لا تُحتسب ضمن المبلغ المستحق.",
+    "source": "f7953cf4601a",
+    "machineMade": true
+  },
+  "notice.otherCurrencyCoverage": {
+    "text": "لا تُحتسب المبالغ بعملات أخرى ضمن المبلغ المستحق في قرار الدفع.",
+    "source": "b375fd90c2d5",
+    "machineMade": true
+  },
+  "timeline.activity.attachment": {
+    "text": "{act} · {name}",
+    "source": "1cb9238a4e4d",
+    "machineMade": true
+  },
+  "timeline.activity.payment": {
+    "text": "{act} · {amount} · {direction}",
+    "source": "4809b84cd393",
+    "machineMade": true
+  },
+  "timeline.activity.decision": {
+    "text": "{act} · {payable}",
+    "source": "c77cf29a8d33",
+    "machineMade": true
+  },
+  "timeline.activity.reminder": {
+    "text": "{act} · {action} · {due}",
+    "source": "074c2f0876d7",
+    "machineMade": true
+  },
+  "timeline.activity.party": {
+    "text": "{act} · {role} · {name}",
+    "source": "543224240e07",
+    "machineMade": true
+  },
+  "timeline.activity.unnamedParty": {
+    "text": "{act} · {role}",
+    "source": "ef7034373a5b",
+    "machineMade": true
+  },
+  "timeline.activity.note": {
+    "text": "{act} · {excerpt}",
+    "source": "4c2c6bac882e",
+    "machineMade": true
+  },
+  "task.people.changeSignInIdentity.activity": {
+    "text": "تم تغيير هوية تسجيل الدخول",
+    "source": "3a48857ee685",
+    "machineMade": true
+  },
+  "task.case.open.activity": {
+    "text": "فُتح الملف",
+    "source": "06d0c814073c",
+    "machineMade": true
+  },
+  "task.case.amendRegistration.activity": {
+    "text": "حُدّثت بيانات التسجيل",
+    "source": "2916020aefb3",
+    "machineMade": true
+  },
+  "task.case.correct.activity": {
+    "text": "صُحّحت بيانات الملف",
+    "source": "9a71874038f0",
+    "machineMade": true
+  },
+  "task.case.decide.activity": {
+    "text": "سُجّل قرار الدفع",
+    "source": "17798f3d21af",
+    "machineMade": true
+  },
+  "task.case.withdrawDecision.activity": {
+    "text": "سُحب قرار الدفع",
+    "source": "0f54656f1d92",
+    "machineMade": true
+  },
+  "task.case.recordPayment.activity": {
+    "text": "سُجّل الدفع",
+    "source": "00335a8bfd17",
+    "machineMade": true
+  },
+  "task.case.close.activity": {
+    "text": "أُغلق الملف",
+    "source": "aa56ad4b2d16",
+    "machineMade": true
+  },
+  "task.case.reopen.activity": {
+    "text": "أُعيد فتح الملف",
+    "source": "00dae005cb0c",
+    "machineMade": true
+  },
+  "task.case.void.activity": {
+    "text": "أُبطل الملف",
+    "source": "38d380a51a59",
+    "machineMade": true
+  },
+  "task.case.reinstate.activity": {
+    "text": "أُعيد تفعيل الملف",
+    "source": "d9c28b4df570",
+    "machineMade": true
+  },
+  "task.case.erase.activity": {
+    "text": "مُحي الملف",
+    "source": "258332be465d",
+    "machineMade": true
+  },
+  "task.people.register.activity": {
+    "text": "سُجّل الحساب",
+    "source": "f8dc349a3e1c",
+    "machineMade": true
+  },
+  "task.people.admit.activity": {
+    "text": "أُضيف الحساب مع أدواره",
+    "source": "f3537858831f",
+    "machineMade": true
+  },
+  "task.people.setProfile.activity": {
+    "text": "حُدّث الملف الشخصي",
+    "source": "9c5551e87cb7",
+    "machineMade": true
+  },
+  "task.people.eraseProfile.activity": {
+    "text": "مُحي الملف الشخصي",
+    "source": "a2b989f6269d",
+    "machineMade": true
+  },
+  "task.people.grant.activity": {
+    "text": "مُنح الدور",
+    "source": "3a2ecf835f0c",
+    "machineMade": true
+  },
+  "task.people.revoke.activity": {
+    "text": "سُحب الدور",
+    "source": "97b324fe3cb4",
+    "machineMade": true
+  },
+  "task.people.enable.activity": {
+    "text": "تم تفعيل وصول الحساب",
+    "source": "b3b0e6520997",
+    "machineMade": true
+  },
+  "task.people.disable.activity": {
+    "text": "تم تعطيل وصول الحساب",
+    "source": "3d5bc38abba8",
+    "machineMade": true
+  },
+  "task.work.update.activity": {
+    "text": "حُدّث عمل الملف",
+    "source": "3dceb48f1eb4",
+    "machineMade": true
+  },
+  "task.reminder.create.activity": {
+    "text": "أُضيف التذكير",
+    "source": "f2947a9333dd",
+    "machineMade": true
+  },
+  "task.reminder.update.activity": {
+    "text": "حُدّث التذكير",
+    "source": "87124f754c23",
+    "machineMade": true
+  },
+  "task.reminder.complete.activity": {
+    "text": "أُكمل التذكير",
+    "source": "1ecfa283c074",
+    "machineMade": true
+  },
+  "task.reminder.cancel.activity": {
+    "text": "أُلغي التذكير",
+    "source": "005e1cd32968",
+    "machineMade": true
+  },
+  "task.reminder.reopen.activity": {
+    "text": "أُعيد فتح التذكير",
+    "source": "3202cb804f79",
+    "machineMade": true
+  },
+  "task.reminder.completeAndPlanNext.activity": {
+    "text": "أُكمل التذكير وخُطط للإجراء التالي",
+    "source": "1c57c94fb78e",
+    "machineMade": true
+  },
+  "task.case.removePayment.activity": {
+    "text": "أُزيلت الدفعة",
+    "source": "49cb55fa2f47",
+    "machineMade": true
+  },
+  "task.note.add.activity": {
+    "text": "أُضيفت الملاحظة",
+    "source": "a7886ebc4ffd",
+    "machineMade": true
+  },
+  "task.note.remove.activity": {
+    "text": "أُزيلت الملاحظة",
+    "source": "b9096ff4a83e",
+    "machineMade": true
+  },
+  "task.case.correctPayment.activity": {
+    "text": "تم تصحيح قيد الدفعة",
+    "source": "afb387bc56bc",
+    "machineMade": true
+  },
+  "task.party.add.activity": {
+    "text": "تمت إضافة الطرف",
+    "source": "23896a470730",
+    "machineMade": true
+  },
+  "task.party.update.activity": {
+    "text": "تم تحديث بيانات الطرف",
+    "source": "93569875240e",
+    "machineMade": true
+  },
+  "task.party.remove.activity": {
+    "text": "تمت إزالة الطرف",
+    "source": "50203943edfd",
+    "machineMade": true
+  },
+  "task.link.add.activity": {
+    "text": "رُبط الملف المرتبط",
+    "source": "0843a892d64d",
+    "machineMade": true
+  },
+  "task.link.remove.activity": {
+    "text": "أزيل رابط الملف المرتبط",
+    "source": "ec83408fc1e7",
+    "machineMade": true
+  },
+  "task.attachment.add.activity": {
+    "text": "تمت إضافة المرفق",
+    "source": "f39a309fb005",
+    "machineMade": true
+  },
+  "task.attachment.withdraw.activity": {
+    "text": "تم سحب المرفق",
+    "source": "62e819592df4",
+    "machineMade": true
+  },
+  "task.case.reviseDecision.activity": {
+    "text": "تم تغيير قرار الدفع",
+    "source": "c6079016c78e",
+    "machineMade": true
+  },
+  "task.people.provisionOwner.activity": {
+    "text": "تمت إضافة المالك الأول",
+    "source": "0b8d6532525e",
+    "machineMade": true
+  },
+  "task.people.recoverOwner.activity": {
+    "text": "تمت استعادة وصول المالك",
+    "source": "cc159abcf58d",
+    "machineMade": true
+  },
+  "label.accountName": {
+    "text": "اسم الحساب",
+    "source": "a704d8d4a818",
+    "machineMade": true
+  },
+  "label.signInGuidance": {
+    "text": "إرشادات تسجيل الدخول",
+    "source": "8718f1911f2e",
+    "machineMade": true
+  },
+  "label.receiptCaseSnapshot": {
+    "text": "الملف وقت القبول",
+    "source": "d67a0c0378a7",
+    "machineMade": true
+  },
+  "label.noBalanceIn": {
+    "text": "لا يوجد رصيد بعملة {currency}",
+    "source": "4ca0e80aec26",
+    "machineMade": true
+  },
+  "label.count.fieldsToCheck.zero": {
+    "text": "عدد الحقول المطلوب التحقق منها {count}.",
+    "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "label.count.fieldsToCheck.one": {
+    "text": "حقل واحد للتحقق ({count}).",
+    "source": "49110c659c5c",
+    "machineMade": true
+  },
+  "label.count.fieldsToCheck.two": {
+    "text": "حقلان للتحقق ({count}).",
+    "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "label.count.fieldsToCheck.few": {
+    "text": "{count} حقول للتحقق.",
+    "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "label.count.fieldsToCheck.many": {
+    "text": "{count} حقلًا للتحقق.",
+    "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "label.count.fieldsToCheck.other": {
+    "text": "{count} حقل للتحقق.",
+    "source": "54bd5fdf23a1",
+    "machineMade": true
+  }
+}

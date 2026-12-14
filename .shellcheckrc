@@ -1,0 +1,3 @@
+# Shared Shellcheck policy for repository shell scripts.
+external-sources=true
+enable=all

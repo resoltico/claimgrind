@@ -1,0 +1,1157 @@
+{
+  "ui.filtersWithCount.zero": {
+    "text": "フィルター（{count}）",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.one": {
+    "text": "フィルター（{count}）",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.two": {
+    "text": "フィルター（{count}）",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.few": {
+    "text": "フィルター（{count}）",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.many": {
+    "text": "フィルター（{count}）",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.other": {
+    "text": "フィルター（{count}）",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.viewWithCount.zero": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.one": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.two": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.few": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.many": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.other": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.calendarFor": {
+    "text": "カレンダー：{field}",
+    "source": "21b82ed744df",
+    "machineMade": true
+  },
+  "ui.caseReport": {
+    "text": "案件レポート",
+    "source": "de231f61cd50",
+    "machineMade": true
+  },
+  "ui.reportPage": {
+    "text": "レポートのページ {page}",
+    "source": "497f79fdfa97",
+    "machineMade": true
+  },
+  "ui.nextReportPage": {
+    "text": "次のレポートページ",
+    "source": "576ab2a77ae7",
+    "machineMade": true
+  },
+  "ui.restartReport": {
+    "text": "レポートを最初から表示",
+    "source": "b4c20d320a54",
+    "machineMade": true
+  },
+  "ui.caseSelectionInvalid": {
+    "text": "この案件の絞り込み条件は使用できません。",
+    "source": "e0237f2d710a",
+    "machineMade": true
+  },
+  "ui.caseSelectionRepairField": {
+    "text": "残りの絞り込み条件を使うには、項目を修正するか空にしてください。",
+    "source": "88617dde254e",
+    "machineMade": true
+  },
+  "ui.caseSelectionChooseValue": {
+    "text": "残す値を一つ選択してください。必要に応じて編集し、修正を適用してください。",
+    "source": "0924b744bc6b",
+    "machineMade": true
+  },
+  "ui.caseSelectionApply": {
+    "text": "修正を適用",
+    "source": "deb2eb9c3eb2",
+    "machineMade": true
+  },
+  "ui.caseSelectionClear": {
+    "text": "項目を空にする",
+    "source": "bbb79ede605b",
+    "machineMade": true
+  },
+  "ui.reportingDates": {
+    "text": "集計対象の日付",
+    "source": "274bd4f0d808",
+    "machineMade": true
+  },
+  "ui.about": {
+    "text": "ClaimGrind について",
+    "source": "b7aa60eda232",
+    "machineMade": true
+  },
+  "ui.accent": {
+    "text": "アクセントカラー",
+    "source": "12376f4cbd6c",
+    "machineMade": true
+  },
+  "ui.accentBlue": {
+    "text": "青",
+    "source": "ec7d56a01607",
+    "machineMade": true
+  },
+  "ui.accentGreen": {
+    "text": "緑",
+    "source": "d486dfbd5fb5",
+    "machineMade": true
+  },
+  "ui.accentSet": {
+    "text": "アクセントカラーを{value}に設定しました。",
+    "source": "f4c95f4f6a4b",
+    "machineMade": true
+  },
+  "ui.actDescription": {
+    "text": "{label}：{meaning}",
+    "source": "7216b2a9dae5",
+    "machineMade": true
+  },
+  "ui.actorRequestRetained": {
+    "text": "現在のリクエストは保持されています。別の操作を始める前に、続行するか破棄してください。",
+    "source": "700957242358",
+    "machineMade": true
+  },
+  "ui.after": {
+    "text": "変更後：{value}",
+    "source": "7b7c2d72857a",
+    "machineMade": true
+  },
+  "ui.anyFilter": {
+    "text": "すべて",
+    "source": "2b505597daa7",
+    "machineMade": true
+  },
+  "ui.appearance": {
+    "text": "外観",
+    "source": "3907fa7f8072",
+    "machineMade": true
+  },
+  "ui.before": {
+    "text": "変更前：{value}",
+    "source": "f1db066ec43d",
+    "machineMade": true
+  },
+  "ui.canonicalCopyHint": {
+    "text": "この値をコピーしてください。",
+    "source": "8a31fb4c608d",
+    "machineMade": true
+  },
+  "ui.changeActDescription": {
+    "text": "この下書きを破棄して別の操作を選びますか？",
+    "source": "0db8e85a3b26",
+    "machineMade": true
+  },
+  "ui.changeActTitle": {
+    "text": "この変更の下書きを破棄しますか？",
+    "source": "7dbba5ad2b76",
+    "machineMade": true
+  },
+  "ui.checkOutcome": {
+    "text": "状態を確認",
+    "source": "69cd3590300a",
+    "machineMade": true
+  },
+  "ui.checkUnresolvedOperation": {
+    "text": "今すぐ確認",
+    "source": "2937cffb37ab",
+    "machineMade": true
+  },
+  "ui.clearFilters": {
+    "text": "フィルターを空にする",
+    "source": "7179ea0035fc",
+    "machineMade": true
+  },
+  "ui.clearFilter": {
+    "text": "{filter} {value} を空にする",
+    "source": "f6cb8d220089",
+    "machineMade": true
+  },
+  "ui.close": {
+    "text": "閉じる",
+    "source": "7d9eb7acb13e",
+    "machineMade": true
+  },
+  "ui.continuePeopleRequest": {
+    "text": "現在のリクエストを続行",
+    "source": "ec9e7079a21a",
+    "machineMade": true
+  },
+  "ui.copied": {
+    "text": "{label}をコピーしました。",
+    "source": "80a056eab235",
+    "machineMade": true
+  },
+  "ui.copy": {
+    "text": "{label}をコピー",
+    "source": "63ba394601c5",
+    "machineMade": true
+  },
+  "ui.copyFallback": {
+    "text": "{label}の手動コピー",
+    "source": "540c6468b0a7",
+    "machineMade": true
+  },
+  "ui.countryName": {
+    "text": "{code}：{name}",
+    "source": "e92cdbf79c10",
+    "machineMade": true
+  },
+  "ui.countryUnassigned": {
+    "text": "{code}は既知の国コードではありません。確認してください。",
+    "source": "c16222b929b3",
+    "machineMade": true
+  },
+  "ui.currentMode": {
+    "text": "現在：{value}",
+    "source": "dbdd7aa26011",
+    "machineMade": true
+  },
+  "ui.defaultAccent": {
+    "text": "既定",
+    "source": "21b111cbfe6e",
+    "machineMade": true
+  },
+  "ui.detectedLanguage": {
+    "text": "ブラウザーから検出",
+    "source": "1bec1fb0289f",
+    "machineMade": true
+  },
+  "ui.discardAndChange": {
+    "text": "破棄して操作を変更",
+    "source": "ffdb3f134a5e",
+    "machineMade": true
+  },
+  "ui.discardAndLeave": {
+    "text": "破棄して離れる",
+    "source": "07e5b9156de3",
+    "machineMade": true
+  },
+  "ui.discardUnknownDescription": {
+    "text": "この変更は記録済みの可能性があります。破棄すると、このページから再送信できなくなります。",
+    "source": "28b3f2ec4ecf",
+    "machineMade": true
+  },
+  "ui.displayLocale": {
+    "text": "日付と数値の形式",
+    "source": "c3e8e25f37a9",
+    "machineMade": true
+  },
+  "ui.displayLocaleSet": {
+    "text": "日付と数値の形式を{value}に設定しました。",
+    "source": "ad65deea3ecb",
+    "machineMade": true
+  },
+  "ui.exactCaseReference": {
+    "text": "{label}（正確な値）",
+    "source": "cf3a934bfd96",
+    "machineMade": true
+  },
+  "ui.exactPrincipalSubject": {
+    "text": "正確なサインインIDを入力してください。",
+    "source": "d809ce38c667",
+    "machineMade": true
+  },
+  "ui.exactOperationId": {
+    "text": "正確な操作ID",
+    "source": "dbdca09f6e48",
+    "machineMade": true
+  },
+  "ui.filters": {
+    "text": "その他のフィルター",
+    "source": "b1ab49a6fedc",
+    "machineMade": true
+  },
+  "ui.findCase": {
+    "text": "案件を探す",
+    "source": "58d1af18c648",
+    "machineMade": true
+  },
+  "ui.formatPreview": {
+    "text": "プレビュー：{date}・{amount}",
+    "source": "e598c70b2351",
+    "machineMade": true
+  },
+  "ui.incompleteResponse": {
+    "text": "ClaimGrindから不完全な応答がありました。",
+    "source": "faa74a8874c9",
+    "machineMade": true
+  },
+  "ui.keepEditing": {
+    "text": "編集を続ける",
+    "source": "e76fd2add010",
+    "machineMade": true
+  },
+  "ui.language": {
+    "text": "表示言語",
+    "source": "8027f432a7fb",
+    "machineMade": true
+  },
+  "ui.languageAppearance": {
+    "text": "言語と外観",
+    "source": "03ccd687bd8a",
+    "machineMade": true
+  },
+  "ui.languageLoadFailed": {
+    "text": "言語を読み込めませんでした。現在の表示言語は変更されていません。",
+    "source": "7a416cc61349",
+    "machineMade": true
+  },
+  "ui.languageRegion": {
+    "text": "言語と地域",
+    "source": "003e875495c3",
+    "machineMade": true
+  },
+  "ui.languageSet": {
+    "text": "言語を{value}に設定しました。",
+    "source": "0861f62cf939",
+    "machineMade": true
+  },
+  "ui.leaveDraftDescription": {
+    "text": "この下書きを破棄して編集画面を離れますか？",
+    "source": "a7e0213e137c",
+    "machineMade": true
+  },
+  "ui.leaveUnchanged": {
+    "text": "変更しない",
+    "source": "819f6b9f3880",
+    "machineMade": true
+  },
+  "ui.loading": {
+    "text": "読み込み中…",
+    "source": "ba3bbbe10d8b",
+    "machineMade": true
+  },
+  "ui.loadingCases": {
+    "text": "案件を読み込み中…",
+    "source": "ac19ccc4e348",
+    "machineMade": true
+  },
+  "ui.loadingCurrentCase": {
+    "text": "現在の案件を読み込み中…",
+    "source": "961f74c56236",
+    "machineMade": true
+  },
+  "ui.loadingHistory": {
+    "text": "活動を読み込み中…",
+    "source": "a389c395010e",
+    "machineMade": true
+  },
+  "ui.loadingLanguage": {
+    "text": "言語を読み込み中…",
+    "source": "42609e39e159",
+    "machineMade": true
+  },
+  "ui.loadingSession": {
+    "text": "セッションを読み込み中…",
+    "source": "3d3c04cbc07b",
+    "machineMade": true
+  },
+  "ui.signInIncomplete": {
+    "text": "サインインを完了できませんでした。",
+    "source": "f6f1d86a127a",
+    "machineMade": true
+  },
+  "ui.restartSignIn": {
+    "text": "サインインをやり直す",
+    "source": "58c173e2e27e",
+    "machineMade": true
+  },
+  "ui.lookingUp": {
+    "text": "照会中…",
+    "source": "a84f1079ee0e",
+    "machineMade": true
+  },
+  "ui.modeSet": {
+    "text": "配色モードを{value}に設定しました。",
+    "source": "b525fa9e5b37",
+    "machineMade": true
+  },
+  "ui.moreCaseActions": {
+    "text": "他の操作",
+    "source": "f8d46c2570e7",
+    "machineMade": true
+  },
+  "ui.nextMonth": {
+    "text": "翌月",
+    "source": "74e53211fef4",
+    "machineMade": true
+  },
+  "ui.observeOperation": {
+    "text": "記録された結果を照会",
+    "source": "6afd2a4b367f",
+    "machineMade": true
+  },
+  "ui.operationLookup": {
+    "text": "操作の照会",
+    "source": "2bc69d814487",
+    "machineMade": true
+  },
+  "ui.operationUnresolved": {
+    "text": "まだ確認できていません。",
+    "source": "3ce10de819f7",
+    "machineMade": true
+  },
+  "ui.pageNotFound": {
+    "text": "ページが見つかりません",
+    "source": "a469ab4ca4e5",
+    "machineMade": true
+  },
+  "ui.pageNotFoundDescription": {
+    "text": "このアドレスはClaimGrindのページではありません。",
+    "source": "b0081ec2759e",
+    "machineMade": true
+  },
+  "ui.pairedFacts": {
+    "text": "{first}と{second}",
+    "source": "a8c60ace0cf1",
+    "machineMade": true
+  },
+  "ui.preferencesNotSaved": {
+    "text": "設定はこのセッションで有効ですが、このブラウザーに保存できませんでした。",
+    "source": "861ebb38b269",
+    "machineMade": true
+  },
+  "ui.preparingRecovery": {
+    "text": "保存中…",
+    "source": "23e39291d613",
+    "machineMade": true
+  },
+  "ui.previewing": {
+    "text": "確認中…",
+    "source": "fcc53388888f",
+    "machineMade": true
+  },
+  "ui.previousMonth": {
+    "text": "前月",
+    "source": "6a2769502a5d",
+    "machineMade": true
+  },
+  "ui.primary": {
+    "text": "主要",
+    "source": "efe10c80ec8a",
+    "machineMade": true
+  },
+  "ui.pseudo": {
+    "text": "拡張英語（レイアウトテスト）",
+    "source": "6f81f6466cb2",
+    "machineMade": true
+  },
+  "ui.recovery": {
+    "text": "未確認の変更",
+    "source": "5907dc3e66b9",
+    "machineMade": true
+  },
+  "ui.recoveryDescription": {
+    "text": "これらの変更が記録されたか確認できませんでした。ClaimGrindが自動で確認します。変更の準備から{window}が経過すると、照会に成功した場合は現在の履歴に記録がないことを確定できます。復元後に変更を繰り返す前に、以前の結果が復元済みの履歴に含まれることを運用担当者に確認してください。",
+    "source": "e365b65dd4b7",
+    "machineMade": true
+  },
+  "ui.recoveryEmpty": {
+    "text": "未確認の変更はありません。",
+    "source": "c2d34418a5dd",
+    "machineMade": true
+  },
+  "ui.recoveryCoordinationUnavailable": {
+    "text": "自動復旧は一時停止しています。保存済みの操作を手動で確認するか、ブラウザーのストレージへのアクセスを復元して自動確認を再開してください。",
+    "source": "8a69c206fcd3",
+    "machineMade": true
+  },
+  "ui.recoveryEarlierFormat": {
+    "text": "以前の復旧記録は保持されています。それらの変更を確認するには、以前の版のClaimGrindと対応するサービスを使用してください。",
+    "source": "15759006d054",
+    "machineMade": true
+  },
+  "ui.recoveryDamagedRecord": {
+    "text": "一部の復旧記録を識別または読み取ることができませんでした。これらの記録は保持されています。操作IDがわかる場合は、その操作を直接確認できます。",
+    "source": "b169f2312f6d",
+    "machineMade": true
+  },
+  "ui.recoveryListingUnavailable": {
+    "text": "復旧用の識別情報を読み取り・更新できません。既存の記録は保持されています。ストレージへのアクセスを復元するか、対応するクライアントで以前の記録を確定してから再試行してください。",
+    "source": "e2277d9e955f",
+    "machineMade": true
+  },
+  "ui.recoveryUnavailable": {
+    "text": "未送信：復旧用ストレージを利用できません。サイトのストレージを有効にするか、空き容量を確保して再試行してください。リクエストは送信されていません。",
+    "source": "d65945e86bb7",
+    "machineMade": true
+  },
+  "ui.refreshWork": {
+    "text": "業務を更新",
+    "source": "d8c38c942d9d",
+    "machineMade": true
+  },
+  "ui.reloadContract": {
+    "text": "ページを再読み込み",
+    "source": "437d0d63bfbd",
+    "machineMade": true
+  },
+  "ui.reloadCurrentCase": {
+    "text": "現在の案件を再読み込み",
+    "source": "dfad4aa77ca3",
+    "machineMade": true
+  },
+  "ui.reloadInterface": {
+    "text": "画面を再読み込み",
+    "source": "bdc3a5a1699e",
+    "machineMade": true
+  },
+  "ui.retryExact": {
+    "text": "再送信",
+    "source": "feead925e260",
+    "machineMade": true
+  },
+  "ui.retryExactDescription": {
+    "text": "再送信では同じ変更をそのまま送るため、二重に記録されません。このページを離れた場合は、未確認の変更を開いて回答を確認してください。",
+    "source": "534e3823f248",
+    "machineMade": true
+  },
+  "ui.retryLanguage": {
+    "text": "言語の読み込みを再試行",
+    "source": "0c776ceb4592",
+    "machineMade": true
+  },
+  "ui.retryView": {
+    "text": "読み込みを再試行",
+    "source": "a0f859bc4db2",
+    "machineMade": true
+  },
+  "ui.returnToCase": {
+    "text": "案件に戻る",
+    "source": "7a55d0a50325",
+    "machineMade": true
+  },
+  "ui.returnToEdit": {
+    "text": "編集に戻る",
+    "source": "afc22f861264",
+    "machineMade": true
+  },
+  "ui.rightToLeft": {
+    "text": "右から左",
+    "source": "4667424121a6",
+    "machineMade": true
+  },
+  "ui.scalarCount.zero": {
+    "text": "文字数：{count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.one": {
+    "text": "文字数：{count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.two": {
+    "text": "文字数：{count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.few": {
+    "text": "文字数：{count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.many": {
+    "text": "文字数：{count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.other": {
+    "text": "文字数：{count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.settings": {
+    "text": "設定",
+    "source": "74a883a037bc",
+    "machineMade": true
+  },
+  "ui.settingsIntroduction": {
+    "text": "この設定はこのブラウザーに適用されます。記録された値は変更しません。",
+    "source": "2364c3aaf5d9",
+    "machineMade": true
+  },
+  "ui.shell.businessDateChanged": {
+    "text": "業務日が{date}になりました。期限を更新するには再読み込みしてください。",
+    "source": "efb3f0ec78c4",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.zero": {
+    "text": "未確認の変更：{count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.one": {
+    "text": "未確認の変更：{count}",
+    "source": "807a568d1d06",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.two": {
+    "text": "未確認の変更：{count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.few": {
+    "text": "未確認の変更：{count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.many": {
+    "text": "未確認の変更：{count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.other": {
+    "text": "未確認の変更：{count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.signIn": {
+    "text": "サインイン",
+    "source": "bfd402b2f6f3",
+    "machineMade": true
+  },
+  "ui.signInTitle": {
+    "text": "案件台帳にサインイン",
+    "source": "df2702f36960",
+    "machineMade": true
+  },
+  "ui.signOut": {
+    "text": "サインアウト",
+    "source": "48f0d3d397d4",
+    "machineMade": true
+  },
+  "ui.submitting": {
+    "text": "記録中…",
+    "source": "7ea93caac0f5",
+    "machineMade": true
+  },
+  "ui.theme": {
+    "text": "テーマ",
+    "source": "efb52e7172b7",
+    "machineMade": true
+  },
+  "ui.themeAccessibility": {
+    "text": "両方のアクセントカラーでライト・ダークモードを利用できます。端末のコントラスト設定も自動的に反映します。",
+    "source": "efad81ae5929",
+    "machineMade": true
+  },
+  "ui.themeDark": {
+    "text": "ダーク",
+    "source": "60acc53f13a5",
+    "machineMade": true
+  },
+  "ui.themeLight": {
+    "text": "ライト",
+    "source": "dbcd5e7bb7a0",
+    "machineMade": true
+  },
+  "ui.themeSystem": {
+    "text": "端末に合わせる",
+    "source": "5e4aca65d4a4",
+    "machineMade": true
+  },
+  "ui.tryAgain": {
+    "text": "再試行",
+    "source": "d8b8392e2c54",
+    "machineMade": true
+  },
+  "ui.unchangedUntilSubmit": {
+    "text": "確認するまで何も記録されません。",
+    "source": "23eba3cab92a",
+    "machineMade": true
+  },
+  "ui.viewLoadFailed": {
+    "text": "このビューを読み込めませんでした。読み込みを再試行するか、現在の作業を離れてよければ再読み込みしてください。",
+    "source": "8d021b7893a2",
+    "machineMade": true
+  },
+  "ui.viewLoading": {
+    "text": "ビューを読み込み中…",
+    "source": "a91ca23dc6a9",
+    "machineMade": true
+  },
+  "ui.worklistSearch": {
+    "text": "このビューを絞り込む",
+    "source": "c2eec812666c",
+    "machineMade": true
+  },
+  "ui.timeline.title": {
+    "text": "アクティビティ",
+    "source": "38da1505ca83",
+    "machineMade": true
+  },
+  "ui.timeline.filter": {
+    "text": "アクティビティを絞り込む",
+    "source": "3b9995d82ed9",
+    "machineMade": true
+  },
+  "ui.timeline.all": {
+    "text": "すべて",
+    "source": "75304cf77db0",
+    "machineMade": true
+  },
+  "ui.accessState.check": {
+    "text": "アクセス権限を確認",
+    "source": "abb9a172a69b",
+    "machineMade": true
+  },
+  "ui.conflict.kept": {
+    "text": "下書きは保持されています。最新版に基づいて準備する前に、変更内容を確認してください。",
+    "source": "8613834e4066",
+    "machineMade": true
+  },
+  "ui.conflict.loading": {
+    "text": "最新版を読み込み中…",
+    "source": "69b1810710e3",
+    "machineMade": true
+  },
+  "ui.conflict.reviewLatest": {
+    "text": "最新版と照合して確認",
+    "source": "f0124537d549",
+    "machineMade": true
+  },
+  "ui.enterDetails": {
+    "text": "詳細を入力",
+    "source": "ebaf73345eea",
+    "machineMade": true
+  },
+  "ui.review.checked": {
+    "text": "{when}に確認。",
+    "source": "e249af3ff82a",
+    "machineMade": true
+  },
+  "ui.manualFilters": {
+    "text": "手動フィルター",
+    "source": "8184694f3ff6",
+    "machineMade": true
+  },
+  "ui.changeResponsible": {
+    "text": "変更",
+    "source": "c0bf75bd78bf",
+    "machineMade": true
+  },
+  "ui.checking": {
+    "text": "確認中",
+    "source": "0dfe1d63c9d8",
+    "machineMade": true
+  },
+  "ui.editSummary": {
+    "text": "対応概要を編集",
+    "source": "732bb0a64015",
+    "machineMade": true
+  },
+  "ui.moreNotes": {
+    "text": "さらにメモを表示",
+    "source": "290e950a5d5c",
+    "machineMade": true
+  },
+  "ui.notePlaceholder": {
+    "text": "メモを入力…",
+    "source": "14d759598e8e",
+    "machineMade": true
+  },
+  "ui.showAllNotes": {
+    "text": "すべてのメモを表示",
+    "source": "28d554a1cdb1",
+    "machineMade": true
+  },
+  "ui.openCase": {
+    "text": "案件を開く",
+    "source": "c9479e041f82",
+    "machineMade": true
+  },
+  "ui.recoveryIdentityOnly": {
+    "text": "ここには変更の識別情報のみが保存されます。案件の詳細や元のリクエストは保存されません。",
+    "source": "17dd96ae28f7",
+    "machineMade": true
+  },
+  "ui.choiceNotOffered": {
+    "text": "現在の事実では利用できません。",
+    "source": "d43925e74ff6",
+    "machineMade": true
+  },
+  "ui.morePayments": {
+    "text": "さらに支払いを表示",
+    "source": "a5bbc385d875",
+    "machineMade": true
+  },
+  "ui.showAllPayments": {
+    "text": "すべての支払いを表示",
+    "source": "e1c9ee7b6ef7",
+    "machineMade": true
+  },
+  "ui.resourceUnavailable": {
+    "text": "この項目は利用できません。",
+    "source": "46275555e5f4",
+    "machineMade": true
+  },
+  "ui.moreRoles": {
+    "text": "他の役割を表示",
+    "source": "729c5362a7b7",
+    "machineMade": true
+  },
+  "ui.reloadRoles": {
+    "text": "役割を再読み込み",
+    "source": "ecbf19f17ed8",
+    "machineMade": true
+  },
+  "ui.rolesEnd": {
+    "text": "すべての役割を表示しています。",
+    "source": "d7fa749d2b8a",
+    "machineMade": true
+  },
+  "ui.rolesPartial": {
+    "text": "一部の役割のみ表示しています。",
+    "source": "391d53d153f3",
+    "machineMade": true
+  },
+  "ui.downloadFailed": {
+    "text": "ブラウザーでダウンロードを保存できませんでした。再試行してください。",
+    "source": "e3c4b2089bc4",
+    "machineMade": true
+  },
+  "ui.clearCaseRestriction": {
+    "text": "案件の絞り込みを空にする",
+    "source": "76ab14deda9c",
+    "machineMade": true
+  },
+  "ui.attachments.cancelTransfer": {
+    "text": "転送を取消",
+    "source": "f48e8dc778dc",
+    "machineMade": true
+  },
+  "ui.attachments.previewReady": {
+    "text": "プレビューの準備ができました。",
+    "source": "4c10ad6f2a30",
+    "machineMade": true
+  },
+  "ui.attachments.transferPending": {
+    "text": "添付ファイルを転送しています。",
+    "source": "af3d3c4c4e5e",
+    "machineMade": true
+  },
+  "ui.attachments.transferStopping": {
+    "text": "転送をキャンセルしています。",
+    "source": "3dddcab53e5a",
+    "machineMade": true
+  },
+  "ui.attachments.file": {
+    "text": "ファイルを選択",
+    "source": "3e10c3cd6e0d",
+    "machineMade": true
+  },
+  "ui.previousPage": {
+    "text": "前のページ",
+    "source": "1208ec01f223",
+    "machineMade": true
+  },
+  "ui.documentPage.zero": {
+    "text": "{count} ページ中 {page} ページ目",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.one": {
+    "text": "{count} ページ中 {page} ページ目",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.two": {
+    "text": "{count} ページ中 {page} ページ目",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.few": {
+    "text": "{count} ページ中 {page} ページ目",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.many": {
+    "text": "{count} ページ中 {page} ページ目",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.other": {
+    "text": "{count} ページ中 {page} ページ目",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.exportCasesCsv": {
+    "text": "案件一覧（CSV）",
+    "source": "cfbfb0d221c6",
+    "machineMade": true
+  },
+  "ui.csvDownloadStarted": {
+    "text": "CSV のダウンロードを開始しました。",
+    "source": "097ac4deef28",
+    "machineMade": true
+  },
+  "ui.exportReportCsv": {
+    "text": "レポートをCSVでエクスポート",
+    "source": "59502c05a50e",
+    "machineMade": true
+  },
+  "ui.applyFilters": {
+    "text": "フィルターを適用",
+    "source": "d80ab19b7edb",
+    "machineMade": true
+  },
+  "ui.cancelChanges": {
+    "text": "取消",
+    "source": "19766ed6ccb2",
+    "machineMade": true
+  },
+  "ui.accountAccessHistory": {
+    "text": "アカウントのアクセス履歴",
+    "source": "ed6a3714adfd",
+    "machineMade": true
+  },
+  "ui.legalLicense": {
+    "text": "ライセンス",
+    "source": "c011d6097bfb",
+    "machineMade": true
+  },
+  "ui.legalSource": {
+    "text": "このビルドのソース",
+    "source": "a952e15e6036",
+    "machineMade": true
+  },
+  "ui.legalProjectNotice": {
+    "text": "ライセンスとソースの詳細",
+    "source": "f43f39d1928d",
+    "machineMade": true
+  },
+  "ui.legalThirdParty": {
+    "text": "サードパーティーの通知",
+    "source": "8fadbc8de273",
+    "machineMade": true
+  },
+  "ui.legalCommercial": {
+    "text": "商用利用条件",
+    "source": "9854bf4c0f5d",
+    "machineMade": true
+  },
+  "ui.more": {
+    "text": "その他",
+    "source": "d47d7cb0e4f8",
+    "machineMade": true
+  },
+  "ui.viewDetails": {
+    "text": "詳細を見る",
+    "source": "d1bf045bb524",
+    "machineMade": true
+  },
+  "ui.actionsFor": {
+    "text": "{row} の操作",
+    "source": "87c9115d0ea0",
+    "machineMade": true
+  },
+  "ui.moreViews": {
+    "text": "その他のビュー",
+    "source": "76c7269afa9f",
+    "machineMade": true
+  },
+  "ui.loadMore": {
+    "text": "さらに読み込む",
+    "source": "ac8991ef0101",
+    "machineMade": true
+  },
+  "ui.updatedAt": {
+    "text": "更新 {time}",
+    "source": "2f87419441e6",
+    "machineMade": true
+  },
+  "ui.refresh": {
+    "text": "更新",
+    "source": "0e9161011702",
+    "machineMade": true
+  },
+  "ui.breadcrumb": {
+    "text": "パンくずリスト",
+    "source": "2bd873d6c734",
+    "machineMade": true
+  },
+  "ui.viewReceipt": {
+    "text": "記録票を表示",
+    "source": "3e6385652ed9",
+    "machineMade": true
+  },
+  "ui.export": {
+    "text": "エクスポート",
+    "source": "3664895579f0",
+    "machineMade": true
+  },
+  "ui.refreshFailed": {
+    "text": "更新できませんでした",
+    "source": "df136418e4cc",
+    "machineMade": true
+  },
+  "ui.retryRefresh": {
+    "text": "再試行",
+    "source": "942087cc2d41",
+    "machineMade": true
+  },
+  "ui.filtersSheet": {
+    "text": "絞り込み",
+    "source": "546ebb8eb993",
+    "machineMade": true
+  },
+  "ui.rowActionLabel": {
+    "text": "{action}：{row}",
+    "source": "87eab2e0b1df",
+    "machineMade": true
+  },
+  "ui.attachments.drop": {
+    "text": "ファイルをドロップまたは貼り付け",
+    "source": "4ee57a15a346",
+    "machineMade": true
+  },
+  "ui.incompatiblePreferences": {
+    "text": "ClaimGrind は保存済みの設定を読み込めません。設定をリセットするまで、変更はこのセッションにのみ適用されます。",
+    "source": "e64bde57d2e2",
+    "machineMade": true
+  },
+  "ui.resetSavedPreferences": {
+    "text": "保存済みの設定をリセット",
+    "source": "fc93ea1e629a",
+    "machineMade": true
+  },
+  "ui.resumeTermination": {
+    "text": "未確認のセッション終了を再開",
+    "source": "9baa4cbcfbc0",
+    "machineMade": true
+  },
+  "ui.newTermination": {
+    "text": "新しいセッション終了を開始",
+    "source": "176b872297a2",
+    "machineMade": true
+  },
+  "ui.resumeTerminationDescription": {
+    "text": "前のリクエストの保存結果を確認します。それ以降のセッションは維持されます。",
+    "source": "5e5028c228d9",
+    "machineMade": true
+  },
+  "ui.newTerminationDescription": {
+    "text": "新しいリクエストによって、より新しいセッションが終了することがあります。以前のリクエスト ID は、結果を復旧できる間は保持されます。",
+    "source": "0c8f33094c40",
+    "machineMade": true
+  },
+  "ui.terminationOutsideWindow": {
+    "text": "以前のリクエストは現在の復旧期限を過ぎています。保存済みのリクエスト ID は保持されます。",
+    "source": "7e1313e139df",
+    "machineMade": true
+  },
+  "ui.terminationRecoveryExpired": {
+    "text": "前のリクエストの有効期限が切れました。結果は未確認のままです。",
+    "source": "a30df175e054",
+    "machineMade": true
+  },
+  "ui.terminationScopeMismatch": {
+    "text": "保存されたセッション終了要求は別のアカウント、台帳、または選択されたアカウントに属します。再開するにはその選択に戻ってください。",
+    "source": "cda54e858278",
+    "machineMade": true
+  },
+  "ui.forgetTermination": {
+    "text": "期限切れのリクエストを忘れる",
+    "source": "138c3c19aae3",
+    "machineMade": true
+  },
+  "ui.terminationRecoveryDamaged": {
+    "text": "保存済みのセッション終了リクエストの一部を読み取れませんでした。",
+    "source": "78d074180601",
+    "machineMade": true
+  },
+  "ui.invalidAmountFormat": {
+    "text": "表示されている数値形式で金額を入力してください。",
+    "source": "9b562027739a",
+    "machineMade": true
+  },
+  "ui.amountEntryExample": {
+    "text": "{example} のように金額を入力してください。",
+    "source": "559c0cc8e702",
+    "machineMade": true
+  },
+  "ui.amountEntryCurrencyExample": {
+    "text": "{example} のように金額を入力してください。小数点以下の最大桁数は {digits} 桁です。",
+    "source": "94083c146e27",
+    "machineMade": true
+  },
+  "ui.browserOffline": {
+    "text": "ブラウザーはオフラインです。下書きのテキストはこのタブに残ります。",
+    "source": "5010ccf2482e",
+    "machineMade": true
+  },
+  "ui.unknownFilter": {
+    "text": "不明なフィルター",
+    "source": "898277125cf7",
+    "machineMade": true
+  },
+  "ui.sessionEnded": {
+    "text": "セッションが終了しました",
+    "source": "42f7339b8459",
+    "machineMade": true
+  },
+  "ui.retainedDraft": {
+    "text": "このタブに残っている下書きのテキスト",
+    "source": "6fb3e676d764",
+    "machineMade": true
+  },
+  "ui.disclosureCaseSelector": {
+    "text": "案件番号またはID",
+    "source": "b07e40c617f1",
+    "machineMade": true
+  },
+  "ui.inlineSeparator": {
+    "text": "·",
+    "source": "a137f17a19a0",
+    "machineMade": true
+  },
+  "ui.nextPage": {
+    "text": "次のページ",
+    "source": "c08ac736a5e2",
+    "machineMade": true
+  },
+  "ui.titleWithContext": {
+    "text": "{title} {separator} {context}",
+    "source": "e596277a5977",
+    "machineMade": true
+  }
+}

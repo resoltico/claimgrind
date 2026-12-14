@@ -1,0 +1,7141 @@
+{
+  "label.partyChoice": {
+    "text": "{name} ({role})",
+    "terms": []
+  },
+  "label.partyChoiceUnnamed": {
+    "text": "Unnamed party ({role})",
+    "terms": [
+      "party"
+    ]
+  },
+  "label.personChoice": {
+    "text": "{person}",
+    "terms": []
+  },
+  "label.choiceNotListed": {
+    "text": "The current choice is not among those listed.",
+    "terms": []
+  },
+  "notice.unsupportedDatabaseProfile": {
+    "text": "Use UTF8 encoding, the built-in C.UTF-8 locale, and a PostgreSQL cluster with data checksums enabled.",
+    "terms": []
+  },
+  "diagnostic.CASE_DATE_RANGE": {
+    "text": "Set {field} to a date on or after its start date.",
+    "terms": []
+  },
+  "task.people.changeSignInIdentity.label": {
+    "text": "Change sign-in identity",
+    "terms": [
+      "signInIdentity"
+    ],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "task.people.changeSignInIdentity.meaning": {
+    "text": "Bind this account to a new issuer and subject. The account keeps its roles and recorded work.",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.people.changeSignInIdentity.done": {
+    "text": "Sign-in identity changed.",
+    "terms": [
+      "signInIdentity"
+    ]
+  },
+  "task.people.recoverOwner.label": {
+    "text": "Recover Owner access",
+    "terms": [
+      "owner"
+    ]
+  },
+  "task.people.recoverOwner.meaning": {
+    "text": "Restore installation Owner access for a human account or register a new Owner.",
+    "terms": [
+      "account",
+      "installation",
+      "owner"
+    ],
+    "not": [
+      {
+        "term": "register",
+        "sense": "Verb for registering an account, rather than the noun for the records of the installation."
+      }
+    ]
+  },
+  "diagnostic.IDENTITY_RESERVED": {
+    "text": "This sign-in identity is reserved by another account.",
+    "terms": [
+      "account",
+      "signInIdentity"
+    ]
+  },
+  "diagnostic.NO_CHANGES": {
+    "text": "Change at least one value.",
+    "terms": [],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "notice.changesOwnSignInIdentity": {
+    "text": "Signing in with your current identity will no longer open this account.",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.case.amendRegistration.label": {
+    "text": "Update claim details",
+    "terms": []
+  },
+  "task.case.amendRegistration.meaning": {
+    "text": "Change selected claim details. Details you leave out and the case reference stay as they are.",
+    "terms": [
+      "case"
+    ],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "task.case.close.label": {
+    "text": "Close the case",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.close.meaning": {
+    "text": "Record why handling ended and add a closing note if needed.",
+    "terms": [
+      "note"
+    ]
+  },
+  "task.case.correct.label": {
+    "text": "Correct case facts",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.correct.meaning": {
+    "text": "Correct selected registration or decision facts on this case.",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.decide.label": {
+    "text": "Record payment decision",
+    "terms": [
+      "paymentDecision"
+    ]
+  },
+  "task.case.decide.meaning": {
+    "text": "Record the decision date and payable amount. This does not send money.",
+    "terms": []
+  },
+  "task.people.disable.label": {
+    "text": "Disable account",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.people.disable.meaning": {
+    "text": "Stop this account from using ClaimGrind. Its recorded changes remain.",
+    "terms": [
+      "account",
+      "change"
+    ]
+  },
+  "task.people.enable.label": {
+    "text": "Enable account",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.people.enable.meaning": {
+    "text": "Let this account use ClaimGrind again with its existing roles.",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.case.erase.label": {
+    "text": "Erase case",
+    "terms": [
+      "case",
+      "erase"
+    ]
+  },
+  "task.case.erase.meaning": {
+    "text": "Erase private case details and related-case notes and targets from the live register. The case ID, reference and record of changes remain. Copies held elsewhere are not affected.",
+    "terms": [
+      "case",
+      "change",
+      "copy",
+      "erase",
+      "note",
+      "register"
+    ]
+  },
+  "task.people.eraseProfile.label": {
+    "text": "Erase profile",
+    "terms": [
+      "erase"
+    ]
+  },
+  "task.people.eraseProfile.meaning": {
+    "text": "Erase this account’s saved name and contact details. Its sign-in identity, roles and recorded work remain. Earlier changes then show “Former account”.",
+    "terms": [
+      "account",
+      "change",
+      "erase",
+      "signInIdentity"
+    ]
+  },
+  "task.people.grant.label": {
+    "text": "Grant role",
+    "terms": []
+  },
+  "task.people.grant.meaning": {
+    "text": "Assign the selected role to this account.",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.case.open.label": {
+    "text": "Open a case",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.open.meaning": {
+    "text": "Open a case with any registration facts you know. ClaimGrind assigns its permanent reference.",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.people.provisionOwner.label": {
+    "text": "Set up the first owner",
+    "terms": [
+      "owner"
+    ]
+  },
+  "task.case.recordPayment.label": {
+    "text": "Record actual payment",
+    "terms": [
+      "payment"
+    ]
+  },
+  "task.case.recordPayment.meaning": {
+    "text": "Record money actually paid or returned, using the entry’s own date, amount and currency.",
+    "terms": []
+  },
+  "task.people.register.label": {
+    "text": "Register account",
+    "terms": [
+      "account"
+    ],
+    "not": [
+      {
+        "term": "register",
+        "sense": "Verb for registering an account, rather than the noun for the records of the installation."
+      }
+    ]
+  },
+  "task.people.register.meaning": {
+    "text": "Add an account with a name and optional contact details. Assign roles separately.",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.case.reinstate.label": {
+    "text": "Reinstate case record",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.reinstate.meaning": {
+    "text": "Restore this case to the open or closed status it had before it was voided.",
+    "terms": [
+      "case",
+      "void"
+    ]
+  },
+  "task.reminder.cancel.label": {
+    "text": "Cancel reminder",
+    "terms": [
+      "cancel",
+      "reminder"
+    ]
+  },
+  "task.reminder.cancel.meaning": {
+    "text": "Cancel this action without marking it done. Its history is kept.",
+    "terms": [
+      "cancel"
+    ]
+  },
+  "task.reminder.complete.label": {
+    "text": "Complete reminder",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.reminder.complete.meaning": {
+    "text": "Mark this action as done. If it was the last one, the case will need a next reminder.",
+    "terms": [
+      "case",
+      "reminder"
+    ]
+  },
+  "task.reminder.completeAndPlanNext.label": {
+    "text": "Complete and plan next reminder",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.reminder.completeAndPlanNext.meaning": {
+    "text": "Complete this reminder and plan the next reminder together.",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.reminder.create.label": {
+    "text": "Add reminder",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.reminder.create.meaning": {
+    "text": "Plan the next reminder for this case.",
+    "terms": [
+      "case",
+      "reminder"
+    ]
+  },
+  "task.reminder.reopen.label": {
+    "text": "Reopen reminder",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.reminder.reopen.meaning": {
+    "text": "Make this action pending again with a new due date.",
+    "terms": []
+  },
+  "task.reminder.update.label": {
+    "text": "Update reminder",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.reminder.update.meaning": {
+    "text": "Change the action or date of this pending reminder. Earlier versions remain in history.",
+    "terms": [
+      "reminder",
+      "version"
+    ],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "task.case.reopen.label": {
+    "text": "Reopen the case",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.reopen.meaning": {
+    "text": "Give a reason for resuming work on this case.",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.people.revoke.label": {
+    "text": "Revoke role",
+    "terms": []
+  },
+  "task.people.revoke.meaning": {
+    "text": "Remove the selected role assignment.",
+    "terms": [
+      "remove",
+      "roleAssignment"
+    ]
+  },
+  "task.people.setProfile.label": {
+    "text": "Update profile",
+    "terms": []
+  },
+  "task.people.setProfile.meaning": {
+    "text": "Record a display name and optional contact details for an account. This does not change its identity or access permissions.",
+    "terms": [
+      "account"
+    ],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "task.work.update.label": {
+    "text": "Update case work",
+    "terms": [
+      "work"
+    ]
+  },
+  "task.work.update.meaning": {
+    "text": "Change who is responsible or update the handling summary.",
+    "terms": [
+      "handlingSummary"
+    ],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "task.case.void.label": {
+    "text": "Void case record",
+    "terms": [
+      "case",
+      "void"
+    ]
+  },
+  "task.case.void.meaning": {
+    "text": "Stop all work on this case, for example because it was entered by mistake. The case and its history are kept.",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.withdrawDecision.label": {
+    "text": "Withdraw payment decision",
+    "terms": [
+      "paymentDecision",
+      "withdraw"
+    ]
+  },
+  "task.case.withdrawDecision.meaning": {
+    "text": "Withdraw the decision. Existing payment entries and decision history are kept.",
+    "terms": [
+      "payment",
+      "withdraw"
+    ]
+  },
+  "actFamily.BUSINESS.label": {
+    "text": "Case tasks",
+    "terms": [
+      "case"
+    ]
+  },
+  "actFamily.STEWARDSHIP.label": {
+    "text": "Void and erase",
+    "terms": [
+      "erase",
+      "void"
+    ]
+  },
+  "actorAvailability.AVAILABLE.label": {
+    "text": "Available",
+    "terms": []
+  },
+  "actorAvailability.AVAILABLE.meaning": {
+    "text": "The account is enabled and available in this context.",
+    "terms": [
+      "account"
+    ]
+  },
+  "actorAvailability.DISABLED.meaning": {
+    "text": "The account has been disabled.",
+    "terms": [
+      "account"
+    ]
+  },
+  "actorAvailability.NOT_ELIGIBLE.label": {
+    "text": "Not eligible",
+    "terms": []
+  },
+  "actorAvailability.NOT_ELIGIBLE.meaning": {
+    "text": "This account cannot be made responsible for this case.",
+    "terms": [
+      "account",
+      "case"
+    ]
+  },
+  "assignment.ASSIGNED_TO_ME.label": {
+    "text": "Assigned to me",
+    "terms": []
+  },
+  "assignment.ASSIGNED_TO_ME.meaning": {
+    "text": "Work with your recorded assignment, subject to the current view and your read access.",
+    "terms": []
+  },
+  "assignment.UNASSIGNED.label": {
+    "text": "Unassigned",
+    "terms": []
+  },
+  "attention.ASSIGNEE_UNAVAILABLE.label": {
+    "text": "Responsible person unavailable",
+    "terms": [
+      "responsiblePerson"
+    ]
+  },
+  "attention.DUE_TODAY.label": {
+    "text": "Due today",
+    "terms": [],
+    "context": "Reason a case needs attention when its next reminder is due today."
+  },
+  "attention.NO_PENDING_REMINDER.label": {
+    "text": "No pending reminder",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Reason a case needs attention when it has no pending reminder."
+  },
+  "attention.OVERDUE.label": {
+    "text": "Overdue",
+    "terms": [],
+    "context": "Reason a case needs attention when its next reminder date has passed."
+  },
+  "attention.READY_TO_CLOSE.label": {
+    "text": "Ready to close",
+    "terms": []
+  },
+  "capability.CLOSE.label": {
+    "text": "Close and reopen cases",
+    "terms": [
+      "case"
+    ]
+  },
+  "capability.DECIDE.label": {
+    "text": "Record payment decisions",
+    "terms": [
+      "paymentDecision"
+    ]
+  },
+  "capability.MANAGE_ACCESS.label": {
+    "text": "Manage accounts and access",
+    "terms": [
+      "account"
+    ]
+  },
+  "capability.MANAGE_CASE_WORK.label": {
+    "text": "Manage case work",
+    "terms": [
+      "work"
+    ]
+  },
+  "capability.READ_ACCESS.label": {
+    "text": "View access",
+    "terms": []
+  },
+  "capability.READ_CASE.label": {
+    "text": "View cases",
+    "terms": [
+      "case"
+    ]
+  },
+  "capability.READ_HISTORY.label": {
+    "text": "View history",
+    "terms": []
+  },
+  "capability.READ_HISTORY_FULL.label": {
+    "text": "View full history",
+    "terms": []
+  },
+  "capability.RECORD_PAYMENT.label": {
+    "text": "Record payments",
+    "terms": [
+      "payment"
+    ]
+  },
+  "capability.REGISTER.label": {
+    "text": "Record claim details",
+    "terms": []
+  },
+  "capability.STEWARD.label": {
+    "text": "Void, reinstate and erase cases",
+    "terms": [
+      "case",
+      "erase",
+      "void"
+    ]
+  },
+  "caseOrder.NEXT_REMINDER.label": {
+    "text": "Next reminder",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "caseOrder.RECEIVED.label": {
+    "text": "Received (oldest first)",
+    "terms": []
+  },
+  "caseOrder.RECENT.label": {
+    "text": "Recently changed",
+    "terms": []
+  },
+  "correction.CLEAR.label": {
+    "text": "Clear recorded value",
+    "terms": [
+      "clear"
+    ]
+  },
+  "correction.KEEP.label": {
+    "text": "Keep current details",
+    "terms": []
+  },
+  "correction.UPDATE.label": {
+    "text": "Update selected facts",
+    "terms": []
+  },
+  "diagnostic.DISTINCT_OWNER_REQUIRED": {
+    "text": "A different signed-in owner is required to change this owner’s sign-in identity.",
+    "terms": [
+      "owner",
+      "signInIdentity"
+    ],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "diagnostic.ACTOR_ALREADY_REGISTERED": {
+    "text": "This account is already registered.",
+    "terms": [
+      "account"
+    ]
+  },
+  "diagnostic.ACTOR_ID_REQUIRED": {
+    "text": "Enter a nonempty account UUID.",
+    "terms": [
+      "account"
+    ]
+  },
+  "diagnostic.ACTOR_UNKNOWN": {
+    "text": "This account is not registered.",
+    "terms": [
+      "account"
+    ]
+  },
+  "diagnostic.ASSIGNEE_UNAVAILABLE": {
+    "text": "The selected account cannot currently be assigned to this case.",
+    "terms": [
+      "account",
+      "case"
+    ]
+  },
+  "diagnostic.CALENDAR_DATE_REQUIRED": {
+    "text": "Use one valid calendar date in YYYY-MM-DD format.",
+    "terms": []
+  },
+  "diagnostic.CONTROL_CHARACTERS": {
+    "text": "Control characters are not allowed.",
+    "terms": []
+  },
+  "diagnostic.CORRECTION_REQUIRES_EXISTING_VALUE": {
+    "text": "A correction can only replace or clear a value already recorded on this case.",
+    "terms": [
+      "case",
+      "clear"
+    ]
+  },
+  "diagnostic.COUNTRY_FORMAT": {
+    "text": "Use an officially assigned ISO 3166-1 country code or XK. See help schema for supported codes.",
+    "terms": []
+  },
+  "diagnostic.CURRENCY_FORMAT": {
+    "text": "Use a supported active ISO 4217 currency code. Fund and non-national codes are not accepted. See help schema.",
+    "terms": []
+  },
+  "diagnostic.DECIMAL_FORMAT": {
+    "text": "Use non-negative decimal text: up to {maximumIntegerDigits} integer digits and {maximumFractionalDigits} fractional digits; no sign, exponent or redundant leading zeros: 0.10 is valid; 00.10 is invalid.",
+    "terms": []
+  },
+  "diagnostic.EXPECTED_REVISION_RANGE": {
+    "text": "Use an integer version valid for this request, no greater than 9007199254740991.",
+    "terms": [
+      "version"
+    ]
+  },
+  "diagnostic.FORMATTING_CHARACTER": {
+    "text": "Invisible formatting characters are not allowed.",
+    "terms": []
+  },
+  "diagnostic.FUTURE_DATE": {
+    "text": "This date is in the future. Use the date the event happened.",
+    "terms": []
+  },
+  "diagnostic.HUMAN_PRINCIPAL_REQUIRED": {
+    "text": "Only a human account can have this role.",
+    "terms": [
+      "account"
+    ]
+  },
+  "diagnostic.IDEMPOTENCY_CONFLICT": {
+    "text": "This operation ID was already used for a different change. Use a new ID.",
+    "terms": [
+      "change",
+      "operationId"
+    ]
+  },
+  "diagnostic.INVALID_CURSOR": {
+    "text": "This page link is no longer valid. Start again from the first page.",
+    "terms": []
+  },
+  "diagnostic.INVALID_INPUT": {
+    "text": "Fields to check: {issueCount}.",
+    "terms": []
+  },
+  "diagnostic.LAST_OWNER": {
+    "text": "ClaimGrind needs at least one enabled human account with the Owner role.",
+    "terms": [
+      "account",
+      "owner"
+    ]
+  },
+  "diagnostic.MALFORMED_UNICODE": {
+    "text": "The text contains invalid characters.",
+    "terms": []
+  },
+  "diagnostic.REQUESTER_NOT_ACTIVE": {
+    "text": "{state}.",
+    "terms": []
+  },
+  "diagnostic.NOT_AUTHORIZED": {
+    "text": "You need the {required} role to use this feature. Ask an owner for access.",
+    "terms": [
+      "owner"
+    ]
+  },
+  "diagnostic.OPERATION_ID_REQUIRED": {
+    "text": "Use a UUID version 7 created when the change is sent.",
+    "terms": [
+      "change",
+      "version"
+    ]
+  },
+  "diagnostic.PAGE_LIMIT_RANGE": {
+    "text": "Use a value from 1 through {maximumPageSize}.",
+    "terms": []
+  },
+  "diagnostic.PRINCIPAL_FORMAT": {
+    "text": "Use a canonical HTTPS issuer and a valid subject for the sign-in identity kind.",
+    "terms": [
+      "signInIdentity"
+    ]
+  },
+  "diagnostic.REFERENCE_FORMAT": {
+    "text": "Use the complete case reference assigned by ClaimGrind, including its check digits.",
+    "terms": [
+      "case"
+    ]
+  },
+  "diagnostic.REGISTER_MAINTENANCE": {
+    "text": "Changes are paused for maintenance. You can still view cases and check earlier changes.",
+    "terms": [
+      "case",
+      "change"
+    ]
+  },
+  "diagnostic.REMINDER_ID_REQUIRED": {
+    "text": "Use a nonempty reminder UUID.",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "diagnostic.RESOURCE_UNAVAILABLE": {
+    "text": "This item does not exist, or you do not have access to it.",
+    "terms": []
+  },
+  "diagnostic.REVISION_CONFLICT": {
+    "text": "This item changed after you opened it. Review the latest version and try again.",
+    "terms": [
+      "version"
+    ]
+  },
+  "diagnostic.ROLE_SCOPE_NOT_APPLICABLE": {
+    "text": "This role has no permissions for the selected cases.",
+    "terms": [
+      "case"
+    ]
+  },
+  "diagnostic.SURROUNDING_WHITESPACE": {
+    "text": "Remove spaces at the start or end.",
+    "terms": [
+      "remove"
+    ]
+  },
+  "diagnostic.TEXT_REQUIRED": {
+    "text": "A non-blank value is required.",
+    "terms": []
+  },
+  "diagnostic.TOO_LONG": {
+    "text": "Use at most {maximumCharacters} characters.",
+    "terms": []
+  },
+  "diagnostic.UPDATE_REQUIRED": {
+    "text": "Select at least one value to update or clear.",
+    "terms": [
+      "clear"
+    ]
+  },
+  "nextReminderTiming.INACTIVE.label": {
+    "text": "Inactive work",
+    "terms": []
+  },
+  "nextReminderTiming.TODAY.label": {
+    "text": "Due today",
+    "terms": [],
+    "context": "Filter for cases whose next reminder is due today."
+  },
+  "nextReminderTiming.UNSCHEDULED.label": {
+    "text": "No pending reminder",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Filter for cases whose next pending reminder date is absent."
+  },
+  "endpoint.people.grants.label": {
+    "text": "View roles",
+    "terms": []
+  },
+  "endpoint.people.grants.meaning": {
+    "text": "List the roles assigned to an account.",
+    "terms": [
+      "account"
+    ]
+  },
+  "endpoint.people.history.label": {
+    "text": "Access history",
+    "terms": []
+  },
+  "endpoint.people.history.meaning": {
+    "text": "View access changes, starting with the most recent.",
+    "terms": [
+      "change"
+    ]
+  },
+  "endpoint.people.list.label": {
+    "text": "List accounts",
+    "terms": [
+      "account"
+    ]
+  },
+  "endpoint.people.list.meaning": {
+    "text": "List accounts and available access changes.",
+    "terms": [
+      "account",
+      "change"
+    ]
+  },
+  "endpoint.case.assignees.label": {
+    "text": "Eligible responsible people",
+    "terms": [
+      "responsiblePerson"
+    ]
+  },
+  "endpoint.case.parties.label": {
+    "text": "Current case parties",
+    "terms": [
+      "case",
+      "party"
+    ]
+  },
+  "endpoint.case.parties.meaning": {
+    "text": "List the current parties on this case.",
+    "terms": [
+      "case",
+      "party"
+    ]
+  },
+  "endpoint.case.assignees.meaning": {
+    "text": "List the human accounts eligible to take responsibility for this case.",
+    "terms": [
+      "account",
+      "case"
+    ]
+  },
+  "endpoint.case.get.label": {
+    "text": "View a case",
+    "terms": [
+      "case"
+    ]
+  },
+  "endpoint.case.get.meaning": {
+    "text": "View the current case details and available actions.",
+    "terms": [
+      "case"
+    ]
+  },
+  "endpoint.case.list.label": {
+    "text": "List cases",
+    "terms": [
+      "case"
+    ]
+  },
+  "endpoint.case.list.meaning": {
+    "text": "List the cases you can view.",
+    "terms": [
+      "case"
+    ]
+  },
+  "endpoint.case.summary.label": {
+    "text": "Case summary",
+    "terms": [
+      "case",
+      "summary"
+    ]
+  },
+  "endpoint.case.summary.meaning": {
+    "text": "Count the cases you can view and total the claimed and payable amounts by currency.",
+    "terms": [
+      "case"
+    ]
+  },
+  "endpoint.case.timeline.label": {
+    "text": "Case activity",
+    "terms": [
+      "case"
+    ]
+  },
+  "endpoint.case.timeline.meaning": {
+    "text": "Changes to the case details, work and reminders that you are allowed to see.",
+    "terms": [
+      "case",
+      "change",
+      "reminder"
+    ]
+  },
+  "endpoint.context.label": {
+    "text": "Your access",
+    "terms": []
+  },
+  "endpoint.context.meaning": {
+    "text": "Show your permissions and available resources.",
+    "terms": []
+  },
+  "endpoint.reminder.get.label": {
+    "text": "View a reminder",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "endpoint.reminder.get.meaning": {
+    "text": "View this reminder, including whether it is completed or cancelled.",
+    "terms": [
+      "cancel",
+      "reminder"
+    ]
+  },
+  "endpoint.reminder.list.label": {
+    "text": "List reminders",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "endpoint.reminder.list.meaning": {
+    "text": "List the reminders you can view, starting with the earliest due date.",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "fault.CORE_INTERNAL_ERROR": {
+    "text": "An internal error occurred. Stop and investigate.",
+    "terms": []
+  },
+  "fault.CORE_OPERATION_CONTENT_CONFLICT": {
+    "text": "Stored operation content is inconsistent. Stop and investigate.",
+    "terms": []
+  },
+  "fault.CORE_SCHEMA_MISMATCH": {
+    "text": "Stored data does not match this version of ClaimGrind. Stop and ask an administrator to use the matching build.",
+    "terms": [
+      "version"
+    ]
+  },
+  "fault.CORE_STORE_INTEGRITY_ERROR": {
+    "text": "Stored data failed an integrity check. Stop and ask an administrator to run verification.",
+    "terms": []
+  },
+  "fault.CORE_STORE_UNAVAILABLE": {
+    "text": "ClaimGrind storage is unavailable. Try again shortly.",
+    "terms": []
+  },
+  "field.caseReference.label": {
+    "text": "Case reference",
+    "terms": [
+      "case"
+    ]
+  },
+  "field.claimedAmount.label": {
+    "text": "Claimed amount",
+    "terms": []
+  },
+  "field.claimedCurrency.label": {
+    "text": "Claimed currency",
+    "terms": []
+  },
+  "field.cursor.label": {
+    "text": "Cursor",
+    "terms": []
+  },
+  "field.expectedReminderRevision.label": {
+    "text": "Reviewed reminder version",
+    "terms": [
+      "reminder",
+      "version"
+    ]
+  },
+  "field.expectedRevision.label": {
+    "text": "Reviewed version",
+    "terms": [
+      "version"
+    ]
+  },
+  "field.expectedWorkRevision.label": {
+    "text": "Reviewed work version",
+    "terms": [
+      "version"
+    ]
+  },
+  "field.handlingSummary.label": {
+    "text": "Handling summary",
+    "terms": [
+      "handlingSummary"
+    ]
+  },
+  "field.incidentCountry.label": {
+    "text": "Country",
+    "terms": []
+  },
+  "field.incidentDate.label": {
+    "text": "Incident date",
+    "terms": [
+      "incident"
+    ]
+  },
+  "field.incidentDescription.label": {
+    "text": "Incident description",
+    "terms": [
+      "incident"
+    ]
+  },
+  "field.receivedDate.label": {
+    "text": "Received date",
+    "terms": [
+      "receivedDate"
+    ]
+  },
+  "field.limit.label": {
+    "text": "Page size",
+    "terms": []
+  },
+  "field.operationId.label": {
+    "text": "Operation ID",
+    "terms": [
+      "operationId"
+    ]
+  },
+  "field.payableAmount.label": {
+    "text": "Payable amount",
+    "terms": []
+  },
+  "field.payableCurrency.label": {
+    "text": "Payable currency",
+    "terms": []
+  },
+  "field.paymentDate.label": {
+    "text": "Payment date",
+    "terms": [
+      "payment"
+    ]
+  },
+  "field.paymentDecisionDate.label": {
+    "text": "Payment decision date",
+    "terms": [
+      "paymentDecision"
+    ]
+  },
+  "field.principal.issuer.label": {
+    "text": "Sign-in provider",
+    "terms": [
+      "signInProvider"
+    ]
+  },
+  "field.principal.kind.label": {
+    "text": "Account type",
+    "terms": [
+      "account"
+    ]
+  },
+  "field.principal.subject.label": {
+    "text": "Sign-in ID",
+    "terms": [
+      "signInId"
+    ]
+  },
+  "field.profile.contact.label": {
+    "text": "Contact details",
+    "terms": []
+  },
+  "field.profile.displayName.label": {
+    "text": "Name",
+    "terms": []
+  },
+  "field.reason.label": {
+    "text": "Reason",
+    "terms": []
+  },
+  "field.reminderAction.label": {
+    "text": "Action",
+    "terms": []
+  },
+  "field.reminderDueDate.label": {
+    "text": "Due date",
+    "terms": []
+  },
+  "field.reminderId.label": {
+    "text": "Reminder ID",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "field.responsibleActor.label": {
+    "text": "Responsible person",
+    "terms": [
+      "responsiblePerson"
+    ]
+  },
+  "field.role.label": {
+    "text": "Role",
+    "terms": []
+  },
+  "field.status.label": {
+    "text": "Case status",
+    "terms": [
+      "case"
+    ]
+  },
+  "field.text.label": {
+    "text": "Search text",
+    "terms": []
+  },
+  "group.decision.label": {
+    "text": "Payment decision",
+    "terms": [
+      "paymentDecision"
+    ]
+  },
+  "group.payment.label": {
+    "text": "Payment",
+    "terms": [
+      "payment"
+    ]
+  },
+  "group.registration.label": {
+    "text": "Claim",
+    "terms": []
+  },
+  "headline.NO_PAYMENT_DUE.label": {
+    "text": "No payment due",
+    "terms": [
+      "payment"
+    ]
+  },
+  "headline.PAYABLE_COVERED.label": {
+    "text": "Payment covered",
+    "terms": [
+      "paymentCoverage"
+    ]
+  },
+  "host.ANTIFORGERY_REJECTED": {
+    "text": "Your session could not be verified. Reload the page.",
+    "terms": []
+  },
+  "host.BODY_TOO_LARGE": {
+    "text": "Request body is too large.",
+    "terms": []
+  },
+  "host.CONNECTION_REJECTED": {
+    "text": "Connection was refused.",
+    "terms": []
+  },
+  "host.CONTRACT_MISMATCH": {
+    "text": "This page is out of date. Reload it.",
+    "terms": []
+  },
+  "host.ENDPOINT_MISSING": {
+    "text": "This function does not exist.",
+    "terms": []
+  },
+  "host.INPUT_INVALID": {
+    "text": "The request is not in the expected format.",
+    "terms": []
+  },
+  "host.INSTALLATION_MISMATCH": {
+    "text": "ClaimGrind was reinstalled. Reload the page before making changes. Nothing was recorded.",
+    "terms": [
+      "change"
+    ]
+  },
+  "host.INTERNAL": {
+    "text": "The request could not be completed.",
+    "terms": []
+  },
+  "host.MEDIA_TYPE_REJECTED": {
+    "text": "Use the endpoint media type.",
+    "terms": []
+  },
+  "host.METHOD_REJECTED": {
+    "text": "The method is unsupported.",
+    "terms": []
+  },
+  "host.ORIGIN_REJECTED": {
+    "text": "Requests from this address are not allowed.",
+    "terms": []
+  },
+  "host.RATE_LIMITED": {
+    "text": "ClaimGrind is busy. Try again in a moment.",
+    "terms": []
+  },
+  "host.RESPONSE_FAILED": {
+    "text": "The result could not be delivered.",
+    "terms": []
+  },
+  "host.SESSION_STORE_UNAVAILABLE": {
+    "text": "Browser session storage is temporarily unavailable. Try again.",
+    "terms": []
+  },
+  "host.LOGOUT_UNCONFIRMED": {
+    "text": "Sign-out could not be confirmed. Retry sign-out.",
+    "terms": []
+  },
+  "host.RUNTIME_STOPPING": {
+    "text": "The service is stopping. Try again when it is available.",
+    "terms": []
+  },
+  "host.WITNESS_UNAVAILABLE": {
+    "text": "The recovery witness is temporarily unavailable. Try again.",
+    "terms": []
+  },
+  "host.WITNESS_INACTIVE": {
+    "text": "The recovery witness did not verify this register generation.",
+    "terms": [
+      "register"
+    ]
+  },
+  "host.SESSION_REJECTED": {
+    "text": "You are signed out. Sign in again.",
+    "terms": []
+  },
+  "input.actorId.label": {
+    "text": "Account ID",
+    "terms": [
+      "account"
+    ]
+  },
+  "input.assignment.label": {
+    "text": "Responsibility",
+    "terms": []
+  },
+  "input.caseId.label": {
+    "text": "Case ID",
+    "terms": [
+      "case"
+    ],
+    "context": "Case selector for a request or task."
+  },
+  "input.caseView.label": {
+    "text": "Case view",
+    "terms": [
+      "case"
+    ]
+  },
+  "input.nextReminderTiming.label": {
+    "text": "Next reminder timing",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "input.includeInactive.label": {
+    "text": "Include inactive case work",
+    "terms": [
+      "work"
+    ]
+  },
+  "input.lifecycle.label": {
+    "text": "Lifecycle",
+    "terms": []
+  },
+  "input.order.label": {
+    "text": "Order",
+    "terms": []
+  },
+  "input.progress.label": {
+    "text": "Payment progress",
+    "terms": [
+      "payment"
+    ]
+  },
+  "input.reminderDue.label": {
+    "text": "Reminder due",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "input.reminderState.label": {
+    "text": "Reminder state",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "input.reminderView.label": {
+    "text": "Reminder view",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "input.scope.label": {
+    "text": "Grant scope",
+    "terms": []
+  },
+  "input.status.label": {
+    "text": "Status filter",
+    "terms": []
+  },
+  "input.timelineFilter.label": {
+    "text": "Timeline entries",
+    "terms": []
+  },
+  "label.action": {
+    "text": "Task",
+    "terms": []
+  },
+  "label.actionableCases": {
+    "text": "Active open cases",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.assigneeAvailable": {
+    "text": "Available for assignment",
+    "terms": []
+  },
+  "label.assigneeUnavailable": {
+    "text": "Unavailable for new assignment",
+    "terms": []
+  },
+  "label.attentionCases": {
+    "text": "Distinct cases needing attention",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.availableActs": {
+    "text": "Available actions",
+    "terms": []
+  },
+  "label.changedAt": {
+    "text": "Case facts changed",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.characterWarning": {
+    "text": "Contains {characters}",
+    "terms": []
+  },
+  "label.enabled": {
+    "text": "Enabled",
+    "terms": []
+  },
+  "label.financialFactsPreserved": {
+    "text": "Case financial facts and payment records are preserved.",
+    "terms": [
+      "case",
+      "payment"
+    ]
+  },
+  "label.formerAccount": {
+    "text": "Former account {id}",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.missingPlanCases": {
+    "text": "Cases without next reminder",
+    "terms": [
+      "case",
+      "reminder"
+    ]
+  },
+  "label.morePendingReminders.zero": {
+    "text": "More reminders: {count}",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Used when rendering this count. Cardinal category zero."
+  },
+  "label.morePendingReminders.one": {
+    "text": "Additional reminder: {count}",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Used when rendering this count. Cardinal category one."
+  },
+  "label.morePendingReminders.two": {
+    "text": "More reminders: {count}",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Used when rendering this count. Cardinal category two."
+  },
+  "label.morePendingReminders.few": {
+    "text": "More reminders: {count}",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Used when rendering this count. Cardinal category few."
+  },
+  "label.morePendingReminders.many": {
+    "text": "More reminders: {count}",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Used when rendering this count. Cardinal category many."
+  },
+  "label.morePendingReminders.other": {
+    "text": "More reminders: {count}",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Used when rendering this count. Cardinal category other."
+  },
+  "label.nextReminderDate": {
+    "text": "Next reminder date",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "label.noPendingReminder": {
+    "text": "This open case has no pending reminder planned.",
+    "terms": [
+      "case",
+      "reminder"
+    ]
+  },
+  "label.notRecorded": {
+    "text": "Not recorded",
+    "terms": []
+  },
+  "label.observedCaseFacts": {
+    "text": "Case details when you reviewed",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.overdueCases": {
+    "text": "Cases with overdue work",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.overdueReminders": {
+    "text": "Overdue reminders",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "label.pendingReminders": {
+    "text": "Pending reminders",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "label.reminderRevision": {
+    "text": "Reminder version",
+    "terms": [
+      "reminder",
+      "version"
+    ]
+  },
+  "label.reviewTitle": {
+    "text": "Review changes",
+    "terms": [
+      "change"
+    ]
+  },
+  "label.revisionLabel": {
+    "text": "Version",
+    "terms": [
+      "version"
+    ]
+  },
+  "label.unassignedCases": {
+    "text": "Unassigned cases",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.unavailableAssigneeCases": {
+    "text": "Cases with unavailable responsible person",
+    "terms": [
+      "case",
+      "responsiblePerson"
+    ]
+  },
+  "label.workChangedAt": {
+    "text": "Work changed at",
+    "terms": []
+  },
+  "label.workRecordedBy": {
+    "text": "Work recorded by",
+    "terms": []
+  },
+  "label.workRevision": {
+    "text": "Work version",
+    "terms": [
+      "version"
+    ]
+  },
+  "lifecycle.ACTIVE.label": {
+    "text": "Active",
+    "terms": []
+  },
+  "lifecycle.ERASED.label": {
+    "text": "Erased",
+    "terms": [
+      "erase"
+    ]
+  },
+  "lifecycle.ERASED.meaning": {
+    "text": "Case erased. The case ID, reference and record of changes remain.",
+    "terms": [
+      "case",
+      "change",
+      "erase"
+    ]
+  },
+  "lifecycle.VOIDED.label": {
+    "text": "Voided",
+    "terms": [
+      "void"
+    ]
+  },
+  "lifecycle.VOIDED.meaning": {
+    "text": "Voided, for example because it was entered by mistake.",
+    "terms": [
+      "void"
+    ]
+  },
+  "notice.accepted": {
+    "text": "Change recorded ({operationId}).",
+    "terms": [
+      "change"
+    ]
+  },
+  "notice.alternativeRoles": {
+    "text": "{first} or {second}",
+    "terms": []
+  },
+  "notice.cancelled": {
+    "text": "You cancelled this request. If it was already sent, check whether it was recorded.",
+    "terms": [
+      "cancel"
+    ]
+  },
+  "notice.definitionMismatch": {
+    "text": "ClaimGrind was updated. Reload the page.",
+    "terms": []
+  },
+  "notice.fileTooLarge": {
+    "text": "The selected file exceeds {maximumBytes} bytes.",
+    "terms": []
+  },
+  "notice.fileUnreadable": {
+    "text": "The selected file could not be read.",
+    "terms": []
+  },
+  "notice.invalidHttp": {
+    "text": "ClaimGrind sent an unexpected response (HTTP {status}).",
+    "terms": []
+  },
+  "notice.invalidInput": {
+    "text": "Complete this input using the required format.",
+    "terms": []
+  },
+  "notice.invalidSession": {
+    "text": "Your session could not be read. Sign in again.",
+    "terms": []
+  },
+  "notice.missingCsrf": {
+    "text": "Sign-in did not complete. Reload the page and sign in again.",
+    "terms": []
+  },
+  "notice.notAccepted": {
+    "text": "This change was not recorded in the current history. After a restore, ask the operator to confirm coverage of the earlier outcome before repeating the change.",
+    "terms": [
+      "change"
+    ]
+  },
+  "notice.incompleteExport": {
+    "text": "The CSV export ended before all rows were delivered.",
+    "terms": []
+  },
+  "notice.receiptUnavailable": {
+    "text": "The receipt is unavailable. Look up the operation using its original operation ID.",
+    "terms": [
+      "operationId",
+      "receipt"
+    ]
+  },
+  "notice.outcomeUnknown": {
+    "text": "We could not confirm whether this change was recorded. Send it again; it cannot be recorded twice.",
+    "terms": [
+      "change"
+    ]
+  },
+  "notice.responseTimeout": {
+    "text": "ClaimGrind did not respond in time.",
+    "terms": []
+  },
+  "notice.unknownDiagnostic": {
+    "text": "ClaimGrind sent a message this page does not recognize. Reload the page.",
+    "terms": []
+  },
+  "notice.unreachable": {
+    "text": "ClaimGrind could not be reached. Check your connection.",
+    "terms": []
+  },
+  "principalKind.HUMAN.label": {
+    "text": "Person",
+    "terms": [
+      "person"
+    ]
+  },
+  "principalKind.SERVICE.label": {
+    "text": "Service account",
+    "terms": [
+      "account"
+    ]
+  },
+  "progress.DECIDED.label": {
+    "text": "Decided",
+    "terms": []
+  },
+  "progress.PAID.label": {
+    "text": "Paid",
+    "terms": [],
+    "context": "Case financial progress where the payable is covered."
+  },
+  "progress.UNDECIDED.label": {
+    "text": "Undecided",
+    "terms": []
+  },
+  "reminderDue.OVERDUE.label": {
+    "text": "Overdue",
+    "terms": [],
+    "context": "Timing of an individual pending reminder."
+  },
+  "reminderDue.TODAY.label": {
+    "text": "Today",
+    "terms": [],
+    "context": "Timing of one pending reminder date."
+  },
+  "reminderDue.UPCOMING.label": {
+    "text": "Upcoming",
+    "terms": [],
+    "context": "Timing of one future pending reminder."
+  },
+  "reminderState.CANCELLED.label": {
+    "text": "Cancelled",
+    "terms": [
+      "cancel"
+    ],
+    "context": "Completion state of a reminder that was cancelled."
+  },
+  "reminderState.COMPLETED.label": {
+    "text": "Completed",
+    "terms": []
+  },
+  "reminderState.PENDING.label": {
+    "text": "Pending",
+    "terms": []
+  },
+  "role.AUDITOR.label": {
+    "text": "Auditor",
+    "terms": [
+      "auditor"
+    ]
+  },
+  "role.CASE_HANDLER.label": {
+    "text": "Case handler",
+    "terms": [
+      "caseHandler"
+    ]
+  },
+  "role.CASE_READER.label": {
+    "text": "Case reader",
+    "terms": [
+      "caseReader"
+    ]
+  },
+  "role.CASE_REGISTRAR.label": {
+    "text": "Case registrar",
+    "terms": [
+      "caseRegistrar"
+    ]
+  },
+  "role.DATA_STEWARD.label": {
+    "text": "Data steward",
+    "terms": [
+      "dataSteward"
+    ]
+  },
+  "role.OWNER.label": {
+    "text": "Owner",
+    "terms": [
+      "owner"
+    ]
+  },
+  "role.PAYMENT_RECORDER.label": {
+    "text": "Payment recorder",
+    "terms": [
+      "paymentRecorder"
+    ]
+  },
+  "scope.CASE.label": {
+    "text": "One case",
+    "terms": [
+      "case"
+    ]
+  },
+  "scope.INSTALLATION.label": {
+    "text": "All cases",
+    "terms": [
+      "case"
+    ]
+  },
+  "section.work.label": {
+    "text": "Work",
+    "terms": []
+  },
+  "status.CLOSED.label": {
+    "text": "Closed",
+    "terms": []
+  },
+  "status.OPENED.label": {
+    "text": "Open",
+    "terms": []
+  },
+  "subject.PEOPLE.label": {
+    "text": "Access",
+    "terms": []
+  },
+  "subject.CASE.label": {
+    "text": "Case",
+    "terms": [
+      "case"
+    ]
+  },
+  "subject.REMINDER.label": {
+    "text": "Reminder",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "subject.WORK.label": {
+    "text": "Case work",
+    "terms": [
+      "work"
+    ]
+  },
+  "timelineFilter.FACTS.label": {
+    "text": "Case facts",
+    "terms": [
+      "case"
+    ]
+  },
+  "timelineFilter.WORK.label": {
+    "text": "Work and reminders",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "timelineKind.CASE_FACT.label": {
+    "text": "Case fact",
+    "terms": [
+      "case"
+    ]
+  },
+  "view.ALL.label": {
+    "text": "All",
+    "terms": []
+  },
+  "view.CANCELLED.label": {
+    "text": "Cancelled",
+    "terms": [
+      "cancel"
+    ],
+    "context": "Queue name applying the cancelled reminder state filter."
+  },
+  "view.CLOSED.label": {
+    "text": "Closed",
+    "terms": [],
+    "context": "Case queue name selecting closed cases."
+  },
+  "view.COMPLETED.label": {
+    "text": "Completed",
+    "terms": [],
+    "context": "Queue name for the completed reminder state filter."
+  },
+  "view.DECIDED_UNPAID.label": {
+    "text": "Decided, not fully paid",
+    "terms": []
+  },
+  "view.DUE_TODAY.label": {
+    "text": "Due today",
+    "terms": [],
+    "context": "Case queue name for cases with a reminder due today."
+  },
+  "view.MINE.label": {
+    "text": "Mine",
+    "terms": []
+  },
+  "view.NEEDS_ATTENTION.label": {
+    "text": "Needs attention",
+    "terms": []
+  },
+  "view.NO_PENDING_REMINDER.label": {
+    "text": "No pending reminder",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Case queue name for cases with no pending reminder."
+  },
+  "view.OVERDUE.label": {
+    "text": "Overdue",
+    "terms": [],
+    "context": "Queue name for items with a past due date."
+  },
+  "view.PENDING.label": {
+    "text": "Pending",
+    "terms": [],
+    "context": "Queue name for the pending reminder state filter."
+  },
+  "view.TODAY.label": {
+    "text": "Today",
+    "terms": [],
+    "context": "Queue name for individual reminders due today."
+  },
+  "view.UNASSIGNED.label": {
+    "text": "Unassigned",
+    "terms": [],
+    "context": "Case queue name for rows without a responsible person."
+  },
+  "view.UNDECIDED.label": {
+    "text": "Undecided",
+    "terms": [],
+    "context": "Case queue name for rows with no current payment decision."
+  },
+  "view.UPCOMING.label": {
+    "text": "Upcoming",
+    "terms": [],
+    "context": "Queue name for future pending reminders."
+  },
+  "view.VOIDED.label": {
+    "text": "Voided",
+    "terms": [
+      "void"
+    ],
+    "context": "Case queue name applying the voided lifecycle filter."
+  },
+  "workChange.CLEAR.label": {
+    "text": "Clear",
+    "terms": [
+      "clear"
+    ]
+  },
+  "workChange.SET.label": {
+    "text": "Set",
+    "terms": []
+  },
+  "requesterState.ACTIVE.label": {
+    "text": "Account enabled",
+    "terms": [
+      "account"
+    ]
+  },
+  "requesterState.ACTIVE.meaning": {
+    "text": "Your account is enabled and has roles assigned.",
+    "terms": [
+      "account"
+    ]
+  },
+  "requesterState.NO_ROLES.meaning": {
+    "text": "This account has no access roles. Ask an owner to grant access.",
+    "terms": [
+      "account",
+      "owner"
+    ]
+  },
+  "requesterState.DISABLED.label": {
+    "text": "Account disabled",
+    "terms": [
+      "account"
+    ]
+  },
+  "requesterState.DISABLED.meaning": {
+    "text": "This account has been disabled. Ask an owner to enable access.",
+    "terms": [
+      "account",
+      "owner"
+    ]
+  },
+  "requesterState.NOT_REGISTERED.label": {
+    "text": "Request access",
+    "terms": [],
+    "context": "Invitation shown to a requester with no account."
+  },
+  "requesterState.NOT_REGISTERED.meaning": {
+    "text": "Send a request so an owner can admit this sign-in identity.",
+    "terms": [
+      "owner",
+      "signInIdentity"
+    ]
+  },
+  "requesterState.ACCESS_PENDING.label": {
+    "text": "Access requested",
+    "terms": []
+  },
+  "requesterState.ACCESS_PENDING.meaning": {
+    "text": "An owner needs to admit this account before it can access ClaimGrind.",
+    "terms": [
+      "account",
+      "owner"
+    ]
+  },
+  "requesterState.SIGN_IN_REQUIRED.label": {
+    "text": "Sign in again",
+    "terms": []
+  },
+  "requesterState.SIGN_IN_REQUIRED.meaning": {
+    "text": "Sign out and sign in again to continue with this account.",
+    "terms": [
+      "account"
+    ]
+  },
+  "requesterState.FORMER_IDENTITY.label": {
+    "text": "Sign-in identity replaced",
+    "terms": [
+      "signInIdentity"
+    ]
+  },
+  "requesterState.FORMER_IDENTITY.meaning": {
+    "text": "Sign out and use your current sign-in identity, or contact an owner for help.",
+    "terms": [
+      "owner",
+      "signInIdentity"
+    ]
+  },
+  "endpoint.disclosure.trail.label": {
+    "text": "Access and export log",
+    "terms": []
+  },
+  "endpoint.disclosure.trail.meaning": {
+    "text": "Review recorded access, exports and refusals.",
+    "terms": []
+  },
+  "capability.READ_DISCLOSURE_TRAIL.label": {
+    "text": "View the access and export log",
+    "terms": []
+  },
+  "disclosureKind.OPERATION_PREVIEW.label": {
+    "text": "Operation preview",
+    "terms": []
+  },
+  "disclosureKind.REQUESTER_CONTEXT.label": {
+    "text": "Requester context",
+    "terms": []
+  },
+  "disclosureKind.SESSION_TERMINATION.label": {
+    "text": "Session termination",
+    "terms": []
+  },
+  "disclosureKind.OPERATION_LOOKUP.label": {
+    "text": "Operation lookup",
+    "terms": []
+  },
+  "disclosureKind.OPERATION_RECEIPT.label": {
+    "text": "Operation receipt",
+    "terms": [
+      "receipt"
+    ]
+  },
+  "disclosureKind.CASE_LIST.label": {
+    "text": "Case list",
+    "terms": [
+      "case"
+    ]
+  },
+  "disclosureKind.CASE_SUMMARY.label": {
+    "text": "Case summary",
+    "terms": [
+      "case",
+      "summary"
+    ],
+    "context": "Completed disclosure operation named in the audit trail."
+  },
+  "disclosureKind.CASE_ASSIGNEES.label": {
+    "text": "Case responsible people",
+    "terms": [
+      "case",
+      "responsiblePerson"
+    ]
+  },
+  "disclosureKind.CASE_PARTIES.label": {
+    "text": "Case parties",
+    "terms": [
+      "case",
+      "party"
+    ]
+  },
+  "disclosureKind.CASE_NOTES.label": {
+    "text": "Case notes",
+    "terms": [
+      "case",
+      "note"
+    ]
+  },
+  "disclosureKind.CASE_PAYMENTS.label": {
+    "text": "Case payments",
+    "terms": [
+      "case",
+      "payment"
+    ]
+  },
+  "disclosureKind.ATTACHMENT_LIST.label": {
+    "text": "Attachment list",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "disclosureKind.REMINDER_READ.label": {
+    "text": "Reminder read",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "disclosureKind.REMINDER_LIST.label": {
+    "text": "Reminder list",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "disclosureKind.WORK_VIEWS.label": {
+    "text": "Work view counts",
+    "terms": []
+  },
+  "disclosureKind.PEOPLE_DIRECTORY.label": {
+    "text": "Account directory",
+    "terms": [
+      "account"
+    ]
+  },
+  "disclosureKind.PEOPLE_GRANTS.label": {
+    "text": "Role assignments",
+    "terms": [
+      "roleAssignment"
+    ]
+  },
+  "disclosureKind.PEOPLE_HISTORY.label": {
+    "text": "Account history",
+    "terms": [
+      "account"
+    ]
+  },
+  "disclosureKind.ACCESS_REQUESTS.label": {
+    "text": "Access requests",
+    "terms": [],
+    "context": "Disclosure trail classification for a request-directory read."
+  },
+  "disclosureKind.REVISION_CONFLICT.label": {
+    "text": "Case changes since review",
+    "terms": [
+      "case",
+      "change"
+    ]
+  },
+  "disclosureKind.CASE_READ.label": {
+    "text": "Case read",
+    "terms": [
+      "case"
+    ]
+  },
+  "disclosureKind.CASE_TIMELINE.label": {
+    "text": "Case timeline read",
+    "terms": [
+      "case"
+    ]
+  },
+  "disclosureKind.ATTACHMENT_DOWNLOAD.label": {
+    "text": "Attachment download authorized",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "disclosureKind.ATTACHMENT_PREVIEW.label": {
+    "text": "Attachment preview authorized",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "disclosureKind.DIGEST.label": {
+    "text": "Reminder digest",
+    "terms": [
+      "digest"
+    ]
+  },
+  "disclosureKind.EXPORT.label": {
+    "text": "Export",
+    "terms": []
+  },
+  "disclosureKind.TRAIL_READ.label": {
+    "text": "Access and export log read",
+    "terms": []
+  },
+  "disclosureOutcome.SUCCEEDED.label": {
+    "text": "Succeeded",
+    "terms": []
+  },
+  "disclosureOutcome.REFUSED.label": {
+    "text": "Refused",
+    "terms": []
+  },
+  "input.disclosureKind.label": {
+    "text": "Event kind",
+    "terms": []
+  },
+  "input.disclosureKind.hint": {
+    "text": "Choose an event kind to filter the trail.",
+    "terms": []
+  },
+  "input.disclosureKind.rule": {
+    "text": "Use a recognized disclosure event kind.",
+    "terms": []
+  },
+  "input.disclosureCaseId.hint": {
+    "text": "Enter the case ID to filter the trail.",
+    "terms": [
+      "case"
+    ]
+  },
+  "input.disclosureCaseId.rule": {
+    "text": "Enter a case ID in UUID format.",
+    "terms": [
+      "case"
+    ]
+  },
+  "input.disclosureFrom.label": {
+    "text": "From (inclusive)",
+    "terms": []
+  },
+  "input.disclosureFrom.hint": {
+    "text": "Use UTC with six fractional digits, for example 2026-11-21T09:30:00.000000Z.",
+    "terms": []
+  },
+  "input.disclosureFrom.rule": {
+    "text": "Use a UTC instant at or before the end of the range.",
+    "terms": []
+  },
+  "input.disclosureUntil.label": {
+    "text": "Until (exclusive)",
+    "terms": []
+  },
+  "input.disclosureUntil.hint": {
+    "text": "Enter the end of the range in UTC with six fractional digits.",
+    "terms": []
+  },
+  "input.disclosureUntil.rule": {
+    "text": "Use a UTC instant at or after the start of the range.",
+    "terms": []
+  },
+  "label.disclosureAnyKind": {
+    "text": "All event kinds",
+    "terms": []
+  },
+  "label.disclosureOutcome": {
+    "text": "Disclosure outcome",
+    "terms": []
+  },
+  "label.disclosureExportQuery": {
+    "text": "Export query",
+    "terms": []
+  },
+  "label.disclosureExportSelection": {
+    "text": "Export selection",
+    "terms": []
+  },
+  "label.disclosureRowCount": {
+    "text": "Returned rows",
+    "terms": []
+  },
+  "label.disclosedCases": {
+    "text": "Disclosed cases",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.disclosedPeople": {
+    "text": "Disclosed accounts",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.disclosureExportRowCount": {
+    "text": "Exported rows",
+    "terms": []
+  },
+  "endpoint.people.requests.label": {
+    "text": "Access requests",
+    "terms": []
+  },
+  "endpoint.people.requests.meaning": {
+    "text": "List sign-in requests waiting for access.",
+    "terms": []
+  },
+  "endpoint.people.requests.submit.label": {
+    "text": "Request access",
+    "terms": [],
+    "context": "Action label for submitting a request for access."
+  },
+  "endpoint.people.requests.submit.meaning": {
+    "text": "Send or refresh your access request.",
+    "terms": []
+  },
+  "endpoint.people.requests.dismiss.label": {
+    "text": "Dismiss access request",
+    "terms": []
+  },
+  "endpoint.people.requests.dismiss.meaning": {
+    "text": "Remove this request without granting access.",
+    "terms": [
+      "remove"
+    ]
+  },
+  "caseStage.OPENED.label": {
+    "text": "Opened",
+    "terms": []
+  },
+  "caseStage.DECIDED.label": {
+    "text": "Decided",
+    "terms": [],
+    "context": "A payment-decision milestone on the case outline."
+  },
+  "caseStage.PAID.label": {
+    "text": "Payment coverage",
+    "terms": [
+      "paymentCoverage"
+    ]
+  },
+  "caseStage.CLOSED.label": {
+    "text": "Closed",
+    "terms": [],
+    "context": "Closure milestone on the case outline."
+  },
+  "input.responsibleActorFilter.label": {
+    "text": "Responsible person filter",
+    "terms": [
+      "responsiblePerson"
+    ]
+  },
+  "diagnostic.NOT_OFFERED": {
+    "text": "This action is not available. Case state: {state}. Review the latest case.",
+    "terms": [
+      "case"
+    ]
+  },
+  "diagnostic.REMINDER_NOT_OFFERED": {
+    "text": "This action is not available. Reminder state: {state}. Review the latest reminder.",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.people.admit.label": {
+    "text": "Add from access request",
+    "terms": []
+  },
+  "task.people.admit.meaning": {
+    "text": "Add a human or service account with a name and its first roles.",
+    "terms": [
+      "account"
+    ]
+  },
+  "field.grants.label": {
+    "text": "Roles",
+    "terms": []
+  },
+  "diagnostic.GRANT_COUNT_RANGE": {
+    "text": "Choose between 1 and {maximumGrants} roles.",
+    "terms": []
+  },
+  "diagnostic.DUPLICATE_GRANT": {
+    "text": "Choose each role and scope pair only once.",
+    "terms": []
+  },
+  "accountState.ACTIVE.label": {
+    "text": "Enabled with roles",
+    "terms": []
+  },
+  "accountState.ACTIVE.meaning": {
+    "text": "The account is enabled and has assigned roles. Each operation still checks eligibility and authorization.",
+    "terms": [
+      "account"
+    ]
+  },
+  "accountState.NO_ROLES.label": {
+    "text": "No roles assigned",
+    "terms": []
+  },
+  "accountState.NO_ROLES.meaning": {
+    "text": "The account is registered and enabled but has no assigned roles.",
+    "terms": [
+      "account"
+    ]
+  },
+  "accountState.DISABLED.label": {
+    "text": "Disabled",
+    "terms": []
+  },
+  "accountState.DISABLED.meaning": {
+    "text": "The account is disabled. Assigned roles remain visible for access review.",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.attention": {
+    "text": "Attention",
+    "terms": []
+  },
+  "label.recommendedNext": {
+    "text": "Recommendation",
+    "terms": []
+  },
+  "label.notApplicable": {
+    "text": "Not applicable",
+    "terms": []
+  },
+  "label.recordedAt": {
+    "text": "Recorded at",
+    "terms": []
+  },
+  "label.recordedBy": {
+    "text": "Recorded by",
+    "terms": []
+  },
+  "label.installationOperator": {
+    "text": "Installation operator",
+    "terms": [
+      "installation"
+    ]
+  },
+  "label.before": {
+    "text": "Before",
+    "terms": []
+  },
+  "label.after": {
+    "text": "After",
+    "terms": []
+  },
+  "label.changes": {
+    "text": "Changes",
+    "terms": [
+      "change"
+    ]
+  },
+  "label.unchanged": {
+    "text": "Unchanged",
+    "terms": []
+  },
+  "label.changesWithheld": {
+    "text": "You do not have access to these changes.",
+    "terms": [
+      "change"
+    ]
+  },
+  "label.changesErased": {
+    "text": "Changes erased.",
+    "terms": [
+      "change",
+      "erase"
+    ]
+  },
+  "field.incidentDate.hint": {
+    "text": "When the incident happened.",
+    "terms": [
+      "incident"
+    ]
+  },
+  "field.receivedDate.hint": {
+    "text": "When your office received this claim.",
+    "terms": []
+  },
+  "field.incidentCountry.rule": {
+    "text": "Use an officially assigned ISO 3166-1 code or XK.",
+    "terms": []
+  },
+  "field.incidentCountry.hint": {
+    "text": "Where the incident happened.",
+    "terms": [
+      "incident"
+    ]
+  },
+  "field.incidentDescription.hint": {
+    "text": "What happened. Add the details that matter for this claim.",
+    "terms": []
+  },
+  "field.claimedAmount.rule": {
+    "text": "Use up to {maximumIntegerDigits} digits before the decimal point and as many decimal places as the currency allows. Use ASCII digits and a dot; no spaces, signs, commas or redundant leading zeros.",
+    "terms": [],
+    "context": "A money amount requested by the claimant."
+  },
+  "field.claimedAmount.hint": {
+    "text": "How much the claimant is asking for.",
+    "terms": []
+  },
+  "field.claimedCurrency.rule": {
+    "text": "{length} uppercase ASCII letters from the supported active ISO 4217 currency list; no fund or non-national codes.",
+    "terms": [],
+    "context": "Currency associated with the requested amount."
+  },
+  "field.claimedCurrency.hint": {
+    "text": "The currency of the claimed amount.",
+    "terms": []
+  },
+  "field.caseReference.rule": {
+    "text": "Use the complete issued case reference, with up to {maximumCharacters} ASCII characters and both check digits.",
+    "terms": [
+      "case"
+    ]
+  },
+  "field.caseReference.hint": {
+    "text": "Enter the reference assigned when the case was opened.",
+    "terms": [
+      "case"
+    ]
+  },
+  "field.paymentDecisionDate.hint": {
+    "text": "When you decided the amount to pay.",
+    "terms": []
+  },
+  "field.payableAmount.rule": {
+    "text": "Use up to {maximumIntegerDigits} digits before the decimal point and as many decimal places as the currency allows. Use ASCII digits and a dot; no spaces, signs, commas or redundant leading zeros.",
+    "terms": [],
+    "context": "A money amount determined by the payment decision."
+  },
+  "field.payableAmount.hint": {
+    "text": "How much you decided should be paid.",
+    "terms": []
+  },
+  "field.payableCurrency.rule": {
+    "text": "{length} uppercase ASCII letters from the supported active ISO 4217 currency list; no fund or non-national codes.",
+    "terms": [],
+    "context": "Currency associated with the payment decision."
+  },
+  "field.payableCurrency.hint": {
+    "text": "The currency of the amount to be paid.",
+    "terms": []
+  },
+  "field.paymentDate.hint": {
+    "text": "When this money was paid or returned.",
+    "terms": []
+  },
+  "field.status.rule": {
+    "text": "Whether the case is open or closed. Closing a case does not mean that payment was made.",
+    "terms": [
+      "case",
+      "payment"
+    ]
+  },
+  "field.status.hint": {
+    "text": "Whether work on this case is still open.",
+    "terms": [
+      "case"
+    ],
+    "context": "Describes the stored case status when showing case details."
+  },
+  "field.responsibleActor.rule": {
+    "text": "Use the exact registered account UUID.",
+    "terms": [
+      "account"
+    ]
+  },
+  "field.responsibleActor.hint": {
+    "text": "Who is handling this case.",
+    "terms": [
+      "case"
+    ]
+  },
+  "field.handlingSummary.hint": {
+    "text": "The current situation and what needs doing.",
+    "terms": []
+  },
+  "field.operationId.rule": {
+    "text": "A UUID version 7 that identifies this change. Reuse it only to retry the same change.",
+    "terms": [
+      "change",
+      "version"
+    ]
+  },
+  "field.operationId.hint": {
+    "text": "Keep this ID if you need to check what happened to the change.",
+    "terms": [
+      "change"
+    ]
+  },
+  "field.expectedRevision.rule": {
+    "text": "Use the subject version you reviewed. Account creation requires zero.",
+    "terms": [
+      "account",
+      "version"
+    ]
+  },
+  "field.expectedRevision.hint": {
+    "text": "Review the latest subject before changing it.",
+    "terms": []
+  },
+  "field.reason.hint": {
+    "text": "Why this change is needed.",
+    "terms": [
+      "change"
+    ]
+  },
+  "field.principal.kind.rule": {
+    "text": "Whether the sign-in identity belongs to a human or service account.",
+    "terms": [
+      "account",
+      "signInIdentity"
+    ]
+  },
+  "field.principal.kind.hint": {
+    "text": "Choose a human account or a service account.",
+    "terms": [
+      "account"
+    ]
+  },
+  "field.principal.issuer.rule": {
+    "text": "The exact HTTPS issuer of the target sign-in identity.",
+    "terms": [
+      "signInIdentity"
+    ]
+  },
+  "field.principal.issuer.hint": {
+    "text": "The sign-in provider for this account.",
+    "terms": [
+      "account",
+      "signInProvider"
+    ]
+  },
+  "field.principal.subject.rule": {
+    "text": "The immutable subject or client ID of the target sign-in identity.",
+    "terms": [
+      "signInIdentity"
+    ]
+  },
+  "field.principal.subject.hint": {
+    "text": "The account identifier from the sign-in provider.",
+    "terms": [
+      "account",
+      "signInProvider"
+    ]
+  },
+  "field.profile.displayName.hint": {
+    "text": "The name shown in ClaimGrind.",
+    "terms": []
+  },
+  "field.profile.contact.hint": {
+    "text": "Optional details for contacting this account.",
+    "terms": [
+      "account"
+    ]
+  },
+  "field.grants.rule": {
+    "text": "1 to {maximumGrants} different role-and-case pairs. Name a case by its exact reference.",
+    "terms": [
+      "case"
+    ]
+  },
+  "field.grants.hint": {
+    "text": "Add the roles this account needs and where they apply.",
+    "terms": [
+      "account"
+    ]
+  },
+  "field.role.rule": {
+    "text": "The capability role to grant or revoke.",
+    "terms": []
+  },
+  "field.role.hint": {
+    "text": "What access this account should have.",
+    "terms": [
+      "account"
+    ]
+  },
+  "field.limit.rule": {
+    "text": "The maximum number of rows to return on this page.",
+    "terms": []
+  },
+  "field.limit.hint": {
+    "text": "How many results to show at once.",
+    "terms": []
+  },
+  "field.cursor.rule": {
+    "text": "The next-page cursor from the previous reply.",
+    "terms": []
+  },
+  "field.cursor.hint": {
+    "text": "Continue with the next results.",
+    "terms": []
+  },
+  "field.text.hint": {
+    "text": "Find a case by its reference, claimant or insurer.",
+    "terms": [
+      "case"
+    ]
+  },
+  "field.reminderId.rule": {
+    "text": "The immutable identity of one reminder in this case.",
+    "terms": [
+      "case",
+      "reminder"
+    ]
+  },
+  "field.reminderId.hint": {
+    "text": "Choose the reminder to change.",
+    "terms": [
+      "reminder"
+    ],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "field.reminderAction.rule": {
+    "text": "Use one line of plain text, up to {maximumScalars} Unicode scalar values.",
+    "terms": []
+  },
+  "field.reminderAction.hint": {
+    "text": "What needs to happen next.",
+    "terms": []
+  },
+  "field.reminderDueDate.rule": {
+    "text": "Use a Gregorian date, YYYY-MM-DD. Past and future dates are allowed.",
+    "terms": []
+  },
+  "field.reminderDueDate.hint": {
+    "text": "When this action is due.",
+    "terms": []
+  },
+  "field.expectedWorkRevision.rule": {
+    "text": "The work version you reviewed. Financial fact versions are independent.",
+    "terms": [
+      "version"
+    ]
+  },
+  "field.expectedWorkRevision.hint": {
+    "text": "Check the latest case work details before changing them.",
+    "terms": [
+      "work"
+    ]
+  },
+  "field.expectedReminderRevision.rule": {
+    "text": "Use the positive version of this exact reminder that you reviewed. Other reminders have independent versions.",
+    "terms": [
+      "reminder",
+      "version"
+    ]
+  },
+  "field.expectedReminderRevision.hint": {
+    "text": "Check the latest reminder before changing it.",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "input.scope.rule": {
+    "text": "Whether the role applies to the installation or one case.",
+    "terms": [
+      "case",
+      "installation"
+    ]
+  },
+  "input.scope.hint": {
+    "text": "Choose where this role applies.",
+    "terms": []
+  },
+  "input.actorId.rule": {
+    "text": "Enter the UUID of the account.",
+    "terms": [
+      "account"
+    ]
+  },
+  "input.actorId.hint": {
+    "text": "Choose whose access to review.",
+    "terms": []
+  },
+  "input.caseId.rule": {
+    "text": "Stable UUID of the accepted OPEN operation.",
+    "terms": []
+  },
+  "input.caseId.hint": {
+    "text": "Choose the case.",
+    "terms": [
+      "case"
+    ]
+  },
+  "input.lifecycle.rule": {
+    "text": "Restrict results to the selected lifecycles. Omit this filter to include every lifecycle.",
+    "terms": []
+  },
+  "input.status.rule": {
+    "text": "Restrict results to the selected open or closed statuses. Erased cases have no status.",
+    "terms": [
+      "case",
+      "erase"
+    ]
+  },
+  "input.status.hint": {
+    "text": "Whether work on this case is still open.",
+    "terms": [
+      "case"
+    ],
+    "context": "Describes the status a list filter selects."
+  },
+  "input.progress.rule": {
+    "text": "Restrict results to undecided, decided or paid cases. Erased cases have no payment progress.",
+    "terms": [
+      "case",
+      "erase",
+      "payment"
+    ]
+  },
+  "input.caseView.rule": {
+    "text": "Choose a standard case view. Other filters further restrict its results.",
+    "terms": [
+      "case"
+    ]
+  },
+  "input.responsibleActorFilter.rule": {
+    "text": "Restrict cases to the selected responsible person within your readable scope. Other filters further restrict its results.",
+    "terms": [
+      "case",
+      "responsiblePerson"
+    ]
+  },
+  "input.reminderView.rule": {
+    "text": "Choose a standard reminder view. Explicit state, assignment, date, text and parent filters further restrict its results.",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "input.timelineFilter.rule": {
+    "text": "Show case facts or work and reminders. Leave unset to show both.",
+    "terms": [
+      "case",
+      "reminder"
+    ]
+  },
+  "input.timelineFilter.hint": {
+    "text": "Choose which changes to show.",
+    "terms": [
+      "change"
+    ]
+  },
+  "input.order.rule": {
+    "text": "Order by reference, latest case-fact change, received date or earliest pending reminder date. Fact changes sort newest first. Received and reminder dates sort oldest first, with missing dates last. Reference breaks ties.",
+    "terms": [
+      "case",
+      "change",
+      "receivedDate",
+      "reminder"
+    ]
+  },
+  "input.order.hint": {
+    "text": "Choose how to order the results.",
+    "terms": []
+  },
+  "input.assignment.rule": {
+    "text": "Filter by who is responsible, among the cases you can view. Viewing access alone does not make anyone responsible.",
+    "terms": [
+      "case"
+    ]
+  },
+  "input.nextReminderTiming.rule": {
+    "text": "Classify each case by its earliest pending reminder: overdue, today, upcoming, no pending reminder or inactive. Individual reminder queue dates use a separate filter.",
+    "terms": [
+      "case",
+      "reminder"
+    ]
+  },
+  "input.reminderState.rule": {
+    "text": "Select current pending, completed or cancelled records. Omission selects pending reminders.",
+    "terms": [
+      "cancel",
+      "reminder"
+    ]
+  },
+  "input.reminderDue.rule": {
+    "text": "Filter individual reminder dates against the installation business date; this differs from the case minimum next due.",
+    "terms": [
+      "case",
+      "installation",
+      "reminder"
+    ]
+  },
+  "input.includeInactive.rule": {
+    "text": "Explicitly include work on closed or voided cases. Pending reminders retain their dates and state.",
+    "terms": [
+      "case",
+      "reminder",
+      "void"
+    ]
+  },
+  "group.registration.rule": {
+    "text": "Keep registration facts or update selected facts. Omitted facts stay unchanged; amount and currency are asserted together.",
+    "terms": []
+  },
+  "group.registration.hint": {
+    "text": "Choose which details to change.",
+    "terms": [],
+    "context": "Question about showing the registration fact group.",
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "group.decision.rule": {
+    "text": "Keep the decision, update selected facts, or clear it. Amount and currency must be asserted together.",
+    "terms": [
+      "clear"
+    ]
+  },
+  "group.decision.hint": {
+    "text": "Choose which details to change.",
+    "terms": [],
+    "context": "Question about showing the decision fact group.",
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "group.payment.rule": {
+    "text": "Keep, replace, reaffirm or clear the recorded payment date. Reaffirmation retains the date; clearing it does not refund money.",
+    "terms": [
+      "clear",
+      "payment"
+    ]
+  },
+  "group.payment.hint": {
+    "text": "Choose which details to change.",
+    "terms": [],
+    "context": "Question about showing the payment fact group.",
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "diagnostic.CALENDAR_DATE_REQUIRED.gui": {
+    "text": "Enter a real date.",
+    "terms": []
+  },
+  "diagnostic.COUNTRY_FORMAT.gui": {
+    "text": "Choose a supported country code, for example LV or XK.",
+    "terms": []
+  },
+  "diagnostic.CURRENCY_FORMAT.gui": {
+    "text": "Choose a supported currency code, for example EUR. Fund and non-national codes are not accepted.",
+    "terms": []
+  },
+  "diagnostic.EXPECTED_REVISION_RANGE.gui": {
+    "text": "Review the latest record before changing it.",
+    "terms": []
+  },
+  "diagnostic.REFERENCE_FORMAT.gui": {
+    "text": "Check the complete case reference, including its hyphens and check digits.",
+    "terms": [
+      "case"
+    ]
+  },
+  "diagnostic.ROLE_SCOPE_NOT_APPLICABLE.gui": {
+    "text": "Choose a role that can be used here.",
+    "terms": []
+  },
+  "diagnostic.DUPLICATE_GRANT.gui": {
+    "text": "Choose each role and where it applies only once.",
+    "terms": []
+  },
+  "task.case.open.done": {
+    "text": "Case opened.",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.amendRegistration.done": {
+    "text": "Registration updated.",
+    "terms": []
+  },
+  "task.case.correct.done": {
+    "text": "Case facts corrected.",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.decide.done": {
+    "text": "Payment decision recorded.",
+    "terms": [
+      "paymentDecision"
+    ]
+  },
+  "task.case.reviseDecision.meaning": {
+    "text": "Change selected facts of a recorded payment decision. Omitted values stay as recorded.",
+    "terms": [
+      "paymentDecision"
+    ],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "task.case.reviseDecision.done": {
+    "text": "Payment decision changed.",
+    "terms": [
+      "paymentDecision"
+    ]
+  },
+  "task.case.withdrawDecision.done": {
+    "text": "Payment decision withdrawn.",
+    "terms": [
+      "paymentDecision",
+      "withdraw"
+    ]
+  },
+  "task.case.recordPayment.done": {
+    "text": "Payment recorded.",
+    "terms": [
+      "payment"
+    ]
+  },
+  "task.case.close.done": {
+    "text": "Case closed.",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.reopen.done": {
+    "text": "Case reopened.",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.void.done": {
+    "text": "Case voided.",
+    "terms": [
+      "case",
+      "void"
+    ]
+  },
+  "task.case.void.consequence": {
+    "text": "The case stays recorded and leaves everyday work until it is reinstated.",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.reinstate.done": {
+    "text": "Case reinstated.",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.reinstate.consequence": {
+    "text": "The case becomes active again. Its open or closed status stays the same.",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.erase.done": {
+    "text": "Case erased.",
+    "terms": [
+      "case",
+      "erase"
+    ]
+  },
+  "task.case.erase.consequence": {
+    "text": "This erases private details, attachments and related-case notes and targets from the live register. The case ID, reference and record of changes remain. Copies held elsewhere are unaffected.",
+    "terms": [
+      "attachment",
+      "case",
+      "change",
+      "copy",
+      "erase",
+      "note",
+      "register"
+    ]
+  },
+  "task.people.register.done": {
+    "text": "Account registered.",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.people.admit.done": {
+    "text": "Account added.",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.people.admit.consequence": {
+    "text": "This adds the account, saves its profile and records all selected roles together.",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.people.setProfile.done": {
+    "text": "Profile updated.",
+    "terms": []
+  },
+  "task.people.eraseProfile.done": {
+    "text": "Profile erased.",
+    "terms": [
+      "erase"
+    ]
+  },
+  "task.people.eraseProfile.consequence": {
+    "text": "This erases the saved name and contact details. Previous changes show an anonymous account name.",
+    "terms": [
+      "account",
+      "change",
+      "erase"
+    ]
+  },
+  "task.people.grant.done": {
+    "text": "Role granted.",
+    "terms": []
+  },
+  "task.people.grant.consequence": {
+    "text": "This records the selected role assignment for this account.",
+    "terms": [
+      "account",
+      "roleAssignment"
+    ]
+  },
+  "task.people.revoke.done": {
+    "text": "Role revoked.",
+    "terms": []
+  },
+  "task.people.revoke.consequence": {
+    "text": "This removes the selected role assignment.",
+    "terms": [
+      "remove",
+      "roleAssignment"
+    ]
+  },
+  "task.people.enable.done": {
+    "text": "Account enabled.",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.people.disable.done": {
+    "text": "Account disabled.",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.people.disable.consequence": {
+    "text": "This account loses access to ClaimGrind. Its recorded changes stay recorded.",
+    "terms": [
+      "account",
+      "change"
+    ]
+  },
+  "task.work.update.done": {
+    "text": "Case work updated.",
+    "terms": [
+      "work"
+    ]
+  },
+  "task.reminder.create.done": {
+    "text": "Reminder added.",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.reminder.update.done": {
+    "text": "Reminder updated.",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.reminder.complete.done": {
+    "text": "Reminder completed.",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.reminder.cancel.done": {
+    "text": "Reminder cancelled.",
+    "terms": [
+      "cancel",
+      "reminder"
+    ]
+  },
+  "task.reminder.reopen.done": {
+    "text": "Reminder reopened.",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.reminder.completeAndPlanNext.done": {
+    "text": "Reminder completed and next reminder planned.",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "endpoint.people.requests.dismiss.done": {
+    "text": "Access request dismissed.",
+    "terms": []
+  },
+  "label.accountState": {
+    "text": "Account status",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.responsibleCases": {
+    "text": "Responsible open cases",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.account": {
+    "text": "Account",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.targetAccount": {
+    "text": "Account changed",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.sequence": {
+    "text": "Record number",
+    "terms": []
+  },
+  "label.requestedName": {
+    "text": "Name hint",
+    "terms": []
+  },
+  "label.requestedUsername": {
+    "text": "Username hint",
+    "terms": []
+  },
+  "label.requestedEmail": {
+    "text": "Email hint",
+    "terms": []
+  },
+  "label.accessRequest": {
+    "text": "Access request",
+    "terms": []
+  },
+  "label.profileHintStatus": {
+    "text": "Name and username hints",
+    "terms": []
+  },
+  "label.emailHintStatus": {
+    "text": "Email verification",
+    "terms": []
+  },
+  "label.unverifiedProviderHint": {
+    "text": "The identity provider supplied this information without verifying it.",
+    "terms": []
+  },
+  "label.providerVerifiedEmail": {
+    "text": "The identity provider verified this email address.",
+    "terms": []
+  },
+  "label.firstSeen": {
+    "text": "First requested",
+    "terms": []
+  },
+  "label.lastSeen": {
+    "text": "Last requested",
+    "terms": []
+  },
+  "label.capabilities": {
+    "text": "Permissions",
+    "terms": []
+  },
+  "label.views": {
+    "text": "Available views",
+    "terms": []
+  },
+  "label.installationId": {
+    "text": "Installation ID",
+    "terms": [
+      "installation"
+    ]
+  },
+  "label.productVersion": {
+    "text": "Product version",
+    "terms": [
+      "productVersion"
+    ]
+  },
+  "label.businessDate": {
+    "text": "Business date",
+    "terms": []
+  },
+  "label.timeZone": {
+    "text": "Time zone",
+    "terms": []
+  },
+  "label.total": {
+    "text": "Total",
+    "terms": []
+  },
+  "label.cases": {
+    "text": "Cases",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.claimedTotals": {
+    "text": "Claimed totals by currency",
+    "terms": []
+  },
+  "label.payableTotals": {
+    "text": "Payable totals by currency",
+    "terms": []
+  },
+  "boolean.TRUE.label": {
+    "text": "Yes",
+    "terms": []
+  },
+  "boolean.FALSE.label": {
+    "text": "No",
+    "terms": []
+  },
+  "view.CASES.label": {
+    "text": "Cases",
+    "terms": [
+      "case"
+    ],
+    "context": "Name of the case-list view, independent of the workspace heading."
+  },
+  "view.PEOPLE.label": {
+    "text": "Accounts and access",
+    "terms": [
+      "account"
+    ]
+  },
+  "view.OPERATIONS.label": {
+    "text": "Operations",
+    "terms": []
+  },
+  "label.details": {
+    "text": "Details",
+    "terms": []
+  },
+  "field.directorySearch.label": {
+    "text": "Search accounts",
+    "terms": [
+      "account"
+    ]
+  },
+  "field.directorySearch.hint": {
+    "text": "Search current saved names or contact details.",
+    "terms": []
+  },
+  "field.directorySearch.rule": {
+    "text": "Use up to {maximumCharacters} characters. Capitalization does not matter.",
+    "terms": []
+  },
+  "label.installationRoleAssigned": {
+    "text": "Installation role assigned",
+    "terms": [
+      "installation"
+    ]
+  },
+  "label.caseRoleAssignments": {
+    "text": "Case role assignments",
+    "terms": [
+      "case",
+      "roleAssignment"
+    ]
+  },
+  "label.directRoles": {
+    "text": "Direct roles",
+    "terms": []
+  },
+  "label.inheritedRoles": {
+    "text": "Installation roles",
+    "terms": [
+      "installation"
+    ]
+  },
+  "label.effect": {
+    "text": "Effect",
+    "terms": []
+  },
+  "label.recordedChange": {
+    "text": "Recorded change",
+    "terms": [
+      "change"
+    ]
+  },
+  "label.recordedFacts": {
+    "text": "Recorded facts",
+    "terms": []
+  },
+  "label.detailsWithheld": {
+    "text": "You do not have access to these details.",
+    "terms": []
+  },
+  "label.technicalDetails": {
+    "text": "Technical details",
+    "terms": []
+  },
+  "label.recorded": {
+    "text": "Recorded.",
+    "terms": []
+  },
+  "label.alreadyRecorded": {
+    "text": "Already recorded.",
+    "terms": []
+  },
+  "label.stages": {
+    "text": "Case stages",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.currentStage": {
+    "text": "Current stage",
+    "terms": []
+  },
+  "label.stageCompleted": {
+    "text": "Completed",
+    "terms": [],
+    "context": "Announcement of a reached progress stage, independent of reminder completion."
+  },
+  "label.stageDate": {
+    "text": "Date",
+    "terms": []
+  },
+  "label.stageAmount": {
+    "text": "Amount",
+    "terms": []
+  },
+  "label.stageReinstated": {
+    "text": "Case reinstated. Earlier stage dates remain recorded facts.",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.summaryChangedAt": {
+    "text": "Summary changed",
+    "terms": [
+      "summary"
+    ]
+  },
+  "label.summaryRecordedBy": {
+    "text": "Summary written by",
+    "terms": [
+      "summary"
+    ]
+  },
+  "label.unavailableActions": {
+    "text": "Unavailable actions",
+    "terms": []
+  },
+  "label.authenticated": {
+    "text": "Authenticated",
+    "terms": []
+  },
+  "label.contractIdentity": {
+    "text": "Contract identity",
+    "terms": []
+  },
+  "label.signedOut": {
+    "text": "Signed out.",
+    "terms": []
+  },
+  "input.roleFilter.label": {
+    "text": "Role filter",
+    "terms": []
+  },
+  "input.roleFilter.hint": {
+    "text": "Find accounts assigned this role, including disabled accounts.",
+    "terms": [
+      "account"
+    ]
+  },
+  "input.roleFilter.rule": {
+    "text": "Match recognized role assignments across the installation or individual cases. This filter does not test current capabilities or whether the account is enabled.",
+    "terms": [
+      "account",
+      "case",
+      "installation",
+      "roleAssignment"
+    ]
+  },
+  "role.OWNER.meaning": {
+    "text": "Manages accounts, profiles and roles. Does not give access to cases.",
+    "terms": [
+      "account",
+      "case"
+    ]
+  },
+  "role.CASE_READER.meaning": {
+    "text": "Views cases and their basic history.",
+    "terms": [
+      "case"
+    ]
+  },
+  "role.CASE_REGISTRAR.meaning": {
+    "text": "Records and corrects claim details, and views cases and their basic history. Opening new cases requires this role for all cases.",
+    "terms": [
+      "case"
+    ]
+  },
+  "role.CASE_HANDLER.meaning": {
+    "text": "Handles cases. Records decisions, closes and reopens cases, and views full history. Only human accounts can manage responsibility, summaries and reminders. Opening new cases requires this role for all cases.",
+    "terms": [
+      "account",
+      "case",
+      "reminder",
+      "summary"
+    ]
+  },
+  "role.PAYMENT_RECORDER.meaning": {
+    "text": "Records and clears payment dates, and views cases and their basic history. Does not send money.",
+    "terms": [
+      "case",
+      "clear",
+      "payment"
+    ]
+  },
+  "role.DATA_STEWARD.meaning": {
+    "text": "Voids, reinstates and erases cases, and views cases and their basic history. Only human accounts can have this role.",
+    "terms": [
+      "account",
+      "case",
+      "erase",
+      "void"
+    ]
+  },
+  "role.AUDITOR.meaning": {
+    "text": "Views cases and their full history. With this role for all cases, also views accounts, access and the access and export log. Cannot change anything.",
+    "terms": [
+      "account",
+      "case"
+    ],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "timeline.event.responsibilityAssigned": {
+    "text": "{person} was made responsible",
+    "terms": []
+  },
+  "timeline.event.responsibilityCleared": {
+    "text": "{person} is no longer responsible",
+    "terms": []
+  },
+  "timeline.event.handlingSummaryAdded": {
+    "text": "Handling summary added",
+    "terms": [
+      "handlingSummary"
+    ]
+  },
+  "timeline.event.handlingSummaryChanged": {
+    "text": "Handling summary changed",
+    "terms": [
+      "handlingSummary"
+    ]
+  },
+  "timeline.event.handlingSummaryCleared": {
+    "text": "Handling summary cleared",
+    "terms": [
+      "clear",
+      "handlingSummary"
+    ]
+  },
+  "timeline.event.reminderPlanned": {
+    "text": "Reminder planned “{action}” for {due}",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "timeline.event.reminderChanged": {
+    "text": "Reminder updated “{action}”",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "timeline.event.reminderCompleted": {
+    "text": "Reminder completed “{action}”",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "timeline.event.reminderCancelled": {
+    "text": "Reminder cancelled “{action}”",
+    "terms": [
+      "cancel",
+      "reminder"
+    ]
+  },
+  "timeline.event.reminderReopened": {
+    "text": "Reminder reopened “{action}” for {due}",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "timeline.event.reminderCompletedAndPlanned": {
+    "text": "Completed “{completedAction}”; planned “{nextReminder}” for {nextDue}",
+    "terms": []
+  },
+  "diagnostic.OPERATION_ID_OUT_OF_WINDOW": {
+    "text": "This change was prepared too long ago, or this device’s clock is wrong. Prepare it again.",
+    "terms": [
+      "change"
+    ]
+  },
+  "endpoint.operation.get.label": {
+    "text": "Check a change",
+    "terms": [
+      "change"
+    ]
+  },
+  "endpoint.operation.get.meaning": {
+    "text": "Shows whether a change was recorded in the current history. Once a change is {window} old, a successful check can confirm final absence in the current history.",
+    "terms": [
+      "change"
+    ]
+  },
+  "endpoint.work.views.label": {
+    "text": "Work views",
+    "terms": []
+  },
+  "endpoint.work.views.meaning": {
+    "text": "How many cases and reminders are in each view today.",
+    "terms": [
+      "case",
+      "reminder"
+    ]
+  },
+  "historyAccess.NONE.label": {
+    "text": "No history access",
+    "terms": []
+  },
+  "historyAccess.SUMMARY.label": {
+    "text": "History metadata",
+    "terms": []
+  },
+  "historyAccess.FULL.label": {
+    "text": "Full history",
+    "terms": []
+  },
+  "label.reminders": {
+    "text": "Reminders",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "scalar.calendarDate.guidance": {
+    "text": "Use YYYY-MM-DD, for example 2026-10-06.",
+    "terms": []
+  },
+  "scalar.text.guidance": {
+    "text": "Up to {maximumCharacters} characters.",
+    "terms": []
+  },
+  "scalar.narrative.guidance": {
+    "text": "Optional. Up to {maximumScalars} characters; line breaks allowed. Spaces and spelling are kept as typed; control and text-direction characters are not allowed.",
+    "terms": []
+  },
+  "label.operationWindow": {
+    "text": "{minutes} minutes",
+    "terms": []
+  },
+  "diagnostic.PRINCIPAL_FORMAT.gui": {
+    "text": "Check the sign-in provider and account ID.",
+    "terms": [
+      "account",
+      "signInProvider"
+    ]
+  },
+  "field.policyNumber.label": {
+    "text": "Policy number",
+    "terms": []
+  },
+  "field.policyNumber.hint": {
+    "text": "The policy number used by the insurer.",
+    "terms": []
+  },
+  "field.insurerClaimReference.label": {
+    "text": "Insurer claim reference",
+    "terms": []
+  },
+  "field.insurerClaimReference.hint": {
+    "text": "The reference the insurer uses for this claim.",
+    "terms": []
+  },
+  "label.observedAt": {
+    "text": "Observed at",
+    "terms": []
+  },
+  "label.nextCursor": {
+    "text": "Next cursor",
+    "terms": []
+  },
+  "label.exactReference": {
+    "text": "Exact reference match",
+    "terms": []
+  },
+  "label.maintenance": {
+    "text": "Maintenance",
+    "terms": []
+  },
+  "label.operationPending": {
+    "text": "Checking whether the change was recorded. Final answer by:",
+    "terms": [
+      "change"
+    ]
+  },
+  "label.operationNotAccepted": {
+    "text": "This change was not recorded.",
+    "terms": [
+      "change"
+    ]
+  },
+  "label.results": {
+    "text": "Results",
+    "terms": []
+  },
+  "label.grantedAt": {
+    "text": "Granted",
+    "terms": []
+  },
+  "label.grantedBy": {
+    "text": "Granted by",
+    "terms": []
+  },
+  "task.case.removePayment.label": {
+    "text": "Remove payment entry",
+    "terms": [
+      "payment",
+      "remove"
+    ]
+  },
+  "task.case.removePayment.selectionPrompt": {
+    "text": "Choose the payment entry to remove.",
+    "terms": [
+      "payment",
+      "remove"
+    ]
+  },
+  "task.case.removePayment.meaning": {
+    "text": "Remove a payment entry recorded in error. This does not refund or reverse a transfer. Earlier history remains.",
+    "terms": [
+      "payment",
+      "remove"
+    ]
+  },
+  "task.case.removePayment.done": {
+    "text": "Payment entry removed.",
+    "terms": [
+      "payment",
+      "remove"
+    ]
+  },
+  "field.paidAmount.label": {
+    "text": "Paid amount",
+    "terms": []
+  },
+  "field.paidAmount.hint": {
+    "text": "The amount of money paid or returned in this entry.",
+    "terms": []
+  },
+  "field.paidAmount.rule": {
+    "text": "Enter a positive amount. Use up to {maximumIntegerDigits} digits before the decimal point and as many decimal places as the currency allows. Use ASCII digits and a dot; no spaces, signs, commas or redundant leading zeros.",
+    "terms": []
+  },
+  "field.paidCurrency.label": {
+    "text": "Payment currency",
+    "terms": [
+      "payment"
+    ]
+  },
+  "field.paidCurrency.hint": {
+    "text": "Use the currency of this entry.",
+    "terms": []
+  },
+  "field.paidCurrency.rule": {
+    "text": "{length} uppercase ASCII letters from the supported active ISO 4217 currency list.",
+    "terms": []
+  },
+  "field.paymentId.label": {
+    "text": "Payment ID",
+    "terms": [
+      "payment"
+    ]
+  },
+  "field.paymentId.rule": {
+    "text": "The accepting operation UUID of a payment entry in this case.",
+    "terms": [
+      "case",
+      "payment"
+    ]
+  },
+  "field.paymentId.hint": {
+    "text": "Choose the payment entry to remove.",
+    "terms": [
+      "payment",
+      "remove"
+    ],
+    "context": "Prompt read with an exact payment selector, rather than a task selection prompt."
+  },
+  "label.paymentDecisionAndPayments": {
+    "text": "Payment decision and payments",
+    "terms": [
+      "payment",
+      "paymentDecision"
+    ]
+  },
+  "label.paymentTotals": {
+    "text": "Payment totals",
+    "terms": [
+      "payment"
+    ]
+  },
+  "label.payments": {
+    "text": "Payments",
+    "terms": [
+      "payment"
+    ]
+  },
+  "label.paid": {
+    "text": "Paid",
+    "terms": [],
+    "context": "Amount of money paid, as distinct from entry direction or case progress."
+  },
+  "label.remaining": {
+    "text": "Remaining",
+    "terms": []
+  },
+  "label.paidTotals": {
+    "text": "Net paid by currency",
+    "terms": []
+  },
+  "label.paymentProgress": {
+    "text": "Net paid {paid} of {payable}",
+    "terms": []
+  },
+  "label.paymentOverpayment": {
+    "text": "Overpayment",
+    "terms": []
+  },
+  "label.paymentNegativeBalance": {
+    "text": "Negative balance",
+    "terms": []
+  },
+  "label.settledWithoutCoverage": {
+    "text": "Settled outcome without payment coverage",
+    "terms": [
+      "paymentCoverage"
+    ]
+  },
+  "label.keepCurrentSelection": {
+    "text": "Keep current selection",
+    "terms": []
+  },
+  "label.latestTransferDate": {
+    "text": "Latest transfer date",
+    "terms": []
+  },
+  "progress.PARTLY_PAID.label": {
+    "text": "Partly paid",
+    "terms": []
+  },
+  "diagnostic.PAYMENT_AMOUNT_POSITIVE": {
+    "text": "Enter a payment amount greater than zero.",
+    "terms": [
+      "payment"
+    ]
+  },
+  "diagnostic.PAYMENT_ID_REQUIRED": {
+    "text": "Use the accepting operation UUID of a recorded payment entry.",
+    "terms": [
+      "payment"
+    ]
+  },
+  "diagnostic.PAYMENT_NOT_FOUND": {
+    "text": "This payment entry is no longer present. Read the current case before continuing.",
+    "terms": [
+      "case",
+      "payment"
+    ]
+  },
+  "task.note.add.done": {
+    "text": "Note added.",
+    "terms": [
+      "note"
+    ]
+  },
+  "task.note.add.label": {
+    "text": "Add note",
+    "terms": [
+      "note"
+    ]
+  },
+  "task.note.add.meaning": {
+    "text": "Add a note to this case. It does not change claim or payment facts.",
+    "terms": [
+      "case",
+      "note",
+      "payment"
+    ],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "task.note.remove.done": {
+    "text": "Note removed.",
+    "terms": [
+      "note",
+      "remove"
+    ]
+  },
+  "task.note.remove.label": {
+    "text": "Remove note",
+    "terms": [
+      "note",
+      "remove"
+    ]
+  },
+  "task.note.remove.meaning": {
+    "text": "Hide this note from current notes. Its text remains in full history until case erasure.",
+    "terms": [
+      "case",
+      "erase",
+      "note"
+    ]
+  },
+  "diagnostic.NOTE_ID_REQUIRED": {
+    "text": "Use the UUID of a note.",
+    "terms": [
+      "note"
+    ]
+  },
+  "endpoint.case.notes.label": {
+    "text": "List notes",
+    "terms": [
+      "note"
+    ]
+  },
+  "endpoint.case.notes.meaning": {
+    "text": "Read current notes for this case, newest first.",
+    "terms": [
+      "case",
+      "note"
+    ]
+  },
+  "field.noteId.hint": {
+    "text": "Choose a current note in this case.",
+    "terms": [
+      "case",
+      "note"
+    ]
+  },
+  "field.noteId.label": {
+    "text": "Note ID",
+    "terms": [
+      "note"
+    ]
+  },
+  "field.noteId.rule": {
+    "text": "Use the accepting operation UUID of the note.",
+    "terms": [
+      "note"
+    ]
+  },
+  "field.noteText.hint": {
+    "text": "Write a note for anyone working on this case.",
+    "terms": [
+      "case",
+      "note"
+    ]
+  },
+  "field.noteText.label": {
+    "text": "Note",
+    "terms": [
+      "note"
+    ],
+    "context": "Label for the contents of a note field."
+  },
+  "field.noteText.rule": {
+    "text": "Use 1–{maximumScalars} Unicode characters. Line breaks are allowed.",
+    "terms": [],
+    "context": "Guidance for the text body of a note."
+  },
+  "label.notesCount": {
+    "text": "Notes",
+    "terms": [
+      "note"
+    ],
+    "context": "Count of notes, rather than the heading of a section."
+  },
+  "section.notes.label": {
+    "text": "Notes",
+    "terms": [
+      "note"
+    ]
+  },
+  "subject.NOTE.label": {
+    "text": "Note",
+    "terms": [
+      "note"
+    ],
+    "context": "Label for a note as a type of record."
+  },
+  "diagnostic.PAYMENT_COUNT_LIMIT": {
+    "text": "The payment entry count has reached the supported exact-integer limit.",
+    "terms": [
+      "payment"
+    ]
+  },
+  "endpoint.case.payments.label": {
+    "text": "List payments",
+    "terms": [
+      "payment"
+    ]
+  },
+  "endpoint.case.payments.meaning": {
+    "text": "Read active payments for this case, newest accepted effect first.",
+    "terms": [
+      "case",
+      "payment"
+    ]
+  },
+  "label.effectPosition": {
+    "text": "Effect position",
+    "terms": []
+  },
+  "diagnostic.OPERATION_CLOCK_UNAVAILABLE": {
+    "text": "The operation predates the confirmed expiry boundary. Check acceptance before preparing another change; ask the operator to check the clock if this change was just prepared.",
+    "terms": [
+      "change"
+    ]
+  },
+  "label.operationHash": {
+    "text": "Operation hash",
+    "terms": []
+  },
+  "label.effectId": {
+    "text": "Effect identity",
+    "terms": []
+  },
+  "diagnostic.ACTOR_CHANGED": {
+    "text": "This account changed since your review. Review the latest account before trying again.",
+    "terms": [
+      "account"
+    ]
+  },
+  "diagnostic.FAMILY_CHANGED": {
+    "text": "The erasure review is no longer current. Read the current case and review the erasure again.",
+    "terms": [
+      "case",
+      "erase"
+    ]
+  },
+  "field.erasureReviewToken.label": {
+    "text": "Erasure review token",
+    "terms": [
+      "erase"
+    ]
+  },
+  "field.erasureReviewToken.rule": {
+    "text": "Use the erasure review token supplied by the current case read.",
+    "terms": [
+      "case",
+      "erase"
+    ]
+  },
+  "field.erasureReviewToken.hint": {
+    "text": "Read the case again to obtain a fresh token.",
+    "terms": [
+      "case"
+    ]
+  },
+  "diagnostic.CASE_ID_REQUIRED": {
+    "text": "Enter a nonempty case UUID.",
+    "terms": [
+      "case"
+    ]
+  },
+  "diagnostic.RELATED_CASE_REQUIRED": {
+    "text": "Choose a related case by reference or ID.",
+    "terms": [
+      "relatedCase"
+    ]
+  },
+  "diagnostic.RELATED_CASE_REQUIRED.gui": {
+    "text": "Choose a related case by reference or ID.",
+    "terms": [
+      "relatedCase"
+    ],
+    "context": "Interactive prompt to choose the other case in a link."
+  },
+  "diagnostic.CASE_SELECTION_INVALID": {
+    "text": "Choose one case reference or ID for a single case; use neither for all cases.",
+    "terms": [
+      "case"
+    ]
+  },
+  "diagnostic.CASE_ID_REQUIRED.gui": {
+    "text": "Enter a nonempty case UUID.",
+    "terms": [
+      "case"
+    ],
+    "context": "Interactive prompt to choose a case before a review."
+  },
+  "diagnostic.CASE_SELECTION_INVALID.gui": {
+    "text": "Choose one case reference or ID for a single case; use neither for all cases.",
+    "terms": [
+      "case"
+    ],
+    "context": "Interactive prompt to repair an invalid selection."
+  },
+  "timeline.event.noteRemoved": {
+    "text": "Note removed",
+    "terms": [
+      "note",
+      "remove"
+    ],
+    "context": "Past-tense caption for the event in a case timeline."
+  },
+  "change.NOTE.removed": {
+    "text": "Note removed",
+    "terms": [
+      "note",
+      "remove"
+    ],
+    "context": "Caption for the effect on a note in a receipt."
+  },
+  "label.profile": {
+    "text": "Saved profile",
+    "terms": []
+  },
+  "label.correctionSelection": {
+    "text": "Choose what to do with each group of details.",
+    "terms": []
+  },
+  "label.roleNotAvailableAtScope": {
+    "text": "Not available for the selected cases",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.roleNotAvailableForService": {
+    "text": "Not available for service accounts",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.accessDisabled": {
+    "text": "This account is disabled",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.accessPending": {
+    "text": "You don’t have access yet",
+    "terms": []
+  },
+  "label.accessRequested": {
+    "text": "Your request was recorded. An owner can give this account access.",
+    "terms": [
+      "account",
+      "owner"
+    ]
+  },
+  "label.noPayments": {
+    "text": "No payment entries recorded.",
+    "terms": [
+      "payment"
+    ]
+  },
+  "label.noReminders": {
+    "text": "No reminders match this view.",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "label.reminderQueueHint": {
+    "text": "Due filters here apply to each reminder. Case lists use each case’s earliest reminder.",
+    "terms": [
+      "case",
+      "reminder"
+    ]
+  },
+  "label.noPeople": {
+    "text": "No accounts to show.",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.noCases": {
+    "text": "No cases to show.",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.noCasesForView": {
+    "text": "No cases match this view.",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.noEligibleAccounts": {
+    "text": "No eligible accounts on this page.",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.caseDetail": {
+    "text": "Case detail",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.accessChange": {
+    "text": "Access change",
+    "terms": [
+      "change"
+    ]
+  },
+  "label.chooseRole": {
+    "text": "Choose a role",
+    "terms": []
+  },
+  "label.existingCaseSelectionHint": {
+    "text": "Choose an existing case by its reference or ID.",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.caseSelection": {
+    "text": "Select case by",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.queueDescription": {
+    "text": "Find and continue the case work that needs attention.",
+    "terms": [
+      "work"
+    ]
+  },
+  "label.caseChangedWhileEditing": {
+    "text": "This case changed after you opened the form.",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.recordChanged": {
+    "text": "This record has changed",
+    "terms": []
+  },
+  "label.noAccessRequests": {
+    "text": "No pending access requests.",
+    "terms": []
+  },
+  "label.actionNotOffered": {
+    "text": "This action is not currently offered for this case.",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.correctPayment.label": {
+    "text": "Correct payment entry",
+    "terms": [
+      "payment"
+    ]
+  },
+  "task.case.correctPayment.selectionPrompt": {
+    "text": "Choose the payment entry to correct.",
+    "terms": [
+      "payment"
+    ]
+  },
+  "task.case.correctPayment.meaning": {
+    "text": "Change selected facts on a payment entry. Omit facts to keep them, including the original payee after removal. Clear the reference or payee explicitly. The receipt identifies both entries.",
+    "terms": [
+      "clear",
+      "payment",
+      "receipt",
+      "remove"
+    ],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "task.case.correctPayment.done": {
+    "text": "Payment entry corrected.",
+    "terms": [
+      "payment"
+    ]
+  },
+  "label.assignmentAction": {
+    "text": "Reassign",
+    "terms": []
+  },
+  "endpoint.session.terminateOwn.label": {
+    "text": "End my ClaimGrind browser sessions",
+    "terms": []
+  },
+  "endpoint.session.terminateOwn.meaning": {
+    "text": "End all your ClaimGrind browser sessions, including this one. Identity-provider sessions, credentials and independent bearer tokens remain valid. New sessions created after completion may survive, and admitted work may finish.",
+    "terms": []
+  },
+  "endpoint.people.terminateSessions.label": {
+    "text": "End this account’s ClaimGrind browser sessions",
+    "terms": [
+      "account"
+    ]
+  },
+  "endpoint.people.terminateSessions.meaning": {
+    "text": "End all ClaimGrind browser sessions for this account. Identity-provider sessions, credentials and independent bearer tokens remain valid. New sessions created after completion may survive, and admitted work may finish.",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.sessionsTerminated": {
+    "text": "ClaimGrind browser sessions ended.",
+    "terms": []
+  },
+  "label.browserSessionsEnded": {
+    "text": "Browser sessions ended",
+    "terms": []
+  },
+  "label.sessionTerminationUnknown": {
+    "text": "The request may have ended browser sessions. Repeat it using the same request ID to recover the result. A new request ID can end newer sessions.",
+    "terms": []
+  },
+  "label.exportLimitExceeded": {
+    "text": "The export exceeds the download size limit. Narrow the selection or use the CLI traversal.",
+    "terms": []
+  },
+  "label.exportProcessingTimeout": {
+    "text": "The export did not finish within its processing limit. Try again or narrow the selection.",
+    "terms": []
+  },
+  "label.exportInvalidContinuation": {
+    "text": "The export encountered an invalid continuation. No CSV was downloaded.",
+    "terms": []
+  },
+  "label.exportCsv": {
+    "text": "Download CSV",
+    "terms": []
+  },
+  "label.caseReminders": {
+    "text": "Reminders for this case",
+    "terms": [
+      "case",
+      "reminder"
+    ]
+  },
+  "label.remindersForCaseReference": {
+    "text": "Reminders for case {case}",
+    "terms": [
+      "case",
+      "reminder"
+    ]
+  },
+  "label.remindersForCaseId": {
+    "text": "Reminders for case ID {case}",
+    "terms": [
+      "case",
+      "reminder"
+    ]
+  },
+  "reminderStateSelection.ANY.label": {
+    "text": "Any",
+    "terms": [],
+    "context": "Determiner for any reminder state."
+  },
+  "task.party.add.label": {
+    "text": "Add party",
+    "terms": [
+      "party"
+    ]
+  },
+  "task.party.add.meaning": {
+    "text": "Record a party connected to this case.",
+    "terms": [
+      "case",
+      "party"
+    ]
+  },
+  "task.party.add.done": {
+    "text": "Party added.",
+    "terms": [
+      "party"
+    ]
+  },
+  "task.party.update.label": {
+    "text": "Update party",
+    "terms": [
+      "party"
+    ]
+  },
+  "task.party.update.meaning": {
+    "text": "Change the role, name or details of this party.",
+    "terms": [
+      "party"
+    ],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "task.party.update.done": {
+    "text": "Party updated.",
+    "terms": [
+      "party"
+    ]
+  },
+  "task.party.remove.label": {
+    "text": "Remove party",
+    "terms": [
+      "party",
+      "remove"
+    ]
+  },
+  "task.party.remove.meaning": {
+    "text": "Remove this party from the current case. Earlier details remain in its history.",
+    "terms": [
+      "case",
+      "party",
+      "remove"
+    ]
+  },
+  "task.party.remove.done": {
+    "text": "Party removed.",
+    "terms": [
+      "party",
+      "remove"
+    ]
+  },
+  "field.parties.label": {
+    "text": "Parties",
+    "terms": [
+      "party"
+    ]
+  },
+  "field.parties.hint": {
+    "text": "Add the parties you know.",
+    "terms": [
+      "party"
+    ]
+  },
+  "field.partyRole.label": {
+    "text": "Party role",
+    "terms": [
+      "party"
+    ]
+  },
+  "field.partyRole.hint": {
+    "text": "Select how the party is involved.",
+    "terms": [
+      "party"
+    ]
+  },
+  "field.partyName.label": {
+    "text": "Party name",
+    "terms": [
+      "party"
+    ]
+  },
+  "field.partyName.hint": {
+    "text": "Enter the individual or organisation name if known.",
+    "terms": []
+  },
+  "field.partyDetails.label": {
+    "text": "Party details",
+    "terms": [
+      "party"
+    ]
+  },
+  "field.partyDetails.hint": {
+    "text": "Record contact details or an address if known.",
+    "terms": []
+  },
+  "field.partyDetails.rule": {
+    "text": "Use 1–{maximumScalars} Unicode characters. Line breaks are allowed.",
+    "terms": [],
+    "context": "Guidance for the private details of a party."
+  },
+  "field.partyId.label": {
+    "text": "Party ID",
+    "terms": [
+      "party"
+    ]
+  },
+  "field.partyId.hint": {
+    "text": "Select a party from this case.",
+    "terms": [
+      "case",
+      "party"
+    ]
+  },
+  "field.expectedPartyRevision.label": {
+    "text": "Reviewed party version",
+    "terms": [
+      "party",
+      "version"
+    ]
+  },
+  "field.expectedPartyRevision.hint": {
+    "text": "Check the latest party details before changing them.",
+    "terms": [
+      "party"
+    ]
+  },
+  "diagnostic.PARTY_ID_REQUIRED": {
+    "text": "Use the UUID of a party.",
+    "terms": [
+      "party"
+    ]
+  },
+  "diagnostic.PARTY_ROLE_REQUIRED": {
+    "text": "Choose a party role.",
+    "terms": [
+      "party"
+    ]
+  },
+  "diagnostic.PARTY_CONTENT_REQUIRED": {
+    "text": "Enter a name or details.",
+    "terms": []
+  },
+  "diagnostic.PARTY_LIMIT": {
+    "text": "This case has reached its party limit.",
+    "terms": [
+      "case",
+      "party"
+    ]
+  },
+  "diagnostic.OPENING_CONTENT_TOO_LARGE": {
+    "text": "Opening content is too large to record. Shorten party names or details, or add parties after opening the case.",
+    "terms": [
+      "case",
+      "party"
+    ]
+  },
+  "diagnostic.PARTY_COUNT_RANGE": {
+    "text": "The requested number of parties exceeds the limit.",
+    "terms": [
+      "party"
+    ]
+  },
+  "label.claimants": {
+    "text": "Claimants",
+    "terms": []
+  },
+  "label.insurers": {
+    "text": "Insurers",
+    "terms": []
+  },
+  "partyRole.CLAIMANT.label": {
+    "text": "Claimant",
+    "terms": []
+  },
+  "partyRole.INSURER.label": {
+    "text": "Insurer",
+    "terms": []
+  },
+  "partyRole.REPRESENTATIVE.label": {
+    "text": "Representative",
+    "terms": []
+  },
+  "partyRole.OTHER.label": {
+    "text": "Other",
+    "terms": [],
+    "context": "Catch-all category describing a participant role."
+  },
+  "subject.PARTY.label": {
+    "text": "Party",
+    "terms": [
+      "party"
+    ]
+  },
+  "partyRole.CLAIMANT.meaning": {
+    "text": "A party making the claim.",
+    "terms": [
+      "party"
+    ]
+  },
+  "partyRole.INSURER.meaning": {
+    "text": "A party providing insurance relevant to the claim.",
+    "terms": [
+      "party"
+    ]
+  },
+  "partyRole.REPRESENTATIVE.meaning": {
+    "text": "A party acting on behalf of someone involved in the case.",
+    "terms": [
+      "case",
+      "party"
+    ]
+  },
+  "partyRole.OTHER.meaning": {
+    "text": "A party involved in the case in another role.",
+    "terms": [
+      "case",
+      "party"
+    ]
+  },
+  "field.parties.rule": {
+    "text": "Add up to {maximumParties} parties.",
+    "terms": [
+      "party"
+    ]
+  },
+  "field.partyRole.rule": {
+    "text": "Choose one of the listed roles.",
+    "terms": []
+  },
+  "field.partyId.rule": {
+    "text": "Use the identifier of the party you want to change.",
+    "terms": [
+      "party"
+    ],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "field.expectedPartyRevision.rule": {
+    "text": "Use the version number of the selected party.",
+    "terms": [
+      "party",
+      "version"
+    ]
+  },
+  "paymentDirection.PAID.label": {
+    "text": "Paid",
+    "terms": [],
+    "context": "Direction of one entry for an outgoing payment."
+  },
+  "paymentDirection.RETURNED.label": {
+    "text": "Returned",
+    "terms": []
+  },
+  "paymentDirection.PAID.meaning": {
+    "text": "Money paid to the recipient.",
+    "terms": []
+  },
+  "paymentDirection.RETURNED.meaning": {
+    "text": "Money returned by the recipient.",
+    "terms": []
+  },
+  "progress.OVERPAID.label": {
+    "text": "Overpaid",
+    "terms": []
+  },
+  "attention.PAYMENTS_NEED_REVIEW.label": {
+    "text": "Payments need review",
+    "terms": [
+      "payment"
+    ]
+  },
+  "field.direction.label": {
+    "text": "Direction",
+    "terms": []
+  },
+  "field.reference.label": {
+    "text": "External reference",
+    "terms": []
+  },
+  "field.payee.label": {
+    "text": "Payee",
+    "terms": []
+  },
+  "field.direction.hint": {
+    "text": "Choose whether money was paid or returned.",
+    "terms": []
+  },
+  "field.reference.hint": {
+    "text": "Enter the bank transaction or letter reference.",
+    "terms": []
+  },
+  "field.payee.hint": {
+    "text": "Choose the party who received or returned the money.",
+    "terms": [
+      "party"
+    ]
+  },
+  "field.direction.rule": {
+    "text": "Choose Paid or Returned.",
+    "terms": []
+  },
+  "field.payee.rule": {
+    "text": "Use a current party’s ID.",
+    "terms": [
+      "party"
+    ]
+  },
+  "label.netPaid": {
+    "text": "Net paid",
+    "terms": []
+  },
+  "label.contributingCases": {
+    "text": "Contributing cases",
+    "terms": [
+      "case"
+    ]
+  },
+  "diagnostic.PAYMENT_DIRECTION_FORMAT": {
+    "text": "Choose Paid or Returned.",
+    "terms": [],
+    "context": "Refusal for an invalid payment direction, rather than guidance beneath the input."
+  },
+  "diagnostic.PAYMENT_TOTAL_RANGE": {
+    "text": "This payment would put the currency total outside the exact range.",
+    "terms": [
+      "payment"
+    ]
+  },
+  "diagnostic.PAYEE_UNAVAILABLE": {
+    "text": "Choose a current party on this case.",
+    "terms": [
+      "case",
+      "party"
+    ]
+  },
+  "label.removedPayee": {
+    "text": "Removed party",
+    "terms": [
+      "party",
+      "remove"
+    ]
+  },
+  "closureOutcome.SETTLED.label": {
+    "text": "Settled",
+    "terms": []
+  },
+  "closureOutcome.DECLINED.label": {
+    "text": "Declined",
+    "terms": []
+  },
+  "closureOutcome.WITHDRAWN.label": {
+    "text": "Withdrawn",
+    "terms": [
+      "withdraw"
+    ]
+  },
+  "closureOutcome.DUPLICATE.label": {
+    "text": "Duplicate",
+    "terms": []
+  },
+  "closureOutcome.OTHER.label": {
+    "text": "Other",
+    "terms": [],
+    "context": "Catch-all category describing the reason for closing."
+  },
+  "closureOutcome.SETTLED.meaning": {
+    "text": "Handling ended with a settlement.",
+    "terms": []
+  },
+  "closureOutcome.DECLINED.meaning": {
+    "text": "The claim was declined.",
+    "terms": []
+  },
+  "closureOutcome.WITHDRAWN.meaning": {
+    "text": "The claim was withdrawn.",
+    "terms": [
+      "withdraw"
+    ]
+  },
+  "closureOutcome.DUPLICATE.meaning": {
+    "text": "Another case covers the same claim.",
+    "terms": [
+      "case"
+    ]
+  },
+  "closureOutcome.OTHER.meaning": {
+    "text": "Handling ended for another reason.",
+    "terms": []
+  },
+  "field.outcome.label": {
+    "text": "Outcome",
+    "terms": [],
+    "context": "The declared closure outcome of a case."
+  },
+  "field.outcome.hint": {
+    "text": "Choose why handling ended.",
+    "terms": []
+  },
+  "field.outcome.rule": {
+    "text": "Choose one of the listed outcomes.",
+    "terms": []
+  },
+  "field.closingNote.label": {
+    "text": "Closing note",
+    "terms": [
+      "note"
+    ]
+  },
+  "field.closingNote.hint": {
+    "text": "Record relevant context about the closure.",
+    "terms": []
+  },
+  "field.decisionBasis.label": {
+    "text": "Decision basis",
+    "terms": []
+  },
+  "field.decisionBasis.hint": {
+    "text": "Record the evidence or reasoning behind the decision.",
+    "terms": []
+  },
+  "field.reopenReason.label": {
+    "text": "Reopen reason",
+    "terms": []
+  },
+  "label.closure": {
+    "text": "Closure",
+    "terms": []
+  },
+  "diagnostic.CLOSURE_OUTCOME_FORMAT": {
+    "text": "Choose a listed closure outcome.",
+    "terms": []
+  },
+  "field.reopenReason.hint": {
+    "text": "Why handling resumed.",
+    "terms": []
+  },
+  "task.link.add.label": {
+    "text": "Add related case",
+    "terms": [
+      "relatedCase"
+    ]
+  },
+  "task.link.add.meaning": {
+    "text": "Link this case to another case you can read.",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.link.add.done": {
+    "text": "Related case linked.",
+    "terms": [
+      "relatedCase"
+    ]
+  },
+  "task.link.add.consequence": {
+    "text": "Choose a case by reference or ID.",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.link.remove.label": {
+    "text": "Remove related case",
+    "terms": [
+      "relatedCase",
+      "remove"
+    ]
+  },
+  "task.link.remove.meaning": {
+    "text": "Remove the selected link from this case.",
+    "terms": [
+      "case",
+      "remove"
+    ]
+  },
+  "task.link.remove.done": {
+    "text": "Related case link removed.",
+    "terms": [
+      "relatedCase",
+      "remove"
+    ]
+  },
+  "task.link.remove.consequence": {
+    "text": "Confirm that these cases should no longer be linked here.",
+    "terms": [
+      "case"
+    ]
+  },
+  "subject.LINK.label": {
+    "text": "Related case link",
+    "terms": [
+      "relatedCase"
+    ]
+  },
+  "field.linkId.label": {
+    "text": "Link ID",
+    "terms": []
+  },
+  "field.linkId.rule": {
+    "text": "Use the accepting operation UUID of the link.",
+    "terms": []
+  },
+  "field.linkId.hint": {
+    "text": "Identifies the link to remove.",
+    "terms": [
+      "remove"
+    ]
+  },
+  "field.relatedCase.label": {
+    "text": "Related case",
+    "terms": [
+      "relatedCase"
+    ]
+  },
+  "field.relatedCaseReference.label": {
+    "text": "Related case reference",
+    "terms": [
+      "relatedCase"
+    ]
+  },
+  "field.relatedCaseReference.rule": {
+    "text": "Use the case reference format.",
+    "terms": [
+      "case"
+    ]
+  },
+  "field.relatedCaseReference.hint": {
+    "text": "Enter a reference or use the related case ID field.",
+    "terms": [
+      "relatedCase"
+    ]
+  },
+  "field.relatedCaseId.label": {
+    "text": "Related case ID",
+    "terms": [
+      "relatedCase"
+    ]
+  },
+  "field.relatedCaseId.rule": {
+    "text": "Use the case UUID.",
+    "terms": [
+      "case"
+    ]
+  },
+  "field.relatedCaseId.hint": {
+    "text": "Enter an ID if you are leaving the reference blank.",
+    "terms": []
+  },
+  "field.linkNote.label": {
+    "text": "Link note",
+    "terms": [
+      "note"
+    ]
+  },
+  "field.linkNote.hint": {
+    "text": "Explain why these cases are related.",
+    "terms": [
+      "case"
+    ]
+  },
+  "section.relatedCases.label": {
+    "text": "Related cases",
+    "terms": [
+      "relatedCase"
+    ]
+  },
+  "section.relatedCases.outgoing": {
+    "text": "Links from this case",
+    "terms": [
+      "case"
+    ]
+  },
+  "section.relatedCases.incoming": {
+    "text": "Links to this case",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.relatedCaseUnavailable": {
+    "text": "Related case unavailable",
+    "terms": [
+      "relatedCase"
+    ]
+  },
+  "label.readableIncomingLinks": {
+    "text": "Readable incoming links",
+    "terms": []
+  },
+  "diagnostic.LINK_ID_REQUIRED": {
+    "text": "Select an existing related case link.",
+    "terms": [
+      "relatedCase"
+    ]
+  },
+  "diagnostic.SELF_LINK": {
+    "text": "A case cannot be linked to itself.",
+    "terms": [
+      "case"
+    ]
+  },
+  "diagnostic.DUPLICATE_LINK": {
+    "text": "This case is already linked to the selected case.",
+    "terms": [
+      "case"
+    ]
+  },
+  "diagnostic.LINK_LIMIT_REACHED": {
+    "text": "Remove an existing link before adding another.",
+    "terms": [
+      "remove"
+    ]
+  },
+  "field.linkNote.rule": {
+    "text": "Use 1–{maximumScalars} Unicode characters. Line breaks are allowed.",
+    "terms": [],
+    "context": "Guidance for the description of a related-case link."
+  },
+  "reminderKind.FOLLOW_UP.label": {
+    "text": "Follow-up",
+    "terms": [
+      "followUp"
+    ]
+  },
+  "reminderKind.FOLLOW_UP.description": {
+    "text": "An action to follow up on.",
+    "terms": []
+  },
+  "reminderKind.DEADLINE.label": {
+    "text": "Deadline",
+    "terms": []
+  },
+  "reminderKind.DEADLINE.description": {
+    "text": "An action to finish by its due date.",
+    "terms": []
+  },
+  "deadlineOutcome.OVERDUE.label": {
+    "text": "Overdue",
+    "terms": [],
+    "context": "Timing of an individual pending deadline."
+  },
+  "deadlineOutcome.OVERDUE.description": {
+    "text": "The due date has passed and the deadline is still pending.",
+    "terms": []
+  },
+  "deadlineOutcome.MET.label": {
+    "text": "Met",
+    "terms": []
+  },
+  "deadlineOutcome.MET.description": {
+    "text": "The action was completed by its due date.",
+    "terms": []
+  },
+  "deadlineOutcome.MISSED.label": {
+    "text": "Missed",
+    "terms": []
+  },
+  "deadlineOutcome.MISSED.description": {
+    "text": "The action was completed after its due date.",
+    "terms": []
+  },
+  "deadlineOutcome.CANCELLED.label": {
+    "text": "Cancelled",
+    "terms": [
+      "cancel"
+    ],
+    "context": "Outcome classification for a cancelled deadline."
+  },
+  "deadlineOutcome.CANCELLED.description": {
+    "text": "The deadline was cancelled.",
+    "terms": [
+      "cancel"
+    ]
+  },
+  "attention.DEADLINE_OVERDUE.label": {
+    "text": "Overdue deadline",
+    "terms": []
+  },
+  "attention.DEADLINE_OVERDUE.description": {
+    "text": "This open case has a pending deadline whose due date has passed.",
+    "terms": [
+      "case"
+    ]
+  },
+  "reminderKindSelection.ANY.label": {
+    "text": "Any",
+    "terms": [],
+    "context": "Determiner for any reminder kind."
+  },
+  "field.kind.label": {
+    "text": "Reminder kind",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Label for the kind of reminder stored on a reminder record."
+  },
+  "field.kind.rule": {
+    "text": "Select a follow-up or a deadline.",
+    "terms": [
+      "followUp"
+    ]
+  },
+  "field.kind.hint": {
+    "text": "Choose how to track this action.",
+    "terms": []
+  },
+  "field.doneOn.label": {
+    "text": "Done on",
+    "terms": []
+  },
+  "field.doneOn.rule": {
+    "text": "Use a Gregorian date, YYYY-MM-DD, no later than the business date.",
+    "terms": []
+  },
+  "field.doneOn.hint": {
+    "text": "When the work was finished. It cannot be later than today's business date. Leave blank to use today.",
+    "terms": []
+  },
+  "input.reminderKind.rule": {
+    "text": "Filter the queue by reminder kind.",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "input.deadlineOutcome.label": {
+    "text": "Deadline outcome",
+    "terms": []
+  },
+  "input.deadlineOutcome.rule": {
+    "text": "Filter the queue by deadline outcome.",
+    "terms": []
+  },
+  "caseGrouping.REGISTERED_MONTH.meaning": {
+    "text": "Cases grouped by the month of registration.",
+    "terms": [
+      "case"
+    ]
+  },
+  "caseGrouping.RECEIVED_MONTH.meaning": {
+    "text": "Group by the month of the received date.",
+    "terms": [
+      "receivedDate"
+    ]
+  },
+  "caseGrouping.CLOSED_MONTH.meaning": {
+    "text": "Cases grouped by the month of closing.",
+    "terms": [
+      "case"
+    ]
+  },
+  "caseGrouping.OUTCOME.meaning": {
+    "text": "Cases grouped by the recorded reason for closing.",
+    "terms": [
+      "case"
+    ]
+  },
+  "caseGrouping.RESPONSIBLE.meaning": {
+    "text": "Cases grouped by the responsible person.",
+    "terms": [
+      "case",
+      "responsiblePerson"
+    ]
+  },
+  "caseGrouping.DAYS_OPEN.meaning": {
+    "text": "Cases grouped by the number of days from registration to closing or today.",
+    "terms": [
+      "case"
+    ]
+  },
+  "missingCaseGroup.NOT_RECORDED.meaning": {
+    "text": "The received date was never recorded.",
+    "terms": [
+      "receivedDate"
+    ]
+  },
+  "missingCaseGroup.NOT_CLOSED.meaning": {
+    "text": "The case has no current closure.",
+    "terms": [
+      "case"
+    ]
+  },
+  "missingCaseGroup.UNASSIGNED.meaning": {
+    "text": "The case has no responsible person.",
+    "terms": [
+      "case",
+      "responsiblePerson"
+    ]
+  },
+  "daysOpenBand.0-30.meaning": {
+    "text": "Cases open for 0–30 days.",
+    "terms": [
+      "case"
+    ]
+  },
+  "daysOpenBand.31-90.meaning": {
+    "text": "Cases open for 31–90 days.",
+    "terms": [
+      "case"
+    ]
+  },
+  "daysOpenBand.91-180.meaning": {
+    "text": "Cases open for 91–180 days.",
+    "terms": [
+      "case"
+    ]
+  },
+  "daysOpenBand.181-365.meaning": {
+    "text": "Cases open for 181–365 days.",
+    "terms": [
+      "case"
+    ]
+  },
+  "daysOpenBand.366+.meaning": {
+    "text": "Cases open for 366 or more days.",
+    "terms": [
+      "case"
+    ]
+  },
+  "input.groupBy.rule": {
+    "text": "Choose how to group the cases in this summary.",
+    "terms": [
+      "case",
+      "summary"
+    ]
+  },
+  "input.registeredFrom.label": {
+    "text": "Registered from",
+    "terms": []
+  },
+  "input.registeredThrough.label": {
+    "text": "Registered through",
+    "terms": []
+  },
+  "input.receivedFrom.label": {
+    "text": "Received from",
+    "terms": []
+  },
+  "input.receivedThrough.label": {
+    "text": "Received through",
+    "terms": []
+  },
+  "input.closedFrom.label": {
+    "text": "Closed from",
+    "terms": []
+  },
+  "input.closedThrough.label": {
+    "text": "Closed through",
+    "terms": []
+  },
+  "input.inactiveSince.label": {
+    "text": "No activity since",
+    "terms": []
+  },
+  "input.groupBy.label": {
+    "text": "Group by",
+    "terms": []
+  },
+  "caseGrouping.REGISTERED_MONTH.label": {
+    "text": "Registered month",
+    "terms": []
+  },
+  "caseGrouping.RECEIVED_MONTH.label": {
+    "text": "Received month",
+    "terms": []
+  },
+  "caseGrouping.CLOSED_MONTH.label": {
+    "text": "Closed month",
+    "terms": []
+  },
+  "caseGrouping.OUTCOME.label": {
+    "text": "Closure outcome",
+    "terms": []
+  },
+  "caseGrouping.DAYS_OPEN.label": {
+    "text": "Days open",
+    "terms": []
+  },
+  "missingCaseGroup.NOT_RECORDED.label": {
+    "text": "Not recorded",
+    "terms": [],
+    "context": "Report grouping bucket for a missing group value."
+  },
+  "missingCaseGroup.NOT_CLOSED.label": {
+    "text": "Not closed",
+    "terms": []
+  },
+  "label.summaryGroups": {
+    "text": "Case groups",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.reportingCurrency": {
+    "text": "Currency",
+    "terms": []
+  },
+  "label.claimedCases": {
+    "text": "Cases with a claimed amount",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.payableCases": {
+    "text": "Cases with a payable amount",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.netPaidCases": {
+    "text": "Cases with payments",
+    "terms": [
+      "case",
+      "payment"
+    ]
+  },
+  "notice.caseReferenceCheckDigits": {
+    "text": "Check the last two digits of the case reference.",
+    "terms": [
+      "case"
+    ]
+  },
+  "notice.summaryCurrentFacts": {
+    "text": "This summary reflects the case facts when it was prepared.",
+    "terms": [
+      "case",
+      "summary"
+    ]
+  },
+  "daysOpenBand.0-30.label": {
+    "text": "0–30 days",
+    "terms": []
+  },
+  "daysOpenBand.31-90.label": {
+    "text": "31–90 days",
+    "terms": []
+  },
+  "daysOpenBand.91-180.label": {
+    "text": "91–180 days",
+    "terms": []
+  },
+  "daysOpenBand.181-365.label": {
+    "text": "181–365 days",
+    "terms": []
+  },
+  "daysOpenBand.366+.label": {
+    "text": "366 or more days",
+    "terms": []
+  },
+  "digest.subject.zero": {
+    "text": "Daily reminder digest ({count})",
+    "terms": [
+      "digest"
+    ],
+    "context": "Used when rendering this count. Cardinal category zero."
+  },
+  "digest.subject.one": {
+    "text": "Daily reminder digest ({count})",
+    "terms": [
+      "digest"
+    ],
+    "context": "Used when rendering this count. Cardinal category one."
+  },
+  "digest.subject.two": {
+    "text": "Daily reminder digest ({count})",
+    "terms": [
+      "digest"
+    ],
+    "context": "Used when rendering this count. Cardinal category two."
+  },
+  "digest.subject.few": {
+    "text": "Daily reminder digest ({count})",
+    "terms": [
+      "digest"
+    ],
+    "context": "Used when rendering this count. Cardinal category few."
+  },
+  "digest.subject.many": {
+    "text": "Daily reminder digest ({count})",
+    "terms": [
+      "digest"
+    ],
+    "context": "Used when rendering this count. Cardinal category many."
+  },
+  "digest.subject.other": {
+    "text": "Daily reminder digest ({count})",
+    "terms": [
+      "digest"
+    ],
+    "context": "Used when rendering this count. Cardinal category other."
+  },
+  "digest.link": {
+    "text": "Open your reminders at {url}.",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "digestCount.OVERDUE_DEADLINES.label": {
+    "text": "Overdue deadlines",
+    "terms": []
+  },
+  "digestCount.DEADLINES_DUE_TODAY.label": {
+    "text": "Deadlines due today",
+    "terms": []
+  },
+  "digestCount.UPCOMING_DEADLINES.label": {
+    "text": "Upcoming deadlines",
+    "terms": []
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.label": {
+    "text": "Overdue follow-ups",
+    "terms": [
+      "followUp"
+    ]
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.label": {
+    "text": "Follow-ups due today",
+    "terms": [
+      "followUp"
+    ]
+  },
+  "field.profile.digestEmail.label": {
+    "text": "Digest email",
+    "terms": [
+      "digest"
+    ]
+  },
+  "field.profile.digestEmail.hint": {
+    "text": "Enter the address for the daily reminder digest.",
+    "terms": [
+      "digest"
+    ]
+  },
+  "field.profile.digestEmail.rule": {
+    "text": "Use an email address of at most {maximumCharacters} characters.",
+    "terms": []
+  },
+  "diagnostic.EMAIL_ADDRESS_INVALID": {
+    "text": "Enter an address without display names or spaces, such as name@example.org.",
+    "terms": []
+  },
+  "diagnostic.MONEY_FRACTION_DIGITS": {
+    "text": "Use at most {maximumFractionalDigits} fractional digits for this currency.",
+    "terms": []
+  },
+  "digestCount.OVERDUE_DEADLINES.line.zero": {
+    "text": "Overdue deadlines — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category zero."
+  },
+  "digestCount.OVERDUE_DEADLINES.line.one": {
+    "text": "Overdue deadline — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category one."
+  },
+  "digestCount.OVERDUE_DEADLINES.line.two": {
+    "text": "Overdue deadlines — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category two."
+  },
+  "digestCount.OVERDUE_DEADLINES.line.few": {
+    "text": "Overdue deadlines — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category few."
+  },
+  "digestCount.OVERDUE_DEADLINES.line.many": {
+    "text": "Overdue deadlines — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category many."
+  },
+  "digestCount.OVERDUE_DEADLINES.line.other": {
+    "text": "Overdue deadlines — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category other."
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.zero": {
+    "text": "Deadlines due today — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category zero."
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.one": {
+    "text": "Deadline due today — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category one."
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.two": {
+    "text": "Deadlines due today — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category two."
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.few": {
+    "text": "Deadlines due today — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category few."
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.many": {
+    "text": "Deadlines due today — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category many."
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.other": {
+    "text": "Deadlines due today — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category other."
+  },
+  "digestCount.UPCOMING_DEADLINES.line.zero": {
+    "text": "Upcoming deadlines — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category zero."
+  },
+  "digestCount.UPCOMING_DEADLINES.line.one": {
+    "text": "Upcoming deadline — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category one."
+  },
+  "digestCount.UPCOMING_DEADLINES.line.two": {
+    "text": "Upcoming deadlines — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category two."
+  },
+  "digestCount.UPCOMING_DEADLINES.line.few": {
+    "text": "Upcoming deadlines — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category few."
+  },
+  "digestCount.UPCOMING_DEADLINES.line.many": {
+    "text": "Upcoming deadlines — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category many."
+  },
+  "digestCount.UPCOMING_DEADLINES.line.other": {
+    "text": "Upcoming deadlines — {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category other."
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.zero": {
+    "text": "Overdue follow-ups — {count}",
+    "terms": [
+      "followUp"
+    ],
+    "context": "Used when rendering this count. Cardinal category zero."
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.one": {
+    "text": "Overdue follow-up — {count}",
+    "terms": [
+      "followUp"
+    ],
+    "context": "Used when rendering this count. Cardinal category one."
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.two": {
+    "text": "Overdue follow-ups — {count}",
+    "terms": [
+      "followUp"
+    ],
+    "context": "Used when rendering this count. Cardinal category two."
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.few": {
+    "text": "Overdue follow-ups — {count}",
+    "terms": [
+      "followUp"
+    ],
+    "context": "Used when rendering this count. Cardinal category few."
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.many": {
+    "text": "Overdue follow-ups — {count}",
+    "terms": [
+      "followUp"
+    ],
+    "context": "Used when rendering this count. Cardinal category many."
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.other": {
+    "text": "Overdue follow-ups — {count}",
+    "terms": [
+      "followUp"
+    ],
+    "context": "Used when rendering this count. Cardinal category other."
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.zero": {
+    "text": "Follow-ups due today — {count}",
+    "terms": [
+      "followUp"
+    ],
+    "context": "Used when rendering this count. Cardinal category zero."
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.one": {
+    "text": "Follow-up due today — {count}",
+    "terms": [
+      "followUp"
+    ],
+    "context": "Used when rendering this count. Cardinal category one."
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.two": {
+    "text": "Follow-ups due today — {count}",
+    "terms": [
+      "followUp"
+    ],
+    "context": "Used when rendering this count. Cardinal category two."
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.few": {
+    "text": "Follow-ups due today — {count}",
+    "terms": [
+      "followUp"
+    ],
+    "context": "Used when rendering this count. Cardinal category few."
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.many": {
+    "text": "Follow-ups due today — {count}",
+    "terms": [
+      "followUp"
+    ],
+    "context": "Used when rendering this count. Cardinal category many."
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.other": {
+    "text": "Follow-ups due today — {count}",
+    "terms": [
+      "followUp"
+    ],
+    "context": "Used when rendering this count. Cardinal category other."
+  },
+  "digestCount.OVERDUE_DEADLINES.description": {
+    "text": "Pending deadlines whose due date has passed.",
+    "terms": []
+  },
+  "digestCount.DEADLINES_DUE_TODAY.description": {
+    "text": "Pending deadlines due today.",
+    "terms": []
+  },
+  "digestCount.UPCOMING_DEADLINES.description": {
+    "text": "Pending deadlines due in the next seven days.",
+    "terms": []
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.description": {
+    "text": "Pending follow-ups whose due date has passed.",
+    "terms": [
+      "followUp"
+    ]
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.description": {
+    "text": "Pending follow-ups due today.",
+    "terms": [
+      "followUp"
+    ]
+  },
+  "label.installationOperator.shortLabel": {
+    "text": "Operator",
+    "terms": []
+  },
+  "label.installationOperator.description": {
+    "text": "The authority that records initialization and owner recovery through database administration commands.",
+    "terms": [
+      "owner"
+    ]
+  },
+  "task.attachment.add.label": {
+    "text": "Add attachment",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "task.attachment.add.meaning": {
+    "text": "Add a file to this case.",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.attachment.add.consequence": {
+    "text": "Upload this file to the case. Uploading the exact bytes of a withdrawn file makes them available again under a new attachment ID.",
+    "terms": [
+      "attachment",
+      "case",
+      "withdraw"
+    ]
+  },
+  "task.attachment.add.done": {
+    "text": "Attachment added.",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "task.attachment.withdraw.label": {
+    "text": "Withdraw attachment",
+    "terms": [
+      "attachment",
+      "withdraw"
+    ]
+  },
+  "task.attachment.withdraw.meaning": {
+    "text": "Withdraw this file from the case.",
+    "terms": [
+      "case",
+      "withdraw"
+    ]
+  },
+  "task.attachment.withdraw.consequence": {
+    "text": "This file will no longer be available in the register. Its bytes still count toward the case’s storage limits until the case is erased.",
+    "terms": [
+      "case",
+      "erase",
+      "register"
+    ]
+  },
+  "task.attachment.withdraw.done": {
+    "text": "Attachment withdrawn.",
+    "terms": [
+      "attachment",
+      "withdraw"
+    ]
+  },
+  "endpoint.case.attachments.label": {
+    "text": "List attachments",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "endpoint.case.attachments.meaning": {
+    "text": "Read the current attachments of this case.",
+    "terms": [
+      "attachment",
+      "case"
+    ]
+  },
+  "field.attachmentId.label": {
+    "text": "Attachment ID",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "field.attachmentId.hint": {
+    "text": "Choose a current attachment from this case.",
+    "terms": [
+      "attachment",
+      "case"
+    ]
+  },
+  "field.attachmentId.rule": {
+    "text": "Use the accepting operation UUID of the attachment.",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "field.attachmentName.label": {
+    "text": "Filename",
+    "terms": []
+  },
+  "field.attachmentName.hint": {
+    "text": "Choose a file to review its name.",
+    "terms": []
+  },
+  "field.attachmentName.rule": {
+    "text": "The saved name is a portable basename of at most 120 UTF-8 bytes.",
+    "terms": []
+  },
+  "field.attachmentLength.label": {
+    "text": "Size in bytes",
+    "terms": []
+  },
+  "field.attachmentLength.hint": {
+    "text": "The selected file supplies this size.",
+    "terms": []
+  },
+  "field.attachmentLength.rule": {
+    "text": "Enter the byte count from 0 to 26214400 using digits without leading zeros.",
+    "terms": []
+  },
+  "field.attachmentDigest.label": {
+    "text": "File checksum",
+    "terms": []
+  },
+  "field.attachmentDigest.hint": {
+    "text": "The selected file supplies its checksum.",
+    "terms": []
+  },
+  "field.attachmentDigest.rule": {
+    "text": "Use the 64 hexadecimal digits of the SHA-256 checksum.",
+    "terms": []
+  },
+  "diagnostic.ATTACHMENT_ID_REQUIRED": {
+    "text": "Use the ID of an attachment.",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "diagnostic.ATTACHMENT_NAME_INVALID": {
+    "text": "Choose a file with a supported name.",
+    "terms": []
+  },
+  "diagnostic.ATTACHMENT_TYPE_REFUSED": {
+    "text": "Files of this type can run programs and cannot be attached. Put the file in an archive if the case needs it.",
+    "terms": [
+      "case"
+    ]
+  },
+  "diagnostic.ATTACHMENT_LENGTH_INVALID": {
+    "text": "Use a byte count without leading zeros for a file of 25 MiB or less.",
+    "terms": []
+  },
+  "diagnostic.ATTACHMENT_DIGEST_INVALID": {
+    "text": "Select the file again to calculate its checksum.",
+    "terms": []
+  },
+  "diagnostic.ATTACHMENT_PAYLOAD_REQUIRED": {
+    "text": "Select and upload the file to add an attachment.",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "diagnostic.ATTACHMENT_PAYLOAD_MISMATCH": {
+    "text": "The uploaded file differs from the reviewed file. Select it again and start a new review.",
+    "terms": []
+  },
+  "diagnostic.ATTACHMENT_DUPLICATE": {
+    "text": "This file is already attached to the case.",
+    "terms": [
+      "case"
+    ]
+  },
+  "diagnostic.ATTACHMENT_PREVIEW_UNAVAILABLE": {
+    "text": "This attachment cannot be previewed.",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "diagnostic.ATTACHMENT_CAPACITY_REACHED": {
+    "text": "The case has reached its retained attachment limit.",
+    "terms": [
+      "attachment",
+      "case"
+    ]
+  },
+  "section.attachments.label": {
+    "text": "Attachments",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "subject.ATTACHMENT.label": {
+    "text": "Attachment",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "endpoint.attachment.download.label": {
+    "text": "Download",
+    "terms": []
+  },
+  "endpoint.attachment.download.meaning": {
+    "text": "Save the current attachment to a file.",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "endpoint.attachment.preview.label": {
+    "text": "Try preview",
+    "terms": []
+  },
+  "endpoint.attachment.preview.meaning": {
+    "text": "View the current attachment inside the workspace.",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "headline.withDetail": {
+    "text": "{state}: {detail}",
+    "terms": []
+  },
+  "collection.parties.item": {
+    "text": "Party {number}",
+    "terms": [
+      "party"
+    ]
+  },
+  "collection.parties.add": {
+    "text": "Add party",
+    "terms": [
+      "party"
+    ],
+    "context": "Add a draft row for a party during registration."
+  },
+  "collection.parties.remove": {
+    "text": "Remove party",
+    "terms": [
+      "party",
+      "remove"
+    ],
+    "context": "Remove an unsubmitted party row from the draft."
+  },
+  "empty.nextReminders": {
+    "text": "No pending reminders for this case.",
+    "terms": [
+      "case",
+      "reminder"
+    ]
+  },
+  "empty.work": {
+    "text": "No case work details recorded.",
+    "terms": [
+      "work"
+    ]
+  },
+  "task.case.reviseDecision.label": {
+    "text": "Change payment decision",
+    "terms": [
+      "paymentDecision"
+    ],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "collection.peopleGrants.item": {
+    "text": "Role {number}",
+    "terms": []
+  },
+  "collection.peopleGrants.add": {
+    "text": "Add role",
+    "terms": []
+  },
+  "collection.peopleGrants.remove": {
+    "text": "Remove role",
+    "terms": [
+      "remove"
+    ]
+  },
+  "empty.notes": {
+    "text": "No notes recorded.",
+    "terms": [
+      "note"
+    ]
+  },
+  "empty.attachments": {
+    "text": "No current attachments.",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "empty.relatedCases": {
+    "text": "No related cases.",
+    "terms": [
+      "relatedCase"
+    ]
+  },
+  "empty.activity": {
+    "text": "No activity to show.",
+    "terms": []
+  },
+  "empty.accessHistory": {
+    "text": "No access changes match this selection.",
+    "terms": [
+      "change"
+    ]
+  },
+  "empty.disclosureTrail": {
+    "text": "No access or export entries match this selection.",
+    "terms": []
+  },
+  "label.reminderCompletedInactive": {
+    "text": "Completed (Inactive work)",
+    "terms": []
+  },
+  "label.reminderCancelledInactive": {
+    "text": "Cancelled (Inactive work)",
+    "terms": [
+      "cancel"
+    ]
+  },
+  "notice.signedOutTitle": {
+    "text": "You signed out",
+    "terms": []
+  },
+  "notice.signInIncomplete": {
+    "text": "Sign-in did not complete.",
+    "terms": []
+  },
+  "label.administration": {
+    "text": "Administration",
+    "terms": []
+  },
+  "label.remindersDue.zero": {
+    "text": "{count} due",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category zero."
+  },
+  "label.remindersDue.one": {
+    "text": "{count} due",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category one."
+  },
+  "label.remindersDue.two": {
+    "text": "{count} due",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category two."
+  },
+  "label.remindersDue.few": {
+    "text": "{count} due",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category few."
+  },
+  "label.remindersDue.many": {
+    "text": "{count} due",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category many."
+  },
+  "label.remindersDue.other": {
+    "text": "{count} due",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category other."
+  },
+  "label.businessDateCaption": {
+    "text": "{date} · {zone}",
+    "terms": []
+  },
+  "label.recoveryCount.zero": {
+    "text": "Unconfirmed changes ({count})",
+    "terms": [
+      "change"
+    ],
+    "context": "Used when rendering this count. Cardinal category zero."
+  },
+  "label.recoveryCount.one": {
+    "text": "Unconfirmed change ({count})",
+    "terms": [
+      "change"
+    ],
+    "context": "Used when rendering this count. Cardinal category one."
+  },
+  "label.recoveryCount.two": {
+    "text": "Unconfirmed changes ({count})",
+    "terms": [
+      "change"
+    ],
+    "context": "Used when rendering this count. Cardinal category two."
+  },
+  "label.recoveryCount.few": {
+    "text": "Unconfirmed changes ({count})",
+    "terms": [
+      "change"
+    ],
+    "context": "Used when rendering this count. Cardinal category few."
+  },
+  "label.recoveryCount.many": {
+    "text": "Unconfirmed changes ({count})",
+    "terms": [
+      "change"
+    ],
+    "context": "Used when rendering this count. Cardinal category many."
+  },
+  "label.recoveryCount.other": {
+    "text": "Unconfirmed changes ({count})",
+    "terms": [
+      "change"
+    ],
+    "context": "Used when rendering this count. Cardinal category other."
+  },
+  "label.dataStewardship": {
+    "text": "Data stewardship",
+    "terms": []
+  },
+  "label.shown.cases.zero": {
+    "text": "{count} cases shown",
+    "terms": [
+      "case"
+    ],
+    "context": "Used for the zero plural category in the display language."
+  },
+  "label.shown.cases.one": {
+    "text": "{count} case shown",
+    "terms": [
+      "case"
+    ],
+    "context": "Used for the one plural category in the display language."
+  },
+  "label.shown.cases.two": {
+    "text": "{count} cases shown",
+    "terms": [
+      "case"
+    ],
+    "context": "Used for the two plural category in the display language."
+  },
+  "label.shown.cases.few": {
+    "text": "{count} cases shown",
+    "terms": [
+      "case"
+    ],
+    "context": "Used for the few plural category in the display language."
+  },
+  "label.shown.cases.many": {
+    "text": "{count} cases shown",
+    "terms": [
+      "case"
+    ],
+    "context": "Used for the many plural category in the display language."
+  },
+  "label.shown.cases.other": {
+    "text": "{count} cases shown",
+    "terms": [
+      "case"
+    ],
+    "context": "Used for the other plural category in the display language."
+  },
+  "label.shown.reminders.zero": {
+    "text": "{count} reminders shown",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Used for the zero plural category in the display language."
+  },
+  "label.shown.reminders.one": {
+    "text": "{count} reminder shown",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Used for the one plural category in the display language."
+  },
+  "label.shown.reminders.two": {
+    "text": "{count} reminders shown",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Used for the two plural category in the display language."
+  },
+  "label.shown.reminders.few": {
+    "text": "{count} reminders shown",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Used for the few plural category in the display language."
+  },
+  "label.shown.reminders.many": {
+    "text": "{count} reminders shown",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Used for the many plural category in the display language."
+  },
+  "label.shown.reminders.other": {
+    "text": "{count} reminders shown",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Used for the other plural category in the display language."
+  },
+  "label.shown.people.zero": {
+    "text": "{count} accounts shown",
+    "terms": [
+      "account"
+    ],
+    "context": "Used for the zero plural category in the display language."
+  },
+  "label.shown.people.one": {
+    "text": "{count} account shown",
+    "terms": [
+      "account"
+    ],
+    "context": "Used for the one plural category in the display language."
+  },
+  "label.shown.people.two": {
+    "text": "{count} accounts shown",
+    "terms": [
+      "account"
+    ],
+    "context": "Used for the two plural category in the display language."
+  },
+  "label.shown.people.few": {
+    "text": "{count} accounts shown",
+    "terms": [
+      "account"
+    ],
+    "context": "Used for the few plural category in the display language."
+  },
+  "label.shown.people.many": {
+    "text": "{count} accounts shown",
+    "terms": [
+      "account"
+    ],
+    "context": "Used for the many plural category in the display language."
+  },
+  "label.shown.people.other": {
+    "text": "{count} accounts shown",
+    "terms": [
+      "account"
+    ],
+    "context": "Used for the other plural category in the display language."
+  },
+  "task.reminder.complete.reviewed": {
+    "text": "Complete with details…",
+    "terms": []
+  },
+  "label.reviewNotEntered": {
+    "text": "Not entered: {fields}",
+    "terms": []
+  },
+  "label.addPerson": {
+    "text": "Add account",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.caseWorklistCaption": {
+    "text": "{attention} need attention · {total} in total",
+    "terms": []
+  },
+  "empty.parties": {
+    "text": "No parties are recorded.",
+    "terms": [
+      "party"
+    ]
+  },
+  "empty.caseGroups": {
+    "text": "No case groups match this selection.",
+    "terms": [
+      "case"
+    ]
+  },
+  "empty.workViews": {
+    "text": "No work views are available.",
+    "terms": []
+  },
+  "task.reminder.complete.shortLabel": {
+    "text": "Complete",
+    "terms": []
+  },
+  "task.case.close.shortLabel": {
+    "text": "Close case",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.decide.shortLabel": {
+    "text": "Record decision",
+    "terms": []
+  },
+  "task.case.recordPayment.shortLabel": {
+    "text": "Record payment",
+    "terms": [
+      "payment"
+    ]
+  },
+  "task.case.reviseDecision.shortLabel": {
+    "text": "Change decision",
+    "terms": [],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "empty.paymentDecision": {
+    "text": "No payment decision yet",
+    "terms": [
+      "paymentDecision"
+    ]
+  },
+  "label.count.payments.zero": {
+    "text": "{count} payments",
+    "terms": [
+      "payment"
+    ],
+    "context": "Used for the zero plural category in the display language."
+  },
+  "label.count.payments.one": {
+    "text": "{count} payment",
+    "terms": [
+      "payment"
+    ],
+    "context": "Used for the one plural category in the display language."
+  },
+  "label.count.payments.two": {
+    "text": "{count} payments",
+    "terms": [
+      "payment"
+    ],
+    "context": "Used for the two plural category in the display language."
+  },
+  "label.count.payments.few": {
+    "text": "{count} payments",
+    "terms": [
+      "payment"
+    ],
+    "context": "Used for the few plural category in the display language."
+  },
+  "label.count.payments.many": {
+    "text": "{count} payments",
+    "terms": [
+      "payment"
+    ],
+    "context": "Used for the many plural category in the display language."
+  },
+  "label.count.payments.other": {
+    "text": "{count} payments",
+    "terms": [
+      "payment"
+    ],
+    "context": "Used for the other plural category in the display language."
+  },
+  "label.count.notes.zero": {
+    "text": "{count} notes",
+    "terms": [
+      "note"
+    ],
+    "context": "Used for the zero plural category in the display language."
+  },
+  "label.count.notes.one": {
+    "text": "{count} note",
+    "terms": [
+      "note"
+    ],
+    "context": "Used for the one plural category in the display language."
+  },
+  "label.count.notes.two": {
+    "text": "{count} notes",
+    "terms": [
+      "note"
+    ],
+    "context": "Used for the two plural category in the display language."
+  },
+  "label.count.notes.few": {
+    "text": "{count} notes",
+    "terms": [
+      "note"
+    ],
+    "context": "Used for the few plural category in the display language."
+  },
+  "label.count.notes.many": {
+    "text": "{count} notes",
+    "terms": [
+      "note"
+    ],
+    "context": "Used for the many plural category in the display language."
+  },
+  "label.count.notes.other": {
+    "text": "{count} notes",
+    "terms": [
+      "note"
+    ],
+    "context": "Used for the other plural category in the display language."
+  },
+  "label.count.attachments.zero": {
+    "text": "{count} attachments",
+    "terms": [
+      "attachment"
+    ],
+    "context": "Used for the zero plural category in the display language."
+  },
+  "label.count.attachments.one": {
+    "text": "{count} attachment",
+    "terms": [
+      "attachment"
+    ],
+    "context": "Used for the one plural category in the display language."
+  },
+  "label.count.attachments.two": {
+    "text": "{count} attachments",
+    "terms": [
+      "attachment"
+    ],
+    "context": "Used for the two plural category in the display language."
+  },
+  "label.count.attachments.few": {
+    "text": "{count} attachments",
+    "terms": [
+      "attachment"
+    ],
+    "context": "Used for the few plural category in the display language."
+  },
+  "label.count.attachments.many": {
+    "text": "{count} attachments",
+    "terms": [
+      "attachment"
+    ],
+    "context": "Used for the many plural category in the display language."
+  },
+  "label.count.attachments.other": {
+    "text": "{count} attachments",
+    "terms": [
+      "attachment"
+    ],
+    "context": "Used for the other plural category in the display language."
+  },
+  "label.count.activity.zero": {
+    "text": "{count} activity entries",
+    "terms": [],
+    "context": "Used for the zero plural category in the display language."
+  },
+  "label.count.activity.one": {
+    "text": "{count} activity entry",
+    "terms": [],
+    "context": "Used for the one plural category in the display language."
+  },
+  "label.count.activity.two": {
+    "text": "{count} activity entries",
+    "terms": [],
+    "context": "Used for the two plural category in the display language."
+  },
+  "label.count.activity.few": {
+    "text": "{count} activity entries",
+    "terms": [],
+    "context": "Used for the few plural category in the display language."
+  },
+  "label.count.activity.many": {
+    "text": "{count} activity entries",
+    "terms": [],
+    "context": "Used for the many plural category in the display language."
+  },
+  "label.count.activity.other": {
+    "text": "{count} activity entries",
+    "terms": [],
+    "context": "Used for the other plural category in the display language."
+  },
+  "label.count.accessRequests.zero": {
+    "text": "{count} access requests",
+    "terms": [],
+    "context": "Used for the zero plural category in the display language."
+  },
+  "label.count.accessRequests.one": {
+    "text": "{count} access request",
+    "terms": [],
+    "context": "Used for the one plural category in the display language."
+  },
+  "label.count.accessRequests.two": {
+    "text": "{count} access requests",
+    "terms": [],
+    "context": "Used for the two plural category in the display language."
+  },
+  "label.count.accessRequests.few": {
+    "text": "{count} access requests",
+    "terms": [],
+    "context": "Used for the few plural category in the display language."
+  },
+  "label.count.accessRequests.many": {
+    "text": "{count} access requests",
+    "terms": [],
+    "context": "Used for the many plural category in the display language."
+  },
+  "label.count.accessRequests.other": {
+    "text": "{count} access requests",
+    "terms": [],
+    "context": "Used for the other plural category in the display language."
+  },
+  "label.useAccountId": {
+    "text": "Use account ID {id}",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.optional": {
+    "text": "(optional)",
+    "terms": []
+  },
+  "label.noCasesInScope": {
+    "text": "There are no cases in your accessible scope.",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.attachmentFileTooLarge": {
+    "text": "The file is {actualBytes} bytes. Choose one of {maximumBytes} bytes or fewer.",
+    "terms": []
+  },
+  "label.attachmentFileUnreadable": {
+    "text": "The selected file could not be read. Choose the file again.",
+    "terms": []
+  },
+  "label.attachmentFileChanged": {
+    "text": "The file changed while it was being read. Choose the file again.",
+    "terms": []
+  },
+  "label.attachmentSingleFile": {
+    "text": "Drop or paste one file at a time.",
+    "terms": []
+  },
+  "label.moneyPairOptional": {
+    "text": "Leave both blank, or enter both amount and currency.",
+    "terms": []
+  },
+  "label.moneyPairTogether": {
+    "text": "Enter both amount and currency.",
+    "terms": []
+  },
+  "label.caseReferencePending": {
+    "text": "Assigned when the case is opened.",
+    "terms": [
+      "case"
+    ]
+  },
+  "diagnostic.TRAVERSAL_CHANGED": {
+    "text": "The results changed. Start again from the first page.",
+    "terms": []
+  },
+  "host.IDENTITY_PROVIDER_UNAVAILABLE": {
+    "text": "The identity provider is temporarily unavailable.",
+    "terms": []
+  },
+  "host.IDENTITY_PROVIDER_UNTRUSTED": {
+    "text": "The identity provider could not be verified.",
+    "terms": []
+  },
+  "digestOutcome.RELAY_ACCEPTED.label": {
+    "text": "Accepted by the relay",
+    "terms": []
+  },
+  "digestOutcome.FAILED_BEFORE_ACCEPTANCE.label": {
+    "text": "Failed before relay acceptance",
+    "terms": []
+  },
+  "digestOutcome.UNKNOWN.label": {
+    "text": "Relay acceptance unknown",
+    "terms": []
+  },
+  "input.settleOnly.label": {
+    "text": "Retrieve saved result only",
+    "terms": []
+  },
+  "input.settleOnly.rule": {
+    "text": "Return the saved result for this request ID. Leave browser sessions untouched.",
+    "terms": []
+  },
+  "input.confirmRetirement.label": {
+    "text": "Confirm retirement of expired results",
+    "terms": []
+  },
+  "input.confirmRetirement.rule": {
+    "text": "Advance the committed retirement cutoff and leave browser sessions untouched.",
+    "terms": []
+  },
+  "label.sessionRetirementConfirmed": {
+    "text": "Retirement of expired termination results confirmed.",
+    "terms": []
+  },
+  "input.cases.label": {
+    "text": "Case selection (JSON)",
+    "terms": [
+      "case"
+    ]
+  },
+  "input.cases.rule": {
+    "text": "Supply a case list selection as a JSON object without paging fields.",
+    "terms": [
+      "case"
+    ]
+  },
+  "input.reminders.label": {
+    "text": "Reminder selection (JSON)",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "input.reminders.rule": {
+    "text": "Supply a reminder list selection as a JSON object without paging fields.",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "input.consistentSnapshot.label": {
+    "text": "Keep the same register state",
+    "terms": [
+      "register"
+    ]
+  },
+  "input.consistentSnapshot.rule": {
+    "text": "If the register changes while loading more, start again from the first page.",
+    "terms": [
+      "register"
+    ],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "label.review.exactInstruction": {
+    "text": "Type {target} exactly to confirm.",
+    "terms": []
+  },
+  "label.review.exactMismatch": {
+    "text": "The value does not match. Type the value shown exactly, including its capitalization.",
+    "terms": []
+  },
+  "label.review.acknowledgement": {
+    "text": "Confirm to record the reviewed change.",
+    "terms": [
+      "change"
+    ]
+  },
+  "label.review.formerPayment": {
+    "text": "Former payment entry",
+    "terms": [
+      "payment"
+    ]
+  },
+  "label.review.recordedPayment": {
+    "text": "Payment entry to record",
+    "terms": [
+      "payment"
+    ]
+  },
+  "label.review.installationAccess": {
+    "text": "Installation-wide capabilities",
+    "terms": [
+      "installation"
+    ]
+  },
+  "label.review.selectedCaseAccess": {
+    "text": "Capabilities for the selected case",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.review.otherCaseAccess": {
+    "text": "Capabilities from assignments on other cases",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.review.accessAvailable": {
+    "text": "Available",
+    "terms": [],
+    "context": "Access remains available after the proposed access change in the review."
+  },
+  "label.review.accessUnavailable": {
+    "text": "Unavailable",
+    "terms": []
+  },
+  "label.review.recordedNoAssignmentChange": {
+    "text": "The request was recorded. The role assignments stayed the same.",
+    "terms": [
+      "roleAssignment"
+    ]
+  },
+  "label.browserSessions": {
+    "text": "ClaimGrind browser sessions",
+    "terms": []
+  },
+  "notice.recoveryCleanupUnavailable": {
+    "text": "The outcome is known, but this local attempt could not be cleared. Its identity has been kept; you can check status again.",
+    "terms": [
+      "clear"
+    ]
+  },
+  "diagnostic.DISCLOSURE_DATE_RANGE": {
+    "text": "The end date must be on or after the start date.",
+    "terms": []
+  },
+  "label.conflictField": {
+    "text": "Field",
+    "terms": []
+  },
+  "label.conflictLatest": {
+    "text": "Latest value",
+    "terms": []
+  },
+  "label.conflictReviewed": {
+    "text": "Value you reviewed",
+    "terms": []
+  },
+  "label.conflictDraft": {
+    "text": "Your draft value",
+    "terms": []
+  },
+  "input.disclosureFromDate.label": {
+    "text": "From business date",
+    "terms": []
+  },
+  "input.disclosureThroughDate.label": {
+    "text": "Through business date",
+    "terms": []
+  },
+  "label.nextPage": {
+    "text": "Next page",
+    "terms": [],
+    "context": "Advancing a paged result set"
+  },
+  "requesterState.SIGN_IN_REQUIRED.retry": {
+    "text": "Try signing in again after this UTC time.",
+    "terms": []
+  },
+  "label.externalReferences": {
+    "text": "Policy number and insurer claim reference",
+    "terms": []
+  },
+  "label.workArea": {
+    "text": "Work area",
+    "terms": []
+  },
+  "label.rowGroupWithCount.zero": {
+    "text": "{group} · {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category zero."
+  },
+  "label.rowGroupWithCount.one": {
+    "text": "{group} · {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category one."
+  },
+  "label.rowGroupWithCount.two": {
+    "text": "{group} · {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category two."
+  },
+  "label.rowGroupWithCount.few": {
+    "text": "{group} · {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category few."
+  },
+  "label.rowGroupWithCount.many": {
+    "text": "{group} · {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category many."
+  },
+  "label.rowGroupWithCount.other": {
+    "text": "{group} · {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category other."
+  },
+  "label.count.cases.zero": {
+    "text": "{count} cases",
+    "terms": [
+      "case"
+    ],
+    "context": "Case count in a report group heading for the zero plural category."
+  },
+  "label.count.cases.one": {
+    "text": "{count} case",
+    "terms": [
+      "case"
+    ],
+    "context": "Case count in a report group heading for the one plural category."
+  },
+  "label.count.cases.two": {
+    "text": "{count} cases",
+    "terms": [
+      "case"
+    ],
+    "context": "Case count in a report group heading for the two plural category."
+  },
+  "label.count.cases.few": {
+    "text": "{count} cases",
+    "terms": [
+      "case"
+    ],
+    "context": "Case count in a report group heading for the few plural category."
+  },
+  "label.count.cases.many": {
+    "text": "{count} cases",
+    "terms": [
+      "case"
+    ],
+    "context": "Case count in a report group heading for the many plural category."
+  },
+  "label.count.cases.other": {
+    "text": "{count} cases",
+    "terms": [
+      "case"
+    ],
+    "context": "Case count in a report group heading for the other plural category."
+  },
+  "label.count.reminders.zero": {
+    "text": "{count} reminders",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Reminder count in a row group heading for the zero plural category."
+  },
+  "label.count.reminders.one": {
+    "text": "{count} reminder",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Reminder count in a row group heading for the one plural category."
+  },
+  "label.count.reminders.two": {
+    "text": "{count} reminders",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Reminder count in a row group heading for the two plural category."
+  },
+  "label.count.reminders.few": {
+    "text": "{count} reminders",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Reminder count in a row group heading for the few plural category."
+  },
+  "label.count.reminders.many": {
+    "text": "{count} reminders",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Reminder count in a row group heading for the many plural category."
+  },
+  "label.count.reminders.other": {
+    "text": "{count} reminders",
+    "terms": [
+      "reminder"
+    ],
+    "context": "Reminder count in a row group heading for the other plural category."
+  },
+  "label.count.links.zero": {
+    "text": "{count} related cases",
+    "terms": [
+      "relatedCase"
+    ],
+    "context": "Count of related case links in a row group heading for the zero plural category."
+  },
+  "label.count.links.one": {
+    "text": "{count} related case",
+    "terms": [
+      "relatedCase"
+    ],
+    "context": "Count of related case links in a row group heading for the one plural category."
+  },
+  "label.count.links.two": {
+    "text": "{count} related cases",
+    "terms": [
+      "relatedCase"
+    ],
+    "context": "Count of related case links in a row group heading for the two plural category."
+  },
+  "label.count.links.few": {
+    "text": "{count} related cases",
+    "terms": [
+      "relatedCase"
+    ],
+    "context": "Count of related case links in a row group heading for the few plural category."
+  },
+  "label.count.links.many": {
+    "text": "{count} related cases",
+    "terms": [
+      "relatedCase"
+    ],
+    "context": "Count of related case links in a row group heading for the many plural category."
+  },
+  "label.count.links.other": {
+    "text": "{count} related cases",
+    "terms": [
+      "relatedCase"
+    ],
+    "context": "Count of related case links in a row group heading for the other plural category."
+  },
+  "label.overview": {
+    "text": "Overview",
+    "terms": []
+  },
+  "label.caseWorkAvailability": {
+    "text": "Case work availability",
+    "terms": [
+      "work"
+    ]
+  },
+  "diagnostic.HUMAN_ACCOUNT_REQUIRED": {
+    "text": "Service accounts cannot perform this action ({capability}).",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.review.principalRestrictions": {
+    "text": "Account type limits",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.review.restrictedCapabilities": {
+    "text": "Capabilities unavailable to this account",
+    "terms": [
+      "account"
+    ]
+  },
+  "notice.attachmentStoredName": {
+    "text": "Stored as {stored} (from {supplied}).",
+    "terms": []
+  },
+  "notice.paymentCurrencyMismatch": {
+    "text": "This payment is in {entry} and the payment decision is in {decision}. It does not count toward the payable amount.",
+    "terms": [
+      "payment",
+      "paymentDecision"
+    ]
+  },
+  "notice.otherCurrencyCoverage": {
+    "text": "Amounts in currencies other than the payment decision currency do not count toward the payable amount.",
+    "terms": [
+      "paymentDecision"
+    ]
+  },
+  "timeline.activity.attachment": {
+    "text": "{act} · {name}",
+    "terms": []
+  },
+  "timeline.activity.payment": {
+    "text": "{act} · {amount} · {direction}",
+    "terms": []
+  },
+  "timeline.activity.decision": {
+    "text": "{act} · {payable}",
+    "terms": []
+  },
+  "timeline.activity.reminder": {
+    "text": "{act} · {action} · {due}",
+    "terms": []
+  },
+  "timeline.activity.party": {
+    "text": "{act} · {role} · {name}",
+    "terms": []
+  },
+  "timeline.activity.unnamedParty": {
+    "text": "{act} · {role}",
+    "terms": []
+  },
+  "timeline.activity.note": {
+    "text": "{act} · {excerpt}",
+    "terms": []
+  },
+  "task.people.changeSignInIdentity.activity": {
+    "text": "Sign-in identity changed",
+    "terms": [
+      "signInIdentity"
+    ]
+  },
+  "task.case.open.activity": {
+    "text": "Case opened",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.amendRegistration.activity": {
+    "text": "Registration updated",
+    "terms": []
+  },
+  "task.case.correct.activity": {
+    "text": "Case facts corrected",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.decide.activity": {
+    "text": "Payment decision recorded",
+    "terms": [
+      "paymentDecision"
+    ]
+  },
+  "task.case.reviseDecision.activity": {
+    "text": "Payment decision changed",
+    "terms": [
+      "paymentDecision"
+    ]
+  },
+  "task.case.withdrawDecision.activity": {
+    "text": "Payment decision withdrawn",
+    "terms": [
+      "paymentDecision",
+      "withdraw"
+    ]
+  },
+  "task.case.recordPayment.activity": {
+    "text": "Payment recorded",
+    "terms": [
+      "payment"
+    ]
+  },
+  "task.case.close.activity": {
+    "text": "Case closed",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.reopen.activity": {
+    "text": "Case reopened",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.void.activity": {
+    "text": "Case voided",
+    "terms": [
+      "case",
+      "void"
+    ]
+  },
+  "task.case.reinstate.activity": {
+    "text": "Case reinstated",
+    "terms": [
+      "case"
+    ]
+  },
+  "task.case.erase.activity": {
+    "text": "Case erased",
+    "terms": [
+      "case",
+      "erase"
+    ]
+  },
+  "task.people.register.activity": {
+    "text": "Account registered",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.people.admit.activity": {
+    "text": "Account added with its roles",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.people.setProfile.activity": {
+    "text": "Profile updated",
+    "terms": []
+  },
+  "task.people.eraseProfile.activity": {
+    "text": "Profile erased",
+    "terms": [
+      "erase"
+    ]
+  },
+  "task.people.grant.activity": {
+    "text": "Role granted",
+    "terms": []
+  },
+  "task.people.revoke.activity": {
+    "text": "Role revoked",
+    "terms": []
+  },
+  "task.people.enable.activity": {
+    "text": "Account access enabled",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.people.disable.activity": {
+    "text": "Account access disabled",
+    "terms": [
+      "account"
+    ]
+  },
+  "task.work.update.activity": {
+    "text": "Case work updated",
+    "terms": [
+      "work"
+    ]
+  },
+  "task.reminder.create.activity": {
+    "text": "Reminder added",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.reminder.update.activity": {
+    "text": "Reminder updated",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.reminder.complete.activity": {
+    "text": "Reminder completed",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.reminder.cancel.activity": {
+    "text": "Reminder cancelled",
+    "terms": [
+      "cancel",
+      "reminder"
+    ]
+  },
+  "task.reminder.reopen.activity": {
+    "text": "Reminder reopened",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.reminder.completeAndPlanNext.activity": {
+    "text": "Reminder completed and next reminder planned",
+    "terms": [
+      "reminder"
+    ]
+  },
+  "task.case.removePayment.activity": {
+    "text": "Payment entry removed",
+    "terms": [
+      "payment",
+      "remove"
+    ]
+  },
+  "task.note.add.activity": {
+    "text": "Note added",
+    "terms": [
+      "note"
+    ]
+  },
+  "task.note.remove.activity": {
+    "text": "Note removed",
+    "terms": [
+      "note",
+      "remove"
+    ]
+  },
+  "task.case.correctPayment.activity": {
+    "text": "Payment entry corrected",
+    "terms": [
+      "payment"
+    ]
+  },
+  "task.party.add.activity": {
+    "text": "Party added",
+    "terms": [
+      "party"
+    ]
+  },
+  "task.party.update.activity": {
+    "text": "Party updated",
+    "terms": [
+      "party"
+    ]
+  },
+  "task.party.remove.activity": {
+    "text": "Party removed",
+    "terms": [
+      "party",
+      "remove"
+    ]
+  },
+  "task.link.add.activity": {
+    "text": "Related case linked",
+    "terms": [
+      "relatedCase"
+    ]
+  },
+  "task.link.remove.activity": {
+    "text": "Related case link removed",
+    "terms": [
+      "relatedCase",
+      "remove"
+    ]
+  },
+  "task.attachment.add.activity": {
+    "text": "Attachment added",
+    "terms": [
+      "attachment"
+    ]
+  },
+  "task.attachment.withdraw.activity": {
+    "text": "Attachment withdrawn",
+    "terms": [
+      "attachment",
+      "withdraw"
+    ]
+  },
+  "task.people.provisionOwner.activity": {
+    "text": "First owner added",
+    "terms": [
+      "owner"
+    ]
+  },
+  "task.people.recoverOwner.activity": {
+    "text": "Owner access recovered",
+    "terms": [
+      "owner"
+    ]
+  },
+  "label.accountName": {
+    "text": "Account name",
+    "terms": [
+      "account"
+    ]
+  },
+  "label.signInGuidance": {
+    "text": "Sign-in guidance",
+    "terms": []
+  },
+  "label.receiptCaseSnapshot": {
+    "text": "Case at acceptance",
+    "terms": [
+      "case"
+    ]
+  },
+  "label.noBalanceIn": {
+    "text": "No balance in {currency}",
+    "terms": []
+  },
+  "label.count.fieldsToCheck.zero": {
+    "text": "{count} fields to check.",
+    "terms": [],
+    "context": "Used for the zero plural category in the display language."
+  },
+  "label.count.fieldsToCheck.one": {
+    "text": "{count} field to check.",
+    "terms": [],
+    "context": "Used for the one plural category in the display language."
+  },
+  "label.count.fieldsToCheck.two": {
+    "text": "{count} fields to check.",
+    "terms": [],
+    "context": "Used for the two plural category in the display language."
+  },
+  "label.count.fieldsToCheck.few": {
+    "text": "{count} fields to check.",
+    "terms": [],
+    "context": "Used for the few plural category in the display language."
+  },
+  "label.count.fieldsToCheck.many": {
+    "text": "{count} fields to check.",
+    "terms": [],
+    "context": "Used for the many plural category in the display language."
+  },
+  "label.count.fieldsToCheck.other": {
+    "text": "{count} fields to check.",
+    "terms": [],
+    "context": "Used for the other plural category in the display language."
+  }
+}

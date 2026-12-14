@@ -1,0 +1,35 @@
+@layer views {
+  .timeline-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .timeline-filters [aria-pressed="true"] {
+    background: var(--accent-subtle);
+    color: var(--accent-soft-text);
+    border-color: var(--accent-soft-border);
+  }
+  .timeline-filters .ui-button {
+    min-block-size: var(--target-minimum);
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--text-xs);
+  }
+  .case-timeline-panel .view-tabs {
+    inline-size: auto;
+    max-inline-size: 100%;
+    padding: var(--space-1);
+    background: var(--bg-sunken);
+    border-radius: var(--radius-sm);
+  }
+  .case-timeline-panel .view-tab {
+    border-color: transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+  }
+  .case-timeline-panel .view-tab[data-selected] {
+    background: var(--bg-surface);
+    color: var(--accent-text);
+    border-color: var(--border-control);
+  }
+}

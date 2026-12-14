@@ -1,0 +1,44 @@
+<Project>
+  <PropertyGroup>
+    <Product>ClaimGrind</Product>
+    <Authors>Ervins Strauhmanis</Authors>
+    <Copyright>Copyright © 2026 Ervins Strauhmanis</Copyright>
+    <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
+    <Version>0.1.0</Version>
+    <VersionPrefix>$([System.Text.RegularExpressions.Regex]::Match('$(Version)', '^[0-9]+\.[0-9]+\.[0-9]+').Value)</VersionPrefix>
+    <AssemblyVersion>$(VersionPrefix).0</AssemblyVersion>
+    <FileVersion>$(AssemblyVersion)</FileVersion>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>11.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <WarningLevel>5</WarningLevel>
+    <!-- 1182 unused bindings; 3218 signature/implementation argument names; 3390 malformed
+         XML documentation; 3511/3512 a task or resumable computation that cannot compile to
+         a static state machine; 1178/64 silent generic
+         and comparison-constraint widening. All are currently clean, so each one only ever
+         fails a regression. -->
+    <WarnOn>$(WarnOn);1182;3218;3390;3511;3512;1178;64</WarnOn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- A reviewed direct project edge is also the compiler boundary, not merely documentation. -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true' Or '$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.fsproj'">
+    <PackageReference Include="FSharp.Core" />
+  </ItemGroup>
+</Project>

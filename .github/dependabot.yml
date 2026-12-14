@@ -1,0 +1,83 @@
+version: 2
+
+# One weekly window per group. Updates land in a single grouped pull request so
+# that each one is reviewed with its full locked-graph change, and a 7-day cooldown keeps a release
+# that is withdrawn or fixed within its first week out of the graph.
+multi-ecosystem-groups:
+  dotnet:
+    schedule:
+      interval: weekly
+
+updates:
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    ignore:
+      # Bundled Firefox revision 1572 crashes the accessibility checks in Firefox acceptance.
+      - dependency-name: "@playwright/test"
+        versions: [">=1.65.0 <=1.65.2"]
+    groups:
+      web-npm:
+        patterns: ["*"]
+  - package-ecosystem: nuget
+    directory: /
+    multi-ecosystem-group: dotnet
+    patterns: ["*"]
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    multi-ecosystem-group: dotnet
+    patterns: ["*"]
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns: ["*"]
+  # Composite actions are not covered by the repository-root entry, so their pins are scanned here.
+  - package-ecosystem: github-actions
+    directory: /.github/actions/toolchain
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      toolchain-actions:
+        patterns: ["*"]
+  - package-ecosystem: docker-compose
+    directories:
+      - /deployment
+      - /deployment/production
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    groups:
+      compose-images:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /deployment
+    # Keep all Dockerfile and NuGet dependencies covered by their existing directory scans.
+    multi-ecosystem-group: dotnet
+    patterns: ["*"]
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    ignore:
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]

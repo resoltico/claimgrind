@@ -1,0 +1,77 @@
+@layer components {
+  .section-card {
+    min-inline-size: 0;
+    background: var(--bg-surface);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-md);
+  }
+
+  .section-card-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-block-end: var(--border-width) solid var(--border-subtle);
+  }
+
+  .section-card-heading h2 {
+    margin: 0;
+    font-size: var(--text-md);
+  }
+
+  .section-count {
+    font-size: var(--text-xs);
+    color: var(--text-secondary);
+  }
+
+  .record-view :is(h2, h3, h4) {
+    font-size: var(--text-md);
+    overflow-wrap: normal;
+  }
+
+  .section-card-body {
+    min-inline-size: 0;
+    padding: var(--space-4);
+  }
+  .section-card :is(.section-card, .screen-region) {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .section-card .section-card > :is(.section-card-heading, .section-card-body),
+  .section-card .screen-region {
+    padding-inline: 0;
+  }
+
+  .section-card .data-table {
+    --card-row-inline-padding: 0px;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .section-card .data-table tr > :first-child {
+    padding-inline-start: 0;
+  }
+
+  .section-card .data-table tr > :last-child {
+    padding-inline-end: 0;
+  }
+
+  .section-card .data-table tbody tr:first-child {
+    --card-row-block-start: 0px;
+    border-block-start: 0;
+  }
+
+  .section-card .data-table tbody tr:last-child {
+    padding-block-end: 0;
+  }
+
+  .task-action-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+}

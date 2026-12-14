@@ -1,0 +1,94 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <IsShippedApplication>true</IsShippedApplication>
+    <OutputType>Exe</OutputType><AssemblyName>claimgrind-server</AssemblyName>
+    <WebClientDirectory>$(MSBuildProjectDirectory)/../../web</WebClientDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ClaimGrind.CommandLine/ClaimGrind.CommandLine.fsproj" />
+    <ProjectReference Include="../ClaimGrind.Application.Contracts/ClaimGrind.Application.Contracts.fsproj" />
+    <ProjectReference Include="../ClaimGrind.Json/ClaimGrind.Json.fsproj" />
+    <ProjectReference Include="../ClaimGrind.Wire/ClaimGrind.Wire.fsproj" />
+    <ProjectReference Include="../ClaimGrind.Presentation/ClaimGrind.Presentation.fsproj" />
+    <ProjectReference Include="../ClaimGrind.Domain/ClaimGrind.Domain.fsproj" />
+    <ProjectReference Include="../ClaimGrind.RecordFormat/ClaimGrind.RecordFormat.fsproj" />
+    <Content Remove="wwwroot/**/*" />
+    <None Remove="wwwroot/**/*" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="AssemblyInfo.fs" />
+    <Compile Include="AuthenticationFailure.fs" />
+    <Compile Include="Composition/AuthenticatedPrincipal.fs" />
+    <Compile Include="Admission.fs" />
+    <Compile Include="Composition/RuntimeLeases.fs" />
+    <Compile Include="Composition/Runtime.fs" />
+    <Compile Include="MasterKeyFile.fs" />
+    <Compile Include="StartupDiagnostics.fs" />
+    <Compile Include="StorageFailureLog.fs" />
+    <Compile Include="PrivateInputs.fs" />
+    <Compile Include="AuthFoundation.fs" />
+    <Compile Include="PrivateTrustRoot.fs" />
+    <Compile Include="TlsCertificate.fs" />
+    <Compile Include="WebBinding.fs" />
+    <Compile Include="Metrics.fs" />
+    <Compile Include="MetricExport.fs" />
+    <Compile Include="Security.fs" />
+    <Compile Include="SessionKeys.fs" />
+    <Compile Include="DigestConfiguration.fs" />
+    <Compile Include="DigestSmtp.fs" />
+    <Compile Include="Configuration.fs" />
+    <Compile Include="IssuerMetadata.fs" />
+    <Compile Include="HttpBody.fs" />
+    <Compile Include="Headers.fs" />
+    <Compile Include="PublicAssets.fs" />
+    <Compile Include="RequestLog.fs" />
+    <Compile Include="AuthMiddleware.fs" />
+    <Compile Include="NativeCatalog.fs" />
+    <Compile Include="RequestGate.fs" />
+    <Compile Include="AttachmentMultipart.fs" />
+    <Compile Include="WireOutcomes.fs" />
+    <Compile Include="Routes.fs" />
+    <Compile Include="RouteSupport.fs" />
+    <Compile Include="RateLimits.fs" />
+    <Compile Include="ApiRoutes.fs" />
+    <Compile Include="CsvExport.fs" />
+    <Compile Include="ExportRoutes.fs" />
+    <Compile Include="AttachmentRoutes.fs" />
+    <Compile Include="Readiness.fs" />
+    <Compile Include="HostRoutes.fs" />
+    <Compile Include="WebProbeTransport.fs" />
+    <Compile Include="WebProbe.fs" />
+    <Compile Include="ProcessLifetime.fs" />
+    <Compile Include="HousekeepingService.fs" />
+    <Compile Include="DigestService.fs" />
+    <Compile Include="HostProgram.fs" />
+    <Compile Include="Administration/Inputs.fs" />
+    <Compile Include="Administration/Replies.fs" />
+    <Compile Include="Administration/Execution.fs" />
+    <Compile Include="Administration/Program.fs" />
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ClaimGrind.HostSecurity/ClaimGrind.HostSecurity.fsproj" />
+    <ProjectReference Include="../ClaimGrind.Application/ClaimGrind.Application.fsproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../ClaimGrind.Presentation/Messages/Localization/*.json" LogicalName="ClaimGrind.Localization.%(Filename).core%(Extension)" />
+    <PackageReference Include="Acornima" />
+    <PackageReference Include="MailKit" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
+  </ItemGroup>
+  <Target Name="ConsumeFrontendAssets" BeforeTargets="ComputeFilesToPublish">
+    <Error Condition="!Exists('$(WebClientDirectory)/dist/index.html')" Text="Prepare catalogs and build Web with npm --prefix web run prepare:catalogs and npm --prefix web run build before publishing." />
+    <Error Condition="!Exists('$(WebClientDirectory)/dist/catalog-manifest.json') Or !Exists('$(WebClientDirectory)/dist/public-assets.json')" Text="The built Web package is missing its public or catalog inventory." />
+    <Exec Command="dotnet &quot;$(TargetPath)&quot; validate-browser-assets &quot;$(WebClientDirectory)/dist&quot;" />
+    <ItemGroup>
+      <FrontendAsset Include="$(WebClientDirectory)/dist/**/*" />
+      <ResolvedFileToPublish Include="@(FrontendAsset)">
+        <RelativePath>wwwroot/%(FrontendAsset.RecursiveDir)%(Filename)%(Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+</Project>

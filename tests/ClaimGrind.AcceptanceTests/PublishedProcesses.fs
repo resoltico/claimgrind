@@ -1,0 +1,220 @@
+module internal ClaimGrind.AcceptanceTests.PublishedProcesses
+
+open System
+open ClaimGrind.TestSupport
+open System.Diagnostics
+open System.Collections.Generic
+open System.IO
+open System.Threading
+open Expecto
+
+let start executable arguments (environment: IReadOnlyDictionary<string, string>) =
+    let value =
+        ProcessStartInfo(
+            executable,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        )
+
+    ClaimGrind.TestSupport.CliProcessEnvironment.clearInherited value
+
+    for argument in arguments do
+        value.ArgumentList.Add argument
+
+    for pair in environment do
+        value.Environment[pair.Key] <- pair.Value
+
+    value.Environment["DOTNET_NOLOGO"] <- "1"
+    value.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] <- "1"
+    value
+
+let run timeout value input =
+    ClaimGrind.TestSupport.BoundedProcess.run value input 1_048_576 timeout
+
+let private retainPublishFailure directory name stdout stderr =
+    Directory.CreateDirectory(
+        directory,
+        UnixFileMode.UserRead ||| UnixFileMode.UserWrite ||| UnixFileMode.UserExecute
+    )
+    |> ignore
+
+    FixtureFiles.write directory ("publish-" + name + ".stdout") stdout |> ignore
+    FixtureFiles.write directory ("publish-" + name + ".stderr") stderr |> ignore
+    Console.Error.WriteLine("Publish diagnostics retained privately: " + directory)
+
+let publish root directory name =
+    let output = Path.Combine(directory, name)
+
+    let args =
+        [
+            "publish"
+            Path.Combine(root, "src", name, name + ".fsproj")
+            "--configuration"
+            "Release"
+            "--no-build"
+            "--no-restore"
+            "--output"
+            output
+        ]
+
+    let result =
+        try
+            run 120_000 (start "dotnet" args (Dictionary<string, string>())) None
+        with :? ClaimGrind.TestSupport.BoundedProcessFailure as failure ->
+            ClaimGrind.TestSupport.FixtureDisposal.afterFailure
+                failure
+                [
+                    fun () ->
+                        retainPublishFailure
+                            directory
+                            name
+                            failure.StandardOutput
+                            failure.StandardError
+                ]
+
+            reraise ()
+
+    try
+        Expect.equal
+            result.ExitCode
+            0
+            ("Publish "
+             + name
+             + "; build the current Release inputs first. Private failure diagnostics: "
+             + directory)
+    with failure ->
+        ClaimGrind.TestSupport.FixtureDisposal.afterFailure
+            failure
+            [
+                fun () ->
+                    retainPublishFailure directory name result.StandardOutput result.StandardError
+            ]
+
+    ThirdPartyNotices.qualify root output name |> ignore
+
+    if name = "ClaimGrind.Cli" then
+        Expect.isEmpty
+            (ClaimGrind.TestSupport.PublishedClientClosure.violations output)
+            "Published CLI excludes server assemblies and resolved dependencies"
+
+    Path.Combine(output, ThirdPartyNoticeAssets.assemblyName root name + ".dll")
+
+let publicationFailure () =
+    let directory = FixtureFiles.directory ()
+
+    try
+        Expect.throws
+            (fun () ->
+                publish (Path.Combine(directory, "missing-source")) directory "ClaimGrind.Missing"
+                |> ignore)
+            "The missing owned project cannot be published"
+
+        let stdout = Path.Combine(directory, "publish-ClaimGrind.Missing.stdout")
+        let stderr = Path.Combine(directory, "publish-ClaimGrind.Missing.stderr")
+        let files = [ stdout; stderr ]
+
+        for path in files do
+            Expect.isTrue (File.Exists path) "Each bounded output stream is retained"
+
+            Expect.isLessThanOrEqual
+                (FileInfo(path).Length)
+                1_048_576L
+                "Existing process output bound remains in force"
+
+            Expect.equal
+                (File.GetUnixFileMode path)
+                (UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
+                "Publish diagnostics are private files"
+
+        Expect.isGreaterThan
+            (files |> List.sumBy (fun path -> FileInfo(path).Length))
+            0L
+            "The actual failed SDK invocation leaves actionable evidence"
+
+        Expect.stringContains
+            (files |> List.map File.ReadAllText |> String.concat "\n")
+            "MSB1009"
+            "The missing-project refusal is retained without requiring a database fixture"
+    finally
+        Directory.Delete(directory, true)
+
+let serviceCaptureMetadata (captured: ClaimGrind.TestSupport.ServiceProcessSnapshot) =
+    let metadata (log: ClaimGrind.TestSupport.ServiceLogSnapshot) =
+        {|
+            totalBytes = log.TotalBytes
+            retainedBytes = log.Bytes.Length
+            truncated = log.Truncated
+            complete = log.Complete
+        |}
+
+    System.Text.Json.JsonSerializer.SerializeToUtf8Bytes
+        {|
+            stdout = metadata captured.StandardOutput
+            stderr = metadata captured.StandardError
+            cleanupSucceeded = captured.CleanupSucceeded
+        |}
+
+type Web(binary, environment, directory, ?logPrefix: string) =
+    let logPrefix = defaultArg logPrefix "web"
+    let value = start "dotnet" [ binary; "serve" ] environment
+
+    let child =
+        new ClaimGrind.TestSupport.OwnedServiceProcess(value, 8_388_608, 1_048_576)
+
+    member _.HasExited = child.HasExited
+
+    member _.RequestStop() =
+        let signal =
+            start "kill" [ "-TERM"; string child.Id ] (Dictionary<string, string>())
+
+        let result = run 5000 signal None
+        Expect.equal result.ExitCode 0 "Signal only the owned published Web process"
+
+    member _.WaitForExit(bound: TimeSpan) =
+        task {
+            use deadline = new CancellationTokenSource(bound)
+            do! child.WaitForExitAsync(deadline.Token)
+            return child.ExitCode
+        }
+
+    interface IDisposable with
+        member _.Dispose() =
+            try
+                let captured = child.Stop()
+
+                FixtureFiles.write directory (logPrefix + ".stdout") captured.StandardOutput.Bytes
+                |> ignore
+
+                FixtureFiles.write directory (logPrefix + ".stderr") captured.StandardError.Bytes
+                |> ignore
+
+                let metadata = serviceCaptureMetadata captured
+
+                metadata |> FixtureFiles.write directory (logPrefix + ".capture.json") |> ignore
+
+                match Environment.GetEnvironmentVariable "CLAIMGRIND_TEST_REPORT_DIRECTORY" with
+                | null -> ()
+                | report ->
+                    let captures = Path.Combine(report, "service-captures")
+
+                    Directory.CreateDirectory(
+                        captures,
+                        UnixFileMode.UserRead
+                        ||| UnixFileMode.UserWrite
+                        ||| UnixFileMode.UserExecute
+                    )
+                    |> ignore
+
+                    FixtureFiles.write captures (Guid.NewGuid().ToString("N") + ".json") metadata
+                    |> ignore
+
+                Expect.isTrue
+                    captured.CleanupSucceeded
+                    "Owned published Web shutdown completes within its cleanup bound"
+
+                Expect.isTrue
+                    (captured.StandardOutput.Complete && captured.StandardError.Complete)
+                    "Owned published Web logs drain to EOF before capture completes"
+            finally
+                (child :> IDisposable).Dispose()

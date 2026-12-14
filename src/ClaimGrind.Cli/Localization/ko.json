@@ -1,0 +1,767 @@
+{
+  "cli.family.attachment": {
+    "text": "청구 건 첨부 파일",
+    "source": "5c371fd9e78a",
+    "machineMade": true
+  },
+  "cli.help.defaultValue": {
+    "text": "기본값은 {value}입니다.",
+    "source": "9756d5de7f5b",
+    "machineMade": true
+  },
+  "cli.beforeDispatchFailure": {
+    "text": "전송 전에 예기치 않은 오류가 발생했습니다.",
+    "source": "dfb0a6878428",
+    "machineMade": true
+  },
+  "cli.callbackAccepted": {
+    "text": "로그인했습니다. 이 탭을 닫고 터미널로 돌아가세요.",
+    "source": "1fccb6eb38a8",
+    "machineMade": true
+  },
+  "cli.callbackRefused": {
+    "text": "인증 응답이 거부되었습니다.",
+    "source": "b52b0a24f7df",
+    "machineMade": true
+  },
+  "cli.configurationIssue": {
+    "text": "{setting}: {issue}.",
+    "source": "400400a0cc9b",
+    "machineMade": true
+  },
+  "cli.delivery.unresolved": {
+    "text": "변경이 확인되지 않았습니다. {statusCommand}로 확인하거나, 기존 기록이 그대로 유지되는 동안에는 {retryCommand}로 정확히 같은 요청을 다시 보내세요. 복원 후 변경을 다시 시도하기 전에 운영자에게 복원된 기록이 이전 결과를 포함하는지 확인해 달라고 요청하세요.",
+    "source": "a69195907cbf",
+    "machineMade": true
+  },
+  "cli.failure.AUTHENTICATION_FAILED": {
+    "text": "인증에 실패했습니다.",
+    "source": "0ddedf905779",
+    "machineMade": true
+  },
+  "cli.failure.CANCELLED": {
+    "text": "요청이 취소되었습니다.",
+    "source": "cef7146670a6",
+    "machineMade": true
+  },
+  "cli.failure.CONFIGURATION_INVALID": {
+    "text": "CLI 설정이 올바르지 않습니다.",
+    "source": "cbc456852dbe",
+    "machineMade": true
+  },
+  "cli.failure.CONTRACT_MISMATCH": {
+    "text": "이 CLI와 서비스의 버전이 다릅니다. 서비스와 같은 ClaimGrind 릴리스의 CLI를 사용하세요.",
+    "source": "f96b1eb8733c",
+    "machineMade": true
+  },
+  "cli.failure.INSTALLATION_MISMATCH": {
+    "text": "전송되지 않음: 이 요청은 다른 설치 환경에 속합니다. 원래 설치 환경에서 결과를 확정하고 이 설치 환경에는 새 요청을 준비하세요.",
+    "source": "6b7f1bcd4abc",
+    "machineMade": true
+  },
+  "cli.failure.INTERNAL": {
+    "text": "내부 클라이언트 오류가 발생했습니다.",
+    "source": "8933e31a1425",
+    "machineMade": true
+  },
+  "cli.failure.INVALID_FRAME": {
+    "text": "입력 프레임이 올바르지 않습니다.",
+    "source": "3b27d46b26e6",
+    "machineMade": true
+  },
+  "cli.failure.INVALID_RESPONSE": {
+    "text": "서비스 응답이 올바르지 않습니다.",
+    "source": "459d594c59b3",
+    "machineMade": true
+  },
+  "cli.failure.RECOVERY_UNAVAILABLE": {
+    "text": "전송되지 않음: 미확인 변경의 로컬 기록을 저장할 수 없습니다. 설정된 복구 상태 디렉터리의 여유 공간과 권한을 확인한 뒤 다시 시도하세요.",
+    "source": "bf924be63a75",
+    "machineMade": true
+  },
+  "cli.failure.SERVICE_UNAVAILABLE": {
+    "text": "서비스를 사용할 수 없습니다.",
+    "source": "6468ac9f9bca",
+    "machineMade": true
+  },
+  "cli.family.disclosure": {
+    "text": "접근 및 내보내기 기록을 봅니다",
+    "source": "637731605ab4",
+    "machineMade": true
+  },
+  "cli.family.people": {
+    "text": "계정 및 접근 권한",
+    "source": "e5e5c1404727",
+    "machineMade": true
+  },
+  "cli.family.call": {
+    "text": "구조화된 요청 하나를 전송합니다",
+    "source": "0e7bfab3d0f9",
+    "machineMade": true
+  },
+  "cli.family.case": {
+    "text": "청구 건 정보 및 결정",
+    "source": "80b97b9bb858",
+    "machineMade": true
+  },
+  "cli.family.configure": {
+    "text": "공개 연결 설정을 저장하거나 설정 출처를 표시합니다",
+    "source": "63efb28d6a2b",
+    "machineMade": true
+  },
+  "cli.family.context": {
+    "text": "내 계정 및 설치 환경",
+    "source": "14cc2a6da0af",
+    "machineMade": true
+  },
+  "cli.family.help": {
+    "text": "도움말 항목을 읽습니다",
+    "source": "997d5cb3102e",
+    "machineMade": true
+  },
+  "cli.family.operation": {
+    "text": "변경 기록 여부 확인",
+    "source": "bcc19b5882f4",
+    "machineMade": true
+  },
+  "cli.family.recovery": {
+    "text": "이 컴퓨터의 미확인 변경",
+    "source": "9c665f4a25ff",
+    "machineMade": true
+  },
+  "cli.family.reminder": {
+    "text": "다음 알림 및 후속 업무",
+    "source": "15a57eaa58a6",
+    "machineMade": true
+  },
+  "cli.family.schema": {
+    "text": "프로토콜 스키마를 조회합니다",
+    "source": "185d9926112e",
+    "machineMade": true
+  },
+  "cli.family.batch": {
+    "text": "하나의 세션에서 구조화된 요청을 처리합니다",
+    "source": "37a69388dd43",
+    "machineMade": true
+  },
+  "cli.family.shell": {
+    "text": "한 번 로그인하여 대화형 명령을 실행합니다",
+    "source": "830d427babdb",
+    "machineMade": true
+  },
+  "cli.family.version": {
+    "text": "제품 버전을 표시합니다",
+    "source": "1b36334e67e1",
+    "machineMade": true
+  },
+  "cli.family.work": {
+    "text": "담당자 및 처리 요약",
+    "source": "cc58af0433de",
+    "machineMade": true
+  },
+  "cli.help.call": {
+    "text": "`call`은 표준 입력에서 JSON 요청 하나를 읽으며 `batch`은 한 줄에 요청 하나를 읽습니다.\n변경 요청에 작업 ID가 없으면 CLI가 만들어 출력합니다.\n정확한 형식과 제한은 {documentation}를 참조하세요.\n각 요청의 결과는 해당 stdout 프레임에서, 전체 실행 결과는 batch 종료 코드에서 확인하세요. 입력이 끝나면 대기 중인 결과(4), 오류(3), 거부(2), 성공(0) 순으로 우선합니다. 쓰기 결과를 확인할 수 없거나 취소되거나 안전한 프레임 경계를 찾을 수 없거나 출력에 실패하면 일괄 처리가 중지됩니다. 기계 판독용 출력 실패 시 3으로 종료하며, 확인되지 않은 쓰기가 있으면 4로 종료합니다.",
+    "source": "22c4a2f45059",
+    "machineMade": true
+  },
+  "cli.help.commands": {
+    "text": "명령을 보려면 {command}를 실행하세요.\n--language 및 --display-locale은 명령어 앞뒤에 지정할 수 있습니다. -- 뒤에서는 일반 인수로 처리됩니다.",
+    "source": "1e72a3c0be4c",
+    "machineMade": true
+  },
+  "cli.help.dryRunUsage": {
+    "text": "--dry-run 사용 시: {usage}",
+    "source": "b498ecb06a43",
+    "machineMade": true
+  },
+  "cli.help.configuration": {
+    "text": "설정은 {profile}에 저장되며 환경 변수가 우선합니다.\n비밀 값은 저장하지 않습니다. 파일로 제공하세요.\n`claimgrind configure --show`로 실제 값과 출처를 확인하세요.\n{documentation}를 참조하세요.",
+    "source": "d2fcf9270df9",
+    "machineMade": true
+  },
+  "cli.help.configure": {
+    "text": "공개 연결 설정, 언어 및 표시 로캘을 프로필에 저장합니다.\n언어는 문구를, --display-locale은 날짜와 숫자 형식을 선택합니다. 우선순위는 옵션, CLAIMGRIND_DISPLAY_LOCALE, 프로필, 언어 기본값입니다.\n`claimgrind configure --show`로 유효한 값과 출처를 확인합니다.\n비밀 값은 파일로 제공하며 프로필에 저장되지 않습니다.\n{documentation}를 참조하세요.",
+    "source": "49801443e09e",
+    "machineMade": true
+  },
+  "cli.help.delivery": {
+    "text": "전달이 확인되지 않으면 종료 코드 4가 요청을 그대로 출력합니다.\n`claimgrind recovery list`와 `claimgrind recovery check`로 원래 작업을 확인하세요. 변경을 준비한 뒤 {window}이 지나면, 확인에 성공했을 때 현재 기록에 해당 변경이 없다는 사실을 확정할 수 있습니다.\n기존 기록이 그대로 유지되는 동안에는 정확히 같은 요청을 다시 보내도 변경이 두 번 기록되지 않습니다. 복원 후 변경을 다시 시도하기 전에 운영자에게 복원된 기록이 이전 결과를 포함하는지 확인해 달라고 요청하세요.",
+    "source": "7eccced70744",
+    "machineMade": true
+  },
+  "cli.help.examples": {
+    "text": "오프라인에서 요청을 준비하고 스키마를 확인한 후 허용되는 프레임을 전송하세요.",
+    "source": "e3260de1bc58",
+    "machineMade": true
+  },
+  "cli.help.globalOptions": {
+    "text": "전역 옵션",
+    "source": "52ab73d5c107",
+    "machineMade": true
+  },
+  "cli.help.help": {
+    "text": "명령 그룹을 살펴보거나 주제를 선택하세요. 구조화된 도움말은 --format json, 프로세스 결과는 help exit-codes를 사용하세요.",
+    "source": "e601a5b87c90",
+    "machineMade": true
+  },
+  "cli.help.liveTraversal": {
+    "text": "텍스트 및 JSON 페이지는 접근 권한을 다시 확인하므로 첫 페이지부터 다시 시작해야 할 수 있습니다. --consistent-snapshot 옵션이 제공되는 경우 이 옵션으로 등록부 상태가 동일하도록 요구할 수 있습니다.\nCSV는 전용 페이지 이동 커서를 검사하며 --consistent-snapshot과 함께 사용할 수 없습니다. --all --format csv에서 후속 페이지가 거부되면 stdout에 기록된 바이트는 그대로 남고 내보내기가 완료되지 않았다는 메시지와 함께 종료됩니다.",
+    "source": "446bd2885523",
+    "machineMade": true
+  },
+  "cli.help.recovery": {
+    "text": "`recovery list`로 미확인 변경을 나열합니다.\n`recovery check ATTEMPT_ID`로 하나를 확인하며 대화형 확인은 최종 답변을 기다립니다.\n기계용 출력에는 --format json을 사용하세요.\n재시작 후 복구는 이전 변경을 다시 보내지 않고 확인합니다.",
+    "source": "bd12b72bd432",
+    "machineMade": true
+  },
+  "cli.help.schema": {
+    "text": "요청 및 응답 스키마를 확인합니다. 스키마 출력은 JSON입니다.",
+    "source": "e211543795a2",
+    "machineMade": true
+  },
+  "cli.help.shell": {
+    "text": "명령을 대화형으로 실행하고 `exit` 또는 EOF로 나갑니다.\n로그인 토큰과 명령 이력은 종료할 때까지 메모리에만 남습니다.\nCtrl-C는 현재 명령을 취소합니다.\n따옴표와 복구 규칙은 {documentation}를 참조하세요.",
+    "source": "0dfa76578807",
+    "machineMade": true
+  },
+  "cli.help.version": {
+    "text": "클라이언트 버전을 표시합니다.",
+    "source": "03909c9f41c8",
+    "machineMade": true
+  },
+  "cli.review.confirm": {
+    "text": "이 변경 사항을 기록할까요? [예/아니요(기본값)] ",
+    "source": "b05636c3fa99",
+    "machineMade": true
+  },
+  "cli.shell.exitCode": {
+    "text": "종료 코드: {code}",
+    "source": "eadf357d1f29",
+    "machineMade": true
+  },
+  "cli.shell.invalidLine": {
+    "text": "닫히지 않은 따옴표 또는 끝의 역슬래시가 있습니다. 명령은 실행되지 않았습니다.",
+    "source": "bf3c9a053463",
+    "machineMade": true
+  },
+  "cli.text.accessSources": {
+    "text": "직접 부여된 역할: {direct}; 설치 환경에서 상속된 역할: {inherited}; 유효 역할: {effective}",
+    "source": "db07af8055e6",
+    "machineMade": true
+  },
+  "cli.text.code": {
+    "text": "코드",
+    "source": "340f463033e0",
+    "machineMade": true
+  },
+  "cli.text.cursorReached": {
+    "text": "커서 {cursor}에서 중지되었습니다.",
+    "source": "db9f554fac80",
+    "machineMade": true
+  },
+  "cli.text.editorCleanupUnavailable": {
+    "text": "비공개 편집기 텍스트를 정리하지 못했습니다. 요청은 준비되지 않았습니다. 재시도하기 전에 로컬 임시 파일을 확인하세요.",
+    "source": "c1410b481e98",
+    "machineMade": true
+  },
+  "cli.text.grants": {
+    "text": "역할 할당",
+    "source": "920f9fb81509",
+    "machineMade": true
+  },
+  "cli.text.next": {
+    "text": "다음",
+    "source": "1ff57a29d7c9",
+    "machineMade": true
+  },
+  "cli.text.notRecorded": {
+    "text": "기록되지 않았습니다.",
+    "source": "57a5c6d1c207",
+    "machineMade": true
+  },
+  "cli.text.observed": {
+    "text": "조회 시각 {observed} · 업무 기준일 {businessDate} ({timeZone})",
+    "source": "fe17412aedcf",
+    "machineMade": true
+  },
+  "cli.text.recoveryAttempt": {
+    "text": "시도 {attemptId}: {subject} {act}; 작업 {operationId}. 확인하지 않았습니다.",
+    "source": "18ecabcfb595",
+    "machineMade": true
+  },
+  "cli.text.recoveryEmpty": {
+    "text": "이 계정과 설치에 미확인 변경이 없습니다.",
+    "source": "ab182357bd00",
+    "machineMade": true
+  },
+  "cli.text.state": {
+    "text": "상태",
+    "source": "a3b50c476732",
+    "machineMade": true
+  },
+  "cli.text.uncertain": {
+    "text": "결과가 확정되지 않았습니다. stderr에 출력된 정확한 재시도 프레임을 보관하세요. 동일한 요청을 다시 시도하는 것은 안전합니다.",
+    "source": "841daa7d0f2d",
+    "machineMade": true
+  },
+  "cli.text.workBusinessDate": {
+    "text": "업무 기준일",
+    "source": "46dd9ef417da",
+    "machineMade": true
+  },
+  "cli.text.workTimeZone": {
+    "text": "업무 시간대",
+    "source": "72823cae55c8",
+    "machineMade": true
+  },
+  "cli.usage.configureOptions": {
+    "text": "configure에는 --show만 단독으로 지정하거나 문서에 명시된 공개 설정을 지정할 수 있습니다. 비밀 정보 옵션은 거부됩니다.",
+    "source": "7535de0429b0",
+    "machineMade": true
+  },
+  "cli.usage.duplicateOption": {
+    "text": "옵션이 여러 번 지정되었습니다: {flag}.",
+    "source": "90db2cf2a04e",
+    "machineMade": true
+  },
+  "cli.usage.extraOperand": {
+    "text": "예상하지 못한 피연산자입니다: {operand}.",
+    "source": "f345f28f8de2",
+    "machineMade": true
+  },
+  "cli.usage.helpOptions": {
+    "text": "help [topic | family [verb]]에 --format text|json과 선택 사항인 --language 및 --display-locale을 사용하세요.",
+    "source": "fee254477993",
+    "machineMade": true
+  },
+  "cli.usage.helpTopic": {
+    "text": "알 수 없는 도움말 주제 {topic}입니다.",
+    "source": "9414003777fd",
+    "machineMade": true
+  },
+  "cli.usage.invalidChoice": {
+    "text": "{flag}의 값 {value}이(가) 올바르지 않습니다. 허용되는 값: {allowed}.",
+    "source": "c28a48b46590",
+    "machineMade": true
+  },
+  "cli.usage.invalidInteger": {
+    "text": "{flag}의 정수 값 {value}이(가) 올바르지 않습니다.",
+    "source": "01b4154f1e2b",
+    "machineMade": true
+  },
+  "cli.usage.invalidValue": {
+    "text": "{flag}의 값 {value}이(가) 올바르지 않습니다.",
+    "source": "8cd141d16cdd",
+    "machineMade": true
+  },
+  "cli.usage.invocation": {
+    "text": "{command} 호출이 올바르지 않습니다. 이 명령은 옵션이나 피연산자를 받지 않습니다.",
+    "source": "bab498e8152a",
+    "machineMade": true
+  },
+  "cli.usage.missingOperand": {
+    "text": "피연산자가 없습니다: {operand}.",
+    "source": "c5a6b674be9d",
+    "machineMade": true
+  },
+  "cli.usage.missingOption": {
+    "text": "옵션이 없습니다: {flag}.",
+    "source": "a615f937ef5e",
+    "machineMade": true
+  },
+  "cli.usage.missingValue": {
+    "text": "{flag}의 값이 없습니다.",
+    "source": "0a7d23d89969",
+    "machineMade": true
+  },
+  "cli.usage.notApplicable": {
+    "text": "{because}와(과) 함께 {flag}를 적용할 수 없습니다.",
+    "source": "cbbcde131737",
+    "machineMade": true
+  },
+  "cli.usage.requestTooLarge": {
+    "text": "준비된 요청은 UTF-8 {maximumBytes}바이트를 초과할 수 없습니다.",
+    "source": "4be839718a10",
+    "machineMade": true
+  },
+  "cli.usage.schemaOptions": {
+    "text": "schema에는 옵션 없이 이름 또는 엔드포인트와 방향을 지정할 수 있습니다.",
+    "source": "a2b8d2d6f85e",
+    "machineMade": true
+  },
+  "cli.usage.schemaSelector": {
+    "text": "알 수 없는 스키마 선택입니다. 스키마 이름을 사용하거나 엔드포인트 뒤에 request 또는 response를 지정하세요.",
+    "source": "21ee1a2ce6b3",
+    "machineMade": true
+  },
+  "cli.usage.suggestion": {
+    "text": "{suggestion}을(를) 입력하려고 하셨나요?",
+    "source": "7cb1f249afab",
+    "machineMade": true
+  },
+  "cli.usage.synopsis": {
+    "text": "사용법: {synopsis}",
+    "source": "6066483c0647",
+    "machineMade": true
+  },
+  "cli.usage.unknownCommand": {
+    "text": "알 수 없는 명령입니다: \"{command}\".",
+    "source": "c9553d41670a",
+    "machineMade": true
+  },
+  "cli.usage.unknownOption": {
+    "text": "알 수 없는 옵션입니다: {flag}.",
+    "source": "54225ccd6234",
+    "machineMade": true
+  },
+  "cli.usage.unknownOptionFor": {
+    "text": "\"{command}\"의 알 수 없는 옵션입니다: \"{flag}\".",
+    "source": "a17c1133a2f4",
+    "machineMade": true
+  },
+  "cli.usage.versionOptions": {
+    "text": "`version` 명령에는 --json만 사용할 수 있습니다.",
+    "source": "0fc41b54d5b1",
+    "machineMade": true
+  },
+  "cli.review.typeTarget": {
+    "text": "확인하려면 {target}을(를) 입력하세요: ",
+    "source": "654ddc36082a",
+    "machineMade": true
+  },
+  "cli.text.pageCount.zero": {
+    "text": "결과: {count}개.",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.one": {
+    "text": "결과: {count}개.",
+    "source": "43c041ab517f",
+    "machineMade": true
+  },
+  "cli.text.pageCount.two": {
+    "text": "결과: {count}개.",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.few": {
+    "text": "결과: {count}개.",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.many": {
+    "text": "결과: {count}개.",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.other": {
+    "text": "결과: {count}개.",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageMore": {
+    "text": "결과가 더 있습니다. --cursor {cursor}를 사용하세요.",
+    "source": "ea9dfdf8ab7a",
+    "machineMade": true
+  },
+  "cli.text.pageMoreAll": {
+    "text": "결과가 더 있습니다. --cursor {cursor} 또는 --all을 사용하세요.",
+    "source": "a339111148f7",
+    "machineMade": true
+  },
+  "cli.next.correctInput": {
+    "text": "보고된 입력 문제를 수정하고 다시 시도하세요.",
+    "source": "2c034083a7d5",
+    "machineMade": true
+  },
+  "cli.next.readCurrent": {
+    "text": "현재 기록을 조회하고 검토한 후 다시 시도하세요.",
+    "source": "6d91ac78825c",
+    "machineMade": true
+  },
+  "cli.next.retrySafe": {
+    "text": "정확히 동일한 요청을 다시 시도하세요.",
+    "source": "6971123a315b",
+    "machineMade": true
+  },
+  "cli.next.investigate": {
+    "text": "작업을 중지하고 관리자에게 조사를 요청하세요.",
+    "source": "5b8f17a04e98",
+    "machineMade": true
+  },
+  "cli.next.askAccess": {
+    "text": "소유자에게 접근 권한 확인을 요청하세요.",
+    "source": "a18257b39d89",
+    "machineMade": true
+  },
+  "cli.next.askRoles": {
+    "text": "소유자에게 {roles} 역할을 요청하세요.",
+    "source": "1519ea1bb543",
+    "machineMade": true
+  },
+  "cli.next.reviewLatest": {
+    "text": "최신 기록을 조회하고 변경 사항을 검토한 후 다시 시도하세요.",
+    "source": "d232a68f0042",
+    "machineMade": true
+  },
+  "cli.next.reviewCommand": {
+    "text": "{command}를 실행하고 변경 사항을 검토하세요.",
+    "source": "cf870c2bb8f5",
+    "machineMade": true
+  },
+  "cli.next.conflictMore": {
+    "text": "변경 사항이 더 있습니다. {command}를 실행하세요.",
+    "source": "bc8d51b8ce45",
+    "machineMade": true
+  },
+  "cli.family.note": {
+    "text": "청구 건 메모",
+    "source": "54c2a0df2066",
+    "machineMade": true
+  },
+  "cli.help.exitCodes": {
+    "text": "{success} 성공.\n{rejected} 요청 거부.\n{failed} 실패. 다시 시도하기 전에 전달 상태를 확인하세요.\n{unknown} 결과 알 수 없음. 원래 작업을 확인하세요.\n{usage} 사용법 오류.\n{internalError} 로컬 CLI 오류.\n{cancelled} 취소됨.",
+    "source": "26e472e5465d",
+    "machineMade": true
+  },
+  "cli.family.payment": {
+    "text": "청구 건 지급 내역",
+    "source": "942c7b3fea92",
+    "machineMade": true
+  },
+  "cli.usage.shellInteractiveRequired": {
+    "text": "shell에는 대화형 터미널과 대화형 로그인이 필요합니다. 파이프로 전달하는 요청에는 batch을 사용하세요.",
+    "source": "0444cb8fe219",
+    "machineMade": true
+  },
+  "cli.usage.invalidRange": {
+    "text": "{flag} 값은 {minimum}에서 {maximum} 사이여야 합니다. 입력값: {value}.",
+    "source": "8826c22553e7",
+    "machineMade": true
+  },
+  "cli.failure.AUTHENTICATION_TIMEOUT": {
+    "text": "2분 이내에 로그인이 완료되지 않았습니다. 명령을 다시 실행하고 브라우저에서 로그인을 완료하세요.",
+    "source": "fc5087e49e05",
+    "machineMade": true
+  },
+  "cli.text.operationalUnresolved": {
+    "text": "명령의 응답을 확인하지 못했습니다. 반복하면 더 최신 상태에 영향을 줄 수 있습니다.",
+    "source": "36c6a1c8ce7e",
+    "machineMade": true
+  },
+  "cli.family.party": {
+    "text": "청구 건 당사자",
+    "source": "8eb8f1a7c97c",
+    "machineMade": true
+  },
+  "cli.family.link": {
+    "text": "관련 청구 건 연결",
+    "source": "99bba925fcb4",
+    "machineMade": true
+  },
+  "cli.usage.invalidUuid": {
+    "text": "{flag}에는 0이 아닌 하이픈 포함 UUID를 사용하세요.",
+    "source": "43c0091b674b",
+    "machineMade": true
+  },
+  "cli.usage.invalidBoolean": {
+    "text": "{flag}에는 true 또는 false를 사용하세요.",
+    "source": "fab3d618d06d",
+    "machineMade": true
+  },
+  "cli.usage.collectionJson": {
+    "text": "{flag}의 각 행에 올바른 JSON을 사용하세요.",
+    "source": "fca50076f4c1",
+    "machineMade": true
+  },
+  "cli.usage.collectionDuplicateMember": {
+    "text": "{flag}의 한 행에서 각 필드는 한 번만 사용하세요.",
+    "source": "b3d8707365d0",
+    "machineMade": true
+  },
+  "cli.usage.collectionExpectedObject": {
+    "text": "{flag}의 각 행에 JSON 객체 하나를 제공하세요.",
+    "source": "3fdec4cf8ccc",
+    "machineMade": true
+  },
+  "cli.usage.collectionUnknownMember": {
+    "text": "{flag} 도움말에 나열된 필드 이름만 사용하세요.",
+    "source": "d6f035190064",
+    "machineMade": true
+  },
+  "cli.usage.collectionInvalidMember": {
+    "text": "{flag} 도움말에 나열된 필드 유형과 선택지를 사용하세요.",
+    "source": "de16aec361f4",
+    "machineMade": true
+  },
+  "cli.usage.collectionTooLarge": {
+    "text": "{flag} 행이 크기 제한을 초과했습니다.",
+    "source": "79a67afc982a",
+    "machineMade": true
+  },
+  "cli.usage.collectionCount": {
+    "text": "{flag}에 {minimum}개에서 {maximum}개 사이의 행을 제공하세요.",
+    "source": "b824190ee0f3",
+    "machineMade": true
+  },
+  "cli.failure.RECOVERY_ROOT_NOT_ABSOLUTE": {
+    "text": "로컬 복구를 사용하려면 {setting}에 절대 디렉터리 경로를 지정하세요.",
+    "source": "5c168d61cfd3",
+    "machineMade": true
+  },
+  "cli.attachment.unresolved": {
+    "text": "업로드가 확인되지 않았습니다. {statusCommand}로 원래 작업을 확인하세요. 검토한 파일을 그대로 복구할 수 없으면 작업이 접수되지 않았다는 확인을 받은 후 새 업로드를 시작하세요.",
+    "source": "7870875bce87",
+    "machineMade": true
+  },
+  "cli.attachment.saved": {
+    "text": "첨부 파일을 저장했습니다.",
+    "source": "866af90b0880",
+    "machineMade": true
+  },
+  "cli.attachment.destinationInvalid": {
+    "text": "기존 디렉터리에서 유효한 출력 경로를 선택하세요.",
+    "source": "d30d123484a7",
+    "machineMade": true
+  },
+  "cli.attachment.destinationOccupied": {
+    "text": "출력 경로가 이미 존재합니다.",
+    "source": "11b981e1c49f",
+    "machineMade": true
+  },
+  "cli.attachment.possiblePartialFile": {
+    "text": "출력을 끝까지 쓰지 못했습니다. 불완전한 파일이 남아 있을 수 있습니다.",
+    "source": "89db1c51fd8b",
+    "machineMade": true
+  },
+  "cli.attachment.outputFailed": {
+    "text": "선택한 위치에 첨부 파일을 저장할 수 없습니다.",
+    "source": "915060f3dc90",
+    "machineMade": true
+  },
+  "cli.contractIdentities": {
+    "text": "CLI 계약: {local}. 서비스 계약: {host}.",
+    "source": "3da6268e3a39",
+    "machineMade": true
+  },
+  "cli.usage.configureShowFromShell": {
+    "text": "운영 체제의 터미널에서 {command} 명령을 실행하세요.",
+    "source": "278514d04b5d",
+    "machineMade": true
+  },
+  "cli.browserOpenManually": {
+    "text": "로그인하려면 브라우저에서 이 주소를 여세요: {url}",
+    "source": "bf2997f0b8c2",
+    "machineMade": true
+  },
+  "cli.review.yesWords": {
+    "text": "예|네",
+    "source": "1af4d99ea229",
+    "machineMade": true
+  },
+  "cli.review.noWords": {
+    "text": "아니요",
+    "source": "b1798c9cad20",
+    "machineMade": true
+  },
+  "cli.usage.runHelp": {
+    "text": "{command} 명령을 실행하세요.",
+    "source": "66cccfc35cda",
+    "machineMade": true
+  },
+  "cli.usage.fileMissing": {
+    "text": "파일이 없습니다.",
+    "source": "6607142ec049",
+    "machineMade": true
+  },
+  "cli.usage.fileNotRegular": {
+    "text": "경로는 일반 파일을 가리켜야 합니다.",
+    "source": "07a6b076b45e",
+    "machineMade": true
+  },
+  "cli.usage.fileUnreadable": {
+    "text": "파일을 읽을 수 없습니다.",
+    "source": "f60f4735bf99",
+    "machineMade": true
+  },
+  "cli.usage.fileChanged": {
+    "text": "읽는 동안 파일이 변경되었습니다.",
+    "source": "4f9060d947df",
+    "machineMade": true
+  },
+  "cli.failure.IDENTITY_PROVIDER_UNAVAILABLE": {
+    "text": "ID 공급자를 사용할 수 없습니다.",
+    "source": "00672e8d943a",
+    "machineMade": true
+  },
+  "cli.text.rateLimitedNotSent": {
+    "text": "요청이 전송되지 않았습니다.",
+    "source": "034dd9b05cab",
+    "machineMade": true
+  },
+  "cli.help.commandOptions": {
+    "text": "명령 옵션",
+    "source": "dcd9ee1bcd09",
+    "machineMade": true
+  },
+  "cli.help.topics": {
+    "text": "도움말 주제",
+    "source": "138dc09b288a",
+    "machineMade": true
+  },
+  "cli.help.option.file": {
+    "text": "이 파일에서 첨부 파일을 읽습니다.",
+    "source": "35cd45fadc64",
+    "machineMade": true
+  },
+  "cli.help.option.confirm": {
+    "text": "검토에서 요구하는 값을 정확히 지정합니다.",
+    "source": "7b585931e06e",
+    "machineMade": true
+  },
+  "cli.help.option.output": {
+    "text": "이 경로에 다운로드를 저장합니다.",
+    "source": "3dad50b77f6b",
+    "machineMade": true
+  },
+  "cli.help.option.all": {
+    "text": "쿼리의 모든 페이지를 가져옵니다.",
+    "source": "1dd372465b6f",
+    "machineMade": true
+  },
+  "cli.help.option.preview": {
+    "text": "변경 사항과 실행 안내를 검토합니다.",
+    "source": "0d9e9b18c00c",
+    "machineMade": true
+  },
+  "cli.help.option.dryRun": {
+    "text": "복사한 장부 정보를 사용해 요청을 오프라인으로 준비합니다.",
+    "source": "630220dcf20e",
+    "machineMade": true
+  },
+  "cli.help.option.installationId": {
+    "text": "이 설치 ID에 명령을 연결합니다.",
+    "source": "149bb7b7f255",
+    "machineMade": true
+  },
+  "cli.help.idFromCommand": {
+    "text": "`{command}`에 표시되는 값을 사용합니다.",
+    "source": "70bf1a1cf1f2",
+    "machineMade": true
+  },
+  "cli.help.profileUnavailable": {
+    "text": "사용할 수 없음",
+    "source": "ba691ba042bc",
+    "machineMade": true
+  },
+  "cli.usage.unknownSchema": {
+    "text": "알 수 없는 스키마 {schema}입니다.",
+    "source": "b225f38d662c",
+    "machineMade": true
+  },
+  "cli.usage.confirmationRequired": {
+    "text": "--confirm {value}를 사용하세요.",
+    "source": "32a82133bf0d",
+    "machineMade": true
+  }
+}

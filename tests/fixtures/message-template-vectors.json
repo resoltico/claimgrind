@@ -1,0 +1,30 @@
+{
+  "accepted": [
+    { "source": "Reference {value}.", "arguments": { "value": "\u2068A-12\u2069" }, "expected": "Reference \u2068A-12\u2069." },
+    { "source": "قبل: {value}", "arguments": { "value": "A-12" }, "expected": "قبل: A-12" },
+    { "source": "Accepted.", "arguments": {}, "expected": "Accepted." },
+    { "source": "Whitespace { name }.", "arguments": { "name": "Ada" }, "expected": "Whitespace Ada." },
+    { "source": "Hello {name}.", "arguments": { "name": "Ada" }, "expected": "Hello Ada." },
+    { "source": "{name}, then {name}.", "arguments": { "name": "Ada" }, "expected": "Ada, then Ada." },
+    { "source": "Don't change {operationId}.", "arguments": { "operationId": "synthetic-id" }, "expected": "Don't change synthetic-id." },
+    { "source": "It''s {name}.", "arguments": { "name": "Ada" }, "expected": "It's Ada." },
+    { "source": "'{name}' is literal.", "arguments": {}, "expected": "{name} is literal." },
+    { "source": "'{'{name}'}'", "arguments": { "name": "Ada" }, "expected": "{Ada}" },
+    { "source": "This '{isn''t}' obvious.", "arguments": {}, "expected": "This {isn't} obvious." },
+    { "source": "'{unterminated", "arguments": {}, "expected": "{unterminated" },
+    { "source": "{value}", "arguments": { "value": "{name} '<script>'" }, "expected": "{name} '<script>'" },
+    { "source": "إجراء {name}\nDarbība {name}", "arguments": { "name": "synthetic" }, "expected": "إجراء synthetic\nDarbība synthetic" }
+  ],
+  "presentation": [
+    { "language": "ar", "key": "ui.before", "arguments": { "value": "A-12" }, "expected": "قبل: \u2068A-12\u2069" },
+    { "language": "ar", "key": "ui.actDescription", "arguments": { "label": "مرجع", "meaning": "{raw} 'A'" }, "expected": "\u2068مرجع\u2069: \u2068{raw} 'A'\u2069" },
+    { "language": "lv", "key": "ui.before", "arguments": { "value": "EXACT" }, "expected": "Pirms: EXACT" },
+    { "language": "en-XA", "key": "ui.before", "arguments": { "value": "EXACT-A" }, "expected": "⟦Bëëföörëë: EXACT-A⟧" },
+    { "language": "en-XA", "key": "ui.actDescription", "arguments": { "label": "EXACT-A", "meaning": "EXACT-B" }, "expected": "⟦EXACT-A: EXACT-B⟧" }
+  ],
+  "rejected": [
+    "", "   ", "{", "}", "{name", "{0}", "{a_b}", "{constructor}", "{toString}",
+    "{count, number}", "{when, date}", "{count, plural, other {items}}",
+    "{kind, select, other {item}}", "{outer{inner}}", "unsafe\u001b[31m", "unsafe\u202e", "unsafe\u0000", "<tag>", "unsafe\r"
+  ]
+}

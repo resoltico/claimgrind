@@ -1,0 +1,58 @@
+log_format claimgrind_edge escape=json
+  '{"kind":"edge","edgeRequestId":"$request_id","status":$status,"upstream":"$upstream_status","elapsed":$request_time}';
+
+server {
+    listen 8443 ssl default_server;
+    ssl_certificate /etc/claimgrind-tls/server.pem;
+    ssl_certificate_key /etc/claimgrind-tls/server.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+
+    # Request targets and headers can contain browser authorization material.
+    access_log /dev/stdout claimgrind_edge;
+    error_log /dev/null;
+
+    resolver 127.0.0.11 valid=5s ipv6=off;
+    set $claimgrind_upstream web:5443;
+    proxy_ssl_server_name on;
+    proxy_ssl_name ${CLAIMGRIND_PROXY_TLS_NAME};
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/claimgrind-tls/ca.pem;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header Connection "";
+    proxy_set_header Forwarded "";
+    proxy_set_header X-Forwarded-Host "";
+    proxy_set_header X-Forwarded-Proto "";
+    proxy_set_header X-Forwarded-For "";
+    proxy_set_header X-Request-ID "";
+    proxy_set_header ClaimGrind-Edge-Request $request_id;
+    include /etc/claimgrind-edge/headers.conf;
+    proxy_request_buffering off;
+    proxy_buffering off;
+    proxy_ignore_headers X-Accel-Buffering;
+    proxy_next_upstream off;
+    proxy_redirect off;
+    proxy_cache off;
+    proxy_intercept_errors off;
+    gzip off;
+
+    client_max_body_size 64k;
+    client_header_timeout 10s;
+    client_body_timeout 20s;
+    proxy_connect_timeout 3s;
+    proxy_send_timeout 20s;
+    proxy_read_timeout 35s;
+    send_timeout 20s;
+
+    location = /api/attachment.upload {
+        # AttachmentTransport.maximumUploadBytes for the fixed 65,536-byte manifest.
+        client_max_body_size 26284572;
+        proxy_pass https://$claimgrind_upstream;
+    }
+
+    location / {
+        proxy_pass https://$claimgrind_upstream;
+    }
+}

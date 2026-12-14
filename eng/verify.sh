@@ -1,0 +1,343 @@
+#!/usr/bin/env bash
+# Run every stage, --fast (no Docker), or named stages in order. CI calls the same stages.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+default_stages=(lint unit frontend workflows advisories integration acceptance)
+fast_stages=(lint unit frontend)
+valid_stages=("${default_stages[@]}" postgres server browsers acceptance-native acceptance-browser automation-contract)
+
+if [[ $# -eq 1 && "$1" == --help ]]; then
+  printf 'Usage: bash eng/verify.sh [--help | --fast | STAGE ...]\n\n'
+  printf 'Default stages: %s\n' "${default_stages[*]}"
+  printf 'Fast path without Docker: %s\n' "${fast_stages[*]}"
+  printf 'Valid stages: %s\n\n' "${valid_stages[*]}"
+  cat <<'EOF'
+Native acceptance selector
+  CLAIMGRIND_ACCEPTANCE_SHARD=walkthrough|remaining
+
+Browser selectors
+  CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE=chromium|firefox|webkit
+  CLAIMGRIND_ACCEPTANCE_BROWSER_SPEC=<Playwright file filter>
+  CLAIMGRIND_ACCEPTANCE_BROWSER_SHARD=<index>/<total> (applies to the selected engine)
+  See eng/ci_policy.py for the hosted browser shard allocation.
+
+With no selectors, native acceptance runs both groups and browser acceptance
+runs all engines. Firefox and WebKit run the @engine cases.
+EOF
+  exit 0
+fi
+
+if [[ $# -eq 0 ]]; then
+  stages=("${default_stages[@]}")
+elif [[ "$1" == --fast ]]; then
+  if [[ $# -ne 1 ]]; then
+    echo "--fast must be the sole argument" >&2
+    exit 64
+  fi
+  stages=("${fast_stages[@]}")
+else
+  stages=("$@")
+fi
+
+# Validate all arguments before restoring inputs or running a partial gate.
+for stage in "${stages[@]}"; do
+  valid=false
+  for candidate in "${valid_stages[@]}"; do
+    if [[ "${stage}" == "${candidate}" ]]; then
+      valid=true
+      break
+    fi
+  done
+  if ! ${valid}; then
+    echo "unknown stage: ${stage}" >&2
+    exit 64
+  fi
+done
+
+# These assignments are also the inputs each native stage executes.
+unit_projects=(tests/ClaimGrind.Tests/ClaimGrind.Tests.fsproj)
+postgres_projects=(tests/ClaimGrind.IntegrationTests/ClaimGrind.IntegrationTests.fsproj)
+server_projects=(tests/ClaimGrind.ServerTests/ClaimGrind.ServerTests.fsproj)
+acceptance_projects=(tests/ClaimGrind.AcceptanceTests/ClaimGrind.AcceptanceTests.fsproj)
+assigned_projects=("${unit_projects[@]}" "${postgres_projects[@]}" "${server_projects[@]}" "${acceptance_projects[@]}")
+
+for project in "${assigned_projects[@]}"; do
+  if [[ ! -f "${project}" ]]; then
+    echo "Assigned test project is absent: ${project}" >&2
+    exit 64
+  fi
+done
+# Directory.Build.props defines test projects by the Tests suffix; TestSupport is a library.
+for project in tests/*/*Tests.fsproj; do
+  assignments=0
+  for assigned in "${assigned_projects[@]}"; do
+    if [[ "${project}" == "${assigned}" ]]; then assignments=$((assignments + 1)); fi
+  done
+  if [[ "${assignments}" -ne 1 ]]; then
+    echo "Test project must be assigned to exactly one stage: ${project} (${assignments} assignments)" >&2
+    exit 64
+  fi
+done
+
+# Check the daemon once before any restore, build or browser download. Each fixture still
+# validates its pinned images and owns its isolated resources.
+for stage in "${stages[@]}"; do
+  case "${stage}" in
+    workflows | integration | postgres | server | acceptance | acceptance-native | acceptance-browser | automation-contract)
+      if ! command -v docker >/dev/null 2>&1 || ! docker info --format '{{.ServerVersion}}' >/dev/null; then
+        echo "Selected stages require a running Docker daemon; start Docker and retry." >&2
+        exit 69
+      fi
+      break ;;
+    *) : ;;
+  esac
+done
+
+# MTP rejects empty discovery. Check the fresh report for partial completion.
+tests() ( # <project> [configuration] [timeout] [settings] [filter]
+  umask 077
+  local report_root="${PWD}/artifacts/verification"
+  mkdir -p "${report_root}"
+  local report_directory
+  report_directory="$(mktemp -d "${report_root}/${stage}.XXXXXXXX")"
+  local report="${report_directory}/results.trx"
+  trap 'if [[ $? -eq 0 ]]; then
+    rm -rf -- "${report_directory}"
+  else
+    printf "Native test evidence retained privately in %s\n" "${report_directory}" >&2
+  fi' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  local test_command=(dotnet test --project "$1" --configuration "${2:-Release}" --no-build --no-restore
+    --zero-tests-policy=strict --timeout="${3:-30m}"
+    --report-trx --report-trx-filename="${report}")
+  local filter="${5:-}"
+  if [[ -n "${filter}" ]]; then test_command+=(--filter "${filter}"); fi
+  CLAIMGRIND_TEST_REPORT_DIRECTORY="${report_directory}" "${test_command[@]}" \
+    -- --settings="${PWD}/${4:-eng/expecto.runsettings}"
+  python3 eng/native_test_report.py "${report}"
+)
+
+native_restored=false
+restore_native() {
+  ${native_restored} && return
+  local target="${1:-ClaimGrind.slnx}"
+  dotnet restore "${target}" --locked-mode
+  if [[ "${target}" == ClaimGrind.slnx ]]; then native_restored=true; fi
+}
+
+node_restored=false
+restore_node() {
+  ${node_restored} && return
+  npm --prefix web ci
+  node_restored=true
+}
+
+build_native() {
+  local target="$1"
+  restore_native "${target}"
+  dotnet build "${target}" --configuration Release --no-restore
+}
+
+frontend_catalogs_prepared=false
+prepare_frontend_catalogs() {
+  ${frontend_catalogs_prepared} && return
+  restore_node
+  if [[ "${CLAIMGRIND_BROWSER_CATALOGS_PREPARED:-0}" != 1 ]]; then
+    npm --prefix web run prepare:catalogs
+  fi
+  frontend_catalogs_prepared=true
+}
+
+frontend_built=false
+build_frontend() {
+  ${frontend_built} && return
+  prepare_frontend_catalogs
+  npm --prefix web run build
+  frontend_built=true
+}
+
+lint() {
+  dotnet tool restore
+  dotnet fantomas --check src tests eng
+}
+
+advisories() {
+  restore_native
+  local result=0
+  dotnet list ClaimGrind.slnx package --vulnerable --include-transitive --no-restore --format json --output-version 1 \
+    | python3 eng/validate_advisories.py || result=$?
+  npm --prefix web audit --package-lock-only --audit-level=low || result=$?
+  return "${result}"
+}
+
+unit() {
+  local stage=unit project
+  python3 eng/versioning.py check
+  python3 - <<'PYTHON'
+import sys
+import unittest
+
+sys.path.insert(0, "eng")
+suites = [unittest.defaultTestLoader.loadTestsFromName(name) for name in ("test_versioning", "test_native_completion")]
+if any(suite.countTestCases() == 0 for suite in suites):
+    sys.exit("A required engineering test module is empty.")
+result = unittest.TextTestRunner().run(unittest.TestSuite(suites))
+sys.exit(not result.wasSuccessful() or result.testsRun == 0 or bool(result.skipped or result.expectedFailures))
+PYTHON
+  for project in "${unit_projects[@]}"; do
+    restore_native "${project}"
+    dotnet build "${project}" --configuration Debug --no-restore -p:Optimize=false
+    tests "${project}" Debug 15m
+  done
+  bash eng/check-disclosure-boundary.sh
+}
+
+frontend() {
+  prepare_frontend_catalogs
+  npm --prefix web run format:check
+  npm --prefix web run lint
+  npm --prefix web run typecheck
+  npm --prefix web run test:unit
+  npm --prefix web run dead-code
+  npm --prefix web run licenses:check
+  build_frontend
+}
+
+workflows() {
+  local script
+  local -a scripts=()
+  for script in eng/*.sh deployment/*.sh; do
+    if [[ -f "${script}" ]]; then scripts+=("${script}"); fi
+  done
+  python3 eng/test_ci.py
+  docker run --rm --label claimgrind.workflow-check=actionlint -v "${PWD}:/repo:ro" -w /repo --entrypoint /bin/sh \
+    rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
+    -ec 'shellcheck "$@"; exec actionlint -color' workflow-lint "${scripts[@]}"
+}
+
+integration() {
+  postgres
+  server
+}
+
+postgres() {
+  # Owner process tests publish the unified server, including its browser assets.
+  build_frontend
+  local stage=postgres project
+  for project in "${postgres_projects[@]}"; do
+    build_native "${project}"
+    tests "${project}" Release 30m eng/expecto.integration.runsettings 'FullyQualifiedName!~opt-in read timing probe'
+  done
+}
+
+server() {
+  local stage=server project
+  for project in "${server_projects[@]}"; do
+    build_native "${project}"
+    tests "${project}" Release 20m
+  done
+}
+
+install_browsers() {
+  restore_node
+  local platform
+  platform="$(uname -s)"
+  if [[ "${platform}" == Linux ]]; then
+    (cd web && npm exec -- playwright install --with-deps "$@")
+    # Playwright's Linux dependency install already refreshed the package indexes.
+    if [[ "${CLAIMGRIND_CI_INSTALL_NSS_TOOLS:-0}" == 1 ]] && ! command -v certutil >/dev/null 2>&1; then
+      sudo apt-get install --yes --no-install-recommends libnss3-tools
+    fi
+  else
+    (cd web && npm exec -- playwright install "$@")
+  fi
+}
+
+browsers() {
+  local engines=(chromium firefox webkit)
+  if [[ -n "${CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE+x}" ]]; then
+    case "${CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE}" in
+      chromium) engines=(chromium) ;;
+      firefox | webkit) engines=(chromium "${CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE}") ;;
+      *) echo "invalid browser engine" >&2; return 64 ;;
+    esac
+  fi
+  # The history probe needs full Chromium. CLI PKCE uses its headless shell on every shard.
+  install_browsers "${engines[@]}"
+}
+
+acceptance_prepared=false
+prepare_acceptance() {
+  ${acceptance_prepared} && return
+  build_native "${acceptance_projects[0]}"
+  build_native src/ClaimGrind.Server/ClaimGrind.Server.fsproj
+  build_frontend
+  acceptance_prepared=true
+}
+
+acceptance-native() {
+  local filter='FullyQualifiedName!~published browser acceptance'
+  case "${CLAIMGRIND_ACCEPTANCE_SHARD:-}" in
+    "") ;;
+    walkthrough) filter+='&FullyQualifiedName~published walkthrough, exact replay, roles, stewardship, Unicode and checkpoint' ;;
+    remaining) filter+='&FullyQualifiedName!~published walkthrough, exact replay, roles, stewardship, Unicode and checkpoint' ;;
+    *) echo "invalid native acceptance shard" >&2; return 64 ;;
+  esac
+  prepare_acceptance
+  local stage=acceptance-native project
+  for project in "${acceptance_projects[@]}"; do
+    tests "${project}" Release 40m eng/expecto.acceptance.runsettings "${filter}"
+  done
+}
+
+automation-contract() (
+  local python="${CLAIMGRIND_AUTOMATION_BOOTSTRAP_PYTHON:-python3.14}"
+  local required=3.14.11
+  local version
+  if ! command -v "${python}" >/dev/null ||
+    ! version="$("${python}" -c 'import platform; print(platform.python_version())')" ||
+    [[ "${version}" != "${required}" ]]; then
+    printf 'The independent consumer requires Python %s. Set CLAIMGRIND_AUTOMATION_BOOTSTRAP_PYTHON to that interpreter.\n' "${required}" >&2
+    return 69
+  fi
+  install_browsers chromium
+  local scratch
+  scratch="$(mktemp -d)"
+  trap 'rm -rf -- "${scratch}"' EXIT
+  "${python}" -m venv "${scratch}/venv"
+  export CLAIMGRIND_AUTOMATION_CONSUMER_PYTHON="${scratch}/venv/bin/python"
+  "${CLAIMGRIND_AUTOMATION_CONSUMER_PYTHON}" -m pip install --disable-pip-version-check --no-deps \
+    -r tests/ClaimGrind.AcceptanceTests/AutomationContract/requirements.txt
+  prepare_acceptance
+  local stage=automation-contract
+  tests "${acceptance_projects[0]}" Release 15m eng/expecto.acceptance.runsettings 'FullyQualifiedName~published independent automation contract'
+)
+
+acceptance-browser() {
+  prepare_acceptance
+  # Run once on the Chromium qualification shard with the SDK, Node, and browser available.
+  if [[ "${CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE:-chromium}" == chromium &&
+        "${CLAIMGRIND_ACCEPTANCE_BROWSER_SHARD:-1/1}" == 1/* &&
+        -z "${CLAIMGRIND_ACCEPTANCE_BROWSER_SPEC:-}" ]]; then
+    node web/tests/qualification/catalog-cutover.mjs
+  fi
+  # One native case sequences selected engines with their own fixture/bootstrap/readback.
+  local stage=acceptance-browser project browser_timeout=45m
+  if [[ -z "${CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE+x}" ]]; then browser_timeout=130m; fi
+  for project in "${acceptance_projects[@]}"; do
+    tests "${project}" Release "${browser_timeout}" eng/expecto.acceptance.runsettings 'FullyQualifiedName~published browser acceptance'
+  done
+}
+
+acceptance() {
+  acceptance-native
+  acceptance-browser
+}
+
+for stage in "${stages[@]}"; do
+  "${stage}"
+done
+platform="$(uname -s)"
+printf 'Stages passed on %s: %s\n' "${platform}" "${stages[*]}"

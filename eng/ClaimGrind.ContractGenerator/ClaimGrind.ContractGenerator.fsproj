@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><DefineConstants>$(DefineConstants);CONTRACT_GENERATION</DefineConstants></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/ClaimGrind.Application.Contracts/ClaimGrind.Application.Contracts.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Cli/ClaimGrind.Cli.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Server/ClaimGrind.Server.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Json/ClaimGrind.Json.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Wire/ClaimGrind.Wire.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Presentation/ClaimGrind.Presentation.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Domain/ClaimGrind.Domain.fsproj" />
+    <PackageReference Include="Meziantou.Framework.Unicode" />
+    <Compile Include="AuthoredMessages.fs" />
+    <Compile Include="CatalogRendering.fs" />
+    <Compile Include="TaskMetadata.fs" />
+    <Compile Include="BrowserPatterns.fs" />
+    <Compile Include="ResponseDecoders.fs" />
+    <Compile Include="TypeScript.fs" />
+    <Compile Include="Terms.fs" />
+    <Compile Include="VocabularyValidation.fs" />
+    <Compile Include="MessageRegisters.fs" />
+    <Compile Include="CatalogValidation.fs" />
+    <Compile Include="MessageGeneration.fs" />
+    <Compile Include="Documents.fs" />
+    <Compile Include="ArtifactPublication.fs" />
+    <Compile Include="Artifacts.fs" />
+    <Compile Include="Program.fs" />
+    <EmbeddedResource Include="../../src/ClaimGrind.Presentation/Messages/Localization/LocalizationPolicy.fs" LogicalName="ClaimGrind.BrowserCatalogPolicy.fs" />
+    <EmbeddedResource Include="../../web/locales/*.json" LogicalName="ClaimGrind.Localization.%(Filename).browser%(Extension)" />
+    <EmbeddedResource Include="../../src/ClaimGrind.Cli/Localization/*.json" LogicalName="ClaimGrind.Localization.%(Filename).cli%(Extension)" />
+    <EmbeddedResource Include="../../src/ClaimGrind.Presentation/Messages/Localization/*.json" LogicalName="ClaimGrind.Localization.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

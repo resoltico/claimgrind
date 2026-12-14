@@ -1,0 +1,402 @@
+namespace ClaimGrind.Server
+
+open System
+open System.Diagnostics
+open System.Collections.Generic
+open ClaimGrind.Application
+open System.Threading
+open System.Threading.RateLimiting
+open ClaimGrind.Domain
+
+/// Per-process resource policy. Queued writers cannot consume every ingress slot.
+module internal AdmissionPolicy =
+    let ingress = 256
+    let inFlightPerPrincipal = 16
+    let cookieAuthentication = 2
+    let authenticationQueueWait = TimeSpan.FromSeconds 2.
+    let bearerAuthentication = 2
+    let interactiveAuthentication = 2
+    let sessions = 4
+    let primaryObservation = 1
+    let housekeeping = 1
+    let digest = 1
+    let maximumCorePermits = 4
+    let attachmentTransfers = 2
+    let csvDeliveries = 2
+    let attachmentTransferDeadline = TimeSpan.FromSeconds 180.
+
+    let maximumQueuedWriters = 8
+    let principalWriteQueue = 4
+    let principalWriteQueueWait = TimeSpan.FromSeconds 2.
+
+    let maximumPartitions = ingress
+    // The witness observes its own pool. This count covers primary work only.
+    let minimumPoolCapacity permits =
+        2 * permits + sessions + primaryObservation + housekeeping
+
+/// Capacity rejection before an action must not be mistaken for an invalid or expired ticket.
+type internal AdmissionRejectedException() =
+    inherit Exception("Authentication storage admission is busy.")
+
+type internal RuntimeStoppingException() =
+    inherit Exception("The runtime has closed admission.")
+
+/// No action callback has started when a workload permit cannot be acquired.
+type internal WorkloadAdmissionRejectedException() =
+    inherit Exception("Storage workload admission is busy.")
+
+[<RequireQualifiedAccess>]
+type internal RequestWorkload =
+    | Read
+    | Write
+
+[<RequireQualifiedAccess>]
+type internal AdmissionGate =
+    | Ingress
+    | PrincipalRequest
+    | Cookie
+    | Bearer
+    | Interactive
+    | Read
+    | Write
+    | CsvDelivery
+    | AttachmentTransfer
+    | SessionStore
+
+module internal AdmissionLease =
+    let once release =
+        let mutable disposed = 0
+
+        { new IDisposable with
+            member _.Dispose() =
+                if Interlocked.Exchange(&disposed, 1) = 0 then
+                    release ()
+        }
+
+    let limiter permits queued =
+        new ConcurrencyLimiter(
+            ConcurrencyLimiterOptions(
+                PermitLimit = permits,
+                QueueLimit = queued,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst
+            )
+        )
+
+    let private wait =
+        Service.metrics.CreateHistogram<double>("claimgrind.admission.wait.duration", "s")
+
+    let private started =
+        Service.metrics.CreateCounter<int64>("claimgrind.admission.started")
+
+    let private finished =
+        Service.metrics.CreateCounter<int64>("claimgrind.admission.finished")
+
+    let private gates =
+        [
+            AdmissionGate.Ingress, "ingress"
+            AdmissionGate.PrincipalRequest, "principal_request"
+            AdmissionGate.Cookie, "cookie"
+            AdmissionGate.Bearer, "bearer"
+            AdmissionGate.Interactive, "interactive"
+            AdmissionGate.Read, "read"
+            AdmissionGate.Write, "write"
+            AdmissionGate.CsvDelivery, "csv_delivery"
+            AdmissionGate.AttachmentTransfer, "attachment_transfer"
+            AdmissionGate.SessionStore, "session_store"
+        ]
+        |> Seq.mapi (fun index (gate, name) ->
+            gate, (index, KeyValuePair<string, obj>("gate", name)))
+        |> Map.ofSeq
+
+    let private activity = Array.zeroCreate<int64> gates.Count
+    let private tag gate = snd gates[gate]
+
+    let private _active =
+        let snapshot () =
+            gates
+            |> Map.toSeq
+            |> Seq.map (fun (_, (index, labels)) ->
+                System.Diagnostics.Metrics.Measurement<int64>(
+                    Volatile.Read(&activity[index]),
+                    labels
+                ))
+
+        Service.metrics.CreateObservableGauge<int64>(
+            "claimgrind.admission.active",
+            Func<IEnumerable<System.Diagnostics.Metrics.Measurement<int64>>>(snapshot)
+        )
+
+    let private measure action =
+        try
+            action ()
+        with _ ->
+            ()
+
+    let observeWait workload =
+        let start = Stopwatch.GetTimestamp()
+
+        once (fun () ->
+            measure (fun () ->
+                wait.Record(Stopwatch.GetElapsedTime(start).TotalSeconds, tag workload)))
+
+    let observeWork gate =
+        let index, labels = gates[gate]
+        Interlocked.Increment(&activity[index]) |> ignore
+        measure (fun () -> started.Add(1L, labels))
+
+        once (fun () ->
+            Interlocked.Decrement(&activity[index]) |> ignore
+            measure (fun () -> finished.Add(1L, labels)))
+
+/// Authenticated requests own a slot from admission through response completion.
+type internal InFlightRequests() =
+    let sync = obj ()
+    let mutable counts: Map<PrincipalKey, int> = Map.empty
+
+    member _.TryAcquire(principal) =
+        use _wait = AdmissionLease.observeWait AdmissionGate.PrincipalRequest
+
+        let accepted =
+            lock sync (fun () ->
+                let count = Map.tryFind principal counts |> Option.defaultValue 0
+
+                if count = AdmissionPolicy.inFlightPerPrincipal then
+                    false
+                else
+                    counts <- Map.add principal (count + 1) counts
+                    true)
+
+        if accepted then
+            let active = AdmissionLease.observeWork AdmissionGate.PrincipalRequest
+
+            Some(
+                AdmissionLease.once (fun () ->
+                    lock sync (fun () ->
+                        match counts[principal] with
+                        | 1 -> counts <- Map.remove principal counts
+                        | count -> counts <- Map.add principal (count - 1) counts)
+
+                    active.Dispose())
+            )
+        else
+            None
+
+/// Minimal API results execute after the handler returns. The request scope owns their permit.
+type internal RequestCapacity() =
+    let mutable owned: IDisposable option = None
+
+    member _.Own(lease: IDisposable) =
+        match owned with
+        | Some _ -> invalidOp "A request already owns its workload capacity."
+        | None -> owned <- Some lease
+
+    interface IDisposable with
+        member _.Dispose() =
+            owned |> Option.iter _.Dispose()
+            owned <- None
+
+/// Delivery has a process limit and one in-flight object per principal.
+type internal DeliveryAdmission(limit: int, gate: AdmissionGate) =
+    let sync = obj ()
+    let mutable owners: Set<PrincipalKey> = Set.empty
+
+    member _.TryAcquire(principal) =
+        use _wait = AdmissionLease.observeWait gate
+
+        let acquired =
+            lock sync (fun () ->
+                if owners.Count >= limit || Set.contains principal owners then
+                    false
+                else
+                    owners <- Set.add principal owners
+                    true)
+
+        if acquired then
+            let active = AdmissionLease.observeWork gate
+
+            Some(
+                AdmissionLease.once (fun () ->
+                    lock sync (fun () -> owners <- Set.remove principal owners)
+                    active.Dispose())
+            )
+        else
+            None
+
+type internal AttachmentTransferAdmission() =
+    inherit DeliveryAdmission(AdmissionPolicy.attachmentTransfers, AdmissionGate.AttachmentTransfer)
+
+type internal CsvDeliveryAdmission() =
+    inherit DeliveryAdmission(AdmissionPolicy.csvDeliveries, AdmissionGate.CsvDelivery)
+
+[<NoEquality; NoComparison>]
+type private PrincipalPartition =
+    {
+        Limiter: ConcurrencyLimiter
+        mutable Holders: int
+    }
+
+/// Canonical authenticated identities own only live admissions, never an unbounded retained cache.
+type internal PrincipalAdmission(permits, queuedWriters) =
+    do
+        if
+            permits < 1
+            || permits > AdmissionPolicy.maximumCorePermits
+            || queuedWriters < 0
+            || queuedWriters > AdmissionPolicy.maximumQueuedWriters
+        then
+            invalidArg
+                (nameof permits)
+                "Admission capacities exceed the per-process resource policy."
+
+    // The configured core permit count bounds each process storage workload.
+    let reads = AdmissionLease.limiter permits AdmissionPolicy.ingress
+    let writes = AdmissionLease.limiter permits queuedWriters
+    let sync = obj ()
+    let mutable closed = false
+
+    let mutable partitions: Map<PrincipalKey * RequestWorkload, PrincipalPartition> =
+        Map.empty
+
+    let capacity =
+        function
+        | RequestWorkload.Read -> 2
+        | RequestWorkload.Write -> 1
+
+    let workload =
+        function
+        | RequestWorkload.Read -> reads
+        | RequestWorkload.Write -> writes
+
+    let release key partition =
+        lock sync (fun () ->
+            partition.Holders <- partition.Holders - 1
+
+            if partition.Holders = 0 then
+                partitions <- Map.remove key partitions
+                partition.Limiter.Dispose())
+
+    // Queued requests own a reference too: releasing an active request must not dispose their FIFO.
+    let reserve key =
+        lock sync (fun () ->
+            if closed then
+                None
+            else
+                let available =
+                    match Map.tryFind key partitions with
+                    | Some value -> Some value
+                    | None when partitions.Count < AdmissionPolicy.maximumPartitions ->
+                        let queued =
+                            if snd key = RequestWorkload.Read then
+                                8
+                            else
+                                AdmissionPolicy.principalWriteQueue
+
+                        let value =
+                            {
+                                Limiter = AdmissionLease.limiter (capacity (snd key)) queued
+                                Holders = 0
+                            }
+
+                        partitions <- Map.add key value partitions
+                        Some value
+                    | _ -> None
+
+                available
+                |> Option.map (fun partition ->
+                    partition.Holders <- partition.Holders + 1
+                    partition, AdmissionLease.once (fun () -> release key partition)))
+
+    member _.ActivePartitions = lock sync (fun () -> partitions.Count)
+
+    member _.ActiveReads =
+        int64 permits - (reads.GetStatistics() |> nonNull).CurrentAvailablePermits
+
+    member _.QueuedReads =
+        lock sync (fun () ->
+            partitions
+            |> Map.toSeq
+            |> Seq.sumBy (fun ((_, kind), partition) ->
+                if kind = RequestWorkload.Read then
+                    (partition.Limiter.GetStatistics() |> nonNull).CurrentQueuedCount
+                else
+                    0L))
+
+    member _.QueuedWriters = (writes.GetStatistics() |> nonNull).CurrentQueuedCount
+
+    member _.Acquire(principal, kind, token: CancellationToken) =
+        task {
+            let gate =
+                match kind with
+                | RequestWorkload.Read -> AdmissionGate.Read
+                | RequestWorkload.Write -> AdmissionGate.Write
+
+            use _wait = AdmissionLease.observeWait gate
+
+            match reserve (principal, kind) with
+            | None -> return None
+            | Some(partition, owner) ->
+                use waiting = CancellationTokenSource.CreateLinkedTokenSource token
+
+                if kind = RequestWorkload.Read then
+                    waiting.CancelAfter(TimeSpan.FromSeconds 5.0)
+                else
+                    waiting.CancelAfter AdmissionPolicy.principalWriteQueueWait
+
+                try
+                    let! principalLease = partition.Limiter.AcquireAsync(1, waiting.Token)
+
+                    if not principalLease.IsAcquired then
+                        principalLease.Dispose()
+                        owner.Dispose()
+                        return None
+                    else
+                        try
+                            let globalToken =
+                                if kind = RequestWorkload.Read then waiting.Token else token
+
+                            let! lease = (workload kind).AcquireAsync(1, globalToken)
+
+                            if lease.IsAcquired then
+                                let observation = AdmissionLease.observeWork gate
+
+                                return
+                                    Some(
+                                        AdmissionLease.once (fun () ->
+                                            try
+                                                lease.Dispose()
+                                            finally
+                                                principalLease.Dispose()
+                                                owner.Dispose()
+                                                observation.Dispose())
+                                    )
+                            else
+                                lease.Dispose()
+                                principalLease.Dispose()
+                                owner.Dispose()
+                                return None
+                        with error ->
+                            principalLease.Dispose()
+                            return raise error
+                with
+                | :? OperationCanceledException as error when
+                    error.CancellationToken = waiting.Token && token.IsCancellationRequested
+                    ->
+                    owner.Dispose()
+                    return raise (OperationCanceledException(token))
+                | :? OperationCanceledException when not token.IsCancellationRequested ->
+                    owner.Dispose()
+                    return None
+                | error ->
+                    owner.Dispose()
+                    return raise error
+        }
+
+    interface IDisposable with
+        member _.Dispose() =
+            lock sync (fun () -> closed <- true)
+            reads.Dispose()
+            writes.Dispose()
+
+            lock sync (fun () ->
+                for KeyValue(_, partition) in partitions do
+                    partition.Limiter.Dispose())

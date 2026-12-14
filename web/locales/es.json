@@ -1,0 +1,1157 @@
+{
+  "ui.filtersWithCount.zero": {
+    "text": "Filtros ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.one": {
+    "text": "Filtros ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.two": {
+    "text": "Filtros ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.few": {
+    "text": "Filtros ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.many": {
+    "text": "Filtros ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.other": {
+    "text": "Filtros ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.viewWithCount.zero": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.one": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.two": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.few": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.many": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.other": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.calendarFor": {
+    "text": "Calendario: {field}",
+    "source": "21b82ed744df",
+    "machineMade": true
+  },
+  "ui.caseReport": {
+    "text": "Informe de expedientes",
+    "source": "de231f61cd50",
+    "machineMade": true
+  },
+  "ui.reportPage": {
+    "text": "Página {page} del informe",
+    "source": "497f79fdfa97",
+    "machineMade": true
+  },
+  "ui.nextReportPage": {
+    "text": "Página siguiente del informe",
+    "source": "576ab2a77ae7",
+    "machineMade": true
+  },
+  "ui.restartReport": {
+    "text": "Reiniciar informe",
+    "source": "b4c20d320a54",
+    "machineMade": true
+  },
+  "ui.caseSelectionInvalid": {
+    "text": "Esta selección de expedientes no se puede usar.",
+    "source": "e0237f2d710a",
+    "machineMade": true
+  },
+  "ui.caseSelectionRepairField": {
+    "text": "Corrige o vacía el campo para usar los demás filtros.",
+    "source": "88617dde254e",
+    "machineMade": true
+  },
+  "ui.caseSelectionChooseValue": {
+    "text": "Elige un valor para conservar. Edítalo si hace falta y aplica la corrección.",
+    "source": "0924b744bc6b",
+    "machineMade": true
+  },
+  "ui.caseSelectionApply": {
+    "text": "Aplicar corrección",
+    "source": "deb2eb9c3eb2",
+    "machineMade": true
+  },
+  "ui.caseSelectionClear": {
+    "text": "Vaciar campo",
+    "source": "bbb79ede605b",
+    "machineMade": true
+  },
+  "ui.reportingDates": {
+    "text": "Fechas del informe",
+    "source": "274bd4f0d808",
+    "machineMade": true
+  },
+  "ui.about": {
+    "text": "Acerca de ClaimGrind",
+    "source": "b7aa60eda232",
+    "machineMade": true
+  },
+  "ui.accent": {
+    "text": "Color de acento",
+    "source": "12376f4cbd6c",
+    "machineMade": true
+  },
+  "ui.accentBlue": {
+    "text": "Azul",
+    "source": "ec7d56a01607",
+    "machineMade": true
+  },
+  "ui.accentGreen": {
+    "text": "Verde",
+    "source": "d486dfbd5fb5",
+    "machineMade": true
+  },
+  "ui.accentSet": {
+    "text": "Color de acento establecido en {value}.",
+    "source": "f4c95f4f6a4b",
+    "machineMade": true
+  },
+  "ui.actDescription": {
+    "text": "{label}: {meaning}",
+    "source": "7216b2a9dae5",
+    "machineMade": true
+  },
+  "ui.actorRequestRetained": {
+    "text": "Se conserva tu solicitud actual. Continúala o descártala antes de iniciar otra acción.",
+    "source": "700957242358",
+    "machineMade": true
+  },
+  "ui.after": {
+    "text": "Después: {value}",
+    "source": "7b7c2d72857a",
+    "machineMade": true
+  },
+  "ui.anyFilter": {
+    "text": "Cualquiera",
+    "source": "2b505597daa7",
+    "machineMade": true
+  },
+  "ui.appearance": {
+    "text": "Apariencia",
+    "source": "3907fa7f8072",
+    "machineMade": true
+  },
+  "ui.before": {
+    "text": "Antes: {value}",
+    "source": "f1db066ec43d",
+    "machineMade": true
+  },
+  "ui.canonicalCopyHint": {
+    "text": "Copiar este valor.",
+    "source": "8a31fb4c608d",
+    "machineMade": true
+  },
+  "ui.changeActDescription": {
+    "text": "¿Descartar este borrador y elegir otra acción?",
+    "source": "0db8e85a3b26",
+    "machineMade": true
+  },
+  "ui.changeActTitle": {
+    "text": "¿Descartar estos cambios del borrador?",
+    "source": "7dbba5ad2b76",
+    "machineMade": true
+  },
+  "ui.checkOutcome": {
+    "text": "Comprobar el estado",
+    "source": "69cd3590300a",
+    "machineMade": true
+  },
+  "ui.checkUnresolvedOperation": {
+    "text": "Comprobar ahora",
+    "source": "2937cffb37ab",
+    "machineMade": true
+  },
+  "ui.clearFilters": {
+    "text": "Vaciar filtros",
+    "source": "7179ea0035fc",
+    "machineMade": true
+  },
+  "ui.clearFilter": {
+    "text": "Vaciar el filtro {filter} {value}",
+    "source": "f6cb8d220089",
+    "machineMade": true
+  },
+  "ui.close": {
+    "text": "Cerrar",
+    "source": "7d9eb7acb13e",
+    "machineMade": true
+  },
+  "ui.continuePeopleRequest": {
+    "text": "Continuar la solicitud actual",
+    "source": "ec9e7079a21a",
+    "machineMade": true
+  },
+  "ui.copied": {
+    "text": "Copia completada: {label}.",
+    "source": "80a056eab235",
+    "machineMade": true
+  },
+  "ui.copy": {
+    "text": "Copiar {label}",
+    "source": "63ba394601c5",
+    "machineMade": true
+  },
+  "ui.copyFallback": {
+    "text": "Alternativa para copiar {label}",
+    "source": "540c6468b0a7",
+    "machineMade": true
+  },
+  "ui.countryName": {
+    "text": "{code}: {name}",
+    "source": "e92cdbf79c10",
+    "machineMade": true
+  },
+  "ui.countryUnassigned": {
+    "text": "{code} no es un código de país conocido. Compruébalo.",
+    "source": "c16222b929b3",
+    "machineMade": true
+  },
+  "ui.currentMode": {
+    "text": "Actualmente {value}",
+    "source": "dbdd7aa26011",
+    "machineMade": true
+  },
+  "ui.defaultAccent": {
+    "text": "Predeterminado",
+    "source": "21b111cbfe6e",
+    "machineMade": true
+  },
+  "ui.detectedLanguage": {
+    "text": "Detectado por el navegador",
+    "source": "1bec1fb0289f",
+    "machineMade": true
+  },
+  "ui.discardAndChange": {
+    "text": "Descartar y cambiar de acción",
+    "source": "ffdb3f134a5e",
+    "machineMade": true
+  },
+  "ui.discardAndLeave": {
+    "text": "Descartar y salir",
+    "source": "07e5b9156de3",
+    "machineMade": true
+  },
+  "ui.discardUnknownDescription": {
+    "text": "Este cambio podría estar registrado. Si lo descartas, esta página ya no podrá reenviarlo.",
+    "source": "28b3f2ec4ecf",
+    "machineMade": true
+  },
+  "ui.displayLocale": {
+    "text": "Formato de fechas y números",
+    "source": "c3e8e25f37a9",
+    "machineMade": true
+  },
+  "ui.displayLocaleSet": {
+    "text": "Formato de fechas y números establecido en {value}.",
+    "source": "ad65deea3ecb",
+    "machineMade": true
+  },
+  "ui.exactCaseReference": {
+    "text": "{label} (exacta)",
+    "source": "cf3a934bfd96",
+    "machineMade": true
+  },
+  "ui.exactPrincipalSubject": {
+    "text": "Introduzca el ID de inicio de sesión exacto.",
+    "source": "d809ce38c667",
+    "machineMade": true
+  },
+  "ui.exactOperationId": {
+    "text": "ID de operación exacto",
+    "source": "dbdca09f6e48",
+    "machineMade": true
+  },
+  "ui.filters": {
+    "text": "Más filtros",
+    "source": "b1ab49a6fedc",
+    "machineMade": true
+  },
+  "ui.findCase": {
+    "text": "Encontrar un expediente",
+    "source": "58d1af18c648",
+    "machineMade": true
+  },
+  "ui.formatPreview": {
+    "text": "Vista previa: {date} · {amount}",
+    "source": "e598c70b2351",
+    "machineMade": true
+  },
+  "ui.incompleteResponse": {
+    "text": "ClaimGrind envió una respuesta incompleta.",
+    "source": "faa74a8874c9",
+    "machineMade": true
+  },
+  "ui.keepEditing": {
+    "text": "Seguir editando",
+    "source": "e76fd2add010",
+    "machineMade": true
+  },
+  "ui.language": {
+    "text": "Idioma de la interfaz",
+    "source": "8027f432a7fb",
+    "machineMade": true
+  },
+  "ui.languageAppearance": {
+    "text": "Idioma y apariencia",
+    "source": "03ccd687bd8a",
+    "machineMade": true
+  },
+  "ui.languageLoadFailed": {
+    "text": "No se ha podido cargar el idioma. Tu idioma de trabajo no cambia.",
+    "source": "7a416cc61349",
+    "machineMade": true
+  },
+  "ui.languageRegion": {
+    "text": "Idioma y región",
+    "source": "003e875495c3",
+    "machineMade": true
+  },
+  "ui.languageSet": {
+    "text": "Idioma establecido en {value}.",
+    "source": "0861f62cf939",
+    "machineMade": true
+  },
+  "ui.leaveDraftDescription": {
+    "text": "¿Descartar este borrador y salir del editor?",
+    "source": "a7e0213e137c",
+    "machineMade": true
+  },
+  "ui.leaveUnchanged": {
+    "text": "Dejar sin cambios",
+    "source": "819f6b9f3880",
+    "machineMade": true
+  },
+  "ui.loading": {
+    "text": "Cargando…",
+    "source": "ba3bbbe10d8b",
+    "machineMade": true
+  },
+  "ui.loadingCases": {
+    "text": "Cargando expedientes…",
+    "source": "ac19ccc4e348",
+    "machineMade": true
+  },
+  "ui.loadingCurrentCase": {
+    "text": "Cargando el expediente actual…",
+    "source": "961f74c56236",
+    "machineMade": true
+  },
+  "ui.loadingHistory": {
+    "text": "Cargando actividad…",
+    "source": "a389c395010e",
+    "machineMade": true
+  },
+  "ui.loadingLanguage": {
+    "text": "Cargando el idioma…",
+    "source": "42609e39e159",
+    "machineMade": true
+  },
+  "ui.loadingSession": {
+    "text": "Cargando sesión…",
+    "source": "3d3c04cbc07b",
+    "machineMade": true
+  },
+  "ui.signInIncomplete": {
+    "text": "No se pudo completar el inicio de sesión.",
+    "source": "f6f1d86a127a",
+    "machineMade": true
+  },
+  "ui.restartSignIn": {
+    "text": "Reiniciar el inicio de sesión",
+    "source": "58c173e2e27e",
+    "machineMade": true
+  },
+  "ui.lookingUp": {
+    "text": "Consultando…",
+    "source": "a84f1079ee0e",
+    "machineMade": true
+  },
+  "ui.modeSet": {
+    "text": "Modo de color establecido en {value}.",
+    "source": "b525fa9e5b37",
+    "machineMade": true
+  },
+  "ui.moreCaseActions": {
+    "text": "Más acciones",
+    "source": "f8d46c2570e7",
+    "machineMade": true
+  },
+  "ui.nextMonth": {
+    "text": "Mes siguiente",
+    "source": "74e53211fef4",
+    "machineMade": true
+  },
+  "ui.observeOperation": {
+    "text": "Consultar el resultado registrado",
+    "source": "6afd2a4b367f",
+    "machineMade": true
+  },
+  "ui.operationLookup": {
+    "text": "Consulta de operaciones",
+    "source": "2bc69d814487",
+    "machineMade": true
+  },
+  "ui.operationUnresolved": {
+    "text": "Aún sin confirmar.",
+    "source": "3ce10de819f7",
+    "machineMade": true
+  },
+  "ui.pageNotFound": {
+    "text": "Página no encontrada",
+    "source": "a469ab4ca4e5",
+    "machineMade": true
+  },
+  "ui.pageNotFoundDescription": {
+    "text": "La dirección no identifica ninguna página de ClaimGrind.",
+    "source": "b0081ec2759e",
+    "machineMade": true
+  },
+  "ui.pairedFacts": {
+    "text": "{first} y {second}",
+    "source": "a8c60ace0cf1",
+    "machineMade": true
+  },
+  "ui.preferencesNotSaved": {
+    "text": "Las preferencias funcionan durante esta sesión, pero no se han podido guardar en este navegador.",
+    "source": "861ebb38b269",
+    "machineMade": true
+  },
+  "ui.preparingRecovery": {
+    "text": "Guardando…",
+    "source": "23e39291d613",
+    "machineMade": true
+  },
+  "ui.previewing": {
+    "text": "Revisando…",
+    "source": "fcc53388888f",
+    "machineMade": true
+  },
+  "ui.previousMonth": {
+    "text": "Mes anterior",
+    "source": "6a2769502a5d",
+    "machineMade": true
+  },
+  "ui.primary": {
+    "text": "Principal",
+    "source": "efe10c80ec8a",
+    "machineMade": true
+  },
+  "ui.pseudo": {
+    "text": "Inglés ampliado (prueba de diseño)",
+    "source": "6f81f6466cb2",
+    "machineMade": true
+  },
+  "ui.recovery": {
+    "text": "Cambios sin confirmar",
+    "source": "5907dc3e66b9",
+    "machineMade": true
+  },
+  "ui.recoveryDescription": {
+    "text": "No pudimos confirmar si estos cambios se registraron. ClaimGrind los comprueba por ti. Una vez transcurrido {window} desde que se preparó el cambio, una comprobación satisfactoria puede confirmar de forma definitiva que no consta en el historial actual. Después de una restauración, pide al operador que confirme que el historial restaurado abarca el resultado anterior antes de repetir el cambio.",
+    "source": "e365b65dd4b7",
+    "machineMade": true
+  },
+  "ui.recoveryEmpty": {
+    "text": "No hay cambios sin confirmar.",
+    "source": "c2d34418a5dd",
+    "machineMade": true
+  },
+  "ui.recoveryCoordinationUnavailable": {
+    "text": "La recuperación automática está en pausa. Compruebe manualmente una operación guardada o restablezca el acceso al almacenamiento del navegador para reanudar las comprobaciones automáticas.",
+    "source": "8a69c206fcd3",
+    "machineMade": true
+  },
+  "ui.recoveryEarlierFormat": {
+    "text": "Se conservan tus registros de recuperación anteriores. Usa la versión anterior de ClaimGrind y su servicio para comprobar esos cambios.",
+    "source": "15759006d054",
+    "machineMade": true
+  },
+  "ui.recoveryDamagedRecord": {
+    "text": "No se pudieron identificar o leer algunos registros de recuperación. Se conservan. Si conoces un ID de operación, puedes comprobarlo directamente.",
+    "source": "b169f2312f6d",
+    "machineMade": true
+  },
+  "ui.recoveryListingUnavailable": {
+    "text": "No se pueden leer ni actualizar las identidades de recuperación. Se conservan los registros existentes. Restablece el acceso al almacenamiento o resuelve los registros anteriores con el cliente correspondiente antes de volver a intentarlo.",
+    "source": "e2277d9e955f",
+    "machineMade": true
+  },
+  "ui.recoveryUnavailable": {
+    "text": "No enviada: el almacenamiento de recuperación no está disponible. Activa el almacenamiento del sitio o libera espacio y vuelve a intentarlo. Tu solicitud no se ha enviado.",
+    "source": "d65945e86bb7",
+    "machineMade": true
+  },
+  "ui.refreshWork": {
+    "text": "Actualizar la tramitación",
+    "source": "d8c38c942d9d",
+    "machineMade": true
+  },
+  "ui.reloadContract": {
+    "text": "Recargar la página",
+    "source": "437d0d63bfbd",
+    "machineMade": true
+  },
+  "ui.reloadCurrentCase": {
+    "text": "Volver a cargar el expediente actual",
+    "source": "dfad4aa77ca3",
+    "machineMade": true
+  },
+  "ui.reloadInterface": {
+    "text": "Volver a cargar la interfaz",
+    "source": "bdc3a5a1699e",
+    "machineMade": true
+  },
+  "ui.retryExact": {
+    "text": "Enviar de nuevo",
+    "source": "feead925e260",
+    "machineMade": true
+  },
+  "ui.retryExactDescription": {
+    "text": "Reenviar envía exactamente el mismo cambio; no puede registrarse dos veces. Si sales de esta página, abre Cambios sin confirmar para ver la respuesta.",
+    "source": "534e3823f248",
+    "machineMade": true
+  },
+  "ui.retryLanguage": {
+    "text": "Volver a cargar el idioma",
+    "source": "0c776ceb4592",
+    "machineMade": true
+  },
+  "ui.retryView": {
+    "text": "Reintentar la carga",
+    "source": "a0f859bc4db2",
+    "machineMade": true
+  },
+  "ui.returnToCase": {
+    "text": "Volver al expediente",
+    "source": "7a55d0a50325",
+    "machineMade": true
+  },
+  "ui.returnToEdit": {
+    "text": "Volver a editar",
+    "source": "afc22f861264",
+    "machineMade": true
+  },
+  "ui.rightToLeft": {
+    "text": "De derecha a izquierda",
+    "source": "4667424121a6",
+    "machineMade": true
+  },
+  "ui.scalarCount.zero": {
+    "text": "Caracteres: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.one": {
+    "text": "Caracteres: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.two": {
+    "text": "Caracteres: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.few": {
+    "text": "Caracteres: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.many": {
+    "text": "Caracteres: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.other": {
+    "text": "Caracteres: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.settings": {
+    "text": "Ajustes",
+    "source": "74a883a037bc",
+    "machineMade": true
+  },
+  "ui.settingsIntroduction": {
+    "text": "Estas preferencias se aplican a este navegador. Nunca cambian los valores registrados.",
+    "source": "2364c3aaf5d9",
+    "machineMade": true
+  },
+  "ui.shell.businessDateChanged": {
+    "text": "La fecha operativa es ahora {date}. Actualiza para renovar las fechas de vencimiento.",
+    "source": "efb3f0ec78c4",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.zero": {
+    "text": "Cambios sin confirmar: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.one": {
+    "text": "Cambio sin confirmar: {count}",
+    "source": "807a568d1d06",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.two": {
+    "text": "Cambios sin confirmar: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.few": {
+    "text": "Cambios sin confirmar: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.many": {
+    "text": "Cambios sin confirmar: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.other": {
+    "text": "Cambios sin confirmar: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.signIn": {
+    "text": "Iniciar sesión",
+    "source": "bfd402b2f6f3",
+    "machineMade": true
+  },
+  "ui.signInTitle": {
+    "text": "Iniciar sesión en el registro de expedientes",
+    "source": "df2702f36960",
+    "machineMade": true
+  },
+  "ui.signOut": {
+    "text": "Cerrar sesión",
+    "source": "48f0d3d397d4",
+    "machineMade": true
+  },
+  "ui.submitting": {
+    "text": "Registrando…",
+    "source": "7ea93caac0f5",
+    "machineMade": true
+  },
+  "ui.theme": {
+    "text": "Tema",
+    "source": "efb52e7172b7",
+    "machineMade": true
+  },
+  "ui.themeAccessibility": {
+    "text": "Ambos colores de acento admiten los modos claro y oscuro. Los ajustes de contraste de tu dispositivo se respetan automáticamente.",
+    "source": "efad81ae5929",
+    "machineMade": true
+  },
+  "ui.themeDark": {
+    "text": "Oscuro",
+    "source": "60acc53f13a5",
+    "machineMade": true
+  },
+  "ui.themeLight": {
+    "text": "Claro",
+    "source": "dbcd5e7bb7a0",
+    "machineMade": true
+  },
+  "ui.themeSystem": {
+    "text": "Igual que el dispositivo",
+    "source": "5e4aca65d4a4",
+    "machineMade": true
+  },
+  "ui.tryAgain": {
+    "text": "Volver a intentarlo",
+    "source": "d8b8392e2c54",
+    "machineMade": true
+  },
+  "ui.unchangedUntilSubmit": {
+    "text": "No se registra nada hasta que confirmes.",
+    "source": "23eba3cab92a",
+    "machineMade": true
+  },
+  "ui.viewLoadFailed": {
+    "text": "No se ha podido cargar esta vista. Reintenta la carga o recarga cuando puedas abandonar tu trabajo actual.",
+    "source": "8d021b7893a2",
+    "machineMade": true
+  },
+  "ui.viewLoading": {
+    "text": "Cargando la vista…",
+    "source": "a91ca23dc6a9",
+    "machineMade": true
+  },
+  "ui.worklistSearch": {
+    "text": "Filtrar esta vista",
+    "source": "c2eec812666c",
+    "machineMade": true
+  },
+  "ui.timeline.title": {
+    "text": "Actividad",
+    "source": "38da1505ca83",
+    "machineMade": true
+  },
+  "ui.timeline.filter": {
+    "text": "Filtrar la actividad",
+    "source": "3b9995d82ed9",
+    "machineMade": true
+  },
+  "ui.timeline.all": {
+    "text": "Todo",
+    "source": "75304cf77db0",
+    "machineMade": true
+  },
+  "ui.accessState.check": {
+    "text": "Comprobar el acceso",
+    "source": "abb9a172a69b",
+    "machineMade": true
+  },
+  "ui.conflict.kept": {
+    "text": "Se conserva tu borrador. Revisa los cambios antes de prepararlo con respecto a la última versión.",
+    "source": "8613834e4066",
+    "machineMade": true
+  },
+  "ui.conflict.loading": {
+    "text": "Cargando la última versión…",
+    "source": "69b1810710e3",
+    "machineMade": true
+  },
+  "ui.conflict.reviewLatest": {
+    "text": "Revisar con la última versión",
+    "source": "f0124537d549",
+    "machineMade": true
+  },
+  "ui.enterDetails": {
+    "text": "Introducir los datos",
+    "source": "ebaf73345eea",
+    "machineMade": true
+  },
+  "ui.review.checked": {
+    "text": "Comprobado {when}.",
+    "source": "e249af3ff82a",
+    "machineMade": true
+  },
+  "ui.manualFilters": {
+    "text": "Filtros manuales",
+    "source": "8184694f3ff6",
+    "machineMade": true
+  },
+  "ui.changeResponsible": {
+    "text": "Cambiar",
+    "source": "c0bf75bd78bf",
+    "machineMade": true
+  },
+  "ui.checking": {
+    "text": "Comprobando",
+    "source": "0dfe1d63c9d8",
+    "machineMade": true
+  },
+  "ui.editSummary": {
+    "text": "Editar resumen de tramitación",
+    "source": "732bb0a64015",
+    "machineMade": true
+  },
+  "ui.moreNotes": {
+    "text": "Más notas",
+    "source": "290e950a5d5c",
+    "machineMade": true
+  },
+  "ui.notePlaceholder": {
+    "text": "Escriba una nota…",
+    "source": "14d759598e8e",
+    "machineMade": true
+  },
+  "ui.showAllNotes": {
+    "text": "Mostrar todas las notas",
+    "source": "28d554a1cdb1",
+    "machineMade": true
+  },
+  "ui.openCase": {
+    "text": "Abrir expediente",
+    "source": "c9479e041f82",
+    "machineMade": true
+  },
+  "ui.recoveryIdentityOnly": {
+    "text": "Aquí solo se guarda la identidad del cambio. No se guardan los detalles del expediente ni la solicitud original.",
+    "source": "17dd96ae28f7",
+    "machineMade": true
+  },
+  "ui.choiceNotOffered": {
+    "text": "No disponible con los datos actuales.",
+    "source": "d43925e74ff6",
+    "machineMade": true
+  },
+  "ui.morePayments": {
+    "text": "Más pagos",
+    "source": "a5bbc385d875",
+    "machineMade": true
+  },
+  "ui.showAllPayments": {
+    "text": "Mostrar todos los pagos",
+    "source": "e1c9ee7b6ef7",
+    "machineMade": true
+  },
+  "ui.resourceUnavailable": {
+    "text": "Este elemento no está disponible.",
+    "source": "46275555e5f4",
+    "machineMade": true
+  },
+  "ui.moreRoles": {
+    "text": "Más roles",
+    "source": "729c5362a7b7",
+    "machineMade": true
+  },
+  "ui.reloadRoles": {
+    "text": "Volver a cargar roles",
+    "source": "ecbf19f17ed8",
+    "machineMade": true
+  },
+  "ui.rolesEnd": {
+    "text": "Se muestran todos los roles.",
+    "source": "d7fa749d2b8a",
+    "machineMade": true
+  },
+  "ui.rolesPartial": {
+    "text": "Solo se muestran algunos roles.",
+    "source": "391d53d153f3",
+    "machineMade": true
+  },
+  "ui.downloadFailed": {
+    "text": "El navegador no pudo guardar la descarga. Inténtelo de nuevo.",
+    "source": "e3c4b2089bc4",
+    "machineMade": true
+  },
+  "ui.clearCaseRestriction": {
+    "text": "Vaciar restricción de expediente",
+    "source": "76ab14deda9c",
+    "machineMade": true
+  },
+  "ui.attachments.cancelTransfer": {
+    "text": "Cancelar transferencia",
+    "source": "f48e8dc778dc",
+    "machineMade": true
+  },
+  "ui.attachments.previewReady": {
+    "text": "Vista previa lista.",
+    "source": "4c10ad6f2a30",
+    "machineMade": true
+  },
+  "ui.attachments.transferPending": {
+    "text": "La transferencia del adjunto está en curso.",
+    "source": "af3d3c4c4e5e",
+    "machineMade": true
+  },
+  "ui.attachments.transferStopping": {
+    "text": "Se está cancelando la transferencia.",
+    "source": "3dddcab53e5a",
+    "machineMade": true
+  },
+  "ui.attachments.file": {
+    "text": "Seleccionar archivo",
+    "source": "3e10c3cd6e0d",
+    "machineMade": true
+  },
+  "ui.previousPage": {
+    "text": "Página anterior",
+    "source": "1208ec01f223",
+    "machineMade": true
+  },
+  "ui.documentPage.zero": {
+    "text": "Página {page} de {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.one": {
+    "text": "Página {page} de {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.two": {
+    "text": "Página {page} de {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.few": {
+    "text": "Página {page} de {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.many": {
+    "text": "Página {page} de {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.other": {
+    "text": "Página {page} de {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.exportCasesCsv": {
+    "text": "Lista de expedientes (CSV)",
+    "source": "cfbfb0d221c6",
+    "machineMade": true
+  },
+  "ui.csvDownloadStarted": {
+    "text": "Se ha iniciado la descarga del CSV.",
+    "source": "097ac4deef28",
+    "machineMade": true
+  },
+  "ui.exportReportCsv": {
+    "text": "Exportar informe en CSV",
+    "source": "59502c05a50e",
+    "machineMade": true
+  },
+  "ui.applyFilters": {
+    "text": "Aplicar filtros",
+    "source": "d80ab19b7edb",
+    "machineMade": true
+  },
+  "ui.cancelChanges": {
+    "text": "Cancelar",
+    "source": "19766ed6ccb2",
+    "machineMade": true
+  },
+  "ui.accountAccessHistory": {
+    "text": "Historial de acceso de la cuenta",
+    "source": "ed6a3714adfd",
+    "machineMade": true
+  },
+  "ui.legalLicense": {
+    "text": "Licencia",
+    "source": "c011d6097bfb",
+    "machineMade": true
+  },
+  "ui.legalSource": {
+    "text": "Código fuente de esta compilación",
+    "source": "a952e15e6036",
+    "machineMade": true
+  },
+  "ui.legalProjectNotice": {
+    "text": "Detalles de licencia y código fuente",
+    "source": "f43f39d1928d",
+    "machineMade": true
+  },
+  "ui.legalThirdParty": {
+    "text": "Avisos de terceros",
+    "source": "8fadbc8de273",
+    "machineMade": true
+  },
+  "ui.legalCommercial": {
+    "text": "Condiciones comerciales",
+    "source": "9854bf4c0f5d",
+    "machineMade": true
+  },
+  "ui.more": {
+    "text": "Más",
+    "source": "d47d7cb0e4f8",
+    "machineMade": true
+  },
+  "ui.viewDetails": {
+    "text": "Ver detalles",
+    "source": "d1bf045bb524",
+    "machineMade": true
+  },
+  "ui.actionsFor": {
+    "text": "Acciones para {row}",
+    "source": "87c9115d0ea0",
+    "machineMade": true
+  },
+  "ui.moreViews": {
+    "text": "Más vistas",
+    "source": "76c7269afa9f",
+    "machineMade": true
+  },
+  "ui.loadMore": {
+    "text": "Cargar más",
+    "source": "ac8991ef0101",
+    "machineMade": true
+  },
+  "ui.updatedAt": {
+    "text": "Actualizado a las {time}",
+    "source": "2f87419441e6",
+    "machineMade": true
+  },
+  "ui.refresh": {
+    "text": "Actualizar",
+    "source": "0e9161011702",
+    "machineMade": true
+  },
+  "ui.breadcrumb": {
+    "text": "Ruta de navegación",
+    "source": "2bd873d6c734",
+    "machineMade": true
+  },
+  "ui.viewReceipt": {
+    "text": "Ver comprobante",
+    "source": "3e6385652ed9",
+    "machineMade": true
+  },
+  "ui.export": {
+    "text": "Exportar",
+    "source": "3664895579f0",
+    "machineMade": true
+  },
+  "ui.refreshFailed": {
+    "text": "No se pudo actualizar",
+    "source": "df136418e4cc",
+    "machineMade": true
+  },
+  "ui.retryRefresh": {
+    "text": "Reintentar",
+    "source": "942087cc2d41",
+    "machineMade": true
+  },
+  "ui.filtersSheet": {
+    "text": "Filtros",
+    "source": "546ebb8eb993",
+    "machineMade": true
+  },
+  "ui.rowActionLabel": {
+    "text": "{action}: {row}",
+    "source": "87eab2e0b1df",
+    "machineMade": true
+  },
+  "ui.attachments.drop": {
+    "text": "Soltar o pegar un archivo",
+    "source": "4ee57a15a346",
+    "machineMade": true
+  },
+  "ui.incompatiblePreferences": {
+    "text": "ClaimGrind no puede leer tus preferencias guardadas. Los cambios se aplican solo a esta sesión hasta que las restablezcas.",
+    "source": "e64bde57d2e2",
+    "machineMade": true
+  },
+  "ui.resetSavedPreferences": {
+    "text": "Restablecer las preferencias guardadas",
+    "source": "fc93ea1e629a",
+    "machineMade": true
+  },
+  "ui.resumeTermination": {
+    "text": "Reanudar cierre sin confirmar",
+    "source": "9baa4cbcfbc0",
+    "machineMade": true
+  },
+  "ui.newTermination": {
+    "text": "Iniciar otro cierre de sesiones",
+    "source": "176b872297a2",
+    "machineMade": true
+  },
+  "ui.resumeTerminationDescription": {
+    "text": "Consulta el resultado guardado de la solicitud anterior. Las sesiones posteriores seguirán abiertas.",
+    "source": "5e5028c228d9",
+    "machineMade": true
+  },
+  "ui.newTerminationDescription": {
+    "text": "Una solicitud nueva puede cerrar sesiones más recientes. Los identificadores anteriores se conservan mientras se puedan recuperar sus resultados.",
+    "source": "0c8f33094c40",
+    "machineMade": true
+  },
+  "ui.terminationOutsideWindow": {
+    "text": "La solicitud anterior está fuera del plazo de recuperación actual. Su identificador guardado se conserva.",
+    "source": "7e1313e139df",
+    "machineMade": true
+  },
+  "ui.terminationRecoveryExpired": {
+    "text": "La solicitud anterior ha caducado. Su resultado sigue sin confirmarse.",
+    "source": "a30df175e054",
+    "machineMade": true
+  },
+  "ui.terminationScopeMismatch": {
+    "text": "La solicitud guardada pertenece a otra cuenta iniciada, a otro registro o a otra cuenta seleccionada. Vuelve a esa selección para reanudarla.",
+    "source": "cda54e858278",
+    "machineMade": true
+  },
+  "ui.forgetTermination": {
+    "text": "Olvidar solicitud caducada",
+    "source": "138c3c19aae3",
+    "machineMade": true
+  },
+  "ui.terminationRecoveryDamaged": {
+    "text": "No se pudieron leer algunas solicitudes guardadas de cierre de sesiones.",
+    "source": "78d074180601",
+    "machineMade": true
+  },
+  "ui.invalidAmountFormat": {
+    "text": "Introduce el importe con el formato numérico mostrado.",
+    "source": "9b562027739a",
+    "machineMade": true
+  },
+  "ui.amountEntryExample": {
+    "text": "Introduce un importe como {example}.",
+    "source": "559c0cc8e702",
+    "machineMade": true
+  },
+  "ui.amountEntryCurrencyExample": {
+    "text": "Introduce un importe como {example}. El número máximo de decimales es {digits}.",
+    "source": "94083c146e27",
+    "machineMade": true
+  },
+  "ui.browserOffline": {
+    "text": "El navegador está sin conexión. El texto del borrador permanece en esta pestaña.",
+    "source": "5010ccf2482e",
+    "machineMade": true
+  },
+  "ui.unknownFilter": {
+    "text": "Filtro desconocido",
+    "source": "898277125cf7",
+    "machineMade": true
+  },
+  "ui.sessionEnded": {
+    "text": "Tu sesión ha terminado",
+    "source": "42f7339b8459",
+    "machineMade": true
+  },
+  "ui.retainedDraft": {
+    "text": "Texto del borrador conservado en esta pestaña",
+    "source": "6fb3e676d764",
+    "machineMade": true
+  },
+  "ui.disclosureCaseSelector": {
+    "text": "Referencia o ID del expediente",
+    "source": "b07e40c617f1",
+    "machineMade": true
+  },
+  "ui.inlineSeparator": {
+    "text": "·",
+    "source": "a137f17a19a0",
+    "machineMade": true
+  },
+  "ui.nextPage": {
+    "text": "Página siguiente",
+    "source": "c08ac736a5e2",
+    "machineMade": true
+  },
+  "ui.titleWithContext": {
+    "text": "{title} {separator} {context}",
+    "source": "e596277a5977",
+    "machineMade": true
+  }
+}

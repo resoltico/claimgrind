@@ -1,0 +1,247 @@
+import { observeSessionLoss } from "./sessionLoss";
+import type { apiEndpoints } from "../api/service";
+import {
+  type ApiResult,
+  resultNotice,
+  type SessionSnapshot,
+  service,
+  type ServiceResponse,
+} from "../api/service";
+import { consumerContractIdentity } from "@contracts/client";
+import { localNotice, type Notice } from "../protocol/notices";
+import { markSignedOut, resetSignIn } from "../routing/signInAttempt";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+export type SessionState =
+  | { kind: "loading"; epoch: number }
+  | { kind: "anonymous"; token: string | null; message: Notice | null; epoch: number }
+  | { kind: "authenticated"; token: string; epoch: number }
+  | { kind: "failure"; message: Notice; epoch: number }
+  | { kind: "ended"; epoch: number }
+  | { kind: "signingOut"; message: Notice | null; epoch: number };
+
+type SessionResponse = ServiceResponse<typeof apiEndpoints.session>;
+
+type LogoutResponse = ServiceResponse<typeof apiEndpoints.sessionLogout>;
+
+const completedLogout = (result: ApiResult<LogoutResponse>) =>
+  result.kind === "outcome" && result.value.outcome.kind === "SUCCEEDED"
+    ? result.value.outcome.data
+    : null;
+
+const logoutNotice = (data: NonNullable<ReturnType<typeof completedLogout>>): Notice | null =>
+  data.kind === "LOCAL_ONLY" && data.reason !== "NO_PROVIDER_SESSION"
+    ? { kind: "diagnostic", diagnostic: { code: data.reason, phase: "NOT_STARTED" } }
+    : null;
+
+const needsLogoutRefresh = (result: ApiResult<LogoutResponse>): boolean =>
+  result.kind === "hostFailure" &&
+  (result.failure.code === "SESSION_REJECTED" || result.failure.code === "ANTIFORGERY_REJECTED");
+
+const snapshot = (result: ApiResult<SessionResponse>): SessionSnapshot | null =>
+  result.kind === "outcome" && result.value.outcome.kind === "SUCCEEDED"
+    ? result.value.outcome.data
+    : null;
+
+const stateFor = (
+  value: SessionSnapshot | null,
+  failed: Notice | null,
+  epoch: number,
+): SessionState => {
+  if (failed !== null || value === null) {
+    return { kind: "failure", message: failed ?? localNotice("invalidSession"), epoch };
+  }
+  if (value.contractIdentity !== consumerContractIdentity) {
+    return { kind: "failure", message: localNotice("definitionMismatch"), epoch };
+  }
+  if (!value.authenticated) {
+    return { kind: "anonymous", token: value.antiforgeryToken, message: null, epoch };
+  }
+  return value.antiforgeryToken === null
+    ? {
+        kind: "failure",
+        message: localNotice("missingCsrf"),
+        epoch,
+      }
+    : { kind: "authenticated", token: value.antiforgeryToken, epoch };
+};
+
+const nextEpoch = (epoch: { current: number }): number => {
+  epoch.current += 1;
+  return epoch.current;
+};
+
+const pendingLogoutKey = "claimgrind.logoutPending";
+
+const storedLogoutPending = (): boolean => {
+  try {
+    return window.sessionStorage.getItem(pendingLogoutKey) === "true";
+  } catch {
+    return false;
+  }
+};
+
+const storeLogoutPending = (pending: boolean): void => {
+  try {
+    if (pending) {
+      window.sessionStorage.setItem(pendingLogoutKey, "true");
+    } else {
+      window.sessionStorage.removeItem(pendingLogoutKey);
+    }
+  } catch {
+    // The active tab still withholds protected views.
+  }
+};
+
+const unconfirmedLogout: Notice = {
+  kind: "diagnostic",
+  diagnostic: { code: "LOGOUT_UNCONFIRMED", phase: null },
+};
+
+export const useSession = (
+  clearDraft?: () => void,
+  suspendDraft?: (epoch: number, refusedOperation?: string) => void,
+) => {
+  const [state, setState] = useState<SessionState>({ kind: "loading", epoch: 0 });
+  const epoch = useRef(0);
+  const requestSerial = useRef(0);
+  const read = useRef<AbortController | null>(null);
+  const signingOut = useRef(false);
+  const logoutPending = useRef(storedLogoutPending());
+  const logoutToken = useRef<string | null>(null);
+  const ended = useRef(false);
+
+  const refresh = useCallback(async (): Promise<void> => {
+    if (signingOut.current) {
+      return;
+    }
+    const requestId = ++requestSerial.current;
+    read.current?.abort();
+    const controller = new AbortController();
+    read.current = controller;
+    const result = await service.session(controller.signal);
+    if (requestSerial.current !== requestId) {
+      return;
+    }
+    const value = snapshot(result);
+    const next = stateFor(value, value === null ? resultNotice(result) : null, nextEpoch(epoch));
+    if (logoutPending.current && next.kind === "authenticated") {
+      logoutToken.current = next.token;
+      setState({ kind: "signingOut", message: unconfirmedLogout, epoch: next.epoch });
+    } else if (logoutPending.current && next.kind === "anonymous") {
+      logoutPending.current = false;
+      logoutToken.current = null;
+      storeLogoutPending(false);
+      markSignedOut();
+      setState({ ...next, message: unconfirmedLogout });
+    } else {
+      setState(
+        ended.current && next.kind !== "authenticated"
+          ? { kind: "ended", epoch: next.epoch }
+          : next,
+      );
+      if (next.kind === "authenticated") {
+        ended.current = false;
+        resetSignIn();
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    return () => {
+      requestSerial.current += 1;
+      read.current?.abort();
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (state.kind !== "authenticated") {
+      return;
+    }
+    return observeSessionLoss((credential, refusedOperation) => {
+      if (credential !== state.token || signingOut.current || ended.current) {
+        return;
+      }
+      ended.current = true;
+      suspendDraft?.(state.epoch, refusedOperation);
+      requestSerial.current += 1;
+      read.current?.abort();
+      setState({ kind: "ended", epoch: nextEpoch(epoch) });
+    });
+  }, [state, suspendDraft]);
+
+  useEffect(() => {
+    if (state.kind !== "ended") {
+      return;
+    }
+    const check = () => {
+      if (document.visibilityState === "visible") {
+        void refresh();
+      }
+    };
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [state.kind, refresh]);
+
+  const logout = async (): Promise<void> => {
+    const token = state.kind === "authenticated" ? state.token : logoutToken.current;
+    if (token === null || signingOut.current) {
+      return;
+    }
+    signingOut.current = true;
+    ended.current = false;
+    clearDraft?.();
+    logoutPending.current = true;
+    logoutToken.current = token;
+    storeLogoutPending(true);
+    const requestId = ++requestSerial.current;
+    read.current?.abort();
+    setState({ kind: "signingOut", message: null, epoch: nextEpoch(epoch) });
+    const result = await service.logout(token).finally(() => {
+      signingOut.current = false;
+    });
+    if (requestSerial.current !== requestId) {
+      return;
+    }
+    const data = completedLogout(result);
+    const logoutEpoch = nextEpoch(epoch);
+    if (data === null) {
+      if (needsLogoutRefresh(result)) {
+        await refresh();
+        return;
+      }
+      setState({
+        kind: "signingOut",
+        message: result.kind === "deliveryFailure" ? unconfirmedLogout : resultNotice(result),
+        epoch: logoutEpoch,
+      });
+      return;
+    }
+    logoutPending.current = false;
+    logoutToken.current = null;
+    storeLogoutPending(false);
+    const message = logoutNotice(data);
+    setState({ kind: "anonymous", token: null, message, epoch: logoutEpoch });
+    markSignedOut();
+    if (data.kind === "PROVIDER") {
+      window.location.replace(data.location);
+    }
+  };
+
+  const refreshAfterTermination = (expectedEpoch: number): void => {
+    if (epoch.current === expectedEpoch) {
+      ended.current = true;
+      clearDraft?.();
+      markSignedOut();
+      setState({ kind: "ended", epoch: expectedEpoch });
+      void refresh();
+    }
+  };
+  return { state, logout, refresh, refreshAfterTermination };
+};

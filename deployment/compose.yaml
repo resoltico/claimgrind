@@ -1,0 +1,262 @@
+name: ${CLAIMGRIND_COMPOSE_PROJECT:?Use the generated compose.env}
+
+services:
+  postgres:
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    environment:
+      POSTGRES_DB: claimgrind
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /etc/claimgrind-postgres/superuser.password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+    entrypoint: [/bin/bash, /etc/claimgrind-postgres-roles.sh, start]
+    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/claimgrind-postgres/server.pem, -c, ssl_key_file=/etc/claimgrind-postgres/server.key, -c, hba_file=/etc/claimgrind-postgres-hba.conf]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - type: bind
+        source: ../db/restore-provider.sql
+        target: /etc/claimgrind-restore-provider.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR:?}/postgres
+        target: /etc/claimgrind-postgres
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./postgres-roles.sh
+        target: /etc/claimgrind-postgres-roles.sh
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR:?}/ca.pem
+        target: /etc/claimgrind-postgres-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./postgres-hba.conf
+        target: /etc/claimgrind-postgres-hba.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /var/run/postgresql:rw,noexec,nosuid,nodev,size=16m
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    # Health observes the listener, existing SQL roles and verified TLS logins.
+    healthcheck:
+      test: [CMD, /bin/bash, /etc/claimgrind-postgres-roles.sh, ready]
+      interval: 2s
+      timeout: 8s
+      retries: 30
+    restart: unless-stopped
+
+  witness:
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    environment:
+      POSTGRES_DB: witness
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /etc/claimgrind-witness/superuser.password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/claimgrind-witness/server.pem, -c, ssl_key_file=/etc/claimgrind-witness/server.key]
+    volumes:
+      - witness-data:/var/lib/postgresql
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR:?}/witness
+        target: /etc/claimgrind-witness
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./witness-roles.sh
+        target: /docker-entrypoint-initdb.d/witness-roles.sh
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../db/witness.sql
+        target: /etc/claimgrind-witness.sql
+        read_only: true
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /var/run/postgresql:rw,noexec,nosuid,nodev,size=16m
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, witness]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  identity:
+    image: ${CLAIMGRIND_COMPOSE_PROJECT}-identity
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile
+      target: identity
+    mem_limit: 2g
+    pids_limit: 512
+    command:
+      - start
+      - --db=dev-file
+      - --health-enabled=true
+      - --http-management-scheme=http
+      - --http-management-host=127.0.0.1
+      - --http-enabled=false
+      - --https-port=${CLAIMGRIND_IDENTITY_PORT:-5444}
+      - --https-certificate-file=/etc/claimgrind-identity/server.pem
+      - --https-certificate-key-file=/etc/claimgrind-identity/server.key
+      - --hostname=https://identity.localhost:${CLAIMGRIND_IDENTITY_PORT:-5444}
+      - --import-realm
+      - --spi-locale-selector--provider=claimgrind-script
+    networks:
+      default:
+        aliases: [identity.localhost]
+    ports:
+      - 127.0.0.1:${CLAIMGRIND_IDENTITY_PORT:-5444}:${CLAIMGRIND_IDENTITY_PORT:-5444}
+    volumes:
+      - identity-data:/opt/keycloak/data
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR}/identity
+        target: /etc/claimgrind-identity
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR}/identity/realm
+        target: /opt/keycloak/data/import
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000;
+          printf 'HEAD /health/ready HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3;
+          read -r protocol status remainder <&3;
+          [[ "$$protocol" == HTTP/1.* && "$$status" == 200 ]]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+      start_period: 30s
+    restart: unless-stopped
+
+  administration:
+    user: "${CLAIMGRIND_UID:?}:${CLAIMGRIND_GID:?}"
+    image: ${CLAIMGRIND_COMPOSE_PROJECT}-runtime
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile
+      target: runtime
+    command:
+      - initialize
+      - ${CLAIMGRIND_BUSINESS_ZONE:?}
+      - --skip-existing
+      - --owner-issuer
+      - https://identity.localhost:${CLAIMGRIND_IDENTITY_PORT:?}/realms/claimgrind
+      - --owner-subject
+      - ${CLAIMGRIND_OWNER_SUBJECT:?}
+      - --owner-name
+      - ${CLAIMGRIND_OWNER_NAME:?}
+      - --owner-role
+      - CASE_HANDLER
+      - --owner-role
+      - PAYMENT_RECORDER
+      - --owner-role
+      - DATA_STEWARD
+    environment:
+      CLAIMGRIND_ADMIN_CONNECTION_FILE: /etc/claimgrind/owner.connection
+      CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE: /etc/claimgrind/witness.connection
+      CLAIMGRIND_DATA_KEY_FILE: /run/claimgrind/data.key
+    volumes:
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR}/data.key
+        target: /run/claimgrind/data.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR}/administration
+        target: /etc/claimgrind
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    depends_on:
+      postgres:
+        condition: service_healthy
+      witness:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    command: [serve]
+    user: "${CLAIMGRIND_UID:?}:${CLAIMGRIND_GID:?}"
+    image: ${CLAIMGRIND_COMPOSE_PROJECT}-runtime
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile
+      target: runtime
+    env_file:
+      - ${CLAIMGRIND_CONFIG_DIR}/web.env
+    ports:
+      - 127.0.0.1:${CLAIMGRIND_HOST_PORT:-5443}:5443
+    volumes:
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR}/data.key
+        target: /run/claimgrind/data.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR}/web
+        target: /etc/claimgrind/runtime
+        read_only: true
+        bind:
+          create_host_path: false
+      - web-key-ring:/var/lib/claimgrind/key-ring
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 1024
+    depends_on:
+      administration:
+        condition: service_completed_successfully
+      identity:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, dotnet, claimgrind-server.dll, probe, ready]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 45s
+    stop_grace_period: 40s
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  witness-data:
+  identity-data:
+  web-key-ring:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${CLAIMGRIND_CONFIG_DIR}/key-ring

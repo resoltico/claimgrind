@@ -1,0 +1,25 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <!-- Shipped applications retain one reviewed third-party notice superset beside the repository license. -->
+  <ItemGroup Condition="'$(IsShippedApplication)' == 'true'">
+    <None
+      Include="$(MSBuildThisFileDirectory)../LICENSE;$(MSBuildThisFileDirectory)../PROJECT-NOTICE.md;$(MSBuildThisFileDirectory)../LICENSE-COMMERCIAL.md"
+      Link="%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+      CopyToPublishDirectory="PreserveNewest" />
+    <None
+      Include="$(MSBuildThisFileDirectory)../eng/licenses/*.txt;$(MSBuildThisFileDirectory)../eng/licenses/third-party-notices.json"
+      Link="licenses/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+      CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="PublishCorrespondingSource" AfterTargets="ComputeFilesToPublish" Condition="'$(IsShippedApplication)' == 'true'">
+    <Exec Command="bash &quot;$(MSBuildThisFileDirectory)../eng/source-archive.sh&quot; &quot;$(IntermediateOutputPath)SOURCE.tar.gz&quot;" />
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(IntermediateOutputPath)SOURCE.tar.gz">
+        <RelativePath>SOURCE.tar.gz</RelativePath>
+        <CopyToPublishDirectory>Always</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+</Project>

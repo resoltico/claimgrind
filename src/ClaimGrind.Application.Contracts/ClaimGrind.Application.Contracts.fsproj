@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../ClaimGrind.Domain/ClaimGrind.Domain.fsproj" />
+    <Compile Include="Paging.fs" />
+    <Compile Include="Requests.fs" />
+    <Compile Include="ChangeReferences.fs" />
+    <Compile Include="Faults.fs" />
+    <Compile Include="OperatorFaults.fs" />
+    <Compile Include="Outcome.fs" />
+    <Compile Include="ReplyKind.fs" />
+    <Compile Include="SessionTermination.fs" />
+    <Compile Include="Maintenance.fs" />
+    <Compile Include="TaskOffer.fs" />
+    <Compile Include="PaymentPages.fs" />
+    <Compile Include="Advice.fs" />
+    <Compile Include="AttachmentReads.fs" />
+    <Compile Include="Requester.fs" />
+    <Compile Include="Receipts.fs" />
+    <Compile Include="Verification.fs" />
+    <Compile Include="Timeline.fs" />
+    <Compile Include="ViewCounts.fs" />
+    <Compile Include="CasePages.fs" />
+    <Compile Include="CaseTotals.fs" />
+    <Compile Include="PeoplePages.fs" />
+    <Compile Include="WorkReads.fs" />
+    <Compile Include="TaskIdentities.fs" />
+    <Compile Include="Disclosure.fs" />
+    <Compile Include="Replies.fs" />
+    <Compile Include="ExportSelection.fs" />
+    <Compile Include="EndpointDeclarations.fs" />
+    <Compile Include="TaskDeclarations.fs" />
+    <Compile Include="ClientCompositions.fs" />
+    <Compile Include="SubmissionDeclarations.fs" />
+    <Compile Include="OperationSubmission.fs" />
+    <Compile Include="OperationLookup.fs" />
+  </ItemGroup>
+</Project>

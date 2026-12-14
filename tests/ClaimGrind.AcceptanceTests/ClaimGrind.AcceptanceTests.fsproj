@@ -1,0 +1,66 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/ClaimGrind.Application.Contracts/ClaimGrind.Application.Contracts.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Json/ClaimGrind.Json.fsproj" />
+    <ProjectReference Include="../ClaimGrind.TestSupport/ClaimGrind.TestSupport.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Wire/ClaimGrind.Wire.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Presentation/ClaimGrind.Presentation.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Domain/ClaimGrind.Domain.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Cli/ClaimGrind.Cli.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.CommandLine/ClaimGrind.CommandLine.fsproj" />
+    <ProjectReference Include="../../eng/ClaimGrind.ContractGenerator/ClaimGrind.ContractGenerator.fsproj" />
+    <Compile Include="ProcessRunner.fs" />
+    <Compile Include="FixtureFiles.fs" />
+    <Compile Include="FixturePortTests.fs" />
+    <Compile Include="FixtureCleanup.fs" />
+    <Compile Include="IdentityReadinessTests.fs" />
+    <Compile Include="PublishedProcesses.fs" />
+    <Compile Include="CliUsageTests.fs" />
+    <Compile Include="PublishedCliProfileTests.fs" />
+    <Compile Include="ThirdPartyNoticeTests.fs" />
+    <Compile Include="RedirectControl.fs" />
+    <Compile Include="HttpsProxy.fs" />
+    <Compile Include="CommitReplyProxy.fs" />
+    <Compile Include="PublishedFixture.fs" />
+    <Compile Include="PublishedDataKeyTests.fs" />
+    <Compile Include="HttpsProxyTests.fs" />
+    <Compile Include="PublishedSessionTests.fs" />
+    <Compile Include="CliBrowserReturnEvidence.fs" />
+    <Compile Include="CliInvocationEvidence.fs" />
+    <Compile Include="CliDriverCompletion.fs" />
+    <Compile Include="CliCalls.fs" />
+    <Compile Include="AutomationContractTests.fs" />
+    <Compile Include="PublishedRestoreTests.fs" />
+    <Compile Include="PublishedAttachmentTests.fs" />
+    <Compile Include="AcceptanceReceiptObservations.fs" />
+    <Compile Include="PublishedDrainTests.fs" />
+    <Compile Include="PublishedDiagnosticTests.fs" />
+    <Compile Include="CliSetupTests.fs" />
+    <Compile Include="CliDriverCompletionTests.fs" />
+    <Compile Include="DifferentClient.fs" />
+    <Compile Include="PublishedAssets.fs" />
+    <Compile Include="RejectedDrafts.fs" />
+    <Compile Include="CliDelivery.fs" />
+    <Compile Include="CliOperationLookupTests.fs" />
+    <Compile Include="CliRecovery.fs" />
+    <Compile Include="CliNarrativeOutput.fs" />
+    <Compile Include="CliNativeOutput.fs" />
+    <Compile Include="CliDisclosure.fs" />
+    <Compile Include="PartialDisclosureTests.fs" />
+    <Compile Include="CliDiscovery.fs" />
+    <Compile Include="CliCaseWork.fs" />
+    <Compile Include="PublishedTests.fs" />
+    <Compile Include="MetricsTests.fs" />
+    <Compile Include="BrowserReadback.fs" />
+    <Compile Include="BrowserTests.fs" />
+    <Compile Include="DeploymentConfigurationTests.fs" />
+    <Compile Include="LocalConfigurationProfilesTests.fs" />
+    <Compile Include="ProcessFailureTests.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Testcontainers" />
+    <PackageReference Include="Npgsql" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,767 @@
+{
+  "cli.family.attachment": {
+    "text": "Fallanhänge",
+    "source": "5c371fd9e78a",
+    "machineMade": true
+  },
+  "cli.help.defaultValue": {
+    "text": "Der Standardwert ist {value}.",
+    "source": "9756d5de7f5b",
+    "machineMade": true
+  },
+  "cli.beforeDispatchFailure": {
+    "text": "Unerwarteter Fehler vor dem Versand.",
+    "source": "dfb0a6878428",
+    "machineMade": true
+  },
+  "cli.callbackAccepted": {
+    "text": "Sie sind angemeldet. Sie können diesen Tab schließen und zum Terminal zurückkehren.",
+    "source": "1fccb6eb38a8",
+    "machineMade": true
+  },
+  "cli.callbackRefused": {
+    "text": "Authentifizierungsantwort abgelehnt.",
+    "source": "b52b0a24f7df",
+    "machineMade": true
+  },
+  "cli.configurationIssue": {
+    "text": "{setting}: {issue}.",
+    "source": "400400a0cc9b",
+    "machineMade": true
+  },
+  "cli.delivery.unresolved": {
+    "text": "Änderung unbestätigt. Prüfen Sie sie mit {statusCommand} oder senden Sie mit {retryCommand} genau dieselbe Anfrage erneut, solange derselbe Verlauf erhalten ist. Bitten Sie nach einer Wiederherstellung den Betreiber vor dem Wiederholen der Änderung zu bestätigen, dass der wiederhergestellte Verlauf das frühere Ergebnis abdeckt.",
+    "source": "a69195907cbf",
+    "machineMade": true
+  },
+  "cli.failure.AUTHENTICATION_FAILED": {
+    "text": "Authentifizierung fehlgeschlagen.",
+    "source": "0ddedf905779",
+    "machineMade": true
+  },
+  "cli.failure.CANCELLED": {
+    "text": "Die Anfrage wurde abgebrochen.",
+    "source": "cef7146670a6",
+    "machineMade": true
+  },
+  "cli.failure.CONFIGURATION_INVALID": {
+    "text": "Die CLI-Konfiguration ist ungültig.",
+    "source": "cbc456852dbe",
+    "machineMade": true
+  },
+  "cli.failure.CONTRACT_MISMATCH": {
+    "text": "Diese CLI und der Dienst haben unterschiedliche Versionen. Verwenden Sie die CLI aus demselben ClaimGrind-Release wie der Dienst.",
+    "source": "f96b1eb8733c",
+    "machineMade": true
+  },
+  "cli.failure.INSTALLATION_MISMATCH": {
+    "text": "Nicht gesendet: Diese Anfrage gehört zu einer anderen Installation. Klären Sie sie in ihrer ursprünglichen Installation und bereiten Sie eine neue Anfrage für diese Installation vor.",
+    "source": "6b7f1bcd4abc",
+    "machineMade": true
+  },
+  "cli.failure.INTERNAL": {
+    "text": "Ein interner Clientfehler ist aufgetreten.",
+    "source": "8933e31a1425",
+    "machineMade": true
+  },
+  "cli.failure.INVALID_FRAME": {
+    "text": "Der Eingaberahmen ist ungültig.",
+    "source": "3b27d46b26e6",
+    "machineMade": true
+  },
+  "cli.failure.INVALID_RESPONSE": {
+    "text": "Die Dienstantwort ist ungültig.",
+    "source": "459d594c59b3",
+    "machineMade": true
+  },
+  "cli.failure.RECOVERY_UNAVAILABLE": {
+    "text": "Nicht gesendet: Der lokale Eintrag für unbestätigte Änderungen kann nicht gespeichert werden. Prüfen Sie freien Speicherplatz und Berechtigungen des konfigurierten Zustandsverzeichnisses für die Wiederherstellung und versuchen Sie es erneut.",
+    "source": "bf924be63a75",
+    "machineMade": true
+  },
+  "cli.failure.SERVICE_UNAVAILABLE": {
+    "text": "Der Dienst ist nicht verfügbar.",
+    "source": "6468ac9f9bca",
+    "machineMade": true
+  },
+  "cli.family.disclosure": {
+    "text": "Das Zugriffs- und Exportprotokoll anzeigen",
+    "source": "637731605ab4",
+    "machineMade": true
+  },
+  "cli.family.people": {
+    "text": "Konten und Zugriff",
+    "source": "e5e5c1404727",
+    "machineMade": true
+  },
+  "cli.family.call": {
+    "text": "Eine strukturierte Anfrage senden",
+    "source": "0e7bfab3d0f9",
+    "machineMade": true
+  },
+  "cli.family.case": {
+    "text": "Falldaten und Entscheidungen",
+    "source": "80b97b9bb858",
+    "machineMade": true
+  },
+  "cli.family.configure": {
+    "text": "Öffentliche Verbindungseinstellungen speichern oder ihre Quellen anzeigen",
+    "source": "63efb28d6a2b",
+    "machineMade": true
+  },
+  "cli.family.context": {
+    "text": "Ihr Konto und Ihre Installation",
+    "source": "14cc2a6da0af",
+    "machineMade": true
+  },
+  "cli.family.help": {
+    "text": "Hilfethemen lesen",
+    "source": "997d5cb3102e",
+    "machineMade": true
+  },
+  "cli.family.operation": {
+    "text": "Prüfen, ob Änderungen erfasst wurden",
+    "source": "bcc19b5882f4",
+    "machineMade": true
+  },
+  "cli.family.recovery": {
+    "text": "Unbestätigte Änderungen auf diesem Computer",
+    "source": "9c665f4a25ff",
+    "machineMade": true
+  },
+  "cli.family.reminder": {
+    "text": "Nächste Wiedervorlagen und Folgemaßnahmen",
+    "source": "15a57eaa58a6",
+    "machineMade": true
+  },
+  "cli.family.schema": {
+    "text": "Protokollschemata lesen",
+    "source": "185d9926112e",
+    "machineMade": true
+  },
+  "cli.family.batch": {
+    "text": "Strukturierte Anfragen in einer Sitzung verarbeiten",
+    "source": "37a69388dd43",
+    "machineMade": true
+  },
+  "cli.family.shell": {
+    "text": "Interaktive Befehle mit einer Anmeldung ausführen",
+    "source": "830d427babdb",
+    "machineMade": true
+  },
+  "cli.family.version": {
+    "text": "Produktversion anzeigen",
+    "source": "1b36334e67e1",
+    "machineMade": true
+  },
+  "cli.family.work": {
+    "text": "Zuständigkeit und Bearbeitungszusammenfassung",
+    "source": "cc58af0433de",
+    "machineMade": true
+  },
+  "cli.help.call": {
+    "text": "`call` liest eine JSON-Anfrage von stdin; `batch` liest eine Anfrage pro Zeile.\nFehlt einer Änderungsanfrage die Vorgangs-ID, erstellt die CLI eine und gibt sie aus.\nFormat und Grenzen: {documentation}.\nDen Ausgang einer Anfrage zeigt ihr stdout-Frame, den des gesamten Laufs der Exitcode von batch. Am Eingabeende haben ausstehende Ergebnisse (4) Vorrang vor Fehlern (3), Ablehnungen (2) und Erfolg (0). Ein unbestätigter Schreibvorgang, Abbruch, eine fehlende sichere Framegrenze oder ein Ausgabefehler beendet den Stapel. Bei fehlgeschlagener Maschinenausgabe gilt 3, bei unbestätigtem Schreibvorgang 4.",
+    "source": "22c4a2f45059",
+    "machineMade": true
+  },
+  "cli.help.commands": {
+    "text": "Führen Sie {command} aus, um Befehle anzuzeigen.\nSetzen Sie --language und --display-locale vor oder nach die Befehlswörter. Nach -- gelten sie als gewöhnliche Argumente.",
+    "source": "1e72a3c0be4c",
+    "machineMade": true
+  },
+  "cli.help.dryRunUsage": {
+    "text": "Mit --dry-run: {usage}",
+    "source": "b498ecb06a43",
+    "machineMade": true
+  },
+  "cli.help.configuration": {
+    "text": "Einstellungen liegen in {profile}. Umgebungsvariablen haben Vorrang.\nGeheimnisse werden nie gespeichert; geben Sie sie über eine Datei an.\n`claimgrind configure --show` zeigt wirksame Werte und ihre Quellen.\nSiehe {documentation}.",
+    "source": "d2fcf9270df9",
+    "machineMade": true
+  },
+  "cli.help.configure": {
+    "text": "Speichern Sie öffentliche Verbindungs-, Sprach- und Anzeigegebietsschema-Einstellungen im Profil.\nDie Sprache bestimmt den Wortlaut; --display-locale bestimmt Datums- und Zahlenformate. Vorrang: Option, CLAIMGRIND_DISPLAY_LOCALE, Profil, Sprachstandard.\n`claimgrind configure --show` zeigt wirksame Werte und Quellen.\nGeben Sie Geheimnisse über Dateien an; sie werden nie im Profil gespeichert.\nSiehe {documentation}.",
+    "source": "49801443e09e",
+    "machineMade": true
+  },
+  "cli.help.delivery": {
+    "text": "Bei unbestätigter Übermittlung gibt Exitcode 4 die genaue Anfrage aus.\nPrüfen Sie den ursprünglichen Vorgang mit `claimgrind recovery list` und `claimgrind recovery check`. Wenn die Vorbereitung einer Änderung {window} zurückliegt, kann eine erfolgreiche Prüfung endgültig bestätigen, dass sie im aktuellen Verlauf fehlt.\nSolange derselbe Verlauf erhalten ist, kann das erneute Senden genau derselben Anfrage die Änderung nicht doppelt erfassen. Bitten Sie nach einer Wiederherstellung den Betreiber vor dem Wiederholen der Änderung zu bestätigen, dass der wiederhergestellte Verlauf das frühere Ergebnis abdeckt.",
+    "source": "7eccced70744",
+    "machineMade": true
+  },
+  "cli.help.examples": {
+    "text": "Bereiten Sie Anfragen offline vor, prüfen Sie Schemata und senden Sie dann einen zugelassenen Rahmen.",
+    "source": "e3260de1bc58",
+    "machineMade": true
+  },
+  "cli.help.globalOptions": {
+    "text": "Globale Optionen",
+    "source": "52ab73d5c107",
+    "machineMade": true
+  },
+  "cli.help.help": {
+    "text": "Erkunden Sie die Befehlsgruppen oder wählen Sie ein Thema. Verwenden Sie --format json für strukturierte Hilfe oder help exit-codes für Prozessergebnisse.",
+    "source": "e601a5b87c90",
+    "machineMade": true
+  },
+  "cli.help.liveTraversal": {
+    "text": "Text- und JSON-Seiten prüfen den Zugriff erneut und können einen Neustart ab Seite eins erfordern. Mit --consistent-snapshot muss der Registerzustand gleich bleiben, sofern die Option angeboten wird.\nCSV prüft seinen eigenen Fortsetzungscursor. --consistent-snapshot ist dabei unzulässig. Wird bei --all --format csv eine spätere Seite abgelehnt, bleiben die bereits geschriebenen Bytes auf stdout erhalten. Der Befehl endet mit einem Hinweis auf den unvollständigen Export.",
+    "source": "446bd2885523",
+    "machineMade": true
+  },
+  "cli.help.recovery": {
+    "text": "Zeigen Sie unbestätigte Änderungen mit `recovery list` an.\nPrüfen Sie eine mit `recovery check ATTEMPT_ID`; interaktive Prüfungen warten auf die endgültige Antwort.\nNutzen Sie --format json für maschinenlesbare Ausgabe.\nNach einem Neustart werden frühere Änderungen geprüft und nicht erneut gesendet.",
+    "source": "bd12b72bd432",
+    "machineMade": true
+  },
+  "cli.help.schema": {
+    "text": "Prüfen Sie Anfrage- und Antwortschemata. Die Schemaausgabe ist JSON.",
+    "source": "e211543795a2",
+    "machineMade": true
+  },
+  "cli.help.shell": {
+    "text": "Führen Sie Befehle interaktiv aus; verlassen Sie die Sitzung mit `exit` oder EOF.\nAnmeldetokens und Befehlsverlauf bleiben bis zum Verlassen im Speicher.\nCtrl-C bricht den aktuellen Befehl ab.\nRegeln für Anführungszeichen und Wiederaufnahme: {documentation}.",
+    "source": "0dfa76578807",
+    "machineMade": true
+  },
+  "cli.help.version": {
+    "text": "Clientversion anzeigen.",
+    "source": "03909c9f41c8",
+    "machineMade": true
+  },
+  "cli.review.confirm": {
+    "text": "Diese Änderungen erfassen? [j/N] ",
+    "source": "b05636c3fa99",
+    "machineMade": true
+  },
+  "cli.shell.exitCode": {
+    "text": "Exitcode: {code}",
+    "source": "eadf357d1f29",
+    "machineMade": true
+  },
+  "cli.shell.invalidLine": {
+    "text": "Nicht geschlossenes Anführungszeichen oder abschließender umgekehrter Schrägstrich. Der Befehl wurde nicht ausgeführt.",
+    "source": "bf3c9a053463",
+    "machineMade": true
+  },
+  "cli.text.accessSources": {
+    "text": "Direkte Rollen: {direct}; aus der Installation abgeleitete Rollen: {inherited}; wirksam: {effective}",
+    "source": "db07af8055e6",
+    "machineMade": true
+  },
+  "cli.text.code": {
+    "text": "Code",
+    "source": "340f463033e0",
+    "machineMade": true
+  },
+  "cli.text.cursorReached": {
+    "text": "Am Cursor {cursor} angehalten.",
+    "source": "db9f554fac80",
+    "machineMade": true
+  },
+  "cli.text.editorCleanupUnavailable": {
+    "text": "Das Bereinigen des privaten Editortexts ist fehlgeschlagen. Keine Anfrage wurde vorbereitet. Prüfen Sie Ihre lokalen temporären Dateien, bevor Sie es erneut versuchen.",
+    "source": "c1410b481e98",
+    "machineMade": true
+  },
+  "cli.text.grants": {
+    "text": "Rollenzuweisungen",
+    "source": "920f9fb81509",
+    "machineMade": true
+  },
+  "cli.text.next": {
+    "text": "Weiter",
+    "source": "1ff57a29d7c9",
+    "machineMade": true
+  },
+  "cli.text.notRecorded": {
+    "text": "Nicht erfasst.",
+    "source": "57a5c6d1c207",
+    "machineMade": true
+  },
+  "cli.text.observed": {
+    "text": "Beobachtet {observed} · Geschäftsdatum {businessDate} ({timeZone})",
+    "source": "fe17412aedcf",
+    "machineMade": true
+  },
+  "cli.text.recoveryAttempt": {
+    "text": "Versuch {attemptId}: {subject} {act}; Vorgang {operationId}. Nicht geprüft.",
+    "source": "18ecabcfb595",
+    "machineMade": true
+  },
+  "cli.text.recoveryEmpty": {
+    "text": "Keine unbestätigten Änderungen für dieses Konto und diese Installation.",
+    "source": "ab182357bd00",
+    "machineMade": true
+  },
+  "cli.text.state": {
+    "text": "Status",
+    "source": "a3b50c476732",
+    "machineMade": true
+  },
+  "cli.text.uncertain": {
+    "text": "Ergebnis ungeklärt. Bewahren Sie den genauen auf stderr ausgegebenen Wiederholungsrahmen auf; das Wiederholen der identischen Anfrage ist sicher.",
+    "source": "841daa7d0f2d",
+    "machineMade": true
+  },
+  "cli.text.workBusinessDate": {
+    "text": "Geschäftsdatum der Bearbeitung",
+    "source": "46dd9ef417da",
+    "machineMade": true
+  },
+  "cli.text.workTimeZone": {
+    "text": "Geschäftszeitzone der Bearbeitung",
+    "source": "72823cae55c8",
+    "machineMade": true
+  },
+  "cli.usage.configureOptions": {
+    "text": "Configure akzeptiert --show allein oder die dokumentierten öffentlichen Einstellungen. Optionen für Geheimnisse werden abgelehnt.",
+    "source": "7535de0429b0",
+    "machineMade": true
+  },
+  "cli.usage.duplicateOption": {
+    "text": "Option mehrfach angegeben: {flag}.",
+    "source": "90db2cf2a04e",
+    "machineMade": true
+  },
+  "cli.usage.extraOperand": {
+    "text": "Unerwartetes Argument: {operand}.",
+    "source": "f345f28f8de2",
+    "machineMade": true
+  },
+  "cli.usage.helpOptions": {
+    "text": "Verwenden Sie help [topic | family [verb]] mit --format text|json sowie optional --language und --display-locale.",
+    "source": "fee254477993",
+    "machineMade": true
+  },
+  "cli.usage.helpTopic": {
+    "text": "Unbekanntes Hilfethema {topic}.",
+    "source": "9414003777fd",
+    "machineMade": true
+  },
+  "cli.usage.invalidChoice": {
+    "text": "Ungültiger Wert {value} für {flag}; erwartet: {allowed}.",
+    "source": "c28a48b46590",
+    "machineMade": true
+  },
+  "cli.usage.invalidInteger": {
+    "text": "Ungültiger ganzzahliger Wert {value} für {flag}.",
+    "source": "01b4154f1e2b",
+    "machineMade": true
+  },
+  "cli.usage.invalidValue": {
+    "text": "Ungültiger Wert {value} für {flag}.",
+    "source": "8cd141d16cdd",
+    "machineMade": true
+  },
+  "cli.usage.invocation": {
+    "text": "Ungültiger Aufruf von {command}. Dieser Befehl akzeptiert keine Optionen oder Argumente.",
+    "source": "bab498e8152a",
+    "machineMade": true
+  },
+  "cli.usage.missingOperand": {
+    "text": "Fehlendes Argument: {operand}.",
+    "source": "c5a6b674be9d",
+    "machineMade": true
+  },
+  "cli.usage.missingOption": {
+    "text": "Fehlende Option: {flag}.",
+    "source": "a615f937ef5e",
+    "machineMade": true
+  },
+  "cli.usage.missingValue": {
+    "text": "Fehlender Wert für {flag}.",
+    "source": "0a7d23d89969",
+    "machineMade": true
+  },
+  "cli.usage.notApplicable": {
+    "text": "{flag} ist mit {because} nicht anwendbar.",
+    "source": "cbbcde131737",
+    "machineMade": true
+  },
+  "cli.usage.requestTooLarge": {
+    "text": "Die vorbereitete Anfrage darf {maximumBytes} UTF-8-Bytes nicht überschreiten.",
+    "source": "4be839718a10",
+    "machineMade": true
+  },
+  "cli.usage.schemaOptions": {
+    "text": "Schema akzeptiert einen Namen oder einen Endpunkt mit Richtung, ohne Optionen.",
+    "source": "a2b8d2d6f85e",
+    "machineMade": true
+  },
+  "cli.usage.schemaSelector": {
+    "text": "Unbekannte Schemaauswahl. Verwenden Sie einen Schemanamen oder einen Endpunkt gefolgt von request oder response.",
+    "source": "21ee1a2ce6b3",
+    "machineMade": true
+  },
+  "cli.usage.suggestion": {
+    "text": "Meinten Sie {suggestion}?",
+    "source": "7cb1f249afab",
+    "machineMade": true
+  },
+  "cli.usage.synopsis": {
+    "text": "Verwendung: {synopsis}",
+    "source": "6066483c0647",
+    "machineMade": true
+  },
+  "cli.usage.unknownCommand": {
+    "text": "Unbekannter Befehl „{command}“.",
+    "source": "c9553d41670a",
+    "machineMade": true
+  },
+  "cli.usage.unknownOption": {
+    "text": "Unbekannte Option: {flag}.",
+    "source": "54225ccd6234",
+    "machineMade": true
+  },
+  "cli.usage.unknownOptionFor": {
+    "text": "Unbekannte Option „{flag}“ für „{command}“.",
+    "source": "a17c1133a2f4",
+    "machineMade": true
+  },
+  "cli.usage.versionOptions": {
+    "text": "Der Befehl `version` akzeptiert nur --json.",
+    "source": "0fc41b54d5b1",
+    "machineMade": true
+  },
+  "cli.review.typeTarget": {
+    "text": "Geben Sie zur Bestätigung {target} ein: ",
+    "source": "654ddc36082a",
+    "machineMade": true
+  },
+  "cli.text.pageCount.zero": {
+    "text": "Ergebnisse: {count}.",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.one": {
+    "text": "Ergebnis: {count}.",
+    "source": "43c041ab517f",
+    "machineMade": true
+  },
+  "cli.text.pageCount.two": {
+    "text": "Ergebnisse: {count}.",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.few": {
+    "text": "Ergebnisse: {count}.",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.many": {
+    "text": "Ergebnisse: {count}.",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.other": {
+    "text": "Ergebnisse: {count}.",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageMore": {
+    "text": "Weitere verfügbar — verwenden Sie --cursor {cursor}.",
+    "source": "ea9dfdf8ab7a",
+    "machineMade": true
+  },
+  "cli.text.pageMoreAll": {
+    "text": "Weitere verfügbar — verwenden Sie --cursor {cursor} oder --all.",
+    "source": "a339111148f7",
+    "machineMade": true
+  },
+  "cli.next.correctInput": {
+    "text": "Korrigieren Sie die gemeldeten Eingaben und versuchen Sie es erneut.",
+    "source": "2c034083a7d5",
+    "machineMade": true
+  },
+  "cli.next.readCurrent": {
+    "text": "Lesen und prüfen Sie den aktuellen Eintrag, bevor Sie es erneut versuchen.",
+    "source": "6d91ac78825c",
+    "machineMade": true
+  },
+  "cli.next.retrySafe": {
+    "text": "Wiederholen Sie genau dieselbe Anfrage.",
+    "source": "6971123a315b",
+    "machineMade": true
+  },
+  "cli.next.investigate": {
+    "text": "Halten Sie an und bitten Sie einen Administrator, die Ursache zu untersuchen.",
+    "source": "5b8f17a04e98",
+    "machineMade": true
+  },
+  "cli.next.askAccess": {
+    "text": "Bitten Sie einen Inhaber, Ihren Zugriff zu prüfen.",
+    "source": "a18257b39d89",
+    "machineMade": true
+  },
+  "cli.next.askRoles": {
+    "text": "Bitten Sie einen Inhaber um die Rolle {roles}.",
+    "source": "1519ea1bb543",
+    "machineMade": true
+  },
+  "cli.next.reviewLatest": {
+    "text": "Lesen Sie den neuesten Eintrag und prüfen Sie die Änderungen, bevor Sie es erneut versuchen.",
+    "source": "d232a68f0042",
+    "machineMade": true
+  },
+  "cli.next.reviewCommand": {
+    "text": "Führen Sie {command} aus und prüfen Sie die Änderungen.",
+    "source": "cf870c2bb8f5",
+    "machineMade": true
+  },
+  "cli.next.conflictMore": {
+    "text": "Weitere Änderungen — führen Sie {command} aus.",
+    "source": "bc8d51b8ce45",
+    "machineMade": true
+  },
+  "cli.family.note": {
+    "text": "Fallnotizen",
+    "source": "54c2a0df2066",
+    "machineMade": true
+  },
+  "cli.help.exitCodes": {
+    "text": "{success} Erfolg.\n{rejected} Anfrage abgelehnt.\n{failed} Fehler; prüfen Sie den Zustellstatus vor einem erneuten Versuch.\n{unknown} Ergebnis unbekannt; prüfen Sie den ursprünglichen Vorgang.\n{usage} Aufruffehler.\n{internalError} Lokaler CLI-Fehler.\n{cancelled} Abgebrochen.",
+    "source": "26e472e5465d",
+    "machineMade": true
+  },
+  "cli.family.payment": {
+    "text": "Zahlungseinträge des Falls",
+    "source": "942c7b3fea92",
+    "machineMade": true
+  },
+  "cli.usage.shellInteractiveRequired": {
+    "text": "shell benötigt ein interaktives Terminal und eine interaktive Anmeldung. Verwenden Sie batch für Anfragen über eine Pipe.",
+    "source": "0444cb8fe219",
+    "machineMade": true
+  },
+  "cli.usage.invalidRange": {
+    "text": "{flag} muss zwischen {minimum} und {maximum} liegen; erhalten: {value}.",
+    "source": "8826c22553e7",
+    "machineMade": true
+  },
+  "cli.failure.AUTHENTICATION_TIMEOUT": {
+    "text": "Die Anmeldung wurde nicht innerhalb von zwei Minuten abgeschlossen. Führen Sie den Befehl erneut aus und schließen Sie die Anmeldung im Browser ab.",
+    "source": "fc5087e49e05",
+    "machineMade": true
+  },
+  "cli.text.operationalUnresolved": {
+    "text": "Die Antwort des Befehls wurde nicht bestätigt. Eine Wiederholung kann einen neueren Zustand beeinflussen.",
+    "source": "36c6a1c8ce7e",
+    "machineMade": true
+  },
+  "cli.family.party": {
+    "text": "Parteien eines Falls",
+    "source": "8eb8f1a7c97c",
+    "machineMade": true
+  },
+  "cli.family.link": {
+    "text": "Verknüpfte Fälle",
+    "source": "99bba925fcb4",
+    "machineMade": true
+  },
+  "cli.usage.invalidUuid": {
+    "text": "Verwenden Sie für {flag} eine UUID ungleich null mit Bindestrichen.",
+    "source": "43c0091b674b",
+    "machineMade": true
+  },
+  "cli.usage.invalidBoolean": {
+    "text": "Verwenden Sie für {flag} true oder false.",
+    "source": "fab3d618d06d",
+    "machineMade": true
+  },
+  "cli.usage.collectionJson": {
+    "text": "Verwenden Sie für jede Zeile von {flag} gültiges JSON.",
+    "source": "fca50076f4c1",
+    "machineMade": true
+  },
+  "cli.usage.collectionDuplicateMember": {
+    "text": "Geben Sie jedes Feld in einer Zeile von {flag} höchstens einmal an.",
+    "source": "b3d8707365d0",
+    "machineMade": true
+  },
+  "cli.usage.collectionExpectedObject": {
+    "text": "Geben Sie für jede Zeile von {flag} genau ein JSON-Objekt an.",
+    "source": "3fdec4cf8ccc",
+    "machineMade": true
+  },
+  "cli.usage.collectionUnknownMember": {
+    "text": "Verwenden Sie nur die in der Hilfe für {flag} aufgeführten Feldnamen.",
+    "source": "d6f035190064",
+    "machineMade": true
+  },
+  "cli.usage.collectionInvalidMember": {
+    "text": "Verwenden Sie die in der Hilfe für {flag} aufgeführten Feldtypen und Auswahlmöglichkeiten.",
+    "source": "de16aec361f4",
+    "machineMade": true
+  },
+  "cli.usage.collectionTooLarge": {
+    "text": "Die Zeile von {flag} überschreitet die zulässige Größe.",
+    "source": "79a67afc982a",
+    "machineMade": true
+  },
+  "cli.usage.collectionCount": {
+    "text": "Geben Sie für {flag} zwischen {minimum} und {maximum} Zeilen an.",
+    "source": "b824190ee0f3",
+    "machineMade": true
+  },
+  "cli.failure.RECOVERY_ROOT_NOT_ABSOLUTE": {
+    "text": "Setzen Sie {setting} auf einen absoluten Verzeichnispfad, um die lokale Wiederherstellung zu verwenden.",
+    "source": "5c168d61cfd3",
+    "machineMade": true
+  },
+  "cli.attachment.unresolved": {
+    "text": "Der Upload ist unbestätigt. Den ursprünglichen Vorgang mit {statusCommand} prüfen. Ist die exakt geprüfte Datei nicht mehr verfügbar, vor einem neuen Upload warten, bis feststeht, dass der ursprüngliche Vorgang nicht angenommen wurde.",
+    "source": "7870875bce87",
+    "machineMade": true
+  },
+  "cli.attachment.saved": {
+    "text": "Anhang gespeichert.",
+    "source": "866af90b0880",
+    "machineMade": true
+  },
+  "cli.attachment.destinationInvalid": {
+    "text": "Wählen Sie einen gültigen Ausgabepfad in einem vorhandenen Verzeichnis.",
+    "source": "d30d123484a7",
+    "machineMade": true
+  },
+  "cli.attachment.destinationOccupied": {
+    "text": "Der Ausgabepfad ist bereits belegt.",
+    "source": "11b981e1c49f",
+    "machineMade": true
+  },
+  "cli.attachment.possiblePartialFile": {
+    "text": "Die Ausgabe konnte nicht vollständig geschrieben werden. Eine unvollständige Datei ist möglicherweise zurückgeblieben.",
+    "source": "89db1c51fd8b",
+    "machineMade": true
+  },
+  "cli.attachment.outputFailed": {
+    "text": "Der Anhang konnte am gewählten Ziel nicht gespeichert werden.",
+    "source": "915060f3dc90",
+    "machineMade": true
+  },
+  "cli.contractIdentities": {
+    "text": "CLI-Vertrag: {local}. Dienstvertrag: {host}.",
+    "source": "3da6268e3a39",
+    "machineMade": true
+  },
+  "cli.usage.configureShowFromShell": {
+    "text": "Führen Sie {command} im Terminal Ihres Betriebssystems aus.",
+    "source": "278514d04b5d",
+    "machineMade": true
+  },
+  "cli.browserOpenManually": {
+    "text": "Öffnen Sie zum Anmelden diese Adresse im Browser: {url}",
+    "source": "bf2997f0b8c2",
+    "machineMade": true
+  },
+  "cli.review.yesWords": {
+    "text": "j|ja",
+    "source": "1af4d99ea229",
+    "machineMade": true
+  },
+  "cli.review.noWords": {
+    "text": "n|nein",
+    "source": "b1798c9cad20",
+    "machineMade": true
+  },
+  "cli.usage.runHelp": {
+    "text": "Führen Sie {command} aus.",
+    "source": "66cccfc35cda",
+    "machineMade": true
+  },
+  "cli.usage.fileMissing": {
+    "text": "Die Datei existiert nicht.",
+    "source": "6607142ec049",
+    "machineMade": true
+  },
+  "cli.usage.fileNotRegular": {
+    "text": "Der Pfad muss eine reguläre Datei bezeichnen.",
+    "source": "07a6b076b45e",
+    "machineMade": true
+  },
+  "cli.usage.fileUnreadable": {
+    "text": "Die Datei konnte nicht gelesen werden.",
+    "source": "f60f4735bf99",
+    "machineMade": true
+  },
+  "cli.usage.fileChanged": {
+    "text": "Die Datei wurde während des Lesens geändert.",
+    "source": "4f9060d947df",
+    "machineMade": true
+  },
+  "cli.failure.IDENTITY_PROVIDER_UNAVAILABLE": {
+    "text": "Der Identitätsanbieter ist nicht erreichbar.",
+    "source": "00672e8d943a",
+    "machineMade": true
+  },
+  "cli.text.rateLimitedNotSent": {
+    "text": "Die Anfrage wurde nicht gesendet.",
+    "source": "034dd9b05cab",
+    "machineMade": true
+  },
+  "cli.help.commandOptions": {
+    "text": "Befehlsoptionen",
+    "source": "dcd9ee1bcd09",
+    "machineMade": true
+  },
+  "cli.help.topics": {
+    "text": "Hilfethemen",
+    "source": "138dc09b288a",
+    "machineMade": true
+  },
+  "cli.help.option.file": {
+    "text": "Anhang aus dieser Datei lesen.",
+    "source": "35cd45fadc64",
+    "machineMade": true
+  },
+  "cli.help.option.confirm": {
+    "text": "Den in der Prüfung verlangten Wert exakt angeben.",
+    "source": "7b585931e06e",
+    "machineMade": true
+  },
+  "cli.help.option.output": {
+    "text": "Download unter diesem Pfad speichern.",
+    "source": "3dad50b77f6b",
+    "machineMade": true
+  },
+  "cli.help.option.all": {
+    "text": "Alle Seiten der Abfrage abrufen.",
+    "source": "1dd372465b6f",
+    "machineMade": true
+  },
+  "cli.help.option.preview": {
+    "text": "Änderung und Hinweise zur Ausführung prüfen.",
+    "source": "0d9e9b18c00c",
+    "machineMade": true
+  },
+  "cli.help.option.dryRun": {
+    "text": "Anfrage offline mit kopierten Angaben aus dem Register vorbereiten.",
+    "source": "630220dcf20e",
+    "machineMade": true
+  },
+  "cli.help.option.installationId": {
+    "text": "Befehl an diese Installations-ID binden.",
+    "source": "149bb7b7f255",
+    "machineMade": true
+  },
+  "cli.help.idFromCommand": {
+    "text": "Wie von `{command}` aufgelistet.",
+    "source": "70bf1a1cf1f2",
+    "machineMade": true
+  },
+  "cli.help.profileUnavailable": {
+    "text": "nicht verfügbar",
+    "source": "ba691ba042bc",
+    "machineMade": true
+  },
+  "cli.usage.unknownSchema": {
+    "text": "Unbekanntes Schema {schema}.",
+    "source": "b225f38d662c",
+    "machineMade": true
+  },
+  "cli.usage.confirmationRequired": {
+    "text": "Verwenden Sie --confirm {value}.",
+    "source": "32a82133bf0d",
+    "machineMade": true
+  }
+}

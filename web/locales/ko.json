@@ -1,0 +1,1157 @@
+{
+  "ui.filtersWithCount.zero": {
+    "text": "필터 ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.one": {
+    "text": "필터 ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.two": {
+    "text": "필터 ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.few": {
+    "text": "필터 ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.many": {
+    "text": "필터 ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.other": {
+    "text": "필터 ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.viewWithCount.zero": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.one": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.two": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.few": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.many": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.other": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.calendarFor": {
+    "text": "달력: {field}",
+    "source": "21b82ed744df",
+    "machineMade": true
+  },
+  "ui.caseReport": {
+    "text": "청구 건 보고서",
+    "source": "de231f61cd50",
+    "machineMade": true
+  },
+  "ui.reportPage": {
+    "text": "보고서 {page}페이지",
+    "source": "497f79fdfa97",
+    "machineMade": true
+  },
+  "ui.nextReportPage": {
+    "text": "다음 보고서 페이지",
+    "source": "576ab2a77ae7",
+    "machineMade": true
+  },
+  "ui.restartReport": {
+    "text": "보고서 처음부터 보기",
+    "source": "b4c20d320a54",
+    "machineMade": true
+  },
+  "ui.caseSelectionInvalid": {
+    "text": "이 청구 건 선택 조건은 사용할 수 없습니다.",
+    "source": "e0237f2d710a",
+    "machineMade": true
+  },
+  "ui.caseSelectionRepairField": {
+    "text": "나머지 필터를 사용하려면 필드를 수정하거나 비우세요.",
+    "source": "88617dde254e",
+    "machineMade": true
+  },
+  "ui.caseSelectionChooseValue": {
+    "text": "유지할 값 하나를 선택하세요. 필요한 경우 값을 수정한 뒤 적용하세요.",
+    "source": "0924b744bc6b",
+    "machineMade": true
+  },
+  "ui.caseSelectionApply": {
+    "text": "수정 적용",
+    "source": "deb2eb9c3eb2",
+    "machineMade": true
+  },
+  "ui.caseSelectionClear": {
+    "text": "필드 비우기",
+    "source": "bbb79ede605b",
+    "machineMade": true
+  },
+  "ui.reportingDates": {
+    "text": "보고 날짜",
+    "source": "274bd4f0d808",
+    "machineMade": true
+  },
+  "ui.about": {
+    "text": "ClaimGrind 정보",
+    "source": "b7aa60eda232",
+    "machineMade": true
+  },
+  "ui.accent": {
+    "text": "강조 색상",
+    "source": "12376f4cbd6c",
+    "machineMade": true
+  },
+  "ui.accentBlue": {
+    "text": "파랑",
+    "source": "ec7d56a01607",
+    "machineMade": true
+  },
+  "ui.accentGreen": {
+    "text": "초록",
+    "source": "d486dfbd5fb5",
+    "machineMade": true
+  },
+  "ui.accentSet": {
+    "text": "강조 색상이 {value}(으)로 설정되었습니다.",
+    "source": "f4c95f4f6a4b",
+    "machineMade": true
+  },
+  "ui.actDescription": {
+    "text": "{label}: {meaning}",
+    "source": "7216b2a9dae5",
+    "machineMade": true
+  },
+  "ui.actorRequestRetained": {
+    "text": "현재 요청이 유지됩니다. 다른 작업을 시작하기 전에 이 요청을 계속하거나 폐기하세요.",
+    "source": "700957242358",
+    "machineMade": true
+  },
+  "ui.after": {
+    "text": "변경 후: {value}",
+    "source": "7b7c2d72857a",
+    "machineMade": true
+  },
+  "ui.anyFilter": {
+    "text": "전체",
+    "source": "2b505597daa7",
+    "machineMade": true
+  },
+  "ui.appearance": {
+    "text": "화면 표시",
+    "source": "3907fa7f8072",
+    "machineMade": true
+  },
+  "ui.before": {
+    "text": "변경 전: {value}",
+    "source": "f1db066ec43d",
+    "machineMade": true
+  },
+  "ui.canonicalCopyHint": {
+    "text": "이 값을 복사하세요.",
+    "source": "8a31fb4c608d",
+    "machineMade": true
+  },
+  "ui.changeActDescription": {
+    "text": "이 초안을 폐기하고 다른 작업을 선택할까요?",
+    "source": "0db8e85a3b26",
+    "machineMade": true
+  },
+  "ui.changeActTitle": {
+    "text": "이 변경 초안을 폐기할까요?",
+    "source": "7dbba5ad2b76",
+    "machineMade": true
+  },
+  "ui.checkOutcome": {
+    "text": "상태 확인",
+    "source": "69cd3590300a",
+    "machineMade": true
+  },
+  "ui.checkUnresolvedOperation": {
+    "text": "지금 확인",
+    "source": "2937cffb37ab",
+    "machineMade": true
+  },
+  "ui.clearFilters": {
+    "text": "필터 비우기",
+    "source": "7179ea0035fc",
+    "machineMade": true
+  },
+  "ui.clearFilter": {
+    "text": "{filter} {value} 필터 비우기",
+    "source": "f6cb8d220089",
+    "machineMade": true
+  },
+  "ui.close": {
+    "text": "닫기",
+    "source": "7d9eb7acb13e",
+    "machineMade": true
+  },
+  "ui.continuePeopleRequest": {
+    "text": "현재 요청 계속",
+    "source": "ec9e7079a21a",
+    "machineMade": true
+  },
+  "ui.copied": {
+    "text": "{label}이(가) 복사되었습니다.",
+    "source": "80a056eab235",
+    "machineMade": true
+  },
+  "ui.copy": {
+    "text": "{label} 복사",
+    "source": "63ba394601c5",
+    "machineMade": true
+  },
+  "ui.copyFallback": {
+    "text": "{label} 수동 복사",
+    "source": "540c6468b0a7",
+    "machineMade": true
+  },
+  "ui.countryName": {
+    "text": "{code}: {name}",
+    "source": "e92cdbf79c10",
+    "machineMade": true
+  },
+  "ui.countryUnassigned": {
+    "text": "{code}은(는) 알려진 국가 코드가 아닙니다. 확인하세요.",
+    "source": "c16222b929b3",
+    "machineMade": true
+  },
+  "ui.currentMode": {
+    "text": "현재 {value}",
+    "source": "dbdd7aa26011",
+    "machineMade": true
+  },
+  "ui.defaultAccent": {
+    "text": "기본값",
+    "source": "21b111cbfe6e",
+    "machineMade": true
+  },
+  "ui.detectedLanguage": {
+    "text": "브라우저에서 감지됨",
+    "source": "1bec1fb0289f",
+    "machineMade": true
+  },
+  "ui.discardAndChange": {
+    "text": "폐기하고 작업 변경",
+    "source": "ffdb3f134a5e",
+    "machineMade": true
+  },
+  "ui.discardAndLeave": {
+    "text": "폐기하고 나가기",
+    "source": "07e5b9156de3",
+    "machineMade": true
+  },
+  "ui.discardUnknownDescription": {
+    "text": "이 변경이 이미 기록되었을 수 있습니다. 버리면 이 페이지에서 다시 보낼 수 없습니다.",
+    "source": "28b3f2ec4ecf",
+    "machineMade": true
+  },
+  "ui.displayLocale": {
+    "text": "날짜 및 숫자 형식",
+    "source": "c3e8e25f37a9",
+    "machineMade": true
+  },
+  "ui.displayLocaleSet": {
+    "text": "날짜 및 숫자 형식이 {value}(으)로 설정되었습니다.",
+    "source": "ad65deea3ecb",
+    "machineMade": true
+  },
+  "ui.exactCaseReference": {
+    "text": "{label}(정확한 값)",
+    "source": "cf3a934bfd96",
+    "machineMade": true
+  },
+  "ui.exactPrincipalSubject": {
+    "text": "정확한 로그인 ID를 입력하세요.",
+    "source": "d809ce38c667",
+    "machineMade": true
+  },
+  "ui.exactOperationId": {
+    "text": "정확한 작업 ID",
+    "source": "dbdca09f6e48",
+    "machineMade": true
+  },
+  "ui.filters": {
+    "text": "필터 더 보기",
+    "source": "b1ab49a6fedc",
+    "machineMade": true
+  },
+  "ui.findCase": {
+    "text": "청구 건 찾기",
+    "source": "58d1af18c648",
+    "machineMade": true
+  },
+  "ui.formatPreview": {
+    "text": "미리보기: {date} · {amount}",
+    "source": "e598c70b2351",
+    "machineMade": true
+  },
+  "ui.incompleteResponse": {
+    "text": "ClaimGrind가 불완전한 응답을 보냈습니다.",
+    "source": "faa74a8874c9",
+    "machineMade": true
+  },
+  "ui.keepEditing": {
+    "text": "편집 계속",
+    "source": "e76fd2add010",
+    "machineMade": true
+  },
+  "ui.language": {
+    "text": "인터페이스 언어",
+    "source": "8027f432a7fb",
+    "machineMade": true
+  },
+  "ui.languageAppearance": {
+    "text": "언어 및 화면 표시",
+    "source": "03ccd687bd8a",
+    "machineMade": true
+  },
+  "ui.languageLoadFailed": {
+    "text": "언어를 불러오지 못했습니다. 현재 사용 중인 언어는 유지됩니다.",
+    "source": "7a416cc61349",
+    "machineMade": true
+  },
+  "ui.languageRegion": {
+    "text": "언어 및 지역",
+    "source": "003e875495c3",
+    "machineMade": true
+  },
+  "ui.languageSet": {
+    "text": "언어가 {value}(으)로 설정되었습니다.",
+    "source": "0861f62cf939",
+    "machineMade": true
+  },
+  "ui.leaveDraftDescription": {
+    "text": "이 초안을 폐기하고 편집기를 나갈까요?",
+    "source": "a7e0213e137c",
+    "machineMade": true
+  },
+  "ui.leaveUnchanged": {
+    "text": "변경하지 않기",
+    "source": "819f6b9f3880",
+    "machineMade": true
+  },
+  "ui.loading": {
+    "text": "불러오는 중…",
+    "source": "ba3bbbe10d8b",
+    "machineMade": true
+  },
+  "ui.loadingCases": {
+    "text": "청구 건 목록 불러오는 중…",
+    "source": "ac19ccc4e348",
+    "machineMade": true
+  },
+  "ui.loadingCurrentCase": {
+    "text": "현재 청구 건 불러오는 중…",
+    "source": "961f74c56236",
+    "machineMade": true
+  },
+  "ui.loadingHistory": {
+    "text": "활동을 불러오는 중…",
+    "source": "a389c395010e",
+    "machineMade": true
+  },
+  "ui.loadingLanguage": {
+    "text": "언어 불러오는 중…",
+    "source": "42609e39e159",
+    "machineMade": true
+  },
+  "ui.loadingSession": {
+    "text": "세션을 불러오는 중…",
+    "source": "3d3c04cbc07b",
+    "machineMade": true
+  },
+  "ui.signInIncomplete": {
+    "text": "로그인을 완료하지 못했습니다.",
+    "source": "f6f1d86a127a",
+    "machineMade": true
+  },
+  "ui.restartSignIn": {
+    "text": "로그인 다시 시작",
+    "source": "58c173e2e27e",
+    "machineMade": true
+  },
+  "ui.lookingUp": {
+    "text": "조회 중…",
+    "source": "a84f1079ee0e",
+    "machineMade": true
+  },
+  "ui.modeSet": {
+    "text": "색상 모드가 {value}(으)로 설정되었습니다.",
+    "source": "b525fa9e5b37",
+    "machineMade": true
+  },
+  "ui.moreCaseActions": {
+    "text": "작업 더 보기",
+    "source": "f8d46c2570e7",
+    "machineMade": true
+  },
+  "ui.nextMonth": {
+    "text": "다음 달",
+    "source": "74e53211fef4",
+    "machineMade": true
+  },
+  "ui.observeOperation": {
+    "text": "기록된 결과 조회",
+    "source": "6afd2a4b367f",
+    "machineMade": true
+  },
+  "ui.operationLookup": {
+    "text": "작업 조회",
+    "source": "2bc69d814487",
+    "machineMade": true
+  },
+  "ui.operationUnresolved": {
+    "text": "아직 확인되지 않았습니다.",
+    "source": "3ce10de819f7",
+    "machineMade": true
+  },
+  "ui.pageNotFound": {
+    "text": "페이지를 찾을 수 없음",
+    "source": "a469ab4ca4e5",
+    "machineMade": true
+  },
+  "ui.pageNotFoundDescription": {
+    "text": "이 주소는 ClaimGrind 페이지가 아닙니다.",
+    "source": "b0081ec2759e",
+    "machineMade": true
+  },
+  "ui.pairedFacts": {
+    "text": "{first} 및 {second}",
+    "source": "a8c60ace0cf1",
+    "machineMade": true
+  },
+  "ui.preferencesNotSaved": {
+    "text": "환경 설정은 이 세션에서 적용되지만 이 브라우저에 저장하지 못했습니다.",
+    "source": "861ebb38b269",
+    "machineMade": true
+  },
+  "ui.preparingRecovery": {
+    "text": "저장 중…",
+    "source": "23e39291d613",
+    "machineMade": true
+  },
+  "ui.previewing": {
+    "text": "검토 중…",
+    "source": "fcc53388888f",
+    "machineMade": true
+  },
+  "ui.previousMonth": {
+    "text": "이전 달",
+    "source": "6a2769502a5d",
+    "machineMade": true
+  },
+  "ui.primary": {
+    "text": "기본",
+    "source": "efe10c80ec8a",
+    "machineMade": true
+  },
+  "ui.pseudo": {
+    "text": "확장 영어(레이아웃 테스트)",
+    "source": "6f81f6466cb2",
+    "machineMade": true
+  },
+  "ui.recovery": {
+    "text": "미확인 변경",
+    "source": "5907dc3e66b9",
+    "machineMade": true
+  },
+  "ui.recoveryDescription": {
+    "text": "이 변경이 기록되었는지 확인할 수 없습니다. ClaimGrind가 자동으로 확인합니다. 변경을 준비한 뒤 {window}이 지나면, 확인에 성공했을 때 현재 기록에 해당 변경이 없다는 사실을 확정할 수 있습니다. 복원 후 변경을 다시 시도하기 전에 운영자에게 복원된 기록이 이전 결과를 포함하는지 확인해 달라고 요청하세요.",
+    "source": "e365b65dd4b7",
+    "machineMade": true
+  },
+  "ui.recoveryEmpty": {
+    "text": "미확인 변경이 없습니다.",
+    "source": "c2d34418a5dd",
+    "machineMade": true
+  },
+  "ui.recoveryCoordinationUnavailable": {
+    "text": "자동 복구가 일시 중지되었습니다. 저장된 작업을 수동으로 확인하거나 브라우저 저장소에 대한 액세스를 복원해 자동 확인을 재개하세요.",
+    "source": "8a69c206fcd3",
+    "machineMade": true
+  },
+  "ui.recoveryEarlierFormat": {
+    "text": "이전 복구 기록은 보존됩니다. 해당 변경 사항을 확인하려면 이전 ClaimGrind 버전과 해당 서비스를 사용하세요.",
+    "source": "15759006d054",
+    "machineMade": true
+  },
+  "ui.recoveryDamagedRecord": {
+    "text": "일부 복구 기록을 식별하거나 읽을 수 없었습니다. 해당 기록은 보존됩니다. 작업 ID를 알고 있다면 해당 작업을 직접 확인할 수 있습니다.",
+    "source": "b169f2312f6d",
+    "machineMade": true
+  },
+  "ui.recoveryListingUnavailable": {
+    "text": "복구 식별 정보를 읽거나 수정할 수 없습니다. 기존 기록은 유지됩니다. 저장소 접근을 복원하거나 일치하는 클라이언트로 이전 기록의 결과를 확정한 후 다시 시도하세요.",
+    "source": "e2277d9e955f",
+    "machineMade": true
+  },
+  "ui.recoveryUnavailable": {
+    "text": "전송되지 않음: 복구 저장소를 사용할 수 없습니다. 사이트 저장소를 허용하거나 여유 공간을 확보한 후 다시 시도하세요. 요청은 전송되지 않았습니다.",
+    "source": "d65945e86bb7",
+    "machineMade": true
+  },
+  "ui.refreshWork": {
+    "text": "업무 새로고침",
+    "source": "d8c38c942d9d",
+    "machineMade": true
+  },
+  "ui.reloadContract": {
+    "text": "페이지 새로고침",
+    "source": "437d0d63bfbd",
+    "machineMade": true
+  },
+  "ui.reloadCurrentCase": {
+    "text": "현재 청구 건 다시 불러오기",
+    "source": "dfad4aa77ca3",
+    "machineMade": true
+  },
+  "ui.reloadInterface": {
+    "text": "인터페이스 다시 불러오기",
+    "source": "bdc3a5a1699e",
+    "machineMade": true
+  },
+  "ui.retryExact": {
+    "text": "다시 전송",
+    "source": "feead925e260",
+    "machineMade": true
+  },
+  "ui.retryExactDescription": {
+    "text": "다시 보내기는 정확히 같은 변경을 보내며 두 번 기록되지는 않습니다. 이 페이지를 떠나면 미확인 변경을 열어 답변을 확인하세요.",
+    "source": "534e3823f248",
+    "machineMade": true
+  },
+  "ui.retryLanguage": {
+    "text": "언어 다시 불러오기",
+    "source": "0c776ceb4592",
+    "machineMade": true
+  },
+  "ui.retryView": {
+    "text": "불러오기 재시도",
+    "source": "a0f859bc4db2",
+    "machineMade": true
+  },
+  "ui.returnToCase": {
+    "text": "청구 건으로 돌아가기",
+    "source": "7a55d0a50325",
+    "machineMade": true
+  },
+  "ui.returnToEdit": {
+    "text": "편집으로 돌아가기",
+    "source": "afc22f861264",
+    "machineMade": true
+  },
+  "ui.rightToLeft": {
+    "text": "오른쪽에서 왼쪽으로",
+    "source": "4667424121a6",
+    "machineMade": true
+  },
+  "ui.scalarCount.zero": {
+    "text": "문자 수: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.one": {
+    "text": "문자 수: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.two": {
+    "text": "문자 수: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.few": {
+    "text": "문자 수: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.many": {
+    "text": "문자 수: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.other": {
+    "text": "문자 수: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.settings": {
+    "text": "설정",
+    "source": "74a883a037bc",
+    "machineMade": true
+  },
+  "ui.settingsIntroduction": {
+    "text": "이 환경 설정은 이 브라우저에 적용됩니다. 기록된 값은 변경하지 않습니다.",
+    "source": "2364c3aaf5d9",
+    "machineMade": true
+  },
+  "ui.shell.businessDateChanged": {
+    "text": "업무 기준일이 {date}(으)로 변경되었습니다. 기한을 업데이트하려면 새로고침하세요.",
+    "source": "efb3f0ec78c4",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.zero": {
+    "text": "미확인 변경: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.one": {
+    "text": "미확인 변경: {count}",
+    "source": "807a568d1d06",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.two": {
+    "text": "미확인 변경: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.few": {
+    "text": "미확인 변경: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.many": {
+    "text": "미확인 변경: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.other": {
+    "text": "미확인 변경: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.signIn": {
+    "text": "로그인",
+    "source": "bfd402b2f6f3",
+    "machineMade": true
+  },
+  "ui.signInTitle": {
+    "text": "청구 건 등록부에 로그인",
+    "source": "df2702f36960",
+    "machineMade": true
+  },
+  "ui.signOut": {
+    "text": "로그아웃",
+    "source": "48f0d3d397d4",
+    "machineMade": true
+  },
+  "ui.submitting": {
+    "text": "기록 중…",
+    "source": "7ea93caac0f5",
+    "machineMade": true
+  },
+  "ui.theme": {
+    "text": "테마",
+    "source": "efb52e7172b7",
+    "machineMade": true
+  },
+  "ui.themeAccessibility": {
+    "text": "두 강조 색상 모두 밝은 모드와 어두운 모드를 지원합니다. 기기의 대비 설정은 자동으로 반영됩니다.",
+    "source": "efad81ae5929",
+    "machineMade": true
+  },
+  "ui.themeDark": {
+    "text": "어둡게",
+    "source": "60acc53f13a5",
+    "machineMade": true
+  },
+  "ui.themeLight": {
+    "text": "밝게",
+    "source": "dbcd5e7bb7a0",
+    "machineMade": true
+  },
+  "ui.themeSystem": {
+    "text": "기기 설정 따르기",
+    "source": "5e4aca65d4a4",
+    "machineMade": true
+  },
+  "ui.tryAgain": {
+    "text": "다시 시도",
+    "source": "d8b8392e2c54",
+    "machineMade": true
+  },
+  "ui.unchangedUntilSubmit": {
+    "text": "확인하기 전에는 아무것도 기록되지 않습니다.",
+    "source": "23eba3cab92a",
+    "machineMade": true
+  },
+  "ui.viewLoadFailed": {
+    "text": "이 보기를 불러오지 못했습니다. 다시 불러오거나 현재 작업을 떠날 준비가 되면 새로고침하세요.",
+    "source": "8d021b7893a2",
+    "machineMade": true
+  },
+  "ui.viewLoading": {
+    "text": "보기 불러오는 중…",
+    "source": "a91ca23dc6a9",
+    "machineMade": true
+  },
+  "ui.worklistSearch": {
+    "text": "이 보기 필터링",
+    "source": "c2eec812666c",
+    "machineMade": true
+  },
+  "ui.timeline.title": {
+    "text": "활동",
+    "source": "38da1505ca83",
+    "machineMade": true
+  },
+  "ui.timeline.filter": {
+    "text": "활동 필터링",
+    "source": "3b9995d82ed9",
+    "machineMade": true
+  },
+  "ui.timeline.all": {
+    "text": "모두",
+    "source": "75304cf77db0",
+    "machineMade": true
+  },
+  "ui.accessState.check": {
+    "text": "접근 권한 확인",
+    "source": "abb9a172a69b",
+    "machineMade": true
+  },
+  "ui.conflict.kept": {
+    "text": "초안은 유지됩니다. 최신 버전을 기준으로 준비하기 전에 변경 사항을 검토하세요.",
+    "source": "8613834e4066",
+    "machineMade": true
+  },
+  "ui.conflict.loading": {
+    "text": "최신 버전 불러오는 중…",
+    "source": "69b1810710e3",
+    "machineMade": true
+  },
+  "ui.conflict.reviewLatest": {
+    "text": "최신 버전 기준 검토",
+    "source": "f0124537d549",
+    "machineMade": true
+  },
+  "ui.enterDetails": {
+    "text": "상세 정보 입력",
+    "source": "ebaf73345eea",
+    "machineMade": true
+  },
+  "ui.review.checked": {
+    "text": "{when}에 확인함.",
+    "source": "e249af3ff82a",
+    "machineMade": true
+  },
+  "ui.manualFilters": {
+    "text": "수동 필터",
+    "source": "8184694f3ff6",
+    "machineMade": true
+  },
+  "ui.changeResponsible": {
+    "text": "변경",
+    "source": "c0bf75bd78bf",
+    "machineMade": true
+  },
+  "ui.checking": {
+    "text": "확인 중",
+    "source": "0dfe1d63c9d8",
+    "machineMade": true
+  },
+  "ui.editSummary": {
+    "text": "처리 요약 편집",
+    "source": "732bb0a64015",
+    "machineMade": true
+  },
+  "ui.moreNotes": {
+    "text": "메모 더 보기",
+    "source": "290e950a5d5c",
+    "machineMade": true
+  },
+  "ui.notePlaceholder": {
+    "text": "메모 작성…",
+    "source": "14d759598e8e",
+    "machineMade": true
+  },
+  "ui.showAllNotes": {
+    "text": "모든 메모 보기",
+    "source": "28d554a1cdb1",
+    "machineMade": true
+  },
+  "ui.openCase": {
+    "text": "청구 건 열기",
+    "source": "c9479e041f82",
+    "machineMade": true
+  },
+  "ui.recoveryIdentityOnly": {
+    "text": "여기에는 변경 식별 정보만 저장됩니다. 청구 건 세부 정보와 원래 요청은 저장되지 않습니다.",
+    "source": "17dd96ae28f7",
+    "machineMade": true
+  },
+  "ui.choiceNotOffered": {
+    "text": "현재 사실로는 사용할 수 없습니다.",
+    "source": "d43925e74ff6",
+    "machineMade": true
+  },
+  "ui.morePayments": {
+    "text": "지급 더 보기",
+    "source": "a5bbc385d875",
+    "machineMade": true
+  },
+  "ui.showAllPayments": {
+    "text": "모든 지급 보기",
+    "source": "e1c9ee7b6ef7",
+    "machineMade": true
+  },
+  "ui.resourceUnavailable": {
+    "text": "이 항목을 사용할 수 없습니다.",
+    "source": "46275555e5f4",
+    "machineMade": true
+  },
+  "ui.moreRoles": {
+    "text": "역할 더 보기",
+    "source": "729c5362a7b7",
+    "machineMade": true
+  },
+  "ui.reloadRoles": {
+    "text": "역할 다시 불러오기",
+    "source": "ecbf19f17ed8",
+    "machineMade": true
+  },
+  "ui.rolesEnd": {
+    "text": "모든 역할이 표시되었습니다.",
+    "source": "d7fa749d2b8a",
+    "machineMade": true
+  },
+  "ui.rolesPartial": {
+    "text": "일부 역할만 표시됩니다.",
+    "source": "391d53d153f3",
+    "machineMade": true
+  },
+  "ui.downloadFailed": {
+    "text": "브라우저가 다운로드를 저장하지 못했습니다. 다시 시도하세요.",
+    "source": "e3c4b2089bc4",
+    "machineMade": true
+  },
+  "ui.clearCaseRestriction": {
+    "text": "청구 건 제한 비우기",
+    "source": "76ab14deda9c",
+    "machineMade": true
+  },
+  "ui.attachments.cancelTransfer": {
+    "text": "전송 취소",
+    "source": "f48e8dc778dc",
+    "machineMade": true
+  },
+  "ui.attachments.previewReady": {
+    "text": "미리 보기가 준비되었습니다.",
+    "source": "4c10ad6f2a30",
+    "machineMade": true
+  },
+  "ui.attachments.transferPending": {
+    "text": "첨부 파일을 전송하고 있습니다.",
+    "source": "af3d3c4c4e5e",
+    "machineMade": true
+  },
+  "ui.attachments.transferStopping": {
+    "text": "전송을 취소하고 있습니다.",
+    "source": "3dddcab53e5a",
+    "machineMade": true
+  },
+  "ui.attachments.file": {
+    "text": "파일 선택",
+    "source": "3e10c3cd6e0d",
+    "machineMade": true
+  },
+  "ui.previousPage": {
+    "text": "이전 페이지",
+    "source": "1208ec01f223",
+    "machineMade": true
+  },
+  "ui.documentPage.zero": {
+    "text": "전체 {count}페이지 중 {page}페이지",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.one": {
+    "text": "전체 {count}페이지 중 {page}페이지",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.two": {
+    "text": "전체 {count}페이지 중 {page}페이지",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.few": {
+    "text": "전체 {count}페이지 중 {page}페이지",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.many": {
+    "text": "전체 {count}페이지 중 {page}페이지",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.other": {
+    "text": "전체 {count}페이지 중 {page}페이지",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.exportCasesCsv": {
+    "text": "청구 건 목록 (CSV)",
+    "source": "cfbfb0d221c6",
+    "machineMade": true
+  },
+  "ui.csvDownloadStarted": {
+    "text": "CSV 다운로드가 시작되었습니다.",
+    "source": "097ac4deef28",
+    "machineMade": true
+  },
+  "ui.exportReportCsv": {
+    "text": "보고서 CSV 내보내기",
+    "source": "59502c05a50e",
+    "machineMade": true
+  },
+  "ui.applyFilters": {
+    "text": "필터 적용",
+    "source": "d80ab19b7edb",
+    "machineMade": true
+  },
+  "ui.cancelChanges": {
+    "text": "취소",
+    "source": "19766ed6ccb2",
+    "machineMade": true
+  },
+  "ui.accountAccessHistory": {
+    "text": "계정 접근 기록",
+    "source": "ed6a3714adfd",
+    "machineMade": true
+  },
+  "ui.legalLicense": {
+    "text": "라이선스",
+    "source": "c011d6097bfb",
+    "machineMade": true
+  },
+  "ui.legalSource": {
+    "text": "이 빌드의 소스",
+    "source": "a952e15e6036",
+    "machineMade": true
+  },
+  "ui.legalProjectNotice": {
+    "text": "라이선스 및 소스 세부 정보",
+    "source": "f43f39d1928d",
+    "machineMade": true
+  },
+  "ui.legalThirdParty": {
+    "text": "타사 고지",
+    "source": "8fadbc8de273",
+    "machineMade": true
+  },
+  "ui.legalCommercial": {
+    "text": "상업적 이용 약관",
+    "source": "9854bf4c0f5d",
+    "machineMade": true
+  },
+  "ui.more": {
+    "text": "더 보기",
+    "source": "d47d7cb0e4f8",
+    "machineMade": true
+  },
+  "ui.viewDetails": {
+    "text": "세부 정보 보기",
+    "source": "d1bf045bb524",
+    "machineMade": true
+  },
+  "ui.actionsFor": {
+    "text": "{row} 작업",
+    "source": "87c9115d0ea0",
+    "machineMade": true
+  },
+  "ui.moreViews": {
+    "text": "더 많은 보기",
+    "source": "76c7269afa9f",
+    "machineMade": true
+  },
+  "ui.loadMore": {
+    "text": "더 불러오기",
+    "source": "ac8991ef0101",
+    "machineMade": true
+  },
+  "ui.updatedAt": {
+    "text": "업데이트됨 {time}",
+    "source": "2f87419441e6",
+    "machineMade": true
+  },
+  "ui.refresh": {
+    "text": "새로 고침",
+    "source": "0e9161011702",
+    "machineMade": true
+  },
+  "ui.breadcrumb": {
+    "text": "탐색 경로",
+    "source": "2bd873d6c734",
+    "machineMade": true
+  },
+  "ui.viewReceipt": {
+    "text": "기록 확인서 보기",
+    "source": "3e6385652ed9",
+    "machineMade": true
+  },
+  "ui.export": {
+    "text": "내보내기",
+    "source": "3664895579f0",
+    "machineMade": true
+  },
+  "ui.refreshFailed": {
+    "text": "새로 고치지 못했습니다",
+    "source": "df136418e4cc",
+    "machineMade": true
+  },
+  "ui.retryRefresh": {
+    "text": "다시 시도",
+    "source": "942087cc2d41",
+    "machineMade": true
+  },
+  "ui.filtersSheet": {
+    "text": "필터",
+    "source": "546ebb8eb993",
+    "machineMade": true
+  },
+  "ui.rowActionLabel": {
+    "text": "{action}: {row}",
+    "source": "87eab2e0b1df",
+    "machineMade": true
+  },
+  "ui.attachments.drop": {
+    "text": "파일 놓기 또는 붙여넣기",
+    "source": "4ee57a15a346",
+    "machineMade": true
+  },
+  "ui.incompatiblePreferences": {
+    "text": "ClaimGrind에서 저장된 환경설정을 읽을 수 없습니다. 환경설정을 초기화할 때까지 변경 사항은 이 세션에만 적용됩니다.",
+    "source": "e64bde57d2e2",
+    "machineMade": true
+  },
+  "ui.resetSavedPreferences": {
+    "text": "저장된 환경설정 초기화",
+    "source": "fc93ea1e629a",
+    "machineMade": true
+  },
+  "ui.resumeTermination": {
+    "text": "미확인 세션 종료 재개",
+    "source": "9baa4cbcfbc0",
+    "machineMade": true
+  },
+  "ui.newTermination": {
+    "text": "새 세션 종료 시작",
+    "source": "176b872297a2",
+    "machineMade": true
+  },
+  "ui.resumeTerminationDescription": {
+    "text": "이전 요청의 저장된 결과를 확인합니다. 이후 세션은 계속 열려 있습니다.",
+    "source": "5e5028c228d9",
+    "machineMade": true
+  },
+  "ui.newTerminationDescription": {
+    "text": "새 요청으로 더 최근 세션이 종료될 수 있습니다. 이전 요청 ID는 결과를 복구할 수 있는 동안 유지됩니다.",
+    "source": "0c8f33094c40",
+    "machineMade": true
+  },
+  "ui.terminationOutsideWindow": {
+    "text": "이전 요청이 현재 복구 기간을 벗어났습니다. 저장된 요청 ID는 유지됩니다.",
+    "source": "7e1313e139df",
+    "machineMade": true
+  },
+  "ui.terminationRecoveryExpired": {
+    "text": "이전 요청이 만료되었습니다. 결과는 아직 확인되지 않았습니다.",
+    "source": "a30df175e054",
+    "machineMade": true
+  },
+  "ui.terminationScopeMismatch": {
+    "text": "저장된 종료 요청은 다른 로그인 계정이나 등록부 또는 선택한 계정에 속합니다. 재개하려면 해당 선택으로 돌아가세요.",
+    "source": "cda54e858278",
+    "machineMade": true
+  },
+  "ui.forgetTermination": {
+    "text": "만료된 요청 지우기",
+    "source": "138c3c19aae3",
+    "machineMade": true
+  },
+  "ui.terminationRecoveryDamaged": {
+    "text": "저장된 세션 종료 요청 중 일부를 읽을 수 없습니다.",
+    "source": "78d074180601",
+    "machineMade": true
+  },
+  "ui.invalidAmountFormat": {
+    "text": "표시된 숫자 형식으로 금액을 입력하세요.",
+    "source": "9b562027739a",
+    "machineMade": true
+  },
+  "ui.amountEntryExample": {
+    "text": "{example}과 같은 형식으로 금액을 입력하세요.",
+    "source": "559c0cc8e702",
+    "machineMade": true
+  },
+  "ui.amountEntryCurrencyExample": {
+    "text": "{example}과 같은 형식으로 금액을 입력하세요. 최대 소수 자릿수는 {digits}입니다.",
+    "source": "94083c146e27",
+    "machineMade": true
+  },
+  "ui.browserOffline": {
+    "text": "브라우저가 오프라인입니다. 초안은 이 탭에 남습니다.",
+    "source": "5010ccf2482e",
+    "machineMade": true
+  },
+  "ui.unknownFilter": {
+    "text": "알 수 없는 필터",
+    "source": "898277125cf7",
+    "machineMade": true
+  },
+  "ui.sessionEnded": {
+    "text": "세션이 종료되었습니다",
+    "source": "42f7339b8459",
+    "machineMade": true
+  },
+  "ui.retainedDraft": {
+    "text": "이 탭에 남아 있는 초안 텍스트",
+    "source": "6fb3e676d764",
+    "machineMade": true
+  },
+  "ui.disclosureCaseSelector": {
+    "text": "청구 건 참조번호 또는 ID",
+    "source": "b07e40c617f1",
+    "machineMade": true
+  },
+  "ui.inlineSeparator": {
+    "text": "·",
+    "source": "a137f17a19a0",
+    "machineMade": true
+  },
+  "ui.nextPage": {
+    "text": "다음 페이지",
+    "source": "c08ac736a5e2",
+    "machineMade": true
+  },
+  "ui.titleWithContext": {
+    "text": "{title} {separator} {context}",
+    "source": "e596277a5977",
+    "machineMade": true
+  }
+}

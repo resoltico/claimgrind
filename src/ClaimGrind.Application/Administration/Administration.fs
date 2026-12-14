@@ -1,0 +1,495 @@
+namespace ClaimGrind.Application.Administration
+
+open System
+open System.Threading
+open Npgsql
+open ClaimGrind.Domain
+open ClaimGrind.Application
+open ClaimGrind.Application.Contracts
+open ClaimGrind.Application.Execution
+open ClaimGrind.Application.Storage
+open ClaimGrind.Application.Verification
+
+[<RequireQualifiedAccess>]
+type InitializationResult =
+    | Initialized of Installation
+    | ExistingInstallation of Installation
+
+module internal LedgerAdministration =
+    let verify source masterKey expected cancellationToken =
+        Verification.verify source masterKey expected cancellationToken
+
+    let head source masterKey cancellationToken =
+        DatabaseSession.read source cancellationToken (fun connection ->
+            task {
+                do! OwnerAdmission.require connection cancellationToken
+                let! installation = Baseline.require connection cancellationToken
+
+                use! _cipher =
+                    Baseline.loadCipher
+                        connection
+                        installation.InstallationId
+                        masterKey
+                        cancellationToken
+
+                return!
+                    CheckpointEvidence.read
+                        connection
+                        installation.InstallationId
+                        cancellationToken
+            })
+
+    let initialize
+        source
+        masterKey
+        productVersion
+        timeZone
+        (owner: InitialOwner)
+        initialized
+        existing
+        token
+        =
+        if not (PrincipalKey.isHuman owner.Principal) then
+            raise (OperatorFaultException OperatorFault.InitialOwnerInvalid)
+
+        match
+            ActorProfile.parse owner.Profile,
+            ClaimGrind.Domain.Tasks.Registry.validateInitialOwnerRoles owner.Roles
+        with
+        | Ok _, Ok _ -> ()
+        | _ -> raise (OperatorFaultException OperatorFault.InitialOwnerInvalid)
+
+        Baseline.initializeWith
+            source
+            masterKey
+            timeZone
+            (fun connection (installation: Installation) cipher zone ->
+                task {
+                    let! _ = Transactions.configure connection Transactions.timeouts token
+                    let! head, observed = Transactions.head connection token
+
+                    let store =
+                        LedgerStore(source, installation, cipher, Transactions.timeouts) :> IStore
+
+                    let calendar =
+                        BusinessCalendar.calendar
+                            installation.BusinessTimeZone
+                            (BusinessCalendar.civilTime zone)
+
+                    let services =
+                        Service.create
+                            productVersion
+                            installation.InstallationId
+                            store
+                            calendar
+                            owner.Principal
+
+                    let tx =
+                        LedgerStore.InTransaction(
+                            connection,
+                            installation,
+                            cipher,
+                            head,
+                            observed,
+                            token
+                        )
+
+                    let! result =
+                        Service.provisionOwnerInTransaction
+                            services
+                            tx
+                            (Transactions.operationId observed)
+                            owner.Profile
+                            owner.Roles
+
+                    match result with
+                    | Verdict.Proceed _ -> return ()
+                    | Verdict.Refuse _ ->
+                        return invalidOp "The initial owner could not be recorded."
+                    | Verdict.Fail _
+                    | Verdict.Replay _ ->
+                        return raise (RecordCorruptException "Initial owner recording failed.")
+                })
+            initialized
+            existing
+            token
+
+    let recoverOwner
+        (source: NpgsqlDataSource)
+        masterKey
+        productVersion
+        (input: OwnerRecoveryInput)
+        token
+        =
+        let refuse fault = raise (OperatorFaultException fault)
+
+        task {
+            let! reserved =
+                EncryptionBudget.reserveActive source InstallationCipher.operationAllowance token
+
+            let! result =
+                DatabaseSession.transaction
+                    source
+                    Data.IsolationLevel.ReadCommitted
+                    token
+                    (fun connection transaction ->
+                        task {
+                            do! OwnerAdmission.require connection token
+                            let! installation, zone = Baseline.requireWithZone connection token
+
+                            use! cipher =
+                                Baseline.loadCipher
+                                    connection
+                                    installation.InstallationId
+                                    masterKey
+                                    token
+
+                            let! _ = Transactions.configure connection Transactions.timeouts token
+                            let! head, observed = Transactions.head connection token
+
+                            let! current =
+                                Baseline.currentEncryptionGeneration connection reserved token
+
+                            if cipher.Generation <> reserved || not current then
+                                refuse OperatorFault.DataKeyInvalid
+
+                            use encrypting =
+                                cipher.ForEncryption InstallationCipher.operationAllowance
+
+                            let tx =
+                                LedgerStore.InTransaction(
+                                    connection,
+                                    installation,
+                                    encrypting,
+                                    head,
+                                    observed,
+                                    token
+                                )
+
+                            let! actorId =
+                                match input.ActorId with
+                                | Some _ -> System.Threading.Tasks.Task.FromResult input.ActorId
+                                | None -> PersonAcquisition.principalOwner tx input.Principal
+
+                            let! target =
+                                match actorId with
+                                | Some id -> PersonAcquisition.person tx id
+                                | None -> System.Threading.Tasks.Task.FromResult None
+
+                            let binding =
+                                match actorId, target with
+                                | Some id, Some person -> Binding.People(id, person.Revision)
+                                | None, None -> Binding.PeopleNew Revision.zero
+                                | _ -> refuse OperatorFault.OwnerRecoveryRefused
+
+                            let store =
+                                LedgerStore(source, installation, cipher, Transactions.timeouts)
+                                :> IStore
+
+                            let services =
+                                Service.create
+                                    productVersion
+                                    installation.InstallationId
+                                    store
+                                    (BusinessCalendar.calendar
+                                        installation.BusinessTimeZone
+                                        (BusinessCalendar.civilTime zone))
+                                    input.Principal
+
+                            let operation =
+                                Transactions.operationId observed
+                                |> OperationId.create
+                                |> Option.get
+
+                            let! result =
+                                OperationService.recoverOwnerInTransaction
+                                    services
+                                    tx
+                                    operation
+                                    binding
+                                    input.Name
+
+                            match result with
+                            | Verdict.Proceed _ ->
+                                let owner =
+                                    actorId
+                                    |> Option.defaultValue (ActorId.ofOperationId operation)
+
+                                do! DatabaseSession.commit transaction token
+                                return OwnerRecoveryResult.Recovered(owner, operation)
+                            | Verdict.Refuse(Refusal.NoChanges) when actorId.IsSome ->
+                                return OwnerRecoveryResult.Unchanged actorId.Value
+                            | Verdict.Refuse(Refusal.People PeopleRefusal.IdentityReserved) ->
+                                return refuse OperatorFault.OwnerRecoveryIdentityReserved
+                            | Verdict.Refuse(Refusal.InvalidInput _) when
+                                input.Name.IsNone && target.IsNone
+                                ->
+                                return refuse OperatorFault.OwnerRecoveryNameRequired
+                            | Verdict.Refuse _ -> return refuse OperatorFault.OwnerRecoveryRefused
+                            | Verdict.Fail _
+                            | Verdict.Replay _ ->
+                                return
+                                    raise (
+                                        RecordCorruptException "Owner recovery recording failed."
+                                    )
+                        })
+
+            match result with
+            | OwnerRecoveryResult.Recovered _ ->
+                do!
+                    Transactions.settleCredentials
+                        source
+                        Transactions.timeouts
+                        (fun connection ct ->
+                            task { let! _ = Baseline.require connection ct in return () })
+                        token
+            | OwnerRecoveryResult.Unchanged _ -> ()
+
+            return result
+        }
+
+module internal AdministrationFailures =
+    let private installation =
+        function
+        | RuntimeOpenFault.InvalidTransport -> OperatorFault.UnsafeTransport
+        | RuntimeOpenFault.UnsupportedServer -> OperatorFault.UnsupportedServer
+        | RuntimeOpenFault.UnsupportedDatabase -> OperatorFault.UnsupportedDatabase
+        | RuntimeOpenFault.UnsafeRole -> OperatorFault.PermissionDenied
+        | RuntimeOpenFault.SchemaMismatch -> OperatorFault.SchemaMismatch
+        | RuntimeOpenFault.WitnessMismatch -> OperatorFault.WitnessMismatch
+        | RuntimeOpenFault.InstallationInvalid -> OperatorFault.InstallationInvalid
+        | RuntimeOpenFault.DataKeyInvalid -> OperatorFault.DataKeyInvalid
+        | RuntimeOpenFault.HeadMismatch -> OperatorFault.HeadMismatch
+        | RuntimeOpenFault.Unavailable -> OperatorFault.Unavailable
+        | RuntimeOpenFault.Cancelled -> OperatorFault.Cancelled
+
+    let classify (error: exn) =
+        match error with
+        | :? AdministrationOutcomeUnknownException -> AdministrationFailure.OutcomeUnknown
+        | :? OperatorFaultException as error -> AdministrationFailure.Fault error.Fault
+        | InstallationRefusal fault -> AdministrationFailure.Fault(installation fault)
+        | :? MaintenanceRequiredException ->
+            AdministrationFailure.Fault OperatorFault.MaintenanceRequired
+        | :? InstallationConfigurationException ->
+            AdministrationFailure.Fault OperatorFault.InstallationInvalid
+        | :? RecordCorruptException -> AdministrationFailure.Fault OperatorFault.IntegrityFailure
+        | :? OperationCanceledException -> AdministrationFailure.Fault OperatorFault.Cancelled
+        | :? PostgresException as error ->
+            let fault =
+                match error.SqlState with
+                | "42501" -> OperatorFault.PermissionDenied
+                | code when code.StartsWith("28", StringComparison.Ordinal) ->
+                    OperatorFault.ConnectionRejected
+                | "42P01"
+                | "42703"
+                | "42883"
+                | "3F000" -> OperatorFault.SchemaMismatch
+                | "57P01"
+                | "57P02"
+                | "57P03" -> OperatorFault.Unavailable
+                | code when code.StartsWith("08", StringComparison.Ordinal) ->
+                    OperatorFault.Unavailable
+                | "CC001"
+                | "CC002"
+                | "CC003"
+                | "CC004"
+                | "CC005" -> OperatorFault.IntegrityFailure
+                | _ -> OperatorFault.InternalFailure
+
+            AdministrationFailure.Fault fault
+        | :? NpgsqlException
+        | :? TimeoutException
+        | :? IO.IOException -> AdministrationFailure.Fault OperatorFault.Unavailable
+        | _ -> AdministrationFailure.Fault OperatorFault.InternalFailure
+
+/// The owner administration process supplies its connection; runtime composition does not expose it.
+[<Sealed>]
+type Administration(connectionString: string, productVersion: string, masterKey: MasterKey) =
+    let source =
+        let settings =
+            try
+                NpgsqlConnectionStringBuilder connectionString
+            with :? ArgumentException ->
+                raise (OperatorFaultException OperatorFault.ConnectionInvalid)
+
+        if String.IsNullOrWhiteSpace settings.Host then
+            raise (OperatorFaultException OperatorFault.ConnectionInvalid)
+
+        InstallationCheck.transport settings
+
+        try
+            InstallationCheck.dataSource connectionString
+        with :? ArgumentException ->
+            raise (OperatorFaultException OperatorFault.ConnectionInvalid)
+
+    static member ClassifyFailure error = AdministrationFailures.classify error
+
+    member _.CheckWitness(connection: string, token) =
+        task {
+            let settings = NpgsqlConnectionStringBuilder connection
+            InstallationCheck.transport settings
+            use witness = InstallationCheck.dataSource connection
+
+            let! systemId =
+                DatabaseSession.read source token (fun connection ->
+                    task {
+                        let! rows =
+                            DatabaseSession.rows
+                                connection
+                                "SELECT system_identifier FROM pg_catalog.pg_control_system()"
+                                [||]
+                                token
+
+                        return DatabaseSession.value<int64> 0 (List.exactlyOne rows)
+                    })
+
+            do!
+                DatabaseSession.read witness token (fun connection ->
+                    WitnessCluster.requireIndependent systemId connection token)
+        }
+
+    member _.EnrollWitness(connection: string, installation: Installation, token) =
+        task {
+            let settings = NpgsqlConnectionStringBuilder connection
+            InstallationCheck.transport settings
+            let register = NpgsqlConnectionStringBuilder connectionString
+
+            if settings.Host = register.Host && settings.Port = register.Port then
+                raise (OperatorFaultException OperatorFault.ConnectionFileInvalid)
+
+            use target = InstallationCheck.dataSource connection
+
+            let! primary =
+                WitnessEnrollment.enroll source target installation.InstallationId token
+            // Enrollment is idempotent for the exact already admitted primary.
+            let witness = new RecoveryWitness(target, installation.InstallationId)
+            let! active = witness.IsActive(primary, token)
+
+            if not active then
+                raise (OperatorFaultException OperatorFault.ConnectionFileInvalid)
+        }
+
+    member _.Initialize(timeZone, owner, cancellationToken) =
+        LedgerAdministration.initialize
+            source
+            masterKey
+            productVersion
+            timeZone
+            owner
+            id
+            Baseline.refuseExisting
+            cancellationToken
+
+    member _.InitializeIfMissing(timeZone, owner, cancellationToken) =
+        LedgerAdministration.initialize
+            source
+            masterKey
+            productVersion
+            timeZone
+            owner
+            InitializationResult.Initialized
+            (fun connection installation token ->
+                task {
+                    do! Baseline.requireBootstrap installation connection token
+
+                    return InitializationResult.ExistingInstallation installation
+                })
+            cancellationToken
+
+    member _.RecoverOwner(input, cancellationToken) =
+        LedgerAdministration.recoverOwner source masterKey productVersion input cancellationToken
+
+    member _.Verify(expected, cancellationToken) =
+        LedgerAdministration.verify source masterKey expected cancellationToken
+
+    member _.Rebuild(expected, handle, cancellationToken) =
+        ProjectionRebuild.rebuild source masterKey expected handle cancellationToken
+
+    member _.RepairAttachment
+        (expected, handle, caseId, blobId, bytes: ReadOnlyMemory<byte>, cancellationToken)
+        =
+        ProjectionRebuild.repairAttachment
+            source
+            masterKey
+            expected
+            handle
+            caseId
+            blobId
+            bytes
+            cancellationToken
+
+    /// Call only with all application/bearer/CLI traffic externally isolated and maintenance active.
+    member _.AdmitRestoredInstallation(checkpoint, handle, cancellationToken) =
+        RestoreAdmission.admit source masterKey checkpoint handle cancellationToken
+
+    member _.AdmitWitnessedRestore
+        (checkpoint, handle, witnessConnection: string, transition, history, token)
+        =
+        task {
+            let settings = NpgsqlConnectionStringBuilder witnessConnection
+            InstallationCheck.transport settings
+            let register = NpgsqlConnectionStringBuilder connectionString
+
+            if settings.Host = register.Host && settings.Port = register.Port then
+                raise (OperatorFaultException OperatorFault.ConnectionFileInvalid)
+
+            use witness = InstallationCheck.dataSource witnessConnection
+
+            return!
+                RestoreAdmission.admitWitnessed
+                    source
+                    masterKey
+                    checkpoint
+                    handle
+                    witness
+                    transition
+                    history
+                    token
+        }
+
+    member _.RotateEncryptionGeneration(handle, token) =
+        DatabaseSession.transaction
+            source
+            Data.IsolationLevel.ReadCommitted
+            token
+            (fun connection transaction ->
+                task {
+                    do! OwnerAdmission.require connection token
+                    let! _ = Transactions.configure connection Transactions.timeouts token
+                    let! _ = Transactions.head connection token
+                    do! RegisterMaintenanceStore.requireActive handle connection token
+                    let! installation = Baseline.require connection token
+
+                    use! _admitted =
+                        Baseline.loadCipher connection installation.InstallationId masterKey token
+
+                    let! newGeneration = Baseline.rotateEncryptionGeneration connection None token
+                    do! Baseline.advanceRecoveryPublication connection token
+                    do! DatabaseSession.commit transaction token
+                    return newGeneration
+                })
+
+    member _.Status(cancellationToken) =
+        InstallationStatus.read source masterKey cancellationToken
+
+    member _.Maintenance(change, cancellationToken) =
+        RegisterMaintenanceStore.change source masterKey change cancellationToken
+
+    member _.ResumeWithWitness(handle, witnessConnection: string, token) =
+        let settings = NpgsqlConnectionStringBuilder witnessConnection
+        InstallationCheck.transport settings
+
+        task {
+            use witness = InstallationCheck.dataSource witnessConnection
+            return! RestoreAdmission.resume source masterKey witness handle token
+        }
+
+    member _.Head(cancellationToken) =
+        LedgerAdministration.head source masterKey cancellationToken
+
+    member _.RotateMasterKey(newMasterKey, cancellationToken) =
+        Baseline.rotate source masterKey newMasterKey cancellationToken
+
+    interface IDisposable with
+        member _.Dispose() =
+            FailureDiagnostics.cleanupSync source.Dispose

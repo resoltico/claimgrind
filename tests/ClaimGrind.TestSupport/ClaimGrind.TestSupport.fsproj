@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/ClaimGrind.Application.Contracts/ClaimGrind.Application.Contracts.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Json/ClaimGrind.Json.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Wire/ClaimGrind.Wire.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Presentation/ClaimGrind.Presentation.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Domain/ClaimGrind.Domain.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.RecordFormat/ClaimGrind.RecordFormat.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Application/ClaimGrind.Application.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.HostSecurity/ClaimGrind.HostSecurity.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Server/ClaimGrind.Server.fsproj" />
+    <Compile Include="AssemblyInfo.fs" />
+    <Compile Include="RepositoryRoot.fs" />
+    <Compile Include="CliProcessEnvironment.fs" />
+    <Compile Include="BoundedProcess.fs" />
+    <Compile Include="OutputControls.fs" />
+    <Compile Include="PublishedClientClosure.fs" />
+    <Compile Include="ThirdPartyNoticeManifest.fs" />
+    <Compile Include="ThirdPartyNoticeAssets.fs" />
+    <Compile Include="ThirdPartyNotices.fs" />
+    <Compile Include="FixtureDisposal.fs" />
+    <Compile Include="PostgresBaseline.fs" />
+    <Compile Include="PostgresReadiness.fs" />
+    <Compile Include="SessionResults.fs" />
+    <Compile Include="OperationIds.fs" />
+    <Compile Include="Submissions.fs" />
+    <Compile Include="DomainInputs.fs" />
+    <Compile Include="Inputs.fs" />
+    <Compile Include="DecodingExamples.fs" />
+    <Compile Include="CaseFixtures.fs" />
+    <Compile Include="RequestInputs.fs" />
+    <Compile Include="Reviews.fs" />
+    <Compile Include="ResponseExamples.fs" />
+    <Compile Include="StoreFixtures.fs" />
+    <Compile Include="PostgresFixture.fs" />
+    <Compile Include="ActorResponsibilityScenarios.fs" />
+    <Compile Include="IdentityReadiness.fs" />
+    <Compile Include="IdentityRealm.fs" />
+    <Compile Include="IdentityServer.fs" />
+    <Compile Include="MailpitFixture.fs" />
+    <Compile Include="PrivateTestPaths.fs" />
+    <Compile Include="ProbeHttpsFixture.fs" />
+    <Compile Include="HandlerStub.fs" />
+    <Compile Include="TestServerFixture.fs" />
+    <Compile Include="MetricObservations.fs" />
+    <Compile Include="MetricsAcceptance.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Expecto" />
+    <PackageReference Include="Testcontainers" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+  </ItemGroup>
+</Project>

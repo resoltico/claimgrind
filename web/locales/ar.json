@@ -1,0 +1,1157 @@
+{
+  "ui.filtersWithCount.zero": {
+    "text": "عوامل التصفية ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.one": {
+    "text": "عوامل التصفية ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.two": {
+    "text": "عوامل التصفية ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.few": {
+    "text": "عوامل التصفية ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.many": {
+    "text": "عوامل التصفية ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.other": {
+    "text": "عوامل التصفية ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.viewWithCount.zero": {
+    "text": "{view} ، {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.one": {
+    "text": "{view} ، {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.two": {
+    "text": "{view} ، {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.few": {
+    "text": "{view} ، {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.many": {
+    "text": "{view} ، {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.other": {
+    "text": "{view} ، {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.calendarFor": {
+    "text": "التقويم: {field}",
+    "source": "21b82ed744df",
+    "machineMade": true
+  },
+  "ui.caseReport": {
+    "text": "تقرير الملفات",
+    "source": "de231f61cd50",
+    "machineMade": true
+  },
+  "ui.reportPage": {
+    "text": "صفحة التقرير {page}",
+    "source": "497f79fdfa97",
+    "machineMade": true
+  },
+  "ui.nextReportPage": {
+    "text": "صفحة التقرير التالية",
+    "source": "576ab2a77ae7",
+    "machineMade": true
+  },
+  "ui.restartReport": {
+    "text": "ابدأ التقرير من جديد",
+    "source": "b4c20d320a54",
+    "machineMade": true
+  },
+  "ui.caseSelectionInvalid": {
+    "text": "لا يمكن استخدام هذا التحديد للملفات.",
+    "source": "e0237f2d710a",
+    "machineMade": true
+  },
+  "ui.caseSelectionRepairField": {
+    "text": "صحّح الحقل أو أفرغه لاستخدام عوامل التصفية المتبقية.",
+    "source": "88617dde254e",
+    "machineMade": true
+  },
+  "ui.caseSelectionChooseValue": {
+    "text": "اختر قيمة واحدة للاحتفاظ بها. عدّلها إذا لزم الأمر، ثم طبّق التصحيح.",
+    "source": "0924b744bc6b",
+    "machineMade": true
+  },
+  "ui.caseSelectionApply": {
+    "text": "تطبيق التصحيح",
+    "source": "deb2eb9c3eb2",
+    "machineMade": true
+  },
+  "ui.caseSelectionClear": {
+    "text": "إفراغ الحقل",
+    "source": "bbb79ede605b",
+    "machineMade": true
+  },
+  "ui.reportingDates": {
+    "text": "تواريخ التقرير",
+    "source": "274bd4f0d808",
+    "machineMade": true
+  },
+  "ui.about": {
+    "text": "حول ClaimGrind",
+    "source": "b7aa60eda232",
+    "machineMade": true
+  },
+  "ui.accent": {
+    "text": "لون التمييز",
+    "source": "12376f4cbd6c",
+    "machineMade": true
+  },
+  "ui.accentBlue": {
+    "text": "أزرق",
+    "source": "ec7d56a01607",
+    "machineMade": true
+  },
+  "ui.accentGreen": {
+    "text": "أخضر",
+    "source": "d486dfbd5fb5",
+    "machineMade": true
+  },
+  "ui.accentSet": {
+    "text": "تم تعيين لون التمييز إلى {value}.",
+    "source": "f4c95f4f6a4b",
+    "machineMade": true
+  },
+  "ui.accessState.check": {
+    "text": "التحقق من الوصول",
+    "source": "abb9a172a69b",
+    "machineMade": true
+  },
+  "ui.actDescription": {
+    "text": "{label}: {meaning}",
+    "source": "7216b2a9dae5",
+    "machineMade": true
+  },
+  "ui.actorRequestRetained": {
+    "text": "طلبك الحالي محفوظ. تابعه أو تجاهله قبل بدء إجراء آخر.",
+    "source": "700957242358",
+    "machineMade": true
+  },
+  "ui.after": {
+    "text": "بعد: {value}",
+    "source": "7b7c2d72857a",
+    "machineMade": true
+  },
+  "ui.anyFilter": {
+    "text": "الكل",
+    "source": "2b505597daa7",
+    "machineMade": true
+  },
+  "ui.appearance": {
+    "text": "المظهر",
+    "source": "3907fa7f8072",
+    "machineMade": true
+  },
+  "ui.before": {
+    "text": "قبل: {value}",
+    "source": "f1db066ec43d",
+    "machineMade": true
+  },
+  "ui.canonicalCopyHint": {
+    "text": "انسخ هذه القيمة.",
+    "source": "8a31fb4c608d",
+    "machineMade": true
+  },
+  "ui.changeActDescription": {
+    "text": "هل تريد تجاهل هذه المسودة واختيار أمر آخر؟",
+    "source": "0db8e85a3b26",
+    "machineMade": true
+  },
+  "ui.changeActTitle": {
+    "text": "تجاهل هذه التغييرات المسودة؟",
+    "source": "7dbba5ad2b76",
+    "machineMade": true
+  },
+  "ui.changeResponsible": {
+    "text": "تغيير",
+    "source": "c0bf75bd78bf",
+    "machineMade": true
+  },
+  "ui.checkOutcome": {
+    "text": "التحقق من الحالة",
+    "source": "69cd3590300a",
+    "machineMade": true
+  },
+  "ui.checkUnresolvedOperation": {
+    "text": "تحقق الآن",
+    "source": "2937cffb37ab",
+    "machineMade": true
+  },
+  "ui.checking": {
+    "text": "جارٍ التحقق",
+    "source": "0dfe1d63c9d8",
+    "machineMade": true
+  },
+  "ui.clearFilters": {
+    "text": "إفراغ عوامل التصفية",
+    "source": "7179ea0035fc",
+    "machineMade": true
+  },
+  "ui.clearFilter": {
+    "text": "إفراغ عامل التصفية {filter} {value}",
+    "source": "f6cb8d220089",
+    "machineMade": true
+  },
+  "ui.close": {
+    "text": "إغلاق",
+    "source": "7d9eb7acb13e",
+    "machineMade": true
+  },
+  "ui.conflict.kept": {
+    "text": "احتُفظ بمسودتك. راجع التغييرات قبل إعدادها وفق أحدث إصدار.",
+    "source": "8613834e4066",
+    "machineMade": true
+  },
+  "ui.conflict.loading": {
+    "text": "جارٍ تحميل أحدث إصدار…",
+    "source": "69b1810710e3",
+    "machineMade": true
+  },
+  "ui.conflict.reviewLatest": {
+    "text": "المراجعة وفق أحدث إصدار",
+    "source": "f0124537d549",
+    "machineMade": true
+  },
+  "ui.continuePeopleRequest": {
+    "text": "متابعة الطلب الحالي",
+    "source": "ec9e7079a21a",
+    "machineMade": true
+  },
+  "ui.copied": {
+    "text": "تم نسخ {label}.",
+    "source": "80a056eab235",
+    "machineMade": true
+  },
+  "ui.copy": {
+    "text": "نسخ {label}",
+    "source": "63ba394601c5",
+    "machineMade": true
+  },
+  "ui.copyFallback": {
+    "text": "نسخ {label} يدويًا",
+    "source": "540c6468b0a7",
+    "machineMade": true
+  },
+  "ui.countryName": {
+    "text": "{code}: {name}",
+    "source": "e92cdbf79c10",
+    "machineMade": true
+  },
+  "ui.countryUnassigned": {
+    "text": "{code} ليس رمز بلد معروفًا. تحقق منه.",
+    "source": "c16222b929b3",
+    "machineMade": true
+  },
+  "ui.currentMode": {
+    "text": "حاليًا {value}",
+    "source": "dbdd7aa26011",
+    "machineMade": true
+  },
+  "ui.defaultAccent": {
+    "text": "الافتراضي",
+    "source": "21b111cbfe6e",
+    "machineMade": true
+  },
+  "ui.detectedLanguage": {
+    "text": "تم اكتشافها من المتصفح",
+    "source": "1bec1fb0289f",
+    "machineMade": true
+  },
+  "ui.discardAndChange": {
+    "text": "تجاهل وتغيير الإجراء",
+    "source": "ffdb3f134a5e",
+    "machineMade": true
+  },
+  "ui.discardAndLeave": {
+    "text": "تجاهل ومغادرة",
+    "source": "07e5b9156de3",
+    "machineMade": true
+  },
+  "ui.discardUnknownDescription": {
+    "text": "قد يكون هذا التغيير مسجلًا بالفعل. إذا تجاهلته، فلن تتمكن هذه الصفحة من إعادة إرساله.",
+    "source": "28b3f2ec4ecf",
+    "machineMade": true
+  },
+  "ui.displayLocale": {
+    "text": "تنسيق التواريخ والأرقام",
+    "source": "c3e8e25f37a9",
+    "machineMade": true
+  },
+  "ui.displayLocaleSet": {
+    "text": "تم تعيين تنسيق التاريخ والأرقام إلى {value}.",
+    "source": "ad65deea3ecb",
+    "machineMade": true
+  },
+  "ui.editSummary": {
+    "text": "تعديل ملخص المعالجة",
+    "source": "732bb0a64015",
+    "machineMade": true
+  },
+  "ui.enterDetails": {
+    "text": "إدخال التفاصيل",
+    "source": "ebaf73345eea",
+    "machineMade": true
+  },
+  "ui.exactCaseReference": {
+    "text": "{label} (دقيق)",
+    "source": "cf3a934bfd96",
+    "machineMade": true
+  },
+  "ui.exactPrincipalSubject": {
+    "text": "أدخل معرّف تسجيل الدخول كما هو.",
+    "source": "d809ce38c667",
+    "machineMade": true
+  },
+  "ui.exactOperationId": {
+    "text": "معرّف العملية الدقيق",
+    "source": "dbdca09f6e48",
+    "machineMade": true
+  },
+  "ui.filters": {
+    "text": "المزيد من عوامل التصفية",
+    "source": "b1ab49a6fedc",
+    "machineMade": true
+  },
+  "ui.findCase": {
+    "text": "العثور على ملف",
+    "source": "58d1af18c648",
+    "machineMade": true
+  },
+  "ui.formatPreview": {
+    "text": "معاينة: {date} ، {amount}",
+    "source": "e598c70b2351",
+    "machineMade": true
+  },
+  "ui.incompleteResponse": {
+    "text": "أرسل ClaimGrind استجابة غير مكتملة.",
+    "source": "faa74a8874c9",
+    "machineMade": true
+  },
+  "ui.keepEditing": {
+    "text": "متابعة التحرير",
+    "source": "e76fd2add010",
+    "machineMade": true
+  },
+  "ui.language": {
+    "text": "لغة الواجهة",
+    "source": "8027f432a7fb",
+    "machineMade": true
+  },
+  "ui.languageAppearance": {
+    "text": "اللغة والمظهر",
+    "source": "03ccd687bd8a",
+    "machineMade": true
+  },
+  "ui.languageLoadFailed": {
+    "text": "تعذر تحميل اللغة. بقيت اللغة الحالية كما هي.",
+    "source": "7a416cc61349",
+    "machineMade": true
+  },
+  "ui.languageRegion": {
+    "text": "اللغة والمنطقة",
+    "source": "003e875495c3",
+    "machineMade": true
+  },
+  "ui.languageSet": {
+    "text": "تم تعيين اللغة إلى {value}.",
+    "source": "0861f62cf939",
+    "machineMade": true
+  },
+  "ui.leaveDraftDescription": {
+    "text": "هل تريد تجاهل هذه المسودة ومغادرة المحرر؟",
+    "source": "a7e0213e137c",
+    "machineMade": true
+  },
+  "ui.leaveUnchanged": {
+    "text": "إبقاء دون تغيير",
+    "source": "819f6b9f3880",
+    "machineMade": true
+  },
+  "ui.loading": {
+    "text": "جارٍ التحميل…",
+    "source": "ba3bbbe10d8b",
+    "machineMade": true
+  },
+  "ui.loadingCases": {
+    "text": "جارٍ تحميل الملفات…",
+    "source": "ac19ccc4e348",
+    "machineMade": true
+  },
+  "ui.loadingCurrentCase": {
+    "text": "جارٍ تحميل الملف الحالي…",
+    "source": "961f74c56236",
+    "machineMade": true
+  },
+  "ui.loadingHistory": {
+    "text": "جارٍ تحميل النشاط…",
+    "source": "a389c395010e",
+    "machineMade": true
+  },
+  "ui.loadingLanguage": {
+    "text": "جارٍ تحميل اللغة…",
+    "source": "42609e39e159",
+    "machineMade": true
+  },
+  "ui.loadingSession": {
+    "text": "جارٍ تحميل الجلسة…",
+    "source": "3d3c04cbc07b",
+    "machineMade": true
+  },
+  "ui.signInIncomplete": {
+    "text": "تعذّر إكمال تسجيل الدخول.",
+    "source": "f6f1d86a127a",
+    "machineMade": true
+  },
+  "ui.restartSignIn": {
+    "text": "أعِد بدء تسجيل الدخول",
+    "source": "58c173e2e27e",
+    "machineMade": true
+  },
+  "ui.lookingUp": {
+    "text": "جارٍ البحث…",
+    "source": "a84f1079ee0e",
+    "machineMade": true
+  },
+  "ui.manualFilters": {
+    "text": "عوامل التصفية اليدوية",
+    "source": "8184694f3ff6",
+    "machineMade": true
+  },
+  "ui.modeSet": {
+    "text": "تم تعيين وضع الألوان إلى {value}.",
+    "source": "b525fa9e5b37",
+    "machineMade": true
+  },
+  "ui.moreCaseActions": {
+    "text": "إجراءات إضافية",
+    "source": "f8d46c2570e7",
+    "machineMade": true
+  },
+  "ui.nextMonth": {
+    "text": "الشهر التالي",
+    "source": "74e53211fef4",
+    "machineMade": true
+  },
+  "ui.observeOperation": {
+    "text": "البحث عن النتيجة المسجلة",
+    "source": "6afd2a4b367f",
+    "machineMade": true
+  },
+  "ui.operationLookup": {
+    "text": "البحث عن عملية",
+    "source": "2bc69d814487",
+    "machineMade": true
+  },
+  "ui.operationUnresolved": {
+    "text": "لم يُؤكد بعد.",
+    "source": "3ce10de819f7",
+    "machineMade": true
+  },
+  "ui.pageNotFound": {
+    "text": "الصفحة غير موجودة",
+    "source": "a469ab4ca4e5",
+    "machineMade": true
+  },
+  "ui.pageNotFoundDescription": {
+    "text": "لا يشير هذا العنوان إلى صفحة في ClaimGrind.",
+    "source": "b0081ec2759e",
+    "machineMade": true
+  },
+  "ui.pairedFacts": {
+    "text": "{first} و{second}",
+    "source": "a8c60ace0cf1",
+    "machineMade": true
+  },
+  "ui.preferencesNotSaved": {
+    "text": "تعمل التفضيلات لهذه الجلسة، لكن تعذر حفظها في هذا المتصفح.",
+    "source": "861ebb38b269",
+    "machineMade": true
+  },
+  "ui.preparingRecovery": {
+    "text": "جارٍ الحفظ…",
+    "source": "23e39291d613",
+    "machineMade": true
+  },
+  "ui.previewing": {
+    "text": "جارٍ إعداد المراجعة…",
+    "source": "fcc53388888f",
+    "machineMade": true
+  },
+  "ui.previousMonth": {
+    "text": "الشهر السابق",
+    "source": "6a2769502a5d",
+    "machineMade": true
+  },
+  "ui.primary": {
+    "text": "التنقل الرئيسي",
+    "source": "efe10c80ec8a",
+    "machineMade": true
+  },
+  "ui.pseudo": {
+    "text": "الإنجليزية الموسعة (اختبار التخطيط)",
+    "source": "6f81f6466cb2",
+    "machineMade": true
+  },
+  "ui.recovery": {
+    "text": "التغييرات غير المؤكدة",
+    "source": "5907dc3e66b9",
+    "machineMade": true
+  },
+  "ui.recoveryDescription": {
+    "text": "تعذر تأكيد تسجيل هذه التغييرات. يتحقق ClaimGrind منها نيابةً عنك. بعد مرور {window} على إعداد التغيير، يمكن للتحقق الناجح أن يؤكد نهائيًا عدم تسجيله في السجل الحالي. بعد الاستعادة، اطلب من مشغّل التثبيت تأكيد أن السجل المستعاد يغطي النتيجة السابقة قبل تكرار التغيير.",
+    "source": "e365b65dd4b7",
+    "machineMade": true
+  },
+  "ui.recoveryEmpty": {
+    "text": "لا توجد تغييرات غير مؤكدة.",
+    "source": "c2d34418a5dd",
+    "machineMade": true
+  },
+  "ui.recoveryCoordinationUnavailable": {
+    "text": "توقفت الاستعادة التلقائية مؤقتًا. تحقّق يدويًا من عملية محفوظة، أو استعد إمكانية الوصول إلى مساحة تخزين المتصفح لاستئناف عمليات التحقّق التلقائية.",
+    "source": "8a69c206fcd3",
+    "machineMade": true
+  },
+  "ui.recoveryEarlierFormat": {
+    "text": "حُفظت سجلات الاسترداد السابقة. استخدم إصدار ClaimGrind السابق وخدمته للتحقق من تلك التغييرات.",
+    "source": "15759006d054",
+    "machineMade": true
+  },
+  "ui.recoveryDamagedRecord": {
+    "text": "تعذّر تحديد بعض سجلات الاسترداد أو قراءتها. تم الاحتفاظ بها. إذا كنت تعرف معرّف العملية، يمكنك التحقق منها مباشرةً.",
+    "source": "b169f2312f6d",
+    "machineMade": true
+  },
+  "ui.recoveryListingUnavailable": {
+    "text": "تعذر قراءة هويات الاسترداد أو تحديثها. تُحفظ السجلات الحالية. أعد إتاحة التخزين، أو عالج السجلات القديمة باستخدام العميل الموافق قبل إعادة المحاولة.",
+    "source": "e2277d9e955f",
+    "machineMade": true
+  },
+  "ui.recoveryUnavailable": {
+    "text": "لم يُرسل الطلب: تخزين الاسترداد غير متاح. اسمح بتخزين الموقع أو وفّر مساحة ثم أعد المحاولة. لم يُرسل طلبك.",
+    "source": "d65945e86bb7",
+    "machineMade": true
+  },
+  "ui.refreshWork": {
+    "text": "تحديث العمل",
+    "source": "d8c38c942d9d",
+    "machineMade": true
+  },
+  "ui.reloadContract": {
+    "text": "إعادة تحميل الصفحة",
+    "source": "437d0d63bfbd",
+    "machineMade": true
+  },
+  "ui.reloadCurrentCase": {
+    "text": "إعادة تحميل الملف الحالي",
+    "source": "dfad4aa77ca3",
+    "machineMade": true
+  },
+  "ui.reloadInterface": {
+    "text": "إعادة تحميل الواجهة",
+    "source": "bdc3a5a1699e",
+    "machineMade": true
+  },
+  "ui.retryExact": {
+    "text": "إرسال مجدداً",
+    "source": "feead925e260",
+    "machineMade": true
+  },
+  "ui.retryExactDescription": {
+    "text": "تعيد إعادة الإرسال التغيير نفسه تمامًا؛ ولا يمكن تسجيله مرتين. إذا غادرت هذه الصفحة، فافتح التغييرات غير المؤكدة لرؤية الإجابة.",
+    "source": "534e3823f248",
+    "machineMade": true
+  },
+  "ui.retryLanguage": {
+    "text": "إعادة محاولة تحميل اللغة",
+    "source": "0c776ceb4592",
+    "machineMade": true
+  },
+  "ui.retryView": {
+    "text": "إعادة محاولة التحميل",
+    "source": "a0f859bc4db2",
+    "machineMade": true
+  },
+  "ui.returnToCase": {
+    "text": "العودة إلى الملف",
+    "source": "7a55d0a50325",
+    "machineMade": true
+  },
+  "ui.returnToEdit": {
+    "text": "العودة إلى التحرير",
+    "source": "afc22f861264",
+    "machineMade": true
+  },
+  "ui.review.checked": {
+    "text": "جرى التحقق {when}.",
+    "source": "e249af3ff82a",
+    "machineMade": true
+  },
+  "ui.rightToLeft": {
+    "text": "من اليمين إلى اليسار",
+    "source": "4667424121a6",
+    "machineMade": true
+  },
+  "ui.scalarCount.zero": {
+    "text": "الأحرف: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.one": {
+    "text": "الأحرف: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.two": {
+    "text": "الأحرف: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.few": {
+    "text": "الأحرف: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.many": {
+    "text": "الأحرف: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.other": {
+    "text": "الأحرف: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.settings": {
+    "text": "الإعدادات",
+    "source": "74a883a037bc",
+    "machineMade": true
+  },
+  "ui.settingsIntroduction": {
+    "text": "تنطبق هذه التفضيلات على هذا المتصفح. ولا تغيّر القيم المسجلة.",
+    "source": "2364c3aaf5d9",
+    "machineMade": true
+  },
+  "ui.shell.businessDateChanged": {
+    "text": "تاريخ العمل الآن هو {date}. حدّث لتحديث تواريخ الاستحقاق.",
+    "source": "efb3f0ec78c4",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.zero": {
+    "text": "التغييرات غير المؤكدة: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.one": {
+    "text": "تغيير غير مؤكد: {count}",
+    "source": "807a568d1d06",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.two": {
+    "text": "تغييران غير مؤكدين: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.few": {
+    "text": "التغييرات غير المؤكدة: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.many": {
+    "text": "التغييرات غير المؤكدة: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.other": {
+    "text": "التغييرات غير المؤكدة: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.signIn": {
+    "text": "تسجيل الدخول",
+    "source": "bfd402b2f6f3",
+    "machineMade": true
+  },
+  "ui.signInTitle": {
+    "text": "تسجيل الدخول إلى سجل الملفات",
+    "source": "df2702f36960",
+    "machineMade": true
+  },
+  "ui.signOut": {
+    "text": "تسجيل الخروج",
+    "source": "48f0d3d397d4",
+    "machineMade": true
+  },
+  "ui.submitting": {
+    "text": "جارٍ التسجيل…",
+    "source": "7ea93caac0f5",
+    "machineMade": true
+  },
+  "ui.theme": {
+    "text": "المظهر",
+    "source": "efb52e7172b7",
+    "machineMade": true
+  },
+  "ui.themeAccessibility": {
+    "text": "يدعم اللونان الوضعين الفاتح والداكن. تُحترم إعدادات التباين في جهازك تلقائيًا.",
+    "source": "efad81ae5929",
+    "machineMade": true
+  },
+  "ui.themeDark": {
+    "text": "داكن",
+    "source": "60acc53f13a5",
+    "machineMade": true
+  },
+  "ui.themeLight": {
+    "text": "فاتح",
+    "source": "dbcd5e7bb7a0",
+    "machineMade": true
+  },
+  "ui.themeSystem": {
+    "text": "مطابقة الجهاز",
+    "source": "5e4aca65d4a4",
+    "machineMade": true
+  },
+  "ui.timeline.all": {
+    "text": "الكل",
+    "source": "75304cf77db0",
+    "machineMade": true
+  },
+  "ui.timeline.filter": {
+    "text": "تصفية النشاط",
+    "source": "3b9995d82ed9",
+    "machineMade": true
+  },
+  "ui.timeline.title": {
+    "text": "النشاط",
+    "source": "38da1505ca83",
+    "machineMade": true
+  },
+  "ui.tryAgain": {
+    "text": "المحاولة مجددًا",
+    "source": "d8b8392e2c54",
+    "machineMade": true
+  },
+  "ui.unchangedUntilSubmit": {
+    "text": "لا يُسجل شيء حتى تؤكد.",
+    "source": "23eba3cab92a",
+    "machineMade": true
+  },
+  "ui.viewLoadFailed": {
+    "text": "تعذر تحميل هذا العرض. أعد محاولة التحميل أو أعد تحميل الواجهة عندما تكون مستعدًا لمغادرة العمل الحالي.",
+    "source": "8d021b7893a2",
+    "machineMade": true
+  },
+  "ui.viewLoading": {
+    "text": "جارٍ تحميل العرض…",
+    "source": "a91ca23dc6a9",
+    "machineMade": true
+  },
+  "ui.worklistSearch": {
+    "text": "تصفية هذا العرض",
+    "source": "c2eec812666c",
+    "machineMade": true
+  },
+  "ui.moreNotes": {
+    "text": "المزيد من الملاحظات",
+    "source": "290e950a5d5c",
+    "machineMade": true
+  },
+  "ui.notePlaceholder": {
+    "text": "اكتب ملاحظة…",
+    "source": "14d759598e8e",
+    "machineMade": true
+  },
+  "ui.showAllNotes": {
+    "text": "عرض كل الملاحظات",
+    "source": "28d554a1cdb1",
+    "machineMade": true
+  },
+  "ui.openCase": {
+    "text": "فتح الملف",
+    "source": "c9479e041f82",
+    "machineMade": true
+  },
+  "ui.recoveryIdentityOnly": {
+    "text": "يُحفظ هنا معرّف التغيير فقط. لا تُحفظ تفاصيل الملف ولا الطلب الأصلي.",
+    "source": "17dd96ae28f7",
+    "machineMade": true
+  },
+  "ui.choiceNotOffered": {
+    "text": "هذا الخيار غير متاح وفقًا للبيانات الحالية.",
+    "source": "d43925e74ff6",
+    "machineMade": true
+  },
+  "ui.morePayments": {
+    "text": "مزيد من الدفعات",
+    "source": "a5bbc385d875",
+    "machineMade": true
+  },
+  "ui.showAllPayments": {
+    "text": "عرض جميع الدفعات",
+    "source": "e1c9ee7b6ef7",
+    "machineMade": true
+  },
+  "ui.resourceUnavailable": {
+    "text": "هذا العنصر غير متاح.",
+    "source": "46275555e5f4",
+    "machineMade": true
+  },
+  "ui.moreRoles": {
+    "text": "المزيد من الأدوار",
+    "source": "729c5362a7b7",
+    "machineMade": true
+  },
+  "ui.reloadRoles": {
+    "text": "إعادة تحميل الأدوار",
+    "source": "ecbf19f17ed8",
+    "machineMade": true
+  },
+  "ui.rolesEnd": {
+    "text": "تم عرض جميع الأدوار.",
+    "source": "d7fa749d2b8a",
+    "machineMade": true
+  },
+  "ui.rolesPartial": {
+    "text": "يتم عرض بعض الأدوار فقط.",
+    "source": "391d53d153f3",
+    "machineMade": true
+  },
+  "ui.downloadFailed": {
+    "text": "تعذّر على المتصفح حفظ التنزيل. حاول مجددًا.",
+    "source": "e3c4b2089bc4",
+    "machineMade": true
+  },
+  "ui.clearCaseRestriction": {
+    "text": "إفراغ قيد الملف",
+    "source": "76ab14deda9c",
+    "machineMade": true
+  },
+  "ui.attachments.cancelTransfer": {
+    "text": "إلغاء النقل",
+    "source": "f48e8dc778dc",
+    "machineMade": true
+  },
+  "ui.attachments.previewReady": {
+    "text": "المعاينة جاهزة.",
+    "source": "4c10ad6f2a30",
+    "machineMade": true
+  },
+  "ui.attachments.transferPending": {
+    "text": "جارٍ نقل المرفق.",
+    "source": "af3d3c4c4e5e",
+    "machineMade": true
+  },
+  "ui.attachments.transferStopping": {
+    "text": "جارٍ إيقاف النقل.",
+    "source": "3dddcab53e5a",
+    "machineMade": true
+  },
+  "ui.attachments.file": {
+    "text": "اختر ملفًا",
+    "source": "3e10c3cd6e0d",
+    "machineMade": true
+  },
+  "ui.previousPage": {
+    "text": "الصفحة السابقة",
+    "source": "1208ec01f223",
+    "machineMade": true
+  },
+  "ui.documentPage.zero": {
+    "text": "الصفحة {page} من {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.one": {
+    "text": "الصفحة {page} من {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.two": {
+    "text": "الصفحة {page} من {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.few": {
+    "text": "الصفحة {page} من {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.many": {
+    "text": "الصفحة {page} من {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.other": {
+    "text": "الصفحة {page} من {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.exportCasesCsv": {
+    "text": "قائمة الملفات (CSV)",
+    "source": "cfbfb0d221c6",
+    "machineMade": true
+  },
+  "ui.csvDownloadStarted": {
+    "text": "بدأ تنزيل ملف CSV.",
+    "source": "097ac4deef28",
+    "machineMade": true
+  },
+  "ui.exportReportCsv": {
+    "text": "تصدير التقرير بصيغة CSV",
+    "source": "59502c05a50e",
+    "machineMade": true
+  },
+  "ui.applyFilters": {
+    "text": "تطبيق عوامل التصفية",
+    "source": "d80ab19b7edb",
+    "machineMade": true
+  },
+  "ui.cancelChanges": {
+    "text": "إلغاء",
+    "source": "19766ed6ccb2",
+    "machineMade": true
+  },
+  "ui.accountAccessHistory": {
+    "text": "سجلّ الوصول للحساب",
+    "source": "ed6a3714adfd",
+    "machineMade": true
+  },
+  "ui.legalLicense": {
+    "text": "الترخيص",
+    "source": "c011d6097bfb",
+    "machineMade": true
+  },
+  "ui.legalSource": {
+    "text": "الشفرة المصدرية لهذا الإصدار",
+    "source": "a952e15e6036",
+    "machineMade": true
+  },
+  "ui.legalProjectNotice": {
+    "text": "تفاصيل الترخيص والشفرة المصدرية",
+    "source": "f43f39d1928d",
+    "machineMade": true
+  },
+  "ui.legalThirdParty": {
+    "text": "إشعارات الجهات الخارجية",
+    "source": "8fadbc8de273",
+    "machineMade": true
+  },
+  "ui.legalCommercial": {
+    "text": "الشروط التجارية",
+    "source": "9854bf4c0f5d",
+    "machineMade": true
+  },
+  "ui.more": {
+    "text": "المزيد",
+    "source": "d47d7cb0e4f8",
+    "machineMade": true
+  },
+  "ui.viewDetails": {
+    "text": "عرض التفاصيل",
+    "source": "d1bf045bb524",
+    "machineMade": true
+  },
+  "ui.actionsFor": {
+    "text": "إجراءات {row}",
+    "source": "87c9115d0ea0",
+    "machineMade": true
+  },
+  "ui.moreViews": {
+    "text": "المزيد من طرق العرض",
+    "source": "76c7269afa9f",
+    "machineMade": true
+  },
+  "ui.loadMore": {
+    "text": "تحميل المزيد",
+    "source": "ac8991ef0101",
+    "machineMade": true
+  },
+  "ui.updatedAt": {
+    "text": "آخر تحديث {time}",
+    "source": "2f87419441e6",
+    "machineMade": true
+  },
+  "ui.refresh": {
+    "text": "تحديث",
+    "source": "0e9161011702",
+    "machineMade": true
+  },
+  "ui.breadcrumb": {
+    "text": "مسار التنقل",
+    "source": "2bd873d6c734",
+    "machineMade": true
+  },
+  "ui.viewReceipt": {
+    "text": "عرض الإيصال",
+    "source": "3e6385652ed9",
+    "machineMade": true
+  },
+  "ui.export": {
+    "text": "تصدير",
+    "source": "3664895579f0",
+    "machineMade": true
+  },
+  "ui.refreshFailed": {
+    "text": "تعذّر التحديث",
+    "source": "df136418e4cc",
+    "machineMade": true
+  },
+  "ui.retryRefresh": {
+    "text": "إعادة المحاولة",
+    "source": "942087cc2d41",
+    "machineMade": true
+  },
+  "ui.filtersSheet": {
+    "text": "عوامل التصفية",
+    "source": "546ebb8eb993",
+    "machineMade": true
+  },
+  "ui.rowActionLabel": {
+    "text": "{action}: {row}",
+    "source": "87eab2e0b1df",
+    "machineMade": true
+  },
+  "ui.attachments.drop": {
+    "text": "أفلت ملفًا أو ألصقه",
+    "source": "4ee57a15a346",
+    "machineMade": true
+  },
+  "ui.incompatiblePreferences": {
+    "text": "يتعذر على ClaimGrind قراءة تفضيلاتك المحفوظة. تسري التغييرات على هذه الجلسة فقط حتى تعيد ضبطها.",
+    "source": "e64bde57d2e2",
+    "machineMade": true
+  },
+  "ui.resetSavedPreferences": {
+    "text": "إعادة ضبط التفضيلات المحفوظة",
+    "source": "fc93ea1e629a",
+    "machineMade": true
+  },
+  "ui.resumeTermination": {
+    "text": "استئناف إنهاء الجلسات غير المؤكد",
+    "source": "9baa4cbcfbc0",
+    "machineMade": true
+  },
+  "ui.newTermination": {
+    "text": "بدء طلب إنهاء جديد",
+    "source": "176b872297a2",
+    "machineMade": true
+  },
+  "ui.resumeTerminationDescription": {
+    "text": "تحقق من نتيجة الطلب السابق المحفوظة. ستظل الجلسات الأحدث مفتوحة.",
+    "source": "5e5028c228d9",
+    "machineMade": true
+  },
+  "ui.newTerminationDescription": {
+    "text": "قد ينهي طلب جديد الجلسات الأحدث. تُحفظ معرّفات الطلبات السابقة ما دام استرداد نتائجها ممكنًا.",
+    "source": "0c8f33094c40",
+    "machineMade": true
+  },
+  "ui.terminationOutsideWindow": {
+    "text": "الطلب السابق خارج مدة الاسترداد الحالية. يظل معرّف الطلب المحفوظ محفوظًا.",
+    "source": "7e1313e139df",
+    "machineMade": true
+  },
+  "ui.terminationRecoveryExpired": {
+    "text": "انتهت مهلة طلب الإنهاء السابق. لا تزال نتيجته غير مؤكدة.",
+    "source": "a30df175e054",
+    "machineMade": true
+  },
+  "ui.terminationScopeMismatch": {
+    "text": "يخص طلب الإنهاء المحفوظ حسابًا مسجّلًا للدخول أو سجلًا أو حسابًا مختارًا مختلفًا. ارجع إلى ذلك الاختيار لاستئنافه.",
+    "source": "cda54e858278",
+    "machineMade": true
+  },
+  "ui.forgetTermination": {
+    "text": "نسيان الطلب المنتهي",
+    "source": "138c3c19aae3",
+    "machineMade": true
+  },
+  "ui.terminationRecoveryDamaged": {
+    "text": "تعذّرت قراءة بعض طلبات إنهاء الجلسات المحفوظة.",
+    "source": "78d074180601",
+    "machineMade": true
+  },
+  "ui.invalidAmountFormat": {
+    "text": "أدخل المبلغ بتنسيق الأرقام المعروض.",
+    "source": "9b562027739a",
+    "machineMade": true
+  },
+  "ui.amountEntryExample": {
+    "text": "أدخل مبلغًا مثل {example}.",
+    "source": "559c0cc8e702",
+    "machineMade": true
+  },
+  "ui.amountEntryCurrencyExample": {
+    "text": "أدخل مبلغًا مثل {example}. الحد الأقصى لعدد المنازل العشرية هو {digits}.",
+    "source": "94083c146e27",
+    "machineMade": true
+  },
+  "ui.browserOffline": {
+    "text": "المتصفّح غير متصل. يبقى نص المسودة في علامة التبويب هذه.",
+    "source": "5010ccf2482e",
+    "machineMade": true
+  },
+  "ui.unknownFilter": {
+    "text": "مرشح غير معروف",
+    "source": "898277125cf7",
+    "machineMade": true
+  },
+  "ui.sessionEnded": {
+    "text": "انتهت جلستك",
+    "source": "42f7339b8459",
+    "machineMade": true
+  },
+  "ui.retainedDraft": {
+    "text": "نص المسودة المحفوظ في هذه العلامة",
+    "source": "6fb3e676d764",
+    "machineMade": true
+  },
+  "ui.disclosureCaseSelector": {
+    "text": "مرجع الملف أو معرّفه",
+    "source": "b07e40c617f1",
+    "machineMade": true
+  },
+  "ui.inlineSeparator": {
+    "text": "،",
+    "source": "a137f17a19a0",
+    "machineMade": true
+  },
+  "ui.nextPage": {
+    "text": "الصفحة التالية",
+    "source": "c08ac736a5e2",
+    "machineMade": true
+  },
+  "ui.titleWithContext": {
+    "text": "{title} {separator} {context}",
+    "source": "e596277a5977",
+    "machineMade": true
+  }
+}

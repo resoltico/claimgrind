@@ -1,0 +1,839 @@
+{
+  "source": "Hand-reviewed literal decoding examples. No updater or generated snapshots. Focused tests use builders for behavioral variants and boundary controls.",
+  "cases": [
+    {
+      "id": "disclosure-trail-filtered",
+      "endpoint": "disclosure.trail",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "actorId": "10000000-0000-7000-8000-000000000001",
+        "caseId": "20000000-0000-7000-8000-000000000001",
+        "kind": "ATTACHMENT_DOWNLOAD",
+        "from": "2026-11-04T10:30:00.000000Z",
+        "until": "2026-11-04T11:30:00.000000Z",
+        "cursor": "disclosure-page-two",
+        "limit": 1
+      }
+    },
+    {
+      "id": "disclosure-trail-refuses-invalid-kind",
+      "endpoint": "disclosure.trail",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "kind": "ATTACHMENT_GONE",
+        "limit": 1
+      }
+    },
+    {
+      "id": "disclosure-trail-refuses-invalid-from",
+      "endpoint": "disclosure.trail",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "from": "2026-11-04T10:30:00Z",
+        "limit": 1
+      }
+    },
+    {
+      "id": "disclosure-trail-refuses-invalid-until",
+      "endpoint": "disclosure.trail",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "until": "2026-11-04T12:30:00.000000+01:00",
+        "limit": 1
+      }
+    },
+    {
+      "id": "disclosure-trail-refuses-nil-actor-id",
+      "endpoint": "disclosure.trail",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "actorId": "00000000-0000-0000-0000-000000000000",
+        "limit": 1
+      }
+    },
+    {
+      "id": "disclosure-trail-refuses-nil-case-id",
+      "endpoint": "disclosure.trail",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "caseId": "00000000-0000-0000-0000-000000000000",
+        "limit": 1
+      }
+    },
+    {
+      "id": "disclosure-trail-refuses-case-selector-as-id",
+      "endpoint": "disclosure.trail",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "caseId": {
+          "kind": "ID",
+          "caseId": "20000000-0000-7000-8000-000000000001"
+        },
+        "limit": 1
+      }
+    },
+    {
+      "id": "people.grants-request-0",
+      "endpoint": "people.grants",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "actorId": "10000000-0000-7000-8000-000000000001",
+        "limit": 1
+      }
+    },
+    {
+      "id": "people.history-all",
+      "endpoint": "people.history",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "limit": 1
+      }
+    },
+    {
+      "id": "people.list-request-0",
+      "endpoint": "people.list",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "limit": 1
+      }
+    },
+    {
+      "id": "requests-page",
+      "endpoint": "people.requests",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "limit": 50
+      }
+    },
+    {
+      "id": "request-dismiss-refuses-retired-principal-keys",
+      "endpoint": "people.requests.dismiss",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "kind": "HUMAN",
+        "issuer": "https://issuer.example/",
+        "subject": "waiting"
+      }
+    },
+    {
+      "id": "request-dismiss-kind-key",
+      "endpoint": "people.requests.dismiss",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "input:principal.kind": "HUMAN",
+        "input:principal.issuer": "https://issuer.example/",
+        "input:principal.subject": "waiting"
+      }
+    },
+    {
+      "id": "case-assignees-scoped-page",
+      "endpoint": "case.assignees",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "target": {
+          "kind": "ID",
+          "caseId": "20000000-0000-7000-8000-000000000001"
+        },
+        "limit": 1
+      }
+    },
+    {
+      "id": "case-parties-scoped-page",
+      "endpoint": "case.parties",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "target": {
+          "kind": "ID",
+          "caseId": "20000000-0000-7000-8000-000000000001"
+        },
+        "limit": 1
+      }
+    },
+    {
+      "id": "reference-True-0",
+      "endpoint": "case.get",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "target": {
+          "kind": "REFERENCE",
+          "caseReference": "CC-SHSE-18HF-PX9X-RCYC-68"
+        }
+      }
+    },
+    {
+      "id": "case.list-request-0",
+      "endpoint": "case.list",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "limit": 1
+      }
+    },
+    {
+      "id": "case.summary-all",
+      "endpoint": "case.summary",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "limit": 50
+      }
+    },
+    {
+      "id": "case.timeline-default",
+      "endpoint": "case.timeline",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "target": {
+          "kind": "REFERENCE",
+          "caseReference": "CC-XE9K-MAK4-MB6P-FXMR-33"
+        },
+        "limit": 50
+      }
+    },
+    {
+      "id": "context-request-0",
+      "endpoint": "context",
+      "direction": "request",
+      "valid": true,
+      "value": {}
+    },
+    {
+      "id": "operation.execute.case-request-0",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "case.open",
+        "binding": {
+          "kind": "CASE",
+          "expectedRevision": 0
+        },
+        "inputs": {
+          "field:incidentDate": "2026-01-01",
+          "field:receivedDate": "2026-01-01",
+          "field:incidentCountry": "LV",
+          "field:claimedAmount": "0",
+          "field:claimedCurrency": "EUR",
+          "input:parties": [
+            {
+              "input:partyRole": "CLAIMANT",
+              "input:partyName": "x"
+            },
+            {
+              "input:partyRole": "INSURER",
+              "input:partyName": "x"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "opening-refuses-authored-permanent-reference",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "case.open",
+        "binding": {
+          "kind": "CASE",
+          "expectedRevision": 0
+        },
+        "inputs": {
+          "field:caseReference": "CC-0000-0000-0000-0000-98"
+        }
+      }
+    },
+    {
+      "id": "lookup-operation",
+      "endpoint": "operation.get",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001"
+      }
+    },
+    {
+      "id": "operation.preview.case-request-0",
+      "endpoint": "operation.preview",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "case.open",
+        "binding": {
+          "kind": "CASE",
+          "expectedRevision": 0
+        },
+        "inputs": {
+          "field:incidentDate": "2026-01-01",
+          "field:receivedDate": "2026-01-01",
+          "field:incidentCountry": "LV",
+          "field:claimedAmount": "0",
+          "field:claimedCurrency": "EUR",
+          "input:parties": [
+            {
+              "input:partyRole": "CLAIMANT",
+              "input:partyName": "x"
+            },
+            {
+              "input:partyRole": "INSURER",
+              "input:partyName": "x"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "reminder-direct-current-get",
+      "endpoint": "reminder.get",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "target": {
+          "kind": "ID",
+          "caseId": "20000000-0000-7000-8000-000000000001"
+        },
+        "reminderId": "30000000-0000-7000-8000-000000000001"
+      }
+    },
+    {
+      "id": "reminder-list-default",
+      "endpoint": "reminder.list",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "limit": 10
+      }
+    },
+    {
+      "id": "session-request-0",
+      "endpoint": "session",
+      "direction": "request",
+      "valid": true,
+      "value": {}
+    },
+    {
+      "id": "session.logout-request-0",
+      "endpoint": "session.logout",
+      "direction": "request",
+      "valid": true,
+      "value": {}
+    },
+    {
+      "id": "work.views-empty",
+      "endpoint": "work.views",
+      "valid": true,
+      "value": {}
+    },
+    {
+      "id": "operation.execute.people-request-0",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "people.register",
+        "binding": {
+          "kind": "PEOPLE",
+          "expectedRevision": 0
+        },
+        "inputs": {
+          "input:profile.displayName": "Authored fixture account",
+          "input:principal.kind": "HUMAN",
+          "input:principal.issuer": "x",
+          "input:principal.subject": "x"
+        }
+      }
+    },
+    {
+      "id": "work-clear-with-omission",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000041",
+        "task": "work.update",
+        "binding": {
+          "kind": "WORK",
+          "target": {
+            "kind": "REFERENCE",
+            "caseReference": "CC-7YVR-059B-5TJB-8VJG-03"
+          },
+          "expectedRevision": 1
+        },
+        "inputs": {
+          "field:responsibleActor": null
+        }
+      }
+    },
+    {
+      "id": "reminder-future-due-date",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000041",
+        "task": "reminder.create",
+        "binding": {
+          "kind": "REMINDER",
+          "target": {
+            "kind": "REFERENCE",
+            "caseReference": "CC-7YVR-059B-5TJB-8VJG-03"
+          }
+        },
+        "inputs": {
+          "input:reminderAction": "Contact insurer",
+          "input:reminderDueDate": "2027-12-31"
+        }
+      }
+    },
+    {
+      "id": "operation.preview-correction-registration-and-decision",
+      "endpoint": "operation.preview",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "case.correct",
+        "binding": {
+          "kind": "CASE",
+          "target": {
+            "kind": "REFERENCE",
+            "caseReference": "CC-5NRH-CGNQ-4TR4-80B2-30"
+          },
+          "expectedRevision": 1
+        },
+        "inputs": {
+          "field:incidentDate": "2026-01-01",
+          "field:receivedDate": "2026-01-01",
+          "field:incidentCountry": "LV",
+          "field:claimedAmount": "0",
+          "field:claimedCurrency": "EUR",
+          "field:paymentDecisionDate": "2026-01-01",
+          "field:payableAmount": "0",
+          "field:payableCurrency": "EUR",
+          "field:policyNumber": "x",
+          "field:insurerClaimReference": "x"
+        }
+      }
+    },
+    {
+      "id": "operation.preview-admit-scoped-grants",
+      "endpoint": "operation.preview",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "operationId": "11111111-2222-7333-8444-555555555555",
+        "task": "people.admit",
+        "binding": {
+          "kind": "PEOPLE",
+          "expectedRevision": 0
+        },
+        "inputs": {
+          "input:profile.displayName": "Authored",
+          "input:profile.contact": "Contact",
+          "input:grants": [
+            {
+              "input:role": "CASE_READER",
+              "input:scope": { "kind": "INSTALLATION" }
+            },
+            {
+              "input:role": "CASE_HANDLER",
+              "input:scope": { "kind": "CASE", "target": { "kind": "REFERENCE", "caseReference": "00000000-0000-7000-8000-000000000001" } }
+            }
+          ],
+          "input:principal.kind": "HUMAN",
+          "input:principal.issuer": "https://id.example/",
+          "input:principal.subject": "admitted"
+        }
+      }
+    },
+    {
+      "id": "operation.preview.work-summary-set",
+      "endpoint": "operation.preview",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "work.update",
+        "binding": {
+          "kind": "WORK",
+          "target": {
+            "kind": "ID",
+            "caseId": "20000000-0000-7000-8000-000000000001"
+          },
+          "expectedRevision": 0
+        },
+        "inputs": {
+          "field:handlingSummary": "  First paragraph\nSecond paragraph 😀  "
+        }
+      }
+    },
+    {
+      "id": "operation.preview.reminder-UPDATE",
+      "endpoint": "operation.preview",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "reminder.update",
+        "binding": {
+          "kind": "REMINDER",
+          "target": {
+            "kind": "ID",
+            "caseId": "20000000-0000-7000-8000-000000000001"
+          },
+          "reminderId": "30000000-0000-7000-8000-000000000001",
+          "expectedRevision": 3
+        },
+        "inputs": {
+          "input:reminderAction": "Review response",
+          "input:reminderDueDate": "2026-11-11"
+        }
+      }
+    },
+    {
+      "id": "case-page-zero-limit",
+      "endpoint": "case.list",
+      "valid": false,
+      "value": {
+        "limit": 0
+      }
+    },
+    {
+      "id": "unknown-operation-family",
+      "endpoint": "operation.execute",
+      "valid": false,
+      "value": {
+        "kind": "UNKNOWN"
+      }
+    },
+    {
+      "id": "operation.preview-rejects-retired-payment-correction",
+      "endpoint": "operation.preview",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "case.correct",
+        "binding": {
+          "kind": "CASE",
+          "target": {
+            "kind": "REFERENCE",
+            "caseReference": "CC-5NRH-CGNQ-4TR4-80B2-30"
+          },
+          "expectedRevision": 1
+        },
+        "inputs": {
+          "field:incidentDate": "2026-01-01",
+          "field:receivedDate": "2026-01-01",
+          "field:incidentCountry": "LV",
+          "field:claimedAmount": "0",
+          "field:claimedCurrency": "EUR",
+          "field:paymentDecisionDate": "2026-01-01",
+          "field:payableAmount": "0",
+          "field:payableCurrency": "EUR",
+          "group:payment": "REPLACE",
+          "field:paymentDate": "2026-01-01",
+          "field:policyNumber": "x",
+          "field:insurerClaimReference": "x"
+        }
+      }
+    },
+    {
+      "id": "case.attachments-reference",
+      "endpoint": "case.attachments",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "target": {
+          "kind": "REFERENCE",
+          "caseReference": "CC-55KW-SSJ4-8HMS-G1BH-73"
+        }
+      }
+    },
+    {
+      "id": "case.notes-current",
+      "endpoint": "case.notes",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "target": {
+          "kind": "REFERENCE",
+          "caseReference": "CC-55KW-SSJ4-8HMS-G1BH-73"
+        },
+        "limit": 20
+      }
+    },
+    {
+      "id": "case.notes-bound",
+      "endpoint": "case.notes",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "target": {
+          "kind": "REFERENCE",
+          "caseReference": "CC-55KW-SSJ4-8HMS-G1BH-73"
+        },
+        "limit": 21
+      }
+    },
+    {
+      "id": "note-add",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "note.add",
+        "binding": {
+          "kind": "NOTE",
+          "target": {
+            "kind": "REFERENCE",
+            "caseReference": "CC-55KW-SSJ4-8HMS-G1BH-73"
+          }
+        },
+        "inputs": {
+          "input:noteText": "First\nSecond"
+        }
+      }
+    },
+    {
+      "id": "note-remove",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "note.remove",
+        "binding": {
+          "kind": "NOTE",
+          "target": {
+            "kind": "REFERENCE",
+            "caseReference": "CC-55KW-SSJ4-8HMS-G1BH-73"
+          },
+          "noteId": "10000000-0000-7000-8000-000000000002"
+        },
+        "inputs": {}
+      }
+    },
+    {
+      "id": "note-revision-rejected",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "note.add",
+        "binding": {
+          "kind": "NOTE",
+          "target": {
+            "kind": "REFERENCE",
+            "caseReference": "CC-55KW-SSJ4-8HMS-G1BH-73"
+          },
+          "expectedRevision": 1
+        },
+        "inputs": {
+          "input:noteText": "First"
+        }
+      }
+    },
+    {
+      "id": "case.payments-request-page",
+      "endpoint": "case.payments",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "target": {
+          "kind": "REFERENCE",
+          "caseReference": "CC-2M7N-HG9H-CRT3-APZT-07"
+        },
+        "limit": 20
+      }
+    },
+    {
+      "id": "session.terminateOwn-request",
+      "endpoint": "session.terminateOwn",
+      "direction": "request",
+      "valid": true,
+      "value": { "input:operationId": "00000000-0000-7000-8000-000000000001" }
+    },
+    {
+      "id": "session.terminateOwn-old-contract",
+      "endpoint": "session.terminateOwn",
+      "direction": "request",
+      "valid": false,
+      "value": {}
+    },
+    {
+      "id": "people.requests.submit",
+      "endpoint": "people.requests.submit",
+      "direction": "request",
+      "valid": true,
+      "value": {}
+    },
+    {
+      "id": "people.terminateSessions-request",
+      "endpoint": "people.terminateSessions",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "input:operationId": "00000000-0000-7000-8000-000000000002",
+        "input:actorId": "10000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "id": "people.terminateSessions-missing-target",
+      "endpoint": "people.terminateSessions",
+      "direction": "request",
+      "valid": false,
+      "value": {}
+    },
+    {
+      "id": "case.summary-received-month",
+      "endpoint": "case.summary",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "limit": 50,
+        "groupBy": "RECEIVED_MONTH",
+        "registeredFrom": "2026-01-01",
+        "registeredThrough": "2026-01-31"
+      }
+    },
+    {
+      "id": "link-requires-a-tagged-peer",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "link.add",
+        "binding": {
+          "kind": "LINK",
+          "target": {
+            "kind": "ID",
+            "caseId": "10000000-0000-4000-8000-000000000002"
+          }
+        },
+        "inputs": {}
+      }
+    },
+    {
+      "id": "link-rejects-an-extra-peer-identity",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "link.add",
+        "binding": {
+          "kind": "LINK",
+          "target": {
+            "kind": "ID",
+            "caseId": "10000000-0000-4000-8000-000000000002"
+          }
+        },
+        "inputs": {
+          "input:relatedCase": {
+            "kind": "REFERENCE",
+            "caseReference": "CC-55KW-SSJ4-8HMS-G1BH-73",
+            "caseId": "10000000-0000-4000-8000-000000000002"
+          }
+        }
+      }
+    },
+    {
+      "id": "grant-case-scope-requires-a-target",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "people.grant",
+        "binding": {
+          "kind": "PEOPLE",
+          "actorId": "10000000-0000-4000-8000-000000000003",
+          "expectedRevision": 1
+        },
+        "inputs": {
+          "input:role": "CASE_READER",
+          "input:scope": {
+            "kind": "CASE"
+          }
+        }
+      }
+    },
+    {
+      "id": "revoke-installation-rejects-a-case-target",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "people.revoke",
+        "binding": {
+          "kind": "PEOPLE",
+          "actorId": "10000000-0000-4000-8000-000000000003",
+          "expectedRevision": 1
+        },
+        "inputs": {
+          "input:role": "CASE_READER",
+          "input:scope": {
+            "kind": "INSTALLATION",
+            "target": {
+              "kind": "ID",
+              "caseId": "10000000-0000-4000-8000-000000000002"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "initial-grant-rejects-a-flat-selector",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "task": "people.admit",
+        "binding": {
+          "kind": "PEOPLE",
+          "expectedRevision": 0
+        },
+        "inputs": {
+          "input:principal.kind": "HUMAN",
+          "input:principal.issuer": "https://issuer.example/",
+          "input:principal.subject": "fixture",
+          "input:profile.displayName": "Fixture",
+          "input:grants": [
+            {
+              "input:role": "CASE_READER",
+              "input:scope": "CASE",
+              "input:caseId": "10000000-0000-4000-8000-000000000002"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

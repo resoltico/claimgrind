@@ -1,0 +1,12 @@
+{
+  "recommendations": [
+    "ionide.ionide-fsharp",
+    "editorconfig.editorconfig",
+    "oxc.oxc-vscode",
+    "esbenp.prettier-vscode",
+    "stylelint.vscode-stylelint",
+    "timonwong.shellcheck",
+    "foxundermoon.shell-format",
+    "github.vscode-github-actions"
+  ]
+}

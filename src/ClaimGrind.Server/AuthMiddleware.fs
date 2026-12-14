@@ -1,0 +1,580 @@
+namespace ClaimGrind.Server
+
+open ClaimGrind.Domain
+open ClaimGrind.Wire
+open ClaimGrind.Presentation
+
+open System
+open System.Security.Claims
+open System.Net.Http
+open System.Net.Security
+open System.Security.Cryptography.X509Certificates
+open System.Threading
+open System.Threading.Tasks
+open Microsoft.AspNetCore.Authentication
+open Microsoft.AspNetCore.Http
+open Microsoft.AspNetCore.WebUtilities
+open Microsoft.AspNetCore.Authentication.Cookies
+open Microsoft.AspNetCore.Authentication.JwtBearer
+open Microsoft.AspNetCore.Authentication.OpenIdConnect
+open Microsoft.Extensions.DependencyInjection
+open Microsoft.Extensions.Options
+open Microsoft.IdentityModel.Tokens
+open ClaimGrind.HostSecurity
+
+module AuthMiddleware =
+    [<Literal>]
+    let BearerScheme = "ClaimGrind.Bearer"
+
+    let private callbackPath = PathString "/signin-oidc"
+    let private signedOutCallbackPath = PathString "/signout-callback-oidc"
+    let private remoteSignOutPath = PathString "/signout-oidc"
+
+    let internal loginPath = "/auth/login"
+
+    let internal loginRequest (path: PathString) = path.Equals(PathString loginPath)
+
+    let internal interactiveRequest (path: PathString) =
+        [ callbackPath; signedOutCallbackPath; remoteSignOutPath; PathString loginPath ]
+        |> List.exists (fun candidate ->
+            String.Equals(candidate.Value, path.Value, StringComparison.OrdinalIgnoreCase))
+
+    let internal writeRecovery (context: HttpContext) (document: byte array) =
+        context.Response.ContentType <- "text/html; charset=utf-8"
+        context.Response.Headers["Referrer-Policy"] <- "no-referrer"
+        HttpHeaders.noStore context
+        context.Response.ContentLength <- Nullable(int64 document.Length)
+        context.Response.Body.WriteAsync(document, context.RequestAborted).AsTask()
+
+    let private acceptedAlgorithms =
+        [| SecurityAlgorithms.RsaSha256; SecurityAlgorithms.RsaSsaPssSha256 |]
+
+    let internal syntheticTrustHandler (root: X509Certificate2) =
+        let handler = new HttpClientHandler(AllowAutoRedirect = false)
+
+        handler.ServerCertificateCustomValidationCallback <-
+            Func<HttpRequestMessage, X509Certificate2, X509Chain, SslPolicyErrors, bool>
+                (fun _ certificate _ errors ->
+                    if
+                        (errors &&& SslPolicyErrors.RemoteCertificateNotAvailable)
+                        <> SslPolicyErrors.None
+                        || (errors &&& SslPolicyErrors.RemoteCertificateNameMismatch)
+                           <> SslPolicyErrors.None
+                    then
+                        false
+                    else
+                        TlsCertificatePurpose.customRootServerAuthentication root certificate)
+
+        handler
+
+    let internal productionTrustHandler () =
+        new HttpClientHandler(AllowAutoRedirect = false, CheckCertificateRevocationList = true)
+
+    let internal idTokenProperty = BrowserTicket.idTokenProperty
+
+    let private requireHuman (configuration: OidcConfiguration) (context: TokenValidatedContext) =
+        match context.Principal |> Option.ofObj with
+        | Some principal ->
+            match PrincipalIdentity.fromBrowserSession configuration.Issuer principal with
+            | Error _ ->
+                context.Fail(AuthenticationFailure.token AuthenticationFailure.SubjectInvalid)
+            | Ok _ ->
+                let cookies =
+                    context.HttpContext.RequestServices
+                        .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+                        .Get(CookieAuthenticationDefaults.AuthenticationScheme)
+
+                if not (isNull cookies.SessionStore) then
+                    match
+                        context.Properties,
+                        context.TokenEndpointResponse,
+                        PrincipalIdentity.browserAuthentication principal
+                    with
+                    | NonNull properties, NonNull response, Some proof ->
+                        BrowserTicket.recordProof properties proof
+
+                        match response.IdToken with
+                        | NonNull token when not (String.IsNullOrWhiteSpace token) ->
+                            properties.Items[idTokenProperty] <- token
+                        | _ ->
+                            context.Fail(
+                                AuthenticationFailure.token AuthenticationFailure.PrincipalInvalid
+                            )
+                    | _ ->
+                        context.Fail(
+                            AuthenticationFailure.token AuthenticationFailure.PrincipalInvalid
+                        )
+        | None -> context.Fail(AuthenticationFailure.token AuthenticationFailure.SubjectInvalid)
+
+        Task.CompletedTask
+
+    let private cookie absolute (options: CookieAuthenticationOptions) =
+        options.Cookie.Name <- "__Host-ClaimGrindSession"
+        options.Cookie.HttpOnly <- true
+        options.Cookie.IsEssential <- true
+        options.Cookie.SecurePolicy <- Microsoft.AspNetCore.Http.CookieSecurePolicy.Always
+        options.Cookie.SameSite <- Microsoft.AspNetCore.Http.SameSiteMode.Lax
+        options.Cookie.Path <- "/"
+        options.SlidingExpiration <- false
+        options.ExpireTimeSpan <- absolute
+
+        // A completed OIDC challenge creates a new ticket, even if this browser
+        // still holds a previous session cookie. Correlation and nonce cookies are unchanged.
+        let cookies = Microsoft.AspNetCore.Authentication.Cookies.ChunkingCookieManager()
+
+        options.CookieManager <-
+            { new Microsoft.AspNetCore.Authentication.Cookies.ICookieManager with
+                member _.GetRequestCookie(context, key) =
+                    if context.Request.Path = callbackPath then
+                        null
+                    else
+                        cookies.GetRequestCookie(context, key)
+
+                member _.AppendResponseCookie(context, key, value, settings) =
+                    cookies.AppendResponseCookie(context, key, value, settings)
+
+                member _.DeleteCookie(context, key, settings) =
+                    cookies.DeleteCookie(context, key, settings)
+            }
+
+        options.Events.OnRedirectToLogin <-
+            Func<RedirectContext<CookieAuthenticationOptions>, Task>(fun context ->
+                context.Response.StatusCode <- 401
+                Task.CompletedTask)
+
+    let private oidc
+        (syntheticRoot: X509Certificate2 option)
+        idTokenSink
+        (metadata: IssuerMetadata)
+        (configuration: OidcConfiguration)
+        (options: OpenIdConnectOptions)
+        =
+        options.CallbackPath <- callbackPath
+        options.SignedOutCallbackPath <- signedOutCallbackPath
+        options.RemoteSignOutPath <- remoteSignOutPath
+        options.Authority <- configuration.Issuer.AbsoluteUri
+        options.RequireHttpsMetadata <- true
+        options.ClientId <- configuration.ClientId
+        options.ClientSecret <- configuration.ClientSecret
+        options.ResponseType <- "code"
+        options.UsePkce <- true
+
+        if syntheticRoot.IsSome then
+            options.PushedAuthorizationBehavior <- PushedAuthorizationBehavior.Disable
+
+        options.Backchannel <- metadata.Client
+        options.ConfigurationManager <- metadata
+
+        options.SaveTokens <- false
+        options.MapInboundClaims <- false
+        options.GetClaimsFromUserInfoEndpoint <- false
+        options.Scope.Clear()
+        options.Scope.Add("openid")
+        options.TokenValidationParameters.ValidateIssuer <- true
+        options.TokenValidationParameters.ValidIssuer <- configuration.Issuer.AbsoluteUri
+        options.TokenValidationParameters.ValidateAudience <- true
+        options.TokenValidationParameters.ValidAudience <- configuration.ClientId
+        options.TokenValidationParameters.ValidateIssuerSigningKey <- true
+        options.TokenValidationParameters.ValidateLifetime <- true
+        options.TokenValidationParameters.ValidAlgorithms <- acceptedAlgorithms
+        options.TokenValidationParameters.ValidTypes <- [| "JWT" |]
+        options.TokenValidationParameters.ClockSkew <- TimeSpan.FromMinutes(1.)
+
+        options.Events.OnTokenValidated <-
+            Func<TokenValidatedContext, Task>(requireHuman configuration)
+
+        idTokenSink
+        |> Option.iter (fun sink ->
+            options.Events.OnTokenResponseReceived <-
+                Func<TokenResponseReceivedContext, Task>(fun context ->
+                    context.TokenEndpointResponse.IdToken |> Option.ofObj |> Option.iter sink
+
+                    Task.CompletedTask))
+
+        options.Events.OnRedirectToIdentityProvider <-
+            Func<RedirectContext, Task>(fun context ->
+                task {
+                    match context.Properties.Items.TryGetValue "ui_locales" with
+                    | true, language -> context.ProtocolMessage.UiLocales <- language
+                    | _ -> ()
+
+                    context.ProtocolMessage.Prompt <- "login"
+                    context.ProtocolMessage.MaxAge <- "0"
+
+                    let cookies =
+                        context.HttpContext.RequestServices
+                            .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+                            .Get(CookieAuthenticationDefaults.AuthenticationScheme)
+
+                    match cookies.SessionStore with
+                    | :? OidcTicketStore as store ->
+                        let! flow = store.StartFlow context.HttpContext.RequestAborted
+                        context.Properties.Items[BrowserTicket.flowProperty] <- flow.ToString("D")
+                    | _ -> ()
+                })
+
+        options.Events.OnRemoteFailure <-
+            Func<RemoteFailureContext, Task>(fun context ->
+                context.HandleResponse()
+                context.HttpContext.RequestAborted.ThrowIfCancellationRequested()
+
+                let reason = AuthDependencyFailure.tryFind context.Failure
+
+                reason
+                |> Option.iter (fun value -> RequestLog.hostReason value context.HttpContext)
+
+                context.Response.StatusCode <-
+                    reason
+                    |> Option.map HostFailureReason.status
+                    |> Option.defaultValue StatusCodes.Status401Unauthorized
+
+                let inventory =
+                    context.HttpContext.RequestServices.GetRequiredService<PublicAssets.Inventory>()
+
+                writeRecovery context.HttpContext inventory.Recovery)
+
+    let private bearer
+        (syntheticRoot: X509Certificate2 option)
+        (metadata: IssuerMetadata)
+        (configuration: OidcConfiguration)
+        (options: JwtBearerOptions)
+        =
+        options.Authority <- configuration.Issuer.AbsoluteUri
+        options.RequireHttpsMetadata <- true
+
+        options.Backchannel <- metadata.Client
+        options.ConfigurationManager <- metadata
+
+        options.Audience <- configuration.ApiAudience
+        options.MapInboundClaims <- false
+        options.SaveToken <- false
+        options.TokenValidationParameters.ValidateIssuer <- true
+        options.TokenValidationParameters.ValidIssuer <- configuration.Issuer.AbsoluteUri
+        options.TokenValidationParameters.ValidateAudience <- true
+        options.TokenValidationParameters.ValidAudience <- configuration.ApiAudience
+        options.TokenValidationParameters.ValidateIssuerSigningKey <- true
+        options.TokenValidationParameters.ValidateLifetime <- true
+        options.TokenValidationParameters.ValidAlgorithms <- acceptedAlgorithms
+        options.TokenValidationParameters.ValidTypes <- [| "JWT"; "at+jwt" |]
+
+        options.TokenValidationParameters.ClockSkew <-
+            if syntheticRoot.IsNone then
+                TimeSpan.FromMinutes(1.)
+            else
+                TimeSpan.Zero
+
+        options.Events.OnAuthenticationFailed <-
+            Func<Microsoft.AspNetCore.Authentication.JwtBearer.AuthenticationFailedContext, Task>
+                (fun context ->
+                    if OidcDependencyException.tryFind context.Exception |> Option.isSome then
+                        context.Fail context.Exception
+
+                    Task.CompletedTask)
+
+        options.RefreshOnIssuerKeyNotFound <- true
+
+    [<RequireQualifiedAccess>]
+    type private BackchannelOperation =
+        | Discovery
+        | PushedAuthorization
+        | CodeExchange
+
+    type internal IdentityBackchannel
+        (transport: HttpMessageHandler, ?requestBudget: TimeSpan, ?stopping: CancellationToken) =
+        inherit HttpMessageHandler()
+
+        let backchannel = new HttpMessageInvoker(transport)
+        let budget = defaultArg requestBudget (TimeSpan.FromSeconds 10.)
+        let stopping = defaultArg stopping CancellationToken.None
+        let maximumBytes = 65536
+        let tokenReader = Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler()
+
+        let cancelled (caller: CancellationToken) =
+            if stopping.IsCancellationRequested then
+                raise (RuntimeStoppingException())
+
+            caller.ThrowIfCancellationRequested()
+            raise (OidcDependencyException OidcDependencyFailure.Unavailable)
+
+        let untrusted () =
+            raise (OidcDependencyException OidcDependencyFailure.Untrusted)
+
+        let operation (request: HttpRequestMessage) token =
+            task {
+                match request.Method, request.Content with
+                | method, _ when method = HttpMethod.Get -> return BackchannelOperation.Discovery
+                | method, (:? FormUrlEncodedContent as formContent) when method = HttpMethod.Post ->
+                    let! form = formContent.ReadAsStringAsync token
+                    let values = QueryHelpers.ParseQuery form
+
+                    match values.TryGetValue "grant_type", values.TryGetValue "response_type" with
+                    | (true, grant), (false, _) when
+                        grant.Count = 1 && grant[0] = "authorization_code"
+                        ->
+                        return BackchannelOperation.CodeExchange
+                    | (false, _), (true, responseType) when
+                        responseType.Count = 1 && responseType[0] = "code"
+                        ->
+                        return BackchannelOperation.PushedAuthorization
+                    | _ -> return untrusted ()
+                | _ -> return untrusted ()
+            }
+
+        let readableIdToken token =
+            try
+                // Decode with the same parser used for validation. Never attach a decoder
+                // exception to the provider failure because it may contain token material.
+                tokenReader.ReadJsonWebToken(token: string) |> ignore
+                true
+            with
+            | :? ArgumentException
+            | :? FormatException
+            | :? Microsoft.IdentityModel.Tokens.SecurityTokenException
+            | :? System.Text.Json.JsonException -> false
+
+        let validatePost operation (response: HttpResponseMessage) (bytes: byte array) =
+            try
+                use document = System.Text.Json.JsonDocument.Parse(ReadOnlyMemory bytes)
+                let value = document.RootElement
+
+                if value.ValueKind <> System.Text.Json.JsonValueKind.Object then
+                    untrusted ()
+
+                let properties =
+                    Collections.Generic.Dictionary<string, System.Text.Json.JsonElement>(
+                        StringComparer.Ordinal
+                    )
+
+                for property in value.EnumerateObject() do
+                    if not (properties.TryAdd(property.Name, property.Value)) then
+                        untrusted ()
+
+                let text name =
+                    match properties.TryGetValue name with
+                    | true, part when part.ValueKind = System.Text.Json.JsonValueKind.String ->
+                        part.GetString()
+                        |> Option.ofObj
+                        |> Option.filter (String.IsNullOrWhiteSpace >> not)
+                    | _ -> None
+
+                if response.IsSuccessStatusCode then
+                    if properties.ContainsKey "error" then
+                        untrusted ()
+
+                    let valid =
+                        match operation with
+                        | BackchannelOperation.PushedAuthorization ->
+                            let requestUri =
+                                text "request_uri"
+                                |> Option.exists (fun uri ->
+                                    Uri.IsWellFormedUriString(uri, UriKind.Absolute))
+
+                            let expires =
+                                match properties.TryGetValue "expires_in" with
+                                | true, part when
+                                    part.ValueKind = System.Text.Json.JsonValueKind.Number
+                                    ->
+                                    match part.TryGetInt32() with
+                                    | true, seconds -> seconds > 0
+                                    | _ -> false
+                                | _ -> false
+
+                            response.StatusCode = Net.HttpStatusCode.Created
+                            && requestUri
+                            && expires
+                        | BackchannelOperation.CodeExchange ->
+                            response.StatusCode = Net.HttpStatusCode.OK
+                            && (text "token_type"
+                                |> Option.exists (fun value ->
+                                    String.Equals(
+                                        value,
+                                        "Bearer",
+                                        StringComparison.OrdinalIgnoreCase
+                                    )))
+                            && (text "id_token" |> Option.exists readableIdToken)
+                            && (text "access_token").IsSome
+                        | BackchannelOperation.Discovery -> false
+
+                    if not valid then
+                        untrusted ()
+                else
+                    match text "error" with
+                    | Some("server_error" | "temporarily_unavailable") ->
+                        raise (OidcDependencyException OidcDependencyFailure.Unavailable)
+                    | Some "invalid_grant" when
+                        operation = BackchannelOperation.CodeExchange
+                        && response.StatusCode = Net.HttpStatusCode.BadRequest
+                        ->
+                        ()
+                    | _ -> untrusted ()
+            with :? System.Text.Json.JsonException ->
+                untrusted ()
+
+        let buffer operation (response: HttpResponseMessage) token =
+            task {
+                let content = response.Content
+                let length = content.Headers.ContentLength
+
+                if length.HasValue && length.Value > int64 maximumBytes then
+                    return Error BodyProblem.BodyTooLarge
+                else
+                    use! stream = content.ReadAsStreamAsync token
+                    let! result = HttpBody.readWithin maximumBytes stream token
+
+                    match result with
+                    | Ok bytes when length.HasValue && length.Value <> int64 bytes.Length ->
+                        return Error BodyProblem.BodyUnreadable
+                    | Ok bytes ->
+                        if operation <> BackchannelOperation.Discovery then
+                            validatePost operation response bytes
+
+                        let replacement = new ByteArrayContent(bytes)
+
+                        for header in content.Headers do
+                            replacement.Headers.TryAddWithoutValidation(header.Key, header.Value)
+                            |> ignore
+
+                        response.Content <- replacement
+                        content.Dispose()
+                        return Ok()
+                    | Error failure -> return Error failure
+            }
+
+        let send (request: HttpRequestMessage) caller =
+            async {
+                use deadline = CancellationTokenSource.CreateLinkedTokenSource(caller, stopping)
+                deadline.CancelAfter budget
+                let token = deadline.Token
+
+                try
+                    let! operation = operation request token |> Async.AwaitTask
+                    let! response = backchannel.SendAsync(request, token) |> Async.AwaitTask
+                    let mutable transferred = false
+
+                    try
+                        let status = int response.StatusCode
+
+                        if request.Method = HttpMethod.Post then
+                            if status = 429 || status >= 500 then
+                                raise (OidcDependencyException OidcDependencyFailure.Unavailable)
+                            elif
+                                not response.IsSuccessStatusCode && status <> 400 && status <> 401
+                            then
+                                raise (OidcDependencyException OidcDependencyFailure.Untrusted)
+
+                        match! buffer operation response token |> Async.AwaitTask with
+                        | Error BodyProblem.BodyCancelled -> return cancelled caller
+                        | Error BodyProblem.BodyUnreadable ->
+                            return raise (OidcDependencyException OidcDependencyFailure.Unavailable)
+                        | Error BodyProblem.BodyTooLarge ->
+                            return raise (OidcDependencyException OidcDependencyFailure.Untrusted)
+                        | Ok() ->
+                            if token.IsCancellationRequested then
+                                return cancelled caller
+                            else
+                                transferred <- true
+                                return response
+                    finally
+                        if not transferred then
+                            response.Dispose()
+                with error ->
+                    match error.GetBaseException() with
+                    | :? OperationCanceledException -> return cancelled caller
+                    | :? HttpRequestException as failure ->
+                        let reason =
+                            if
+                                failure.HttpRequestError = HttpRequestError.SecureConnectionError
+                            then
+                                OidcDependencyFailure.Untrusted
+                            else
+                                OidcDependencyFailure.Unavailable
+
+                        return raise (OidcDependencyException reason)
+                    | :? IO.IOException ->
+                        return raise (OidcDependencyException OidcDependencyFailure.Unavailable)
+                    | cause -> return raise cause
+            }
+
+        override _.SendAsync(request, token) =
+            Async.StartAsTask(send request token, cancellationToken = CancellationToken.None)
+
+        override _.Dispose(disposing) =
+            if disposing then
+                backchannel.Dispose()
+
+            base.Dispose(disposing)
+
+    let private configureWith
+        (syntheticRoot: X509Certificate2 option)
+        idTokenSink
+        (configuration: OidcConfiguration)
+        absolute
+        (services: IServiceCollection)
+        =
+        services.AddSingleton<IssuerMetadata>(fun provider ->
+            let handler =
+                syntheticRoot
+                |> Option.orElse configuration.TrustRoot
+                |> Option.map syntheticTrustHandler
+                |> Option.defaultWith productionTrustHandler
+
+            new IssuerMetadata(
+                configuration,
+                new HttpClient(
+                    new IdentityBackchannel(
+                        handler,
+                        stopping =
+                            provider
+                                .GetRequiredService<
+                                    Microsoft.Extensions.Hosting.IHostApplicationLifetime
+                                  >()
+                                .ApplicationStopping
+                    ),
+                    Timeout = Timeout.InfiniteTimeSpan
+                ),
+                TimeProvider.System
+            ))
+        |> ignore
+
+        services
+            .AddAuthentication(fun options ->
+                options.DefaultScheme <- CookieAuthenticationDefaults.AuthenticationScheme
+                options.DefaultChallengeScheme <- OpenIdConnectDefaults.AuthenticationScheme)
+            .AddCookie(cookie absolute)
+            .AddOpenIdConnect()
+            .AddJwtBearer(BearerScheme)
+        |> ignore
+
+        services
+            .AddOptions<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme)
+            .Configure<IssuerMetadata>(fun options metadata ->
+                oidc syntheticRoot idTokenSink metadata configuration options)
+        |> ignore
+
+        services
+            .AddOptions<JwtBearerOptions>(BearerScheme)
+            .Configure<IssuerMetadata>(fun options metadata ->
+                bearer syntheticRoot metadata configuration options)
+        |> ignore
+
+    let configure (configuration: OidcConfiguration) absolute (services: IServiceCollection) =
+        if configuration.Issuer.Scheme <> Uri.UriSchemeHttps then
+            invalidArg (nameof configuration) "Production OIDC requires HTTPS."
+
+        configureWith None None configuration absolute services
+
+    /// Internal-only synthetic fixture seam. Production configuration never calls this path.
+    let internal configureSyntheticLoopback
+        (configuration: OidcConfiguration)
+        (root: X509Certificate2)
+        idTokenSink
+        absolute
+        (services: IServiceCollection)
+        =
+        if
+            configuration.Issuer.Scheme <> Uri.UriSchemeHttps
+            || not configuration.Issuer.IsLoopback
+        then
+            invalidArg (nameof configuration) "Synthetic OIDC requires loopback HTTPS."
+
+        configureWith (Some root) (Some idTokenSink) configuration absolute services

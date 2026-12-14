@@ -1,0 +1,575 @@
+namespace ClaimGrind.Cli
+
+open ClaimGrind.Application.Contracts
+open ClaimGrind.Domain
+open ClaimGrind.Wire
+open ClaimGrind.Presentation
+open System
+open System.Text.RegularExpressions
+
+[<RequireQualifiedAccess>]
+type CommandArgument =
+    | Named
+    | Operand
+    | Implicit
+
+[<RequireQualifiedAccess>]
+type CommandAtom =
+    | Text
+    | Integer
+    | Boolean
+    | Choice of string list
+    | Choices of string list
+
+type CommandInput =
+    {
+        Name: TaskInputId
+        Atom: CommandAtom
+        Argument: CommandArgument
+        Declaration: TaskInputDeclaration
+        Required: bool
+        LabelId: string
+    }
+
+type CommandCollection =
+    {
+        Collection: TaskCollectionId
+        Name: TaskInputId
+        LabelId: string
+        MinimumItems: int
+        MaximumItems: int
+        Members: TaskInputDeclaration list
+        RowConstraints: TaskRowConstraint list
+    }
+
+type CommandOptionGrammar =
+    {
+        Known: string list
+        Available: string list
+        Switches: string list
+        Repeated: string list
+    }
+
+module CommandGrammar =
+    let private operationHas property operation =
+        TaskRouting.act operation
+        |> Option.exists (TaskRouting.operationDeclaration >> property)
+
+    let internal attachmentTransfer =
+        operationHas (fun declaration -> declaration.Target = ActSubject.Attachment)
+
+    let internal uploadsFile =
+        operationHas (fun declaration -> declaration.Execution = TaskExecution.AttachmentUpload)
+
+    let private binaryOperations =
+        [ (EndpointDeclarations.attachmentRead AttachmentRead.Download).Id ]
+
+    let operations =
+        TaskDeclarations.all
+        |> List.filter (fun declaration -> declaration.Kind <> ClientTaskKind.Binary)
+        |> List.map _.Id
+
+    let verbs = operations @ binaryOperations
+
+    let kebab (value: string) =
+        Regex.Replace(value, "([a-z0-9])([A-Z])", "$1-$2").Replace('_', '-').ToLowerInvariant()
+
+    // This flat input-name table has no nested decisions; canonical flag names have one owner.
+    let inputName =
+        function
+        | TaskInputId.Target InputTarget.NoteText -> "text"
+        | TaskInputId.Target InputTarget.DirectorySearch -> "text"
+        | TaskInputId.Target InputTarget.PrincipalKind -> "principalKind"
+        | TaskInputId.Target InputTarget.PrincipalIssuer -> "issuer"
+        | TaskInputId.Target InputTarget.PrincipalSubject -> "subject"
+        | TaskInputId.Target InputTarget.ProfileDisplayName -> "name"
+        | TaskInputId.Target InputTarget.ProfileContact -> "contact"
+        | TaskInputId.Target InputTarget.ProfileDigestEmail -> "digestEmail"
+        | TaskInputId.CaseView
+        | TaskInputId.ReminderView -> "view"
+        | TaskInputId.ResponsibleActorFilter -> "responsibleActor"
+        | TaskInputId.RoleFilter -> "role"
+        | TaskInputId.DisclosureCaseId -> "caseId"
+        | TaskInputId.DisclosureCaseReference -> "caseReference"
+        | TaskInputId.DisclosureFromDate -> "fromDate"
+        | TaskInputId.DisclosureThroughDate -> "throughDate"
+        | TaskInputId.DisclosureKind -> "kind"
+        | TaskInputId.DisclosureFrom -> "from"
+        | TaskInputId.DisclosureUntil -> "until"
+        | TaskInputId.ReminderDue -> "due"
+        | TaskInputId.DeadlineOutcomeFilter -> "deadline-outcome"
+        | TaskInputId.ReminderKindFilter
+        | TaskInputId.Target InputTarget.ReminderPlanKind -> "kind"
+        | TaskInputId.Target InputTarget.ReminderDoneOn -> "done-on"
+        | TaskInputId.ReminderState -> "state"
+        | TaskInputId.Target InputTarget.ReminderAction -> "action"
+        | TaskInputId.Target InputTarget.ReminderDueDate -> "due"
+        | TaskInputId.TimelineFilter -> "filter"
+        | input -> TaskInputId.key input
+
+    /// The one display name of an operand, in usage lines, help and usage errors (X6).
+    let operandName input =
+        (kebab (inputName input)).ToUpperInvariant()
+
+    let caseReferenceOperand =
+        operandName (TaskInputId.Target(InputTarget.Field BusinessField.CaseReference))
+
+    let words (entry: string) =
+        entry.Split('.') |> Array.map kebab |> List.ofArray
+
+    let tryBinaryRead arguments =
+        binaryOperations
+        |> List.tryFind (fun operation ->
+            let path = words operation
+            List.truncate path.Length arguments = path)
+
+    /// Prefer the complete command when one command is also a prefix of another.
+    let tryOperation arguments =
+        operations
+        |> List.sortByDescending (words >> List.length)
+        |> List.tryFind (fun operation ->
+            let path = words operation
+            List.truncate path.Length arguments = path)
+
+    /// One argument spelling works in the interactive shell and the documented POSIX examples.
+    let quoteArgument (value: string) =
+        if Regex.IsMatch(value, "^[A-Za-z0-9._-]+$") then
+            value
+        else
+            "'" + value.Replace("'", "'\\''") + "'"
+
+    let commandText operation =
+        CliIdentity.programName + " " + String.concat " " (words operation)
+
+    let needsValue (input: TaskInputDeclaration) =
+        input.Mode = TaskInputMode.Required && input.DefaultText.IsNone
+
+    let terminatesSessions operation =
+        Api.tryFind operation |> Option.exists Api.terminatesSessions
+
+    let private declaredInputs operation =
+        (TaskDeclarations.describe operation).Inputs
+        |> List.collect (fun declaration ->
+            match declaration.Input with
+            | TaskInputId.Target InputTarget.LinkTarget ->
+                [ InputTarget.LinkTargetReference; InputTarget.LinkTargetId ]
+                |> List.map (
+                    TaskInputId.Target >> TaskInputDeclaration.create TaskInputMode.Optional
+                )
+            | _ -> [ declaration ])
+        |> List.map (fun declaration ->
+            let name = declaration.Input
+
+            let fixedRevision =
+                declaration.Source = InputSource.ExpectedRevision
+                && TaskRouting.creates operation
+
+            let required =
+                needsValue declaration
+                && not (
+                    declaration.Source = InputSource.OperationIdentity
+                    && (TaskRouting.act operation).IsSome
+                )
+                && not (
+                    name = TaskInputId.Target InputTarget.OperationId
+                    && terminatesSessions operation
+                )
+                && not fixedRevision
+                && (match name with
+                    | TaskInputId.Target(InputTarget.Group _) -> false
+                    | _ -> true)
+
+            let argument =
+                match name with
+                | _ when fixedRevision -> CommandArgument.Implicit
+                | TaskInputId.Scope -> CommandArgument.Implicit
+                | TaskInputId.Target(InputTarget.Field BusinessField.CaseReference) when required ->
+                    CommandArgument.Operand
+                | TaskInputId.Target InputTarget.OperationId when
+                    declaration.Source = InputSource.Authored
+                    ->
+                    CommandArgument.Operand
+                | TaskInputId.ActorId
+                | TaskInputId.Target InputTarget.AttachmentId when required ->
+                    CommandArgument.Operand
+                | TaskInputId.Target(InputTarget.AttachmentName | InputTarget.AttachmentLength | InputTarget.AttachmentDigest) ->
+                    CommandArgument.Implicit
+                | _ -> CommandArgument.Named
+
+            let atom =
+                match TaskChoiceId.ofInput name with
+                | Some choice ->
+                    if declaration.Multiple then
+                        CommandAtom.Choices(TaskChoiceId.tokens choice)
+                    else
+                        CommandAtom.Choice(TaskChoiceId.tokens choice)
+                | None when
+                    declaration.Source = InputSource.ExpectedRevision
+                    || name = TaskInputId.Target InputTarget.Limit
+                    ->
+                    CommandAtom.Integer
+                | None when declaration.Atom = TaskAtom.Boolean -> CommandAtom.Boolean
+                | None -> CommandAtom.Text
+
+            {
+                Name = name
+                Atom = atom
+                Argument = argument
+                Declaration = declaration
+                Required = required
+                LabelId = TaskInputPresentation.messageKey name "label"
+            })
+
+    /// ID selection is an argv alternative to an existing-case reference, never a new case reference.
+    let selectsExistingCase operation =
+        let declaration = TaskDeclarations.describe operation
+
+        declaration.Inputs
+        |> List.exists (fun input ->
+            input.Input = TaskInputId.Target(InputTarget.Field BusinessField.CaseReference)
+            && (input.Source = InputSource.Binding
+                || declaration.Kind = ClientTaskKind.Query
+                || declaration.Kind = ClientTaskKind.Binary))
+
+    let inputs operation =
+        let inputs = declaredInputs operation
+
+        if
+            selectsExistingCase operation
+            && not (inputs |> List.exists (fun input -> input.Name = TaskInputId.CaseId))
+        then
+            let declaration =
+                TaskInputDeclaration.create TaskInputMode.Optional TaskInputId.CaseId
+
+            inputs
+            @ [
+                {
+                    Name = TaskInputId.CaseId
+                    Atom = CommandAtom.Text
+                    Argument = CommandArgument.Named
+                    Declaration =
+                        { declaration with
+                            Source = InputSource.Binding
+                        }
+                    Required = false
+                    LabelId = TaskInputPresentation.messageKey TaskInputId.CaseId "label"
+                }
+            ]
+        else
+            inputs
+
+    let collections operation =
+        (TaskDeclarations.describe operation).Collections
+        |> List.map (fun item ->
+            let input = TaskCollectionId.input item.Collection
+
+            {
+                Collection = item.Collection
+                Name = input
+                LabelId = TaskInputPresentation.messageKey input "label"
+                MinimumItems = item.MinimumRows
+                MaximumItems = TaskCollectionId.maximumRows item.Collection
+                Members = item.Inputs
+                RowConstraints = item.RowConstraints
+            })
+
+    let collectionFlag (definition: CommandCollection) =
+        match definition.Collection with
+        | TaskCollectionId.Parties -> "--party"
+        | TaskCollectionId.PeopleGrants -> "--grant"
+
+    let collectionPlaceholder (_: CommandCollection) = "JSON"
+
+    let collectionMemberName (collection: CommandCollection) input =
+        let key = TaskInputId.key input
+
+        if
+            collection.Collection = TaskCollectionId.Parties
+            && key.Length > "party".Length
+            && key.StartsWith("party", System.StringComparison.Ordinal)
+        then
+            let memberName = key.Substring("party".Length)
+            memberName[..0].ToLowerInvariant() + memberName[1..]
+        elif input = SubmissionDeclarations.caseReferenceInput then
+            "case"
+        else
+            key
+
+    let families = operations |> List.map (words >> List.head) |> List.distinct
+
+    let supportsAll operation =
+        EndpointDeclarations.find operation |> Option.exists _.Paged
+
+    let formats operation =
+        if EndpointDeclarations.find operation |> Option.exists _.Csv then
+            [ "text"; "json"; "csv" ]
+        else
+            [ "text"; "json" ]
+
+    let renderingOptions =
+        [
+            "--language", LocalizationPolicy.languages
+            "--display-locale", LocalizationPolicy.displayLocales
+        ]
+
+    let globalOptions operation =
+        let binary = List.contains operation binaryOperations
+
+        [
+            if not binary then
+                "--format", String.concat "|" (formats operation)
+            yield!
+                renderingOptions
+                |> List.map (fun (name, choices) -> name, String.concat "|" choices)
+            if not binary then
+                "--dry-run", ""
+                "--details", ""
+                "--actions", ""
+        ]
+
+    let commandOptions operation =
+        let binary = List.contains operation binaryOperations
+
+        [
+            if binary then
+                "--output", "PATH", CliMessage.OutputOption
+            else
+                if terminatesSessions operation then
+                    "--installation-id", "UUID", CliMessage.InstallationIdOption
+
+                if TaskRouting.requiresExactConfirmation operation then
+                    "--confirm", "TARGET", CliMessage.ConfirmOption
+
+                if attachmentTransfer operation then
+                    "--confirm", "yes", CliMessage.ConfirmOption
+
+                if uploadsFile operation then
+                    "--file", "PATH", CliMessage.FileOption
+
+                if (TaskRouting.act operation).IsSome then
+                    "--preview", "", CliMessage.PreviewOption
+
+                if supportsAll operation then
+                    "--all", "", CliMessage.AllOption
+        ]
+
+    let private availableSpecialOptions operation =
+        globalOptions operation
+        @ (commandOptions operation |> List.map (fun (flag, value, _) -> flag, value))
+
+    let specialFlags =
+        verbs |> List.collect (availableSpecialOptions >> List.map fst) |> List.distinct
+
+    let specialSwitches =
+        verbs
+        |> List.collect (
+            availableSpecialOptions
+            >> List.choose (fun (flag, value) -> if value = "" then Some flag else None)
+        )
+        |> List.distinct
+
+    let plainTextInputs operation =
+        inputs operation
+        |> List.choose (fun input ->
+            match TaskInputPresentation.scalar input.Name with
+            | Some(ScalarRule.PlainText constraints) -> Some(input, constraints)
+            | _ -> None)
+
+    let canClear (_operation: string) (input: CommandInput) = input.Declaration.Clearable
+
+    /// Source acquisition and option lexing share the same interface-owned arity.
+    let textSourceSuffixes = [ "-file"; "-stdin"; "-editor" ]
+    let sourceHasOperand suffix = suffix = "-file"
+
+    /// The outer executable sees source switches before text acquisition expands them.
+    let textSourceSwitches operation =
+        plainTextInputs operation
+        |> List.collect (fun (input, _) ->
+            textSourceSuffixes
+            |> List.filter (sourceHasOperand >> not)
+            |> List.map (fun suffix -> "--" + kebab (inputName input.Name) + suffix))
+
+    let selectsGrantScope operation =
+        inputs operation |> List.exists (fun input -> input.Name = TaskInputId.Scope)
+
+    let optionGrammar operation =
+        let flag input = "--" + kebab (inputName input)
+
+        let named =
+            inputs operation
+            |> List.filter (fun input -> input.Argument = CommandArgument.Named)
+
+        let clears =
+            named
+            |> List.choose (fun input ->
+                if canClear operation input then
+                    Some("--clear-" + kebab (inputName input.Name))
+                else
+                    None)
+
+        let rows = collections operation |> List.map collectionFlag
+
+        let scopeSwitch =
+            if selectsGrantScope operation then
+                [ "--installation" ]
+            else
+                []
+
+        let flags =
+            (named |> List.map (fun input -> flag input.Name)) @ clears @ rows @ scopeSwitch
+
+        {
+            Known = specialFlags @ flags
+            Available = (availableSpecialOptions operation |> List.map fst) @ flags
+            Switches = specialSwitches @ clears @ scopeSwitch
+            Repeated =
+                (named
+                 |> List.choose (fun input ->
+                     match input.Atom with
+                     | CommandAtom.Choices _ -> Some(flag input.Name)
+                     | _ -> None))
+                @ rows
+        }
+
+    let synopsisForDraft draft (operation: string) =
+        let placeholder =
+            function
+            | CommandAtom.Text -> "VALUE"
+            | CommandAtom.Integer -> "N"
+            | CommandAtom.Boolean -> "true|false"
+            | CommandAtom.Choice choices -> choices |> List.map kebab |> String.concat "|"
+            | CommandAtom.Choices choices -> choices |> List.map kebab |> String.concat "|"
+
+        let declarations = inputs operation
+
+        let positional =
+            declarations
+            |> List.filter (fun input -> input.Argument = CommandArgument.Operand)
+
+        let positionalCaseAlternative =
+            match positional with
+            | input :: _ ->
+                input.Name = TaskInputId.Target(InputTarget.Field BusinessField.CaseReference)
+                && selectsExistingCase operation
+            | _ -> false
+
+        let relatedFlags =
+            declarations
+            |> List.filter (fun input ->
+                match input.Name with
+                | TaskInputId.Target(InputTarget.LinkTargetReference | InputTarget.LinkTargetId) ->
+                    true
+                | _ -> false)
+
+        let arguments =
+            declarations
+            |> List.filter (fun input ->
+                not (input.Name = TaskInputId.CaseId && positionalCaseAlternative)
+                && not (List.contains input relatedFlags)
+                && not (
+                    selectsGrantScope operation
+                    && List.contains
+                        input.Name
+                        [ TaskInputId.CaseId; SubmissionDeclarations.caseReferenceInput ]
+                ))
+            |> List.choose (fun input ->
+                match input.Argument with
+                | CommandArgument.Implicit
+                | CommandArgument.Operand -> None
+                | CommandArgument.Named ->
+                    let suffix = placeholder input.Atom
+
+                    let text =
+                        "--"
+                        + kebab (inputName input.Name)
+                        + (if suffix = "" then "" else " " + suffix)
+
+                    let required =
+                        input.Required
+                        && not (draft && input.Declaration.Source = InputSource.ExpectedRevision)
+
+                    let syntax = if required then text else "[" + text + "]"
+
+                    Some(
+                        match input.Atom with
+                        | CommandAtom.Choices _ -> syntax + "..."
+                        | _ -> syntax
+                    ))
+
+
+        let textSources =
+            plainTextInputs operation
+            |> List.map (fun (input, _) ->
+                let flag = "--" + kebab (inputName input.Name)
+
+                textSourceSuffixes
+                |> List.map (fun suffix ->
+                    flag + suffix + (if sourceHasOperand suffix then " PATH" else ""))
+                |> String.concat " | "
+                |> fun choices -> "[" + choices + "]")
+
+        let clears =
+            declarations
+            |> List.choose (fun input ->
+                if canClear operation input then
+                    Some("[--clear-" + kebab (inputName input.Name) + "]")
+                else
+                    None)
+
+        let options =
+            commandOptions operation
+            |> List.map (fun (flag, value, _) ->
+                let text = flag + (if value = "" then "" else " " + value)
+
+                if
+                    flag = "--file"
+                    || flag = "--output"
+                    || (flag = "--confirm" && not draft && not (attachmentTransfer operation))
+                then
+                    text
+                else
+                    "[" + text + "]")
+
+        let repeated =
+            collections operation
+            |> List.map (fun definition ->
+                let syntax = collectionFlag definition + " " + collectionPlaceholder definition
+
+                (if definition.MinimumItems > 0 then
+                     syntax
+                 else
+                     "[" + syntax + "]")
+                + "...")
+
+        let operands = positional |> List.map (fun input -> operandName input.Name)
+
+        let operands =
+            match operands with
+            | [] -> []
+            | _ :: rest when positionalCaseAlternative ->
+                $"(--case-id UUID | [--] {caseReferenceOperand})" :: rest
+            | values -> "[--]" :: values
+
+        String.concat
+            " "
+            (words operation
+             @ (if selectsGrantScope operation then
+                    [
+                        $"(--installation | --case-id UUID | --case-reference {caseReferenceOperand})"
+                    ]
+                else
+                    [])
+             @ (if relatedFlags.IsEmpty then
+                    []
+                else
+                    [
+                        $"(--related-case-reference {caseReferenceOperand} | --related-case-id UUID)"
+                    ])
+             @ arguments
+             @ repeated
+             @ textSources
+             @ clears
+             @ options
+             @ operands)
+
+    let synopsis operation = synopsisForDraft false operation

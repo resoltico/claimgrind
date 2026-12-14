@@ -1,0 +1,268 @@
+namespace ClaimGrind.Cli
+
+open ClaimGrind.CommandLine
+
+open ClaimGrind.Application.Contracts
+open ClaimGrind.Domain
+open ClaimGrind.Wire
+open ClaimGrind.Presentation
+
+open System
+open System.IO
+open System.Threading.Tasks
+
+/// The current request stays frozen until its complete reply is flushed.
+type FrameDelivery(output: Stream, errors: Stream, language: string, render: CliReply -> byte array)
+    =
+    let gate = obj ()
+    let mutable currentLanguage = language
+    let mutable interrupted = false
+    let mutable potentiallyChanged = false
+    let mutable recordedOperation: Guid option = None
+    let mutable dispatched = false
+    let mutable pending: Invocation option = None
+    let mutable confirmation: TaskCompletionSource<string option> option = None
+
+    let advance action =
+        lock gate (fun () ->
+            if interrupted then
+                raise (OperationCanceledException())
+            else
+                action ())
+
+    let retryFrame () =
+        lock gate (fun () ->
+            match pending with
+            | None -> ()
+            | Some frame when Api.terminatesSessions (Frames.endpoint frame) ->
+                let message =
+                    MessageCatalogs.renderCli currentLanguage CliMessage.OperationalUnresolved
+
+                errors.Write(System.Text.Encoding.UTF8.GetBytes(message + "\n"))
+
+                if (Frames.installationId frame).IsSome then
+                    let bytes = Frames.terminationRecovery frame |> Frames.encodeInvocation
+                    errors.Write bytes
+                    errors.WriteByte(byte '\n')
+            | Some frame when Api.effect (Frames.endpoint frame) = EndpointEffect.OperationalWrite ->
+                let message =
+                    MessageCatalogs.renderCli currentLanguage CliMessage.OperationalUnresolved
+
+                errors.Write(System.Text.Encoding.UTF8.GetBytes(message + "\n"))
+            | Some frame ->
+                let status =
+                    CommandGrammar.commandText (QueryTaskId.key QueryTaskId.OperationGet)
+                    + " "
+                    + (Frames.operationId frame
+                       |> Option.map string
+                       |> Option.defaultValue "OPERATION_ID")
+
+                match Frames.upload frame with
+                | Some _ ->
+                    let message =
+                        MessageCatalogs.renderCli
+                            currentLanguage
+                            (CliMessage.AttachmentUnresolved status)
+
+                    errors.Write(System.Text.Encoding.UTF8.GetBytes(message + "\n"))
+                | None ->
+                    let message =
+                        MessageCatalogs.renderCli
+                            currentLanguage
+                            (CliMessage.UnresolvedDelivery(
+                                CliIdentity.programName + " call",
+                                status
+                            ))
+
+                    errors.Write(System.Text.Encoding.UTF8.GetBytes(message + "\n"))
+                    errors.Write(Frames.encodeInvocation frame)
+                    errors.WriteByte(byte '\n')
+
+                errors.Flush())
+
+    let writeWith (renderReply: CliReply -> byte array) (reply: CliReply) =
+        let uncertainChange =
+            Frames.verdict reply.Frame = ExitCode.OutcomeUnknown
+            && Frames.mayChange reply.Frame
+
+        advance (fun () ->
+            if reply.Frame.Delivery = DeliveryState.Delivered && not uncertainChange then
+                potentiallyChanged <- false
+
+            recordedOperation <-
+                if
+                    Frames.verdict reply.Frame = ExitCode.Success
+                    && reply.Frame.Delivery = DeliveryState.Delivered
+                    && Frames.isLedgerExecution reply.Frame
+                then
+                    reply.Frame.OperationId
+                else
+                    None)
+
+        CliDiscovery.withOutput (fun () ->
+            output.Write(renderReply reply)
+            output.WriteByte(byte '\n')
+            output.Flush())
+
+        lock gate (fun () ->
+            potentiallyChanged <- uncertainChange
+
+            if uncertainChange then
+                retryFrame ()
+
+            if pending |> Option.exists (Frames.upload >> Option.isSome) then
+                pending <- None)
+
+        reply.AfterPublication |> Option.iter (fun complete -> complete ())
+
+    new(output, errors, language) =
+        new FrameDelivery(output, errors, language, (fun reply -> reply.Bytes))
+
+    /// The shell calls this only after the preceding command has fully stopped.
+    member internal _.BeginCommand(language) =
+        lock gate (fun () ->
+            interrupted <- false
+            potentiallyChanged <- false
+            recordedOperation <- None
+            dispatched <- false
+            pending <- None
+            confirmation <- None
+            currentLanguage <- language)
+
+    member _.BeginFrame() =
+        advance (fun () ->
+            potentiallyChanged <- false
+            recordedOperation <- None
+            dispatched <- false
+            pending <- None
+            confirmation <- None)
+
+    member _.Prepare frame =
+        advance (fun () ->
+            pending <- Some frame
+            potentiallyChanged <- false)
+
+    member _.BeforeDispatch frame =
+        advance (fun () ->
+            if Frames.reportsIdentity frame && not dispatched then
+                Frames.operationId frame
+                |> Option.iter (fun operation ->
+                    let bytes = System.Text.Encoding.UTF8.GetBytes(operation.ToString("D") + "\n")
+                    errors.Write bytes
+                    errors.Flush())
+
+            potentiallyChanged <- Api.effect (Frames.endpoint frame) <> EndpointEffect.Read
+            dispatched <- true
+            pending <- Some frame)
+
+    member internal _.ConfirmWith
+        (readLine: Task<string option> -> string option, ask: (unit -> string option) -> bool)
+        =
+        let cancelled =
+            TaskCompletionSource<string option>(TaskCreationOptions.RunContinuationsAsynchronously)
+
+        advance (fun () ->
+            if potentiallyChanged then
+                invalidOp "Confirmation cannot replace unresolved delivery."
+
+            confirmation <- Some cancelled)
+
+        let approved = ask (fun () -> readLine cancelled.Task)
+
+        lock gate (fun () ->
+            if approved && not cancelled.Task.IsCompleted then
+                confirmation <- None
+                true
+            else
+                // Keep ownership through the decline's output flush, including repeated signals.
+                false)
+
+    member internal this.Confirm(readLine: unit -> string option, ask) =
+        this.ConfirmWith(
+            (fun cancelled ->
+                if cancelled.IsCompleted then
+                    None
+                else
+                    // The standalone console read may remain blocked until the process exits.
+                    let input = Task.Run<string option>(Func<string option>(readLine))
+                    let completed = Task.WhenAny(input, cancelled).GetAwaiter().GetResult()
+                    completed.GetAwaiter().GetResult()),
+            ask
+        )
+
+    member internal _.TryInterruptConfirmation() =
+        lock gate (fun () ->
+            confirmation |> Option.map (fun cancelled -> cancelled.TrySetResult None))
+
+    member _.Write(reply: CliReply) = writeWith render reply
+    member internal _.WriteWith(renderReply, reply) = writeWith renderReply reply
+
+    member _.Interrupt() =
+        lock gate (fun () ->
+            interrupted <- true
+
+            if potentiallyChanged then
+                try
+                    retryFrame ()
+                with _ ->
+                    ()
+
+                ExitCode.value ExitCode.OutcomeUnknown
+            else
+                ExitCode.value ExitCode.Cancelled)
+
+    member _.Failure(error: exn) =
+        let uncertain, sent, frame, recorded =
+            lock gate (fun () -> potentiallyChanged, dispatched, pending, recordedOperation)
+
+        match error with
+        | CliDiscovery.OutputFailed _ when not uncertain ->
+            try
+                recorded
+                |> Option.iter (fun id ->
+                    let message =
+                        MessageCatalogs.render
+                            currentLanguage
+                            "notice.accepted"
+                            (Map.ofList [ "operationId", id.ToString("D") ])
+
+                    errors.Write(System.Text.Encoding.UTF8.GetBytes(message + "\n"))
+                    errors.Flush())
+            with _ ->
+                ()
+
+            ExitCode.value ExitCode.Failed
+        | _ ->
+            let reply =
+                if uncertain then
+                    CliReply.unknown (CliReply.local ClientFailure.Unavailable)
+                elif error :? OperationCanceledException then
+                    CliReply.local ClientFailure.Cancelled
+                else
+                    CliReply.local ClientFailure.Unexpected
+
+            let reply =
+                match frame with
+                | Some frame ->
+                    CliReply.forAttempt
+                        frame
+                        (if sent then
+                             DeliveryState.Uncertain
+                         else
+                             DeliveryState.NotSent)
+                        reply
+                | None -> reply
+
+            try
+                lock gate (fun () ->
+                    errors.Write reply.Bytes
+                    errors.WriteByte(byte '\n')
+
+                    if uncertain then
+                        retryFrame ()
+
+                    errors.Flush())
+            with _ ->
+                ()
+
+            reply.ExitCode

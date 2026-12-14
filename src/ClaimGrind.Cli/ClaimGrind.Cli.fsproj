@@ -1,0 +1,98 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><IsShippedApplication>true</IsShippedApplication><OutputType>Exe</OutputType><AssemblyName>claimgrind</AssemblyName></PropertyGroup>
+  <PropertyGroup>
+    <RuntimeIdentifiers>linux-x64;linux-musl-x64;osx-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifier Condition="'$(ClaimGrindCliReleaseRid)' != ''">$(ClaimGrindCliReleaseRid)</RuntimeIdentifier>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ClaimGrind.CommandLine/ClaimGrind.CommandLine.fsproj" />
+    <ProjectReference Include="../ClaimGrind.Application.Contracts/ClaimGrind.Application.Contracts.fsproj" />
+    <Compile Include="Delivery/InputDiagnostics.fs" />
+    <Compile Include="Delivery/FrameFailures.fs" />
+    <Compile Include="Localization/CliMessages.fs" />
+    <ProjectReference Include="../ClaimGrind.Json/ClaimGrind.Json.fsproj" />
+    <ProjectReference Include="../ClaimGrind.Wire/ClaimGrind.Wire.fsproj" />
+    <ProjectReference Include="../ClaimGrind.Presentation/ClaimGrind.Presentation.fsproj" />
+    <ProjectReference Include="../ClaimGrind.Domain/ClaimGrind.Domain.fsproj" />
+    <Compile Include="AssemblyInfo.fs" />
+    <Compile Include="Grammar/CliIdentity.fs" />
+    <Compile Include="Grammar/CliCommands.fs" />
+    <Compile Include="Grammar/TaskRouting.fs" />
+    <Compile Include="Grammar/CommandGrammar.fs" />
+    <Compile Include="Authentication/CliProfile.fs" />
+    <Compile Include="Authentication/CliLanguage.fs" />
+    <Compile Include="Authentication/RemoteConfiguration.fs" />
+    <Compile Include="Authentication/CliConfigure.fs" />
+    <Compile Include="Delivery/ServiceReply.fs" />
+    <Compile Include="Delivery/AttachmentFiles.fs" />
+    <Compile Include="Delivery/FrameReader.fs" />
+    <Compile Include="Delivery/Frames.fs" />
+    <Compile Include="Recovery/RecoveryJournal.fs" />
+    <Compile Include="Grammar/Schemas.fs" />
+    <Compile Include="Grammar/VerbOptions.fs" />
+    <Compile Include="Grammar/TaskArguments.fs" />
+    <Compile Include="Grammar/QueryArguments.fs" />
+    <Compile Include="Grammar/Grammar.fs" />
+    <Compile Include="Grammar/CliInvocation.fs" />
+    <Compile Include="Delivery/ClientFailures.fs" />
+    <Compile Include="Authentication/PrivateInputs.fs" />
+    <Compile Include="Text/MessageCatalogs.fs" />
+    <Compile Include="Text/TerminalText.fs" />
+    <Compile Include="Text/ReplyTextFormat.fs" />
+    <Compile Include="Text/CliConfirmation.fs" />
+    <Compile Include="Text/UsageText.fs" />
+    <Compile Include="Text/ContractDiscovery.fs" />
+    <Compile Include="Text/Discovery.fs" />
+    <Compile Include="Text/CliDiscovery.fs" />
+    <Compile Include="Authentication/AccessFailure.fs" />
+    <Compile Include="Authentication/RemoteTls.fs" />
+    <Compile Include="Authentication/HttpRequestDeadline.fs" />
+    <Compile Include="Authentication/AccessTokens.fs" />
+    <Compile Include="Authentication/AuthorizationGrant.fs" />
+    <Compile Include="Authentication/OidcBackchannel.fs" />
+    <Compile Include="Authentication/OidcClient.fs" />
+    <Compile Include="Authentication/LoopbackCallback.fs" />
+    <Compile Include="Authentication/InteractiveAuthorization.fs" />
+    <Compile Include="Authentication/OAuthTokenClient.fs" />
+    <Compile Include="Authentication/OAuthRefresh.fs" />
+    <Compile Include="Authentication/MemoryTokenSession.fs" />
+    <Compile Include="Authentication/RemoteAccessSession.fs" />
+    <Compile Include="Delivery/RemoteServiceCall.fs" />
+    <Compile Include="Delivery/AttachmentBinaryCall.fs" />
+    <Compile Include="Delivery/ExportBinaryCall.fs" />
+    <Compile Include="Delivery/FrameDelivery.fs" />
+    <Compile Include="Delivery/RemoteFrameProcessing.fs" />
+    <Compile Include="Text/TextDescriptorValue.fs" />
+    <Compile Include="Text/TextObservation.fs" />
+    <Compile Include="Text/TerminalLineBreak.fs" />
+    <Compile Include="Text/TextTable.fs" />
+    <Compile Include="Text/ControlHints.fs" />
+    <Compile Include="Text/ViewText.fs" />
+    <Compile Include="Text/DiagnosticText.fs" />
+    <Compile Include="Text/HumanText.fs" />
+    <Compile Include="Text/OperationText.fs" />
+    <Compile Include="Text/ReplyText.fs" />
+    <Compile Include="Recovery/RecoveryCommand.fs" />
+    <Compile Include="Delivery/ReadPageIO.fs" />
+    <Compile Include="Delivery/PageCommand.fs" />
+    <Compile Include="Delivery/WorkRefresh.fs" />
+    <Compile Include="Delivery/InteractiveReview.fs" />
+    <Compile Include="Text/TextInputs.fs" />
+    <Compile Include="Delivery/VerbRunner.fs" />
+    <Compile Include="Shell/ShellTokenizer.fs" />
+    <Compile Include="Shell/ShellTerminal.fs" />
+    <Compile Include="Shell/Shell.fs" />
+    <Compile Include="Shell/ShellRuntime.fs" />
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Localization/*.json" LogicalName="ClaimGrind.Localization.%(Filename).cli%(Extension)" />
+    <EmbeddedResource Include="../ClaimGrind.Presentation/Messages/Localization/*.json" LogicalName="ClaimGrind.Localization.%(Filename).core%(Extension)" />
+    <ProjectReference Include="../ClaimGrind.HostSecurity/ClaimGrind.HostSecurity.fsproj" />
+    <EmbeddedResource Include="Text/UnicodeProperties.tsv" LogicalName="ClaimGrind.Cli.UnicodeProperties.tsv" />
+    <PackageReference Include="Meziantou.Framework.Unicode" />
+    <PackageReference Include="Wcwidth" />
+    <PackageReference Include="Duende.IdentityModel" />
+    <PackageReference Include="Duende.IdentityModel.OidcClient" />
+  </ItemGroup>
+</Project>

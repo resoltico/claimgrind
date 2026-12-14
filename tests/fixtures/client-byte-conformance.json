@@ -1,0 +1,342 @@
+{
+  "profileCases": [
+    {"id": "escaped-nul-value", "valid": true, "text": "{\"value\":\"a\\u0000b\"}"},
+    {"id": "escaped-nul-member", "valid": true, "text": "{\"a\\u0000b\":1}"},
+    {"id": "raw-nul-value", "valid": false, "text": "{\"value\":\"a\u0000b\"}"},
+    {"id": "raw-nul-member", "valid": false, "text": "{\"a\u0000b\":1}"},
+    {"id": "escaped-nul-duplicate", "valid": false, "text": "{\"a\\u0000b\":1,\"\\u0061\\u0000b\":2}"},
+    {"id": "safe-integers", "valid": true, "text": "[9007199254740991,-9007199254740991,-0]"},
+    {"id": "unsafe-negative", "valid": false, "text": "-9007199254740992"},
+    {"id": "unsafe-positive", "valid": false, "text": "9007199254740992"},
+    {"id": "decimal-spelling", "valid": false, "text": "{\"amount\":1.0}"},
+    {"id": "exponent-spelling", "valid": false, "text": "{\"amount\":1e0}"},
+    {"id": "leading-zero", "valid": false, "text": "{\"amount\":01}"},
+    {"id": "exact-duplicate", "valid": false, "text": "{\"x\":0,\"x\":1}"},
+    {"id": "escaped-duplicate", "valid": false, "text": "{\"x\":0,\"\\u0078\":1}"},
+    {"id": "distinct-scope", "valid": true, "text": "{\"x\":0,\"a\":{\"\\u0078\":1},\"__proto__\":{\"injected\":true}}"},
+    {"id": "empty-32-containers", "valid": true, "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"},
+    {"id": "populated-32-containers", "valid": true, "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"},
+    {"id": "empty-33-containers", "valid": false, "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"},
+    {"id": "populated-33-containers", "valid": false, "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"},
+    {"id": "leading-bom", "valid": false, "text": "﻿{}"},
+    {"id": "inner-bom", "valid": true, "text": "{\"message\":\"﻿Rīga العربية 🙂\"}"},
+    {"id": "lone-surrogate", "valid": false, "text": "{\"message\":\"\\ud800\"}"},
+    {"id": "surrogate-pair", "valid": true, "text": "{\"message\":\"\\ud83d\\ude42\"}"},
+    {"id": "noncharacter-in-name", "valid": false, "text": "{\"\\ufdd0\":0}"},
+    {"id": "plane-noncharacter", "valid": false, "text": "{\"message\":\"\\udbff\\udfff\"}"},
+    {"id": "separate-documents", "valid": false, "text": "{}{}"},
+    {"id": "ordinary-whitespace", "valid": true, "text": " \t\r\nnull \n"},
+    {"id": "invalid-utf8", "valid": false, "hex": "7b2278223a22c0af227d"}
+  ],
+  "mediaCases": [
+    {"values": ["application/json"], "valid": true},
+    {"values": [" APPLICATION/JSON ;CHARSET = \"UtF-8\"\t"], "valid": true},
+    {"values": ["application/json;charset=utf-8"], "valid": true},
+    {"values": [], "valid": false},
+    {"values": ["text/plain"], "valid": false},
+    {"values": ["application/json;"], "valid": false},
+    {"values": ["application/json; charset"], "valid": false},
+    {"values": ["application/json; charset=utf-16"], "valid": false},
+    {"values": ["application/json; charset=utf-8; charset=utf-8"], "valid": false},
+    {"values": ["application/json; x=utf-8"], "valid": false},
+    {"values": ["application/json", "application/json"], "valid": false},
+    {"values": ["application/json, application/json"], "valid": false}
+  ],
+  "cases": [
+    {
+      "id": "integer-byte-0",
+      "endpoint": "case.list",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"limit\":1}"
+    },
+    {
+      "id": "integer-byte-1",
+      "endpoint": "case.list",
+      "direction": "request",
+      "valid": false,
+      "text": "{\"limit\":-0}"
+    },
+    {
+      "id": "integer-byte-2",
+      "endpoint": "case.list",
+      "direction": "request",
+      "valid": false,
+      "text": "{\"limit\":1.0}"
+    },
+    {
+      "id": "integer-byte-3",
+      "endpoint": "case.list",
+      "direction": "request",
+      "valid": false,
+      "text": "{\"limit\":1e0}"
+    },
+    {
+      "id": "integer-byte-4",
+      "endpoint": "case.list",
+      "direction": "request",
+      "valid": false,
+      "text": "{\"limit\":9007199254740992}"
+    },
+    {
+      "id": "integer-byte-5",
+      "endpoint": "case.list",
+      "direction": "request",
+      "valid": false,
+      "text": "{\"limit\":1,\"l\\u0069mit\":2}"
+    },
+    {
+      "id": "integer-byte-6",
+      "endpoint": "case.list",
+      "direction": "request",
+      "valid": false,
+      "text": "{\"limit\":1,\"cursor\":\"\\ud800\"}"
+    },
+    {
+      "id": "integer-byte-7",
+      "endpoint": "case.list",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"limit\":1,\"cursor\":\"🙂\"}"
+    },
+    {
+      "id": "integer-byte-8",
+      "endpoint": "case.list",
+      "direction": "request",
+      "valid": false,
+      "text": "{\"limit\":1} trailing"
+    },
+    {
+      "id": "integer-byte-9",
+      "endpoint": "case.list",
+      "direction": "request",
+      "valid": false,
+      "text": "﻿{\"limit\":1}"
+    },
+    {
+      "id": "invalid-utf8",
+      "endpoint": "case.list",
+      "direction": "request",
+      "valid": false,
+      "hex": "ff"
+    },
+    {
+      "id": "truncated-utf8",
+      "endpoint": "case.list",
+      "direction": "request",
+      "valid": false,
+      "hex": "7b226c696d6974223a312c22637572736f72223a22f09f227d"
+    },
+    {
+      "id": "principal-human-normal",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"https://issuer.example/\",\"input:principal.subject\":\"synthetic-owner\"}}",
+      "serverIdentityValid": true
+    },
+    {
+      "id": "principal-human-blank",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"https://issuer.example/\",\"input:principal.subject\":\" \"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-human-empty",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"https://issuer.example/\",\"input:principal.subject\":\"\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-human-unicode",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"https://issuer.example/\",\"input:principal.subject\":\"Rīga العربية 🙂\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-human-overlong",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"https://issuer.example/\",\"input:principal.subject\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-service-overlong",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"SERVICE\",\"input:principal.issuer\":\"https://issuer.example/\",\"input:principal.subject\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-issuer-upper-host",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"https://ISSUER.example/\",\"input:principal.subject\":\"synthetic\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-issuer-missing-slash",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"https://issuer.example\",\"input:principal.subject\":\"synthetic\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-issuer-query",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"https://issuer.example/?tenant=x\",\"input:principal.subject\":\"synthetic\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-issuer-blank",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"\",\"input:principal.subject\":\"synthetic\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "response-valid",
+      "endpoint": "session",
+      "direction": "response",
+      "valid": true,
+      "text": "{\"outcome\":{\"kind\":\"SUCCEEDED\",\"data\":{\"authenticated\":true,\"contractIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"antiforgeryToken\":null},\"view\":{\"regions\":[]}}}"
+    },
+    {
+      "id": "response-duplicate",
+      "endpoint": "session",
+      "direction": "response",
+      "valid": false,
+      "text": "{\"outcome\":{\"kind\":\"SUCCEEDED\",\"data\":{\"authenticated\":true,\"authenticated\":false,\"contractIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"antiforgeryToken\":null}}}"
+    },
+    {
+      "id": "response-extra",
+      "endpoint": "session",
+      "direction": "response",
+      "valid": false,
+      "text": "{\"outcome\":{\"kind\":\"SUCCEEDED\",\"data\":{\"authenticated\":true,\"extra\":false,\"contractIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"antiforgeryToken\":null}}}"
+    },
+    {
+      "id": "response-invalid-json",
+      "endpoint": "session",
+      "direction": "response",
+      "valid": false,
+      "text": "{\"outcome\":{\"kind\":\"SUCCEEDED\",\"data\":{\"authenticated\":true,\"contractIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"antiforgeryToken\":null}}}x"
+    },
+    {
+      "id": "principal-service-normal",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"SERVICE\",\"input:principal.issuer\":\"https://issuer.example/\",\"input:principal.subject\":\"synthetic-service\"}}",
+      "serverIdentityValid": true
+    },
+    {
+      "id": "principal-invalid-kind",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": false,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"ROBOT\",\"input:principal.issuer\":\"https://issuer.example/\",\"input:principal.subject\":\"synthetic-subject\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-issuer-userinfo",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"https://user@issuer.example/\",\"input:principal.subject\":\"synthetic\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-issuer-fragment",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"https://issuer.example/#fragment\",\"input:principal.subject\":\"synthetic\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-issuer-2048-units",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"https://issuer.example/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"input:principal.subject\":\"synthetic\"}}",
+      "serverIdentityValid": true
+    },
+    {
+      "id": "principal-issuer-2049-units",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"https://issuer.example/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"input:principal.subject\":\"synthetic\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-human-512-units",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"https://issuer.example/\",\"input:principal.subject\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-service-256-units",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"SERVICE\",\"input:principal.issuer\":\"https://issuer.example/\",\"input:principal.subject\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-human-256-astral-512-units",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"https://issuer.example/\",\"input:principal.subject\":\"🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-human-257-astral-514-units",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"HUMAN\",\"input:principal.issuer\":\"https://issuer.example/\",\"input:principal.subject\":\"🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-service-128-astral-256-units",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"SERVICE\",\"input:principal.issuer\":\"https://issuer.example/\",\"input:principal.subject\":\"🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "principal-service-129-astral-258-units",
+      "endpoint": "operation.execute",
+      "direction": "request",
+      "valid": true,
+      "text": "{\"operationId\":\"10000000-0000-7000-8000-000000000001\",\"task\":\"people.register\",\"binding\":{\"kind\":\"PEOPLE\",\"expectedRevision\":0},\"inputs\":{\"input:profile.displayName\":\"Authored fixture account\",\"input:principal.kind\":\"SERVICE\",\"input:principal.issuer\":\"https://issuer.example/\",\"input:principal.subject\":\"🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂\"}}",
+      "serverIdentityValid": false
+    },
+    {
+      "id": "response-missing-view",
+      "endpoint": "session.logout",
+      "direction": "response",
+      "valid": false,
+      "text": "{\"outcome\":{\"kind\":\"SUCCEEDED\",\"data\":{\"kind\":\"PROVIDER\",\"location\":\"https://issuer.example.test/logout\"}}}"
+    }
+  ]
+}

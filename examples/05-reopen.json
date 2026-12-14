@@ -1,0 +1,15 @@
+{
+  "endpoint": "operation.execute",
+  "input": {
+    "task": "case.reopen",
+    "binding": {
+      "kind": "CASE",
+      "target": {
+        "kind": "ID",
+        "caseId": "10000000-0000-7000-8000-000000000001"
+      },
+      "expectedRevision": 4
+    },
+    "inputs": { "input:reason": "Additional documents received" }
+  }
+}

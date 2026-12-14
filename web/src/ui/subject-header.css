@@ -1,0 +1,55 @@
+@layer components {
+  .case-title-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .subject-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-inline-start: auto;
+  }
+
+  .subject-header-facts {
+    container: subject-facts / inline-size;
+  }
+
+  .subject-header-facts .entries-view dl {
+    display: grid;
+    grid-template-columns: repeat(var(--fact-columns, 3), max-content minmax(0, 1fr));
+    gap: var(--space-3) var(--space-4);
+  }
+
+  .subject-header-facts .entries-view dl > div {
+    display: grid;
+    grid-column: span 2;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+    gap: var(--space-1);
+  }
+
+  .subject-header-facts .entries-view dt {
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  @container subject-facts (width < 56rem) {
+    .subject-header-facts .entries-view dl {
+      --fact-columns: 2;
+    }
+  }
+
+  @container subject-facts (width < 35rem) {
+    .subject-header-facts .entries-view dl {
+      --fact-columns: 1;
+    }
+  }
+
+  .subject-header-facts .entries-view dd {
+    font-weight: 400;
+  }
+}

@@ -1,0 +1,767 @@
+{
+  "cli.family.attachment": {
+    "text": "案件の添付ファイル",
+    "source": "5c371fd9e78a",
+    "machineMade": true
+  },
+  "cli.help.defaultValue": {
+    "text": "既定値は {value} です。",
+    "source": "9756d5de7f5b",
+    "machineMade": true
+  },
+  "cli.beforeDispatchFailure": {
+    "text": "送信前に予期しないエラーが発生しました。",
+    "source": "dfb0a6878428",
+    "machineMade": true
+  },
+  "cli.callbackAccepted": {
+    "text": "サインインしました。このタブを閉じて端末に戻れます。",
+    "source": "1fccb6eb38a8",
+    "machineMade": true
+  },
+  "cli.callbackRefused": {
+    "text": "認証応答が拒否されました。",
+    "source": "b52b0a24f7df",
+    "machineMade": true
+  },
+  "cli.configurationIssue": {
+    "text": "{setting}：{issue}。",
+    "source": "400400a0cc9b",
+    "machineMade": true
+  },
+  "cli.delivery.unresolved": {
+    "text": "変更が未確認です。{statusCommand}で確認するか、同じ履歴が保たれている間は{retryCommand}で同一の要求を再送信してください。復元後に変更を繰り返す前に、以前の結果が復元済みの履歴に含まれることを運用担当者に確認してください。",
+    "source": "a69195907cbf",
+    "machineMade": true
+  },
+  "cli.failure.AUTHENTICATION_FAILED": {
+    "text": "認証に失敗しました。",
+    "source": "0ddedf905779",
+    "machineMade": true
+  },
+  "cli.failure.CANCELLED": {
+    "text": "リクエストが取消されました。",
+    "source": "cef7146670a6",
+    "machineMade": true
+  },
+  "cli.failure.CONFIGURATION_INVALID": {
+    "text": "CLIの設定が不正です。",
+    "source": "cbc456852dbe",
+    "machineMade": true
+  },
+  "cli.failure.CONTRACT_MISMATCH": {
+    "text": "このCLIとサービスの版が異なります。サービスと同じClaimGrindリリースのCLIを使用してください。",
+    "source": "f96b1eb8733c",
+    "machineMade": true
+  },
+  "cli.failure.INSTALLATION_MISMATCH": {
+    "text": "未送信：このリクエストは別の設置環境に属します。元の設置環境で結果を確定し、この設置環境には新しいリクエストを準備してください。",
+    "source": "6b7f1bcd4abc",
+    "machineMade": true
+  },
+  "cli.failure.INTERNAL": {
+    "text": "クライアント内部のエラーが発生しました。",
+    "source": "8933e31a1425",
+    "machineMade": true
+  },
+  "cli.failure.INVALID_FRAME": {
+    "text": "入力フレームが不正です。",
+    "source": "3b27d46b26e6",
+    "machineMade": true
+  },
+  "cli.failure.INVALID_RESPONSE": {
+    "text": "サービスの応答が不正です。",
+    "source": "459d594c59b3",
+    "machineMade": true
+  },
+  "cli.failure.RECOVERY_UNAVAILABLE": {
+    "text": "未送信：未確定の変更のローカル記録を保存できません。設定された復旧状態ディレクトリの空き容量と権限を確認し、再試行してください。",
+    "source": "bf924be63a75",
+    "machineMade": true
+  },
+  "cli.failure.SERVICE_UNAVAILABLE": {
+    "text": "サービスを利用できません。",
+    "source": "6468ac9f9bca",
+    "machineMade": true
+  },
+  "cli.family.disclosure": {
+    "text": "アクセスとエクスポートの記録を表示します",
+    "source": "637731605ab4",
+    "machineMade": true
+  },
+  "cli.family.people": {
+    "text": "アカウントとアクセス",
+    "source": "e5e5c1404727",
+    "machineMade": true
+  },
+  "cli.family.call": {
+    "text": "構造化されたリクエストを1つ送信します",
+    "source": "0e7bfab3d0f9",
+    "machineMade": true
+  },
+  "cli.family.case": {
+    "text": "案件情報と決定",
+    "source": "80b97b9bb858",
+    "machineMade": true
+  },
+  "cli.family.configure": {
+    "text": "公開接続設定を保存するか、設定の取得元を表示します",
+    "source": "63efb28d6a2b",
+    "machineMade": true
+  },
+  "cli.family.context": {
+    "text": "自分のアカウントと設置環境",
+    "source": "14cc2a6da0af",
+    "machineMade": true
+  },
+  "cli.family.help": {
+    "text": "ヘルプを表示します",
+    "source": "997d5cb3102e",
+    "machineMade": true
+  },
+  "cli.family.operation": {
+    "text": "変更が記録されたか確認",
+    "source": "bcc19b5882f4",
+    "machineMade": true
+  },
+  "cli.family.recovery": {
+    "text": "このコンピューターの未確認の変更",
+    "source": "9c665f4a25ff",
+    "machineMade": true
+  },
+  "cli.family.reminder": {
+    "text": "次のリマインダーとフォローアップ",
+    "source": "15a57eaa58a6",
+    "machineMade": true
+  },
+  "cli.family.schema": {
+    "text": "プロトコルのスキーマを表示します",
+    "source": "185d9926112e",
+    "machineMade": true
+  },
+  "cli.family.batch": {
+    "text": "1つのセッションで構造化されたリクエストを処理します",
+    "source": "37a69388dd43",
+    "machineMade": true
+  },
+  "cli.family.shell": {
+    "text": "1回のサインインで対話型コマンドを実行します",
+    "source": "830d427babdb",
+    "machineMade": true
+  },
+  "cli.family.version": {
+    "text": "製品バージョンを表示します",
+    "source": "1b36334e67e1",
+    "machineMade": true
+  },
+  "cli.family.work": {
+    "text": "担当者と対応概要",
+    "source": "cc58af0433de",
+    "machineMade": true
+  },
+  "cli.help.call": {
+    "text": "`call`は標準入力から1つのJSON要求を読み、`batch`は1行につき1つの要求を読みます。\n変更要求に操作IDがない場合、CLIが作成して出力します。\n正確な形式と制限は{documentation}を参照してください。\n個々の要求の結果は stdout の各フレームで、処理全体の結果は batch の終了コードで確認してください。入力の終端では、保留 (4)、障害 (3)、拒否 (2)、成功 (0) の順に優先されます。書き込みを確認できない場合、取消された場合、安全なフレーム境界を確定できない場合、または出力に失敗した場合は、バッチ処理を停止します。機械処理用の出力に失敗すると 3、確認できない書き込みがある場合は 4 で終了します。",
+    "source": "22c4a2f45059",
+    "machineMade": true
+  },
+  "cli.help.commands": {
+    "text": "コマンドを表示するには{command}を実行してください。\n--language と --display-locale はコマンド名の前後に指定できます。-- の後では通常の引数として扱います。",
+    "source": "1e72a3c0be4c",
+    "machineMade": true
+  },
+  "cli.help.dryRunUsage": {
+    "text": "--dry-run 指定時: {usage}",
+    "source": "b498ecb06a43",
+    "machineMade": true
+  },
+  "cli.help.configuration": {
+    "text": "設定は{profile}に保存され、環境変数が優先されます。\n秘密情報は保存されません。ファイルで指定してください。\n`claimgrind configure --show`で有効な値と取得元を確認できます。\n{documentation}を参照してください。",
+    "source": "d2fcf9270df9",
+    "machineMade": true
+  },
+  "cli.help.configure": {
+    "text": "公開接続設定、言語、表示ロケールをプロファイルに保存します。\n言語は文言を、--display-locale は日付と数値の形式を指定します。優先順位はオプション、CLAIMGRIND_DISPLAY_LOCALE、プロファイル、言語の既定値です。\n`claimgrind configure --show` で有効な値と取得元を確認できます。\n秘密情報はファイルで指定し、プロファイルには保存されません。\n{documentation} を参照してください。",
+    "source": "49801443e09e",
+    "machineMade": true
+  },
+  "cli.help.delivery": {
+    "text": "送信結果が未確認の場合、終了コード4で送信した要求をそのまま出力します。\n`claimgrind recovery list`と`claimgrind recovery check`で元の操作を照会してください。変更の準備から{window}が経過すると、照会に成功した場合は現在の履歴に記録がないことを確定できます。\n同じ履歴が保たれている間は、同一の要求を再送信しても変更が二重に記録されることはありません。復元後に変更を繰り返す前に、以前の結果が復元済みの履歴に含まれることを運用担当者に確認してください。",
+    "source": "7eccced70744",
+    "machineMade": true
+  },
+  "cli.help.examples": {
+    "text": "オフラインでリクエストを準備し、スキーマを確認してから、受け付けられるフレームを送信してください。",
+    "source": "e3260de1bc58",
+    "machineMade": true
+  },
+  "cli.help.globalOptions": {
+    "text": "共通オプション",
+    "source": "52ab73d5c107",
+    "machineMade": true
+  },
+  "cli.help.help": {
+    "text": "コマンド群を調べるか、トピックを選択してください。構造化ヘルプには--format json、プロセスの終了結果にはhelp exit-codesを使用してください。",
+    "source": "e601a5b87c90",
+    "machineMade": true
+  },
+  "cli.help.liveTraversal": {
+    "text": "テキストと JSON のページではアクセス権を再確認し、最初のページからのやり直しが必要な場合があります。--consistent-snapshot が利用できる場合は、台帳の状態が変わっていないことを要求できます。\nCSV は専用の継続カーソルを検証します。--consistent-snapshot は併用できません。--all --format csv で後続ページが拒否された場合、stdout に出力済みのデータは残り、エクスポートが不完全であることを通知して終了します。",
+    "source": "446bd2885523",
+    "machineMade": true
+  },
+  "cli.help.recovery": {
+    "text": "`recovery list`で未確認の変更を一覧表示します。\n`recovery check ATTEMPT_ID`で確認します。対話モードでは回答の確定を待ちます。\n機械向け出力には--format jsonを使用してください。\n再起動後の確認は以前の変更を再送信しません。",
+    "source": "bd12b72bd432",
+    "machineMade": true
+  },
+  "cli.help.schema": {
+    "text": "リクエストと応答のスキーマを確認します。スキーマはJSONで出力されます。",
+    "source": "e211543795a2",
+    "machineMade": true
+  },
+  "cli.help.shell": {
+    "text": "対話的にコマンドを実行し、`exit`またはEOFで終了します。\nサインイントークンとコマンド履歴は終了までメモリ内だけに保持されます。\nCtrl-Cで現在のコマンドを取り消します。\n引用符と再確認の規則は{documentation}を参照してください。",
+    "source": "0dfa76578807",
+    "machineMade": true
+  },
+  "cli.help.version": {
+    "text": "クライアントの版を表示します。",
+    "source": "03909c9f41c8",
+    "machineMade": true
+  },
+  "cli.review.confirm": {
+    "text": "この変更を記録しますか？ [はい/いいえ（既定）] ",
+    "source": "b05636c3fa99",
+    "machineMade": true
+  },
+  "cli.shell.exitCode": {
+    "text": "終了コード：{code}",
+    "source": "eadf357d1f29",
+    "machineMade": true
+  },
+  "cli.shell.invalidLine": {
+    "text": "引用符が閉じていないか、末尾にバックスラッシュがあります。コマンドは実行されませんでした。",
+    "source": "bf3c9a053463",
+    "machineMade": true
+  },
+  "cli.text.accessSources": {
+    "text": "直接の役割：{direct}、設置環境からの役割：{inherited}、有効な役割：{effective}",
+    "source": "db07af8055e6",
+    "machineMade": true
+  },
+  "cli.text.code": {
+    "text": "コード",
+    "source": "340f463033e0",
+    "machineMade": true
+  },
+  "cli.text.cursorReached": {
+    "text": "カーソル{cursor}で停止しました。",
+    "source": "db9f554fac80",
+    "machineMade": true
+  },
+  "cli.text.editorCleanupUnavailable": {
+    "text": "非公開のエディターテキストを整理できませんでした。リクエストは準備されていません。再試行前にローカルの一時ファイルを確認してください。",
+    "source": "c1410b481e98",
+    "machineMade": true
+  },
+  "cli.text.grants": {
+    "text": "役割の割り当て",
+    "source": "920f9fb81509",
+    "machineMade": true
+  },
+  "cli.text.next": {
+    "text": "次へ",
+    "source": "1ff57a29d7c9",
+    "machineMade": true
+  },
+  "cli.text.notRecorded": {
+    "text": "記録されていません。",
+    "source": "57a5c6d1c207",
+    "machineMade": true
+  },
+  "cli.text.observed": {
+    "text": "取得日時 {observed}・業務日 {businessDate}（{timeZone}）",
+    "source": "fe17412aedcf",
+    "machineMade": true
+  },
+  "cli.text.recoveryAttempt": {
+    "text": "試行{attemptId}：{subject} {act}、操作{operationId}。 未確認です。",
+    "source": "18ecabcfb595",
+    "machineMade": true
+  },
+  "cli.text.recoveryEmpty": {
+    "text": "このアカウントと設置環境環境に未確認の変更はありません。",
+    "source": "ab182357bd00",
+    "machineMade": true
+  },
+  "cli.text.state": {
+    "text": "状態",
+    "source": "a3b50c476732",
+    "machineMade": true
+  },
+  "cli.text.uncertain": {
+    "text": "結果は未確定です。stderrに表示された正確な再試行フレームを保管してください。同一のリクエストの再試行は安全です。",
+    "source": "841daa7d0f2d",
+    "machineMade": true
+  },
+  "cli.text.workBusinessDate": {
+    "text": "業務日",
+    "source": "46dd9ef417da",
+    "machineMade": true
+  },
+  "cli.text.workTimeZone": {
+    "text": "業務のタイムゾーン",
+    "source": "72823cae55c8",
+    "machineMade": true
+  },
+  "cli.usage.configureOptions": {
+    "text": "configureには--showを単独で指定するか、文書化された公開設定を指定します。秘密情報のオプションは拒否されます。",
+    "source": "7535de0429b0",
+    "machineMade": true
+  },
+  "cli.usage.duplicateOption": {
+    "text": "オプションが複数回指定されています：{flag}。",
+    "source": "90db2cf2a04e",
+    "machineMade": true
+  },
+  "cli.usage.extraOperand": {
+    "text": "予期しないオペランドです：{operand}。",
+    "source": "f345f28f8de2",
+    "machineMade": true
+  },
+  "cli.usage.helpOptions": {
+    "text": "help [topic | family [verb]] に --format text|json と、必要に応じて --language および --display-locale を指定します。",
+    "source": "fee254477993",
+    "machineMade": true
+  },
+  "cli.usage.helpTopic": {
+    "text": "不明なヘルプトピック {topic}。",
+    "source": "9414003777fd",
+    "machineMade": true
+  },
+  "cli.usage.invalidChoice": {
+    "text": "{flag}の値{value}は無効です。指定可能な値：{allowed}。",
+    "source": "c28a48b46590",
+    "machineMade": true
+  },
+  "cli.usage.invalidInteger": {
+    "text": "{flag}の整数値{value}は無効です。",
+    "source": "01b4154f1e2b",
+    "machineMade": true
+  },
+  "cli.usage.invalidValue": {
+    "text": "{flag}の値{value}は無効です。",
+    "source": "8cd141d16cdd",
+    "machineMade": true
+  },
+  "cli.usage.invocation": {
+    "text": "{command}の呼び出しが不正です。このコマンドはオプションもオペランドも受け付けません。",
+    "source": "bab498e8152a",
+    "machineMade": true
+  },
+  "cli.usage.missingOperand": {
+    "text": "オペランドがありません：{operand}。",
+    "source": "c5a6b674be9d",
+    "machineMade": true
+  },
+  "cli.usage.missingOption": {
+    "text": "オプションがありません：{flag}。",
+    "source": "a615f937ef5e",
+    "machineMade": true
+  },
+  "cli.usage.missingValue": {
+    "text": "{flag}の値がありません。",
+    "source": "0a7d23d89969",
+    "machineMade": true
+  },
+  "cli.usage.notApplicable": {
+    "text": "{because}とともに{flag}は使用できません。",
+    "source": "cbbcde131737",
+    "machineMade": true
+  },
+  "cli.usage.requestTooLarge": {
+    "text": "準備したリクエストはUTF-8で{maximumBytes}バイト以内にしてください。",
+    "source": "4be839718a10",
+    "machineMade": true
+  },
+  "cli.usage.schemaOptions": {
+    "text": "schemaには、オプションなしで名前、またはエンドポイントと方向を指定します。",
+    "source": "a2b8d2d6f85e",
+    "machineMade": true
+  },
+  "cli.usage.schemaSelector": {
+    "text": "不明なスキーマ選択です。スキーマ名、またはエンドポイントに続けてrequestかresponseを指定してください。",
+    "source": "21ee1a2ce6b3",
+    "machineMade": true
+  },
+  "cli.usage.suggestion": {
+    "text": "{suggestion}のことですか？",
+    "source": "7cb1f249afab",
+    "machineMade": true
+  },
+  "cli.usage.synopsis": {
+    "text": "使用法：{synopsis}",
+    "source": "6066483c0647",
+    "machineMade": true
+  },
+  "cli.usage.unknownCommand": {
+    "text": "不明なコマンドです：\"{command}\"。",
+    "source": "c9553d41670a",
+    "machineMade": true
+  },
+  "cli.usage.unknownOption": {
+    "text": "不明なオプションです：{flag}。",
+    "source": "54225ccd6234",
+    "machineMade": true
+  },
+  "cli.usage.unknownOptionFor": {
+    "text": "\"{command}\"の不明なオプションです：\"{flag}\"。",
+    "source": "a17c1133a2f4",
+    "machineMade": true
+  },
+  "cli.usage.versionOptions": {
+    "text": "`version` コマンドには --json のみ指定できます。",
+    "source": "0fc41b54d5b1",
+    "machineMade": true
+  },
+  "cli.review.typeTarget": {
+    "text": "確認するには{target}を入力してください： ",
+    "source": "654ddc36082a",
+    "machineMade": true
+  },
+  "cli.text.pageCount.zero": {
+    "text": "結果：{count}件。",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.one": {
+    "text": "結果：{count}件。",
+    "source": "43c041ab517f",
+    "machineMade": true
+  },
+  "cli.text.pageCount.two": {
+    "text": "結果：{count}件。",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.few": {
+    "text": "結果：{count}件。",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.many": {
+    "text": "結果：{count}件。",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.other": {
+    "text": "結果：{count}件。",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageMore": {
+    "text": "続きがあります。--cursor {cursor}を使用してください。",
+    "source": "ea9dfdf8ab7a",
+    "machineMade": true
+  },
+  "cli.text.pageMoreAll": {
+    "text": "続きがあります。--cursor {cursor}または--allを使用してください。",
+    "source": "a339111148f7",
+    "machineMade": true
+  },
+  "cli.next.correctInput": {
+    "text": "指摘された入力を修正して再試行してください。",
+    "source": "2c034083a7d5",
+    "machineMade": true
+  },
+  "cli.next.readCurrent": {
+    "text": "現在の記録を取得・確認してから再試行してください。",
+    "source": "6d91ac78825c",
+    "machineMade": true
+  },
+  "cli.next.retrySafe": {
+    "text": "まったく同じリクエストを再試行してください。",
+    "source": "6971123a315b",
+    "machineMade": true
+  },
+  "cli.next.investigate": {
+    "text": "操作を中止し、管理者に調査を依頼してください。",
+    "source": "5b8f17a04e98",
+    "machineMade": true
+  },
+  "cli.next.askAccess": {
+    "text": "所有者にアクセス権限の確認を依頼してください。",
+    "source": "a18257b39d89",
+    "machineMade": true
+  },
+  "cli.next.askRoles": {
+    "text": "所有者に{roles}の役割を依頼してください。",
+    "source": "1519ea1bb543",
+    "machineMade": true
+  },
+  "cli.next.reviewLatest": {
+    "text": "最新の記録を取得し、変更内容を確認してから再試行してください。",
+    "source": "d232a68f0042",
+    "machineMade": true
+  },
+  "cli.next.reviewCommand": {
+    "text": "{command}を実行し、変更内容を確認してください。",
+    "source": "cf870c2bb8f5",
+    "machineMade": true
+  },
+  "cli.next.conflictMore": {
+    "text": "ほかにも変更があります。{command}を実行してください。",
+    "source": "bc8d51b8ce45",
+    "machineMade": true
+  },
+  "cli.family.note": {
+    "text": "案件のメモ",
+    "source": "54c2a0df2066",
+    "machineMade": true
+  },
+  "cli.help.exitCodes": {
+    "text": "{success} 成功。\n{rejected} リクエスト拒否。\n{failed} 失敗。再試行前に送信結果を確認してください。\n{unknown} 結果不明。元の操作を確認してください。\n{usage} 使用方法のエラー。\n{internalError} ローカルCLIエラー。\n{cancelled} 取消。",
+    "source": "26e472e5465d",
+    "machineMade": true
+  },
+  "cli.family.payment": {
+    "text": "案件の支払記録",
+    "source": "942c7b3fea92",
+    "machineMade": true
+  },
+  "cli.usage.shellInteractiveRequired": {
+    "text": "shellには対話型端末と対話型サインインが必要です。パイプ経由のリクエストにはbatchを使用してください。",
+    "source": "0444cb8fe219",
+    "machineMade": true
+  },
+  "cli.usage.invalidRange": {
+    "text": "{flag} は {minimum} から {maximum} の範囲で指定してください。指定値: {value}。",
+    "source": "8826c22553e7",
+    "machineMade": true
+  },
+  "cli.failure.AUTHENTICATION_TIMEOUT": {
+    "text": "2分以内にサインインが完了しませんでした。コマンドをもう一度実行し、ブラウザーでサインインを完了してください。",
+    "source": "fc5087e49e05",
+    "machineMade": true
+  },
+  "cli.text.operationalUnresolved": {
+    "text": "コマンドの応答を確認できませんでした。繰り返すと、より新しい状態に影響する可能性があります。",
+    "source": "36c6a1c8ce7e",
+    "machineMade": true
+  },
+  "cli.family.party": {
+    "text": "案件の関係者",
+    "source": "8eb8f1a7c97c",
+    "machineMade": true
+  },
+  "cli.family.link": {
+    "text": "関連案件のリンク",
+    "source": "99bba925fcb4",
+    "machineMade": true
+  },
+  "cli.usage.invalidUuid": {
+    "text": "{flag} にはゼロ以外のハイフン付き UUID を使用してください。",
+    "source": "43c0091b674b",
+    "machineMade": true
+  },
+  "cli.usage.invalidBoolean": {
+    "text": "{flag} には true または false を指定してください。",
+    "source": "fab3d618d06d",
+    "machineMade": true
+  },
+  "cli.usage.collectionJson": {
+    "text": "{flag} の各行には有効な JSON を使用してください。",
+    "source": "fca50076f4c1",
+    "machineMade": true
+  },
+  "cli.usage.collectionDuplicateMember": {
+    "text": "{flag} の1行で各フィールドは1回まで指定できます。",
+    "source": "b3d8707365d0",
+    "machineMade": true
+  },
+  "cli.usage.collectionExpectedObject": {
+    "text": "{flag} の各行に JSON オブジェクトを1つ指定してください。",
+    "source": "3fdec4cf8ccc",
+    "machineMade": true
+  },
+  "cli.usage.collectionUnknownMember": {
+    "text": "{flag} のヘルプに記載されたフィールド名だけを使用してください。",
+    "source": "d6f035190064",
+    "machineMade": true
+  },
+  "cli.usage.collectionInvalidMember": {
+    "text": "{flag} のヘルプに記載されたフィールドの型と選択肢を使用してください。",
+    "source": "de16aec361f4",
+    "machineMade": true
+  },
+  "cli.usage.collectionTooLarge": {
+    "text": "{flag} の行がサイズ制限を超えています。",
+    "source": "79a67afc982a",
+    "machineMade": true
+  },
+  "cli.usage.collectionCount": {
+    "text": "{flag} には {minimum} 行以上、{maximum} 行以下を指定してください。",
+    "source": "b824190ee0f3",
+    "machineMade": true
+  },
+  "cli.failure.RECOVERY_ROOT_NOT_ABSOLUTE": {
+    "text": "ローカルで復旧するには {setting} にディレクトリの絶対パスを指定してください。",
+    "source": "5c168d61cfd3",
+    "machineMade": true
+  },
+  "cli.attachment.unresolved": {
+    "text": "アップロードは未確認です。{statusCommand} で元の操作を確認してください。確認したものと同じファイルを用意できない場合は、元の操作が受け付けられていないと確定してから再度アップロードしてください。",
+    "source": "7870875bce87",
+    "machineMade": true
+  },
+  "cli.attachment.saved": {
+    "text": "添付ファイルを保存しました。",
+    "source": "866af90b0880",
+    "machineMade": true
+  },
+  "cli.attachment.destinationInvalid": {
+    "text": "既存のディレクトリ内で有効な出力先を指定してください。",
+    "source": "d30d123484a7",
+    "machineMade": true
+  },
+  "cli.attachment.destinationOccupied": {
+    "text": "出力先のパスはすでに存在します。",
+    "source": "11b981e1c49f",
+    "machineMade": true
+  },
+  "cli.attachment.possiblePartialFile": {
+    "text": "出力を最後まで書き込めませんでした。不完全なファイルが残っている可能性があります。",
+    "source": "89db1c51fd8b",
+    "machineMade": true
+  },
+  "cli.attachment.outputFailed": {
+    "text": "指定した場所に添付ファイルを保存できませんでした。",
+    "source": "915060f3dc90",
+    "machineMade": true
+  },
+  "cli.contractIdentities": {
+    "text": "CLI コントラクト: {local}。サービスコントラクト: {host}。",
+    "source": "3da6268e3a39",
+    "machineMade": true
+  },
+  "cli.usage.configureShowFromShell": {
+    "text": "OS の端末で {command} を実行してください。",
+    "source": "278514d04b5d",
+    "machineMade": true
+  },
+  "cli.browserOpenManually": {
+    "text": "サインインするには、ブラウザーでこのアドレスを開いてください：{url}",
+    "source": "bf2997f0b8c2",
+    "machineMade": true
+  },
+  "cli.review.yesWords": {
+    "text": "はい",
+    "source": "1af4d99ea229",
+    "machineMade": true
+  },
+  "cli.review.noWords": {
+    "text": "いいえ",
+    "source": "b1798c9cad20",
+    "machineMade": true
+  },
+  "cli.usage.runHelp": {
+    "text": "{command} を実行してください。",
+    "source": "66cccfc35cda",
+    "machineMade": true
+  },
+  "cli.usage.fileMissing": {
+    "text": "ファイルが存在しません。",
+    "source": "6607142ec049",
+    "machineMade": true
+  },
+  "cli.usage.fileNotRegular": {
+    "text": "通常のファイルを指定してください。",
+    "source": "07a6b076b45e",
+    "machineMade": true
+  },
+  "cli.usage.fileUnreadable": {
+    "text": "ファイルを読み込めませんでした。",
+    "source": "f60f4735bf99",
+    "machineMade": true
+  },
+  "cli.usage.fileChanged": {
+    "text": "読み込み中にファイルが変わりました。",
+    "source": "4f9060d947df",
+    "machineMade": true
+  },
+  "cli.failure.IDENTITY_PROVIDER_UNAVAILABLE": {
+    "text": "ID プロバイダーに接続できません。",
+    "source": "00672e8d943a",
+    "machineMade": true
+  },
+  "cli.text.rateLimitedNotSent": {
+    "text": "リクエストは送信されませんでした。",
+    "source": "034dd9b05cab",
+    "machineMade": true
+  },
+  "cli.help.commandOptions": {
+    "text": "コマンドオプション",
+    "source": "dcd9ee1bcd09",
+    "machineMade": true
+  },
+  "cli.help.topics": {
+    "text": "ヘルプトピック",
+    "source": "138dc09b288a",
+    "machineMade": true
+  },
+  "cli.help.option.file": {
+    "text": "このファイルから添付ファイルを読み込みます。",
+    "source": "35cd45fadc64",
+    "machineMade": true
+  },
+  "cli.help.option.confirm": {
+    "text": "レビューで求められた値を正確に指定します。",
+    "source": "7b585931e06e",
+    "machineMade": true
+  },
+  "cli.help.option.output": {
+    "text": "このパスにダウンロードを保存します。",
+    "source": "3dad50b77f6b",
+    "machineMade": true
+  },
+  "cli.help.option.all": {
+    "text": "クエリの全ページを取得します。",
+    "source": "1dd372465b6f",
+    "machineMade": true
+  },
+  "cli.help.option.preview": {
+    "text": "変更内容と実行時のヒントを確認します。",
+    "source": "0d9e9b18c00c",
+    "machineMade": true
+  },
+  "cli.help.option.dryRun": {
+    "text": "台帳からコピーした情報を使い、オフラインでリクエストを準備します。",
+    "source": "630220dcf20e",
+    "machineMade": true
+  },
+  "cli.help.option.installationId": {
+    "text": "この設置環境 ID にコマンドを関連付けます。",
+    "source": "149bb7b7f255",
+    "machineMade": true
+  },
+  "cli.help.idFromCommand": {
+    "text": "`{command}` に表示される値を使用します。",
+    "source": "70bf1a1cf1f2",
+    "machineMade": true
+  },
+  "cli.help.profileUnavailable": {
+    "text": "利用できません",
+    "source": "ba691ba042bc",
+    "machineMade": true
+  },
+  "cli.usage.unknownSchema": {
+    "text": "不明なスキーマ {schema}。",
+    "source": "b225f38d662c",
+    "machineMade": true
+  },
+  "cli.usage.confirmationRequired": {
+    "text": "--confirm {value} を指定してください。",
+    "source": "32a82133bf0d",
+    "machineMade": true
+  }
+}

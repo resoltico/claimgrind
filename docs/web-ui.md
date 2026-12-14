@@ -1,0 +1,128 @@
+# Web UI
+
+The [workspace components](../web/src/ui/) own the interface. Page places the heading and primary
+action before the operation feedback, view tabs, toolbar and content. Section keeps its heading,
+count, secondary actions and body inside one card. The outcome banner takes focus and links to the
+receipt after a change.
+
+Field owns control labels, hints, rules and errors. Text, date, select and combobox controls share
+the sizing and border tokens in [field.css](../web/src/ui/field.css). The control box draws the
+only border and focus ring. Its inputs and date segments stay inside the box, and its inner button
+sits at the inline end with a transparent background and zero border. Focused date parts use
+the subtle accent pair or the system highlight pair in forced colours. MoneyField joins the amount
+and currency under one border with an inline-start divider on the currency. Shared rows align
+labels, controls and hints. A hint sits one `--space-1` gap under its control or option group.
+Canonical typing rules stay visible with controls that accept the canonical form. Input errors
+remain associated with the relevant controls. Money pairs show whether both inputs can be omitted.
+The Filters and export buttons wrap together. On phones, the search stays in the toolbar and
+Filters opens a bottom sheet.
+From 640px through 1023px, the sidebar uses icons and keeps the account name in the account
+button’s accessible name. From 1024px, the sidebar also displays the full account name.
+
+## Data tables
+
+Core supplies chip tones, table prominence, column joins, recommendations, consequences and empty
+wording. DataTables use wide rows from a 64rem container, medium rows from 50rem and cards at
+smaller widths. The root reserves space for classic scrollbars, so short and long lists keep the
+same width and opening a work dialog keeps the page behind it still. The
+[layout styles](../web/src/ui/layout.css) set default table column measures of 10rem for identifiers,
+14rem for text, 12rem for people, 9rem for money and 18rem for chips. In tables at least 50rem wide, text and claimant
+columns are capped at 14% of the table width. Wide and medium cells have at least 12px
+between contents and align on the first text line. Medium rows stack columns that Core marks
+secondary under the first primary cell. Cases keeps those values stacked until its table is
+74rem wide. The Cases table reserves space for money. Every data table keeps case references on
+one line in medium and wide layouts; cards keep the identifier measure, so a reference wraps only at
+its hyphens. All desktop routes share a 15rem sidebar and the same
+content gutter. Breadcrumbs share the same top inset and content edge across routes. The case
+header card follows the page's card edges and uses equal padding on each edge. Medium dates remain selectable in
+linked rows and keep their ISO value in DATA. Card values flow in reading order.
+A wrapped value and the value after it start their own lines. A card chip label wraps only when
+its full width exceeds the line. In cards, monetary values start
+at the inline edge, and rows with a menu reserve room for it at the inline end of the first line.
+A recommendation sits below the values and the stack.
+
+A joined value marked absent is hidden, and the anchor's own absent value remains visible. A state,
+toned code or list of codes joins a chip anchor as one list. The web can condense this list to its
+first two chips and a count of the remainder, with the full list in its accessible name. The CLI
+uses the locale's list separator and keeps the list in the anchor cell. Compact tables allow
+the list to wrap within that cell. Other present joined values follow the anchor in the declared
+order. In the web Cases list, the next reminder action and date form a group below the case state.
+They share one line when they fit. A longer action wraps beside the selectable date, aligned with
+its first line. If the action has too little space to wrap at word boundaries beside the date,
+the date follows within the group.
+
+When a grouped table stacks its columns, the first column's label appears beneath each group
+heading. The table keeps its column headers available to assistive technology.
+
+Text and Cases table references use the workspace font. Other identifiers use the mono font at
+the surrounding size. Identifiers wrap first at separators when they wrap. Amounts stay on one line when there is room. At smaller sizes they wrap between digit groups and keep the currency with the final group. A word can split when it
+exceeds the width available to it. The browser matrix exercises maximum accepted values in the
+[limits fixture](../web/e2e/design-matrix-fixtures.ts) at each layout boundary. Row controls stay
+inside the list at every supported width. Text stays complete on screen. The phone app bar's
+repeated title is the sole exception and uses a one-line ellipsis. The case breadcrumb shows
+the full reference.
+
+Subject facts use paired label and value tracks shared by each visual column. The grid has three
+columns from 56rem, two from 35rem and one below. Each stage shows a dot, a decorative connector,
+its label and any details. The paid stage retains its informative money meter.
+
+A row recommendation uses a short core label on a secondary button. Each page and dialog allows
+one solid primary action. Selected choices use the subtle accent and keep the radio indicator.
+Language option hints appear below the language name in the current interface language. The theme
+option that follows the device shows the active theme below its name and exposes it as the
+radio’s accessible description.
+
+The cascade runs through reset, tokens, base, layout, components and views. The theme generator reads
+[tokens.json](../web/src/theme/tokens.json). Keep authored styles in the declared layer and use logical
+properties for inline and block spacing. Check keyboard focus, Arabic, both colour schemes, reduced
+motion and forced colours.
+
+The [design lint](../web/scripts/design-lint.mjs) confines form controls to the UI components and
+restricts `overflow-wrap: anywhere` to identifier values. The browser matrix checks
+control geometry, word integrity, primary emphasis, page offsets, minimum type size, disclosure
+placement, page titles, first-row position and feedback focus. See [Verification](contributing.md#verification).
+Work dialogs center within the usable viewport with a shared 48rem cap and stable top edge. The entire work dialog scrolls at every height, with the header and actions in document flow.
+Anchored completion popovers keep their separate body scroll behavior. The [design matrix](../web/e2e/design-matrix.spec.ts) exercises balanced
+gutters, focus outlines, wheel and keyboard access, and transitions through selection and review.
+Review enters at the heading and the active scroll surface returns to the start. **Return to editing**
+restores the draft and moves focus to its review action. A discard confirmation starts at **Keep
+editing**. Exact confirmation associates the displayed value and mismatch feedback with its input.
+Session termination moves focus to the dialog heading as the confirmation button becomes disabled.
+Escape can dismiss the dialog after an unconfirmed reply has appeared.
+After sign-in returns to the workspace root, the browser restores the requested workspace route.
+If the browser has already opened an explicit workspace address, that address takes precedence.
+
+Web keeps route headings in place when workspace feedback appears. If a recheck replaces the heading for the same account, keyboard focus follows it until the user moves focus.
+
+Payment selection shows the transfer date, amount, direction, reference and ID before the choice.
+Each payment choice pairs the action and payment ID in its accessible name. The accessible
+description adds the transfer facts. The review displays the former entry, the entry to record, and any net
+balance changes.
+The [deployment qualification](../web/e2e/deployment-qualification.mjs) checks the framed mark in
+Web and Keycloak using the served SVG and rendered pixels.
+
+## Lifetime of private views
+
+Private endpoint views start masked when the document is hidden or the browser reports it is
+offline. Focus, visibility changes, restored history and renewed connectivity trigger fresh
+authorization. A document suspended for history restoration stays masked until it receives a
+page-show event.
+When the browser goes offline, the workspace masks private facts and shows an offline status.
+Draft text stays in the tab. Settings remains available for local preferences until the connection returns.
+A session rejection masks private views and leaves authored draft text readable. **Sign in** opens a new tab.
+Returning to the original tab rechecks the requester and installation before restoring the draft. A different
+account or installation clears it. The draft stays in memory. An operation with an uncertain result keeps its
+existing recovery identity.
+
+An authorized display generation has a 15-second foreground lifetime measured by the browser's
+monotonic clock. The app masks its endpoint views when that generation ends and waits for fresh
+authorization. Foreground animation frames check the same deadline before paint, even if the
+refresh timer is late. If the browser suspends script execution, masking runs when it can process
+the next lifecycle event or frame. An earlier reply cannot restore a masked view. Attachment
+previews and CSV downloads under app control use the same display generation. Screenshots, copied
+text, and files already saved are outside this control.
+
+The [read timing probe](../tests/ClaimGrind.IntegrationTests/Storage/ReadTimingProbe.fs) measures
+the requester context, work counts and a case page with their audit writes over repeated
+foreground refreshes. The display deadline leaves room for those reads to complete while
+bounding how long an idle visible view keeps its current authorization.

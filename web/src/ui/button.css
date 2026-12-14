@@ -1,0 +1,70 @@
+@layer components {
+  .ui-button {
+    --button-bg: var(--accent-solid);
+    --button-text: var(--on-accent-solid);
+    --button-border: var(--accent-solid);
+    display: var(--button-display, inline-flex);
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-inline-size: var(--control-target);
+    min-block-size: var(--control-target);
+    padding: 0 var(--space-4);
+    line-height: var(--line-heading);
+    border: var(--border-width) solid var(--button-border);
+    border-radius: var(--radius-sm);
+    background: var(--button-bg);
+    color: var(--button-text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    text-decoration: none;
+  }
+  .lookup .ui-button {
+    line-height: 1.15;
+    overflow-wrap: normal;
+  }
+
+  .ui-button--secondary {
+    --button-bg: var(--bg-surface);
+    --button-text: var(--text-primary);
+    --button-border: var(--border-control);
+  }
+  .ui-button--danger {
+    --button-bg: var(--danger-bg);
+    --button-text: var(--danger-text);
+    --button-border: var(--danger-text);
+  }
+  .ui-button[data-disabled] {
+    --button-bg: var(--bg-surface);
+    --button-text: var(--text-disabled);
+    --button-border: var(--border-control);
+    cursor: not-allowed;
+  }
+  .ui-button:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  .ui-icon-button {
+    padding: var(--space-2);
+    inline-size: var(--control-target);
+  }
+  @media (forced-colors: active) {
+    .ui-button {
+      --button-border: var(--border-control);
+    }
+  }
+
+  .ui-button--quiet {
+    border-color: transparent;
+    background: transparent;
+    color: var(--accent-text);
+  }
+
+  .ui-button--compact {
+    min-block-size: var(--compact-target);
+    min-inline-size: var(--compact-target);
+    padding-inline: var(--space-2);
+  }
+}

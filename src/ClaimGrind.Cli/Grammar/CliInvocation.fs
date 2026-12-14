@@ -1,0 +1,455 @@
+namespace ClaimGrind.Cli
+
+open ClaimGrind.CommandLine
+
+open ClaimGrind.Application.Contracts
+open ClaimGrind.Domain
+open ClaimGrind.Wire
+open ClaimGrind.Presentation
+open ClaimGrind.Json
+
+[<RequireQualifiedAccess>]
+type CliSchema =
+    | Named of string
+    | Request of string
+    | Response of string
+
+[<RequireQualifiedAccess>]
+type RecoveryAttemptAction = | Check
+
+[<RequireQualifiedAccess>]
+type RecoveryAction =
+    | List
+    | Attempt of RecoveryAttemptAction * System.Guid
+
+type RecoveryInvocation =
+    {
+        Action: RecoveryAction
+        Text: bool
+        Rendering: RenderingContext
+    }
+
+    member this.Language = this.Rendering.Language
+
+[<RequireQualifiedAccess>]
+type CliInvocation =
+    | Help of topic: CliTopic * rendering: RenderingContext * json: bool
+    | CommandHelp of words: string list * rendering: RenderingContext * json: bool
+    | Version of json: bool
+    | Schema of selection: CliSchema
+    | Call
+    | Batch
+    | Shell
+    | Recovery of RecoveryInvocation
+    | Configure of Map<CliSetting, string> option
+    | Verb of string list
+
+module CliInvocations =
+    let private hostChoices = Map [ "--format", [ "json"; "text" ] ]
+
+    let private renderingChoices = Map.ofList CommandGrammar.renderingOptions
+
+    let private renderingArguments arguments =
+        let rec split command rendering =
+            function
+            | [] -> List.rev command, List.rev rendering
+            | "--" :: _ as rest -> List.rev command @ rest, List.rev rendering
+            | argument :: rest ->
+                match VerbOptions.classify [] (argument :: List.truncate 1 rest) with
+                | VerbOptions.Argument.Option(name, value) :: _ when
+                    Map.containsKey name renderingChoices
+                    ->
+                    let remaining =
+                        match value with
+                        | VerbOptions.OptionValue.Supplied _ -> List.tail rest
+                        | _ -> rest
+
+                    split command ((name, value) :: rendering) remaining
+                | _ -> split (argument :: command) rendering rest
+
+        split [] [] arguments
+
+    let private suppliedValue =
+        function
+        | VerbOptions.OptionValue.Assigned value
+        | VerbOptions.OptionValue.Supplied value -> Some value
+        | VerbOptions.OptionValue.Missing
+        | VerbOptions.OptionValue.Switch -> None
+
+    let private renderOptions arguments =
+        let command, rendering = renderingArguments arguments
+
+        let admit values (name, token) =
+            values
+            |> Result.bind (fun values ->
+                let choices = renderingChoices[name]
+
+                if Map.containsKey name values then
+                    Error(UsageError.DuplicateOption name)
+                else
+                    match suppliedValue token with
+                    | Some value when List.contains value choices -> Ok(Map.add name value values)
+                    | Some value -> Error(UsageError.InvalidChoice(name, value, choices))
+                    | None -> Error(UsageError.MissingValue name))
+
+        rendering
+        |> List.fold admit (Ok Map.empty)
+        |> Result.map (fun values -> command, values)
+
+    let private options arguments =
+        let rec collect operands admitted =
+            function
+            | [] -> Ok(List.rev operands, Map.tryFind "--format" admitted)
+            | VerbOptions.Argument.Operand value :: _ when
+                value.StartsWith("-", System.StringComparison.Ordinal)
+                ->
+                Error(UsageError.UnknownOption(value, None))
+            | VerbOptions.Argument.Operand value :: tail ->
+                collect (value :: operands) admitted tail
+            | VerbOptions.Argument.Option(name, input) :: tail ->
+                match Map.tryFind name hostChoices with
+                | None -> Error(UsageError.UnknownOption(name, None))
+                | Some _ when Map.containsKey name admitted ->
+                    Error(UsageError.DuplicateOption name)
+                | Some choices ->
+                    match input with
+                    | VerbOptions.OptionValue.Assigned value
+                    | VerbOptions.OptionValue.Supplied value ->
+                        if List.contains value choices then
+                            collect operands (Map.add name value admitted) tail
+                        else
+                            Error(UsageError.InvalidChoice(name, value, choices))
+                    | VerbOptions.OptionValue.Missing
+                    | VerbOptions.OptionValue.Switch -> Error(UsageError.MissingValue name)
+
+        if List.contains "--" arguments then
+            Error(UsageError.UnknownOption("--", None))
+        else
+            collect [] Map.empty (VerbOptions.classify [] arguments)
+
+    let private help topic language json =
+        CliTopic.parse topic
+        |> Option.map (fun topic ->
+            CliInvocation.Help(topic, RenderingContext.forLanguage language, json))
+        |> Option.map Ok
+        |> Option.defaultValue (Error(UsageError.UnknownTopic topic))
+
+    let private commandHelp (words: string list) language json =
+        let matches =
+            CommandGrammar.verbs
+            |> List.filter (fun entry ->
+                List.truncate words.Length (CommandGrammar.words entry) = words)
+
+        if List.isEmpty words || List.isEmpty matches then
+            Error(UsageError.UnknownCommand(String.concat " " words, []))
+        else
+            Ok(CliInvocation.CommandHelp(words, RenderingContext.forLanguage language, json))
+
+    let private admitHelp tail =
+        options tail
+        |> Result.bind (fun (operands, format) ->
+            let language = "en"
+            let json = format = Some "json"
+
+            match operands with
+            | [] -> help "overview" language json
+            | [ topic ] when CliTopic.parse topic |> Option.isSome -> help topic language json
+            | [ topic ] when not (List.contains topic CommandGrammar.families) ->
+                Error(UsageError.UnknownTopic topic)
+            | words -> commandHelp words language json)
+
+    let private schemaSelector operands =
+        match operands with
+        | [] -> Error(UsageError.MissingOperand "SCHEMA")
+        | [ name ] -> Ok(CliSchema.Named name)
+        | [ name; direction ] ->
+            match Api.tryFind name, direction with
+            | Some endpoint, "request" -> Ok(CliSchema.Request(Api.id endpoint))
+            | Some endpoint, "response" -> Ok(CliSchema.Response(Api.id endpoint))
+            | _ -> Error(UsageError.UnknownSchema(String.concat " " operands))
+        | _ -> Error(UsageError.UnknownSchema(String.concat " " operands))
+
+    let private unexpectedArgument (argument: string) =
+        if argument.StartsWith("-", System.StringComparison.Ordinal) then
+            UsageError.UnknownOption(argument, None)
+        else
+            UsageError.ExtraOperand argument
+
+    let private admitVersion =
+        function
+        | [] -> Ok(CliInvocation.Version false)
+        | [ "--json" ] -> Ok(CliInvocation.Version true)
+        | "--json" :: argument :: _
+        | argument :: _ -> Error(unexpectedArgument argument)
+
+    let private admitSchema arguments =
+        match
+            arguments
+            |> List.tryFind (fun (item: string) ->
+                item.StartsWith("-", System.StringComparison.Ordinal))
+        with
+        | Some argument -> Error(unexpectedArgument argument)
+        | None -> schemaSelector arguments |> Result.map CliInvocation.Schema
+
+    let private noArguments invocation =
+        function
+        | [] -> Ok invocation
+        | argument :: _ -> Error(unexpectedArgument argument)
+
+    let private admitRecovery arguments =
+        options arguments
+        |> Result.bind (fun (operands, format) ->
+            let admitted action =
+                Ok(
+                    CliInvocation.Recovery
+                        {
+                            Action = action
+                            Text = format <> Some "json"
+                            Rendering = RenderingContext.forLanguage "en"
+                        }
+                )
+
+            match operands with
+            | [ "list" ] -> admitted RecoveryAction.List
+            | [ "check"; raw ] ->
+                VerbOptions.uuid "ATTEMPT_ID" raw
+                |> Result.bind (fun attempt ->
+                    admitted (RecoveryAction.Attempt(RecoveryAttemptAction.Check, attempt)))
+            | _ -> Error(UsageError.MissingOperand "list | check ATTEMPT_ID"))
+
+    let private admitCommand command tail =
+        match tail with
+        | [ flag ] when List.contains flag CliCommands.aliases ->
+            Ok(
+                CliInvocation.Help(
+                    CliCommands.commandTopic command,
+                    RenderingContext.forLanguage "en",
+                    false
+                )
+            )
+        | _ ->
+            match command with
+            | CliCommand.Help -> admitHelp tail
+            | CliCommand.Version -> admitVersion tail
+            | CliCommand.Schema -> admitSchema tail
+            | CliCommand.Call -> noArguments CliInvocation.Call tail
+            | CliCommand.Recovery -> admitRecovery tail
+            | CliCommand.Configure -> CliConfigure.admit tail |> Result.map CliInvocation.Configure
+            | CliCommand.Shell -> noArguments CliInvocation.Shell tail
+            | CliCommand.Batch -> noArguments CliInvocation.Batch tail
+
+    let private wantsCommandHelp (arguments: string list) =
+        let switches =
+            CommandGrammar.tryOperation arguments
+            |> Option.map (fun operation ->
+                (CommandGrammar.optionGrammar operation).Switches
+                @ CommandGrammar.textSourceSwitches operation)
+            |> Option.defaultValue CommandGrammar.specialSwitches
+
+        let helpRequested =
+            VerbOptions.beforeTerminator arguments
+            |> VerbOptions.classify (switches @ CliCommands.aliases)
+            |> List.exists (function
+                | VerbOptions.Argument.Option(name, VerbOptions.OptionValue.Switch) ->
+                    List.contains name CliCommands.aliases
+                | VerbOptions.Argument.Operand value -> List.contains value CliCommands.aliases
+                | _ -> false)
+
+        let commandPath =
+            arguments
+            |> List.takeWhile (fun word ->
+                not (word.StartsWith("-", System.StringComparison.Ordinal)))
+
+        let family =
+            CommandGrammar.verbs
+            |> List.exists (fun entry ->
+                let words = CommandGrammar.words entry
+                not commandPath.IsEmpty && List.truncate commandPath.Length words = commandPath)
+
+        let complete =
+            CommandGrammar.verbs
+            |> List.exists (fun operation -> CommandGrammar.words operation = commandPath)
+
+        (family || (CommandGrammar.tryBinaryRead arguments).IsSome)
+        && (helpRequested || commandPath.Length = 1 && not complete)
+
+    let private admitCommandLine (arguments: string list) =
+        match arguments with
+        | [] ->
+            Ok(
+                CliInvocation.Help(
+                    CliTopic.Help HelpTopic.Overview,
+                    RenderingContext.forLanguage "en",
+                    false
+                )
+            )
+        | [ flag ] when List.contains flag CliCommands.aliases ->
+            Ok(
+                CliInvocation.Help(
+                    CliTopic.Help HelpTopic.Overview,
+                    RenderingContext.forLanguage "en",
+                    false
+                )
+            )
+        | flag :: tail when List.contains flag CliCommands.aliases -> admitHelp tail
+        | head :: tail ->
+            // Declared multiword tasks may share a family with an executable command.
+            match
+                (if CommandGrammar.tryOperation arguments |> Option.isSome then
+                     None
+                 else
+                     CliCommand.parse head)
+            with
+            | Some command -> admitCommand command tail
+            | None when wantsCommandHelp arguments ->
+                options (
+                    arguments
+                    |> List.filter (fun argument ->
+                        not (List.contains argument CliCommands.aliases))
+                )
+                |> Result.bind (fun (words, format) ->
+                    commandHelp words "en" (format = Some "json"))
+            | None -> Ok(CliInvocation.Verb arguments)
+
+    let private applyRendering context =
+        function
+        | CliInvocation.Help(topic, _, json) -> CliInvocation.Help(topic, context, json)
+        | CliInvocation.CommandHelp(words, _, json) ->
+            CliInvocation.CommandHelp(words, context, json)
+        | CliInvocation.Recovery invocation ->
+            CliInvocation.Recovery { invocation with Rendering = context }
+        | invocation -> invocation
+
+    let private admitRendering arguments =
+        renderOptions arguments
+        |> Result.bind (fun (command, rendering) ->
+            let flags =
+                rendering |> Map.toList |> List.collect (fun (name, value) -> [ name; value ])
+
+            let command =
+                match command with
+                | "configure" :: [ flag ] when
+                    flag = "--show" || List.contains flag CliCommands.aliases
+                    ->
+                    command
+                | "configure" :: _ -> VerbOptions.insertOptions flags command
+                | _ -> command
+
+            let language = Map.tryFind "--language" rendering |> Option.defaultValue "en"
+
+            let displayLocale =
+                Map.tryFind "--display-locale" rendering
+                |> Option.defaultWith (fun () ->
+                    (LocalizationPolicy.languageOption language).displayLocale)
+
+            let context = RenderingContext.create language displayLocale |> Option.get
+
+            admitCommandLine command
+            |> Result.map (function
+                | CliInvocation.Verb words ->
+                    rendering, CliInvocation.Verb(VerbOptions.insertOptions flags words)
+                | invocation -> rendering, applyRendering context invocation))
+
+    let admit arguments =
+        admitRendering arguments |> Result.map snd
+
+    /// Defaults belong only to human verbs; explicit arguments and structured modes retain their bytes.
+    let internal principalIssuer profile invocation =
+        match invocation with
+        | CliInvocation.Verb words ->
+            let explicit =
+                VerbOptions.beforeTerminator words
+                |> List.exists (fun (word: string) ->
+                    word = "--issuer"
+                    || word.StartsWith("--issuer=", System.StringComparison.Ordinal))
+
+            let acceptsIssuer =
+                CommandGrammar.tryOperation words
+                |> Option.exists (fun operation ->
+                    let inputs = CommandGrammar.inputs operation
+
+                    inputs
+                    |> List.exists (fun input ->
+                        input.Name = TaskInputId.Target InputTarget.PrincipalIssuer))
+
+            match explicit, acceptsIssuer, Map.tryFind CliSetting.Issuer profile with
+            | false, true, Some issuer ->
+                CliInvocation.Verb(VerbOptions.insertOptions [ "--issuer"; issuer ] words)
+            | _ -> invocation
+        | _ -> invocation
+
+    let private rendersPreferences =
+        function
+        | CliInvocation.Help _
+        | CliInvocation.CommandHelp _
+        | CliInvocation.Recovery _ -> true
+        | CliInvocation.Verb words ->
+            (CommandGrammar.tryBinaryRead words).IsSome
+            || (CommandGrammar.tryOperation words |> Option.isSome)
+        | CliInvocation.Version _
+        | CliInvocation.Schema _
+        | CliInvocation.Call
+        | CliInvocation.Batch
+        | CliInvocation.Shell
+        | CliInvocation.Configure _ -> false
+
+    /// Resolve public preferences once at each executable or shell command boundary.
+    let admitConfiguredWith environment arguments =
+        admitRendering arguments
+        |> Result.bind (fun (rendering, invocation) ->
+            if not (rendersPreferences invocation) then
+                Ok invocation
+            else
+                CliProfile.location environment
+                |> Result.bind CliProfile.read
+                |> Result.mapError (fun _ -> UsageError.InvalidValue("profile", "configuration"))
+                |> Result.bind (fun profile ->
+                    let language =
+                        Map.tryFind "--language" rendering
+                        |> Option.defaultWith (fun () ->
+                            CliLanguage.choose environment profile |> fst)
+
+                    let suppliedLocale = Map.tryFind "--display-locale" rendering
+
+                    CliLanguage.displayLocale environment profile language suppliedLocale
+                    |> Result.mapError (fun value ->
+                        UsageError.InvalidChoice(
+                            "--display-locale",
+                            value,
+                            LocalizationPolicy.displayLocales
+                        ))
+                    |> Result.map (fun (context, _) ->
+                        let configured =
+                            match invocation with
+                            | CliInvocation.Verb words ->
+                                let defaults =
+                                    [
+                                        if not (Map.containsKey "--language" rendering) then
+                                            yield! [ "--language"; context.Language ]
+                                        if suppliedLocale.IsNone then
+                                            yield! [ "--display-locale"; context.DisplayLocale ]
+                                    ]
+
+                                CliInvocation.Verb(VerbOptions.insertOptions defaults words)
+                            | other -> applyRendering context other
+
+                        principalIssuer profile configured)))
+
+    let admitConfigured arguments =
+        admitConfiguredWith CliLanguage.environment arguments
+
+    let usageLanguage arguments =
+        let _, rendering = renderingArguments arguments
+
+        match
+            rendering
+            |> List.choose (fun (name, value) ->
+                if name = "--language" then
+                    suppliedValue value
+                    |> Option.filter (fun language ->
+                        List.contains language LocalizationPolicy.languages)
+                else
+                    None)
+        with
+        | [ language ] -> language
+        | _ -> CliLanguage.effective ()

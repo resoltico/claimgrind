@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <style>:root { color-scheme: light dark; }</style>
+  <rect x="1" y="1" width="22" height="22" rx="5" fill="Canvas" stroke="CanvasText" stroke-width="2"/>
+  <path d="M17 6a8 8 0 1 0 0 12" stroke="CanvasText" stroke-width="2" stroke-linecap="round" fill="none"/>
+</svg>

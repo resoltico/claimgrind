@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/ClaimGrind.Application.Contracts/ClaimGrind.Application.Contracts.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Json/ClaimGrind.Json.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.HostSecurity/ClaimGrind.HostSecurity.fsproj" />
+    <ProjectReference Include="../ClaimGrind.TestSupport/ClaimGrind.TestSupport.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Wire/ClaimGrind.Wire.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Presentation/ClaimGrind.Presentation.fsproj" />
+    <Compile Include="OidcCoreFixture.fs" />
+    <Compile Include="AuthFoundationTests.fs" />
+    <Compile Include="PrincipalAdmissionTests.fs" />
+    <Compile Include="RequestAdmissionTests.fs" />
+    <Compile Include="AdmissionHttpTests.fs" />
+    <Compile Include="RequesterHttpTests.fs" />
+    <Compile Include="AuthTrustTests.fs" />
+    <Compile Include="OidcStartupTests.fs" />
+    <Compile Include="OidcStartupCancellationTests.fs" />
+    <Compile Include="RequestGateEdgeTests.fs" />
+    <Compile Include="RequestGateActorTests.fs" />
+    <Compile Include="AttachmentTransportTests.fs" />
+    <Compile Include="OriginConfigurationTests.fs" />
+    <Compile Include="BindingGateTests.fs" />
+    <Compile Include="ProbeTransportTests.fs" />
+    <Compile Include="IdentityReadinessTests.fs" />
+    <Compile Include="OidcLiveKeys.fs" />
+    <Compile Include="OidcLiveTokens.fs" />
+    <Compile Include="SecurityHeaderTests.fs" />
+    <Compile Include="OidcLiveBrowser.fs" />
+    <Compile Include="OidcLiveApi.fs" />
+    <Compile Include="OidcHostFixture.fs" />
+    <Compile Include="CliIdentityClient.fs" />
+    <Compile Include="OidcLiveTests.fs" />
+    <Compile Include="ConfigurationTests.fs" />
+    <Compile Include="DigestSmtpTests.fs" />
+    <Compile Include="SessionKeyTests.fs" />
+    <Compile Include="TransportGuards.fs" />
+    <Compile Include="HostTransportTests.fs" />
+    <Compile Include="SessionTerminationHttpTests.fs" />
+    <Compile Include="RuntimeCatalogTests.fs" />
+    <Compile Include="SpaRouteTests.fs" />
+    <Compile Include="PublicAssetTests.fs" />
+    <Compile Include="FrameworkExceptionLogTests.fs" />
+    <Compile Include="ReadinessTests.fs" />
+    <Compile Include="RequestLogTests.fs" />
+    <Compile Include="CsvExportTests.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/ClaimGrind.RecordFormat/ClaimGrind.RecordFormat.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Cli/ClaimGrind.Cli.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Domain/ClaimGrind.Domain.fsproj" />
+
+    <ProjectReference Include="../../src/ClaimGrind.Server/ClaimGrind.Server.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Application/ClaimGrind.Application.fsproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <PackageReference Include="Testcontainers" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Npgsql" />
+  </ItemGroup>
+</Project>

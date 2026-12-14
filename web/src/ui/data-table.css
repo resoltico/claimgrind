@@ -1,0 +1,367 @@
+@layer components {
+  .data-table {
+    --table-row-size: var(--size-row);
+    --table-layout: medium;
+    --secondary-cell-display: none;
+    --stack-display: block;
+    --person-avatar-size: var(--space-6);
+    --actor-identity-gap: var(--space-2);
+    min-inline-size: 0;
+    container-name: data-table;
+    container-type: inline-size;
+    background: var(--bg-surface);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-md);
+  }
+
+  .data-table table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    table-layout: auto;
+  }
+
+  .data-table :is(td, th) {
+    min-inline-size: 0;
+    padding-block: var(--space-1);
+    padding-inline: calc(var(--space-3) / 2);
+    text-align: start;
+    vertical-align: baseline;
+    overflow-wrap: normal;
+  }
+
+  .data-table thead th {
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+    text-transform: none;
+    font-weight: 600;
+  }
+
+  .data-table tbody tr {
+    position: relative;
+    block-size: var(--table-row-size);
+    border-block-start: var(--border-width) solid var(--border-subtle);
+  }
+
+  .data-table .table-group {
+    background: var(--bg-canvas);
+  }
+
+  .data-table .table-group-column-label-row {
+    display: none;
+  }
+
+  @container data-table (width < 64rem) {
+    .data-table table[data-grouped] thead {
+      position: absolute;
+      inline-size: var(--border-width);
+      block-size: var(--border-width);
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .data-table tbody .table-group-column-label-row {
+      display: table-row;
+      block-size: auto;
+      border-block-start: 0;
+    }
+
+    .data-table-group-column-label {
+      color: var(--text-secondary);
+      font-size: var(--text-xs);
+      font-weight: 600;
+    }
+  }
+
+  @container data-table (width < 50rem) {
+    .data-table tbody .table-group-column-label-row {
+      display: block;
+      padding-block: 0;
+    }
+  }
+
+  .data-table tr[data-linked]:hover {
+    background: var(--bg-sunken);
+  }
+
+  .worklist .data-table-value[data-kind="ACTOR"] .actor-identity > bdi {
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .data-table [data-money] {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .data-table tbody tr[data-linked] {
+    isolation: isolate;
+  }
+
+  .data-table time {
+    position: relative;
+    z-index: 1;
+    user-select: text;
+    white-space: nowrap;
+  }
+
+  .data-table .chip {
+    overflow-wrap: normal;
+  }
+
+  .data-table .plain-text-value {
+    white-space: break-spaces;
+  }
+
+  .data-table-cell {
+    min-inline-size: 0;
+  }
+
+  .data-table-value {
+    --value-measure: none;
+    min-inline-size: 0;
+    max-inline-size: var(--value-measure);
+    overflow-wrap: break-word;
+  }
+
+  .data-table-joined {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-2);
+  }
+
+  .data-table-joined:has(> [data-kind="TEXT"]:first-child + [data-kind="DATE"]:last-child) {
+    display: inline-flex;
+    max-inline-size: 100%;
+    vertical-align: top;
+
+    > [data-kind="TEXT"] {
+      flex: 1 1 0;
+      min-inline-size: auto;
+      max-inline-size: 100%;
+
+      @container data-table (width >= 50rem) {
+        max-inline-size: var(--measure-text);
+      }
+    }
+
+    > [data-kind="DATE"] {
+      flex: none;
+    }
+  }
+
+  .data-table-value:is([data-kind="REFERENCE"], [data-kind="IDENTIFIER"]) {
+    --value-measure: var(--measure-identifier);
+  }
+
+  /* Case references stay on one line in every wide data table; stacked layouts keep the measure.
+     Text measures scale with the table, so the one-line reference leaves the table room to fit. */
+  @container data-table (width >= 50rem) {
+    .data-table-value[data-kind="REFERENCE"] {
+      --value-measure: none;
+      white-space: nowrap;
+    }
+
+    .data-table-value:is([data-kind="TEXT"], [data-kind="PARTY_NAMES"]):not(
+        .data-table-joined > *
+      ) {
+      --value-measure: min(var(--measure-text), 14cqi);
+    }
+  }
+
+  @container data-table (width >= 50rem) {
+    .worklist .data-table td {
+      --worklist-text-measure: min(var(--measure-text), 11cqi);
+      font-size: var(--text-xs);
+    }
+
+    .worklist .data-table-value[data-kind="IDENTIFIER"] {
+      --value-measure: none;
+    }
+
+    .worklist
+      .data-table-value:is([data-kind="REFERENCE"], [data-kind="IDENTIFIER"])
+      .identifier-value {
+      font-family: inherit;
+    }
+
+    .worklist
+      .data-table-value:is([data-kind="TEXT"], [data-kind="PARTY_NAMES"]):not(
+        .data-table-joined > *
+      ) {
+      --value-measure: var(--worklist-text-measure);
+    }
+
+    .worklist .data-table .chip {
+      --chip-padding-inline: var(--space-1);
+    }
+  }
+
+  @container data-table (50rem <= width < 74rem) {
+    .worklist .data-table-stack {
+      margin-block-start: 0;
+    }
+
+    .worklist .data-table-stack > div {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: var(--space-1);
+    }
+
+    .worklist .data-table-stack :is(dt, dd) {
+      max-inline-size: 100%;
+    }
+
+    .worklist .data-table-stack dd {
+      flex: 1 1 min-content;
+      min-inline-size: 0;
+    }
+  }
+
+  @container data-table (width >= 59rem) {
+    .worklist .data-table [data-money] {
+      inline-size: var(--measure-money);
+      min-inline-size: var(--measure-money);
+    }
+
+    .worklist .data-table table {
+      --person-avatar-size: var(--space-5);
+      --actor-identity-gap: var(--space-1);
+    }
+
+    .worklist .data-table .chip-list[data-condensed] {
+      --worklist-chip-measure: min(var(--measure-chips), 29cqi);
+      inline-size: max-content;
+      max-inline-size: var(--worklist-chip-measure);
+    }
+  }
+
+  @container data-table (59rem <= width < 64rem) {
+    .worklist .data-table td {
+      --worklist-text-measure: min(var(--measure-text), 17cqi);
+      line-height: var(--size-chip);
+    }
+
+    .worklist .data-table td:has(.data-table-value[data-kind="ACTOR"]) {
+      --worklist-actor-width: min(var(--measure-person), 14cqi);
+      inline-size: var(--worklist-actor-width);
+    }
+
+    .worklist
+      .data-table
+      td:has(
+        .data-table-value[data-kind="IDENTIFIER"]
+          + .data-table-joined
+          > .data-table-value[data-kind="IDENTIFIER"]
+      ) {
+      --paired-identifier-width: min(var(--measure-identifier), 13cqi);
+      inline-size: var(--paired-identifier-width);
+    }
+  }
+
+  @container data-table (64rem <= width < 74rem) {
+    .worklist .data-table table {
+      --secondary-cell-display: none;
+      --stack-display: block;
+    }
+  }
+
+  .data-table-value .short-identifier {
+    white-space: nowrap;
+  }
+
+  .data-table-value:is(
+    [data-kind="PARTY"],
+    [data-kind="PARTY_NAMES"],
+    [data-kind="TEXT"],
+    [data-kind="NARRATIVE"],
+    [data-kind="MESSAGE"]
+  ) {
+    --value-measure: var(--measure-text);
+  }
+
+  .data-table-value[data-kind="ACTOR"] {
+    --value-measure: var(--measure-person);
+  }
+
+  .data-table-value:is([data-kind="STATE"], [data-kind="CODE"], [data-kind="CODES"]) {
+    --value-measure: var(--measure-chips);
+  }
+
+  @container data-table (width < 50rem) {
+    .data-table-value {
+      max-inline-size: none;
+    }
+    .data-table [data-unrecorded] {
+      display: none;
+    }
+  }
+
+  .data-table-cell-label {
+    display: none;
+    text-align: start;
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+  }
+
+  .data-table .row-link::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+
+  .data-table-controls {
+    text-align: end;
+  }
+
+  .data-table-actions {
+    position: relative;
+    inset-block-start: calc(-1 * var(--border-width));
+    display: var(--table-actions-display, inline-flex);
+    vertical-align: middle;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .data-table-menu > .ui-button {
+    inline-size: var(--compact-target);
+    padding-inline: var(--space-1);
+  }
+
+  .data-table :is(td, th)[data-prominence="SECONDARY"] {
+    display: var(--secondary-cell-display, table-cell);
+  }
+
+  .data-table-stack {
+    display: var(--stack-display, none);
+    margin: var(--space-2) 0 0;
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+  }
+
+  .data-table-stack > div {
+    display: grid;
+    grid-template-columns: fit-content(45%) minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--space-1);
+  }
+
+  .data-table-stack dt::after {
+    content: ":";
+  }
+
+  .data-table-stack dd {
+    margin: 0;
+  }
+
+  .data-table-stack time {
+    white-space: normal;
+  }
+
+  .data-table-empty {
+    padding: var(--space-5);
+    text-align: center;
+  }
+}

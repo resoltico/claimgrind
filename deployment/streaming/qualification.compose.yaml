@@ -1,0 +1,29 @@
+# Synthetic TLS relay for local fault qualification. No relay port is published.
+services:
+  web:
+    environment:
+      CLAIMGRIND_DIGEST_SMTP_HOST: relay
+      CLAIMGRIND_DIGEST_SMTP_PORT: "1465"
+      CLAIMGRIND_DIGEST_SMTP_TLS: IMPLICIT
+      CLAIMGRIND_DIGEST_SMTP_CA_CERT_FILE: /etc/claimgrind/runtime/ca.pem
+      CLAIMGRIND_DIGEST_FROM: qualification@example.invalid
+      CLAIMGRIND_DIGEST_TIME: "00:00"
+
+  relay:
+    image: python:3.14.11-slim-bookworm@sha256:b295aff0442bf828c71e01c8e6f4eab2076635fd84acc31099132efda6baffb7
+    command: [python, -u, /fixture/relay.py]
+    read_only: true
+    mem_limit: 64m
+    volumes:
+      - type: bind
+        source: ${CLAIMGRIND_STREAMING_DIR:?}/relay.py
+        target: /fixture/relay.py
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CLAIMGRIND_RELAY_DIR:?}
+        target: /relay
+        read_only: true
+        bind:
+          create_host_path: false

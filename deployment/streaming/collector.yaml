@@ -1,0 +1,25 @@
+# Use a distinct collector and scrape target for each Web process.
+receivers:
+  statsd:
+    endpoint: "0.0.0.0:8125"
+    aggregation_interval: 10s
+    enable_metric_type: true
+    is_monotonic_counter: true
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 96
+    spike_limit_mib: 16
+
+exporters:
+  prometheus:
+    endpoint: "0.0.0.0:9464"
+    metric_expiration: 1m
+
+service:
+  pipelines:
+    metrics:
+      receivers: [statsd]
+      processors: [memory_limiter]
+      exporters: [prometheus]

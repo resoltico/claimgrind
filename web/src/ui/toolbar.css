@@ -1,0 +1,41 @@
+@layer components {
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: start;
+    min-inline-size: 0;
+  }
+
+  .toolbar > .toolbar-filter {
+    flex: 1 1 var(--toolbar-filter-min);
+    min-inline-size: var(--toolbar-filter-min);
+    max-inline-size: var(--toolbar-filter-max);
+  }
+
+  .toolbar-actions {
+    display: flex;
+    align-items: start;
+    gap: var(--space-2);
+    margin-inline-start: auto;
+  }
+
+  .toolbar-actions > * {
+    flex-shrink: 0;
+  }
+
+  .toolbar-sheet .toolbar-actions {
+    display: grid;
+    margin-inline-start: 0;
+  }
+
+  .toolbar-sheet {
+    display: grid;
+    gap: var(--space-3);
+    padding-block-start: var(--space-3);
+  }
+
+  .toolbar-sheet :is(.ui-select-field, .ui-button, .control-box) {
+    inline-size: 100%;
+  }
+}

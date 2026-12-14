@@ -1,0 +1,5 @@
+# Build only from the deliberately prepared source inventory.
+**
+!SOURCE.tar.gz
+!deployment
+!deployment/Dockerfile

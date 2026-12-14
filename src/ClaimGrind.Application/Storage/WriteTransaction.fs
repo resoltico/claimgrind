@@ -1,0 +1,61 @@
+namespace ClaimGrind.Application.Storage
+
+open System
+open System.Threading
+open Npgsql
+open ClaimGrind.Domain
+open ClaimGrind.Application
+open ClaimGrind.Application.Contracts
+open ClaimGrind.RecordFormat
+
+/// The store constructs writes only after lock_ledger_head returns in IStore.Write.
+type internal WriteTx
+    (connection, installation, cipher, head: LedgerPosition, observedAt, caseReferenceEntropy, token)
+    =
+    inherit ReadTx(connection, installation, cipher, observedAt, token)
+
+    member val PersonProjected = false with get, private set
+
+    member _.Head = head
+
+    member _.DrawCaseReference() =
+        CaseReference.generate (caseReferenceEntropy ())
+
+    member _.AdvanceExpiryFrontier candidate =
+        ExpiryFrontierStorage.advance connection candidate token
+
+    member _.NewPayloadNonce() =
+        System.Security.Cryptography.RandomNumberGenerator.GetBytes 32
+
+    member private _.AppendCore
+        (entry: RetainedOperation, attachment: AttachmentWritePayload option)
+        =
+        task {
+            FailureDiagnostics.phase FailurePhase.Append
+            let started = System.Diagnostics.Stopwatch.GetTimestamp()
+
+            try
+                let! _ =
+                    match attachment with
+                    | Some payload ->
+                        OperationStorage.appendWithAttachment connection cipher entry payload token
+                    | None -> OperationStorage.append connection cipher entry token
+
+                return ()
+            finally
+                ApplicationMetrics.appended (System.Diagnostics.Stopwatch.GetElapsedTime started)
+        }
+
+    member this.Append(entry: RetainedOperation) = this.AppendCore(entry, None)
+
+    member this.Append(entry: RetainedOperation, attachment: AttachmentWritePayload) =
+        this.AppendCore(entry, Some attachment)
+
+    member _.ProjectFamily projection =
+        FailureDiagnostics.phase FailurePhase.Projection
+        PartProjections.family connection projection token
+
+    member this.ProjectPerson projection =
+        this.PersonProjected <- true
+        FailureDiagnostics.phase FailurePhase.Projection
+        PartProjections.person connection projection token

@@ -1,0 +1,64 @@
+@layer views {
+  .login-link {
+    min-block-size: var(--control-target);
+    min-inline-size: var(--control-target);
+    display: inline-block;
+    border: var(--border-width) solid var(--accent-text);
+    border-radius: var(--radius-sm);
+    padding: var(--space-2) var(--space-3);
+    color: var(--on-accent-solid);
+    background: var(--accent-solid);
+    text-decoration: none;
+  }
+
+  .login-link:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  .login-footer button {
+    background: transparent;
+    color: var(--accent-text);
+    border-color: transparent;
+  }
+
+  .retained-draft-text {
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+  }
+
+  .network-status {
+    padding: var(--space-4);
+    color: var(--warning-text);
+    background: var(--warning-bg);
+  }
+
+  .login-shell {
+    inline-size: calc(100% - var(--space-6));
+    max-inline-size: var(--width-public-content);
+    min-inline-size: 0;
+    margin: 0 auto;
+    padding: var(--space-6) 0 var(--space-7);
+    inline-size: calc(100% - 2 * var(--gutter));
+    max-inline-size: var(--width-detail);
+    margin-inline: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-block-size: var(--viewport-block);
+    align-content: center;
+    justify-items: center;
+    gap: var(--space-4);
+  }
+  .login-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-block-start: var(--space-4);
+    color: var(--text-secondary);
+    inline-size: 100%;
+    max-inline-size: var(--width-sign-in);
+    margin-block-start: 0;
+  }
+}

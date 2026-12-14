@@ -1,0 +1,503 @@
+import { waitUntil } from "../utils/waitUntil";
+import { captureBusinessDateObserver, type BusinessDateScope } from "./businessDateObservation";
+import type { PreparedRequest } from "../protocol/preparedRequest";
+import { sendHttp } from "./transport";
+import { reportSessionLoss } from "../session/sessionLoss";
+import { responseBytes } from "./responseBytes";
+import type { ApiResult, ServiceResponse } from "../protocol/types";
+import { withinResponseDeadline } from "./responseDeadline";
+import { localNotice } from "../protocol/notices";
+import {
+  type EndpointId,
+  type Representation,
+  representationHeader,
+  type RequestByEndpoint,
+  endpoints,
+  attachmentTransport,
+  strictByteProfile,
+  consumerContractIdentity,
+  correlationOf,
+  isEndpointResponse,
+  matchesApplicationReplyStatus,
+} from "@contracts/client";
+import { operationTask } from "../protocol/taskCatalog";
+import { acceptsJsonMedia, admitBytes } from "../protocol/schema";
+import { isHostFailure, isObject } from "../protocol/client";
+export type * from "../protocol/types";
+export { isCurrentCase } from "../protocol/types";
+export { resultNotice } from "./outcomes";
+/** Typed endpoint bindings belong to the transport; operation tasks are selected from Core controls. */
+export const apiEndpoints = {
+  session: "session",
+  sessionLogout: "session.logout",
+  operationPreview: "operation.preview",
+  operationExecute: "operation.execute",
+  caseGet: "case.get",
+  caseAssignees: "case.assignees",
+  caseList: "case.list",
+  caseSummary: "case.summary",
+  caseTimeline: "case.timeline",
+  caseNotes: "case.notes",
+  caseAttachments: "case.attachments",
+  casePayments: "case.payments",
+  reminderList: "reminder.list",
+  reminderGet: "reminder.get",
+  workViews: "work.views",
+  operationGet: "operation.get",
+  peopleList: "people.list",
+  peopleGrants: "people.grants",
+  peopleHistory: "people.history",
+  peopleRequests: "people.requests",
+  disclosureTrail: "disclosure.trail",
+  context: "context",
+  peopleRequestsSubmit: "people.requests.submit",
+  peopleRequestsDismiss: "people.requests.dismiss",
+  terminateOwnSessions: "session.terminateOwn",
+  terminatePersonSessions: "people.terminateSessions",
+} as const satisfies Readonly<Record<string, EndpointId>>;
+const businessDateScope = (id: EndpointId): BusinessDateScope =>
+  id === apiEndpoints.context ? "REQUESTER" : "RESOURCE";
+const responseLimit = strictByteProfile.maximumResponseBytes;
+const readJson = async (response: Response, signal: AbortSignal): Promise<unknown> => {
+  if (!acceptsJsonMedia(response.headers)) {
+    void response.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  try {
+    return admitBytes(await responseBytes(response, responseLimit, signal));
+  } catch {
+    return null;
+  }
+};
+const echoesOperationId = <K extends EndpointId>(
+  id: K,
+  input: RequestByEndpoint[K] | undefined,
+  reply: unknown,
+): boolean =>
+  !correlationOf[id] ||
+  (input !== undefined &&
+    "operationId" in input &&
+    typeof input.operationId === "string" &&
+    isObject(reply) &&
+    input.operationId === reply["operationId"]);
+
+const structurallyValid = (id: EndpointId, value: unknown): boolean =>
+  isEndpointResponse(id, value);
+
+const retryAfterDelay = (response: Response): number | null => {
+  const value = response.status === 429 ? response.headers.get("retry-after") : null;
+  if (value === null) {
+    return null;
+  }
+  if (/^[0-9]{1,3}$/u.test(value)) {
+    const delay = Number(value) * 1000;
+    return delay <= 300_000 ? delay : null;
+  }
+  const timestamp = Date.parse(value);
+  const delay = timestamp - Date.now();
+  return Number.isFinite(timestamp) &&
+    new Date(timestamp).toUTCString() === value &&
+    delay >= 0 &&
+    delay <= 300_000
+    ? delay
+    : null;
+};
+
+const result = async <K extends EndpointId, R extends Representation>(
+  id: K,
+  response: Response,
+  signal: AbortSignal,
+  input: RequestByEndpoint[K] | undefined,
+  representation: R,
+): Promise<ApiResult<ServiceResponse<K, R>>> => {
+  const value = await readJson(response, signal);
+  const { requiresRepresentation } = endpoints.find((endpoint) => endpoint.id === id)!;
+  if (signal.aborted) {
+    return { kind: "deliveryFailure", notice: localNotice("cancelled") };
+  }
+  if (
+    matchesApplicationReplyStatus(value, response.status) &&
+    isObject(value) &&
+    (!requiresRepresentation || value["representation"] === representation) &&
+    echoesOperationId(id, input, value) &&
+    structurallyValid(id, value)
+  ) {
+    const reply = {
+      kind: "outcome",
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Generated structural admission plus representation and operation correlation establish this endpoint response.
+      value: value as ServiceResponse<K, R>,
+      status: response.status,
+    } as const;
+    return reply;
+  }
+  if (isHostFailure(value, response.status)) {
+    const retryAfterMs = retryAfterDelay(response);
+    const reply = {
+      kind: "hostFailure",
+      failure: value.hostFailure,
+      status: response.status,
+      ...(retryAfterMs === null ? {} : { retryAfterMs }),
+    } as const;
+    return reply;
+  }
+  return { kind: "deliveryFailure", notice: { kind: "invalidHttp", status: response.status } };
+};
+const retryRateLimited = async <T>(
+  request: () => Promise<{ response: Response; reply: ApiResult<T> }>,
+  signal: AbortSignal,
+) => {
+  const first = await request();
+  if (
+    first.reply.kind !== "hostFailure" ||
+    first.reply.failure.code !== "RATE_LIMITED" ||
+    first.reply.failure.phase !== "NOT_STARTED"
+  ) {
+    return first;
+  }
+  await waitUntil(Date.now() + Math.min(first.reply.retryAfterMs ?? 1000, 5000), signal);
+  return signal.aborted ? first : request();
+};
+
+const reportOwnedSessionLoss = (
+  response: Response,
+  signal: AbortSignal,
+  reply: ApiResult<unknown>,
+  credential: string | undefined,
+  preparationId: string | undefined,
+) => {
+  if (
+    response.status === 401 &&
+    !signal.aborted &&
+    credential !== undefined &&
+    preparationId !== undefined
+  ) {
+    const rejectedBeforeDispatch =
+      reply.kind === "hostFailure" && reply.failure.code === "SESSION_REJECTED";
+    reportSessionLoss(credential, rejectedBeforeDispatch ? preparationId : undefined);
+  }
+};
+
+function send<K extends EndpointId>(
+  id: K,
+  credential: string | undefined,
+  body: string | undefined,
+  signal: AbortSignal,
+  input: RequestByEndpoint[K] | undefined,
+  installationId?: string,
+): Promise<ApiResult<ServiceResponse<K>>>;
+function send<K extends EndpointId, R extends Representation>(
+  id: K,
+  credential: string | undefined,
+  body: string | undefined,
+  signal: AbortSignal,
+  input: RequestByEndpoint[K] | undefined,
+  installationId: string | undefined,
+  representation: R,
+  preparationId?: string,
+): Promise<ApiResult<ServiceResponse<K, R>>>;
+function send<K extends EndpointId>(
+  id: K,
+  credential: string | undefined,
+  body: string | undefined,
+  signal: AbortSignal,
+  input: RequestByEndpoint[K] | undefined,
+  installationId?: string,
+  representation: Representation = "HUMAN",
+  preparationId?: string,
+): Promise<ApiResult<ServiceResponse<K, Representation>>> {
+  if (signal.aborted) {
+    return Promise.resolve({
+      kind: "deliveryFailure",
+      notice: localNotice("cancelled"),
+      dispatched: false,
+    });
+  }
+  try {
+    if (body !== undefined) {
+      if (new TextEncoder().encode(body).length > strictByteProfile.maximumRequestBytes) {
+        throw new Error("Request exceeds its byte allowance.");
+      }
+    }
+  } catch {
+    return Promise.resolve({
+      kind: "deliveryFailure",
+      notice: localNotice("incomplete"),
+      dispatched: false,
+    });
+  }
+  const endpoint = endpoints.find((candidate) => candidate.id === id)!;
+  if (endpoint.requiresInstallation && installationId === undefined) {
+    return Promise.resolve({
+      kind: "deliveryFailure",
+      notice: localNotice("invalidInput"),
+      dispatched: false,
+    });
+  }
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "ClaimGrind-Contract": consumerContractIdentity,
+  };
+  if (endpoint.requiresRepresentation) {
+    headers[representationHeader] = representation;
+  }
+  if (installationId !== undefined) {
+    headers["ClaimGrind-Installation"] = installationId;
+  }
+  if (credential !== undefined) {
+    headers["X-ClaimGrind-Antiforgery"] = credential;
+  }
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+  const observeDate = captureBusinessDateObserver(businessDateScope(id), credential);
+  const network = async (
+    deliveredSignal: AbortSignal,
+  ): Promise<ApiResult<ServiceResponse<K, Representation>>> => {
+    if (deliveredSignal.aborted) {
+      return { kind: "deliveryFailure", notice: localNotice("cancelled"), dispatched: false };
+    }
+    try {
+      const { response, reply } = await retryRateLimited(async () => {
+        const attempted = await sendHttp(
+          endpoint,
+          headers,
+          body,
+          deliveredSignal,
+          preparationId !== undefined,
+        );
+        const decoded = await result(id, attempted, deliveredSignal, input, representation);
+        return { response: attempted, reply: decoded };
+      }, deliveredSignal);
+      reportOwnedSessionLoss(response, deliveredSignal, reply, credential, preparationId);
+      if (!signal.aborted && !deliveredSignal.aborted && reply.kind === "outcome") {
+        observeDate(reply.value);
+      }
+      return reply;
+    } catch {
+      return {
+        kind: "deliveryFailure",
+        notice: localNotice(deliveredSignal.aborted ? "cancelled" : "unreachable"),
+      };
+    }
+  };
+  return network(signal);
+}
+function request<K extends EndpointId>(
+  id: K,
+  credential: string | undefined,
+  body: RequestByEndpoint[K] | undefined,
+  signal?: AbortSignal,
+  installationId?: string,
+): Promise<ApiResult<ServiceResponse<K>>>;
+function request<K extends EndpointId, R extends Representation>(
+  id: K,
+  credential: string | undefined,
+  body: RequestByEndpoint[K] | undefined,
+  signal: AbortSignal | undefined,
+  installationId: string | undefined,
+  representation: R,
+): Promise<ApiResult<ServiceResponse<K, R>>>;
+function request<K extends EndpointId>(
+  id: K,
+  credential: string | undefined,
+  body: RequestByEndpoint[K] | undefined,
+  signal?: AbortSignal,
+  installationId?: string,
+  representation: Representation = "HUMAN",
+): Promise<ApiResult<ServiceResponse<K, Representation>>> {
+  return withinResponseDeadline(
+    (owned) =>
+      send(
+        id,
+        credential,
+        body === undefined ? undefined : JSON.stringify(body),
+        owned,
+        body,
+        installationId,
+        representation,
+      ),
+    signal,
+  );
+}
+export function requestEndpoint<K extends EndpointId>(
+  id: K,
+  credential: string,
+  input: RequestByEndpoint[K],
+  signal?: AbortSignal,
+  installationId?: string,
+): Promise<ApiResult<ServiceResponse<K>>>;
+export function requestEndpoint<K extends EndpointId, R extends Representation>(
+  id: K,
+  credential: string,
+  input: RequestByEndpoint[K],
+  signal: AbortSignal | undefined,
+  installationId: string | undefined,
+  representation: R,
+): Promise<ApiResult<ServiceResponse<K, R>>>;
+export function requestEndpoint<K extends EndpointId>(
+  id: K,
+  credential: string,
+  input: RequestByEndpoint[K],
+  signal?: AbortSignal,
+  installationId?: string,
+  representation: Representation = "HUMAN",
+): Promise<ApiResult<ServiceResponse<K, Representation>>> {
+  return request(id, credential, input, signal, installationId, representation);
+}
+const uploadAttachment = (
+  prepared: PreparedRequest<"operation.execute">,
+  file: File,
+  credential: string,
+  installationId: string,
+  callerSignal: AbortSignal,
+  firstWrite = false,
+): Promise<ApiResult<ServiceResponse<"operation.execute">>> =>
+  withinResponseDeadline(
+    async (signal, admit) => {
+      if (
+        signal.aborted ||
+        operationTask(prepared.input.task).execution !== "ATTACHMENT_UPLOAD" ||
+        file.size > attachmentTransport.maximumFileBytes
+      ) {
+        return { kind: "deliveryFailure", notice: localNotice("cancelled"), dispatched: false };
+      }
+      const form = new FormData();
+      form.append(
+        attachmentTransport.manifestPartName,
+        new Blob([prepared.bytes], { type: attachmentTransport.manifestMediaType }),
+        attachmentTransport.manifestFileName,
+      );
+      form.append(
+        attachmentTransport.filePartName,
+        new Blob([file], { type: attachmentTransport.downloadMediaType }),
+        attachmentTransport.fileName,
+      );
+      const observeDate = captureBusinessDateObserver("RESOURCE", credential);
+      try {
+        const { response, reply } = await retryRateLimited(async () => {
+          const attempted = await sendHttp(
+            { path: attachmentTransport.uploadPath, method: attachmentTransport.method },
+            {
+              Accept: "application/json",
+              "ClaimGrind-Contract": consumerContractIdentity,
+              "ClaimGrind-Installation": installationId,
+              "X-ClaimGrind-Antiforgery": credential,
+              [representationHeader]: "HUMAN",
+            },
+            form,
+            signal,
+            firstWrite,
+          );
+          const decoded = await result(
+            prepared.endpoint,
+            attempted,
+            signal,
+            prepared.input,
+            "HUMAN",
+          );
+          return { response: attempted, reply: decoded };
+        }, signal);
+        if (
+          reply.kind === "outcome" &&
+          response.headers.get("ClaimGrind-Installation") !== installationId
+        ) {
+          return {
+            kind: "deliveryFailure",
+            notice: { kind: "invalidHttp", status: response.status },
+          };
+        }
+        admit(reply);
+        reportOwnedSessionLoss(
+          response,
+          signal,
+          reply,
+          credential,
+          firstWrite ? prepared.input.operationId : undefined,
+        );
+        if (!signal.aborted && reply.kind === "outcome") {
+          observeDate(reply.value);
+        }
+        return reply;
+      } catch {
+        return {
+          kind: "deliveryFailure",
+          notice: localNotice(signal.aborted ? "cancelled" : "unreachable"),
+        };
+      }
+    },
+    callerSignal,
+    attachmentTransport.deadlineMilliseconds,
+  );
+
+export const service = {
+  uploadAttachment,
+  session: (signal?: AbortSignal) => request("session", undefined, undefined, signal),
+  logout: (credential: string) => request("session.logout", credential, {}),
+  context: (credential: string, signal?: AbortSignal) => request("context", credential, {}, signal),
+  get: (caseReference: string, credential: string, signal?: AbortSignal) =>
+    request("case.get", credential, { target: { kind: "REFERENCE", caseReference } }, signal),
+  list: (cursor: string | null, limit: number, credential: string, signal?: AbortSignal) =>
+    request("case.list", credential, { ...(cursor === null ? {} : { cursor }), limit }, signal),
+  peopleList: (cursor: string | null, credential: string, signal?: AbortSignal) =>
+    request(
+      "people.list",
+      credential,
+      { ...(cursor === null ? {} : { cursor }), limit: 50 },
+      signal,
+    ),
+  peopleGrants: (
+    actorId: string,
+    cursor: string | null,
+    credential: string,
+    signal?: AbortSignal,
+  ) =>
+    request(
+      "people.grants",
+      credential,
+      { actorId, ...(cursor === null ? {} : { cursor }), limit: 50 },
+      signal,
+    ),
+  operationGet: (
+    operationId: string,
+    credential: string,
+    installationId: string | undefined,
+    signal?: AbortSignal,
+  ) => request("operation.get", credential, { operationId }, signal, installationId),
+  preview: (
+    prepared: PreparedRequest<"operation.execute">,
+    credential: string,
+    signal?: AbortSignal,
+  ) =>
+    withinResponseDeadline(
+      (owned) =>
+        send(
+          apiEndpoints.operationPreview,
+          credential,
+          prepared.bytes,
+          owned,
+          prepared.input,
+          undefined,
+          "HUMAN",
+          prepared.input.operationId,
+        ),
+      signal,
+    ),
+  execute: (
+    prepared: PreparedRequest<"operation.execute">,
+    credential: string,
+    installationId: string | undefined,
+    firstWrite = false,
+  ) =>
+    withinResponseDeadline((owned) =>
+      send(
+        prepared.endpoint,
+        credential,
+        prepared.bytes,
+        owned,
+        prepared.input,
+        installationId,
+        "HUMAN",
+        firstWrite ? prepared.input.operationId : undefined,
+      ),
+    ),
+};

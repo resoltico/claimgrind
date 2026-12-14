@@ -1,0 +1,75 @@
+# Engineering commands
+
+Use focused checks while editing and `bash eng/verify.sh --fast` for a broader checkpoint.
+Run `bash eng/verify.sh --help` for stages and acceptance selectors. Run
+the applicable final stages once, choosing CI or local execution as their owner. See the
+[verification policy](../docs/contributing.md#verification) for scope and evidence reuse.
+
+| Tool | Responsibility |
+| --- | --- |
+| [Automation contract](../tests/ClaimGrind.AcceptanceTests/AutomationContract/consumer.py) | Run the independent HTTPS and CLI witness with `bash eng/verify.sh automation-contract` |
+| [verify.sh](verify.sh) | Preflight, shared restore/build work, checks and per-stage TRX reports |
+| [check-disclosure-boundary.sh](check-disclosure-boundary.sh) | Builds the server from an isolated source archive and requires the same build to reject a case-detail producer that returns its raw snapshot |
+| [native_test_report.py](native_test_report.py) | Requires every selected native test to pass in the fresh TRX report |
+| [versioning.py](versioning.py) | Evaluated product version, lockfile and toolchain version checks, and release-note extraction |
+| [compose-restart-smoke.sh](compose-restart-smoke.sh) | Builds the evaluation Compose stack and proves `down`/`up` keeps the installation in [CI qualification and scheduled runs](../.github/workflows/compose.yml) |
+| [ci_policy.py](ci_policy.py) | Selects qualification work and checks required GitHub job results and .NET servicing consistency |
+| [validate_advisories.py](validate_advisories.py) | Checks native advisory report coverage before interpreting findings |
+| [ContractGenerator](ClaimGrind.ContractGenerator/Program.fs) | Generates tracked contracts and prepares resolved browser catalogs through the shared Presentation language policy |
+| [generate-cli-unicode.py](generate-cli-unicode.py) | Regenerates CLI break, direction and katakana-run properties from the pinned Unicode Character Database. Pass the extracted UCD directory and use `--check` to verify the resource. |
+| [prepare-browser-catalogs.sh](prepare-browser-catalogs.sh) | Restores the pinned SDK project and emits the browser catalog input under `web/artifacts/catalogs` |
+| [third-party-notices.json](licenses/third-party-notices.json) | Reviewed package/apphost notices; native and acceptance checks verify actual publication contents |
+
+The [release procedure](../docs/contributing.md#releases) explains the owner's inputs to the
+[release workflow](../.github/workflows/release.yml).
+CI success records executed checks, without granting release approval.
+
+The unit stage builds its Debug dependency closure, runs assembly-scoped ArchUnitNET controls and
+qualifies a real host CLI publication: apphost execution, dependency closure, notices and source archive.
+Pull requests use Linux x64 and Chromium. Main pushes, merge groups and manual dispatch use Linux x64,
+Linux musl and macOS ARM64, plus Chromium, Firefox and WebKit. Dependency advisories run on full events
+and dependency-changing PRs. Compose restart runs on full events and PRs that affect the stack.
+Gate checks that every job in scope succeeded.
+The configuration job keeps the Docker and CI SDK images aligned with `global.json` and checks
+that the runtime image and runtime-band NuGet packages use the matching .NET patch.
+
+CI splits native acceptance into `walkthrough` and `remaining` via `CLAIMGRIND_ACCEPTANCE_SHARD`.
+An unset selector runs all native cases. The [CI policy](ci_policy.py) builds the browser shard
+matrix for `CLAIMGRIND_ACCEPTANCE_BROWSER_SHARD` and owns the shard count for each engine. Its
+Chromium allocation puts attachment transport and the design matrix in separate suite budgets.
+Firefox and WebKit select `@engine` cases.
+Each job owns its fixtures. With all engines selected locally, the shard selector applies to Chromium.
+
+The [CI toolchain action](../.github/actions/toolchain/action.yml) caches project NuGet packages
+by runner OS and lockfiles. The formatting job restores its pinned tool separately. Jobs that
+install web packages share the npm download cache keyed by runner OS and the web lockfile. The
+SDK-free frontend job binds that same directory into its Node container. These caches hold
+dependencies and builds still install from the locks and compile independently.
+
+ClaimGrind sets the repository Actions variable `GH_DEPENDENCY_SUBMISSION_SKIP_CACHE=true` for
+GitHub's managed NuGet dependency submission. This keeps the dependency graph upload and avoids
+a second NuGet archive for each topic branch. [GitHub automatic dependency submission](https://docs.github.com/en/code-security/reference/supply-chain-security/automatic-dependency-submission#troubleshoot-automatic-dependency-submission)
+
+`browsers` adds the isolated NSS profile utility after Playwright installs Ubuntu dependencies
+when the CI toolchain requests it. That sequence uses one package index refresh.
+
+`acceptance` runs both complete scopes locally. Offline CLI checks run in-process in unit with one
+published smoke per category. The [verification policy](../docs/contributing.md#verification)
+describes the docs-only Gate and full event coverage.
+Contract generation checks catalog structure, term namespaces, producer arguments and wording
+ownership. Browser production builds verify their prepared catalog input. Frontend verification
+checks the full TypeScript solution and runs the browser unit tests.
+[Wire boundary properties](../tests/ClaimGrind.Tests/Contract/WireBoundaryProperties.fs) exercise
+decoder totality. Hand-authored boundary cases assert acceptance and refusal separately.
+When qualifying a critical assertion, use a disposable checkout, run the selected case unmodified,
+then change the rule and require failure at that assertion. The JSON depth limit and
+[expiry frontier equality](../tests/ClaimGrind.Tests/Domain/ExpiryFrontierTests.fs) are examples.
+[Durable byte examples](../tests/fixtures/durable-vectors.json) carry fixed expectations and
+derivation notes and hand-authored expected bytes. [SQL baseline identity](../src/ClaimGrind.Application/Storage/Schema/Baseline.fs) derives from
+exact embedded source bytes. The installation format is owned by [InstallationFormat.fs](../src/ClaimGrind.RecordFormat/InstallationFormat.fs).
+
+For simultaneous published acceptance processes on one development host, set
+`CLAIMGRIND_ACCEPTANCE_PORT_RANGE=FIRST-LAST` to a different inclusive range for each process.
+Use disjoint ranges within 10000–32767. Each fixture still skips restricted, ephemeral and occupied ports.
+
+See the [glossary](../docs/glossary.md) for project terminology.

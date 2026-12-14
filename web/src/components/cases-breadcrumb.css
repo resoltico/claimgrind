@@ -1,0 +1,21 @@
+@layer components {
+  .cases-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: var(--page-gap);
+    margin-block-end: var(--page-gap);
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+    line-height: var(--line-heading);
+  }
+
+  .cases-breadcrumb > a {
+    min-block-size: 0;
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .cases-breadcrumb > .identifier-value {
+    min-inline-size: 0;
+  }
+}

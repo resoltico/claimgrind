@@ -1,0 +1,767 @@
+{
+  "cli.family.attachment": {
+    "text": "مرفقات الملف",
+    "source": "5c371fd9e78a",
+    "machineMade": true
+  },
+  "cli.attachment.saved": {
+    "text": "تم حفظ المرفق.",
+    "source": "866af90b0880",
+    "machineMade": true
+  },
+  "cli.attachment.destinationInvalid": {
+    "text": "اختر مسار إخراج صالحًا في مجلد موجود.",
+    "source": "d30d123484a7",
+    "machineMade": true
+  },
+  "cli.attachment.destinationOccupied": {
+    "text": "مسار الإخراج موجود بالفعل.",
+    "source": "11b981e1c49f",
+    "machineMade": true
+  },
+  "cli.attachment.possiblePartialFile": {
+    "text": "تعذّرت كتابة المخرجات بالكامل. قد يبقى ملف جزئي.",
+    "source": "89db1c51fd8b",
+    "machineMade": true
+  },
+  "cli.attachment.outputFailed": {
+    "text": "تعذّر حفظ المرفق في الوجهة المحددة.",
+    "source": "915060f3dc90",
+    "machineMade": true
+  },
+  "cli.attachment.unresolved": {
+    "text": "لم يُؤكد الرفع. تحقق من العملية الأصلية باستخدام {statusCommand}. إذا تعذّر استعادة الملف الذي راجعته بعينه، فانتظر التأكيد النهائي على عدم تسجيل العملية قبل بدء رفع آخر.",
+    "source": "7870875bce87",
+    "machineMade": true
+  },
+  "cli.help.defaultValue": {
+    "text": "القيمة الافتراضية هي {value}.",
+    "source": "9756d5de7f5b",
+    "machineMade": true
+  },
+  "cli.beforeDispatchFailure": {
+    "text": "حدث فشل غير متوقع قبل الإرسال.",
+    "source": "dfb0a6878428",
+    "machineMade": true
+  },
+  "cli.callbackAccepted": {
+    "text": "تم تسجيل الدخول. يمكنك إغلاق علامة التبويب هذه والعودة إلى الطرفية.",
+    "source": "1fccb6eb38a8",
+    "machineMade": true
+  },
+  "cli.callbackRefused": {
+    "text": "رُفضت استجابة المصادقة.",
+    "source": "b52b0a24f7df",
+    "machineMade": true
+  },
+  "cli.configurationIssue": {
+    "text": "{setting}: {issue}.",
+    "source": "400400a0cc9b",
+    "machineMade": true
+  },
+  "cli.delivery.unresolved": {
+    "text": "التغيير غير مؤكد. تحقق منه باستخدام {statusCommand} أو أعد إرسال الطلب نفسه باستخدام {retryCommand} ما دام السجل نفسه محفوظًا. بعد الاستعادة، اطلب من مشغّل التثبيت تأكيد أن السجل المستعاد يغطي النتيجة السابقة قبل تكرار التغيير.",
+    "source": "a69195907cbf",
+    "machineMade": true
+  },
+  "cli.failure.AUTHENTICATION_FAILED": {
+    "text": "فشلت المصادقة.",
+    "source": "0ddedf905779",
+    "machineMade": true
+  },
+  "cli.failure.CANCELLED": {
+    "text": "أُلغي الطلب.",
+    "source": "cef7146670a6",
+    "machineMade": true
+  },
+  "cli.failure.CONFIGURATION_INVALID": {
+    "text": "تهيئة CLI غير صالحة.",
+    "source": "cbc456852dbe",
+    "machineMade": true
+  },
+  "cli.failure.CONTRACT_MISMATCH": {
+    "text": "إصدار CLI هذه يختلف عن إصدار الخدمة. استخدم CLI من إصدار ClaimGrind نفسه الذي تستخدمه الخدمة.",
+    "source": "f96b1eb8733c",
+    "machineMade": true
+  },
+  "cli.failure.INSTALLATION_MISMATCH": {
+    "text": "لم يُرسل الطلب: ينتمي هذا الطلب إلى تثبيت آخر. احسمه في تثبيته الأصلي، وأعدّ طلباً جديداً لهذا التثبيت.",
+    "source": "6b7f1bcd4abc",
+    "machineMade": true
+  },
+  "cli.failure.INTERNAL": {
+    "text": "حدث خطأ داخلي في العميل.",
+    "source": "8933e31a1425",
+    "machineMade": true
+  },
+  "cli.failure.INVALID_FRAME": {
+    "text": "إطار الإدخال غير صالح.",
+    "source": "3b27d46b26e6",
+    "machineMade": true
+  },
+  "cli.failure.INVALID_RESPONSE": {
+    "text": "استجابة الخدمة غير صالحة.",
+    "source": "459d594c59b3",
+    "machineMade": true
+  },
+  "cli.failure.RECOVERY_UNAVAILABLE": {
+    "text": "لم يُرسل: تعذّر حفظ السجل المحلي للتغييرات غير المؤكدة. تحقق من المساحة المتاحة وأذونات دليل حالة الاسترداد المُعدّ، ثم حاول مرة أخرى.",
+    "source": "bf924be63a75",
+    "machineMade": true
+  },
+  "cli.failure.SERVICE_UNAVAILABLE": {
+    "text": "الخدمة غير متاحة.",
+    "source": "6468ac9f9bca",
+    "machineMade": true
+  },
+  "cli.family.disclosure": {
+    "text": "عرض سجل الوصول والتصدير",
+    "source": "637731605ab4",
+    "machineMade": true
+  },
+  "cli.family.people": {
+    "text": "الحسابات والوصول",
+    "source": "e5e5c1404727",
+    "machineMade": true
+  },
+  "cli.family.call": {
+    "text": "إرسال طلب منظم واحد",
+    "source": "0e7bfab3d0f9",
+    "machineMade": true
+  },
+  "cli.family.case": {
+    "text": "وقائع الملفات والقرارات",
+    "source": "80b97b9bb858",
+    "machineMade": true
+  },
+  "cli.family.configure": {
+    "text": "احفظ إعدادات الاتصال العامة أو اعرض مصادرها",
+    "source": "63efb28d6a2b",
+    "machineMade": true
+  },
+  "cli.family.context": {
+    "text": "حسابك والتثبيت",
+    "source": "14cc2a6da0af",
+    "machineMade": true
+  },
+  "cli.family.help": {
+    "text": "قراءة مواضيع المساعدة",
+    "source": "997d5cb3102e",
+    "machineMade": true
+  },
+  "cli.family.operation": {
+    "text": "التحقق من تسجيل التغييرات",
+    "source": "bcc19b5882f4",
+    "machineMade": true
+  },
+  "cli.family.recovery": {
+    "text": "التغييرات غير المؤكدة على هذا الحاسوب",
+    "source": "9c665f4a25ff",
+    "machineMade": true
+  },
+  "cli.family.reminder": {
+    "text": "التذكيرات التالية والمتابعات",
+    "source": "15a57eaa58a6",
+    "machineMade": true
+  },
+  "cli.family.schema": {
+    "text": "قراءة مخططات البروتوكول",
+    "source": "185d9926112e",
+    "machineMade": true
+  },
+  "cli.family.batch": {
+    "text": "معالجة طلبات منظمة في جلسة واحدة",
+    "source": "37a69388dd43",
+    "machineMade": true
+  },
+  "cli.family.shell": {
+    "text": "نفّذ أوامر تفاعلية بعد تسجيل دخول واحد",
+    "source": "830d427babdb",
+    "machineMade": true
+  },
+  "cli.family.version": {
+    "text": "عرض إصدار المنتج",
+    "source": "1b36334e67e1",
+    "machineMade": true
+  },
+  "cli.family.work": {
+    "text": "المسؤولية وملخص المعالجة",
+    "source": "cc58af0433de",
+    "machineMade": true
+  },
+  "cli.help.call": {
+    "text": "يقرأ `call` طلب JSON واحدًا من الإدخال القياسي؛ ويقرأ `batch` طلبًا في كل سطر.\nإذا لم يتضمن طلب التغيير معرّف العملية، تنشئه CLI وتطبعه.\nراجع {documentation} للتنسيق والحدود الدقيقة.\nاقرأ نتيجة كل طلب من إطاره في stdout ونتيجة التشغيل كله من رمز خروج batch. عند نهاية الإدخال، تكون الأولوية للنتائج المعلّقة (4)، ثم للأعطال (3)، ثم للرفض (2)، ثم للنجاح (0). تتوقف الدفعة إذا تعذّر تأكيد عملية كتابة، أو حدث إلغاء، أو تعذّر تحديد حدّ إطار آمن، أو فشل الإخراج. رمز فشل الإخراج المقروء آليًا هو 3، أو 4 إذا بقيت عملية كتابة غير مؤكدة.",
+    "source": "22c4a2f45059",
+    "machineMade": true
+  },
+  "cli.help.commands": {
+    "text": "استخدم {command} لعرض الأوامر.\nضع --language و--display-locale قبل كلمات الأمر أو بعدها. وبعد -- تُعامل هذه الخيارات كمعاملات عادية.",
+    "source": "1e72a3c0be4c",
+    "machineMade": true
+  },
+  "cli.help.dryRunUsage": {
+    "text": "مع --dry-run: {usage}",
+    "source": "b498ecb06a43",
+    "machineMade": true
+  },
+  "cli.help.configuration": {
+    "text": "تُحفظ الإعدادات في {profile}. تتجاوزها متغيرات البيئة.\nلا تُحفظ الأسرار؛ قدمها عبر ملف.\nيعرض `claimgrind configure --show` القيم الفعلية ومصادرها.\nراجع {documentation}.",
+    "source": "d2fcf9270df9",
+    "machineMade": true
+  },
+  "cli.help.configure": {
+    "text": "احفظ إعدادات الاتصال العامة واللغة والإعدادات المحلية للعرض في الملف الشخصي.\nتحدد اللغة النص؛ ويحدد --display-locale تنسيق التواريخ والأرقام. الأولوية: الخيار ثم CLAIMGRIND_DISPLAY_LOCALE ثم الملف الشخصي ثم القيمة الافتراضية للغة.\nاستخدم `claimgrind configure --show` لعرض القيم الفعلية ومصادرها.\nقدم الأسرار عبر ملفات؛ ولا تُحفظ في الملف الشخصي.\nراجع {documentation}.",
+    "source": "49801443e09e",
+    "machineMade": true
+  },
+  "cli.help.delivery": {
+    "text": "عند عدم تأكيد التسليم، يطبع رمز الخروج 4 الطلب كما أُرسل.\nاستخدم `claimgrind recovery list` و`claimgrind recovery check` للتحقق من العملية الأصلية. بعد مرور {window} على إعداد التغيير، يمكن للتحقق الناجح أن يؤكد نهائيًا عدم تسجيله في السجل الحالي.\nما دام السجل نفسه محفوظًا، لا تؤدي إعادة إرسال الطلب نفسه إلى تسجيل التغيير مرتين. بعد الاستعادة، اطلب من مشغّل التثبيت تأكيد أن السجل المستعاد يغطي النتيجة السابقة قبل تكرار التغيير.",
+    "source": "7eccced70744",
+    "machineMade": true
+  },
+  "cli.help.examples": {
+    "text": "جهز الطلبات دون اتصال وافحص المخططات ثم أرسل إطارا مقبولا.",
+    "source": "e3260de1bc58",
+    "machineMade": true
+  },
+  "cli.help.globalOptions": {
+    "text": "الخيارات العامة",
+    "source": "52ab73d5c107",
+    "machineMade": true
+  },
+  "cli.help.help": {
+    "text": "استعرض مجموعات الأوامر أو اختر موضوعًا. استخدم --format json للمساعدة المنظمة أو help exit-codes لنتائج العملية.",
+    "source": "e601a5b87c90",
+    "machineMade": true
+  },
+  "cli.help.liveTraversal": {
+    "text": "تتحقق صفحات النص وJSON من الوصول مجددًا، وقد يلزم البدء من الصفحة الأولى. استخدم --consistent-snapshot عندما يكون متاحًا لاشتراط بقاء حالة السجل كما هي.\nيتحقق CSV من رمز المتابعة الخاص به، ولا يمكن استخدامه مع --consistent-snapshot. مع --all --format csv، يبقى ما كُتب سابقًا على stdout إذا رُفضت صفحة لاحقة، وينتهي الأمر بإشعار بأن التصدير غير مكتمل.",
+    "source": "446bd2885523",
+    "machineMade": true
+  },
+  "cli.help.recovery": {
+    "text": "اعرض التغييرات غير المؤكدة باستخدام `recovery list`.\nتحقق من تغيير باستخدام `recovery check ATTEMPT_ID`؛ تنتظر الفحوص التفاعلية إجابة نهائية.\nاستخدم --format json للإخراج الآلي.\nبعد إعادة التشغيل، تتحقق الاستعادة من التغييرات السابقة دون إعادة إرسالها.",
+    "source": "bd12b72bd432",
+    "machineMade": true
+  },
+  "cli.help.schema": {
+    "text": "افحص مخططات الطلبات والردود. مخرجات المخطط بصيغة JSON.",
+    "source": "e211543795a2",
+    "machineMade": true
+  },
+  "cli.help.shell": {
+    "text": "نفذ الأوامر تفاعليًا؛ استخدم `exit` أو EOF للمغادرة.\nتبقى رموز تسجيل الدخول وسجل الأوامر في الذاكرة حتى المغادرة.\nيلغي Ctrl-C الأمر الحالي.\nراجع {documentation} لقواعد الاقتباس والاستعادة.",
+    "source": "0dfa76578807",
+    "machineMade": true
+  },
+  "cli.help.version": {
+    "text": "اعرض إصدار العميل.",
+    "source": "03909c9f41c8",
+    "machineMade": true
+  },
+  "cli.review.confirm": {
+    "text": "هل تريد تسجيل هذه التغييرات؟ [نعم/لا] ",
+    "source": "b05636c3fa99",
+    "machineMade": true
+  },
+  "cli.shell.exitCode": {
+    "text": "رمز الخروج: {code}",
+    "source": "eadf357d1f29",
+    "machineMade": true
+  },
+  "cli.shell.invalidLine": {
+    "text": "علامة اقتباس غير مغلقة أو شرطة مائلة عكسية في نهاية السطر. لم يُنفّذ الأمر.",
+    "source": "bf3c9a053463",
+    "machineMade": true
+  },
+  "cli.text.accessSources": {
+    "text": "الأدوار المباشرة: {direct}؛ الأدوار الموروثة من التثبيت: {inherited}؛ سارية: {effective}",
+    "source": "db07af8055e6",
+    "machineMade": true
+  },
+  "cli.text.code": {
+    "text": "الرمز",
+    "source": "340f463033e0",
+    "machineMade": true
+  },
+  "cli.text.cursorReached": {
+    "text": "توقف عند المؤشر {cursor}.",
+    "source": "db9f554fac80",
+    "machineMade": true
+  },
+  "cli.text.editorCleanupUnavailable": {
+    "text": "تعذّر مسح نص المحرّر الخاص. لم يُحضّر أي طلب. راجع الملفات المؤقتة المحلية قبل إعادة المحاولة.",
+    "source": "c1410b481e98",
+    "machineMade": true
+  },
+  "cli.text.grants": {
+    "text": "تعيينات الأدوار",
+    "source": "920f9fb81509",
+    "machineMade": true
+  },
+  "cli.text.next": {
+    "text": "التالي",
+    "source": "1ff57a29d7c9",
+    "machineMade": true
+  },
+  "cli.text.notRecorded": {
+    "text": "لم يتم التسجيل.",
+    "source": "57a5c6d1c207",
+    "machineMade": true
+  },
+  "cli.text.observed": {
+    "text": "رُصد في {observed} ، تاريخ العمل {businessDate} ({timeZone})",
+    "source": "fe17412aedcf",
+    "machineMade": true
+  },
+  "cli.text.recoveryAttempt": {
+    "text": "المحاولة {attemptId}: {subject} {act}؛ العملية {operationId}. لم يتم التحقق.",
+    "source": "18ecabcfb595",
+    "machineMade": true
+  },
+  "cli.text.recoveryEmpty": {
+    "text": "لا توجد تغييرات غير مؤكدة لهذا الحساب وهذا التثبيت.",
+    "source": "ab182357bd00",
+    "machineMade": true
+  },
+  "cli.text.state": {
+    "text": "الحالة",
+    "source": "a3b50c476732",
+    "machineMade": true
+  },
+  "cli.text.uncertain": {
+    "text": "النتيجة غير محسومة. احتفظ بإطار إعادة المحاولة الدقيق المطبوع على stderr؛ إعادة الطلب المطابق آمنة.",
+    "source": "841daa7d0f2d",
+    "machineMade": true
+  },
+  "cli.text.workBusinessDate": {
+    "text": "تاريخ عمل المتابعة",
+    "source": "46dd9ef417da",
+    "machineMade": true
+  },
+  "cli.text.workTimeZone": {
+    "text": "المنطقة الزمنية للمتابعة",
+    "source": "72823cae55c8",
+    "machineMade": true
+  },
+  "cli.usage.configureOptions": {
+    "text": "يقبل configure الخيار --show وحده أو الإعدادات العامة الموثقة. تُرفض خيارات الأسرار.",
+    "source": "7535de0429b0",
+    "machineMade": true
+  },
+  "cli.usage.duplicateOption": {
+    "text": "تم تقديم الخيار أكثر من مرة: {flag}.",
+    "source": "90db2cf2a04e",
+    "machineMade": true
+  },
+  "cli.usage.extraOperand": {
+    "text": "معامل غير متوقع: {operand}.",
+    "source": "f345f28f8de2",
+    "machineMade": true
+  },
+  "cli.usage.helpOptions": {
+    "text": "استخدم help [topic | family [verb]] مع --format text|json والخيارين الاختياريين --language و--display-locale.",
+    "source": "fee254477993",
+    "machineMade": true
+  },
+  "cli.usage.helpTopic": {
+    "text": "موضوع المساعدة {topic} غير معروف.",
+    "source": "9414003777fd",
+    "machineMade": true
+  },
+  "cli.usage.invalidChoice": {
+    "text": "قيمة غير صالحة {value} للخيار {flag}؛ المتوقع {allowed}.",
+    "source": "c28a48b46590",
+    "machineMade": true
+  },
+  "cli.usage.invalidInteger": {
+    "text": "قيمة عدد صحيح غير صالحة {value} للخيار {flag}.",
+    "source": "01b4154f1e2b",
+    "machineMade": true
+  },
+  "cli.usage.invalidValue": {
+    "text": "قيمة غير صالحة {value} للخيار {flag}.",
+    "source": "8cd141d16cdd",
+    "machineMade": true
+  },
+  "cli.usage.invocation": {
+    "text": "استدعاء {command} غير صالح. لا يقبل هذا الأمر خيارات أو معاملات.",
+    "source": "bab498e8152a",
+    "machineMade": true
+  },
+  "cli.usage.missingOperand": {
+    "text": "المعامل مفقود: {operand}.",
+    "source": "c5a6b674be9d",
+    "machineMade": true
+  },
+  "cli.usage.missingOption": {
+    "text": "الخيار مفقود: {flag}.",
+    "source": "a615f937ef5e",
+    "machineMade": true
+  },
+  "cli.usage.missingValue": {
+    "text": "قيمة الخيار {flag} مفقودة.",
+    "source": "0a7d23d89969",
+    "machineMade": true
+  },
+  "cli.usage.notApplicable": {
+    "text": "لا ينطبق {flag} مع {because}.",
+    "source": "cbbcde131737",
+    "machineMade": true
+  },
+  "cli.usage.requestTooLarge": {
+    "text": "يجب ألا يتجاوز الطلب المجهز {maximumBytes} بايت بترميز UTF-8.",
+    "source": "4be839718a10",
+    "machineMade": true
+  },
+  "cli.usage.schemaOptions": {
+    "text": "يقبل schema اسمًا أو نقطة نهاية واتجاهًا، دون خيارات.",
+    "source": "a2b8d2d6f85e",
+    "machineMade": true
+  },
+  "cli.usage.schemaSelector": {
+    "text": "اختيار المخطط غير معروف. استخدم اسم مخطط أو نقطة نهاية تتبعها request أو response.",
+    "source": "21ee1a2ce6b3",
+    "machineMade": true
+  },
+  "cli.usage.suggestion": {
+    "text": "هل تقصد {suggestion}؟",
+    "source": "7cb1f249afab",
+    "machineMade": true
+  },
+  "cli.usage.synopsis": {
+    "text": "الاستخدام: {synopsis}",
+    "source": "6066483c0647",
+    "machineMade": true
+  },
+  "cli.usage.unknownCommand": {
+    "text": "أمر غير معروف \"{command}\".",
+    "source": "c9553d41670a",
+    "machineMade": true
+  },
+  "cli.usage.unknownOption": {
+    "text": "خيار غير معروف: {flag}.",
+    "source": "54225ccd6234",
+    "machineMade": true
+  },
+  "cli.usage.unknownOptionFor": {
+    "text": "خيار غير معروف \"{flag}\" للأمر \"{command}\".",
+    "source": "a17c1133a2f4",
+    "machineMade": true
+  },
+  "cli.usage.versionOptions": {
+    "text": "لا يقبل الأمر `version` سوى --json.",
+    "source": "0fc41b54d5b1",
+    "machineMade": true
+  },
+  "cli.review.typeTarget": {
+    "text": "اكتب {target} للتأكيد: ",
+    "source": "654ddc36082a",
+    "machineMade": true
+  },
+  "cli.text.pageCount.zero": {
+    "text": "عدد النتائج: {count}.",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.one": {
+    "text": "نتيجة: {count}.",
+    "source": "43c041ab517f",
+    "machineMade": true
+  },
+  "cli.text.pageCount.two": {
+    "text": "نتيجتان: {count}.",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.few": {
+    "text": "عدد النتائج: {count}.",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.many": {
+    "text": "عدد النتائج: {count}.",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageCount.other": {
+    "text": "عدد النتائج: {count}.",
+    "source": "2cbae46b9df3",
+    "machineMade": true
+  },
+  "cli.text.pageMore": {
+    "text": "توجد نتائج أخرى — استخدم --cursor {cursor}.",
+    "source": "ea9dfdf8ab7a",
+    "machineMade": true
+  },
+  "cli.text.pageMoreAll": {
+    "text": "توجد نتائج أخرى — استخدم --cursor {cursor} أو --all.",
+    "source": "a339111148f7",
+    "machineMade": true
+  },
+  "cli.next.correctInput": {
+    "text": "صحّح الحقول المشار إليها ثم أعد المحاولة.",
+    "source": "2c034083a7d5",
+    "machineMade": true
+  },
+  "cli.next.readCurrent": {
+    "text": "اقرأ السجل الحالي وراجعه قبل إعادة المحاولة.",
+    "source": "6d91ac78825c",
+    "machineMade": true
+  },
+  "cli.next.retrySafe": {
+    "text": "أعد إرسال الطلب نفسه تمامًا.",
+    "source": "6971123a315b",
+    "machineMade": true
+  },
+  "cli.next.investigate": {
+    "text": "توقف واطلب من المسؤول فحص المشكلة.",
+    "source": "5b8f17a04e98",
+    "machineMade": true
+  },
+  "cli.next.askAccess": {
+    "text": "اطلب من مالك مراجعة صلاحياتك.",
+    "source": "a18257b39d89",
+    "machineMade": true
+  },
+  "cli.next.askRoles": {
+    "text": "اطلب من مالك منحك الدور: {roles}.",
+    "source": "1519ea1bb543",
+    "machineMade": true
+  },
+  "cli.next.reviewLatest": {
+    "text": "اقرأ أحدث سجل وراجع التغييرات قبل إعادة المحاولة.",
+    "source": "d232a68f0042",
+    "machineMade": true
+  },
+  "cli.next.reviewCommand": {
+    "text": "شغّل {command} وراجع التغييرات.",
+    "source": "cf870c2bb8f5",
+    "machineMade": true
+  },
+  "cli.next.conflictMore": {
+    "text": "توجد تغييرات أخرى — شغّل {command}.",
+    "source": "bc8d51b8ce45",
+    "machineMade": true
+  },
+  "cli.family.note": {
+    "text": "ملاحظات الملف",
+    "source": "54c2a0df2066",
+    "machineMade": true
+  },
+  "cli.help.exitCodes": {
+    "text": "{success} نجاح.\n{rejected} رُفض الطلب.\n{failed} فشل؛ افحص حالة التسليم قبل المحاولة مجددًا.\n{unknown} النتيجة غير معروفة؛ تحقق من العملية الأصلية.\n{usage} خطأ في استخدام الأمر.\n{internalError} خطأ محلي في CLI.\n{cancelled} أُلغي.",
+    "source": "26e472e5465d",
+    "machineMade": true
+  },
+  "cli.family.payment": {
+    "text": "دفعات الملف",
+    "source": "942c7b3fea92",
+    "machineMade": true
+  },
+  "cli.usage.shellInteractiveRequired": {
+    "text": "يتطلب shell طرفية تفاعلية وتسجيل دخول تفاعليًا. استخدم batch للطلبات عبر الأنابيب.",
+    "source": "0444cb8fe219",
+    "machineMade": true
+  },
+  "cli.usage.invalidRange": {
+    "text": "يجب أن تكون قيمة {flag} بين {minimum} و{maximum}؛ القيمة المستلمة: {value}.",
+    "source": "8826c22553e7",
+    "machineMade": true
+  },
+  "cli.failure.AUTHENTICATION_TIMEOUT": {
+    "text": "لم يكتمل تسجيل الدخول خلال دقيقتين. شغّل الأمر مجددًا وأكمل تسجيل الدخول في المتصفح.",
+    "source": "fc5087e49e05",
+    "machineMade": true
+  },
+  "cli.text.operationalUnresolved": {
+    "text": "لم يتم تأكيد نتيجة الأمر. قد يؤثر تكراره في حالة أحدث.",
+    "source": "36c6a1c8ce7e",
+    "machineMade": true
+  },
+  "cli.family.party": {
+    "text": "أطراف الملف",
+    "source": "8eb8f1a7c97c",
+    "machineMade": true
+  },
+  "cli.family.link": {
+    "text": "روابط الملفات المرتبطة",
+    "source": "99bba925fcb4",
+    "machineMade": true
+  },
+  "cli.usage.invalidUuid": {
+    "text": "استخدم معرّف UUID غير صفري يتضمن الشرطات للخيار {flag}.",
+    "source": "43c0091b674b",
+    "machineMade": true
+  },
+  "cli.usage.invalidBoolean": {
+    "text": "استخدم true أو false للخيار {flag}.",
+    "source": "fab3d618d06d",
+    "machineMade": true
+  },
+  "cli.usage.collectionJson": {
+    "text": "استخدم JSON صالحًا لكل صف في {flag}.",
+    "source": "fca50076f4c1",
+    "machineMade": true
+  },
+  "cli.usage.collectionDuplicateMember": {
+    "text": "استخدم كل حقل مرة واحدة على الأكثر في صف {flag}.",
+    "source": "b3d8707365d0",
+    "machineMade": true
+  },
+  "cli.usage.collectionExpectedObject": {
+    "text": "قدّم كائن JSON واحدًا لكل صف في {flag}.",
+    "source": "3fdec4cf8ccc",
+    "machineMade": true
+  },
+  "cli.usage.collectionUnknownMember": {
+    "text": "استخدم أسماء الحقول المدرجة في تعليمات {flag} فقط.",
+    "source": "d6f035190064",
+    "machineMade": true
+  },
+  "cli.usage.collectionInvalidMember": {
+    "text": "استخدم أنواع الحقول والخيارات المدرجة في تعليمات {flag}.",
+    "source": "de16aec361f4",
+    "machineMade": true
+  },
+  "cli.usage.collectionTooLarge": {
+    "text": "يتجاوز صف {flag} الحد المسموح للحجم.",
+    "source": "79a67afc982a",
+    "machineMade": true
+  },
+  "cli.usage.collectionCount": {
+    "text": "قدّم من {minimum} إلى {maximum} صفًا للخيار {flag}.",
+    "source": "b824190ee0f3",
+    "machineMade": true
+  },
+  "cli.failure.RECOVERY_ROOT_NOT_ABSOLUTE": {
+    "text": "اضبط {setting} على مسار مجلد مطلق لاستخدام الاستعادة المحلية.",
+    "source": "5c168d61cfd3",
+    "machineMade": true
+  },
+  "cli.contractIdentities": {
+    "text": "عقد واجهة سطر الأوامر: {local}. عقد الخدمة: {host}.",
+    "source": "3da6268e3a39",
+    "machineMade": true
+  },
+  "cli.usage.configureShowFromShell": {
+    "text": "نفّذ {command} من طرفية نظام التشغيل.",
+    "source": "278514d04b5d",
+    "machineMade": true
+  },
+  "cli.browserOpenManually": {
+    "text": "افتح هذا العنوان في متصفحك لتسجيل الدخول: {url}",
+    "source": "bf2997f0b8c2",
+    "machineMade": true
+  },
+  "cli.review.yesWords": {
+    "text": "نعم",
+    "source": "1af4d99ea229",
+    "machineMade": true
+  },
+  "cli.review.noWords": {
+    "text": "لا",
+    "source": "b1798c9cad20",
+    "machineMade": true
+  },
+  "cli.usage.runHelp": {
+    "text": "شغّل {command}.",
+    "source": "66cccfc35cda",
+    "machineMade": true
+  },
+  "cli.usage.fileMissing": {
+    "text": "الملف غير موجود.",
+    "source": "6607142ec049",
+    "machineMade": true
+  },
+  "cli.usage.fileNotRegular": {
+    "text": "يجب أن يشير المسار إلى ملف عادي.",
+    "source": "07a6b076b45e",
+    "machineMade": true
+  },
+  "cli.usage.fileUnreadable": {
+    "text": "تعذّرت قراءة الملف.",
+    "source": "f60f4735bf99",
+    "machineMade": true
+  },
+  "cli.usage.fileChanged": {
+    "text": "تغيّر الملف أثناء قراءته.",
+    "source": "4f9060d947df",
+    "machineMade": true
+  },
+  "cli.failure.IDENTITY_PROVIDER_UNAVAILABLE": {
+    "text": "موفر الهوية غير متاح.",
+    "source": "00672e8d943a",
+    "machineMade": true
+  },
+  "cli.text.rateLimitedNotSent": {
+    "text": "لم يُرسل الطلب.",
+    "source": "034dd9b05cab",
+    "machineMade": true
+  },
+  "cli.help.commandOptions": {
+    "text": "خيارات الأمر",
+    "source": "dcd9ee1bcd09",
+    "machineMade": true
+  },
+  "cli.help.topics": {
+    "text": "موضوعات المساعدة",
+    "source": "138dc09b288a",
+    "machineMade": true
+  },
+  "cli.help.option.file": {
+    "text": "اقرأ المرفق من هذا الملف.",
+    "source": "35cd45fadc64",
+    "machineMade": true
+  },
+  "cli.help.option.confirm": {
+    "text": "أدخل القيمة الدقيقة المطلوبة في المراجعة.",
+    "source": "7b585931e06e",
+    "machineMade": true
+  },
+  "cli.help.option.output": {
+    "text": "احفظ التنزيل في هذا المسار.",
+    "source": "3dad50b77f6b",
+    "machineMade": true
+  },
+  "cli.help.option.all": {
+    "text": "تابع جميع صفحات الاستعلام.",
+    "source": "1dd372465b6f",
+    "machineMade": true
+  },
+  "cli.help.option.preview": {
+    "text": "راجع التغيير وتلميحات تنفيذه.",
+    "source": "0d9e9b18c00c",
+    "machineMade": true
+  },
+  "cli.help.option.dryRun": {
+    "text": "حضّر الطلب دون اتصال باستخدام نسخ من بيانات السجل.",
+    "source": "630220dcf20e",
+    "machineMade": true
+  },
+  "cli.help.option.installationId": {
+    "text": "اربط الأمر بمعرّف التثبيت هذا.",
+    "source": "149bb7b7f255",
+    "machineMade": true
+  },
+  "cli.help.idFromCommand": {
+    "text": "كما يظهر في `{command}`.",
+    "source": "70bf1a1cf1f2",
+    "machineMade": true
+  },
+  "cli.help.profileUnavailable": {
+    "text": "غير متاح",
+    "source": "ba691ba042bc",
+    "machineMade": true
+  },
+  "cli.usage.unknownSchema": {
+    "text": "المخطط {schema} غير معروف.",
+    "source": "b225f38d662c",
+    "machineMade": true
+  },
+  "cli.usage.confirmationRequired": {
+    "text": "استخدم --confirm {value}.",
+    "source": "32a82133bf0d",
+    "machineMade": true
+  }
+}

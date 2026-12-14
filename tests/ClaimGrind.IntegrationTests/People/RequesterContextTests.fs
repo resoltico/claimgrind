@@ -1,0 +1,633 @@
+module ClaimGrind.IntegrationTests.RequesterContextTests
+
+open System
+open System.Threading.Tasks
+open Expecto
+open Npgsql
+open ClaimGrind.Domain
+open ClaimGrind.Wire
+open ClaimGrind.Presentation
+open ClaimGrind.Application
+open ClaimGrind.Application.Storage
+open ClaimGrind.Application.Reads
+open ClaimGrind.Application.Execution
+open ClaimGrind.Application.Verification
+open ClaimGrind.Application.Contracts
+open ClaimGrind.Application
+open ClaimGrind.TestSupport
+open ClaimGrind.TestSupport.StoreFixtures
+open ClaimGrind.IntegrationTests.VerificationSupport
+
+let private read =
+    function
+    | Outcome.Succeeded value -> value
+    | other -> failtestf "Expected successful request administration: %A" other
+
+let private principal kind subject =
+    PrincipalKey.ofKind kind "https://issuer.example/" subject
+    |> Result.defaultWith (string >> failtest)
+
+let private rows (database: PostgresFixture.Database) statement =
+    task {
+        use! connection = database.OwnerSource.OpenConnectionAsync()
+        return! DatabaseSession.rows connection statement [||] token
+    }
+
+let private unregistered claims outcome =
+    match outcome with
+    | Outcome.Succeeded {
+                            Requester = RequesterState.NotRegistered requester
+                        } ->
+        Expect.equal
+            requester.Claims
+            claims
+            "Only independently admitted authentication hints are returned"
+    | other -> failtestf "Expected NOT_REGISTERED requester: %A" other
+
+let private lifecycle (database: PostgresFixture.Database) =
+    task {
+        let! owner = bootstrap database.Fixture
+        let human = principal PrincipalKind.Human "requesting"
+        let service = principal PrincipalKind.Service "requesting"
+
+        let claims =
+            RequesterClaims.admit
+                (Some "Author hint")
+                (Some "username")
+                (Some "hint@example.invalid")
+                true
+
+        let caller = core database.Fixture human |> Service.withClaims claims
+        let! initial = Service.context caller () token
+        unregistered claims initial
+        let! serviceInitial = Service.context (core database.Fixture service) () token
+        unregistered RequesterClaims.empty serviceInitial
+
+        let! beforeRequest =
+            Service.accessRequests owner { AfterCursor = None; Limit = 10 } token
+
+        Expect.isEmpty (read beforeRequest).Items "Reading status does not submit a request"
+        let! humanRequest = Service.requestAccess caller () token
+        let! serviceRequest = Service.requestAccess (core database.Fixture service) () token
+        Expect.equal humanRequest (Outcome.Succeeded()) "A never-bound human can request access"
+        Expect.equal serviceRequest (Outcome.Succeeded()) "A never-bound service can request access"
+        let! pending = Service.context caller () token
+
+        match pending with
+        | Outcome.Succeeded {
+                                Requester = RequesterState.AccessPending _
+                            } -> ()
+        | other -> failtestf "Expected pending access request: %A" other
+
+        let! before =
+            rows
+                database
+                "SELECT principal_kind,name,first_seen,last_seen FROM claimgrind.access_request ORDER BY principal_kind"
+
+        Expect.equal
+            before.Length
+            2
+            "Human and service requests with the same issuer/subject remain distinct"
+
+        let! listed = Service.accessRequests owner { AfterCursor = None; Limit = 10 } token
+
+        let humanRequest =
+            (read listed).Items |> List.find (fun item -> item.Principal = human)
+
+        Expect.isTrue
+            humanRequest.Claims.EmailVerified
+            "Verified email is stored and returned to the owner"
+
+        let! refreshed = Service.requestAccess (core database.Fixture human) () token
+        Expect.equal refreshed (Outcome.Succeeded()) "Explicit refresh updates the current request"
+
+        let! after =
+            rows
+                database
+                "SELECT principal_kind,name,first_seen,last_seen FROM claimgrind.access_request ORDER BY principal_kind"
+
+        Expect.isNone
+            (DatabaseSession.optional<string> 1 after.Head)
+            "Missing refreshed hints clear older hints"
+
+        Expect.equal after.Head[2] before.Head[2] "Refresh preserves first-seen time"
+
+        let! registered =
+            (task {
+                let! submission =
+                    ClaimGrind.TestSupport.StoreFixtures.personSubmission
+                        (database.Fixture.Store)
+                        ((id database.Fixture 710))
+                        (human)
+                        (None)
+                        "people.register"
+                        (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.ownerProfile))
+
+                return! Service.executeSubmission (owner) submission (token)
+            })
+
+        match registered.Outcome with
+        | ExecuteResult.Accepted _ -> ()
+        | other -> failtestf "Registration failed: %A" other
+
+        let! remaining = rows database "SELECT principal_kind FROM claimgrind.access_request"
+
+        Expect.equal
+            (remaining |> List.map (DatabaseSession.value<string> 0))
+            [ "SERVICE" ]
+            "Registration deletes exactly the matching kind-aware request"
+
+        let! noRoles = Service.context (core database.Fixture human) () token
+
+        match noRoles with
+        | Outcome.Succeeded {
+                                Requester = RequesterState.NoRoles value
+                            } ->
+            Expect.equal
+                value.Self.PrincipalKind
+                PrincipalKind.Human
+                "Registered identity is retained"
+        | other -> failtestf "Expected NO_ROLES: %A" other
+
+        let! denied =
+            Service.actors
+                (core database.Fixture human)
+                {
+                    Role = None
+                    Text = None
+                    AfterCursor = None
+                    Limit = 10
+                }
+                token
+
+        Expect.equal
+            denied
+            (Outcome.Rejected(
+                Refusal.Access(AccessRefusal.RequesterNotActive RequesterKind.NoRoles)
+            ))
+            "Own requester state does not disclose any other endpoint"
+
+        let! _ = verified database
+        return ()
+    }
+
+let private bounded (database: PostgresFixture.Database) =
+    task {
+        do!
+            sql
+                database
+                "INSERT INTO claimgrind.access_request(principal_key,principal_kind,issuer,subject,first_seen,last_seen) SELECT key,'HUMAN','https://issuer.example/','expired-'||n,clock_timestamp()-INTERVAL '31 days',clock_timestamp()-INTERVAL '31 days' FROM unnest($1::text[]) WITH ORDINALITY AS seed(key,n)"
+                [|
+                    box (
+                        Array.init 120 (fun index ->
+                            humanPrincipalKey "https://issuer.example/" ($"expired-{index + 1}"))
+                    )
+                |]
+
+        let! _ =
+            Service.requestAccess
+                (core database.Fixture (principal PrincipalKind.Human "fresh"))
+                ()
+                token
+
+        let! aged =
+            rows
+                database
+                "SELECT count(*) FROM claimgrind.access_request WHERE last_seen<clock_timestamp()-INTERVAL '30 days'"
+
+        Expect.equal
+            (DatabaseSession.value<int64> 0 aged.Head)
+            120L
+            "Refreshing a request does not run housekeeping"
+
+        do! sql database "TRUNCATE claimgrind.access_request" [||]
+
+        do!
+            sql
+                database
+                "INSERT INTO claimgrind.access_request(principal_key,principal_kind,issuer,subject,first_seen,last_seen) SELECT key,'HUMAN','https://issuer.example/','capacity-'||n,clock_timestamp()-INTERVAL '1 hour',clock_timestamp()-INTERVAL '1 hour' FROM unnest($1::text[]) WITH ORDINALITY AS seed(key,n)"
+                [|
+                    box (
+                        Array.init 1000 (fun index ->
+                            humanPrincipalKey "https://issuer.example/" ($"capacity-{index + 1}"))
+                    )
+                |]
+
+        let callers =
+            [ 1..12 ]
+            |> List.map (fun n ->
+                Service.requestAccess
+                    (core database.Fixture (principal PrincipalKind.Human ($"concurrent-{n}")))
+                    ()
+                    token)
+
+        let! results = Task.WhenAll callers
+
+        results
+        |> Array.iter (fun result -> Expect.equal result (Outcome.Succeeded()) "Concurrent request")
+
+        let! capped = rows database "SELECT count(*) FROM claimgrind.access_request"
+
+        Expect.equal
+            (DatabaseSession.value<int64> 0 capped.Head)
+            1000L
+            "Concurrent different principals cannot exceed the global request cap"
+    }
+
+let private lockRace (database: PostgresFixture.Database) =
+    task {
+        let! _ = bootstrap database.Fixture
+        let target = principal PrincipalKind.Human "waiting-registration"
+
+        let entered =
+            TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
+
+        let release =
+            TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
+
+        let original = database.Fixture.Store
+
+        let held =
+            { new IStore with
+                member _.RecordDisclosure(event, token) = original.RecordDisclosure(event, token)
+
+                member _.KeyAttachment attachment = original.KeyAttachment attachment
+                member _.Context query = original.Context query
+                member _.Read operation = original.Read operation
+
+                member _.Write operation =
+                    original.Write
+                        { operation with
+                            Work =
+                                fun tx ->
+                                    task {
+                                        let! result = operation.Work tx
+                                        entered.SetResult()
+                                        do! release.Task
+                                        return result
+                                    }
+                        }
+            }
+
+        let fixture = { database.Fixture with Store = held }
+
+        let registering =
+            (task {
+                let! submission =
+                    ClaimGrind.TestSupport.StoreFixtures.personSubmission
+                        (database.Fixture.Store)
+                        ((id database.Fixture 711))
+                        (target)
+                        (None)
+                        "people.register"
+                        (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.ownerProfile))
+
+                return! Service.executeSubmission ((core fixture fixture.Owner)) submission (token)
+            })
+
+        do! entered.Task.WaitAsync(TimeSpan.FromSeconds 10.)
+        let waiting = Service.requestAccess (core database.Fixture target) () token
+
+        try
+            let mutable blocked = false
+            let deadline = DateTimeOffset.UtcNow.AddSeconds 5.
+
+            use! observer = database.RuntimeSource.OpenConnectionAsync()
+
+            while not blocked && DateTimeOffset.UtcNow < deadline do
+                let! locks =
+                    DatabaseSession.rows
+                        observer
+                        "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'"
+                        [||]
+                        token
+
+                blocked <- DatabaseSession.value<int64> 0 locks.Head > 0L
+
+                if not blocked then
+                    do! Task.Delay 10
+
+            Expect.isTrue blocked "The explicit request waits for the in-flight registration"
+        finally
+            release.TrySetResult() |> ignore
+
+        let! accepted = registering
+
+        match accepted.Outcome with
+        | ExecuteResult.Accepted _ -> ()
+        | other -> failtestf "Registration: %A" other
+
+        let! context = waiting.WaitAsync(TimeSpan.FromSeconds 5.)
+
+        Expect.equal
+            context
+            (Outcome.Rejected(Refusal.People PeopleRefusal.ActorAlreadyRegistered))
+            "The post-lock request sees the committed registration"
+
+        let! retained =
+            rows
+                database
+                "SELECT count(*) FROM claimgrind.access_request WHERE subject='waiting-registration'"
+
+        Expect.equal
+            (DatabaseSession.value<int64> 0 retained.Head)
+            0L
+            "No stale snapshot can reinsert the deleted registration request"
+    }
+
+let private administration (database: PostgresFixture.Database) =
+    task {
+        let fixture = database.Fixture
+        let! owner = bootstrap fixture
+        let human = principal PrincipalKind.Human "admin-target"
+        let service = principal PrincipalKind.Service "admin-target"
+        let audit = principal PrincipalKind.Human "request-auditor"
+
+        let! registered =
+            (task {
+                let! submission =
+                    ClaimGrind.TestSupport.StoreFixtures.personSubmission
+                        (database.Fixture.Store)
+                        ((id database.Fixture 720))
+                        (audit)
+                        (None)
+                        "people.register"
+                        (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.ownerProfile))
+
+                return! Service.executeSubmission (owner) submission (token)
+            })
+
+        acceptedPeople registered
+
+        let! granted =
+            grant
+                owner
+                (id database.Fixture 721)
+                audit
+                {
+                    Role = Role.Auditor
+                    Scope = GrantTarget.Installation
+                }
+                true
+
+        acceptedPeople granted
+
+        for target in [ human; service ] do
+            let! _ = Service.requestAccess (core fixture target) () token
+            ()
+
+        do!
+            sql
+                database
+                "INSERT INTO claimgrind.access_request(principal_key,principal_kind,issuer,subject,first_seen,last_seen) VALUES ($1,'HUMAN','https://issuer.example/','expired-admin',clock_timestamp()-INTERVAL '31 days',clock_timestamp()-INTERVAL '31 days')"
+                [| box (humanPrincipalKey "https://issuer.example/" "expired-admin") |]
+
+        let! before = verified database
+        let! first = Service.accessRequests owner { AfterCursor = None; Limit = 1 } token
+        let first = read first
+        Expect.equal first.Items.Length 1 "Owner page uses the requested limit"
+
+        let cursor =
+            first.NextCursor
+            |> Option.defaultWith (fun () -> failtest "Two live requests need a continuation")
+
+        let! second =
+            Service.accessRequests owner { AfterCursor = Some cursor; Limit = 1 } token
+
+        let second = read second
+        Expect.equal second.Items.Length 1 "Cursor reaches the second identity"
+
+        Expect.equal
+            (first.Items @ second.Items |> List.map _.Principal |> Set.ofList)
+            (set[human
+                 service])
+            "Kind-aware cursor traversal hides expired requests and visits both identities"
+
+        Expect.isTrue
+            (first.Items.Head.LastSeen >= second.Items.Head.LastSeen)
+            "Requests are newest first"
+
+        Expect.isNone second.NextCursor "The live traversal ends"
+
+        let! foreign =
+            Service.accessRequests
+                (Service.create
+                    BuildIdentity.current.Version
+                    (id database.Fixture 999)
+                    fixture.Store
+                    fixture.Calendar
+                    fixture.Owner)
+                { AfterCursor = Some cursor; Limit = 1 }
+                token
+
+        Expect.equal
+            foreign
+            (Outcome.Rejected Refusal.InvalidCursor)
+            "Cursor binds the installation"
+
+        for target, refusal in
+            [
+                audit, AccessRefusal.NotAuthorized Capability.ManageAccess
+                human, AccessRefusal.RequesterNotActive RequesterKind.AccessPending
+                principal PrincipalKind.Human "unknown-manager",
+                AccessRefusal.RequesterNotActive RequesterKind.NotRegistered
+            ] do
+            let actor = core fixture target
+
+            let! denied =
+                Service.accessRequests
+                    actor
+                    {
+                        AfterCursor = Some "malformed"
+                        Limit = 0
+                    }
+                    token
+
+            Expect.equal
+                denied
+                (Outcome.Rejected(Refusal.Access refusal))
+                "Only MANAGE_ACCESS may inspect requests, including diagnostics"
+
+            let! denied = Service.dismissAccessRequest actor (PrincipalKey.toInput human) token
+
+            Expect.equal
+                denied
+                (Outcome.Rejected(Refusal.Access refusal))
+                "READ_ACCESS and an authenticated identity do not permit dismissal"
+
+        let! dismissed =
+            Service.dismissAccessRequest owner (PrincipalKey.toInput human) token
+
+        Expect.equal dismissed (Outcome.Succeeded()) "Owner dismisses one key"
+        let! listed = Service.accessRequests owner { AfterCursor = None; Limit = 50 } token
+
+        Expect.equal
+            ((read listed).Items |> List.map _.Principal)
+            [ service ]
+            "Dismiss does not remove the other principal kind"
+
+        let! replay = Service.dismissAccessRequest owner (PrincipalKey.toInput human) token
+        Expect.equal replay (Outcome.Succeeded()) "Repeated dismissal is harmless"
+        let! after = verified database
+        Expect.equal after before "Request listing and dismissal never append a ledger entry"
+        let! _ = Service.requestAccess (core fixture human) () token
+
+        let! revisited =
+            Service.accessRequests owner { AfterCursor = None; Limit = 50 } token
+
+        Expect.equal
+            (read revisited).Items.Length
+            2
+            "A dismissed caller may request access on a later visit"
+    }
+
+let private mutableContinuation (database: PostgresFixture.Database) =
+    task {
+        let fixture = database.Fixture
+        let! owner = bootstrap fixture
+        let make = principal PrincipalKind.Human
+        let newest, middle, oldest = make "audit-a", make "audit-b", make "audit-c"
+
+        for caller in [ newest; middle; oldest ] do
+            let! _ = Service.requestAccess (core fixture caller) () token
+            ()
+
+        do!
+            sql
+                database
+                "UPDATE claimgrind.access_request SET first_seen=clock_timestamp()-INTERVAL '1 day',last_seen=clock_timestamp()-CASE subject WHEN 'audit-a' THEN INTERVAL '1 hour' WHEN 'audit-b' THEN INTERVAL '2 hours' ELSE INTERVAL '3 hours' END"
+                [||]
+
+        let! first = Service.accessRequests owner { AfterCursor = None; Limit = 1 } token
+        let first = read first
+        Expect.equal (first.Items |> List.map _.Principal) [ newest ] "Fixture starts at A"
+        let! _ = Service.requestAccess (core fixture middle) () token
+
+        let! continued =
+            Service.accessRequests
+                owner
+                {
+                    AfterCursor = first.NextCursor
+                    Limit = 3
+                }
+                token
+
+        let! fresh = Service.accessRequests owner { AfterCursor = None; Limit = 3 } token
+
+        Expect.equal
+            continued
+            (Outcome.Rejected Refusal.TraversalChanged)
+            "A normal refresh changes the authorized traversal"
+
+        Expect.equal
+            ((read fresh).Items |> List.map _.Principal)
+            [ middle; newest; oldest ]
+            "Fresh access-requests page has B, A and C"
+    }
+
+let private utcExpiry (database: PostgresFixture.Database) =
+    task {
+        let fixture = database.Fixture
+        let! owner = bootstrap fixture
+        let oldest = principal PrincipalKind.Human "dst-oldest"
+        let newest = principal PrincipalKind.Human "dst-newest"
+        let seen = DateTimeOffset(2026, 2, 6, 7, 30, 0, TimeSpan.Zero)
+        let equality = DateTimeOffset(2026, 3, 8, 7, 30, 0, TimeSpan.Zero)
+
+        for caller in [ oldest; newest ] do
+            let! _ = Service.requestAccess (core fixture caller) () token
+            ()
+
+        do!
+            sql
+                database
+                "UPDATE claimgrind.access_request SET first_seen=$1,last_seen=CASE subject WHEN 'dst-oldest' THEN $1 ELSE $2 END"
+                [| box seen; box (seen.AddDays 1.) |]
+
+        let at instant =
+            Service.mapStore
+                (fun original ->
+                    { new IStore with
+                        member _.KeyAttachment attachment = original.KeyAttachment attachment
+                        member _.Context request = original.Context request
+                        member _.Write request = original.Write request
+                        member _.RecordDisclosure(event, ct) = original.RecordDisclosure(event, ct)
+
+                        member _.Read request =
+                            original.Read
+                                { request with
+                                    Work =
+                                        fun tx ->
+                                            task {
+                                                let! _ =
+                                                    DatabaseSession.execute
+                                                        tx.Connection
+                                                        "SET LOCAL TIME ZONE 'America/New_York'"
+                                                        [||]
+                                                        tx.CancellationToken
+
+                                                tx.ObservedAt <- instant
+                                                return! request.Work tx
+                                            }
+                                }
+                    })
+                owner
+
+        let! first =
+            Service.accessRequests
+                (at (equality.AddTicks(-10L)))
+                { AfterCursor = None; Limit = 1 }
+                token
+
+        let page = read first
+
+        Expect.equal
+            (page.Items |> List.map _.Principal)
+            [ newest ]
+            "The first page is ordered newest first"
+
+        Expect.isSome page.NextCursor "Both identities are visible immediately before expiry"
+
+        let next =
+            {
+                AfterCursor = page.NextCursor
+                Limit = 1
+            }
+
+        let! exact = Service.accessRequests (at equality) next token
+
+        Expect.equal
+            ((read exact).Items |> List.map _.Principal)
+            [ oldest ]
+            "Exact UTC equality is still visible across spring forward"
+
+        let! after = Service.accessRequests (at (equality.AddTicks(10L))) next token
+
+        Expect.equal
+            after
+            (Outcome.Rejected Refusal.TraversalChanged)
+            "Expiry changes membership without a database write"
+    }
+
+[<Tests>]
+let tests =
+    testList
+        "requester context cache"
+        [
+            testCaseAsync
+                "access-request continuation preserves UTC equality across a non-UTC DST transition"
+                (run utcExpiry)
+            testCaseAsync
+                "access-request continuation requires restart after a requester refresh"
+                (run mutableContinuation)
+            testCaseAsync
+                "owner-only paging and dismissal retain privacy and no ledger effects"
+                (run administration)
+            testCaseAsync
+                "own states refresh hints and preserve kind-aware identities"
+                (run lifecycle)
+            testCaseAsync "expiry is bounded and concurrent capacity stays capped" (run bounded)
+            testCaseAsync
+                "people snapshot follows principal lock after registration commits"
+                (run lockRace)
+        ]

@@ -1,0 +1,41 @@
+@layer views {
+  .next-reminder-cards {
+    display: grid;
+    gap: var(--space-3);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .next-reminder-cards > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    padding-block: var(--space-3);
+    border-block-start: var(--border-width) solid var(--border-subtle);
+    min-inline-size: 0;
+    overflow-wrap: break-word;
+  }
+
+  .next-reminder-cards > li:first-child {
+    border-block-start: 0;
+    padding-block-start: 0;
+  }
+
+  .next-reminder-cards > li:last-child {
+    padding-block-end: 0;
+  }
+
+  .next-reminder-cards > li > * {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .next-reminder-meta,
+  .next-reminder-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+  }
+}

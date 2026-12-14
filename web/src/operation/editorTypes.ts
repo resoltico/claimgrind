@@ -1,0 +1,22 @@
+import type { OperationAffordance } from "./affordances";
+import type { MutationLockChange } from "../hooks/useWorkspaceMutationLock";
+import type { CurrentCase, ProductMetadata, CaseLinkedReceipt } from "../api/service";
+import type { FormValues } from "../protocol/forms";
+import type { OperationBinding, PresentedEntry } from "@contracts/client";
+import type { ActKind } from "./metadata";
+export type OperationEditorProps = {
+  affordance?: OperationAffordance;
+  definition: ProductMetadata;
+  current: CurrentCase | null;
+  observedCase?: CurrentCase | null | undefined;
+  initialAct: ActKind;
+  prefill?: FormValues;
+  entryFacts?: ReadonlyArray<PresentedEntry> | undefined;
+  autoReview?: boolean;
+  binding?: OperationBinding;
+  disclosureAvailable?: boolean;
+  onCaseObserved?: (current: CurrentCase) => void;
+  onClose: () => void;
+  onCommitted: (receipt: CaseLinkedReceipt, operationId: string) => void;
+  onMutationLockChange: MutationLockChange;
+};

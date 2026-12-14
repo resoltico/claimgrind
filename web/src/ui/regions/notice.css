@@ -1,0 +1,28 @@
+@layer components {
+  .region-notice {
+    display: flex;
+    gap: var(--space-3);
+    align-items: start;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    background: var(--tone-info-bg);
+    color: var(--tone-info-text);
+  }
+  .region-notice p {
+    margin: 0;
+    font-weight: 600;
+  }
+  .region-notice[data-tone="WARNING"] {
+    background: var(--warning-bg);
+    color: var(--warning-text);
+  }
+  .region-notice[data-tone="FINAL"] {
+    background: var(--tone-neutral-bg);
+    color: var(--tone-neutral-text);
+  }
+  .receipt .region-notice {
+    background: var(--success-bg);
+    color: var(--success-text);
+  }
+}

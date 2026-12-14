@@ -1,0 +1,183 @@
+@layer components {
+  .incompatible-preferences {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+  }
+
+  .date-with-code {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .review-values > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--space-3);
+  }
+
+  .presentation-controls > div {
+    display: grid;
+    gap: var(--space-1);
+    flex: 1 1 12rem;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    overflow-x: clip;
+  }
+
+  .presentation-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
+    align-items: end;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding-block: var(--space-2);
+    overflow-wrap: break-word;
+  }
+
+  .presentation-controls select {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding: var(--space-2);
+    border: var(--border-width) solid var(--text-secondary);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    background: var(--bg-surface);
+  }
+
+  .presentation-controls small,
+  .presentation-status {
+    flex-basis: 100%;
+  }
+
+  .people-panel {
+    overflow-wrap: break-word;
+  }
+
+  .operation-editor {
+    background: var(--bg-surface);
+    border: var(--border-width) solid var(--border-control);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-1);
+    min-inline-size: 0;
+    padding: var(--space-5);
+    margin-block-start: var(--space-4);
+    background: transparent;
+    box-shadow: none;
+    border: 0;
+    padding: 0;
+    overflow-wrap: break-word;
+  }
+
+  [dir="rtl"] .review-arrow {
+    display: inline-block;
+    transform: scaleX(-1);
+  }
+
+  .review-confirmation {
+    display: inline-flex;
+    gap: var(--space-3);
+    align-items: center;
+    min-block-size: var(--control-target);
+    cursor: pointer;
+  }
+
+  .review-checkmark {
+    display: inline-grid;
+    flex: 0 0 var(--space-5);
+    place-items: center;
+    inline-size: var(--space-5);
+    block-size: var(--space-5);
+    border: 2px solid currentcolor;
+    border-radius: var(--radius-sm);
+  }
+
+  .review-confirmation[data-focus-visible] {
+    outline: var(--focus-width) solid currentcolor;
+    outline-offset: var(--focus-offset);
+  }
+
+  .review-confirmation[data-disabled] {
+    cursor: default;
+    opacity: 0.7;
+  }
+
+  .review-intent {
+    overflow-wrap: break-word;
+    font-size: var(--text-sm);
+  }
+  .review-intent dd {
+    margin: 0;
+  }
+  .review-groups {
+    border-block-start: 1px solid var(--border-control);
+    padding-block-start: var(--space-3);
+  }
+  .review-groups > div {
+    display: grid;
+    gap: var(--space-1);
+    margin-block: var(--space-3);
+  }
+  .review-groups dt {
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+  }
+  .review-groups dd {
+    margin: 0;
+  }
+  .review-request {
+    margin-block: var(--space-4);
+  }
+  .review-request > summary {
+    color: var(--accent-text);
+    cursor: pointer;
+  }
+  .review-advisory {
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+  }
+
+  .plain-text-value {
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    unicode-bidi: isolate;
+  }
+  .scalar-counter[data-over-limit] {
+    color: var(--danger-text);
+  }
+
+  .work-operation {
+    margin-block: var(--space-4);
+    min-inline-size: 0;
+  }
+  .reminder-list ol {
+    padding-inline-start: var(--space-5);
+  }
+  .reminder-list li {
+    border-block-end: 1px solid var(--border-control);
+    padding-block: var(--space-4);
+    overflow-wrap: break-word;
+  }
+  .reminder-list .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .work-attention {
+    border-inline-start: 0.25rem solid var(--danger-text);
+    padding-inline-start: var(--space-3);
+  }
+
+  .case-work dl > div:has(.plain-text-value) {
+    flex-basis: 100%;
+    min-inline-size: 0;
+  }
+}

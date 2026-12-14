@@ -1,0 +1,32 @@
+@layer views {
+  .revision-conflict {
+    padding: var(--space-4);
+    margin-block: var(--space-4);
+    border: var(--border-width) solid var(--warning-text);
+    border-radius: var(--radius-md);
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    min-inline-size: 0;
+  }
+  .revision-conflict h2 {
+    margin-block-start: 0;
+  }
+  .conflict-comparison {
+    table-layout: fixed;
+    inline-size: 100%;
+    border-collapse: collapse;
+    margin-block: var(--space-3);
+  }
+
+  .conflict-comparison :is(th, td) {
+    text-align: start;
+    vertical-align: top;
+    padding: var(--space-2);
+    border-block-end: var(--border-width) solid var(--border-subtle);
+    overflow-wrap: break-word;
+  }
+
+  .revision-conflict .case-timeline {
+    color: var(--text-primary);
+  }
+}

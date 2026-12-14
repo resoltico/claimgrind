@@ -1,0 +1,46 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net11.0": {
+      "FSharp.Core": {
+        "type": "Direct",
+        "requested": "[11.0.102, )",
+        "resolved": "11.0.102",
+        "contentHash": "ID3y/Xrnu9h0Ru9DjpElKngDthlpkRFAosvZIC8nOT7ZSkHwx94PDveovT6ktOKD4VvEEoWnEnamrhRyLANJ2Q=="
+      },
+      "Npgsql": {
+        "type": "Direct",
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "ozQ8GJcEAiW6XSKz2RUpdJDvM4l380BdHx/MRB7QJHL2cTH/0js7f/cisCaYMrZvVUj4/HIW80UjXxI+ikQQzQ=="
+      },
+      "claimgrind.application.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "ClaimGrind.Domain": "[0.1.0, )",
+          "FSharp.Core": "[11.0.102, )"
+        }
+      },
+      "claimgrind.domain": {
+        "type": "Project",
+        "dependencies": {
+          "FSharp.Core": "[11.0.102, )"
+        }
+      },
+      "claimgrind.json": {
+        "type": "Project",
+        "dependencies": {
+          "FSharp.Core": "[11.0.102, )"
+        }
+      },
+      "claimgrind.recordformat": {
+        "type": "Project",
+        "dependencies": {
+          "ClaimGrind.Domain": "[0.1.0, )",
+          "ClaimGrind.Json": "[0.1.0, )",
+          "FSharp.Core": "[11.0.102, )"
+        }
+      }
+    }
+  }
+}

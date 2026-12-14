@@ -1,0 +1,169 @@
+@layer views {
+  .settings-panel {
+    container-type: inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    min-inline-size: 0;
+    max-inline-size: var(--width-settings);
+  }
+  .settings-panel .section-card-body {
+    --settings-card-inset: min(var(--space-4), 4cqi);
+    padding-inline: var(--settings-card-inset);
+  }
+  :is(.settings-panel, .settings-workspace) .section-card-heading > div {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: break-word;
+  }
+  .settings-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
+    padding: 0;
+    min-inline-size: 0;
+    margin-block: var(--space-5);
+    border: none;
+  }
+  .settings-options legend {
+    margin-block-end: var(--space-3);
+    font-weight: 600;
+  }
+  .settings-option:has(input:checked) {
+    border-color: var(--accent-solid);
+    box-shadow: inset 0 0 0 var(--border-width) var(--accent-solid);
+  }
+  .settings-option input {
+    accent-color: var(--accent-solid);
+    min-inline-size: var(--target-minimum);
+    min-block-size: var(--target-minimum);
+    margin: 0;
+  }
+  .settings-accents {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .accent-preview {
+    --preview-solid: var(--preview-green);
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--bg-canvas);
+  }
+  .accent-preview[data-accent="blue"] {
+    --preview-solid: var(--preview-blue);
+  }
+  .accent-preview > span {
+    background: var(--preview-solid);
+    inline-size: 25%;
+    block-size: var(--space-5);
+    border-radius: var(--radius-sm);
+  }
+  .accent-preview > i {
+    block-size: var(--space-2);
+    inline-size: 80%;
+    background: var(--border-subtle);
+    border-radius: var(--radius-sm);
+  }
+  .accent-preview > i:last-child {
+    inline-size: 55%;
+    background: var(--preview-solid);
+  }
+  .settings-preview {
+    color: var(--text-secondary);
+    overflow-wrap: break-word;
+  }
+  .settings-card dd {
+    overflow-wrap: break-word;
+    margin-inline-start: 0;
+    margin-block-end: var(--space-3);
+  }
+  @container (width < 30rem) {
+    .settings-options {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .settings-accents {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .settings-option-caption .field-hint {
+    display: block;
+  }
+
+  .settings-option small {
+    color: var(--text-secondary);
+    display: block;
+    margin-block-start: var(--space-1);
+    font-size: var(--text-xs);
+  }
+
+  .settings-card > label {
+    display: block;
+    margin-block-end: var(--space-2);
+  }
+  .settings-card > select {
+    display: block;
+    inline-size: 100%;
+  }
+  .settings-option.accent-card {
+    display: grid;
+    grid-template-rows: auto auto minmax(1rem, auto);
+    align-content: start;
+    align-items: start;
+  }
+  .settings-option > span {
+    min-inline-size: 0;
+    overflow-wrap: break-word;
+  }
+  @container (width < 20rem) {
+    .settings-accents {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .settings-card {
+    padding-inline: var(--padding-contained-workspace);
+  }
+  .settings-option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    border: var(--border-width) solid var(--border-control);
+    border-radius: var(--radius-sm);
+    padding: var(--space-4);
+    min-block-size: var(--control-target);
+    cursor: pointer;
+    min-inline-size: 0;
+    padding-inline: var(--padding-contained-dialog);
+  }
+  .accent-choice {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    min-inline-size: 0;
+  }
+
+  .settings-session-group {
+    margin-block: var(--space-6);
+    padding-block-start: var(--space-3);
+    border-block-start: var(--border-width) solid var(--border-subtle);
+  }
+}
+
+@layer views {
+  .settings-workspace {
+    max-inline-size: var(--width-settings);
+  }
+
+  .settings-navigation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .settings-navigation a {
+    min-inline-size: 0;
+    overflow-wrap: break-word;
+  }
+}

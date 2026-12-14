@@ -1,0 +1,174 @@
+module ClaimGrind.ServerTests.OidcLiveTests
+
+open ClaimGrind.TestSupport
+
+open System
+open System.Net.Http
+open System.Security.Cryptography
+open System.Security.Cryptography.X509Certificates
+open System.Text.Json
+open System.Threading
+open System.Threading.Tasks
+open Expecto
+open ClaimGrind.Server
+open ClaimGrind.ServerTests.OidcLiveApi
+open ClaimGrind.ServerTests.OidcLiveBrowser
+
+let private wrongRoot issuer =
+    task {
+        use key = RSA.Create 2048
+
+        let request =
+            CertificateRequest(
+                "CN=unrelated-root",
+                key,
+                HashAlgorithmName.SHA256,
+                RSASignaturePadding.Pkcs1
+            )
+
+        request.CertificateExtensions.Add(X509BasicConstraintsExtension(true, false, 0, true))
+
+        use root =
+            request.CreateSelfSigned(
+                DateTimeOffset.UtcNow.AddDays(-1.),
+                DateTimeOffset.UtcNow.AddDays 1.
+            )
+
+        use client = new HttpClient(AuthMiddleware.syntheticTrustHandler root)
+
+        let! denied =
+            task {
+                try
+                    use! _response = client.GetAsync(issuer + "/.well-known/openid-configuration")
+                    return false
+                with :? HttpRequestException ->
+                    return true
+            }
+
+        Expect.isTrue denied "Unrelated issuer CA refused"
+    }
+
+let private qualify
+    (server: IdentityServer.Identity)
+    (stage: string -> unit)
+    (token: CancellationToken)
+    =
+    task {
+        use credentials = JsonDocument.Parse server.Credentials
+
+        let text (name: string) =
+            credentials.RootElement.GetProperty(name).GetString() |> nonNull
+
+        let configuration =
+            {
+                Issuer = Uri server.Issuer
+                TrustRoot = Some server.Root
+                ClientId = text "webClientId"
+                ClientSecret = text "webClientSecret"
+                ApiAudience = text "apiAudience"
+                CliClientId = text "publicClientId"
+                ServiceClientIds = set [ text "serviceClientId"; text "secondServiceClientId" ]
+            }
+
+        stage "TLS refusal"
+        do! wrongRoot server.Issuer
+        use handler = AuthMiddleware.syntheticTrustHandler server.Root
+        handler.UseCookies <- true
+        use identity = new HttpClient(handler, Timeout = TimeSpan.FromSeconds 30.)
+        stage "create Application fixture"
+        use! core = OidcCoreFixture.create configuration.Issuer.AbsoluteUri
+        stage "construct authenticated host"
+        use host = new OidcHostFixture.Host(configuration, server.Root, core.Actor, stage)
+        stage "PKCE browser"
+
+        let! cookies = login host.Client identity credentials.RootElement stage
+
+        let idToken =
+            host.IdToken
+            |> Option.defaultWith (fun () -> failtest "ID token was not observed.")
+
+        let! status = bearerRequest host.Client idToken
+        Expect.equal status 401 "An ID token is not API access"
+        stage "bearer controls"
+        // The service was admitted just before the synthetic browser flow. A real newly
+        // issued credential needs an unambiguous whole second beyond the clock lead.
+        do! Task.Delay(TimeSpan.FromSeconds 3., token)
+
+        do!
+            qualifyBearers
+                server.Issuer
+                identity
+                host.Client
+                credentials.RootElement
+                cookies
+                core.CaseId
+
+        stage "CLI client credentials"
+        do! CliIdentityClient.qualify server host.Client core.InstallationId core.CaseId stage token
+        stage "signing-key rotation"
+        do! qualifyRotation server.Issuer identity host.Client credentials.RootElement
+    }
+
+let private failureCategory (error: exn) =
+    match error with
+    | WebStartupException problem ->
+        System.Text.Encoding.UTF8.GetString(WebStartupDiagnostics.encode problem)
+    | :? HttpRequestException as failure -> "HTTP_" + string failure.HttpRequestError
+    | :? OperationCanceledException -> "CANCELLATION"
+    | :? AssertException -> "ASSERTION"
+    | :? InvalidOperationException -> "INVALID_OPERATION"
+    | :? System.IO.IOException -> "IO"
+    | _ -> "OTHER"
+
+let private liveIdentity () =
+    task {
+        let mutable stage = "create owned fixture"
+
+        use! server =
+            Task.FromResult(
+                new IdentityServer.Identity(
+                    "https://localhost:5443",
+                    15,
+                    IdentityRealm.browserAccounts
+                )
+            )
+
+        use deadline = new CancellationTokenSource(TimeSpan.FromMinutes 3.)
+
+        try
+            stage <- "start owned fixture"
+            do! server.Start deadline.Token
+            do! qualify server (fun value -> stage <- value) deadline.Token
+        with error ->
+            let inner =
+                error.InnerException
+                |> Option.ofObj
+                |> Option.map failureCategory
+                |> Option.defaultValue "NONE"
+
+            printfn "Synthetic fixture failure category: %s; inner=%s" (failureCategory error) inner
+
+            match error with
+            | CredentialDispatchMismatch(bearer, current, mixed) ->
+                printfn
+                    "Synthetic credential dispatch statuses: bearer=%d, case=%d, mixed=%d"
+                    bearer
+                    current
+                    mixed
+            | InvalidBearerAdmission(index, status) ->
+                printfn "Synthetic invalid bearer index %d returned %d" index status
+            | _ -> ()
+
+            return
+                failtest (
+                    "Owned live identity fixture failed at "
+                    + stage
+                    + "; credentials and token values withheld."
+                )
+    }
+
+[<Tests>]
+let tests =
+    testCaseTask
+        "owned Keycloak proves HTTPS, PKCE, bearer refusal controls and key rotation"
+        liveIdentity

@@ -1,0 +1,15 @@
+@layer views {
+  .case-payments > .section-card-body > .money-meter {
+    margin-block: var(--space-4);
+  }
+
+  .payments-empty {
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+  }
+
+  .case-payment-pages {
+    display: grid;
+    gap: var(--space-3);
+  }
+}

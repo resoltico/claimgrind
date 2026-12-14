@@ -1,0 +1,369 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: "1"
+  NO_COLOR: "1"
+
+jobs:
+  configuration:
+    name: Derive qualification scope, matrices and Node image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      platforms: ${{ steps.inputs.outputs.platforms }}
+      engines: ${{ steps.inputs.outputs.engines }}
+      docs_only: ${{ steps.inputs.outputs.docs_only }}
+      advisories: ${{ steps.inputs.outputs.advisories }}
+      compose_restart: ${{ steps.inputs.outputs.compose_restart }}
+      node_image: ${{ steps.inputs.outputs.node_image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: inputs
+        name: Plan qualification
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 eng/ci_policy.py plan
+
+  lint:
+    name: Native formatting and workflow hygiene
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/toolchain # zizmor: ignore[self-repository] -- actionlint 1.7.12 rejects $/ syntax; checkout supplies this action.
+        with:
+          nuget-cache: "false"
+          node: "false"
+      - run: bash eng/verify.sh lint workflows
+      - name: zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          persona: pedantic
+          version: 1.33.1
+          advanced-security: false
+
+  unit:
+    name: Pure tests and compiled architecture (${{ matrix.rid }})
+    needs: [configuration]
+    strategy:
+      fail-fast: true
+      matrix: ${{ fromJSON(needs.configuration.outputs.platforms) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.rid != 'linux-musl-x64'
+        uses: ./.github/actions/toolchain # zizmor: ignore[self-repository] -- actionlint 1.7.12 rejects $/ syntax; checkout supplies this action.
+        with:
+          node: "false"
+      - if: matrix.rid != 'linux-musl-x64'
+        run: bash eng/verify.sh unit
+      - if: matrix.rid == 'linux-musl-x64'
+        name: Run the complete native stage on musl
+        run: |
+          expected_sdk="$(sed -nE 's/^[[:space:]]*"version":[[:space:]]*"([^"]+)".*/\1/p' global.json)"
+          docker run --rm --env CI=true --env NO_COLOR=1 \
+            --env CLAIMGRIND_EXPECTED_SDK="$expected_sdk" \
+            --env CLAIMGRIND_REPORT_OWNER="$(id -u):$(id -g)" \
+            --volume "$PWD:/workspace" --workdir /workspace \
+            mcr.microsoft.com/dotnet/sdk:11.0.101-alpine3.24@sha256:92a0af16d2c12d44bcbac29e985153764654e7242a42f3627cb5e03aa0a71a73 \
+            sh -euc '
+              # Keep private report modes while allowing the host runner to retain evidence.
+              restore_report_owner() {
+                if [ -d /workspace/artifacts/verification ]; then
+                  chown -R "$CLAIMGRIND_REPORT_OWNER" /workspace/artifacts/verification
+                fi
+              }
+              trap restore_report_owner EXIT
+              apk add --no-cache bash=5.3.9-r1 util-linux-misc=2.42.3-r1 python3=3.14.11-r0 tar=1.35-r5
+              test "$(dotnet --version)" = "$CLAIMGRIND_EXPECTED_SDK"
+              git config --global --add safe.directory /workspace
+              bash eng/verify.sh unit
+            '
+
+      - name: Retain verification evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-verification-${{ matrix.rid }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: artifacts/verification/**
+
+  integration:
+    if: needs.configuration.outputs.docs_only != 'true'
+    name: PostgreSQL store tests
+    needs: [configuration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: toolchain
+        uses: ./.github/actions/toolchain # zizmor: ignore[self-repository] -- actionlint 1.7.12 rejects $/ syntax; checkout supplies this action.
+        with:
+          npm-cache: "true"
+      - run: bash eng/verify.sh postgres
+        env:
+          NPM_CONFIG_CACHE: ${{ steps.toolchain.outputs.npm-cache-path }}
+
+      - name: Retain verification evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: integration-verification
+          retention-days: 14
+          if-no-files-found: warn
+          path: artifacts/verification/**
+
+  server:
+    if: needs.configuration.outputs.docs_only != 'true'
+    name: Server host and identity tests
+    needs: [configuration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/toolchain # zizmor: ignore[self-repository] -- actionlint 1.7.12 rejects $/ syntax; checkout supplies this action.
+        with:
+          node: "false"
+      - run: bash eng/verify.sh server
+
+      - name: Retain verification evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-verification
+          retention-days: 14
+          if-no-files-found: warn
+          path: artifacts/verification/**
+
+  frontend:
+    if: needs.configuration.outputs.docs_only != 'true'
+    name: Frontend checks (SDK-free Node container)
+    needs: [configuration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: toolchain
+        uses: ./.github/actions/toolchain # zizmor: ignore[self-repository] -- checkout supplies the pinned SDK action.
+        with:
+          node: "false"
+          npm-cache: "true"
+      - name: Prepare resolved browser catalogs
+        run: bash eng/prepare-browser-catalogs.sh
+      - name: Run frontend in the deployment Node image
+        env:
+          NODE_IMAGE: ${{ needs.configuration.outputs.node_image }}
+          NPM_CONFIG_CACHE: ${{ steps.toolchain.outputs.npm-cache-path }}
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" \
+            --env CI=true --env NO_COLOR=1 --env HOME=/tmp/claimgrind-home \
+            --env NPM_CONFIG_CACHE=/tmp/claimgrind-npm-cache \
+            --env CLAIMGRIND_BROWSER_CATALOGS_PREPARED=1 \
+            --volume "${NPM_CONFIG_CACHE}:/tmp/claimgrind-npm-cache" \
+            --volume "$PWD:/workspace" --workdir /workspace "${NODE_IMAGE}" \
+            bash -euo pipefail -c '
+              mkdir -p "${HOME}"
+              if command -v dotnet >/dev/null 2>&1; then
+                echo "Frontend boundary refuses an executable dotnet SDK/runtime." >&2
+                exit 1
+              fi
+              test "$(node --version)" = "v$(tr -d "\r\n" < .node-version)"
+              npm install --global --ignore-scripts --prefix /tmp/claimgrind-npm "npm@$(node -p "require(\"./web/package.json\").engines.npm")"
+              export PATH="/tmp/claimgrind-npm/bin:${PATH}"
+              test "$(npm --version)" = "$(node -p "require(\"./web/package.json\").engines.npm")"
+              bash eng/verify.sh frontend
+            '
+
+  acceptance_native:
+    if: needs.configuration.outputs.docs_only != 'true'
+    name: Published clients (native, ${{ matrix.shard }})
+    needs: [configuration, frontend]
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [walkthrough, remaining]
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: toolchain
+        uses: ./.github/actions/toolchain # zizmor: ignore[self-repository] -- actionlint 1.7.12 rejects $/ syntax; checkout supplies this action.
+        with:
+          browser-acceptance: "true"
+          npm-cache: "true"
+      - name: Published service and clients
+        env:
+          NPM_CONFIG_CACHE: ${{ steps.toolchain.outputs.npm-cache-path }}
+          CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE: chromium
+          CLAIMGRIND_ACCEPTANCE_SHARD: ${{ matrix.shard }}
+        run: bash eng/verify.sh browsers acceptance-native
+      - name: Retain native published evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: acceptance-verification-native-${{ matrix.shard }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: artifacts/verification/**
+
+  acceptance:
+    if: needs.configuration.outputs.docs_only != 'true'
+    name: Published browsers (${{ matrix.engine }}, ${{ matrix.shard }})
+    needs: [configuration, frontend]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.configuration.outputs.engines) }}
+    runs-on: ubuntu-24.04
+    # Each engine owns its fixture/bootstrap/readback under the 45-minute browser MTP bound.
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: toolchain
+        uses: ./.github/actions/toolchain # zizmor: ignore[self-repository] -- actionlint 1.7.12 rejects $/ syntax; checkout supplies this action.
+        with:
+          browser-acceptance: "true"
+          npm-cache: "true"
+      - name: Published service and clients
+        env:
+          NPM_CONFIG_CACHE: ${{ steps.toolchain.outputs.npm-cache-path }}
+          CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE: ${{ matrix.engine }}
+          CLAIMGRIND_ACCEPTANCE_BROWSER_SHARD: ${{ matrix.shard }}
+        run: bash eng/verify.sh browsers acceptance-browser
+      - name: Retain verification evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: acceptance-verification-${{ matrix.engine }}-${{ strategy.job-index }}
+          retention-days: 3
+          if-no-files-found: warn
+          path: artifacts/verification/**
+
+  advisories:
+    if: needs.configuration.outputs.advisories == 'true'
+    name: Dependency advisories
+    needs: [configuration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/toolchain # zizmor: ignore[self-repository] -- actionlint 1.7.12 rejects $/ syntax; checkout supplies this action.
+      - run: bash eng/verify.sh advisories
+
+  compose_restart:
+    name: Compose stack survives down and up
+    if: needs.configuration.outputs.compose_restart == 'true'
+    needs: [configuration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: toolchain
+        uses: ./.github/actions/toolchain # zizmor: ignore[self-repository] -- actionlint 1.7.12 rejects $/ syntax; checkout supplies this action.
+        with:
+          dotnet: "false"
+          npm-cache: "true"
+      - run: bash eng/compose-restart-smoke.sh
+        env:
+          NPM_CONFIG_CACHE: ${{ steps.toolchain.outputs.npm-cache-path }}
+
+  release_artifacts:
+    name: Build release artifacts without publishing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Validate production configuration
+        run: |
+          set -euo pipefail
+          expected_image="$(jq -er '.supportedMajors[0].containerImage' db/postgresql-baseline.json)"
+          expected_initdb="$(jq -er '.initdbArguments' db/postgresql-baseline.json)"
+          check_postgres() {
+            jq -e --arg image "$expected_image" --arg initdb "$expected_initdb" \
+              '.services.postgres | .image == $image and .environment.POSTGRES_INITDB_ARGS == $initdb' >/dev/null
+          }
+          docker compose --env-file deployment/production/production.env.example \
+            -f deployment/production/compose.yaml --profile administration config --format json | check_postgres
+          config_dir="$(mktemp -d)"
+          trap 'unlink "$config_dir/web.env"; rmdir "$config_dir"' EXIT
+          : > "$config_dir/web.env"
+          CLAIMGRIND_CONFIG_DIR="$config_dir" CLAIMGRIND_COMPOSE_PROJECT=claimgrind-validation \
+            CLAIMGRIND_UID=1654 CLAIMGRIND_GID=1654 CLAIMGRIND_BUSINESS_ZONE=Etc/UTC \
+            CLAIMGRIND_IDENTITY_PORT=5444 CLAIMGRIND_OWNER_SUBJECT=synthetic-owner \
+            CLAIMGRIND_OWNER_NAME='Synthetic owner' \
+            docker compose -f deployment/compose.yaml config --format json | check_postgres
+      - name: Build and verify the distribution
+        env:
+          RELEASE_ARTIFACTS: ${{ runner.temp }}/claimgrind-release
+        run: |
+          set -euo pipefail
+          bash eng/build-release-artifacts.sh "$RELEASE_ARTIFACTS" claimgrind-server:ci
+          cd "$RELEASE_ARTIFACTS"
+          shasum -a 256 -c SHA256SUMS
+          for rid in linux-x64 linux-musl-x64 osx-arm64; do
+            test -f "claimgrind-cli-$rid.tar.gz"
+          done
+          docker image inspect claimgrind-server:ci >/dev/null
+
+  gate:
+    name: Gate
+    if: always()
+    needs: [configuration, lint, unit, integration, server, frontend, acceptance_native, acceptance, advisories, compose_restart, release_artifacts]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require every job in scope
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          DOCS_ONLY: ${{ needs.configuration.outputs.docs_only }}
+          ADVISORIES: ${{ needs.configuration.outputs.advisories }}
+          COMPOSE_RESTART: ${{ needs.configuration.outputs.compose_restart }}
+        run: python3 eng/ci_policy.py gate

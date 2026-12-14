@@ -1,0 +1,3340 @@
+{
+  "source": "Hand-reviewed literal decoding examples. No updater or generated snapshots. Focused tests use builders for behavioral variants and boundary controls.",
+  "cases": [
+    {
+      "name": "disclosure-trail-export-event",
+      "endpoint": "disclosure.trail",
+      "valid": true,
+      "value": {
+        "representation": "DATA",
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "basis": {
+              "observedAt": "2026-11-04T12:00:00.000000Z",
+              "businessDate": "2026-11-04",
+              "timeZone": "Etc/UTC"
+            },
+            "items": [
+              {
+                "id": 42,
+                "recordedAt": "2026-11-04T09:00:00.000000Z",
+                "event": {
+                  "actorId": "10000000-0000-7000-8000-000000000001",
+                  "kind": "EXPORT",
+                  "caseId": null,
+                  "attachmentId": null,
+                  "outcome": "SUCCEEDED",
+                  "export": {
+                    "query": "case.list",
+                    "selection": {
+                      "filtered": true,
+                      "paged": false,
+                      "order": "REFERENCE",
+                      "grouping": null
+                    },
+                    "rowCount": 12
+                  }
+                }
+              }
+            ],
+            "actingAccounts": [],
+            "readableCases": [],
+            "nextCursor": "disclosure-page-two"
+          }
+        }
+      }
+    },
+    {
+      "name": "operation.execute-receipt-unavailable",
+      "endpoint": "operation.execute",
+      "valid": true,
+      "value": {
+        "representation": "DATA",
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "RECEIPT_UNAVAILABLE",
+          "data": null
+        }
+      }
+    },
+    {
+      "name": "operation.execute-receipt-unavailable-rejects-private-detail",
+      "endpoint": "operation.execute",
+      "valid": false,
+      "value": {
+        "representation": "DATA",
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "RECEIPT_UNAVAILABLE",
+          "data": {
+            "caseReference": "CC-MT7E-RJR6-QWHA-6REM-91"
+          }
+        }
+      }
+    },
+    {
+      "name": "people.grants-response-0",
+      "endpoint": "people.grants",
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "actor": {
+              "actor": {
+                "actorId": "10000000-0000-7000-8000-000000000001",
+                "displayName": {
+                  "kind": "ERASED"
+                },
+                "principalKind": "HUMAN",
+                "availability": "DISABLED"
+              },
+              "principal": {
+                "kind": "HUMAN",
+                "issuer": "https://issuer.example/",
+                "subject": "synthetic-grant-target"
+              },
+              "contact": null,
+              "state": "DISABLED",
+              "roles": []
+            },
+            "items": [],
+            "nextCursor": "x",
+            "basis": {
+              "observedAt": "2026-11-04T12:00:00.000000Z",
+              "businessDate": "2026-11-04",
+              "timeZone": "Etc/UTC"
+            },
+            "offers": [],
+            "profileSeed": null,
+            "revision": 1,
+            "canTerminateSessions": false
+          }
+        },
+        "representation": "DATA"
+      },
+      "valid": true
+    },
+    {
+      "name": "people.history-disable",
+      "endpoint": "people.history",
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "entries": [
+              {
+                "recordedAt": "2026-01-01T00:00:00.000000Z",
+                "recordedBy": {
+                  "kind": "ACTOR",
+                  "actor": {
+                    "actorId": "10000000-0000-7000-8000-000000000001",
+                    "displayName": {
+                      "kind": "ERASED"
+                    },
+                    "principalKind": "HUMAN",
+                    "availability": "AVAILABLE"
+                  }
+                },
+                "task": "people.disable",
+                "changes": {
+                  "profiles": {
+                    "before": null,
+                    "after": null
+                  },
+                  "principal": null,
+                  "enabled": {
+                    "before": true,
+                    "after": false
+                  },
+                  "profilePresent": null,
+                  "displayName": null,
+                  "contact": null,
+                  "grants": []
+                },
+                "privateAvailable": true,
+                "references": {
+                  "actors": [],
+                  "cases": []
+                },
+                "target": {
+                  "actorId": "10000000-0000-7000-8000-000000000001",
+                  "displayName": {
+                    "kind": "ERASED"
+                  },
+                  "principalKind": "HUMAN",
+                  "availability": "AVAILABLE"
+                },
+                "operationId": "10000000-0000-7000-8000-000000000006",
+                "position": {
+                  "sequence": 6,
+                  "effectIndex": 0
+                },
+                "operationHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            ],
+            "nextCursor": null,
+            "basis": {
+              "observedAt": "2026-11-04T12:00:00.000000Z",
+              "businessDate": "2026-11-04",
+              "timeZone": "Etc/UTC"
+            }
+          }
+        },
+        "representation": "DATA"
+      },
+      "valid": true
+    },
+    {
+      "name": "people.list-viewer-scoped-responsibility",
+      "endpoint": "people.list",
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "items": [
+              {
+                "principal": {
+                  "kind": "HUMAN",
+                  "issuer": "https://issuer.example/",
+                  "subject": "x"
+                },
+                "actor": {
+                  "actorId": "10000000-0000-7000-8000-000000000001",
+                  "displayName": {
+                    "kind": "NAMED",
+                    "value": "Synthetic person"
+                  },
+                  "principalKind": "HUMAN",
+                  "availability": "DISABLED"
+                },
+                "contact": "Synthetic contact",
+                "responsibleCases": {
+                  "count": 2,
+                  "responsibleActor": "10000000-0000-7000-8000-000000000001",
+                  "view": "ALL",
+                  "lifecycle": "ACTIVE",
+                  "status": "OPENED"
+                },
+                "state": "DISABLED",
+                "roles": []
+              },
+              {
+                "principal": {
+                  "kind": "SERVICE",
+                  "issuer": "https://issuer.example/",
+                  "subject": "x"
+                },
+                "actor": {
+                  "actorId": "10000000-0000-7000-8000-000000000001",
+                  "displayName": {
+                    "kind": "ERASED"
+                  },
+                  "principalKind": "SERVICE",
+                  "availability": "DISABLED"
+                },
+                "contact": null,
+                "state": "DISABLED",
+                "roles": []
+              }
+            ],
+            "nextCursor": "x",
+            "basis": {
+              "observedAt": "2026-11-04T12:00:00.000000Z",
+              "businessDate": "2026-11-04",
+              "timeZone": "Etc/UTC"
+            }
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "request-page",
+      "endpoint": "people.requests",
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "items": [
+              {
+                "principal": {
+                  "kind": "HUMAN",
+                  "issuer": "https://issuer.example/",
+                  "subject": "waiting"
+                },
+                "firstSeen": "2026-11-04T00:00:00.000000Z",
+                "lastSeen": "2026-11-04T01:00:00.000000Z",
+                "claims": {
+                  "name": "Token hint",
+                  "email": "hint@example.invalid",
+                  "emailVerified": false
+                }
+              }
+            ],
+            "nextCursor": null,
+            "basis": {
+              "observedAt": "2026-11-04T12:00:00.000000Z",
+              "businessDate": "2026-11-04",
+              "timeZone": "Etc/UTC"
+            }
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "request-dismissed",
+      "endpoint": "people.requests.dismiss",
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": null
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "case-assignees-named-identity",
+      "endpoint": "case.assignees",
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "basis": {
+              "observedAt": "2026-11-04T12:00:00.000000Z",
+              "businessDate": "2026-11-04",
+              "timeZone": "Europe/Riga"
+            },
+            "items": [
+              {
+                "actorId": "10000000-0000-7000-8000-000000000001",
+                "displayName": {
+                  "kind": "NAMED",
+                  "value": "حساب متاح"
+                },
+                "principalKind": "HUMAN",
+                "availability": "AVAILABLE"
+              }
+            ],
+            "nextCursor": null,
+            "caseId": "20000000-0000-4000-8000-000000000001",
+            "workRevision": 0
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "case-parties-current-choices",
+      "endpoint": "case.parties",
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "basis": {
+              "observedAt": "2026-11-04T12:00:00.000000Z",
+              "businessDate": "2026-11-04",
+              "timeZone": "Europe/Riga"
+            },
+            "items": [
+              {
+                "partyId": "30000000-0000-7000-8000-000000000001",
+                "name": "Synthetic claimant",
+                "role": "CLAIMANT"
+              }
+            ],
+            "nextCursor": null
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "case.get-response-0",
+      "endpoint": "case.get",
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "caseReference": "CC-5NRH-CGNQ-4TR4-80B2-30",
+            "revision": 1,
+            "state": {
+              "kind": "ACTIVE",
+              "fields": {
+                "registration": {
+                  "incidentDate": "2026-01-01",
+                  "receivedDate": "2026-01-01",
+                  "incidentCountry": "LV",
+                  "claimedAmount": "0",
+                  "claimedCurrency": "EUR",
+                  "policyNumber": "x",
+                  "insurerClaimReference": "x"
+                },
+                "finance": {
+                  "decision": {
+                    "paymentDecisionDate": "2026-01-01",
+                    "payableAmount": "0",
+                    "payableCurrency": "EUR"
+                  },
+                  "paymentCount": 0,
+                  "totals": []
+                },
+                "handling": {
+                  "kind": "OPEN"
+                }
+              }
+            },
+            "advice": {
+              "acts": [],
+              "history": "NONE",
+              "maintenance": {
+                "generation": 0,
+                "pauseId": null
+              },
+              "recommended": null,
+              "blocked": [
+                {
+                  "act": "case.amendRegistration",
+                  "reason": {
+                    "code": "NOT_AUTHORIZED",
+                    "action": "ASK_FOR_ACCESS",
+                    "required": "REGISTER"
+                  }
+                },
+                {
+                  "act": "case.correct",
+                  "reason": {
+                    "code": "NOT_AUTHORIZED",
+                    "action": "ASK_FOR_ACCESS",
+                    "required": "REGISTER"
+                  }
+                },
+                {
+                  "act": "case.decide",
+                  "reason": {
+                    "code": "NOT_AUTHORIZED",
+                    "action": "ASK_FOR_ACCESS",
+                    "required": "DECIDE"
+                  }
+                },
+                {
+                  "act": "case.reviseDecision",
+                  "reason": {
+                    "code": "NOT_AUTHORIZED",
+                    "action": "ASK_FOR_ACCESS",
+                    "required": "DECIDE"
+                  }
+                },
+                {
+                  "act": "case.withdrawDecision",
+                  "reason": {
+                    "code": "NOT_AUTHORIZED",
+                    "action": "ASK_FOR_ACCESS",
+                    "required": "DECIDE"
+                  }
+                },
+                {
+                  "act": "case.recordPayment",
+                  "reason": {
+                    "code": "NOT_AUTHORIZED",
+                    "action": "ASK_FOR_ACCESS",
+                    "required": "RECORD_PAYMENT"
+                  }
+                },
+                {
+                  "act": "case.removePayment",
+                  "reason": {
+                    "code": "NOT_AUTHORIZED",
+                    "action": "ASK_FOR_ACCESS",
+                    "required": "RECORD_PAYMENT"
+                  }
+                },
+                {
+                  "act": "case.close",
+                  "reason": {
+                    "code": "NOT_AUTHORIZED",
+                    "action": "ASK_FOR_ACCESS",
+                    "required": "CLOSE"
+                  }
+                },
+                {
+                  "act": "case.reopen",
+                  "reason": {
+                    "code": "NOT_AUTHORIZED",
+                    "action": "ASK_FOR_ACCESS",
+                    "required": "CLOSE"
+                  }
+                },
+                {
+                  "act": "case.void",
+                  "reason": {
+                    "code": "NOT_AUTHORIZED",
+                    "action": "ASK_FOR_ACCESS",
+                    "required": "STEWARD"
+                  }
+                },
+                {
+                  "act": "case.reinstate",
+                  "reason": {
+                    "code": "NOT_AUTHORIZED",
+                    "action": "ASK_FOR_ACCESS",
+                    "required": "STEWARD"
+                  }
+                },
+                {
+                  "act": "case.erase",
+                  "reason": {
+                    "code": "NOT_AUTHORIZED",
+                    "action": "ASK_FOR_ACCESS",
+                    "required": "STEWARD"
+                  }
+                },
+                {
+                  "act": "case.correctPayment",
+                  "reason": {
+                    "code": "NOT_AUTHORIZED",
+                    "action": "ASK_FOR_ACCESS",
+                    "required": "RECORD_PAYMENT"
+                  }
+                }
+              ]
+            },
+            "mine": false,
+            "caseId": "20000000-0000-7000-8000-000000000001",
+            "work": {
+              "responsible": null,
+              "nextReminderDate": null,
+              "nextReminderTiming": "UNSCHEDULED",
+              "basis": {
+                "observedAt": "2026-01-01T12:00:00.000000Z",
+                "businessDate": "2026-01-01",
+                "timeZone": "Etc/UTC"
+              },
+              "revision": 0,
+              "changedAt": null,
+              "recordedBy": null,
+              "summary": null,
+              "nextReminder": null,
+              "pendingReminders": 0,
+              "overdueReminders": 0,
+              "needsNextReminder": true,
+              "canUpdateSummary": false,
+              "canAssign": false,
+              "canCreateReminder": false,
+              "summaryChangedAt": null,
+              "summaryRecordedBy": null
+            },
+            "headline": "NO_PAYMENT_DUE",
+            "attention": ["NO_PENDING_REMINDER", "UNASSIGNED", "READY_TO_CLOSE"],
+            "stages": {
+              "kind": "TRACKER",
+              "current": "PAID",
+              "steps": [
+                {
+                  "stage": "OPENED",
+                  "completed": true,
+                  "date": "2026-01-01",
+                  "amount": {
+                    "amount": "0",
+                    "currency": "EUR"
+                  },
+                  "outcome": null,
+                  "noPaymentDue": false
+                },
+                {
+                  "stage": "DECIDED",
+                  "completed": true,
+                  "date": "2026-01-01",
+                  "amount": {
+                    "amount": "0",
+                    "currency": "EUR"
+                  },
+                  "outcome": null,
+                  "noPaymentDue": false
+                },
+                {
+                  "stage": "PAID",
+                  "completed": true,
+                  "date": null,
+                  "amount": null,
+                  "outcome": null,
+                  "noPaymentDue": true
+                },
+                {
+                  "stage": "CLOSED",
+                  "completed": false,
+                  "date": null,
+                  "amount": null,
+                  "outcome": null,
+                  "noPaymentDue": false
+                }
+              ]
+            },
+            "disposition": null,
+            "nextReminders": [],
+            "changedAt": "2026-11-04T12:00:00.000000Z",
+            "recordedBy": {
+              "actorId": "10000000-0000-7000-8000-000000000001",
+              "displayName": {
+                "kind": "ERASED"
+              },
+              "principalKind": "HUMAN",
+              "availability": "DISABLED"
+            },
+            "notes": {
+              "items": [],
+              "count": 0,
+              "canAdd": false
+            },
+            "latestPayments": [],
+            "familySequence": 1,
+            "parties": [],
+            "partyActs": [],
+            "paymentPayees": []
+          }
+        },
+        "representation": "DATA"
+      },
+      "valid": true
+    },
+    {
+      "name": "case-page-alternatives",
+      "endpoint": "case.list",
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "viewCounts": [],
+            "items": [
+              {
+                "caseReference": "CC-XE9K-MAK4-MB6P-FXMR-33",
+                "revision": 1,
+                "state": {
+                  "kind": "ACTIVE",
+                  "policyNumber": null,
+                  "insurerClaimReference": null,
+                  "incidentDate": null,
+                  "incidentCountry": null,
+                  "parties": {
+                    "CLAIMANT": ["Synthetic claimant"],
+                    "INSURER": ["Synthetic insurer"]
+                  }
+                },
+                "changedAt": "2026-09-07T12:00:00.000000Z",
+                "caseId": "20000000-0000-7000-8000-000000000001",
+                "headline": "UNDECIDED",
+                "attention": ["NO_PENDING_REMINDER", "UNASSIGNED"],
+                "nextReminder": null,
+                "responsible": null,
+                "pendingReminders": 0,
+                "stages": {
+                  "current": "OPENED",
+                  "completed": ["OPENED"]
+                },
+                "paymentCount": 0,
+                "workRevision": 0,
+                "canAssign": false,
+                "latestTransferDate": null,
+                "contributions": [
+                  {
+                    "currency": "EUR",
+                    "claimed": "1000",
+                    "payable": null,
+                    "netPaid": null
+                  }
+                ],
+                "grouping": {
+                  "registeredOn": "2026-09-07",
+                  "receivedOn": null,
+                  "closedOn": null,
+                  "daysOpen": 0,
+                  "outcome": null
+                }
+              },
+              {
+                "caseReference": "CC-DXVB-7GBM-T0DE-MJGH-22",
+                "revision": 2,
+                "state": {
+                  "kind": "VOIDED",
+                  "policyNumber": null,
+                  "insurerClaimReference": null,
+                  "incidentDate": null,
+                  "incidentCountry": null,
+                  "parties": {
+                    "CLAIMANT": ["Synthetic claimant"],
+                    "INSURER": ["Synthetic insurer"]
+                  }
+                },
+                "changedAt": "2026-09-07T12:00:00.000000Z",
+                "caseId": "20000000-0000-7000-8000-000000000001",
+                "headline": "VOIDED",
+                "attention": [],
+                "nextReminder": null,
+                "responsible": null,
+                "pendingReminders": 0,
+                "stages": null,
+                "paymentCount": 0,
+                "workRevision": 0,
+                "canAssign": false,
+                "latestTransferDate": null,
+                "contributions": [
+                  {
+                    "currency": "EUR",
+                    "claimed": "1000",
+                    "payable": null,
+                    "netPaid": null
+                  }
+                ],
+                "grouping": {
+                  "registeredOn": "2026-09-07",
+                  "receivedOn": null,
+                  "closedOn": null,
+                  "daysOpen": 0,
+                  "outcome": null
+                }
+              },
+              {
+                "caseReference": "CC-PM0N-VGH8-3ZA8-9QE1-08",
+                "revision": 3,
+                "state": {
+                  "kind": "ERASED"
+                },
+                "changedAt": "2026-09-07T12:00:00.000000Z",
+                "caseId": "20000000-0000-7000-8000-000000000001",
+                "headline": "ERASED",
+                "attention": [],
+                "nextReminder": null,
+                "responsible": null,
+                "pendingReminders": 0,
+                "stages": null,
+                "paymentCount": 0,
+                "workRevision": 0,
+                "canAssign": false,
+                "latestTransferDate": null,
+                "contributions": [],
+                "grouping": {
+                  "registeredOn": "2026-09-07",
+                  "receivedOn": null,
+                  "closedOn": null,
+                  "daysOpen": 0,
+                  "outcome": null
+                }
+              }
+            ],
+            "nextCursor": "x",
+            "offers": [
+              {
+                "kind": "case.open",
+                "editable": ["field:incidentDate"]
+              },
+              {
+                "kind": "PEOPLE_ACT",
+                "act": "people.register"
+              },
+              {
+                "kind": "PEOPLE_ACT",
+                "act": "people.enable"
+              },
+              {
+                "kind": "PEOPLE_ACT",
+                "act": "people.grant"
+              },
+              {
+                "kind": "PEOPLE_ACT",
+                "act": "people.revoke"
+              },
+              {
+                "kind": "PEOPLE_ACT",
+                "act": "people.disable"
+              }
+            ],
+            "basis": {
+              "observedAt": "2026-01-01T12:00:00.000000Z",
+              "businessDate": "2026-01-01",
+              "timeZone": "Etc/UTC"
+            },
+            "wrongReferenceCheckDigits": false,
+            "exactReference": {
+              "caseId": "20000000-0000-7000-8000-000000000001",
+              "caseReference": "CC-XE9K-MAK4-MB6P-FXMR-33"
+            },
+            "authorizedScopeEmpty": false
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "case.summary-counts-totals",
+      "endpoint": "case.summary",
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "counts": {
+              "total": 2,
+              "lifecycle": [
+                {
+                  "value": "ACTIVE",
+                  "count": 1
+                },
+                {
+                  "value": "VOIDED",
+                  "count": 1
+                },
+                {
+                  "value": "ERASED",
+                  "count": 0
+                }
+              ],
+              "status": [
+                {
+                  "value": "OPENED",
+                  "count": 1
+                },
+                {
+                  "value": "CLOSED",
+                  "count": 1
+                }
+              ],
+              "progress": [
+                {
+                  "value": "UNDECIDED",
+                  "count": 1
+                },
+                {
+                  "value": "DECIDED",
+                  "count": 1
+                },
+                {
+                  "value": "PAID",
+                  "count": 0
+                }
+              ],
+              "assignment": [
+                {
+                  "value": "ASSIGNED_TO_ME",
+                  "count": 0
+                },
+                {
+                  "value": "UNASSIGNED",
+                  "count": 2
+                }
+              ],
+              "nextReminderTiming": [
+                {
+                  "value": "OVERDUE",
+                  "count": 0
+                },
+                {
+                  "value": "TODAY",
+                  "count": 0
+                },
+                {
+                  "value": "UPCOMING",
+                  "count": 0
+                },
+                {
+                  "value": "UNSCHEDULED",
+                  "count": 1
+                },
+                {
+                  "value": "INACTIVE",
+                  "count": 1
+                }
+              ]
+            },
+            "basis": {
+              "observedAt": "2026-01-01T12:00:00.000000Z",
+              "businessDate": "2026-01-01",
+              "timeZone": "Etc/UTC"
+            },
+            "authorizedScopeEmpty": false,
+            "groups": [
+              {
+                "group": null,
+                "count": 2,
+                "currencies": [
+                  {
+                    "currency": "EUR",
+                    "claimed": {
+                      "amount": "1999999999999999999.998",
+                      "cases": 2
+                    },
+                    "payable": {
+                      "amount": "999999999999999999.999",
+                      "cases": 1
+                    },
+                    "netPaid": null
+                  }
+                ]
+              }
+            ],
+            "nextCursor": null
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "case.timeline-mixed-changes",
+      "endpoint": "case.timeline",
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "basis": {
+              "observedAt": "2026-01-01T12:00:00.000000Z",
+              "businessDate": "2026-01-01",
+              "timeZone": "Etc/UTC"
+            },
+            "caseId": "40000000-0000-7000-8000-000000000001",
+            "caseReference": "CC-XE9K-MAK4-MB6P-FXMR-33",
+            "items": [
+              {
+                "operationId": "20000000-0000-7000-8000-000000000003",
+                "position": {
+                  "sequence": 3,
+                  "effectIndex": 1
+                },
+                "operationHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "recordedAt": "2026-01-01T12:00:00.000000Z",
+                "recordedBy": {
+                  "actorId": "10000000-0000-7000-8000-000000000001",
+                  "displayName": {
+                    "kind": "NAMED",
+                    "value": "Synthetic author"
+                  },
+                  "principalKind": "HUMAN",
+                  "availability": "AVAILABLE"
+                },
+                "subject": {
+                  "task": "reminder.completeAndPlanNext",
+                  "partKind": "REMINDER",
+                  "partId": "30000000-0000-7000-8000-000000000003",
+                  "revision": 1
+                },
+                "changes": {
+                  "kind": "DISCLOSED",
+                  "items": [
+                    {
+                      "kind": "REMINDER",
+                      "change": {
+                        "reminderId": "30000000-0000-7000-8000-000000000003",
+                        "action": {
+                          "before": null,
+                          "after": "Next reminder"
+                        },
+                        "due": {
+                          "before": null,
+                          "after": "2026-01-02"
+                        },
+                        "kind": {
+                          "before": null,
+                          "after": "FOLLOW_UP"
+                        },
+                        "doneOn": null,
+                        "state": {
+                          "before": null,
+                          "after": "PENDING"
+                        }
+                      }
+                    }
+                  ],
+                  "overview": {
+                    "event": {
+                      "kind": "REMINDER_PLANNED",
+                      "messageId": "timeline.event.reminderPlanned",
+                      "action": "Next reminder",
+                      "due": "2026-01-02"
+                    },
+                    "highlights": []
+                  }
+                }
+              },
+              {
+                "operationId": "20000000-0000-7000-8000-000000000003",
+                "position": {
+                  "sequence": 3,
+                  "effectIndex": 0
+                },
+                "operationHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "recordedAt": "2026-01-01T12:00:00.000000Z",
+                "recordedBy": {
+                  "actorId": "10000000-0000-7000-8000-000000000001",
+                  "displayName": {
+                    "kind": "NAMED",
+                    "value": "Synthetic author"
+                  },
+                  "principalKind": "HUMAN",
+                  "availability": "AVAILABLE"
+                },
+                "subject": {
+                  "task": "reminder.completeAndPlanNext",
+                  "partKind": "REMINDER",
+                  "partId": "30000000-0000-7000-8000-000000000002",
+                  "revision": 2
+                },
+                "changes": {
+                  "kind": "DISCLOSED",
+                  "items": [
+                    {
+                      "kind": "REMINDER",
+                      "change": {
+                        "reminderId": "30000000-0000-7000-8000-000000000002",
+                        "action": null,
+                        "due": null,
+                        "kind": null,
+                        "doneOn": {
+                          "before": null,
+                          "after": "2026-01-01"
+                        },
+                        "state": {
+                          "before": "PENDING",
+                          "after": "COMPLETED"
+                        }
+                      }
+                    }
+                  ],
+                  "overview": {
+                    "event": {
+                      "kind": "REMINDER_COMPLETED",
+                      "messageId": "timeline.event.reminderCompleted",
+                      "action": "Completed action"
+                    },
+                    "highlights": []
+                  }
+                }
+              },
+              {
+                "operationId": "20000000-0000-7000-8000-000000000002",
+                "position": {
+                  "sequence": 2,
+                  "effectIndex": 0
+                },
+                "operationHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "recordedAt": "2026-01-01T12:00:00.000000Z",
+                "recordedBy": {
+                  "actorId": "10000000-0000-7000-8000-000000000001",
+                  "displayName": {
+                    "kind": "NAMED",
+                    "value": "Synthetic author"
+                  },
+                  "principalKind": "HUMAN",
+                  "availability": "AVAILABLE"
+                },
+                "subject": {
+                  "task": "work.update",
+                  "partKind": "WORK",
+                  "partId": "40000000-0000-7000-8000-000000000001",
+                  "revision": 2
+                },
+                "changes": {
+                  "kind": "DISCLOSED",
+                  "items": [
+                    {
+                      "kind": "RESPONSIBILITY",
+                      "change": {
+                        "before": {
+                          "actorId": "10000000-0000-7000-8000-000000000002",
+                          "displayName": {
+                            "kind": "NAMED",
+                            "value": "Previous person"
+                          },
+                          "principalKind": "HUMAN",
+                          "availability": "DISABLED"
+                        },
+                        "after": {
+                          "actorId": "10000000-0000-7000-8000-000000000003",
+                          "displayName": {
+                            "kind": "NAMED",
+                            "value": "Current person"
+                          },
+                          "principalKind": "HUMAN",
+                          "availability": "AVAILABLE"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "HANDLING_SUMMARY",
+                      "change": {
+                        "before": null,
+                        "after": "Review the supplied evidence"
+                      }
+                    }
+                  ],
+                  "overview": {
+                    "event": {
+                      "kind": "RESPONSIBILITY_ASSIGNED",
+                      "messageId": "timeline.event.responsibilityAssigned",
+                      "person": {
+                        "actorId": "10000000-0000-7000-8000-000000000003",
+                        "displayName": {
+                          "kind": "NAMED",
+                          "value": "Current person"
+                        },
+                        "principalKind": "HUMAN",
+                        "availability": "AVAILABLE"
+                      }
+                    },
+                    "highlights": [
+                      {
+                        "kind": "CHANGE",
+                        "index": 1
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "operationId": "20000000-0000-7000-8000-000000000001",
+                "position": {
+                  "sequence": 1,
+                  "effectIndex": 0
+                },
+                "operationHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "recordedAt": "2026-01-01T12:00:00.000000Z",
+                "recordedBy": {
+                  "actorId": "10000000-0000-7000-8000-000000000001",
+                  "displayName": {
+                    "kind": "NAMED",
+                    "value": "Synthetic author"
+                  },
+                  "principalKind": "HUMAN",
+                  "availability": "AVAILABLE"
+                },
+                "subject": {
+                  "task": "case.open",
+                  "partKind": "CASE",
+                  "partId": "40000000-0000-7000-8000-000000000001",
+                  "revision": 1
+                },
+                "changes": {
+                  "kind": "DISCLOSED",
+                  "items": [
+                    {
+                      "kind": "LIFECYCLE",
+                      "change": {
+                        "before": null,
+                        "after": "ACTIVE"
+                      }
+                    },
+                    {
+                      "kind": "CASE_MONEY",
+                      "change": {
+                        "field": "claimedAmount",
+                        "change": {
+                          "before": null,
+                          "after": {
+                            "amount": "1000",
+                            "currency": "EUR"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kind": "CASE_FIELD",
+                      "change": {
+                        "field": "status",
+                        "before": null,
+                        "after": {
+                          "kind": "STATUS",
+                          "value": "OPENED"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "CASE_FIELD",
+                      "change": {
+                        "field": "caseReference",
+                        "before": null,
+                        "after": {
+                          "kind": "REFERENCE",
+                          "value": "CC-XE9K-MAK4-MB6P-FXMR-33"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "CASE_FIELD",
+                      "change": {
+                        "field": "policyNumber",
+                        "before": null,
+                        "after": {
+                          "kind": "TEXT",
+                          "value": "Synthetic claimant"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "CASE_FIELD",
+                      "change": {
+                        "field": "incidentDate",
+                        "before": null,
+                        "after": {
+                          "kind": "DATE",
+                          "value": "2026-01-01"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "CASE_FIELD",
+                      "change": {
+                        "field": "incidentCountry",
+                        "before": null,
+                        "after": {
+                          "kind": "COUNTRY",
+                          "value": "LV"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "CASE_FIELD",
+                      "change": {
+                        "field": "incidentDescription",
+                        "before": null,
+                        "after": {
+                          "kind": "TEXT",
+                          "value": "Two paragraphs\nSecond paragraph"
+                        }
+                      }
+                    }
+                  ],
+                  "overview": {
+                    "event": {
+                      "kind": "PART_CASE_RECORDED"
+                    },
+                    "highlights": []
+                  }
+                }
+              }
+            ],
+            "nextCursor": null,
+            "disclosure": "FULL",
+            "attachmentDisclosure": 0
+          }
+        },
+        "representation": "DATA"
+      },
+      "valid": true
+    },
+    {
+      "name": "context-all-advice",
+      "endpoint": "context",
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "requester": {
+              "kind": "ACTIVE",
+              "authorityVersion": 1,
+              "productVersion": "x",
+              "businessDate": "2026-01-01",
+              "timeZone": "x",
+              "offers": [
+                {
+                  "kind": "case.open",
+                  "editable": ["field:incidentDate"]
+                },
+                {
+                  "kind": "PEOPLE_ACT",
+                  "act": "people.register"
+                },
+                {
+                  "kind": "PEOPLE_ACT",
+                  "act": "people.enable"
+                },
+                {
+                  "kind": "PEOPLE_ACT",
+                  "act": "people.grant"
+                },
+                {
+                  "kind": "PEOPLE_ACT",
+                  "act": "people.revoke"
+                },
+                {
+                  "kind": "PEOPLE_ACT",
+                  "act": "people.disable"
+                }
+              ],
+              "capabilities": [
+                "READ_CASE",
+                "READ_HISTORY",
+                "READ_HISTORY_FULL",
+                "REGISTER",
+                "DECIDE",
+                "RECORD_PAYMENT",
+                "CLOSE",
+                "STEWARD",
+                "MANAGE_ACCESS",
+                "READ_ACCESS"
+              ],
+              "views": ["CASES", "PEOPLE", "OPERATIONS"],
+              "hasScopedCases": false,
+              "actorId": "10000000-0000-7000-8000-000000000001",
+              "installationId": "90000000-0000-7000-8000-000000000001",
+              "maintenance": {
+                "generation": 0,
+                "pauseId": null
+              },
+              "self": {
+                "actorId": "10000000-0000-7000-8000-000000000001",
+                "displayName": {
+                  "kind": "ERASED"
+                },
+                "principalKind": "HUMAN",
+                "availability": "AVAILABLE"
+              },
+              "observedAt": "2026-01-01T12:00:00.000000Z",
+              "issuer": "https://issuer.example/",
+              "roles": [
+                {
+                  "role": "CASE_READER",
+                  "installation": true,
+                  "caseCount": 0
+                }
+              ]
+            }
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "operation.execute.case-response-0",
+      "endpoint": "operation.execute",
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "ACCEPTED",
+          "data": {
+            "operationId": "10000000-0000-7000-8000-000000000001",
+            "position": {
+              "sequence": 1,
+              "entryHash": "0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            "recordedAt": "2026-01-01T00:00:00.000000Z",
+            "recordedBy": {
+              "kind": "ACTOR",
+              "actor": {
+                "actorId": "10000000-0000-7000-8000-000000000001",
+                "displayName": {
+                  "kind": "ERASED"
+                },
+                "principalKind": "HUMAN",
+                "availability": "AVAILABLE"
+              }
+            },
+            "subject": {
+              "kind": "CASE",
+              "caseReference": "CC-5NRH-CGNQ-4TR4-80B2-30",
+              "revision": 1,
+              "act": "case.open",
+              "snapshot": {
+                "kind": "DISCLOSED",
+                "state": {
+                  "kind": "ACTIVE",
+                  "fields": {
+                    "registration": {
+                      "incidentDate": "2026-01-01",
+                      "receivedDate": "2026-01-01",
+                      "incidentCountry": "LV",
+                      "claimedAmount": "0",
+                      "claimedCurrency": "EUR",
+                      "policyNumber": "x",
+                      "insurerClaimReference": "x"
+                    },
+                    "finance": {
+                      "decision": {
+                        "paymentDecisionDate": "2026-01-01",
+                        "payableAmount": "0",
+                        "payableCurrency": "EUR"
+                      },
+                      "paymentCount": 0,
+                      "totals": []
+                    },
+                    "handling": {
+                      "kind": "OPEN"
+                    }
+                  }
+                },
+                "disposition": null,
+                "recordedFields": [
+                  "incidentDate",
+                  "receivedDate",
+                  "incidentCountry",
+                  "incidentDescription",
+                  "policyNumber",
+                  "insurerClaimReference",
+                  "claimedAmount",
+                  "claimedCurrency"
+                ],
+                "payments": [],
+                "balances": []
+              },
+              "caseId": "10000000-0000-7000-8000-000000000001"
+            },
+            "basis": {
+              "observedAt": "2026-01-01T00:00:00.000000Z",
+              "businessDate": "2026-01-01",
+              "timeZone": "Etc/UTC"
+            }
+          }
+        },
+        "representation": "DATA"
+      },
+      "valid": true
+    },
+    {
+      "name": "lookup-accepted-case",
+      "endpoint": "operation.get",
+      "value": {
+        "outcome": {
+          "kind": "ACCEPTED",
+          "data": {
+            "receipt": {
+              "operationId": "10000000-0000-7000-8000-000000000001",
+              "position": {
+                "sequence": 1,
+                "entryHash": "0000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "recordedAt": "2026-01-01T00:00:00.000000Z",
+              "recordedBy": {
+                "kind": "ACTOR",
+                "actor": {
+                  "actorId": "10000000-0000-7000-8000-000000000001",
+                  "displayName": {
+                    "kind": "ERASED"
+                  },
+                  "principalKind": "HUMAN",
+                  "availability": "AVAILABLE"
+                }
+              },
+              "subject": {
+                "kind": "CASE",
+                "caseReference": "CC-5NRH-CGNQ-4TR4-80B2-30",
+                "revision": 1,
+                "act": "case.open",
+                "snapshot": {
+                  "kind": "DISCLOSED",
+                  "state": {
+                    "kind": "ACTIVE",
+                    "fields": {
+                      "registration": {
+                        "incidentDate": "2026-01-01",
+                        "receivedDate": "2026-01-01",
+                        "incidentCountry": "LV",
+                        "claimedAmount": "0",
+                        "claimedCurrency": "EUR",
+                        "policyNumber": "x",
+                        "insurerClaimReference": "x"
+                      },
+                      "finance": {
+                        "decision": {
+                          "paymentDecisionDate": "2026-01-01",
+                          "payableAmount": "0",
+                          "payableCurrency": "EUR"
+                        },
+                        "paymentCount": 0,
+                        "totals": []
+                      },
+                      "handling": {
+                        "kind": "OPEN"
+                      }
+                    }
+                  },
+                  "disposition": null,
+                  "recordedFields": [
+                    "incidentDate",
+                    "receivedDate",
+                    "incidentCountry",
+                    "incidentDescription",
+                    "policyNumber",
+                    "insurerClaimReference",
+                    "claimedAmount",
+                    "claimedCurrency"
+                  ],
+                  "payments": [],
+                  "balances": []
+                },
+                "caseId": "10000000-0000-7000-8000-000000000001"
+              },
+              "basis": {
+                "observedAt": "2026-01-01T00:00:00.000000Z",
+                "businessDate": "2026-01-01",
+                "timeZone": "Etc/UTC"
+              }
+            },
+            "byRequester": true
+          }
+        },
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "representation": "DATA"
+      },
+      "valid": true
+    },
+    {
+      "name": "review-all-fields",
+      "endpoint": "operation.preview",
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "REVIEWED",
+          "data": {
+            "review": {
+              "task": "case.correct",
+              "target": {
+                "kind": "CASE",
+                "caseId": "10000000-0000-7000-8000-000000000001",
+                "caseReference": "CC-5NRH-CGNQ-4TR4-80B2-30"
+              },
+              "binding": {
+                "kind": "CASE",
+                "target": {
+                  "kind": "ID",
+                  "caseId": "10000000-0000-7000-8000-000000000001"
+                },
+                "expectedRevision": 1
+              },
+              "references": {
+                "actors": [],
+                "cases": []
+              },
+              "changes": [
+                {
+                  "partId": "10000000-0000-7000-8000-000000000001",
+                  "revision": 2,
+                  "description": {
+                    "kind": "CASE",
+                    "changes": {
+                      "values": {
+                        "before": {
+                          "registration": {
+                            "incidentDate": "2026-01-01",
+                            "receivedDate": "2026-01-01",
+                            "incidentCountry": "LV",
+                            "claimedAmount": "0",
+                            "claimedCurrency": "EUR",
+                            "policyNumber": "x",
+                            "insurerClaimReference": "x"
+                          },
+                          "finance": {
+                            "decision": {
+                              "paymentDecisionDate": "2026-01-01",
+                              "payableAmount": "0",
+                              "payableCurrency": "EUR"
+                            },
+                            "paymentCount": 0,
+                            "totals": []
+                          },
+                          "handling": {
+                            "kind": "OPEN"
+                          }
+                        },
+                        "after": {
+                          "registration": {
+                            "incidentDate": "2025-12-28",
+                            "receivedDate": "2025-12-29",
+                            "incidentCountry": "JP",
+                            "claimedAmount": "1234.56",
+                            "claimedCurrency": "EUR",
+                            "incidentDescription": "Changed narrative",
+                            "policyNumber": "After claimant",
+                            "insurerClaimReference": "After insurer"
+                          },
+                          "finance": {
+                            "decision": {
+                              "paymentDecisionDate": "2025-12-30",
+                              "payableAmount": "1",
+                              "payableCurrency": "BHD"
+                            },
+                            "paymentCount": 0,
+                            "totals": []
+                          },
+                          "handling": {
+                            "kind": "OPEN"
+                          }
+                        }
+                      },
+                      "lifecycle": null,
+                      "fields": [
+                        {
+                          "field": "incidentDate",
+                          "before": {
+                            "kind": "DATE",
+                            "value": "2026-01-01"
+                          },
+                          "after": {
+                            "kind": "DATE",
+                            "value": "2025-12-28"
+                          }
+                        },
+                        {
+                          "field": "receivedDate",
+                          "before": {
+                            "kind": "DATE",
+                            "value": "2026-01-01"
+                          },
+                          "after": {
+                            "kind": "DATE",
+                            "value": "2025-12-29"
+                          }
+                        },
+                        {
+                          "field": "incidentCountry",
+                          "before": {
+                            "kind": "COUNTRY",
+                            "value": "LV"
+                          },
+                          "after": {
+                            "kind": "COUNTRY",
+                            "value": "JP"
+                          }
+                        },
+                        {
+                          "field": "incidentDescription",
+                          "before": null,
+                          "after": {
+                            "kind": "TEXT",
+                            "value": "Changed narrative"
+                          }
+                        },
+                        {
+                          "field": "policyNumber",
+                          "before": {
+                            "kind": "TEXT",
+                            "value": "x"
+                          },
+                          "after": {
+                            "kind": "TEXT",
+                            "value": "After claimant"
+                          }
+                        },
+                        {
+                          "field": "insurerClaimReference",
+                          "before": {
+                            "kind": "TEXT",
+                            "value": "x"
+                          },
+                          "after": {
+                            "kind": "TEXT",
+                            "value": "After insurer"
+                          }
+                        },
+                        {
+                          "field": "paymentDecisionDate",
+                          "before": {
+                            "kind": "DATE",
+                            "value": "2026-01-01"
+                          },
+                          "after": {
+                            "kind": "DATE",
+                            "value": "2025-12-30"
+                          }
+                        }
+                      ],
+                      "money": [
+                        {
+                          "field": "claimedAmount",
+                          "change": {
+                            "before": {
+                              "amount": "0",
+                              "currency": "EUR"
+                            },
+                            "after": {
+                              "amount": "1234.56",
+                              "currency": "EUR"
+                            }
+                          }
+                        },
+                        {
+                          "field": "payableAmount",
+                          "change": {
+                            "before": {
+                              "amount": "0",
+                              "currency": "EUR"
+                            },
+                            "after": {
+                              "amount": "1",
+                              "currency": "BHD"
+                            }
+                          }
+                        }
+                      ],
+                      "balances": [],
+                      "disposition": null
+                    }
+                  }
+                }
+              ],
+              "context": {
+                "productVersion": "x",
+                "businessDate": "2026-01-01",
+                "timeZone": "x",
+                "observedAt": "2026-01-01T12:00:00.000000Z"
+              }
+            }
+          }
+        },
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "reminder-direct-current-get",
+      "endpoint": "reminder.get",
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "basis": {
+              "observedAt": "2026-11-02T04:00:00.000000Z",
+              "businessDate": "2026-11-02",
+              "timeZone": "Europe/Riga"
+            },
+            "item": {
+              "reminder": {
+                "reminderId": "30000000-0000-7000-8000-000000000001",
+                "caseId": "20000000-0000-7000-8000-000000000001",
+                "revision": 3,
+                "action": "Contact insurer",
+                "dueDate": "2026-11-10",
+                "kind": "FOLLOW_UP",
+                "state": "PENDING",
+                "doneOn": null
+              },
+              "caseReference": "CC-H64K-AT5K-8PMK-NQ81-92",
+              "recordedAt": "2026-11-02T04:00:00.000000Z",
+              "recordedBy": {
+                "actorId": "40000000-0000-7000-8000-000000000001",
+                "displayName": {
+                  "kind": "ERASED"
+                },
+                "principalKind": "HUMAN",
+                "availability": "AVAILABLE"
+              },
+              "acts": [
+                "reminder.update",
+                "reminder.complete",
+                "reminder.cancel",
+                "reminder.completeAndPlanNext"
+              ],
+              "active": true,
+              "timing": "UPCOMING",
+              "responsible": null,
+              "claimants": ["Synthetic claimant"]
+            }
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "reminders-page",
+      "endpoint": "reminder.list",
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "viewCounts": [],
+            "basis": {
+              "observedAt": "2026-11-02T04:00:00.000000Z",
+              "businessDate": "2026-11-02",
+              "timeZone": "Europe/Riga"
+            },
+            "items": [
+              {
+                "reminder": {
+                  "reminderId": "30000000-0000-7000-8000-000000000001",
+                  "caseId": "20000000-0000-7000-8000-000000000001",
+                  "revision": 3,
+                  "action": "Contact insurer",
+                  "dueDate": "2026-11-10",
+                  "kind": "FOLLOW_UP",
+                  "state": "PENDING",
+                  "doneOn": null
+                },
+                "caseReference": "CC-H64K-AT5K-8PMK-NQ81-92",
+                "recordedAt": "2026-11-02T04:00:00.000000Z",
+                "recordedBy": {
+                  "actorId": "40000000-0000-7000-8000-000000000001",
+                  "displayName": {
+                    "kind": "ERASED"
+                  },
+                  "principalKind": "HUMAN",
+                  "availability": "AVAILABLE"
+                },
+                "acts": [
+                  "reminder.update",
+                  "reminder.complete",
+                  "reminder.cancel",
+                  "reminder.completeAndPlanNext"
+                ],
+                "active": true,
+                "timing": "UPCOMING",
+                "responsible": null,
+                "claimants": ["Synthetic claimant"]
+              },
+              {
+                "reminder": {
+                  "reminderId": "30000000-0000-7000-8000-000000000001",
+                  "caseId": "20000000-0000-7000-8000-000000000001",
+                  "revision": 4,
+                  "action": "Contact insurer",
+                  "dueDate": "2026-11-10",
+                  "kind": "FOLLOW_UP",
+                  "state": "COMPLETED",
+                  "doneOn": "2026-11-02"
+                },
+                "caseReference": "CC-H64K-AT5K-8PMK-NQ81-92",
+                "recordedAt": "2026-11-02T04:00:00.000000Z",
+                "recordedBy": {
+                  "actorId": "40000000-0000-7000-8000-000000000001",
+                  "displayName": {
+                    "kind": "ERASED"
+                  },
+                  "principalKind": "HUMAN",
+                  "availability": "AVAILABLE"
+                },
+                "acts": ["reminder.reopen"],
+                "active": false,
+                "timing": null,
+                "responsible": null,
+                "claimants": ["Synthetic claimant"]
+              },
+              {
+                "reminder": {
+                  "reminderId": "30000000-0000-7000-8000-000000000009",
+                  "caseId": "20000000-0000-7000-8000-000000000001",
+                  "revision": 2,
+                  "action": "Contact insurer",
+                  "dueDate": "2026-11-10",
+                  "kind": "FOLLOW_UP",
+                  "state": "CANCELLED",
+                  "doneOn": null
+                },
+                "caseReference": "CC-H64K-AT5K-8PMK-NQ81-92",
+                "recordedAt": "2026-11-02T04:00:00.000000Z",
+                "recordedBy": {
+                  "actorId": "40000000-0000-7000-8000-000000000001",
+                  "displayName": {
+                    "kind": "ERASED"
+                  },
+                  "principalKind": "HUMAN",
+                  "availability": "AVAILABLE"
+                },
+                "acts": ["reminder.reopen"],
+                "active": true,
+                "timing": null,
+                "responsible": null,
+                "claimants": ["Synthetic claimant"]
+              }
+            ],
+            "nextCursor": null
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "session-response-0",
+      "endpoint": "session",
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "authenticated": false,
+            "contractIdentity": "0000000000000000000000000000000000000000000000000000000000000000",
+            "antiforgeryToken": "x"
+          },
+          "view": {
+            "regions": []
+          }
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "session.logout-response-0",
+      "endpoint": "session.logout",
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "kind": "PROVIDER",
+            "location": "https://issuer.example.test/logout"
+          },
+          "view": {
+            "regions": []
+          }
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "work.views-counts",
+      "name": "work.views-counts",
+      "endpoint": "work.views",
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "basis": {
+              "observedAt": "2026-11-04T12:00:00.000000Z",
+              "businessDate": "2026-11-04",
+              "timeZone": "Etc/UTC"
+            },
+            "caseViews": [
+              {
+                "view": "NEEDS_ATTENTION",
+                "count": 0
+              },
+              {
+                "view": "MINE",
+                "count": 1
+              },
+              {
+                "view": "OVERDUE",
+                "count": 2
+              },
+              {
+                "view": "DUE_TODAY",
+                "count": 3
+              },
+              {
+                "view": "NO_PENDING_REMINDER",
+                "count": 4
+              },
+              {
+                "view": "UNASSIGNED",
+                "count": 5
+              },
+              {
+                "view": "UNDECIDED",
+                "count": 6
+              },
+              {
+                "view": "DECIDED_UNPAID",
+                "count": 7
+              },
+              {
+                "view": "CLOSED",
+                "count": 8
+              },
+              {
+                "view": "VOIDED",
+                "count": 9
+              },
+              {
+                "view": "ALL",
+                "count": 10
+              }
+            ],
+            "reminderViews": [
+              {
+                "view": "PENDING",
+                "count": 0
+              },
+              {
+                "view": "MINE",
+                "count": 1
+              },
+              {
+                "view": "OVERDUE",
+                "count": 2
+              },
+              {
+                "view": "TODAY",
+                "count": 3
+              },
+              {
+                "view": "UPCOMING",
+                "count": 4
+              },
+              {
+                "view": "COMPLETED",
+                "count": 5
+              },
+              {
+                "view": "CANCELLED",
+                "count": 6
+              }
+            ]
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "operation.execute.people-response-0",
+      "endpoint": "operation.execute",
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "ACCEPTED",
+          "data": {
+            "operationId": "10000000-0000-7000-8000-000000000001",
+            "position": {
+              "sequence": 2,
+              "entryHash": "0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            "recordedAt": "2026-01-01T00:00:00.000000Z",
+            "recordedBy": {
+              "kind": "ACTOR",
+              "actor": {
+                "actorId": "10000000-0000-7000-8000-000000000001",
+                "displayName": {
+                  "kind": "ERASED"
+                },
+                "principalKind": "HUMAN",
+                "availability": "AVAILABLE"
+              }
+            },
+            "subject": {
+              "kind": "PEOPLE",
+              "act": "people.register",
+              "effects": [
+                {
+                  "act": "people.register",
+                  "position": {
+                    "sequence": 2,
+                    "effectIndex": 0
+                  },
+                  "id": {
+                    "operationId": "10000000-0000-7000-8000-000000000001",
+                    "effectIndex": 0
+                  }
+                },
+                {
+                  "act": "people.setProfile",
+                  "position": {
+                    "sequence": 2,
+                    "effectIndex": 1
+                  },
+                  "id": {
+                    "operationId": "10000000-0000-7000-8000-000000000001",
+                    "effectIndex": 1
+                  }
+                }
+              ],
+              "targetActor": {
+                "kind": "WITHHELD",
+                "actorId": "10000000-0000-7000-8000-000000000001"
+              }
+            },
+            "basis": {
+              "observedAt": "2026-01-01T00:00:00.000000Z",
+              "businessDate": "2026-01-01",
+              "timeZone": "Etc/UTC"
+            }
+          }
+        },
+        "representation": "DATA"
+      },
+      "valid": true
+    },
+    {
+      "name": "work-receipt-DISCLOSED",
+      "endpoint": "operation.execute",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "ACCEPTED",
+          "data": {
+            "operationId": "10000000-0000-7000-8000-000000000001",
+            "position": {
+              "sequence": 5,
+              "entryHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "recordedAt": "2026-11-02T04:00:00.000000Z",
+            "recordedBy": {
+              "kind": "ACTOR",
+              "actor": {
+                "actorId": "40000000-0000-7000-8000-000000000001",
+                "displayName": {
+                  "kind": "ERASED"
+                },
+                "principalKind": "HUMAN",
+                "availability": "AVAILABLE"
+              }
+            },
+            "subject": {
+              "kind": "WORK",
+              "caseId": "20000000-0000-7000-8000-000000000001",
+              "caseReference": "CC-H64K-AT5K-8PMK-NQ81-92",
+              "revision": 1,
+              "act": "work.update",
+              "snapshot": {
+                "kind": "DISCLOSED",
+                "view": {
+                  "caseId": "20000000-0000-7000-8000-000000000001",
+                  "revision": 1,
+                  "responsible": {
+                    "actorId": "40000000-0000-7000-8000-000000000001",
+                    "displayName": {
+                      "kind": "ERASED"
+                    },
+                    "principalKind": "HUMAN",
+                    "availability": "AVAILABLE"
+                  },
+                  "handlingSummary": "First paragraph\nSecond paragraph"
+                }
+              }
+            },
+            "basis": {
+              "observedAt": "2026-11-02T04:00:00.000000Z",
+              "businessDate": "2026-11-02",
+              "timeZone": "Etc/UTC"
+            }
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "reminder-accepted-CREATE",
+      "endpoint": "operation.execute",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "ACCEPTED",
+          "data": {
+            "operationId": "10000000-0000-7000-8000-000000000001",
+            "position": {
+              "sequence": 5,
+              "entryHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "recordedAt": "2026-11-02T04:00:00.000000Z",
+            "recordedBy": {
+              "kind": "ACTOR",
+              "actor": {
+                "actorId": "40000000-0000-7000-8000-000000000001",
+                "displayName": {
+                  "kind": "ERASED"
+                },
+                "principalKind": "HUMAN",
+                "availability": "AVAILABLE"
+              }
+            },
+            "subject": {
+              "kind": "REMINDER",
+              "caseId": "20000000-0000-7000-8000-000000000001",
+              "caseReference": "CC-H64K-AT5K-8PMK-NQ81-92",
+              "act": "reminder.create",
+              "effects": {
+                "kind": "SINGLE",
+                "reminder": {
+                  "reminderId": "10000000-0000-7000-8000-000000000001",
+                  "revision": 1,
+                  "snapshot": {
+                    "kind": "DISCLOSED",
+                    "view": {
+                      "reminderId": "10000000-0000-7000-8000-000000000001",
+                      "caseId": "20000000-0000-7000-8000-000000000001",
+                      "revision": 1,
+                      "action": "Contact insurer",
+                      "dueDate": "2026-11-10",
+                      "kind": "FOLLOW_UP",
+                      "state": "PENDING",
+                      "doneOn": null
+                    }
+                  }
+                }
+              }
+            },
+            "basis": {
+              "observedAt": "2026-11-02T04:00:00.000000Z",
+              "businessDate": "2026-11-02",
+              "timeZone": "Etc/UTC"
+            }
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "automatic-opening-preview",
+      "endpoint": "operation.preview",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "REVIEWED",
+          "data": {
+            "review": {
+              "task": "case.open",
+              "target": {
+                "kind": "OPENING"
+              },
+              "references": {
+                "actors": [],
+                "cases": []
+              },
+              "binding": {
+                "kind": "CASE",
+                "expectedRevision": 0
+              },
+              "changes": [],
+              "opening": {
+                "case": {
+                  "fields": [],
+                  "money": [],
+                  "lifecycle": "ACTIVE"
+                },
+                "parties": []
+              },
+              "context": {
+                "productVersion": "0.8.0",
+                "observedAt": "2026-11-02T04:00:00.000000Z",
+                "businessDate": "2026-11-02",
+                "timeZone": "Etc/UTC"
+              }
+            }
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "people-admit-compound-part",
+      "endpoint": "operation.preview",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "REVIEWED",
+          "data": {
+            "review": {
+              "task": "people.admit",
+              "target": {
+                "kind": "PERSON",
+                "actor": null
+              },
+              "binding": {
+                "kind": "PEOPLE",
+                "expectedRevision": 0
+              },
+              "references": {
+                "actors": [],
+                "cases": [
+                  {
+                    "caseId": "20000000-0000-7000-8000-000000000001",
+                    "caseReference": "CC-29Q9-4EKW-Q9QF-F7RY-47"
+                  }
+                ]
+              },
+              "changes": [
+                {
+                  "partId": "10000000-0000-7000-8000-000000000001",
+                  "revision": 1,
+                  "description": {
+                    "kind": "PERSON",
+                    "changes": {
+                      "profiles": {
+                        "before": null,
+                        "after": {
+                          "displayName": "Authored admission name",
+                          "contact": "authored@example.invalid"
+                        }
+                      },
+                      "principal": {
+                        "before": null,
+                        "after": {
+                          "kind": "HUMAN",
+                          "issuer": "https://issuer.example/",
+                          "subject": "admitted-person"
+                        }
+                      },
+                      "enabled": {
+                        "before": null,
+                        "after": true
+                      },
+                      "profilePresent": {
+                        "before": null,
+                        "after": true
+                      },
+                      "displayName": {
+                        "before": null,
+                        "after": "Authored admission name"
+                      },
+                      "contact": {
+                        "before": null,
+                        "after": "authored@example.invalid"
+                      },
+                      "grants": [
+                        {
+                          "grant": {
+                            "role": "CASE_READER",
+                            "scope": {
+                              "kind": "INSTALLATION"
+                            }
+                          },
+                          "before": false,
+                          "after": true
+                        },
+                        {
+                          "grant": {
+                            "role": "AUDITOR",
+                            "scope": {
+                              "kind": "CASE",
+                              "caseId": "20000000-0000-7000-8000-000000000001"
+                            }
+                          },
+                          "before": false,
+                          "after": true
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "context": {
+                "productVersion": "literal-fixture",
+                "observedAt": "2026-01-01T12:00:00.000000Z",
+                "businessDate": "2026-01-01",
+                "timeZone": "x"
+              }
+            }
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "work-review",
+      "endpoint": "operation.preview",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "REVIEWED",
+          "data": {
+            "review": {
+              "task": "work.update",
+              "target": {
+                "kind": "CASE",
+                "caseId": "20000000-0000-7000-8000-000000000001",
+                "caseReference": "CC-H64K-AT5K-8PMK-NQ81-92"
+              },
+              "binding": {
+                "kind": "WORK",
+                "target": {
+                  "kind": "ID",
+                  "caseId": "20000000-0000-7000-8000-000000000001"
+                },
+                "expectedRevision": 0
+              },
+              "references": {
+                "actors": [
+                  {
+                    "actorId": "40000000-0000-7000-8000-000000000001",
+                    "displayName": {
+                      "kind": "ERASED"
+                    },
+                    "principalKind": "HUMAN",
+                    "availability": "AVAILABLE"
+                  }
+                ],
+                "cases": []
+              },
+              "changes": [
+                {
+                  "partId": "20000000-0000-7000-8000-000000000001",
+                  "revision": 1,
+                  "description": {
+                    "kind": "WORK",
+                    "changes": {
+                      "values": {
+                        "before": {
+                          "responsible": null,
+                          "summary": null
+                        },
+                        "after": {
+                          "responsible": "40000000-0000-7000-8000-000000000001",
+                          "summary": "First paragraph\nSecond paragraph"
+                        }
+                      },
+                      "responsible": {
+                        "before": null,
+                        "after": "40000000-0000-7000-8000-000000000001"
+                      },
+                      "summary": {
+                        "before": null,
+                        "after": "First paragraph\nSecond paragraph"
+                      }
+                    }
+                  }
+                }
+              ],
+              "context": {
+                "productVersion": "synthetic",
+                "timeZone": "Europe/Riga",
+                "businessDate": "2026-11-02",
+                "observedAt": "2026-11-02T12:00:00.000000Z"
+              }
+            }
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "reminder-review-CREATED",
+      "endpoint": "operation.preview",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "REVIEWED",
+          "data": {
+            "review": {
+              "task": "reminder.create",
+              "target": {
+                "kind": "CASE",
+                "caseId": "20000000-0000-7000-8000-000000000001",
+                "caseReference": "CC-H64K-AT5K-8PMK-NQ81-92"
+              },
+              "binding": {
+                "kind": "REMINDER",
+                "target": {
+                  "kind": "ID",
+                  "caseId": "20000000-0000-7000-8000-000000000001"
+                }
+              },
+              "references": {
+                "actors": [],
+                "cases": []
+              },
+              "changes": [
+                {
+                  "partId": "10000000-0000-7000-8000-000000000001",
+                  "revision": 1,
+                  "description": {
+                    "kind": "REMINDER",
+                    "changes": {
+                      "plans": {
+                        "before": null,
+                        "after": {
+                          "action": "Contact insurer",
+                          "due": "2026-11-10",
+                          "kind": "FOLLOW_UP"
+                        }
+                      },
+                      "action": {
+                        "before": null,
+                        "after": "Contact insurer"
+                      },
+                      "due": {
+                        "before": null,
+                        "after": "2026-11-10"
+                      },
+                      "kind": {
+                        "before": null,
+                        "after": "FOLLOW_UP"
+                      },
+                      "doneOn": null,
+                      "state": {
+                        "before": null,
+                        "after": "PENDING"
+                      }
+                    }
+                  }
+                }
+              ],
+              "context": {
+                "productVersion": "synthetic",
+                "timeZone": "Europe/Riga",
+                "businessDate": "2026-11-02",
+                "observedAt": "2026-11-02T12:00:00.000000Z"
+              }
+            }
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "operation.execute.people-response-1",
+      "endpoint": "operation.execute",
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "ALREADY_ACCEPTED",
+          "data": {
+            "operationId": "10000000-0000-7000-8000-000000000001",
+            "position": {
+              "sequence": 2,
+              "entryHash": "0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            "recordedAt": "2026-01-01T00:00:00.000000Z",
+            "recordedBy": {
+              "kind": "ACTOR",
+              "actor": {
+                "actorId": "10000000-0000-7000-8000-000000000001",
+                "displayName": {
+                  "kind": "ERASED"
+                },
+                "principalKind": "HUMAN",
+                "availability": "AVAILABLE"
+              }
+            },
+            "subject": {
+              "kind": "PEOPLE",
+              "act": "people.register",
+              "effects": [
+                {
+                  "act": "people.register",
+                  "position": {
+                    "sequence": 2,
+                    "effectIndex": 0
+                  },
+                  "id": {
+                    "operationId": "10000000-0000-7000-8000-000000000001",
+                    "effectIndex": 0
+                  }
+                },
+                {
+                  "act": "people.setProfile",
+                  "position": {
+                    "sequence": 2,
+                    "effectIndex": 1
+                  },
+                  "id": {
+                    "operationId": "10000000-0000-7000-8000-000000000001",
+                    "effectIndex": 1
+                  }
+                }
+              ],
+              "targetActor": {
+                "kind": "WITHHELD",
+                "actorId": "10000000-0000-7000-8000-000000000001"
+              }
+            },
+            "basis": {
+              "observedAt": "2026-01-01T00:00:00.000000Z",
+              "businessDate": "2026-01-01",
+              "timeZone": "Etc/UTC"
+            }
+          }
+        },
+        "representation": "DATA"
+      },
+      "valid": true
+    },
+    {
+      "name": "operation.execute.case-response-2",
+      "endpoint": "operation.execute",
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "OUTCOME_UNKNOWN",
+          "data": null
+        },
+        "representation": "DATA"
+      },
+      "valid": true
+    },
+    {
+      "name": "CORE_STORE_UNAVAILABLE",
+      "endpoint": "context",
+      "status": 503,
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "FAILED",
+          "fault": {
+            "code": "CORE_STORE_UNAVAILABLE",
+            "action": "RETRY_SAFE",
+            "messageId": "fault.CORE_STORE_UNAVAILABLE"
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "expired-operation-not-started",
+      "endpoint": "operation.execute",
+      "valid": true,
+      "value": {
+        "operationId": "019fc6e8-1798-7000-8000-000000000042",
+        "outcome": {
+          "kind": "REJECTED",
+          "rejection": {
+            "code": "OPERATION_ID_OUT_OF_WINDOW",
+            "action": "CORRECT_INPUT",
+            "target": "operationId",
+            "phase": "NOT_STARTED",
+            "issuedAt": "2026-08-03T09:15:27.000000Z",
+            "observedAt": "2026-08-03T09:26:00.000000Z"
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "lookup-pending",
+      "endpoint": "operation.get",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "PENDING",
+          "data": {
+            "finalAt": "2026-11-07T10:10:00.000000Z"
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "lookup-not-accepted",
+      "endpoint": "operation.get",
+      "value": {
+        "outcome": {
+          "kind": "NOT_ACCEPTED",
+          "data": null
+        },
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "representation": "DATA"
+      },
+      "valid": true
+    },
+    {
+      "name": "owner-provisioning-operator-observation",
+      "endpoint": "operation.get",
+      "valid": true,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "ACCEPTED",
+          "data": {
+            "receipt": {
+              "operationId": "10000000-0000-7000-8000-000000000001",
+              "position": {
+                "sequence": 2,
+                "entryHash": "0000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "recordedAt": "2026-01-01T00:00:00.000000Z",
+              "recordedBy": {
+                "kind": "OPERATOR"
+              },
+              "subject": {
+                "kind": "PEOPLE",
+                "act": "people.provisionOwner",
+                "effects": [
+                  {
+                    "act": "people.provisionOwner",
+                    "position": {
+                      "sequence": 2,
+                      "effectIndex": 0
+                    },
+                    "id": {
+                      "operationId": "10000000-0000-7000-8000-000000000001",
+                      "effectIndex": 0
+                    }
+                  },
+                  {
+                    "act": "people.setProfile",
+                    "position": {
+                      "sequence": 2,
+                      "effectIndex": 1
+                    },
+                    "id": {
+                      "operationId": "10000000-0000-7000-8000-000000000001",
+                      "effectIndex": 1
+                    }
+                  }
+                ],
+                "targetActor": {
+                  "kind": "WITHHELD",
+                  "actorId": "10000000-0000-7000-8000-000000000001"
+                }
+              },
+              "basis": {
+                "observedAt": "2026-01-01T00:00:00.000000Z",
+                "businessDate": "2026-01-01",
+                "timeZone": "Etc/UTC"
+              }
+            },
+            "byRequester": false
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "session-rejects-extra-member",
+      "endpoint": "session",
+      "valid": false,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "authenticated": false,
+            "contractIdentity": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "antiforgeryToken": null,
+            "extra": true
+          },
+          "view": {
+            "regions": []
+          }
+        }
+      }
+    },
+    {
+      "name": "case-page-requires-date-basis",
+      "endpoint": "case.list",
+      "valid": false,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "viewCounts": [],
+            "items": [],
+            "nextCursor": null,
+            "offers": [],
+            "wrongReferenceCheckDigits": false,
+            "exactReference": null,
+            "authorizedScopeEmpty": true
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "case.attachments-current",
+      "endpoint": "case.attachments",
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "basis": {
+              "observedAt": "2026-09-01T00:00:00.000000Z",
+              "businessDate": "2026-09-01",
+              "timeZone": "Etc/UTC"
+            },
+            "caseId": "10000000-0000-7000-8000-000000000001",
+            "reference": "CC-55KW-SSJ4-8HMS-G1BH-73",
+            "disclosure": 1,
+            "items": [],
+            "canAdd": false
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "case.notes-current",
+      "endpoint": "case.notes",
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "basis": {
+              "observedAt": "2026-09-01T00:00:00.000000Z",
+              "businessDate": "2026-09-01",
+              "timeZone": "Etc/UTC"
+            },
+            "caseId": "10000000-0000-7000-8000-000000000001",
+            "caseReference": "CC-55KW-SSJ4-8HMS-G1BH-73",
+            "notes": {
+              "items": [],
+              "count": 0,
+              "canAdd": false
+            },
+            "nextCursor": null
+          }
+        },
+        "representation": "DATA"
+      }
+    },
+    {
+      "name": "human-case-opaque-document",
+      "endpoint": "case.get",
+      "value": {
+        "representation": "HUMAN",
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "document": {
+            "screen": {
+              "regions": [
+                {
+                  "role": "FACTS",
+                  "content": {
+                    "kind": "ENTRIES",
+                    "entries": [
+                      {
+                        "key": "opaque-fact",
+                        "labelId": "label.details",
+                        "prominence": "PRIMARY",
+                        "value": {
+                          "kind": "TEXT",
+                          "value": "Independent core fact Ω"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "basis": {
+              "kind": "SNAPSHOT",
+              "observation": {
+                "observedAt": "2026-11-09T12:00:00.000000Z",
+                "businessDate": "2026-11-09",
+                "timeZone": "Etc/UTC"
+              }
+            },
+            "disclosure": "CURRENT",
+            "actions": [],
+            "links": [],
+            "nextCursor": null,
+            "history": "NONE",
+            "subject": {
+              "kind": "CASE",
+              "caseId": "20000000-0000-7000-8000-000000000001",
+              "revision": 1,
+              "workRevision": 0
+            }
+          }
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "human-review-closed-bindings",
+      "endpoint": "operation.preview",
+      "value": {
+        "representation": "HUMAN",
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "REVIEWED",
+          "review": {
+            "document": {
+              "screen": {
+                "regions": [
+                  {
+                    "role": "IDENTITY",
+                    "content": {
+                      "kind": "ENTRIES",
+                      "entries": [
+                        {
+                          "key": "reference",
+                          "labelId": "field.caseReference.label",
+                          "prominence": "PRIMARY",
+                          "value": { "kind": "REFERENCE", "value": "CC-3PBY-1JRP-Z70W-2VXH-71" }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "role": "NOTICE",
+                    "content": {
+                      "kind": "NOTICE",
+                      "notices": [{ "messageId": "task.case.close.meaning", "tone": "INFO" }]
+                    }
+                  },
+                  {
+                    "role": "FACTS",
+                    "content": {
+                      "kind": "ENTRIES",
+                      "entries": [
+                        {
+                          "key": "opaque-fact",
+                          "labelId": "label.details",
+                          "prominence": "PRIMARY",
+                          "value": {
+                            "kind": "TEXT",
+                            "value": "Independent core fact Ω"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "basis": {
+                "kind": "SNAPSHOT",
+                "observation": {
+                  "observedAt": "2026-11-09T12:00:00.000000Z",
+                  "businessDate": "2026-11-09",
+                  "timeZone": "Etc/UTC"
+                }
+              },
+              "disclosure": "CURRENT",
+              "actions": [
+                {
+                  "task": "case.close",
+                  "binding": {
+                    "kind": "CASE",
+                    "target": {
+                      "kind": "ID",
+                      "caseId": "20000000-0000-7000-8000-000000000001"
+                    },
+                    "expectedRevision": 1
+                  },
+                  "seeds": {},
+                  "editable": [],
+                  "choices": {},
+                  "blocked": null,
+                  "labelId": "task.case.close.label"
+                }
+              ],
+              "links": [
+                {
+                  "rel": "OPEN_CASE",
+                  "labelId": "field.caseReference.label",
+                  "link": {
+                    "endpoint": "case.get",
+                    "input": { "target": { "kind": "REFERENCE", "caseReference": "CC-3PBY-1JRP-Z70W-2VXH-71" } }
+                  }
+                }
+              ],
+              "nextCursor": null,
+              "history": null,
+              "subject": {
+                "kind": "REVIEW",
+                "confirmation": {
+                  "kind": "ACKNOWLEDGEMENT"
+                },
+                "consequence": "ROUTINE",
+                "case": {
+                  "caseId": "20000000-0000-7000-8000-000000000001",
+                  "caseReference": "CC-3PBY-1JRP-Z70W-2VXH-71"
+                }
+              }
+            },
+            "presentation": {
+              "changes": []
+            }
+          }
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "human-people-receipt-document",
+      "endpoint": "operation.execute",
+      "value": {
+        "representation": "HUMAN",
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "ACCEPTED",
+          "document": {
+            "screen": {
+              "regions": [
+                {
+                  "role": "FACTS",
+                  "content": {
+                    "kind": "ENTRIES",
+                    "entries": [
+                      {
+                        "key": "opaque-fact",
+                        "labelId": "label.details",
+                        "prominence": "PRIMARY",
+                        "value": {
+                          "kind": "TEXT",
+                          "value": "Independent core fact Ω"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "basis": {
+              "kind": "SNAPSHOT",
+              "observation": {
+                "observedAt": "2026-11-09T12:00:00.000000Z",
+                "businessDate": "2026-11-09",
+                "timeZone": "Etc/UTC"
+              }
+            },
+            "disclosure": "CURRENT",
+            "actions": [],
+            "links": [],
+            "nextCursor": null,
+            "history": null,
+            "subject": {
+              "kind": "RECEIPT",
+              "operationId": "10000000-0000-7000-8000-000000000001"
+            }
+          }
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "human-document-rejects-unknown-subject",
+      "endpoint": "operation.execute",
+      "value": {
+        "representation": "HUMAN",
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "ACCEPTED",
+          "document": {
+            "screen": {
+              "regions": [
+                {
+                  "role": "FACTS",
+                  "content": {
+                    "kind": "ENTRIES",
+                    "entries": [
+                      {
+                        "key": "opaque-fact",
+                        "labelId": "label.details",
+                        "prominence": "PRIMARY",
+                        "value": {
+                          "kind": "TEXT",
+                          "value": "Independent core fact Ω"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "basis": {
+              "kind": "SNAPSHOT",
+              "observation": {
+                "observedAt": "2026-11-09T12:00:00.000000Z",
+                "businessDate": "2026-11-09",
+                "timeZone": "Etc/UTC"
+              }
+            },
+            "disclosure": "CURRENT",
+            "actions": [],
+            "links": [],
+            "nextCursor": null,
+            "history": "NONE",
+            "subject": {
+              "kind": "UNKNOWN",
+              "caseId": "20000000-0000-7000-8000-000000000001",
+              "revision": 1,
+              "workRevision": 0
+            }
+          }
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "human-rejects-mixed-data-sibling",
+      "endpoint": "case.get",
+      "value": {
+        "representation": "HUMAN",
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "document": {
+            "screen": {
+              "regions": [
+                {
+                  "role": "FACTS",
+                  "content": {
+                    "kind": "ENTRIES",
+                    "entries": [
+                      {
+                        "key": "opaque-fact",
+                        "labelId": "label.details",
+                        "prominence": "PRIMARY",
+                        "value": {
+                          "kind": "TEXT",
+                          "value": "Independent core fact Ω"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "basis": {
+              "kind": "SNAPSHOT",
+              "observation": {
+                "observedAt": "2026-11-09T12:00:00.000000Z",
+                "businessDate": "2026-11-09",
+                "timeZone": "Etc/UTC"
+              }
+            },
+            "disclosure": "CURRENT",
+            "actions": [],
+            "links": [],
+            "nextCursor": null,
+            "history": "NONE",
+            "subject": {
+              "kind": "CASE",
+              "caseId": "20000000-0000-7000-8000-000000000001",
+              "revision": 1,
+              "workRevision": 0
+            }
+          },
+          "data": {}
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "actor-requires-representation",
+      "endpoint": "case.get",
+      "value": {
+        "outcome": {
+          "kind": "FAILED",
+          "fault": {
+            "code": "CORE_STORE_UNAVAILABLE",
+            "action": "RETRY_SAFE",
+            "messageId": "fault.CORE_STORE_UNAVAILABLE"
+          }
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "case.payments-empty-active-page",
+      "endpoint": "case.payments",
+      "valid": true,
+      "value": {
+        "representation": "DATA",
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "basis": {
+              "observedAt": "2026-11-09T12:00:00.000000Z",
+              "businessDate": "2026-11-09",
+              "timeZone": "Etc/UTC"
+            },
+            "caseId": "20000000-0000-7000-8000-000000000001",
+            "caseReference": "CC-2M7N-HG9H-CRT3-APZT-07",
+            "revision": 1,
+            "state": {
+              "kind": "ACTIVE",
+              "finance": {
+                "decision": null,
+                "paymentCount": 0,
+                "totals": []
+              }
+            },
+            "closureOutcome": null,
+            "items": [],
+            "nextCursor": null,
+            "workRevision": 0,
+            "payees": []
+          }
+        }
+      }
+    },
+    {
+      "name": "people.requests.submit-confirmed",
+      "endpoint": "people.requests.submit",
+      "valid": true,
+      "value": {
+        "representation": "DATA",
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": null
+        }
+      }
+    },
+    {
+      "name": "session.terminateOwn-confirmed",
+      "endpoint": "session.terminateOwn",
+      "valid": true,
+      "value": {
+        "representation": "DATA",
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "count": 2,
+            "self": true
+          }
+        }
+      }
+    },
+    {
+      "name": "people.terminateSessions-confirmed",
+      "endpoint": "people.terminateSessions",
+      "valid": true,
+      "value": {
+        "representation": "DATA",
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "count": 0,
+            "self": false
+          }
+        }
+      }
+    },
+    {
+      "name": "session.terminateOwn-unknown",
+      "endpoint": "session.terminateOwn",
+      "valid": true,
+      "value": {
+        "representation": "DATA",
+        "outcome": {
+          "kind": "OUTCOME_UNKNOWN"
+        }
+      }
+    },
+    {
+      "name": "session.terminateOwn-unknown-cannot-report-count",
+      "endpoint": "session.terminateOwn",
+      "valid": false,
+      "value": {
+        "representation": "DATA",
+        "outcome": {
+          "kind": "OUTCOME_UNKNOWN",
+          "count": 2
+        }
+      }
+    },
+    {
+      "name": "case.summary-received-month-groups",
+      "endpoint": "case.summary",
+      "valid": true,
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "counts": {
+              "total": 2,
+              "lifecycle": [
+                {
+                  "value": "ACTIVE",
+                  "count": 1
+                },
+                {
+                  "value": "VOIDED",
+                  "count": 1
+                },
+                {
+                  "value": "ERASED",
+                  "count": 0
+                }
+              ],
+              "status": [
+                {
+                  "value": "OPENED",
+                  "count": 1
+                },
+                {
+                  "value": "CLOSED",
+                  "count": 1
+                }
+              ],
+              "progress": [
+                {
+                  "value": "UNDECIDED",
+                  "count": 1
+                },
+                {
+                  "value": "DECIDED",
+                  "count": 1
+                },
+                {
+                  "value": "PAID",
+                  "count": 0
+                }
+              ],
+              "assignment": [
+                {
+                  "value": "ASSIGNED_TO_ME",
+                  "count": 0
+                },
+                {
+                  "value": "UNASSIGNED",
+                  "count": 2
+                }
+              ],
+              "nextReminderTiming": [
+                {
+                  "value": "OVERDUE",
+                  "count": 0
+                },
+                {
+                  "value": "TODAY",
+                  "count": 0
+                },
+                {
+                  "value": "UPCOMING",
+                  "count": 0
+                },
+                {
+                  "value": "UNSCHEDULED",
+                  "count": 1
+                },
+                {
+                  "value": "INACTIVE",
+                  "count": 1
+                }
+              ]
+            },
+            "basis": {
+              "observedAt": "2026-01-01T12:00:00.000000Z",
+              "businessDate": "2026-01-01",
+              "timeZone": "Etc/UTC"
+            },
+            "groupBy": "RECEIVED_MONTH",
+            "authorizedScopeEmpty": false,
+            "groups": [
+              {
+                "group": {
+                  "kind": "MONTH",
+                  "value": "2026-01"
+                },
+                "count": 1,
+                "currencies": [
+                  {
+                    "currency": "EUR",
+                    "claimed": {
+                      "amount": "999999999999999999.999",
+                      "cases": 1
+                    },
+                    "payable": null,
+                    "netPaid": null
+                  }
+                ]
+              },
+              {
+                "group": {
+                  "kind": "MISSING",
+                  "value": "NOT_RECORDED"
+                },
+                "count": 1,
+                "currencies": [
+                  {
+                    "currency": "EUR",
+                    "claimed": {
+                      "amount": "999999999999999999.999",
+                      "cases": 1
+                    },
+                    "payable": {
+                      "amount": "999999999999999999.999",
+                      "cases": 1
+                    },
+                    "netPaid": null
+                  }
+                ]
+              }
+            ],
+            "nextCursor": null
+          }
+        },
+        "representation": "DATA"
+      }
+    }
+  ]
+}

@@ -1,0 +1,2094 @@
+{
+  "fields": [
+    {
+      "name": "incidentDate",
+      "valueKind": "CALENDAR_DATE",
+      "labelId": "field.incidentDate.label",
+      "hintId": "field.incidentDate.hint",
+      "ruleId": "scalar.calendarDate.guidance",
+      "scalar": {
+        "kind": "CALENDAR_DATE",
+        "exactFormat": "yyyy-MM-dd",
+        "minimum": "0001-01-01",
+        "maximum": "9999-12-31"
+      },
+      "allowsAbsence": true,
+      "group": "registration",
+      "section": "registration",
+      "pairs": null,
+      "prominence": "DETAIL",
+      "listed": false
+    },
+    {
+      "name": "receivedDate",
+      "valueKind": "CALENDAR_DATE",
+      "labelId": "field.receivedDate.label",
+      "hintId": "field.receivedDate.hint",
+      "ruleId": "scalar.calendarDate.guidance",
+      "scalar": {
+        "kind": "CALENDAR_DATE",
+        "exactFormat": "yyyy-MM-dd",
+        "minimum": "0001-01-01",
+        "maximum": "9999-12-31"
+      },
+      "allowsAbsence": true,
+      "group": "registration",
+      "section": "registration",
+      "pairs": null,
+      "prominence": "SECONDARY",
+      "listed": false
+    },
+    {
+      "name": "incidentCountry",
+      "valueKind": "COUNTRY",
+      "labelId": "field.incidentCountry.label",
+      "hintId": "field.incidentCountry.hint",
+      "ruleId": "field.incidentCountry.rule",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": "[A-Z]{2}"
+        },
+        "maximumCharacters": null
+      },
+      "allowsAbsence": true,
+      "group": "registration",
+      "section": "registration",
+      "pairs": null,
+      "prominence": "DETAIL",
+      "listed": false
+    },
+    {
+      "name": "incidentDescription",
+      "valueKind": "INCIDENT_DESCRIPTION",
+      "labelId": "field.incidentDescription.label",
+      "hintId": "field.incidentDescription.hint",
+      "ruleId": "scalar.narrative.guidance",
+      "scalar": {
+        "kind": "PLAIN_TEXT",
+        "maximumScalars": 600,
+        "maximumUtf8Bytes": 4096,
+        "allowsLineFeed": true
+      },
+      "allowsAbsence": true,
+      "group": "registration",
+      "section": "registration",
+      "pairs": null,
+      "prominence": "DETAIL",
+      "listed": false
+    },
+    {
+      "name": "policyNumber",
+      "valueKind": "IDENTIFIER",
+      "labelId": "field.policyNumber.label",
+      "hintId": "field.policyNumber.hint",
+      "ruleId": "scalar.text.guidance",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": null
+        },
+        "maximumCharacters": 80
+      },
+      "allowsAbsence": true,
+      "group": "registration",
+      "section": "registration",
+      "pairs": null,
+      "prominence": "DETAIL",
+      "listed": false
+    },
+    {
+      "name": "insurerClaimReference",
+      "valueKind": "IDENTIFIER",
+      "labelId": "field.insurerClaimReference.label",
+      "hintId": "field.insurerClaimReference.hint",
+      "ruleId": "scalar.text.guidance",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": null
+        },
+        "maximumCharacters": 80
+      },
+      "allowsAbsence": true,
+      "group": "registration",
+      "section": "registration",
+      "pairs": null,
+      "prominence": "DETAIL",
+      "listed": false
+    },
+    {
+      "name": "claimedAmount",
+      "valueKind": "AMOUNT",
+      "labelId": "field.claimedAmount.label",
+      "hintId": "field.claimedAmount.hint",
+      "ruleId": "field.claimedAmount.rule",
+      "scalar": {
+        "kind": "AMOUNT",
+        "text": {
+          "format": {
+            "minimumCharacters": 1,
+            "grammar": "(0|[1-9][0-9]{0,17})(\\.[0-9]{1,3})?"
+          },
+          "maximumCharacters": null
+        },
+        "grammar": "(0|[1-9][0-9]{0,17})(\\.[0-9]{1,3})?",
+        "maximumIntegerDigits": 18,
+        "maximumFractionalDigits": 3
+      },
+      "allowsAbsence": true,
+      "group": "registration",
+      "section": "registration",
+      "pairs": "claimedCurrency",
+      "prominence": "PRIMARY",
+      "listed": true
+    },
+    {
+      "name": "claimedCurrency",
+      "valueKind": "CURRENCY",
+      "labelId": "field.claimedCurrency.label",
+      "hintId": "field.claimedCurrency.hint",
+      "ruleId": "field.claimedCurrency.rule",
+      "scalar": {
+        "kind": "CURRENCY",
+        "text": {
+          "format": {
+            "minimumCharacters": 1,
+            "grammar": "[A-Z]{3}"
+          },
+          "maximumCharacters": null
+        },
+        "grammar": "[A-Z]{3}",
+        "exactCharacters": 3
+      },
+      "allowsAbsence": true,
+      "group": "registration",
+      "section": "registration",
+      "pairs": null,
+      "prominence": "PRIMARY",
+      "listed": true
+    },
+    {
+      "name": "caseReference",
+      "valueKind": "REFERENCE",
+      "labelId": "field.caseReference.label",
+      "hintId": "field.caseReference.hint",
+      "ruleId": "field.caseReference.rule",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": "[Cc][Cc]-[0-9ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz]{4}(-[0-9ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz]{4}){3}-[0-9]{2}"
+        },
+        "maximumCharacters": 25
+      },
+      "allowsAbsence": false,
+      "group": null,
+      "section": null,
+      "pairs": null,
+      "prominence": "PRIMARY",
+      "listed": false
+    },
+    {
+      "name": "paymentDecisionDate",
+      "valueKind": "CALENDAR_DATE",
+      "labelId": "field.paymentDecisionDate.label",
+      "hintId": "field.paymentDecisionDate.hint",
+      "ruleId": "scalar.calendarDate.guidance",
+      "scalar": {
+        "kind": "CALENDAR_DATE",
+        "exactFormat": "yyyy-MM-dd",
+        "minimum": "0001-01-01",
+        "maximum": "9999-12-31"
+      },
+      "allowsAbsence": false,
+      "group": "decision",
+      "section": "decision",
+      "pairs": null,
+      "prominence": "DETAIL",
+      "listed": false
+    },
+    {
+      "name": "payableAmount",
+      "valueKind": "AMOUNT",
+      "labelId": "field.payableAmount.label",
+      "hintId": "field.payableAmount.hint",
+      "ruleId": "field.payableAmount.rule",
+      "scalar": {
+        "kind": "AMOUNT",
+        "text": {
+          "format": {
+            "minimumCharacters": 1,
+            "grammar": "(0|[1-9][0-9]{0,17})(\\.[0-9]{1,3})?"
+          },
+          "maximumCharacters": null
+        },
+        "grammar": "(0|[1-9][0-9]{0,17})(\\.[0-9]{1,3})?",
+        "maximumIntegerDigits": 18,
+        "maximumFractionalDigits": 3
+      },
+      "allowsAbsence": false,
+      "group": "decision",
+      "section": "decision",
+      "pairs": "payableCurrency",
+      "prominence": "PRIMARY",
+      "listed": true
+    },
+    {
+      "name": "payableCurrency",
+      "valueKind": "CURRENCY",
+      "labelId": "field.payableCurrency.label",
+      "hintId": "field.payableCurrency.hint",
+      "ruleId": "field.payableCurrency.rule",
+      "scalar": {
+        "kind": "CURRENCY",
+        "text": {
+          "format": {
+            "minimumCharacters": 1,
+            "grammar": "[A-Z]{3}"
+          },
+          "maximumCharacters": null
+        },
+        "grammar": "[A-Z]{3}",
+        "exactCharacters": 3
+      },
+      "allowsAbsence": false,
+      "group": "decision",
+      "section": "decision",
+      "pairs": null,
+      "prominence": "PRIMARY",
+      "listed": true
+    },
+    {
+      "name": "paymentDate",
+      "valueKind": "CALENDAR_DATE",
+      "labelId": "field.paymentDate.label",
+      "hintId": "field.paymentDate.hint",
+      "ruleId": "scalar.calendarDate.guidance",
+      "scalar": {
+        "kind": "CALENDAR_DATE",
+        "exactFormat": "yyyy-MM-dd",
+        "minimum": "0001-01-01",
+        "maximum": "9999-12-31"
+      },
+      "allowsAbsence": false,
+      "group": "payment",
+      "section": "payment",
+      "pairs": null,
+      "prominence": "DETAIL",
+      "listed": false
+    },
+    {
+      "name": "paidAmount",
+      "valueKind": "AMOUNT",
+      "labelId": "field.paidAmount.label",
+      "hintId": "field.paidAmount.hint",
+      "ruleId": "field.paidAmount.rule",
+      "scalar": {
+        "kind": "AMOUNT",
+        "text": {
+          "format": {
+            "minimumCharacters": 1,
+            "grammar": "(0|[1-9][0-9]{0,17})(\\.[0-9]{1,3})?"
+          },
+          "maximumCharacters": null
+        },
+        "grammar": "(0|[1-9][0-9]{0,17})(\\.[0-9]{1,3})?",
+        "maximumIntegerDigits": 18,
+        "maximumFractionalDigits": 3
+      },
+      "allowsAbsence": false,
+      "group": "payment",
+      "section": "payment",
+      "pairs": "paidCurrency",
+      "prominence": "DETAIL",
+      "listed": false
+    },
+    {
+      "name": "paidCurrency",
+      "valueKind": "CURRENCY",
+      "labelId": "field.paidCurrency.label",
+      "hintId": "field.paidCurrency.hint",
+      "ruleId": "field.paidCurrency.rule",
+      "scalar": {
+        "kind": "CURRENCY",
+        "text": {
+          "format": {
+            "minimumCharacters": 1,
+            "grammar": "[A-Z]{3}"
+          },
+          "maximumCharacters": null
+        },
+        "grammar": "[A-Z]{3}",
+        "exactCharacters": 3
+      },
+      "allowsAbsence": false,
+      "group": "payment",
+      "section": "payment",
+      "pairs": null,
+      "prominence": "DETAIL",
+      "listed": false
+    },
+    {
+      "name": "status",
+      "valueKind": "STATUS",
+      "labelId": "field.status.label",
+      "hintId": "field.status.hint",
+      "ruleId": "field.status.rule",
+      "scalar": {
+        "kind": "CASE_STATUS",
+        "allowedValues": [
+          "OPENED",
+          "CLOSED"
+        ]
+      },
+      "allowsAbsence": false,
+      "group": null,
+      "section": null,
+      "pairs": null,
+      "prominence": "DETAIL",
+      "listed": false
+    },
+    {
+      "name": "responsibleActor",
+      "valueKind": "ACTOR_ID",
+      "labelId": "field.responsibleActor.label",
+      "hintId": "field.responsibleActor.hint",
+      "ruleId": "field.responsibleActor.rule",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 36,
+          "grammar": "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+        },
+        "maximumCharacters": 36
+      },
+      "allowsAbsence": true,
+      "group": null,
+      "section": "work",
+      "pairs": null,
+      "prominence": "DETAIL",
+      "listed": false
+    },
+    {
+      "name": "handlingSummary",
+      "valueKind": "HANDLING_SUMMARY",
+      "labelId": "field.handlingSummary.label",
+      "hintId": "field.handlingSummary.hint",
+      "ruleId": "scalar.narrative.guidance",
+      "scalar": {
+        "kind": "PLAIN_TEXT",
+        "maximumScalars": 600,
+        "maximumUtf8Bytes": 4096,
+        "allowsLineFeed": true
+      },
+      "allowsAbsence": true,
+      "group": null,
+      "section": "work",
+      "pairs": null,
+      "prominence": "DETAIL",
+      "listed": false
+    },
+    {
+      "name": "decisionBasis",
+      "valueKind": "NOTE_TEXT",
+      "labelId": "field.decisionBasis.label",
+      "hintId": "field.decisionBasis.hint",
+      "ruleId": "scalar.narrative.guidance",
+      "scalar": {
+        "kind": "PLAIN_TEXT",
+        "maximumScalars": 2000,
+        "maximumUtf8Bytes": 8192,
+        "allowsLineFeed": true
+      },
+      "allowsAbsence": true,
+      "group": "decision",
+      "section": "decision",
+      "pairs": null,
+      "prominence": "DETAIL",
+      "listed": false
+    },
+    {
+      "name": "outcome",
+      "valueKind": "CLOSURE_OUTCOME",
+      "labelId": "field.outcome.label",
+      "hintId": "field.outcome.hint",
+      "ruleId": "field.outcome.rule",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": null
+        },
+        "maximumCharacters": null
+      },
+      "allowsAbsence": false,
+      "group": null,
+      "section": null,
+      "pairs": null,
+      "prominence": "DETAIL",
+      "listed": false
+    },
+    {
+      "name": "closingNote",
+      "valueKind": "NOTE_TEXT",
+      "labelId": "field.closingNote.label",
+      "hintId": "field.closingNote.hint",
+      "ruleId": "scalar.narrative.guidance",
+      "scalar": {
+        "kind": "PLAIN_TEXT",
+        "maximumScalars": 2000,
+        "maximumUtf8Bytes": 8192,
+        "allowsLineFeed": true
+      },
+      "allowsAbsence": true,
+      "group": null,
+      "section": null,
+      "pairs": null,
+      "prominence": "DETAIL",
+      "listed": false
+    },
+    {
+      "name": "reopenReason",
+      "valueKind": "REASON",
+      "labelId": "field.reopenReason.label",
+      "hintId": "field.reopenReason.hint",
+      "ruleId": "scalar.text.guidance",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": null
+        },
+        "maximumCharacters": 200
+      },
+      "allowsAbsence": false,
+      "group": null,
+      "section": null,
+      "pairs": null,
+      "prominence": "DETAIL",
+      "listed": false
+    }
+  ],
+  "inputFields": [
+    {
+      "name": "operationId",
+      "labelId": "field.operationId.label",
+      "hintId": "field.operationId.hint",
+      "ruleId": "field.operationId.rule",
+      "scalar": null
+    },
+    {
+      "name": "expectedRevision",
+      "labelId": "field.expectedRevision.label",
+      "hintId": "field.expectedRevision.hint",
+      "ruleId": "field.expectedRevision.rule",
+      "scalar": null
+    },
+    {
+      "name": "erasureReviewToken",
+      "labelId": "field.erasureReviewToken.label",
+      "hintId": "field.erasureReviewToken.hint",
+      "ruleId": "field.erasureReviewToken.rule",
+      "scalar": null
+    },
+    {
+      "name": "reason",
+      "labelId": "field.reason.label",
+      "hintId": "field.reason.hint",
+      "ruleId": "scalar.text.guidance",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": null
+        },
+        "maximumCharacters": 200
+      }
+    },
+    {
+      "name": "principal.kind",
+      "labelId": "field.principal.kind.label",
+      "hintId": "field.principal.kind.hint",
+      "ruleId": "field.principal.kind.rule",
+      "scalar": null
+    },
+    {
+      "name": "principal.issuer",
+      "labelId": "field.principal.issuer.label",
+      "hintId": "field.principal.issuer.hint",
+      "ruleId": "field.principal.issuer.rule",
+      "scalar": null
+    },
+    {
+      "name": "principal.subject",
+      "labelId": "field.principal.subject.label",
+      "hintId": "field.principal.subject.hint",
+      "ruleId": "field.principal.subject.rule",
+      "scalar": null
+    },
+    {
+      "name": "profile.displayName",
+      "labelId": "field.profile.displayName.label",
+      "hintId": "field.profile.displayName.hint",
+      "ruleId": "scalar.text.guidance",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": null
+        },
+        "maximumCharacters": 200
+      }
+    },
+    {
+      "name": "profile.contact",
+      "labelId": "field.profile.contact.label",
+      "hintId": "field.profile.contact.hint",
+      "ruleId": "scalar.text.guidance",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": null
+        },
+        "maximumCharacters": 200
+      }
+    },
+    {
+      "name": "profile.digestEmail",
+      "labelId": "field.profile.digestEmail.label",
+      "hintId": "field.profile.digestEmail.hint",
+      "ruleId": "field.profile.digestEmail.rule",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": null
+        },
+        "maximumCharacters": 254
+      }
+    },
+    {
+      "name": "directorySearch",
+      "labelId": "field.directorySearch.label",
+      "hintId": "field.directorySearch.hint",
+      "ruleId": "field.directorySearch.rule",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": null
+        },
+        "maximumCharacters": 200
+      }
+    },
+    {
+      "name": "grants",
+      "labelId": "field.grants.label",
+      "hintId": "field.grants.hint",
+      "ruleId": "field.grants.rule",
+      "scalar": null
+    },
+    {
+      "name": "role",
+      "labelId": "field.role.label",
+      "hintId": "field.role.hint",
+      "ruleId": "field.role.rule",
+      "scalar": null
+    },
+    {
+      "name": "limit",
+      "labelId": "field.limit.label",
+      "hintId": "field.limit.hint",
+      "ruleId": "field.limit.rule",
+      "scalar": null
+    },
+    {
+      "name": "cursor",
+      "labelId": "field.cursor.label",
+      "hintId": "field.cursor.hint",
+      "ruleId": "field.cursor.rule",
+      "scalar": null
+    },
+    {
+      "name": "text",
+      "labelId": "field.text.label",
+      "hintId": "field.text.hint",
+      "ruleId": "scalar.text.guidance",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": null
+        },
+        "maximumCharacters": 100
+      }
+    },
+    {
+      "name": "reminderId",
+      "labelId": "field.reminderId.label",
+      "hintId": "field.reminderId.hint",
+      "ruleId": "field.reminderId.rule",
+      "scalar": null
+    },
+    {
+      "name": "noteId",
+      "labelId": "field.noteId.label",
+      "hintId": "field.noteId.hint",
+      "ruleId": "field.noteId.rule",
+      "scalar": null
+    },
+    {
+      "name": "attachmentId",
+      "labelId": "field.attachmentId.label",
+      "hintId": "field.attachmentId.hint",
+      "ruleId": "field.attachmentId.rule",
+      "scalar": null
+    },
+    {
+      "name": "attachmentName",
+      "labelId": "field.attachmentName.label",
+      "hintId": "field.attachmentName.hint",
+      "ruleId": "field.attachmentName.rule",
+      "scalar": null
+    },
+    {
+      "name": "attachmentLength",
+      "labelId": "field.attachmentLength.label",
+      "hintId": "field.attachmentLength.hint",
+      "ruleId": "field.attachmentLength.rule",
+      "scalar": null
+    },
+    {
+      "name": "attachmentDigest",
+      "labelId": "field.attachmentDigest.label",
+      "hintId": "field.attachmentDigest.hint",
+      "ruleId": "field.attachmentDigest.rule",
+      "scalar": null
+    },
+    {
+      "name": "linkId",
+      "labelId": "field.linkId.label",
+      "hintId": "field.linkId.hint",
+      "ruleId": "field.linkId.rule",
+      "scalar": null
+    },
+    {
+      "name": "relatedCase",
+      "labelId": "field.relatedCase.label",
+      "hintId": null,
+      "ruleId": "diagnostic.RELATED_CASE_REQUIRED.gui",
+      "scalar": null
+    },
+    {
+      "name": "relatedCaseReference",
+      "labelId": "field.relatedCaseReference.label",
+      "hintId": "field.relatedCaseReference.hint",
+      "ruleId": "field.relatedCaseReference.rule",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": "[Cc][Cc]-[0-9ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz]{4}(-[0-9ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz]{4}){3}-[0-9]{2}"
+        },
+        "maximumCharacters": 25
+      }
+    },
+    {
+      "name": "relatedCaseId",
+      "labelId": "field.relatedCaseId.label",
+      "hintId": "field.relatedCaseId.hint",
+      "ruleId": "field.relatedCaseId.rule",
+      "scalar": null
+    },
+    {
+      "name": "linkNote",
+      "labelId": "field.linkNote.label",
+      "hintId": "field.linkNote.hint",
+      "ruleId": "field.linkNote.rule",
+      "scalar": {
+        "kind": "PLAIN_TEXT",
+        "maximumScalars": 2000,
+        "maximumUtf8Bytes": 8192,
+        "allowsLineFeed": true
+      }
+    },
+    {
+      "name": "noteText",
+      "labelId": "field.noteText.label",
+      "hintId": "field.noteText.hint",
+      "ruleId": "field.noteText.rule",
+      "scalar": {
+        "kind": "PLAIN_TEXT",
+        "maximumScalars": 2000,
+        "maximumUtf8Bytes": 8192,
+        "allowsLineFeed": true
+      }
+    },
+    {
+      "name": "parties",
+      "labelId": "field.parties.label",
+      "hintId": "field.parties.hint",
+      "ruleId": "field.parties.rule",
+      "scalar": null
+    },
+    {
+      "name": "partyId",
+      "labelId": "field.partyId.label",
+      "hintId": "field.partyId.hint",
+      "ruleId": "field.partyId.rule",
+      "scalar": null
+    },
+    {
+      "name": "partyRole",
+      "labelId": "field.partyRole.label",
+      "hintId": "field.partyRole.hint",
+      "ruleId": "field.partyRole.rule",
+      "scalar": null
+    },
+    {
+      "name": "partyName",
+      "labelId": "field.partyName.label",
+      "hintId": "field.partyName.hint",
+      "ruleId": "scalar.text.guidance",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": null
+        },
+        "maximumCharacters": 200
+      }
+    },
+    {
+      "name": "partyDetails",
+      "labelId": "field.partyDetails.label",
+      "hintId": "field.partyDetails.hint",
+      "ruleId": "field.partyDetails.rule",
+      "scalar": {
+        "kind": "PLAIN_TEXT",
+        "maximumScalars": 1000,
+        "maximumUtf8Bytes": 4096,
+        "allowsLineFeed": true
+      }
+    },
+    {
+      "name": "expectedPartyRevision",
+      "labelId": "field.expectedPartyRevision.label",
+      "hintId": "field.expectedPartyRevision.hint",
+      "ruleId": "field.expectedPartyRevision.rule",
+      "scalar": null
+    },
+    {
+      "name": "paymentId",
+      "labelId": "field.paymentId.label",
+      "hintId": "field.paymentId.hint",
+      "ruleId": "field.paymentId.rule",
+      "scalar": null
+    },
+    {
+      "name": "direction",
+      "labelId": "field.direction.label",
+      "hintId": "field.direction.hint",
+      "ruleId": "field.direction.rule",
+      "scalar": null
+    },
+    {
+      "name": "reference",
+      "labelId": "field.reference.label",
+      "hintId": "field.reference.hint",
+      "ruleId": "scalar.text.guidance",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": null
+        },
+        "maximumCharacters": 80
+      }
+    },
+    {
+      "name": "payee",
+      "labelId": "field.payee.label",
+      "hintId": "field.payee.hint",
+      "ruleId": "field.payee.rule",
+      "scalar": null
+    },
+    {
+      "name": "reminderAction",
+      "labelId": "field.reminderAction.label",
+      "hintId": "field.reminderAction.hint",
+      "ruleId": "field.reminderAction.rule",
+      "scalar": {
+        "kind": "PLAIN_TEXT",
+        "maximumScalars": 200,
+        "maximumUtf8Bytes": 1024,
+        "allowsLineFeed": false
+      }
+    },
+    {
+      "name": "reminderDueDate",
+      "labelId": "field.reminderDueDate.label",
+      "hintId": "field.reminderDueDate.hint",
+      "ruleId": "field.reminderDueDate.rule",
+      "scalar": {
+        "kind": "PLANNED_DATE",
+        "exactFormat": "yyyy-MM-dd",
+        "minimum": "0001-01-01",
+        "maximum": "9999-12-31"
+      }
+    },
+    {
+      "name": "kind",
+      "labelId": "field.kind.label",
+      "hintId": "field.kind.hint",
+      "ruleId": "field.kind.rule",
+      "scalar": null
+    },
+    {
+      "name": "doneOn",
+      "labelId": "field.doneOn.label",
+      "hintId": "field.doneOn.hint",
+      "ruleId": "field.doneOn.rule",
+      "scalar": {
+        "kind": "CALENDAR_DATE",
+        "exactFormat": "yyyy-MM-dd",
+        "minimum": "0001-01-01",
+        "maximum": "9999-12-31"
+      }
+    },
+    {
+      "name": "expectedWorkRevision",
+      "labelId": "field.expectedWorkRevision.label",
+      "hintId": "field.expectedWorkRevision.hint",
+      "ruleId": "field.expectedWorkRevision.rule",
+      "scalar": null
+    },
+    {
+      "name": "expectedReminderRevision",
+      "labelId": "field.expectedReminderRevision.label",
+      "hintId": "field.expectedReminderRevision.hint",
+      "ruleId": "field.expectedReminderRevision.rule",
+      "scalar": null
+    },
+    {
+      "name": "scope",
+      "labelId": "input.scope.label",
+      "hintId": "input.scope.hint",
+      "ruleId": "input.scope.rule",
+      "scalar": null
+    },
+    {
+      "name": "actorId",
+      "labelId": "input.actorId.label",
+      "hintId": "input.actorId.hint",
+      "ruleId": "input.actorId.rule",
+      "scalar": null
+    },
+    {
+      "name": "caseId",
+      "labelId": "input.caseId.label",
+      "hintId": "input.caseId.hint",
+      "ruleId": "input.caseId.rule",
+      "scalar": null
+    },
+    {
+      "name": "lifecycle",
+      "labelId": "input.lifecycle.label",
+      "hintId": null,
+      "ruleId": "input.lifecycle.rule",
+      "scalar": null
+    },
+    {
+      "name": "status",
+      "labelId": "input.status.label",
+      "hintId": "input.status.hint",
+      "ruleId": "input.status.rule",
+      "scalar": null
+    },
+    {
+      "name": "progress",
+      "labelId": "input.progress.label",
+      "hintId": null,
+      "ruleId": "input.progress.rule",
+      "scalar": null
+    },
+    {
+      "name": "caseView",
+      "labelId": "input.caseView.label",
+      "hintId": null,
+      "ruleId": "input.caseView.rule",
+      "scalar": null
+    },
+    {
+      "name": "responsibleActorFilter",
+      "labelId": "input.responsibleActorFilter.label",
+      "hintId": null,
+      "ruleId": "input.responsibleActorFilter.rule",
+      "scalar": null
+    },
+    {
+      "name": "roleFilter",
+      "labelId": "input.roleFilter.label",
+      "hintId": "input.roleFilter.hint",
+      "ruleId": "input.roleFilter.rule",
+      "scalar": null
+    },
+    {
+      "name": "disclosureCaseId",
+      "labelId": "input.caseId.label",
+      "hintId": "input.disclosureCaseId.hint",
+      "ruleId": "input.disclosureCaseId.rule",
+      "scalar": null
+    },
+    {
+      "name": "disclosureCaseReference",
+      "labelId": "field.caseReference.label",
+      "hintId": null,
+      "ruleId": "field.caseReference.rule",
+      "scalar": {
+        "kind": "TEXT",
+        "format": {
+          "minimumCharacters": 1,
+          "grammar": "[Cc][Cc]-[0-9ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz]{4}(-[0-9ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz]{4}){3}-[0-9]{2}"
+        },
+        "maximumCharacters": 25
+      }
+    },
+    {
+      "name": "disclosureFromDate",
+      "labelId": "input.disclosureFromDate.label",
+      "hintId": null,
+      "ruleId": "scalar.calendarDate.guidance",
+      "scalar": {
+        "kind": "CALENDAR_DATE",
+        "exactFormat": "yyyy-MM-dd",
+        "minimum": "0001-01-01",
+        "maximum": "9999-12-31"
+      }
+    },
+    {
+      "name": "disclosureThroughDate",
+      "labelId": "input.disclosureThroughDate.label",
+      "hintId": null,
+      "ruleId": "scalar.calendarDate.guidance",
+      "scalar": {
+        "kind": "CALENDAR_DATE",
+        "exactFormat": "yyyy-MM-dd",
+        "minimum": "0001-01-01",
+        "maximum": "9999-12-31"
+      }
+    },
+    {
+      "name": "disclosureKind",
+      "labelId": "input.disclosureKind.label",
+      "hintId": "input.disclosureKind.hint",
+      "ruleId": "input.disclosureKind.rule",
+      "scalar": null
+    },
+    {
+      "name": "disclosureFrom",
+      "labelId": "input.disclosureFrom.label",
+      "hintId": "input.disclosureFrom.hint",
+      "ruleId": "input.disclosureFrom.rule",
+      "scalar": null
+    },
+    {
+      "name": "disclosureUntil",
+      "labelId": "input.disclosureUntil.label",
+      "hintId": "input.disclosureUntil.hint",
+      "ruleId": "input.disclosureUntil.rule",
+      "scalar": null
+    },
+    {
+      "name": "reminderView",
+      "labelId": "input.reminderView.label",
+      "hintId": null,
+      "ruleId": "input.reminderView.rule",
+      "scalar": null
+    },
+    {
+      "name": "timelineFilter",
+      "labelId": "input.timelineFilter.label",
+      "hintId": "input.timelineFilter.hint",
+      "ruleId": "input.timelineFilter.rule",
+      "scalar": null
+    },
+    {
+      "name": "order",
+      "labelId": "input.order.label",
+      "hintId": "input.order.hint",
+      "ruleId": "input.order.rule",
+      "scalar": null
+    },
+    {
+      "name": "assignment",
+      "labelId": "input.assignment.label",
+      "hintId": null,
+      "ruleId": "input.assignment.rule",
+      "scalar": null
+    },
+    {
+      "name": "nextReminderTiming",
+      "labelId": "input.nextReminderTiming.label",
+      "hintId": null,
+      "ruleId": "input.nextReminderTiming.rule",
+      "scalar": null
+    },
+    {
+      "name": "reminderState",
+      "labelId": "input.reminderState.label",
+      "hintId": null,
+      "ruleId": "input.reminderState.rule",
+      "scalar": null
+    },
+    {
+      "name": "reminderDue",
+      "labelId": "input.reminderDue.label",
+      "hintId": null,
+      "ruleId": "input.reminderDue.rule",
+      "scalar": null
+    },
+    {
+      "name": "reminderKind",
+      "labelId": "field.kind.label",
+      "hintId": null,
+      "ruleId": "input.reminderKind.rule",
+      "scalar": null
+    },
+    {
+      "name": "deadlineOutcome",
+      "labelId": "input.deadlineOutcome.label",
+      "hintId": null,
+      "ruleId": "input.deadlineOutcome.rule",
+      "scalar": null
+    },
+    {
+      "name": "consistentSnapshot",
+      "labelId": "input.consistentSnapshot.label",
+      "hintId": null,
+      "ruleId": "input.consistentSnapshot.rule",
+      "scalar": null
+    },
+    {
+      "name": "includeInactive",
+      "labelId": "input.includeInactive.label",
+      "hintId": null,
+      "ruleId": "input.includeInactive.rule",
+      "scalar": null
+    },
+    {
+      "name": "settleOnly",
+      "labelId": "input.settleOnly.label",
+      "hintId": null,
+      "ruleId": "input.settleOnly.rule",
+      "scalar": null
+    },
+    {
+      "name": "confirmRetirement",
+      "labelId": "input.confirmRetirement.label",
+      "hintId": null,
+      "ruleId": "input.confirmRetirement.rule",
+      "scalar": null
+    },
+    {
+      "name": "groupBy",
+      "labelId": "input.groupBy.label",
+      "hintId": null,
+      "ruleId": "input.groupBy.rule",
+      "scalar": null
+    },
+    {
+      "name": "cases",
+      "labelId": "input.cases.label",
+      "hintId": null,
+      "ruleId": "input.cases.rule",
+      "scalar": null
+    },
+    {
+      "name": "reminders",
+      "labelId": "input.reminders.label",
+      "hintId": null,
+      "ruleId": "input.reminders.rule",
+      "scalar": null
+    },
+    {
+      "name": "registeredFrom",
+      "labelId": "input.registeredFrom.label",
+      "hintId": null,
+      "ruleId": "scalar.calendarDate.guidance",
+      "scalar": {
+        "kind": "PLANNED_DATE",
+        "exactFormat": "yyyy-MM-dd",
+        "minimum": "0001-01-01",
+        "maximum": "9999-12-31"
+      }
+    },
+    {
+      "name": "registeredThrough",
+      "labelId": "input.registeredThrough.label",
+      "hintId": null,
+      "ruleId": "scalar.calendarDate.guidance",
+      "scalar": {
+        "kind": "PLANNED_DATE",
+        "exactFormat": "yyyy-MM-dd",
+        "minimum": "0001-01-01",
+        "maximum": "9999-12-31"
+      }
+    },
+    {
+      "name": "receivedFrom",
+      "labelId": "input.receivedFrom.label",
+      "hintId": null,
+      "ruleId": "scalar.calendarDate.guidance",
+      "scalar": {
+        "kind": "PLANNED_DATE",
+        "exactFormat": "yyyy-MM-dd",
+        "minimum": "0001-01-01",
+        "maximum": "9999-12-31"
+      }
+    },
+    {
+      "name": "receivedThrough",
+      "labelId": "input.receivedThrough.label",
+      "hintId": null,
+      "ruleId": "scalar.calendarDate.guidance",
+      "scalar": {
+        "kind": "PLANNED_DATE",
+        "exactFormat": "yyyy-MM-dd",
+        "minimum": "0001-01-01",
+        "maximum": "9999-12-31"
+      }
+    },
+    {
+      "name": "closedFrom",
+      "labelId": "input.closedFrom.label",
+      "hintId": null,
+      "ruleId": "scalar.calendarDate.guidance",
+      "scalar": {
+        "kind": "PLANNED_DATE",
+        "exactFormat": "yyyy-MM-dd",
+        "minimum": "0001-01-01",
+        "maximum": "9999-12-31"
+      }
+    },
+    {
+      "name": "closedThrough",
+      "labelId": "input.closedThrough.label",
+      "hintId": null,
+      "ruleId": "scalar.calendarDate.guidance",
+      "scalar": {
+        "kind": "PLANNED_DATE",
+        "exactFormat": "yyyy-MM-dd",
+        "minimum": "0001-01-01",
+        "maximum": "9999-12-31"
+      }
+    },
+    {
+      "name": "inactiveSince",
+      "labelId": "input.inactiveSince.label",
+      "hintId": null,
+      "ruleId": "scalar.calendarDate.guidance",
+      "scalar": {
+        "kind": "PLANNED_DATE",
+        "exactFormat": "yyyy-MM-dd",
+        "minimum": "0001-01-01",
+        "maximum": "9999-12-31"
+      }
+    }
+  ],
+  "characterWarnings": {
+    "maximumCodePoints": 8,
+    "categories": [
+      "Cc",
+      "Cf",
+      "Zl",
+      "Zp"
+    ]
+  },
+  "limits": {
+    "defaultPageSize": 50,
+    "maximumPageSize": 50,
+    "requestByteLimit": 65536,
+    "operationWindowMilliseconds": 600000,
+    "operationFutureAllowanceMilliseconds": 120000
+  },
+  "roles": [
+    {
+      "role": "OWNER",
+      "meaningId": "role.OWNER.meaning",
+      "admittedPrincipalKinds": [
+        "HUMAN"
+      ],
+      "admittedScopes": [
+        "INSTALLATION"
+      ]
+    },
+    {
+      "role": "CASE_READER",
+      "meaningId": "role.CASE_READER.meaning",
+      "admittedPrincipalKinds": [
+        "HUMAN",
+        "SERVICE"
+      ],
+      "admittedScopes": [
+        "INSTALLATION",
+        "CASE"
+      ]
+    },
+    {
+      "role": "CASE_REGISTRAR",
+      "meaningId": "role.CASE_REGISTRAR.meaning",
+      "admittedPrincipalKinds": [
+        "HUMAN",
+        "SERVICE"
+      ],
+      "admittedScopes": [
+        "INSTALLATION",
+        "CASE"
+      ]
+    },
+    {
+      "role": "CASE_HANDLER",
+      "meaningId": "role.CASE_HANDLER.meaning",
+      "admittedPrincipalKinds": [
+        "HUMAN",
+        "SERVICE"
+      ],
+      "admittedScopes": [
+        "INSTALLATION",
+        "CASE"
+      ]
+    },
+    {
+      "role": "PAYMENT_RECORDER",
+      "meaningId": "role.PAYMENT_RECORDER.meaning",
+      "admittedPrincipalKinds": [
+        "HUMAN",
+        "SERVICE"
+      ],
+      "admittedScopes": [
+        "INSTALLATION",
+        "CASE"
+      ]
+    },
+    {
+      "role": "DATA_STEWARD",
+      "meaningId": "role.DATA_STEWARD.meaning",
+      "admittedPrincipalKinds": [
+        "HUMAN"
+      ],
+      "admittedScopes": [
+        "INSTALLATION",
+        "CASE"
+      ]
+    },
+    {
+      "role": "AUDITOR",
+      "meaningId": "role.AUDITOR.meaning",
+      "admittedPrincipalKinds": [
+        "HUMAN",
+        "SERVICE"
+      ],
+      "admittedScopes": [
+        "INSTALLATION",
+        "CASE"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "capability": "READ_CASE",
+      "admittedPrincipalKinds": [
+        "HUMAN",
+        "SERVICE"
+      ],
+      "admittedScopes": [
+        "INSTALLATION",
+        "CASE"
+      ]
+    },
+    {
+      "capability": "READ_HISTORY",
+      "admittedPrincipalKinds": [
+        "HUMAN",
+        "SERVICE"
+      ],
+      "admittedScopes": [
+        "INSTALLATION",
+        "CASE"
+      ]
+    },
+    {
+      "capability": "READ_HISTORY_FULL",
+      "admittedPrincipalKinds": [
+        "HUMAN",
+        "SERVICE"
+      ],
+      "admittedScopes": [
+        "INSTALLATION",
+        "CASE"
+      ]
+    },
+    {
+      "capability": "MANAGE_CASE_WORK",
+      "admittedPrincipalKinds": [
+        "HUMAN"
+      ],
+      "admittedScopes": [
+        "INSTALLATION",
+        "CASE"
+      ]
+    },
+    {
+      "capability": "REGISTER",
+      "admittedPrincipalKinds": [
+        "HUMAN",
+        "SERVICE"
+      ],
+      "admittedScopes": [
+        "INSTALLATION",
+        "CASE"
+      ]
+    },
+    {
+      "capability": "DECIDE",
+      "admittedPrincipalKinds": [
+        "HUMAN",
+        "SERVICE"
+      ],
+      "admittedScopes": [
+        "INSTALLATION",
+        "CASE"
+      ]
+    },
+    {
+      "capability": "RECORD_PAYMENT",
+      "admittedPrincipalKinds": [
+        "HUMAN",
+        "SERVICE"
+      ],
+      "admittedScopes": [
+        "INSTALLATION",
+        "CASE"
+      ]
+    },
+    {
+      "capability": "CLOSE",
+      "admittedPrincipalKinds": [
+        "HUMAN",
+        "SERVICE"
+      ],
+      "admittedScopes": [
+        "INSTALLATION",
+        "CASE"
+      ]
+    },
+    {
+      "capability": "STEWARD",
+      "admittedPrincipalKinds": [
+        "HUMAN"
+      ],
+      "admittedScopes": [
+        "INSTALLATION",
+        "CASE"
+      ]
+    },
+    {
+      "capability": "MANAGE_ACCESS",
+      "admittedPrincipalKinds": [
+        "HUMAN"
+      ],
+      "admittedScopes": [
+        "INSTALLATION"
+      ]
+    },
+    {
+      "capability": "READ_ACCESS",
+      "admittedPrincipalKinds": [
+        "HUMAN",
+        "SERVICE"
+      ],
+      "admittedScopes": [
+        "INSTALLATION"
+      ]
+    },
+    {
+      "capability": "READ_DISCLOSURE_TRAIL",
+      "admittedPrincipalKinds": [
+        "HUMAN",
+        "SERVICE"
+      ],
+      "admittedScopes": [
+        "INSTALLATION"
+      ]
+    }
+  ],
+  "moneyMinorUnits": [
+    {
+      "currency": "AED",
+      "minorUnits": 2
+    },
+    {
+      "currency": "AFN",
+      "minorUnits": 2
+    },
+    {
+      "currency": "ALL",
+      "minorUnits": 2
+    },
+    {
+      "currency": "AMD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "AOA",
+      "minorUnits": 2
+    },
+    {
+      "currency": "ARS",
+      "minorUnits": 2
+    },
+    {
+      "currency": "AUD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "AWG",
+      "minorUnits": 2
+    },
+    {
+      "currency": "AZN",
+      "minorUnits": 2
+    },
+    {
+      "currency": "BAM",
+      "minorUnits": 2
+    },
+    {
+      "currency": "BBD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "BDT",
+      "minorUnits": 2
+    },
+    {
+      "currency": "BHD",
+      "minorUnits": 3
+    },
+    {
+      "currency": "BIF",
+      "minorUnits": 0
+    },
+    {
+      "currency": "BMD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "BND",
+      "minorUnits": 2
+    },
+    {
+      "currency": "BOB",
+      "minorUnits": 2
+    },
+    {
+      "currency": "BOV",
+      "minorUnits": 2
+    },
+    {
+      "currency": "BRL",
+      "minorUnits": 2
+    },
+    {
+      "currency": "BSD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "BTN",
+      "minorUnits": 2
+    },
+    {
+      "currency": "BWP",
+      "minorUnits": 2
+    },
+    {
+      "currency": "BYN",
+      "minorUnits": 2
+    },
+    {
+      "currency": "BZD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "CAD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "CDF",
+      "minorUnits": 2
+    },
+    {
+      "currency": "CHE",
+      "minorUnits": 2
+    },
+    {
+      "currency": "CHF",
+      "minorUnits": 2
+    },
+    {
+      "currency": "CHW",
+      "minorUnits": 2
+    },
+    {
+      "currency": "CLF",
+      "minorUnits": 4
+    },
+    {
+      "currency": "CLP",
+      "minorUnits": 0
+    },
+    {
+      "currency": "CNY",
+      "minorUnits": 2
+    },
+    {
+      "currency": "COP",
+      "minorUnits": 2
+    },
+    {
+      "currency": "COU",
+      "minorUnits": 2
+    },
+    {
+      "currency": "CRC",
+      "minorUnits": 2
+    },
+    {
+      "currency": "CUP",
+      "minorUnits": 2
+    },
+    {
+      "currency": "CVE",
+      "minorUnits": 2
+    },
+    {
+      "currency": "CZK",
+      "minorUnits": 2
+    },
+    {
+      "currency": "DJF",
+      "minorUnits": 0
+    },
+    {
+      "currency": "DKK",
+      "minorUnits": 2
+    },
+    {
+      "currency": "DOP",
+      "minorUnits": 2
+    },
+    {
+      "currency": "DZD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "EGP",
+      "minorUnits": 2
+    },
+    {
+      "currency": "ERN",
+      "minorUnits": 2
+    },
+    {
+      "currency": "ETB",
+      "minorUnits": 2
+    },
+    {
+      "currency": "EUR",
+      "minorUnits": 2
+    },
+    {
+      "currency": "FJD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "FKP",
+      "minorUnits": 2
+    },
+    {
+      "currency": "GBP",
+      "minorUnits": 2
+    },
+    {
+      "currency": "GEL",
+      "minorUnits": 2
+    },
+    {
+      "currency": "GHS",
+      "minorUnits": 2
+    },
+    {
+      "currency": "GIP",
+      "minorUnits": 2
+    },
+    {
+      "currency": "GMD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "GNF",
+      "minorUnits": 0
+    },
+    {
+      "currency": "GTQ",
+      "minorUnits": 2
+    },
+    {
+      "currency": "GYD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "HKD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "HNL",
+      "minorUnits": 2
+    },
+    {
+      "currency": "HTG",
+      "minorUnits": 2
+    },
+    {
+      "currency": "HUF",
+      "minorUnits": 2
+    },
+    {
+      "currency": "IDR",
+      "minorUnits": 2
+    },
+    {
+      "currency": "ILS",
+      "minorUnits": 2
+    },
+    {
+      "currency": "INR",
+      "minorUnits": 2
+    },
+    {
+      "currency": "IQD",
+      "minorUnits": 3
+    },
+    {
+      "currency": "IRR",
+      "minorUnits": 2
+    },
+    {
+      "currency": "ISK",
+      "minorUnits": 0
+    },
+    {
+      "currency": "JMD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "JOD",
+      "minorUnits": 3
+    },
+    {
+      "currency": "JPY",
+      "minorUnits": 0
+    },
+    {
+      "currency": "KES",
+      "minorUnits": 2
+    },
+    {
+      "currency": "KGS",
+      "minorUnits": 2
+    },
+    {
+      "currency": "KHR",
+      "minorUnits": 2
+    },
+    {
+      "currency": "KMF",
+      "minorUnits": 0
+    },
+    {
+      "currency": "KPW",
+      "minorUnits": 2
+    },
+    {
+      "currency": "KRW",
+      "minorUnits": 0
+    },
+    {
+      "currency": "KWD",
+      "minorUnits": 3
+    },
+    {
+      "currency": "KYD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "KZT",
+      "minorUnits": 2
+    },
+    {
+      "currency": "LAK",
+      "minorUnits": 2
+    },
+    {
+      "currency": "LBP",
+      "minorUnits": 2
+    },
+    {
+      "currency": "LKR",
+      "minorUnits": 2
+    },
+    {
+      "currency": "LRD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "LSL",
+      "minorUnits": 2
+    },
+    {
+      "currency": "LYD",
+      "minorUnits": 3
+    },
+    {
+      "currency": "MAD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "MDL",
+      "minorUnits": 2
+    },
+    {
+      "currency": "MGA",
+      "minorUnits": 2
+    },
+    {
+      "currency": "MKD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "MMK",
+      "minorUnits": 2
+    },
+    {
+      "currency": "MNT",
+      "minorUnits": 2
+    },
+    {
+      "currency": "MOP",
+      "minorUnits": 2
+    },
+    {
+      "currency": "MRU",
+      "minorUnits": 2
+    },
+    {
+      "currency": "MUR",
+      "minorUnits": 2
+    },
+    {
+      "currency": "MVR",
+      "minorUnits": 2
+    },
+    {
+      "currency": "MWK",
+      "minorUnits": 2
+    },
+    {
+      "currency": "MXN",
+      "minorUnits": 2
+    },
+    {
+      "currency": "MXV",
+      "minorUnits": 2
+    },
+    {
+      "currency": "MYR",
+      "minorUnits": 2
+    },
+    {
+      "currency": "MZN",
+      "minorUnits": 2
+    },
+    {
+      "currency": "NAD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "NGN",
+      "minorUnits": 2
+    },
+    {
+      "currency": "NIO",
+      "minorUnits": 2
+    },
+    {
+      "currency": "NOK",
+      "minorUnits": 2
+    },
+    {
+      "currency": "NPR",
+      "minorUnits": 2
+    },
+    {
+      "currency": "NZD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "OMR",
+      "minorUnits": 3
+    },
+    {
+      "currency": "PAB",
+      "minorUnits": 2
+    },
+    {
+      "currency": "PEN",
+      "minorUnits": 2
+    },
+    {
+      "currency": "PGK",
+      "minorUnits": 2
+    },
+    {
+      "currency": "PHP",
+      "minorUnits": 2
+    },
+    {
+      "currency": "PKR",
+      "minorUnits": 2
+    },
+    {
+      "currency": "PLN",
+      "minorUnits": 2
+    },
+    {
+      "currency": "PYG",
+      "minorUnits": 0
+    },
+    {
+      "currency": "QAR",
+      "minorUnits": 2
+    },
+    {
+      "currency": "RON",
+      "minorUnits": 2
+    },
+    {
+      "currency": "RSD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "RUB",
+      "minorUnits": 2
+    },
+    {
+      "currency": "RWF",
+      "minorUnits": 0
+    },
+    {
+      "currency": "SAR",
+      "minorUnits": 2
+    },
+    {
+      "currency": "SBD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "SCR",
+      "minorUnits": 2
+    },
+    {
+      "currency": "SDG",
+      "minorUnits": 2
+    },
+    {
+      "currency": "SEK",
+      "minorUnits": 2
+    },
+    {
+      "currency": "SGD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "SHP",
+      "minorUnits": 2
+    },
+    {
+      "currency": "SLE",
+      "minorUnits": 2
+    },
+    {
+      "currency": "SOS",
+      "minorUnits": 2
+    },
+    {
+      "currency": "SRD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "SSP",
+      "minorUnits": 2
+    },
+    {
+      "currency": "STN",
+      "minorUnits": 2
+    },
+    {
+      "currency": "SVC",
+      "minorUnits": 2
+    },
+    {
+      "currency": "SYP",
+      "minorUnits": 2
+    },
+    {
+      "currency": "SZL",
+      "minorUnits": 2
+    },
+    {
+      "currency": "THB",
+      "minorUnits": 2
+    },
+    {
+      "currency": "TJS",
+      "minorUnits": 2
+    },
+    {
+      "currency": "TMT",
+      "minorUnits": 2
+    },
+    {
+      "currency": "TND",
+      "minorUnits": 3
+    },
+    {
+      "currency": "TOP",
+      "minorUnits": 2
+    },
+    {
+      "currency": "TRY",
+      "minorUnits": 2
+    },
+    {
+      "currency": "TTD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "TWD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "TZS",
+      "minorUnits": 2
+    },
+    {
+      "currency": "UAH",
+      "minorUnits": 2
+    },
+    {
+      "currency": "UGX",
+      "minorUnits": 0
+    },
+    {
+      "currency": "USD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "USN",
+      "minorUnits": 2
+    },
+    {
+      "currency": "UYI",
+      "minorUnits": 0
+    },
+    {
+      "currency": "UYU",
+      "minorUnits": 2
+    },
+    {
+      "currency": "UYW",
+      "minorUnits": 4
+    },
+    {
+      "currency": "UZS",
+      "minorUnits": 2
+    },
+    {
+      "currency": "VED",
+      "minorUnits": 2
+    },
+    {
+      "currency": "VES",
+      "minorUnits": 2
+    },
+    {
+      "currency": "VND",
+      "minorUnits": 0
+    },
+    {
+      "currency": "VUV",
+      "minorUnits": 0
+    },
+    {
+      "currency": "WST",
+      "minorUnits": 2
+    },
+    {
+      "currency": "XAD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "XAF",
+      "minorUnits": 0
+    },
+    {
+      "currency": "XCD",
+      "minorUnits": 2
+    },
+    {
+      "currency": "XCG",
+      "minorUnits": 2
+    },
+    {
+      "currency": "XOF",
+      "minorUnits": 0
+    },
+    {
+      "currency": "XPF",
+      "minorUnits": 0
+    },
+    {
+      "currency": "YER",
+      "minorUnits": 2
+    },
+    {
+      "currency": "ZAR",
+      "minorUnits": 2
+    },
+    {
+      "currency": "ZMW",
+      "minorUnits": 2
+    },
+    {
+      "currency": "ZWG",
+      "minorUnits": 2
+    }
+  ],
+  "productVersion": "0.1.0"
+}

@@ -1,0 +1,238 @@
+@layer views {
+  .case-page-header > .cases-breadcrumb {
+    margin-block-end: var(--space-2);
+  }
+  .case-header-card {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--case-header-gutter);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+  }
+  .case-title-sticky {
+    position: sticky;
+    inset-block-start: var(--case-title-inset, 0);
+    z-index: 2;
+    margin-inline: calc(-1 * var(--case-header-gutter));
+    padding-inline: var(--case-header-gutter);
+    padding-block-end: var(--space-2);
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    background: var(--bg-surface);
+  }
+  .case-title-sticky[data-stuck] {
+    box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--border-subtle);
+  }
+  .case-header-card .screen-view {
+    gap: 0;
+  }
+  .case-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    margin-block: var(--space-5);
+  }
+
+  .case-workspace > * {
+    min-inline-size: 0;
+  }
+
+  :is(.case-work-panels, .case-record-panels, .case-area-claim) {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .case-work-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @container (width >= 56rem) {
+    .case-workspace {
+      grid-template-columns:
+        minmax(0, 1fr)
+        minmax(var(--width-work-column), var(--width-sidebar-detail));
+      grid-template-rows: auto 1fr auto;
+      grid-template-areas:
+        "main lead"
+        "main related"
+        "activity activity";
+      align-items: start;
+    }
+
+    .case-work-panels {
+      grid-area: lead;
+    }
+    .case-record-panels {
+      grid-area: main;
+    }
+    .case-area-related {
+      grid-area: related;
+    }
+    .case-area-activity {
+      grid-area: activity;
+    }
+  }
+
+  .case-area-related .screen-view {
+    gap: var(--page-gap);
+  }
+
+  .case-area-related tbody + tbody .table-group th {
+    padding-block-start: calc(var(--space-1) + var(--page-gap));
+  }
+
+  .case-work {
+    min-inline-size: 0;
+  }
+  .case-work-controls {
+    display: flex;
+    flex-wrap: wrap;
+    min-inline-size: 0;
+    gap: var(--space-2);
+  }
+
+  .case-work-controls button {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: break-word;
+  }
+
+  .case-work .region-heading {
+    align-items: start;
+  }
+  .case-work .entries-view dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+  .case-work .entries-view dl > div {
+    flex-basis: 100%;
+  }
+  .case-work
+    .entries-view
+    :is([data-kind="INSTANT"], [data-kind="ACTOR"][data-prominence="SECONDARY"]) {
+    flex-basis: auto;
+    color: var(--text-secondary);
+  }
+  .case-work
+    .entries-view
+    :is([data-kind="INSTANT"], [data-kind="ACTOR"][data-prominence="SECONDARY"])
+    dt {
+    position: absolute;
+    inline-size: var(--border-width);
+    block-size: var(--border-width);
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .case-work
+    .entries-view
+    :is([data-kind="INSTANT"], [data-kind="ACTOR"][data-prominence="SECONDARY"])
+    dd {
+    font-size: var(--text-xs);
+  }
+  .case-reminders {
+    min-inline-size: 0;
+  }
+  .case-reminders .table-view {
+    border: 0;
+    border-radius: 0;
+  }
+  .case-reminders .table-view th {
+    padding-inline: var(--space-1);
+  }
+  .case-action-refusal {
+    margin-block: var(--space-4);
+    padding: var(--space-4);
+    color: var(--warning-text);
+    background: var(--warning-bg);
+    border: var(--border-width) solid var(--warning-text);
+    border-radius: var(--radius-md);
+  }
+  .case-action-alternatives {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .case-action-alternatives h3 {
+    font-size: var(--text-xs);
+  }
+  .case-action-alternatives .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .case-reminders .table-view table,
+  .case-reminders .table-view tbody {
+    display: block;
+  }
+  .case-reminders .table-view thead {
+    position: absolute;
+    inline-size: var(--border-width);
+    block-size: var(--border-width);
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .case-reminders .table-view tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding-block: var(--space-3);
+    border-block-end: var(--border-width) solid var(--border-subtle);
+  }
+  .case-reminders .table-view td {
+    min-inline-size: 0;
+    padding: var(--space-2) var(--space-1);
+    display: block;
+    border: 0;
+    min-inline-size: 0;
+    padding: 0;
+  }
+  .case-reminders .table-view td:has(.data-table-value[data-kind="TEXT"]) {
+    flex-basis: 100%;
+    font-weight: 500;
+  }
+  .case-reminders .table-view td:has(.row-actions) {
+    flex-basis: 100%;
+  }
+  .case-reminders .reminder-row-actions {
+    justify-content: start;
+  }
+  .case-reminders .table-view .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    justify-content: start;
+  }
+  .case-reminders .reminder-row-actions button {
+    overflow-wrap: normal;
+  }
+  .reminder-complete {
+    color: var(--accent-text);
+    border-color: var(--accent-text);
+  }
+}
+
+@layer views {
+  .case-detail {
+    --case-section-gap: var(--space-3);
+    min-inline-size: 0;
+    container-type: inline-size;
+    padding-block-end: var(--space-5);
+    max-inline-size: var(--width-detail);
+  }
+
+  .case-title-line :is(h1, .case-context-title) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: 700;
+    line-height: var(--line-heading);
+    overflow-wrap: break-word;
+    font-size: var(--text-case-heading);
+  }
+
+  .note-composer:is(:focus-within, [data-expanded]) textarea {
+    min-block-size: var(--height-notes);
+  }
+}

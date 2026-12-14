@@ -1,0 +1,1157 @@
+{
+  "ui.filtersWithCount.zero": {
+    "text": "Filter ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.one": {
+    "text": "Filter ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.two": {
+    "text": "Filter ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.few": {
+    "text": "Filter ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.many": {
+    "text": "Filter ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.filtersWithCount.other": {
+    "text": "Filter ({count})",
+    "source": "da897ba78973",
+    "machineMade": true
+  },
+  "ui.viewWithCount.zero": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.one": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.two": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.few": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.many": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.viewWithCount.other": {
+    "text": "{view} · {count}",
+    "source": "4f68d246b148",
+    "machineMade": true
+  },
+  "ui.calendarFor": {
+    "text": "Kalender: {field}",
+    "source": "21b82ed744df",
+    "machineMade": true
+  },
+  "ui.caseReport": {
+    "text": "Fallbericht",
+    "source": "de231f61cd50",
+    "machineMade": true
+  },
+  "ui.reportPage": {
+    "text": "Berichtsseite {page}",
+    "source": "497f79fdfa97",
+    "machineMade": true
+  },
+  "ui.nextReportPage": {
+    "text": "Nächste Berichtsseite",
+    "source": "576ab2a77ae7",
+    "machineMade": true
+  },
+  "ui.restartReport": {
+    "text": "Bericht neu starten",
+    "source": "b4c20d320a54",
+    "machineMade": true
+  },
+  "ui.caseSelectionInvalid": {
+    "text": "Diese Fallauswahl kann nicht verwendet werden.",
+    "source": "e0237f2d710a",
+    "machineMade": true
+  },
+  "ui.caseSelectionRepairField": {
+    "text": "Korrigieren oder leeren Sie das Feld, um die übrigen Filter zu verwenden.",
+    "source": "88617dde254e",
+    "machineMade": true
+  },
+  "ui.caseSelectionChooseValue": {
+    "text": "Wählen Sie einen Wert aus. Bearbeiten Sie ihn bei Bedarf und wenden Sie die Korrektur an.",
+    "source": "0924b744bc6b",
+    "machineMade": true
+  },
+  "ui.caseSelectionApply": {
+    "text": "Korrektur anwenden",
+    "source": "deb2eb9c3eb2",
+    "machineMade": true
+  },
+  "ui.caseSelectionClear": {
+    "text": "Feld leeren",
+    "source": "bbb79ede605b",
+    "machineMade": true
+  },
+  "ui.reportingDates": {
+    "text": "Berichtszeitraum",
+    "source": "274bd4f0d808",
+    "machineMade": true
+  },
+  "ui.about": {
+    "text": "Über ClaimGrind",
+    "source": "b7aa60eda232",
+    "machineMade": true
+  },
+  "ui.accent": {
+    "text": "Akzentfarbe",
+    "source": "12376f4cbd6c",
+    "machineMade": true
+  },
+  "ui.accentBlue": {
+    "text": "Blau",
+    "source": "ec7d56a01607",
+    "machineMade": true
+  },
+  "ui.accentGreen": {
+    "text": "Grün",
+    "source": "d486dfbd5fb5",
+    "machineMade": true
+  },
+  "ui.accentSet": {
+    "text": "Akzentfarbe auf {value} gesetzt.",
+    "source": "f4c95f4f6a4b",
+    "machineMade": true
+  },
+  "ui.actDescription": {
+    "text": "{label}: {meaning}",
+    "source": "7216b2a9dae5",
+    "machineMade": true
+  },
+  "ui.actorRequestRetained": {
+    "text": "Ihre aktuelle Anfrage bleibt erhalten. Setzen Sie sie fort oder verwerfen Sie sie, bevor Sie eine andere Aktion beginnen.",
+    "source": "700957242358",
+    "machineMade": true
+  },
+  "ui.after": {
+    "text": "Nachher: {value}",
+    "source": "7b7c2d72857a",
+    "machineMade": true
+  },
+  "ui.anyFilter": {
+    "text": "Beliebig",
+    "source": "2b505597daa7",
+    "machineMade": true
+  },
+  "ui.appearance": {
+    "text": "Darstellung",
+    "source": "3907fa7f8072",
+    "machineMade": true
+  },
+  "ui.before": {
+    "text": "Vorher: {value}",
+    "source": "f1db066ec43d",
+    "machineMade": true
+  },
+  "ui.canonicalCopyHint": {
+    "text": "Diesen Wert kopieren.",
+    "source": "8a31fb4c608d",
+    "machineMade": true
+  },
+  "ui.changeActDescription": {
+    "text": "Diesen Entwurf verwerfen und eine andere Aktion wählen?",
+    "source": "0db8e85a3b26",
+    "machineMade": true
+  },
+  "ui.changeActTitle": {
+    "text": "Diese entworfenen Änderungen verwerfen?",
+    "source": "7dbba5ad2b76",
+    "machineMade": true
+  },
+  "ui.checkOutcome": {
+    "text": "Status prüfen",
+    "source": "69cd3590300a",
+    "machineMade": true
+  },
+  "ui.checkUnresolvedOperation": {
+    "text": "Jetzt prüfen",
+    "source": "2937cffb37ab",
+    "machineMade": true
+  },
+  "ui.clearFilters": {
+    "text": "Filter leeren",
+    "source": "7179ea0035fc",
+    "machineMade": true
+  },
+  "ui.clearFilter": {
+    "text": "Filter {filter} {value} leeren",
+    "source": "f6cb8d220089",
+    "machineMade": true
+  },
+  "ui.close": {
+    "text": "Schließen",
+    "source": "7d9eb7acb13e",
+    "machineMade": true
+  },
+  "ui.continuePeopleRequest": {
+    "text": "Aktuelle Anfrage fortsetzen",
+    "source": "ec9e7079a21a",
+    "machineMade": true
+  },
+  "ui.copied": {
+    "text": "{label} kopiert.",
+    "source": "80a056eab235",
+    "machineMade": true
+  },
+  "ui.copy": {
+    "text": "{label} kopieren",
+    "source": "63ba394601c5",
+    "machineMade": true
+  },
+  "ui.copyFallback": {
+    "text": "Alternative zum Kopieren von {label}",
+    "source": "540c6468b0a7",
+    "machineMade": true
+  },
+  "ui.countryName": {
+    "text": "{code}: {name}",
+    "source": "e92cdbf79c10",
+    "machineMade": true
+  },
+  "ui.countryUnassigned": {
+    "text": "{code} ist kein bekannter Ländercode. Prüfen Sie ihn.",
+    "source": "c16222b929b3",
+    "machineMade": true
+  },
+  "ui.currentMode": {
+    "text": "Derzeit {value}",
+    "source": "dbdd7aa26011",
+    "machineMade": true
+  },
+  "ui.defaultAccent": {
+    "text": "Standard",
+    "source": "21b111cbfe6e",
+    "machineMade": true
+  },
+  "ui.detectedLanguage": {
+    "text": "Vom Browser erkannt",
+    "source": "1bec1fb0289f",
+    "machineMade": true
+  },
+  "ui.discardAndChange": {
+    "text": "Verwerfen und Aktion ändern",
+    "source": "ffdb3f134a5e",
+    "machineMade": true
+  },
+  "ui.discardAndLeave": {
+    "text": "Verwerfen und verlassen",
+    "source": "07e5b9156de3",
+    "machineMade": true
+  },
+  "ui.discardUnknownDescription": {
+    "text": "Diese Änderung könnte bereits erfasst sein. Wenn Sie sie verwerfen, kann diese Seite sie nicht erneut senden.",
+    "source": "28b3f2ec4ecf",
+    "machineMade": true
+  },
+  "ui.displayLocale": {
+    "text": "Datums- und Zahlenformat",
+    "source": "c3e8e25f37a9",
+    "machineMade": true
+  },
+  "ui.displayLocaleSet": {
+    "text": "Datums- und Zahlenformat auf {value} gesetzt.",
+    "source": "ad65deea3ecb",
+    "machineMade": true
+  },
+  "ui.exactCaseReference": {
+    "text": "{label} (genau)",
+    "source": "cf3a934bfd96",
+    "machineMade": true
+  },
+  "ui.exactPrincipalSubject": {
+    "text": "Geben Sie die genaue Anmelde-ID ein.",
+    "source": "d809ce38c667",
+    "machineMade": true
+  },
+  "ui.exactOperationId": {
+    "text": "Genaue Vorgangs-ID",
+    "source": "dbdca09f6e48",
+    "machineMade": true
+  },
+  "ui.filters": {
+    "text": "Weitere Filter",
+    "source": "b1ab49a6fedc",
+    "machineMade": true
+  },
+  "ui.findCase": {
+    "text": "Fall suchen",
+    "source": "58d1af18c648",
+    "machineMade": true
+  },
+  "ui.formatPreview": {
+    "text": "Vorschau: {date} · {amount}",
+    "source": "e598c70b2351",
+    "machineMade": true
+  },
+  "ui.incompleteResponse": {
+    "text": "ClaimGrind hat eine unvollständige Antwort gesendet.",
+    "source": "faa74a8874c9",
+    "machineMade": true
+  },
+  "ui.keepEditing": {
+    "text": "Weiter bearbeiten",
+    "source": "e76fd2add010",
+    "machineMade": true
+  },
+  "ui.language": {
+    "text": "Oberflächensprache",
+    "source": "8027f432a7fb",
+    "machineMade": true
+  },
+  "ui.languageAppearance": {
+    "text": "Sprache und Darstellung",
+    "source": "03ccd687bd8a",
+    "machineMade": true
+  },
+  "ui.languageLoadFailed": {
+    "text": "Die Sprache konnte nicht geladen werden. Ihre Arbeitssprache bleibt unverändert.",
+    "source": "7a416cc61349",
+    "machineMade": true
+  },
+  "ui.languageRegion": {
+    "text": "Sprache und Region",
+    "source": "003e875495c3",
+    "machineMade": true
+  },
+  "ui.languageSet": {
+    "text": "Sprache auf {value} gesetzt.",
+    "source": "0861f62cf939",
+    "machineMade": true
+  },
+  "ui.leaveDraftDescription": {
+    "text": "Diesen Entwurf verwerfen und den Editor verlassen?",
+    "source": "a7e0213e137c",
+    "machineMade": true
+  },
+  "ui.leaveUnchanged": {
+    "text": "Unverändert lassen",
+    "source": "819f6b9f3880",
+    "machineMade": true
+  },
+  "ui.loading": {
+    "text": "Wird geladen…",
+    "source": "ba3bbbe10d8b",
+    "machineMade": true
+  },
+  "ui.loadingCases": {
+    "text": "Fälle werden geladen…",
+    "source": "ac19ccc4e348",
+    "machineMade": true
+  },
+  "ui.loadingCurrentCase": {
+    "text": "Aktueller Fall wird geladen…",
+    "source": "961f74c56236",
+    "machineMade": true
+  },
+  "ui.loadingHistory": {
+    "text": "Aktivität wird geladen…",
+    "source": "a389c395010e",
+    "machineMade": true
+  },
+  "ui.loadingLanguage": {
+    "text": "Sprache wird geladen…",
+    "source": "42609e39e159",
+    "machineMade": true
+  },
+  "ui.loadingSession": {
+    "text": "Sitzung wird geladen…",
+    "source": "3d3c04cbc07b",
+    "machineMade": true
+  },
+  "ui.signInIncomplete": {
+    "text": "Die Anmeldung konnte nicht abgeschlossen werden.",
+    "source": "f6f1d86a127a",
+    "machineMade": true
+  },
+  "ui.restartSignIn": {
+    "text": "Anmeldung neu starten",
+    "source": "58c173e2e27e",
+    "machineMade": true
+  },
+  "ui.lookingUp": {
+    "text": "Wird gesucht…",
+    "source": "a84f1079ee0e",
+    "machineMade": true
+  },
+  "ui.modeSet": {
+    "text": "Farbmodus auf {value} gesetzt.",
+    "source": "b525fa9e5b37",
+    "machineMade": true
+  },
+  "ui.moreCaseActions": {
+    "text": "Weitere Aktionen",
+    "source": "f8d46c2570e7",
+    "machineMade": true
+  },
+  "ui.nextMonth": {
+    "text": "Nächster Monat",
+    "source": "74e53211fef4",
+    "machineMade": true
+  },
+  "ui.observeOperation": {
+    "text": "Erfasstes Ergebnis nachschlagen",
+    "source": "6afd2a4b367f",
+    "machineMade": true
+  },
+  "ui.operationLookup": {
+    "text": "Vorgangssuche",
+    "source": "2bc69d814487",
+    "machineMade": true
+  },
+  "ui.operationUnresolved": {
+    "text": "Noch nicht bestätigt.",
+    "source": "3ce10de819f7",
+    "machineMade": true
+  },
+  "ui.pageNotFound": {
+    "text": "Seite nicht gefunden",
+    "source": "a469ab4ca4e5",
+    "machineMade": true
+  },
+  "ui.pageNotFoundDescription": {
+    "text": "Die Adresse bezeichnet keine ClaimGrind-Seite.",
+    "source": "b0081ec2759e",
+    "machineMade": true
+  },
+  "ui.pairedFacts": {
+    "text": "{first} und {second}",
+    "source": "a8c60ace0cf1",
+    "machineMade": true
+  },
+  "ui.preferencesNotSaved": {
+    "text": "Die Einstellungen gelten für diese Sitzung, konnten aber nicht in diesem Browser gespeichert werden.",
+    "source": "861ebb38b269",
+    "machineMade": true
+  },
+  "ui.preparingRecovery": {
+    "text": "Wird gespeichert…",
+    "source": "23e39291d613",
+    "machineMade": true
+  },
+  "ui.previewing": {
+    "text": "Wird geprüft…",
+    "source": "fcc53388888f",
+    "machineMade": true
+  },
+  "ui.previousMonth": {
+    "text": "Vorheriger Monat",
+    "source": "6a2769502a5d",
+    "machineMade": true
+  },
+  "ui.primary": {
+    "text": "Primär",
+    "source": "efe10c80ec8a",
+    "machineMade": true
+  },
+  "ui.pseudo": {
+    "text": "Erweitertes Englisch (Layouttest)",
+    "source": "6f81f6466cb2",
+    "machineMade": true
+  },
+  "ui.recovery": {
+    "text": "Unbestätigte Änderungen",
+    "source": "5907dc3e66b9",
+    "machineMade": true
+  },
+  "ui.recoveryDescription": {
+    "text": "Es ließ sich nicht bestätigen, ob diese Änderungen erfasst wurden. ClaimGrind prüft sie für Sie. Wenn die Vorbereitung einer Änderung {window} zurückliegt, kann eine erfolgreiche Prüfung endgültig bestätigen, dass sie im aktuellen Verlauf fehlt. Bitten Sie nach einer Wiederherstellung den Betreiber vor dem Wiederholen der Änderung zu bestätigen, dass der wiederhergestellte Verlauf das frühere Ergebnis abdeckt.",
+    "source": "e365b65dd4b7",
+    "machineMade": true
+  },
+  "ui.recoveryEmpty": {
+    "text": "Keine unbestätigten Änderungen.",
+    "source": "c2d34418a5dd",
+    "machineMade": true
+  },
+  "ui.recoveryCoordinationUnavailable": {
+    "text": "Die automatische Wiederherstellung ist pausiert. Prüfen Sie einen gespeicherten Vorgang manuell oder stellen Sie den Zugriff auf den Browserspeicher wieder her, damit die automatischen Prüfungen fortgesetzt werden.",
+    "source": "8a69c206fcd3",
+    "machineMade": true
+  },
+  "ui.recoveryEarlierFormat": {
+    "text": "Ihre früheren Wiederherstellungseinträge bleiben erhalten. Prüfen Sie diese Änderungen mit der früheren ClaimGrind-Version und dem zugehörigen Dienst.",
+    "source": "15759006d054",
+    "machineMade": true
+  },
+  "ui.recoveryDamagedRecord": {
+    "text": "Einige Wiederherstellungseinträge konnten nicht identifiziert oder gelesen werden. Sie bleiben erhalten. Wenn Sie die Vorgangs-ID kennen, können Sie den Vorgang direkt prüfen.",
+    "source": "b169f2312f6d",
+    "machineMade": true
+  },
+  "ui.recoveryListingUnavailable": {
+    "text": "Wiederherstellungskennungen können nicht gelesen oder aktualisiert werden. Bestehende Einträge bleiben erhalten. Stellen Sie den Speicherzugriff wieder her oder klären Sie ältere Einträge mit dem passenden Client, bevor Sie es erneut versuchen.",
+    "source": "e2277d9e955f",
+    "machineMade": true
+  },
+  "ui.recoveryUnavailable": {
+    "text": "Nicht gesendet: Der Wiederherstellungsspeicher ist nicht verfügbar. Aktivieren Sie den Websitespeicher oder geben Sie Speicherplatz frei und versuchen Sie es erneut. Ihre Anfrage wurde nicht gesendet.",
+    "source": "d65945e86bb7",
+    "machineMade": true
+  },
+  "ui.refreshWork": {
+    "text": "Bearbeitung aktualisieren",
+    "source": "d8c38c942d9d",
+    "machineMade": true
+  },
+  "ui.reloadContract": {
+    "text": "Seite neu laden",
+    "source": "437d0d63bfbd",
+    "machineMade": true
+  },
+  "ui.reloadCurrentCase": {
+    "text": "Aktuellen Fall neu laden",
+    "source": "dfad4aa77ca3",
+    "machineMade": true
+  },
+  "ui.reloadInterface": {
+    "text": "Oberfläche neu laden",
+    "source": "bdc3a5a1699e",
+    "machineMade": true
+  },
+  "ui.retryExact": {
+    "text": "Erneut senden",
+    "source": "feead925e260",
+    "machineMade": true
+  },
+  "ui.retryExactDescription": {
+    "text": "Erneutes Senden übermittelt genau dieselbe Änderung; sie kann nicht doppelt erfasst werden. Öffnen Sie nach dem Verlassen dieser Seite Unbestätigte Änderungen, um die Antwort zu sehen.",
+    "source": "534e3823f248",
+    "machineMade": true
+  },
+  "ui.retryLanguage": {
+    "text": "Sprache erneut laden",
+    "source": "0c776ceb4592",
+    "machineMade": true
+  },
+  "ui.retryView": {
+    "text": "Laden wiederholen",
+    "source": "a0f859bc4db2",
+    "machineMade": true
+  },
+  "ui.returnToCase": {
+    "text": "Zurück zum Fall",
+    "source": "7a55d0a50325",
+    "machineMade": true
+  },
+  "ui.returnToEdit": {
+    "text": "Zurück zur Bearbeitung",
+    "source": "afc22f861264",
+    "machineMade": true
+  },
+  "ui.rightToLeft": {
+    "text": "Rechts nach links",
+    "source": "4667424121a6",
+    "machineMade": true
+  },
+  "ui.scalarCount.zero": {
+    "text": "Zeichen: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.one": {
+    "text": "Zeichen: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.two": {
+    "text": "Zeichen: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.few": {
+    "text": "Zeichen: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.many": {
+    "text": "Zeichen: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.scalarCount.other": {
+    "text": "Zeichen: {count}/{maximum}",
+    "source": "907b0d890dff",
+    "machineMade": true
+  },
+  "ui.settings": {
+    "text": "Einstellungen",
+    "source": "74a883a037bc",
+    "machineMade": true
+  },
+  "ui.settingsIntroduction": {
+    "text": "Diese Einstellungen gelten für diesen Browser. Sie ändern niemals erfasste Werte.",
+    "source": "2364c3aaf5d9",
+    "machineMade": true
+  },
+  "ui.shell.businessDateChanged": {
+    "text": "Das Geschäftsdatum ist jetzt {date}. Aktualisieren Sie, um Fälligkeiten anzupassen.",
+    "source": "efb3f0ec78c4",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.zero": {
+    "text": "Unbestätigte Änderungen: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.one": {
+    "text": "Unbestätigte Änderung: {count}",
+    "source": "807a568d1d06",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.two": {
+    "text": "Unbestätigte Änderungen: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.few": {
+    "text": "Unbestätigte Änderungen: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.many": {
+    "text": "Unbestätigte Änderungen: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.shell.unresolved.other": {
+    "text": "Unbestätigte Änderungen: {count}",
+    "source": "dbbc216f94f3",
+    "machineMade": true
+  },
+  "ui.signIn": {
+    "text": "Anmelden",
+    "source": "bfd402b2f6f3",
+    "machineMade": true
+  },
+  "ui.signInTitle": {
+    "text": "Am Fallregister anmelden",
+    "source": "df2702f36960",
+    "machineMade": true
+  },
+  "ui.signOut": {
+    "text": "Abmelden",
+    "source": "48f0d3d397d4",
+    "machineMade": true
+  },
+  "ui.submitting": {
+    "text": "Wird erfasst…",
+    "source": "7ea93caac0f5",
+    "machineMade": true
+  },
+  "ui.theme": {
+    "text": "Design",
+    "source": "efb52e7172b7",
+    "machineMade": true
+  },
+  "ui.themeAccessibility": {
+    "text": "Beide Akzentfarben unterstützen helle und dunkle Modi. Die Kontrasteinstellungen Ihres Geräts werden automatisch berücksichtigt.",
+    "source": "efad81ae5929",
+    "machineMade": true
+  },
+  "ui.themeDark": {
+    "text": "Dunkel",
+    "source": "60acc53f13a5",
+    "machineMade": true
+  },
+  "ui.themeLight": {
+    "text": "Hell",
+    "source": "dbcd5e7bb7a0",
+    "machineMade": true
+  },
+  "ui.themeSystem": {
+    "text": "Wie Gerät",
+    "source": "5e4aca65d4a4",
+    "machineMade": true
+  },
+  "ui.tryAgain": {
+    "text": "Erneut versuchen",
+    "source": "d8b8392e2c54",
+    "machineMade": true
+  },
+  "ui.unchangedUntilSubmit": {
+    "text": "Es wird nichts erfasst, bevor Sie bestätigen.",
+    "source": "23eba3cab92a",
+    "machineMade": true
+  },
+  "ui.viewLoadFailed": {
+    "text": "Diese Ansicht konnte nicht geladen werden. Versuchen Sie das Laden erneut oder laden Sie neu, wenn Sie Ihre aktuelle Arbeit verlassen können.",
+    "source": "8d021b7893a2",
+    "machineMade": true
+  },
+  "ui.viewLoading": {
+    "text": "Ansicht wird geladen…",
+    "source": "a91ca23dc6a9",
+    "machineMade": true
+  },
+  "ui.worklistSearch": {
+    "text": "Diese Ansicht filtern",
+    "source": "c2eec812666c",
+    "machineMade": true
+  },
+  "ui.timeline.title": {
+    "text": "Aktivität",
+    "source": "38da1505ca83",
+    "machineMade": true
+  },
+  "ui.timeline.filter": {
+    "text": "Aktivität filtern",
+    "source": "3b9995d82ed9",
+    "machineMade": true
+  },
+  "ui.timeline.all": {
+    "text": "Alles",
+    "source": "75304cf77db0",
+    "machineMade": true
+  },
+  "ui.accessState.check": {
+    "text": "Zugriff prüfen",
+    "source": "abb9a172a69b",
+    "machineMade": true
+  },
+  "ui.conflict.kept": {
+    "text": "Ihr Entwurf bleibt erhalten. Prüfen Sie die Änderungen, bevor Sie ihn auf Grundlage der neuesten Version vorbereiten.",
+    "source": "8613834e4066",
+    "machineMade": true
+  },
+  "ui.conflict.loading": {
+    "text": "Neueste Version wird geladen…",
+    "source": "69b1810710e3",
+    "machineMade": true
+  },
+  "ui.conflict.reviewLatest": {
+    "text": "Mit neuestem Stand prüfen",
+    "source": "f0124537d549",
+    "machineMade": true
+  },
+  "ui.enterDetails": {
+    "text": "Angaben eingeben",
+    "source": "ebaf73345eea",
+    "machineMade": true
+  },
+  "ui.review.checked": {
+    "text": "Geprüft {when}.",
+    "source": "e249af3ff82a",
+    "machineMade": true
+  },
+  "ui.manualFilters": {
+    "text": "Manuelle Filter",
+    "source": "8184694f3ff6",
+    "machineMade": true
+  },
+  "ui.changeResponsible": {
+    "text": "Ändern",
+    "source": "c0bf75bd78bf",
+    "machineMade": true
+  },
+  "ui.checking": {
+    "text": "Wird geprüft",
+    "source": "0dfe1d63c9d8",
+    "machineMade": true
+  },
+  "ui.editSummary": {
+    "text": "Bearbeitungszusammenfassung bearbeiten",
+    "source": "732bb0a64015",
+    "machineMade": true
+  },
+  "ui.moreNotes": {
+    "text": "Weitere Notizen",
+    "source": "290e950a5d5c",
+    "machineMade": true
+  },
+  "ui.notePlaceholder": {
+    "text": "Notiz schreiben…",
+    "source": "14d759598e8e",
+    "machineMade": true
+  },
+  "ui.showAllNotes": {
+    "text": "Alle Notizen anzeigen",
+    "source": "28d554a1cdb1",
+    "machineMade": true
+  },
+  "ui.openCase": {
+    "text": "Fall öffnen",
+    "source": "c9479e041f82",
+    "machineMade": true
+  },
+  "ui.recoveryIdentityOnly": {
+    "text": "Hier wird nur die Kennung der Änderung gespeichert. Falldetails und die ursprüngliche Anfrage werden nicht gespeichert.",
+    "source": "17dd96ae28f7",
+    "machineMade": true
+  },
+  "ui.choiceNotOffered": {
+    "text": "Bei den aktuellen Fakten nicht verfügbar.",
+    "source": "d43925e74ff6",
+    "machineMade": true
+  },
+  "ui.morePayments": {
+    "text": "Weitere Zahlungen",
+    "source": "a5bbc385d875",
+    "machineMade": true
+  },
+  "ui.showAllPayments": {
+    "text": "Alle Zahlungen anzeigen",
+    "source": "e1c9ee7b6ef7",
+    "machineMade": true
+  },
+  "ui.resourceUnavailable": {
+    "text": "Dieser Eintrag ist nicht verfügbar.",
+    "source": "46275555e5f4",
+    "machineMade": true
+  },
+  "ui.moreRoles": {
+    "text": "Weitere Rollen",
+    "source": "729c5362a7b7",
+    "machineMade": true
+  },
+  "ui.reloadRoles": {
+    "text": "Rollen neu laden",
+    "source": "ecbf19f17ed8",
+    "machineMade": true
+  },
+  "ui.rolesEnd": {
+    "text": "Alle Rollen werden angezeigt.",
+    "source": "d7fa749d2b8a",
+    "machineMade": true
+  },
+  "ui.rolesPartial": {
+    "text": "Es werden nur einige Rollen angezeigt.",
+    "source": "391d53d153f3",
+    "machineMade": true
+  },
+  "ui.downloadFailed": {
+    "text": "Der Browser konnte den Download nicht speichern. Versuchen Sie es erneut.",
+    "source": "e3c4b2089bc4",
+    "machineMade": true
+  },
+  "ui.clearCaseRestriction": {
+    "text": "Fallfilter leeren",
+    "source": "76ab14deda9c",
+    "machineMade": true
+  },
+  "ui.attachments.cancelTransfer": {
+    "text": "Übertragung abbrechen",
+    "source": "f48e8dc778dc",
+    "machineMade": true
+  },
+  "ui.attachments.previewReady": {
+    "text": "Die Vorschau ist bereit.",
+    "source": "4c10ad6f2a30",
+    "machineMade": true
+  },
+  "ui.attachments.transferPending": {
+    "text": "Der Anhang wird übertragen.",
+    "source": "af3d3c4c4e5e",
+    "machineMade": true
+  },
+  "ui.attachments.transferStopping": {
+    "text": "Die Übertragung wird abgebrochen.",
+    "source": "3dddcab53e5a",
+    "machineMade": true
+  },
+  "ui.attachments.file": {
+    "text": "Datei auswählen",
+    "source": "3e10c3cd6e0d",
+    "machineMade": true
+  },
+  "ui.previousPage": {
+    "text": "Vorherige Seite",
+    "source": "1208ec01f223",
+    "machineMade": true
+  },
+  "ui.documentPage.zero": {
+    "text": "Seite {page} von {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.one": {
+    "text": "Seite {page} von {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.two": {
+    "text": "Seite {page} von {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.few": {
+    "text": "Seite {page} von {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.many": {
+    "text": "Seite {page} von {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.documentPage.other": {
+    "text": "Seite {page} von {count}",
+    "source": "e80db00f5ef1",
+    "machineMade": true
+  },
+  "ui.exportCasesCsv": {
+    "text": "Fallliste (CSV)",
+    "source": "cfbfb0d221c6",
+    "machineMade": true
+  },
+  "ui.csvDownloadStarted": {
+    "text": "CSV-Download gestartet.",
+    "source": "097ac4deef28",
+    "machineMade": true
+  },
+  "ui.exportReportCsv": {
+    "text": "Bericht als CSV exportieren",
+    "source": "59502c05a50e",
+    "machineMade": true
+  },
+  "ui.applyFilters": {
+    "text": "Filter anwenden",
+    "source": "d80ab19b7edb",
+    "machineMade": true
+  },
+  "ui.cancelChanges": {
+    "text": "Abbrechen",
+    "source": "19766ed6ccb2",
+    "machineMade": true
+  },
+  "ui.accountAccessHistory": {
+    "text": "Zugriffsverlauf des Kontos",
+    "source": "ed6a3714adfd",
+    "machineMade": true
+  },
+  "ui.legalLicense": {
+    "text": "Lizenz",
+    "source": "c011d6097bfb",
+    "machineMade": true
+  },
+  "ui.legalSource": {
+    "text": "Quellcode dieses Builds",
+    "source": "a952e15e6036",
+    "machineMade": true
+  },
+  "ui.legalProjectNotice": {
+    "text": "Lizenz- und Quellcodedetails",
+    "source": "f43f39d1928d",
+    "machineMade": true
+  },
+  "ui.legalThirdParty": {
+    "text": "Hinweise zu Drittanbietern",
+    "source": "8fadbc8de273",
+    "machineMade": true
+  },
+  "ui.legalCommercial": {
+    "text": "Kommerzielle Bedingungen",
+    "source": "9854bf4c0f5d",
+    "machineMade": true
+  },
+  "ui.more": {
+    "text": "Mehr",
+    "source": "d47d7cb0e4f8",
+    "machineMade": true
+  },
+  "ui.viewDetails": {
+    "text": "Details anzeigen",
+    "source": "d1bf045bb524",
+    "machineMade": true
+  },
+  "ui.actionsFor": {
+    "text": "Aktionen für {row}",
+    "source": "87c9115d0ea0",
+    "machineMade": true
+  },
+  "ui.moreViews": {
+    "text": "Weitere Ansichten",
+    "source": "76c7269afa9f",
+    "machineMade": true
+  },
+  "ui.loadMore": {
+    "text": "Mehr laden",
+    "source": "ac8991ef0101",
+    "machineMade": true
+  },
+  "ui.updatedAt": {
+    "text": "Aktualisiert {time}",
+    "source": "2f87419441e6",
+    "machineMade": true
+  },
+  "ui.refresh": {
+    "text": "Aktualisieren",
+    "source": "0e9161011702",
+    "machineMade": true
+  },
+  "ui.breadcrumb": {
+    "text": "Navigationspfad",
+    "source": "2bd873d6c734",
+    "machineMade": true
+  },
+  "ui.viewReceipt": {
+    "text": "Beleg anzeigen",
+    "source": "3e6385652ed9",
+    "machineMade": true
+  },
+  "ui.export": {
+    "text": "Exportieren",
+    "source": "3664895579f0",
+    "machineMade": true
+  },
+  "ui.refreshFailed": {
+    "text": "Aktualisierung fehlgeschlagen",
+    "source": "df136418e4cc",
+    "machineMade": true
+  },
+  "ui.retryRefresh": {
+    "text": "Erneut versuchen",
+    "source": "942087cc2d41",
+    "machineMade": true
+  },
+  "ui.filtersSheet": {
+    "text": "Filter",
+    "source": "546ebb8eb993",
+    "machineMade": true
+  },
+  "ui.rowActionLabel": {
+    "text": "{action}: {row}",
+    "source": "87eab2e0b1df",
+    "machineMade": true
+  },
+  "ui.attachments.drop": {
+    "text": "Eine Datei ablegen oder einfügen",
+    "source": "4ee57a15a346",
+    "machineMade": true
+  },
+  "ui.incompatiblePreferences": {
+    "text": "ClaimGrind kann Ihre gespeicherten Einstellungen nicht lesen. Änderungen gelten nur für diese Sitzung, bis Sie die Einstellungen zurücksetzen.",
+    "source": "e64bde57d2e2",
+    "machineMade": true
+  },
+  "ui.resetSavedPreferences": {
+    "text": "Gespeicherte Einstellungen zurücksetzen",
+    "source": "fc93ea1e629a",
+    "machineMade": true
+  },
+  "ui.resumeTermination": {
+    "text": "Unbestätigte Beendigung fortsetzen",
+    "source": "9baa4cbcfbc0",
+    "machineMade": true
+  },
+  "ui.newTermination": {
+    "text": "Neue Beendigung starten",
+    "source": "176b872297a2",
+    "machineMade": true
+  },
+  "ui.resumeTerminationDescription": {
+    "text": "Rufen Sie das gespeicherte Ergebnis der früheren Anfrage ab. Spätere Sitzungen bleiben geöffnet.",
+    "source": "5e5028c228d9",
+    "machineMade": true
+  },
+  "ui.newTerminationDescription": {
+    "text": "Eine neue Anfrage kann neuere Sitzungen beenden. Frühere Anfrage-IDs bleiben erhalten, solange ihre Ergebnisse wiederhergestellt werden können.",
+    "source": "0c8f33094c40",
+    "machineMade": true
+  },
+  "ui.terminationOutsideWindow": {
+    "text": "Die frühere Anfrage liegt außerhalb des aktuellen Wiederherstellungszeitraums. Ihre gespeicherte Anfrage-ID bleibt erhalten.",
+    "source": "7e1313e139df",
+    "machineMade": true
+  },
+  "ui.terminationRecoveryExpired": {
+    "text": "Die frühere Anfrage ist abgelaufen. Ihr Ergebnis bleibt unbestätigt.",
+    "source": "a30df175e054",
+    "machineMade": true
+  },
+  "ui.terminationScopeMismatch": {
+    "text": "Die gespeicherte Anfrage betrifft ein anderes angemeldetes Konto, ein anderes Register oder ein anderes ausgewähltes Konto. Kehren Sie zu dieser Auswahl zurück, um fortzufahren.",
+    "source": "cda54e858278",
+    "machineMade": true
+  },
+  "ui.forgetTermination": {
+    "text": "Abgelaufene Anfrage vergessen",
+    "source": "138c3c19aae3",
+    "machineMade": true
+  },
+  "ui.terminationRecoveryDamaged": {
+    "text": "Einige gespeicherte Anfragen zur Sitzungsbeendigung konnten nicht gelesen werden.",
+    "source": "78d074180601",
+    "machineMade": true
+  },
+  "ui.invalidAmountFormat": {
+    "text": "Geben Sie den Betrag im angezeigten Zahlenformat ein.",
+    "source": "9b562027739a",
+    "machineMade": true
+  },
+  "ui.amountEntryExample": {
+    "text": "Geben Sie einen Betrag wie {example} ein.",
+    "source": "559c0cc8e702",
+    "machineMade": true
+  },
+  "ui.amountEntryCurrencyExample": {
+    "text": "Geben Sie einen Betrag wie {example} ein. Die maximale Anzahl an Nachkommastellen ist {digits}.",
+    "source": "94083c146e27",
+    "machineMade": true
+  },
+  "ui.browserOffline": {
+    "text": "Der Browser ist offline. Der Entwurfstext bleibt in diesem Tab.",
+    "source": "5010ccf2482e",
+    "machineMade": true
+  },
+  "ui.unknownFilter": {
+    "text": "Unbekannter Filter",
+    "source": "898277125cf7",
+    "machineMade": true
+  },
+  "ui.sessionEnded": {
+    "text": "Ihre Sitzung ist beendet",
+    "source": "42f7339b8459",
+    "machineMade": true
+  },
+  "ui.retainedDraft": {
+    "text": "Entwurfstext in diesem Tab",
+    "source": "6fb3e676d764",
+    "machineMade": true
+  },
+  "ui.disclosureCaseSelector": {
+    "text": "Aktenzeichen oder Fall-ID",
+    "source": "b07e40c617f1",
+    "machineMade": true
+  },
+  "ui.inlineSeparator": {
+    "text": "·",
+    "source": "a137f17a19a0",
+    "machineMade": true
+  },
+  "ui.nextPage": {
+    "text": "Nächste Seite",
+    "source": "c08ac736a5e2",
+    "machineMade": true
+  },
+  "ui.titleWithContext": {
+    "text": "{title} {separator} {context}",
+    "source": "e596277a5977",
+    "machineMade": true
+  }
+}

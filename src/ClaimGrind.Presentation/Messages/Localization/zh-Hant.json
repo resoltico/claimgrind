@@ -1,0 +1,6447 @@
+{
+  "label.partyChoice": {
+    "text": "{name}（{role}）",
+    "source": "7f0526e40e7e",
+    "machineMade": true
+  },
+  "label.partyChoiceUnnamed": {
+    "text": "未具名當事方（{role}）",
+    "source": "d8ec69a1fe25",
+    "machineMade": true
+  },
+  "label.personChoice": {
+    "text": "{person}",
+    "source": "c0f31295e50a",
+    "machineMade": true
+  },
+  "label.choiceNotListed": {
+    "text": "目前選項不在清單中。",
+    "source": "949daf1f61f3",
+    "machineMade": true
+  },
+  "notice.unsupportedDatabaseProfile": {
+    "text": "請使用 UTF8 編碼、內建的 C.UTF-8 地區設定以及已啟用資料總和檢查碼的 PostgreSQL 叢集。",
+    "source": "65d336cc3bee",
+    "machineMade": true
+  },
+  "diagnostic.CASE_DATE_RANGE": {
+    "text": "請將{field}設為開始日期當天或之後的日期。",
+    "source": "ba65df5311c2",
+    "machineMade": true
+  },
+  "task.people.changeSignInIdentity.label": {
+    "text": "修改登入身分",
+    "source": "d6e69a570915",
+    "machineMade": true
+  },
+  "task.people.changeSignInIdentity.meaning": {
+    "text": "將此帳戶繫結至新的簽發者和主體。帳戶會保留現有角色及工作記錄。",
+    "source": "b336d0025bb8",
+    "machineMade": true
+  },
+  "task.people.changeSignInIdentity.done": {
+    "text": "已更新登入身分。",
+    "source": "9a28ccbca4ce",
+    "machineMade": true
+  },
+  "task.people.recoverOwner.label": {
+    "text": "恢復安裝擁有者權限",
+    "source": "bbb46788e17a",
+    "machineMade": true
+  },
+  "task.people.recoverOwner.meaning": {
+    "text": "恢復使用者帳戶的安裝擁有者權限，或註冊新的擁有者。",
+    "source": "ba92124f89ac",
+    "machineMade": true
+  },
+  "diagnostic.IDENTITY_RESERVED": {
+    "text": "此登入身分已為另一個帳戶保留。",
+    "source": "72ab98b5f222",
+    "machineMade": true
+  },
+  "diagnostic.NO_CHANGES": {
+    "text": "請至少更改一個值。",
+    "source": "819e0906065e",
+    "machineMade": true
+  },
+  "notice.changesOwnSignInIdentity": {
+    "text": "日後使用目前的身分登入時，將無法開啟此帳戶。",
+    "source": "cb71619ca387",
+    "machineMade": true
+  },
+  "task.case.amendRegistration.label": {
+    "text": "更新索賠資料",
+    "source": "5ae6604c4520",
+    "machineMade": true
+  },
+  "task.case.amendRegistration.meaning": {
+    "text": "更改選定的索賠資訊。未指定的資訊和案件編號保持不變。",
+    "source": "2c651083c926",
+    "machineMade": true
+  },
+  "task.case.close.label": {
+    "text": "關閉案件",
+    "source": "5cad104f0e26",
+    "machineMade": true
+  },
+  "task.case.close.meaning": {
+    "text": "記錄結束處理的原因，並在需要時新增結案備註。",
+    "source": "55533de5afb6",
+    "machineMade": true
+  },
+  "task.case.correct.label": {
+    "text": "更正案件資料",
+    "source": "e3eeb9561f2e",
+    "machineMade": true
+  },
+  "task.case.correct.meaning": {
+    "text": "更正此案件中選取的登記資訊或決定資訊。",
+    "source": "b0e150983674",
+    "machineMade": true
+  },
+  "task.case.decide.label": {
+    "text": "記錄賠付決定",
+    "source": "17b6161410d5",
+    "machineMade": true
+  },
+  "task.case.decide.meaning": {
+    "text": "記錄賠付決定日期和應付金額。此操作不會轉帳。",
+    "source": "d2bc13447440",
+    "machineMade": true
+  },
+  "task.people.disable.label": {
+    "text": "停用帳戶",
+    "source": "9f024ada2282",
+    "machineMade": true
+  },
+  "task.people.disable.meaning": {
+    "text": "停止此帳戶使用 ClaimGrind。其已記錄的更改仍會保留。",
+    "source": "26d846c2a162",
+    "machineMade": true
+  },
+  "task.people.enable.label": {
+    "text": "啟用帳戶",
+    "source": "1965185f3488",
+    "machineMade": true
+  },
+  "task.people.enable.meaning": {
+    "text": "允許此帳戶以現有角色重新使用 ClaimGrind。",
+    "source": "510049518565",
+    "machineMade": true
+  },
+  "task.case.erase.label": {
+    "text": "永久刪除案件",
+    "source": "29b338cac964",
+    "machineMade": true
+  },
+  "task.case.erase.meaning": {
+    "text": "從線上登記冊永久刪除案件的私密詳細資料及相關案件連結的備註與目標。案件 ID、編號和更改記錄仍保留。存放在其他位置的複製件不受影響。",
+    "source": "dcda559d78d8",
+    "machineMade": true
+  },
+  "task.people.eraseProfile.label": {
+    "text": "永久刪除帳戶資料",
+    "source": "55056e69d504",
+    "machineMade": true
+  },
+  "task.people.eraseProfile.meaning": {
+    "text": "永久刪除此帳戶儲存的姓名和聯絡方式。登入身分、角色和已記錄的工作仍保留。較早的更改會顯示「以前的帳戶」。",
+    "source": "4da51952f1fb",
+    "machineMade": true
+  },
+  "task.people.grant.label": {
+    "text": "授予角色",
+    "source": "4549a77f3b6c",
+    "machineMade": true
+  },
+  "task.people.grant.meaning": {
+    "text": "將所選角色分配給此帳戶。",
+    "source": "c0ad11901493",
+    "machineMade": true
+  },
+  "task.case.open.label": {
+    "text": "新建理賠案件",
+    "source": "100d2c104336",
+    "machineMade": true
+  },
+  "task.case.open.meaning": {
+    "text": "使用已知的登記資料建立案件。ClaimGrind 會指派永久案件編號。",
+    "source": "752897b39267",
+    "machineMade": true
+  },
+  "task.people.provisionOwner.label": {
+    "text": "設置首位擁有者",
+    "source": "2a7018cea51b",
+    "machineMade": true
+  },
+  "task.case.recordPayment.label": {
+    "text": "記錄實際付款",
+    "source": "0d13e856322a",
+    "machineMade": true
+  },
+  "task.case.recordPayment.meaning": {
+    "text": "使用項目的日期、金額和幣別記錄實際支付或退回的款項。",
+    "source": "2d46eea4d339",
+    "machineMade": true
+  },
+  "task.people.register.label": {
+    "text": "註冊帳戶",
+    "source": "2ce51f0219a2",
+    "machineMade": true
+  },
+  "task.people.register.meaning": {
+    "text": "添加包含姓名和可選聯繫方式的帳戶。角色需另行分配。",
+    "source": "b056b3b46015",
+    "machineMade": true
+  },
+  "task.case.reinstate.label": {
+    "text": "恢復案件",
+    "source": "d28eb327714f",
+    "machineMade": true
+  },
+  "task.case.reinstate.meaning": {
+    "text": "將案件恢復為作廢前的開啟或關閉狀態。",
+    "source": "91fba3c074d8",
+    "machineMade": true
+  },
+  "task.reminder.cancel.label": {
+    "text": "取消提醒",
+    "source": "948e115bd6a0",
+    "machineMade": true
+  },
+  "task.reminder.cancel.meaning": {
+    "text": "取消此事項，但不將其標記為已完成。歷史記錄仍會保留。",
+    "source": "0d349a8b5a58",
+    "machineMade": true
+  },
+  "task.reminder.complete.label": {
+    "text": "完成提醒",
+    "source": "80f73f9e9a9b",
+    "machineMade": true
+  },
+  "task.reminder.complete.meaning": {
+    "text": "將此事項標記為已完成。如果這是最後一項，案件將需要安排下一則提醒。",
+    "source": "6b2eddcedcf1",
+    "machineMade": true
+  },
+  "task.reminder.completeAndPlanNext.label": {
+    "text": "完成並安排下一則提醒",
+    "source": "21000a21bc5a",
+    "machineMade": true
+  },
+  "task.reminder.completeAndPlanNext.meaning": {
+    "text": "一並完成此提醒並安排下一則提醒。",
+    "source": "081e37c869f8",
+    "machineMade": true
+  },
+  "task.reminder.create.label": {
+    "text": "添加提醒",
+    "source": "cd566803bf39",
+    "machineMade": true
+  },
+  "task.reminder.create.meaning": {
+    "text": "為此案件安排下一則提醒。",
+    "source": "6fae74668c67",
+    "machineMade": true
+  },
+  "task.reminder.reopen.label": {
+    "text": "重新開啟提醒",
+    "source": "a1dceb5971c8",
+    "machineMade": true
+  },
+  "task.reminder.reopen.meaning": {
+    "text": "為此事項設置新的到期日，並重新標記為待處理。",
+    "source": "00cf210f8d8f",
+    "machineMade": true
+  },
+  "task.reminder.update.label": {
+    "text": "更新提醒",
+    "source": "5a4f907e9a23",
+    "machineMade": true
+  },
+  "task.reminder.update.meaning": {
+    "text": "更改此待辦提醒的事項或日期。先前的版本會保留在歷史記錄中。",
+    "source": "d87307f6a6cd",
+    "machineMade": true
+  },
+  "task.case.reopen.label": {
+    "text": "重新開啟案件",
+    "source": "e1469dc1ace7",
+    "machineMade": true
+  },
+  "task.case.reopen.meaning": {
+    "text": "請說明恢復處理此案件的原因。",
+    "source": "86773e93a4e6",
+    "machineMade": true
+  },
+  "task.people.revoke.label": {
+    "text": "撤銷角色",
+    "source": "13287c1eda24",
+    "machineMade": true
+  },
+  "task.people.revoke.meaning": {
+    "text": "移除所選角色分配。",
+    "source": "4bd25ffa16ef",
+    "machineMade": true
+  },
+  "task.people.setProfile.label": {
+    "text": "更新帳戶資料",
+    "source": "34540d1107b7",
+    "machineMade": true
+  },
+  "task.people.setProfile.meaning": {
+    "text": "記錄帳戶的顯示名稱和可選聯絡方式。這不會更改其身分或存取權限。",
+    "source": "eee65a67f467",
+    "machineMade": true
+  },
+  "task.work.update.label": {
+    "text": "更新案件工作",
+    "source": "a55a9d3a672f",
+    "machineMade": true
+  },
+  "task.work.update.meaning": {
+    "text": "更改負責人或更新處理摘要。",
+    "source": "3d22d9afd8ec",
+    "machineMade": true
+  },
+  "task.case.void.label": {
+    "text": "作廢案件",
+    "source": "dcb1ab478602",
+    "machineMade": true
+  },
+  "task.case.void.meaning": {
+    "text": "停止此案件的所有工作，例如案件錄入有誤時。案件及其歷史記錄仍會保留。",
+    "source": "692f8455f851",
+    "machineMade": true
+  },
+  "task.case.withdrawDecision.label": {
+    "text": "撤回賠付決定",
+    "source": "5094d2f8f699",
+    "machineMade": true
+  },
+  "task.case.withdrawDecision.meaning": {
+    "text": "撤回決定。保留現有付款項目和決定歷史。",
+    "source": "8600af714946",
+    "machineMade": true
+  },
+  "actFamily.BUSINESS.label": {
+    "text": "案件任務",
+    "source": "8439fe454033",
+    "machineMade": true
+  },
+  "actFamily.STEWARDSHIP.label": {
+    "text": "作廢和永久刪除",
+    "source": "9a6bb27ba4f4",
+    "machineMade": true
+  },
+  "actorAvailability.AVAILABLE.label": {
+    "text": "可用",
+    "source": "e674447337e8",
+    "machineMade": true
+  },
+  "actorAvailability.AVAILABLE.meaning": {
+    "text": "此帳戶已啟用，在當前情境下可用。",
+    "source": "db97f1889d60",
+    "machineMade": true
+  },
+  "actorAvailability.DISABLED.meaning": {
+    "text": "此帳戶已停用。",
+    "source": "63ff145c9d59",
+    "machineMade": true
+  },
+  "actorAvailability.NOT_ELIGIBLE.label": {
+    "text": "不符合條件",
+    "source": "1add22631d49",
+    "machineMade": true
+  },
+  "actorAvailability.NOT_ELIGIBLE.meaning": {
+    "text": "無法將此帳戶設為此案件的負責人。",
+    "source": "20010096f28e",
+    "machineMade": true
+  },
+  "assignment.ASSIGNED_TO_ME.label": {
+    "text": "已指派給我",
+    "source": "82adb506e0a7",
+    "machineMade": true
+  },
+  "assignment.ASSIGNED_TO_ME.meaning": {
+    "text": "目前檢視和讀取權限範圍內記錄為指派給您的工作。",
+    "source": "b09f03943849",
+    "machineMade": true
+  },
+  "assignment.UNASSIGNED.label": {
+    "text": "未分配",
+    "source": "14d33bd014e6",
+    "machineMade": true
+  },
+  "attention.ASSIGNEE_UNAVAILABLE.label": {
+    "text": "負責人無法處理",
+    "source": "f5a70e0c561b",
+    "machineMade": true
+  },
+  "attention.DUE_TODAY.label": {
+    "text": "今日到期",
+    "source": "19e82138c35f",
+    "machineMade": true
+  },
+  "attention.NO_PENDING_REMINDER.label": {
+    "text": "未安排下一則提醒",
+    "source": "6b50d5836921",
+    "machineMade": true
+  },
+  "attention.OVERDUE.label": {
+    "text": "已逾期",
+    "source": "d660945bc299",
+    "machineMade": true
+  },
+  "attention.READY_TO_CLOSE.label": {
+    "text": "可結案",
+    "source": "1081a44daea5",
+    "machineMade": true
+  },
+  "capability.CLOSE.label": {
+    "text": "關閉和重新打開案件",
+    "source": "f4f11e40da2c",
+    "machineMade": true
+  },
+  "capability.DECIDE.label": {
+    "text": "記錄賠付決定",
+    "source": "2ff9882dcfbc",
+    "machineMade": true
+  },
+  "capability.MANAGE_ACCESS.label": {
+    "text": "管理帳戶和存取權限",
+    "source": "fee02d09b2f1",
+    "machineMade": true
+  },
+  "capability.MANAGE_CASE_WORK.label": {
+    "text": "管理案件工作",
+    "source": "df43d3bc49f6",
+    "machineMade": true
+  },
+  "capability.READ_ACCESS.label": {
+    "text": "查看存取權限",
+    "source": "f5462009cf42",
+    "machineMade": true
+  },
+  "capability.READ_CASE.label": {
+    "text": "查看案件",
+    "source": "62759e412473",
+    "machineMade": true
+  },
+  "capability.READ_HISTORY.label": {
+    "text": "查看歷史記錄",
+    "source": "a5932bc4ce51",
+    "machineMade": true
+  },
+  "capability.READ_HISTORY_FULL.label": {
+    "text": "查看完整歷史記錄",
+    "source": "51a994aaec25",
+    "machineMade": true
+  },
+  "capability.RECORD_PAYMENT.label": {
+    "text": "記錄付款",
+    "source": "05bd5b78c069",
+    "machineMade": true
+  },
+  "capability.REGISTER.label": {
+    "text": "記錄索賠資訊",
+    "source": "7c721aff6c01",
+    "machineMade": true
+  },
+  "capability.STEWARD.label": {
+    "text": "作廢、恢復和永久刪除案件",
+    "source": "06f9c12509e0",
+    "machineMade": true
+  },
+  "caseOrder.NEXT_REMINDER.label": {
+    "text": "下一則提醒",
+    "source": "153fddb917f5",
+    "machineMade": true
+  },
+  "caseOrder.RECEIVED.label": {
+    "text": "接收日期（最早優先）",
+    "source": "9861820ae493",
+    "machineMade": true
+  },
+  "caseOrder.RECENT.label": {
+    "text": "最近更改",
+    "source": "5c79d33c3443",
+    "machineMade": true
+  },
+  "correction.CLEAR.label": {
+    "text": "清空已記錄的值",
+    "source": "726a6f95d697",
+    "machineMade": true
+  },
+  "correction.KEEP.label": {
+    "text": "保留現有資料",
+    "source": "050456df4077",
+    "machineMade": true
+  },
+  "correction.UPDATE.label": {
+    "text": "更新所選資料",
+    "source": "785112e99896",
+    "machineMade": true
+  },
+  "diagnostic.ACTOR_ALREADY_REGISTERED": {
+    "text": "此帳戶已註冊。",
+    "source": "a1560e33dbb6",
+    "machineMade": true
+  },
+  "diagnostic.ACTOR_ID_REQUIRED": {
+    "text": "請輸入非空的帳戶 UUID。",
+    "source": "b4b444a028f2",
+    "machineMade": true
+  },
+  "diagnostic.ACTOR_UNKNOWN": {
+    "text": "此帳戶尚未註冊。",
+    "source": "8ba445f43510",
+    "machineMade": true
+  },
+  "diagnostic.ASSIGNEE_UNAVAILABLE": {
+    "text": "目前無法將此案件分配給所選帳戶。",
+    "source": "8e166e36f9ad",
+    "machineMade": true
+  },
+  "diagnostic.CALENDAR_DATE_REQUIRED": {
+    "text": "請使用 YYYY-MM-DD 格式的有效日曆日期。",
+    "source": "568f83da1b98",
+    "machineMade": true
+  },
+  "diagnostic.CONTROL_CHARACTERS": {
+    "text": "不允許使用控制字符。",
+    "source": "27b9975ce3fa",
+    "machineMade": true
+  },
+  "diagnostic.CORRECTION_REQUIRES_EXISTING_VALUE": {
+    "text": "只能替換或清空此案件中已記錄的值。",
+    "source": "50abf836badc",
+    "machineMade": true
+  },
+  "diagnostic.COUNTRY_FORMAT": {
+    "text": "請使用 ISO 3166-1 正式分配的國家代碼或 XK。支援的代碼請參閱說明結構描述。",
+    "source": "2b5cbb97f5f0",
+    "machineMade": true
+  },
+  "diagnostic.CURRENCY_FORMAT": {
+    "text": "請使用受支援的現行 ISO 4217 貨幣代碼。不接受基金代碼及非國家貨幣代碼。請參閱 help schema。",
+    "source": "b7b6bcfa5ddb",
+    "machineMade": true
+  },
+  "diagnostic.DECIMAL_FORMAT": {
+    "text": "請使用非負十進制文本：整數部分最多 {maximumIntegerDigits} 位，小數部分最多 {maximumFractionalDigits} 位；不得包含正負號、指數或多餘的前導零。0.10 有效；00.10 無效。",
+    "source": "9aeeb09dbc51",
+    "machineMade": true
+  },
+  "diagnostic.EXPECTED_REVISION_RANGE": {
+    "text": "請使用適用於此請求的整數版本號，且不得大於 9007199254740991。",
+    "source": "c019a05caf2d",
+    "machineMade": true
+  },
+  "diagnostic.FORMATTING_CHARACTER": {
+    "text": "不允許使用不可見的格式字符。",
+    "source": "74ecb01e93d6",
+    "machineMade": true
+  },
+  "diagnostic.FUTURE_DATE": {
+    "text": "此日期在未來。請使用事件實際發生的日期。",
+    "source": "0194b02210ae",
+    "machineMade": true
+  },
+  "diagnostic.HUMAN_PRINCIPAL_REQUIRED": {
+    "text": "只有使用者帳戶可以擁有此角色。",
+    "source": "85bbe298ed56",
+    "machineMade": true
+  },
+  "diagnostic.IDEMPOTENCY_CONFLICT": {
+    "text": "此操作 ID 已用於其他更改。請使用新 ID。",
+    "source": "82f8d1154e37",
+    "machineMade": true
+  },
+  "diagnostic.INVALID_CURSOR": {
+    "text": "此頁面鏈接已失效。請從第一頁重新開始。",
+    "source": "aad4386ef728",
+    "machineMade": true
+  },
+  "diagnostic.INVALID_INPUT": {
+    "text": "待檢查欄位：{issueCount}。",
+    "source": "a9f9cf5ee60b",
+    "machineMade": true
+  },
+  "diagnostic.LAST_OWNER": {
+    "text": "ClaimGrind 至少需要一個擁有擁有者角色的啟用使用者帳戶。",
+    "source": "887f951cdc57",
+    "machineMade": true
+  },
+  "diagnostic.MALFORMED_UNICODE": {
+    "text": "文本包含無效字符。",
+    "source": "a60aa3e9de29",
+    "machineMade": true
+  },
+  "diagnostic.NOT_AUTHORIZED": {
+    "text": "使用此功能需要 {required} 角色。請向擁有者申請存取權限。",
+    "source": "b1b6fc7322fa",
+    "machineMade": true
+  },
+  "diagnostic.OPERATION_ID_REQUIRED": {
+    "text": "請使用發送更改時創建的 UUID 版本 7。",
+    "source": "9d01762ebb48",
+    "machineMade": true
+  },
+  "diagnostic.PAGE_LIMIT_RANGE": {
+    "text": "請輸入 1 至 {maximumPageSize} 之間的值。",
+    "source": "2dcace3f1d8c",
+    "machineMade": true
+  },
+  "diagnostic.PRINCIPAL_FORMAT": {
+    "text": "請使用規範的 HTTPS 簽發方地址，以及符合登入身分類型的有效主體識別。",
+    "source": "94ca113632de",
+    "machineMade": true
+  },
+  "diagnostic.REFERENCE_FORMAT": {
+    "text": "請使用 ClaimGrind 指派的完整案件編號，包括檢查碼。",
+    "source": "9a56a456a32e",
+    "machineMade": true
+  },
+  "diagnostic.REGISTER_MAINTENANCE": {
+    "text": "因維護暫停更改。您仍可查看案件並檢查此前的更改。",
+    "source": "432576d29a33",
+    "machineMade": true
+  },
+  "diagnostic.REMINDER_ID_REQUIRED": {
+    "text": "請使用非空的提醒 UUID。",
+    "source": "6909c3db0033",
+    "machineMade": true
+  },
+  "diagnostic.RESOURCE_UNAVAILABLE": {
+    "text": "此項目不存在，或您沒有存取權限。",
+    "source": "cca0cfa8f6ae",
+    "machineMade": true
+  },
+  "diagnostic.REVISION_CONFLICT": {
+    "text": "此項目在您打開後已更改。請查看最新版本後重試。",
+    "source": "ed6b3d85f1e2",
+    "machineMade": true
+  },
+  "diagnostic.ROLE_SCOPE_NOT_APPLICABLE": {
+    "text": "此角色不具備所選案件的權限。",
+    "source": "6cf233013821",
+    "machineMade": true
+  },
+  "diagnostic.SURROUNDING_WHITESPACE": {
+    "text": "請移除開頭或結尾的空格。",
+    "source": "b192c15c9a18",
+    "machineMade": true
+  },
+  "diagnostic.TEXT_REQUIRED": {
+    "text": "必須提供非空白值。",
+    "source": "5cdc2a00a4ad",
+    "machineMade": true
+  },
+  "diagnostic.TOO_LONG": {
+    "text": "請最多使用 {maximumCharacters} 個字符。",
+    "source": "2de6ea967f87",
+    "machineMade": true
+  },
+  "diagnostic.UPDATE_REQUIRED": {
+    "text": "請至少選擇一個要更新或清空的值。",
+    "source": "bb8165d6ecb9",
+    "machineMade": true
+  },
+  "nextReminderTiming.INACTIVE.label": {
+    "text": "非活動工作",
+    "source": "346b4b8084da",
+    "machineMade": true
+  },
+  "nextReminderTiming.TODAY.label": {
+    "text": "今日到期",
+    "source": "19e82138c35f",
+    "machineMade": true
+  },
+  "nextReminderTiming.UNSCHEDULED.label": {
+    "text": "無待辦提醒",
+    "source": "6b50d5836921",
+    "machineMade": true
+  },
+  "endpoint.people.grants.label": {
+    "text": "查看角色",
+    "source": "baa2809b34eb",
+    "machineMade": true
+  },
+  "endpoint.people.grants.meaning": {
+    "text": "列出分配給帳戶的角色。",
+    "source": "a0171895698a",
+    "machineMade": true
+  },
+  "endpoint.people.history.label": {
+    "text": "存取權限歷史記錄",
+    "source": "29e9d0964e33",
+    "machineMade": true
+  },
+  "endpoint.people.history.meaning": {
+    "text": "從最近開始查看存取權限的更改。",
+    "source": "5f18e1d68412",
+    "machineMade": true
+  },
+  "endpoint.people.list.label": {
+    "text": "列出帳戶",
+    "source": "e26b707730e7",
+    "machineMade": true
+  },
+  "endpoint.people.list.meaning": {
+    "text": "列出帳戶和可用的存取權限更改。",
+    "source": "b16e0b16d7eb",
+    "machineMade": true
+  },
+  "endpoint.case.assignees.label": {
+    "text": "符合條件的負責人",
+    "source": "5560b349dac5",
+    "machineMade": true
+  },
+  "endpoint.case.parties.label": {
+    "text": "案件目前當事方",
+    "source": "5d8f5eacf8ed",
+    "machineMade": true
+  },
+  "endpoint.case.parties.meaning": {
+    "text": "列出此案件目前的當事方。",
+    "source": "e7f7b6ed470d",
+    "machineMade": true
+  },
+  "endpoint.case.assignees.meaning": {
+    "text": "列出可負責此案件的使用者帳戶。",
+    "source": "0e44dc9dc608",
+    "machineMade": true
+  },
+  "endpoint.case.get.label": {
+    "text": "查看案件",
+    "source": "c97d0b105cd4",
+    "machineMade": true
+  },
+  "endpoint.case.get.meaning": {
+    "text": "查看案件的當前資訊和可用操作。",
+    "source": "d265e9c0f6aa",
+    "machineMade": true
+  },
+  "endpoint.case.list.label": {
+    "text": "列出案件",
+    "source": "12c7a3ff4e39",
+    "machineMade": true
+  },
+  "endpoint.case.list.meaning": {
+    "text": "列出您可以查看的案件。",
+    "source": "6957d8aada53",
+    "machineMade": true
+  },
+  "endpoint.case.summary.label": {
+    "text": "案件摘要",
+    "source": "8c0199f1bc6e",
+    "machineMade": true
+  },
+  "endpoint.case.summary.meaning": {
+    "text": "統計您可查看的案件，並按幣種合計索賠金額和應付金額。",
+    "source": "b414c5910736",
+    "machineMade": true
+  },
+  "endpoint.case.timeline.label": {
+    "text": "案件活動",
+    "source": "036bae65f4a0",
+    "machineMade": true
+  },
+  "endpoint.case.timeline.meaning": {
+    "text": "您有權查看的案件資訊、工作和提醒的更改。",
+    "source": "1713809c0bcc",
+    "machineMade": true
+  },
+  "endpoint.context.label": {
+    "text": "您的存取權限",
+    "source": "ecedb386ba91",
+    "machineMade": true
+  },
+  "endpoint.context.meaning": {
+    "text": "顯示您的權限和可用資源。",
+    "source": "220246d207ce",
+    "machineMade": true
+  },
+  "endpoint.reminder.get.label": {
+    "text": "查看提醒",
+    "source": "691d84da66f5",
+    "machineMade": true
+  },
+  "endpoint.reminder.get.meaning": {
+    "text": "查看此提醒，包括其是否已完成或已取消。",
+    "source": "4a5ad0df1e1d",
+    "machineMade": true
+  },
+  "endpoint.reminder.list.label": {
+    "text": "列出提醒",
+    "source": "fc1c0d238a20",
+    "machineMade": true
+  },
+  "endpoint.reminder.list.meaning": {
+    "text": "按到期日從早到晚列出您可查看的提醒。",
+    "source": "05f50edee841",
+    "machineMade": true
+  },
+  "fault.CORE_INTERNAL_ERROR": {
+    "text": "發生內部錯誤。請停止操作並調查。",
+    "source": "049cb5302172",
+    "machineMade": true
+  },
+  "fault.CORE_OPERATION_CONTENT_CONFLICT": {
+    "text": "已儲存的操作內容不一致。請停止操作並調查。",
+    "source": "7b096a48b141",
+    "machineMade": true
+  },
+  "fault.CORE_SCHEMA_MISMATCH": {
+    "text": "保存的資料與此版本的 ClaimGrind 不匹配。請停止操作，並請管理員使用匹配的程序版本。",
+    "source": "23b2a7dbacd7",
+    "machineMade": true
+  },
+  "fault.CORE_STORE_INTEGRITY_ERROR": {
+    "text": "保存的資料未通過完整性檢查。請停止操作，並請管理員運行驗證。",
+    "source": "2fb7ba4515d8",
+    "machineMade": true
+  },
+  "fault.CORE_STORE_UNAVAILABLE": {
+    "text": "ClaimGrind 存儲不可用。請稍後重試。",
+    "source": "b627cf2ce49c",
+    "machineMade": true
+  },
+  "field.caseReference.label": {
+    "text": "案件編號",
+    "source": "14546393a90a",
+    "machineMade": true
+  },
+  "field.claimedAmount.label": {
+    "text": "索賠金額",
+    "source": "36ea8f5c9f5f",
+    "machineMade": true
+  },
+  "field.claimedCurrency.label": {
+    "text": "索賠幣種",
+    "source": "481a8c64afe5",
+    "machineMade": true
+  },
+  "field.cursor.label": {
+    "text": "游標",
+    "source": "2c014f8f8986",
+    "machineMade": true
+  },
+  "field.expectedReminderRevision.label": {
+    "text": "已審閱的提醒版本",
+    "source": "515d50bce7de",
+    "machineMade": true
+  },
+  "field.expectedRevision.label": {
+    "text": "已審閱的版本",
+    "source": "7fad0956f33c",
+    "machineMade": true
+  },
+  "field.expectedWorkRevision.label": {
+    "text": "已審閱的工作版本",
+    "source": "834da46f286c",
+    "machineMade": true
+  },
+  "field.handlingSummary.label": {
+    "text": "處理摘要",
+    "source": "d7b36b2157ea",
+    "machineMade": true
+  },
+  "field.incidentCountry.label": {
+    "text": "國家",
+    "source": "701d021d08c5",
+    "machineMade": true
+  },
+  "field.incidentDate.label": {
+    "text": "事故日期",
+    "source": "b84a71703fe5",
+    "machineMade": true
+  },
+  "field.incidentDescription.label": {
+    "text": "事故說明",
+    "source": "521e33aecb98",
+    "machineMade": true
+  },
+  "field.receivedDate.label": {
+    "text": "收到日期",
+    "source": "31b37c027ba0",
+    "machineMade": true
+  },
+  "field.limit.label": {
+    "text": "每頁數量",
+    "source": "bd69e66e00ef",
+    "machineMade": true
+  },
+  "field.operationId.label": {
+    "text": "操作 ID",
+    "source": "05a6857f87c5",
+    "machineMade": true
+  },
+  "field.payableAmount.label": {
+    "text": "應付金額",
+    "source": "670a8027f911",
+    "machineMade": true
+  },
+  "field.payableCurrency.label": {
+    "text": "應付幣種",
+    "source": "886f33e49d8f",
+    "machineMade": true
+  },
+  "field.paymentDate.label": {
+    "text": "付款日期",
+    "source": "65d5165f2587",
+    "machineMade": true
+  },
+  "field.paymentDecisionDate.label": {
+    "text": "賠付決定日期",
+    "source": "72bc76e515ef",
+    "machineMade": true
+  },
+  "field.principal.issuer.label": {
+    "text": "登入提供者",
+    "source": "b4dae55609bd",
+    "machineMade": true
+  },
+  "field.principal.kind.label": {
+    "text": "帳戶類型",
+    "source": "dac7998fba76",
+    "machineMade": true
+  },
+  "field.principal.subject.label": {
+    "text": "登入 ID",
+    "source": "2b715e4af906",
+    "machineMade": true
+  },
+  "field.profile.contact.label": {
+    "text": "聯絡方式",
+    "source": "9681395de456",
+    "machineMade": true
+  },
+  "field.profile.displayName.label": {
+    "text": "姓名或名稱",
+    "source": "dcd1d5223f73",
+    "machineMade": true
+  },
+  "field.reason.label": {
+    "text": "原因",
+    "source": "f81ab834de5f",
+    "machineMade": true
+  },
+  "field.reminderAction.label": {
+    "text": "事項",
+    "source": "64cff1319d2f",
+    "machineMade": true
+  },
+  "field.reminderDueDate.label": {
+    "text": "到期日期",
+    "source": "e1cb6d30fa3f",
+    "machineMade": true
+  },
+  "field.reminderId.label": {
+    "text": "提醒 ID",
+    "source": "58236ec5a691",
+    "machineMade": true
+  },
+  "field.responsibleActor.label": {
+    "text": "負責人",
+    "source": "9b1c45de70ba",
+    "machineMade": true
+  },
+  "field.role.label": {
+    "text": "角色",
+    "source": "14736a2eb9f4",
+    "machineMade": true
+  },
+  "field.status.label": {
+    "text": "案件狀態",
+    "source": "1ee95710aa59",
+    "machineMade": true
+  },
+  "field.text.label": {
+    "text": "搜尋文本",
+    "source": "38d268a10995",
+    "machineMade": true
+  },
+  "group.decision.label": {
+    "text": "賠付決定",
+    "source": "57372fefe301",
+    "machineMade": true
+  },
+  "group.payment.label": {
+    "text": "付款",
+    "source": "7048f38b33f1",
+    "machineMade": true
+  },
+  "group.registration.label": {
+    "text": "索賠",
+    "source": "4ca41db02825",
+    "machineMade": true
+  },
+  "headline.NO_PAYMENT_DUE.label": {
+    "text": "無須付款",
+    "source": "0caa7591b0dc",
+    "machineMade": true
+  },
+  "headline.PAYABLE_COVERED.label": {
+    "text": "付款已涵蓋",
+    "source": "fcc6b387f771",
+    "machineMade": true
+  },
+  "host.ANTIFORGERY_REJECTED": {
+    "text": "無法驗證您的會話。請重新載入頁面。",
+    "source": "a82d5ec518fe",
+    "machineMade": true
+  },
+  "host.BODY_TOO_LARGE": {
+    "text": "請求正文過大。",
+    "source": "bc4da98a5fba",
+    "machineMade": true
+  },
+  "host.CONNECTION_REJECTED": {
+    "text": "連線被拒絕。",
+    "source": "15b5cfb18ced",
+    "machineMade": true
+  },
+  "host.CONTRACT_MISMATCH": {
+    "text": "此頁面已過時。請重新載入。",
+    "source": "f5508408c837",
+    "machineMade": true
+  },
+  "host.ENDPOINT_MISSING": {
+    "text": "此功能不存在。",
+    "source": "0416406dde0b",
+    "machineMade": true
+  },
+  "host.INPUT_INVALID": {
+    "text": "請求格式不符合預期。",
+    "source": "7680f2f10141",
+    "machineMade": true
+  },
+  "host.INSTALLATION_MISMATCH": {
+    "text": "ClaimGrind 已重新安裝。更改前請重新載入頁面。未記錄任何內容。",
+    "source": "6f9239465975",
+    "machineMade": true
+  },
+  "host.INTERNAL": {
+    "text": "無法完成此請求。",
+    "source": "4c9681ac326d",
+    "machineMade": true
+  },
+  "host.MEDIA_TYPE_REJECTED": {
+    "text": "請使用端點要求的媒體類型。",
+    "source": "d42dd52f3768",
+    "machineMade": true
+  },
+  "host.METHOD_REJECTED": {
+    "text": "不支援此方法。",
+    "source": "275f6c878f1e",
+    "machineMade": true
+  },
+  "host.ORIGIN_REJECTED": {
+    "text": "不允許來自此地址的請求。",
+    "source": "89e09d7f5a5b",
+    "machineMade": true
+  },
+  "host.RATE_LIMITED": {
+    "text": "ClaimGrind 正忙。請稍後重試。",
+    "source": "40db932ff8d4",
+    "machineMade": true
+  },
+  "host.RESPONSE_FAILED": {
+    "text": "無法傳送結果。",
+    "source": "d9c4c308c7dc",
+    "machineMade": true
+  },
+  "host.SESSION_STORE_UNAVAILABLE": {
+    "text": "瀏覽器工作階段儲存區暫時無法使用。請重試。",
+    "source": "4025df686b3d",
+    "machineMade": true
+  },
+  "host.LOGOUT_UNCONFIRMED": {
+    "text": "無法確認是否已登出。請重試登出。",
+    "source": "c120bf57a2d4",
+    "machineMade": true
+  },
+  "host.RUNTIME_STOPPING": {
+    "text": "服務正在停止。請在服務可用時重試。",
+    "source": "269cce971c5c",
+    "machineMade": true
+  },
+  "host.WITNESS_UNAVAILABLE": {
+    "text": "復原見證暫時無法使用。請重試。",
+    "source": "c56decf95001",
+    "machineMade": true
+  },
+  "host.WITNESS_INACTIVE": {
+    "text": "復原見證未驗證此登記冊世代。",
+    "source": "8cacd6863423",
+    "machineMade": true
+  },
+  "host.SESSION_REJECTED": {
+    "text": "您已退出登入。請重新登入。",
+    "source": "94e410fdef27",
+    "machineMade": true
+  },
+  "input.actorId.label": {
+    "text": "帳戶 ID",
+    "source": "919bb4cb2182",
+    "machineMade": true
+  },
+  "input.assignment.label": {
+    "text": "責任分配",
+    "source": "c91217be093a",
+    "machineMade": true
+  },
+  "input.caseId.label": {
+    "text": "案件 ID",
+    "source": "e0aed7cf64e8",
+    "machineMade": true
+  },
+  "input.caseView.label": {
+    "text": "案件視圖",
+    "source": "b60903f2b2c4",
+    "machineMade": true
+  },
+  "input.nextReminderTiming.label": {
+    "text": "下一個提醒的時效",
+    "source": "c3b1f8066d12",
+    "machineMade": true
+  },
+  "input.includeInactive.label": {
+    "text": "包括非活動案件工作",
+    "source": "8ca6c3a219c2",
+    "machineMade": true
+  },
+  "input.lifecycle.label": {
+    "text": "生命週期",
+    "source": "46459b1fa919",
+    "machineMade": true
+  },
+  "input.order.label": {
+    "text": "排序",
+    "source": "6be090825c99",
+    "machineMade": true
+  },
+  "input.progress.label": {
+    "text": "付款進度",
+    "source": "8ea5e4c38208",
+    "machineMade": true
+  },
+  "input.reminderDue.label": {
+    "text": "提醒到期狀態",
+    "source": "6335b2d2a1be",
+    "machineMade": true
+  },
+  "input.reminderState.label": {
+    "text": "提醒狀態",
+    "source": "9320b222ccb0",
+    "machineMade": true
+  },
+  "input.reminderView.label": {
+    "text": "提醒視圖",
+    "source": "7c0dac288f81",
+    "machineMade": true
+  },
+  "input.scope.label": {
+    "text": "授權範圍",
+    "source": "d6417785a41b",
+    "machineMade": true
+  },
+  "input.status.label": {
+    "text": "狀態篩選",
+    "source": "9bfe8b184f0c",
+    "machineMade": true
+  },
+  "input.timelineFilter.label": {
+    "text": "時間線條目",
+    "source": "f2af358c083c",
+    "machineMade": true
+  },
+  "label.action": {
+    "text": "操作事項",
+    "source": "4bc74b21357c",
+    "machineMade": true
+  },
+  "label.actionableCases": {
+    "text": "啟用且未結案的案件",
+    "source": "0ce8e52850a7",
+    "machineMade": true
+  },
+  "label.assigneeAvailable": {
+    "text": "可分配",
+    "source": "21e8e18cb4d5",
+    "machineMade": true
+  },
+  "label.assigneeUnavailable": {
+    "text": "不可新分配",
+    "source": "35bfe79f6e80",
+    "machineMade": true
+  },
+  "label.attentionCases": {
+    "text": "需要關注的案件數（去重）",
+    "source": "e15ec6ddf438",
+    "machineMade": true
+  },
+  "label.availableActs": {
+    "text": "可用操作",
+    "source": "6a70c39bf17c",
+    "machineMade": true
+  },
+  "label.changedAt": {
+    "text": "案件資料更改時間",
+    "source": "40a2f47ae1b0",
+    "machineMade": true
+  },
+  "label.characterWarning": {
+    "text": "包含 {characters}",
+    "source": "0bf51abc0a77",
+    "machineMade": true
+  },
+  "label.enabled": {
+    "text": "已啟用",
+    "source": "92c1cdfdf4cb",
+    "machineMade": true
+  },
+  "label.financialFactsPreserved": {
+    "text": "案件財務資料和付款記錄會保留。",
+    "source": "8df077677daa",
+    "machineMade": true
+  },
+  "label.formerAccount": {
+    "text": "原帳戶 {id}",
+    "source": "3a235c6fa105",
+    "machineMade": true
+  },
+  "label.missingPlanCases": {
+    "text": "未安排下一則提醒的案件",
+    "source": "e29e9daeead7",
+    "machineMade": true
+  },
+  "label.morePendingReminders.zero": {
+    "text": "更多提醒：{count}",
+    "source": "f38709773c32",
+    "machineMade": true
+  },
+  "label.morePendingReminders.one": {
+    "text": "更多提醒：{count}",
+    "source": "5c78a2199fd1",
+    "machineMade": true
+  },
+  "label.morePendingReminders.two": {
+    "text": "更多提醒：{count}",
+    "source": "f38709773c32",
+    "machineMade": true
+  },
+  "label.morePendingReminders.few": {
+    "text": "更多提醒：{count}",
+    "source": "f38709773c32",
+    "machineMade": true
+  },
+  "label.morePendingReminders.many": {
+    "text": "更多提醒：{count}",
+    "source": "f38709773c32",
+    "machineMade": true
+  },
+  "label.morePendingReminders.other": {
+    "text": "更多提醒：{count}",
+    "source": "f38709773c32",
+    "machineMade": true
+  },
+  "label.nextReminderDate": {
+    "text": "下一個提醒日期",
+    "source": "b7f2b22ea438",
+    "machineMade": true
+  },
+  "label.noPendingReminder": {
+    "text": "此打開的案件尚未安排下一則提醒。",
+    "source": "af9a83c43185",
+    "machineMade": true
+  },
+  "label.notRecorded": {
+    "text": "未記錄",
+    "source": "b37c7879f6c3",
+    "machineMade": true
+  },
+  "label.observedCaseFacts": {
+    "text": "您查看時的案件資訊",
+    "source": "16075c6245f6",
+    "machineMade": true
+  },
+  "label.overdueCases": {
+    "text": "工作逾期的案件",
+    "source": "9a2a9e55b47e",
+    "machineMade": true
+  },
+  "label.overdueReminders": {
+    "text": "逾期提醒",
+    "source": "051cc2b13b7f",
+    "machineMade": true
+  },
+  "label.pendingReminders": {
+    "text": "待辦提醒",
+    "source": "352897daa5d5",
+    "machineMade": true
+  },
+  "label.reminderRevision": {
+    "text": "提醒版本",
+    "source": "fc9a5f8da6ef",
+    "machineMade": true
+  },
+  "label.reviewTitle": {
+    "text": "審閱更改",
+    "source": "6a47708f4e14",
+    "machineMade": true
+  },
+  "label.revisionLabel": {
+    "text": "版本",
+    "source": "dd167905de0d",
+    "machineMade": true
+  },
+  "label.unassignedCases": {
+    "text": "未分配的案件",
+    "source": "c43513ee0ef3",
+    "machineMade": true
+  },
+  "label.unavailableAssigneeCases": {
+    "text": "負責人無法處理的案件",
+    "source": "4c573bf9ebf2",
+    "machineMade": true
+  },
+  "label.workChangedAt": {
+    "text": "工作更改時間",
+    "source": "0167782775c3",
+    "machineMade": true
+  },
+  "label.workRecordedBy": {
+    "text": "工作記錄人",
+    "source": "0b1a104be688",
+    "machineMade": true
+  },
+  "label.workRevision": {
+    "text": "工作版本",
+    "source": "8ec5818d9824",
+    "machineMade": true
+  },
+  "lifecycle.ACTIVE.label": {
+    "text": "活動",
+    "source": "92340695899b",
+    "machineMade": true
+  },
+  "lifecycle.ERASED.label": {
+    "text": "已永久刪除",
+    "source": "1c9a70fabcb6",
+    "machineMade": true
+  },
+  "lifecycle.ERASED.meaning": {
+    "text": "案件已永久刪除。案件 ID、編號和更改記錄仍保留。",
+    "source": "d2e2e959534f",
+    "machineMade": true
+  },
+  "lifecycle.VOIDED.label": {
+    "text": "已作廢",
+    "source": "9f9ae2c9bcba",
+    "machineMade": true
+  },
+  "lifecycle.VOIDED.meaning": {
+    "text": "已作廢，例如因錄入有誤。",
+    "source": "22c3d6b6318a",
+    "machineMade": true
+  },
+  "notice.accepted": {
+    "text": "已記錄更改（{operationId}）。",
+    "source": "50f1f6209809",
+    "machineMade": true
+  },
+  "notice.alternativeRoles": {
+    "text": "{first} 或 {second}",
+    "source": "2939fae649a3",
+    "machineMade": true
+  },
+  "notice.cancelled": {
+    "text": "您已取消此請求。如果請求已經發送，請檢查是否已記錄。",
+    "source": "7517c2209f4f",
+    "machineMade": true
+  },
+  "notice.definitionMismatch": {
+    "text": "ClaimGrind 已更新。請重新載入頁面。",
+    "source": "9f1e8ed4f107",
+    "machineMade": true
+  },
+  "notice.fileTooLarge": {
+    "text": "所選檔案超過 {maximumBytes} 位元組。",
+    "source": "6ad4db126777",
+    "machineMade": true
+  },
+  "notice.fileUnreadable": {
+    "text": "無法讀取所選檔案。",
+    "source": "3345dd67f1a3",
+    "machineMade": true
+  },
+  "notice.invalidHttp": {
+    "text": "ClaimGrind 發送了意外響應（HTTP {status}）。",
+    "source": "2a11d22804f1",
+    "machineMade": true
+  },
+  "notice.invalidInput": {
+    "text": "請按要求的格式完成此輸入。",
+    "source": "c9cc4e51b5ba",
+    "machineMade": true
+  },
+  "notice.invalidSession": {
+    "text": "無法讀取您的會話。請重新登入。",
+    "source": "63d1b6c2fe16",
+    "machineMade": true
+  },
+  "notice.missingCsrf": {
+    "text": "登入未完成。請重新載入頁面並重新登入。",
+    "source": "d6cf8a04cf6f",
+    "machineMade": true
+  },
+  "notice.notAccepted": {
+    "text": "此更改未記入目前的歷程記錄。 從備份還原後，請先由維運人員確認還原後的歷程記錄涵蓋先前的結果，再重複這項更改。",
+    "source": "a91c7c51f54b",
+    "machineMade": true
+  },
+  "notice.outcomeUnknown": {
+    "text": "無法確認此更改是否已記錄。請重新發送；不會重復記錄。",
+    "source": "eee61e7f5874",
+    "machineMade": true
+  },
+  "notice.responseTimeout": {
+    "text": "ClaimGrind 未及時響應。",
+    "source": "e2db7dbcad83",
+    "machineMade": true
+  },
+  "notice.unknownDiagnostic": {
+    "text": "ClaimGrind 發送了此頁面無法識別的消息。請重新載入頁面。",
+    "source": "0f798714782e",
+    "machineMade": true
+  },
+  "notice.unreachable": {
+    "text": "無法連接 ClaimGrind。請檢查連接。",
+    "source": "26d14d0ae740",
+    "machineMade": true
+  },
+  "principalKind.HUMAN.label": {
+    "text": "人員",
+    "source": "6007db63e18e",
+    "machineMade": true
+  },
+  "principalKind.SERVICE.label": {
+    "text": "服務帳戶",
+    "source": "ce5e9df4a78f",
+    "machineMade": true
+  },
+  "progress.DECIDED.label": {
+    "text": "已作決定",
+    "source": "30ba702eee51",
+    "machineMade": true
+  },
+  "progress.PAID.label": {
+    "text": "已付款",
+    "source": "fb81b961af45",
+    "machineMade": true
+  },
+  "progress.UNDECIDED.label": {
+    "text": "待決定",
+    "source": "00cc364fc524",
+    "machineMade": true
+  },
+  "reminderDue.OVERDUE.label": {
+    "text": "已逾期",
+    "source": "d660945bc299",
+    "machineMade": true
+  },
+  "reminderDue.TODAY.label": {
+    "text": "今天",
+    "source": "2b065c7c9ce4",
+    "machineMade": true
+  },
+  "reminderDue.UPCOMING.label": {
+    "text": "即將到期",
+    "source": "5f1a2542e4e4",
+    "machineMade": true
+  },
+  "reminderState.CANCELLED.label": {
+    "text": "已取消",
+    "source": "d353a99eb455",
+    "machineMade": true
+  },
+  "reminderState.COMPLETED.label": {
+    "text": "已完成",
+    "source": "22a970d2e5b1",
+    "machineMade": true
+  },
+  "reminderState.PENDING.label": {
+    "text": "待辦",
+    "source": "331551b0de41",
+    "machineMade": true
+  },
+  "role.AUDITOR.label": {
+    "text": "稽核員",
+    "source": "465b5967e292",
+    "machineMade": true
+  },
+  "role.CASE_HANDLER.label": {
+    "text": "案件處理員",
+    "source": "0bf2c330a44f",
+    "machineMade": true
+  },
+  "role.CASE_READER.label": {
+    "text": "案件讀取者",
+    "source": "dcad0afd58ac",
+    "machineMade": true
+  },
+  "role.CASE_REGISTRAR.label": {
+    "text": "案件登記員",
+    "source": "36159b333d10",
+    "machineMade": true
+  },
+  "role.DATA_STEWARD.label": {
+    "text": "資料管理員",
+    "source": "154bcf4ddf7d",
+    "machineMade": true
+  },
+  "role.OWNER.label": {
+    "text": "擁有者",
+    "source": "4b1b8aa3608a",
+    "machineMade": true
+  },
+  "role.PAYMENT_RECORDER.label": {
+    "text": "付款記錄員",
+    "source": "700b2825d9eb",
+    "machineMade": true
+  },
+  "scope.CASE.label": {
+    "text": "單案件件",
+    "source": "bb4ad0b2b38b",
+    "machineMade": true
+  },
+  "scope.INSTALLATION.label": {
+    "text": "所有案件",
+    "source": "a593cc9212ab",
+    "machineMade": true
+  },
+  "section.work.label": {
+    "text": "處理工作",
+    "source": "104ab9213e28",
+    "machineMade": true
+  },
+  "status.CLOSED.label": {
+    "text": "已結案",
+    "source": "c21ead0614e7",
+    "machineMade": true
+  },
+  "status.OPENED.label": {
+    "text": "未結案",
+    "source": "ed077f3d8125",
+    "machineMade": true
+  },
+  "subject.PEOPLE.label": {
+    "text": "存取權限",
+    "source": "ec5ba0abb717",
+    "machineMade": true
+  },
+  "subject.CASE.label": {
+    "text": "案件",
+    "source": "15f86e24ed25",
+    "machineMade": true
+  },
+  "subject.REMINDER.label": {
+    "text": "提醒",
+    "source": "31757bbfa17e",
+    "machineMade": true
+  },
+  "subject.WORK.label": {
+    "text": "案件工作",
+    "source": "a81fc1d573ac",
+    "machineMade": true
+  },
+  "timelineFilter.FACTS.label": {
+    "text": "案件資料",
+    "source": "986828668c71",
+    "machineMade": true
+  },
+  "timelineFilter.WORK.label": {
+    "text": "工作與提醒",
+    "source": "182bf8f45bb5",
+    "machineMade": true
+  },
+  "timelineKind.CASE_FACT.label": {
+    "text": "案件資料",
+    "source": "98e3e674db65",
+    "machineMade": true
+  },
+  "view.ALL.label": {
+    "text": "全部",
+    "source": "a52ace420f21",
+    "machineMade": true
+  },
+  "view.CANCELLED.label": {
+    "text": "已取消",
+    "source": "d353a99eb455",
+    "machineMade": true
+  },
+  "view.CLOSED.label": {
+    "text": "已結案",
+    "source": "c21ead0614e7",
+    "machineMade": true
+  },
+  "view.COMPLETED.label": {
+    "text": "已完成",
+    "source": "22a970d2e5b1",
+    "machineMade": true
+  },
+  "view.DECIDED_UNPAID.label": {
+    "text": "已作決定，尚未付清",
+    "source": "7f02a3b67eef",
+    "machineMade": true
+  },
+  "view.DUE_TODAY.label": {
+    "text": "今日到期",
+    "source": "19e82138c35f",
+    "machineMade": true
+  },
+  "view.MINE.label": {
+    "text": "我負責的",
+    "source": "f57afb7d275a",
+    "machineMade": true
+  },
+  "view.NEEDS_ATTENTION.label": {
+    "text": "需要關注",
+    "source": "c1ebc7817870",
+    "machineMade": true
+  },
+  "view.NO_PENDING_REMINDER.label": {
+    "text": "未安排下一則提醒",
+    "source": "6b50d5836921",
+    "machineMade": true
+  },
+  "view.OVERDUE.label": {
+    "text": "已逾期",
+    "source": "d660945bc299",
+    "machineMade": true
+  },
+  "view.PENDING.label": {
+    "text": "待辦",
+    "source": "331551b0de41",
+    "machineMade": true
+  },
+  "view.TODAY.label": {
+    "text": "今天",
+    "source": "2b065c7c9ce4",
+    "machineMade": true
+  },
+  "view.UNASSIGNED.label": {
+    "text": "未分配",
+    "source": "14d33bd014e6",
+    "machineMade": true
+  },
+  "view.UNDECIDED.label": {
+    "text": "待決定",
+    "source": "00cc364fc524",
+    "machineMade": true
+  },
+  "view.UPCOMING.label": {
+    "text": "即將到期",
+    "source": "5f1a2542e4e4",
+    "machineMade": true
+  },
+  "view.VOIDED.label": {
+    "text": "已作廢",
+    "source": "9f9ae2c9bcba",
+    "machineMade": true
+  },
+  "workChange.CLEAR.label": {
+    "text": "清空",
+    "source": "83b12c2216ef",
+    "machineMade": true
+  },
+  "workChange.SET.label": {
+    "text": "設定",
+    "source": "b6f6f3ad07b3",
+    "machineMade": true
+  },
+  "requesterState.ACTIVE.label": {
+    "text": "帳戶已啟用",
+    "source": "26582b656dcf",
+    "machineMade": true
+  },
+  "requesterState.ACTIVE.meaning": {
+    "text": "您的帳戶已啟用並已分配角色。",
+    "source": "3d9d53cbd83c",
+    "machineMade": true
+  },
+  "requesterState.NO_ROLES.meaning": {
+    "text": "此帳戶沒有存取角色。請聯絡擁有者授予存取權限。",
+    "source": "2555e663c0d6",
+    "machineMade": true
+  },
+  "requesterState.DISABLED.label": {
+    "text": "帳戶已停用",
+    "source": "dbada5f67e74",
+    "machineMade": true
+  },
+  "requesterState.DISABLED.meaning": {
+    "text": "此帳戶已停用。請聯絡擁有者重新啟用存取權限。",
+    "source": "1465f2b6264a",
+    "machineMade": true
+  },
+  "requesterState.NOT_REGISTERED.label": {
+    "text": "申請存取權限",
+    "source": "b06f1662da4a",
+    "machineMade": true
+  },
+  "requesterState.NOT_REGISTERED.meaning": {
+    "text": "送出申請，讓擁有者可以核准此登入身分。",
+    "source": "af80a6ed5417",
+    "machineMade": true
+  },
+  "endpoint.disclosure.trail.label": {
+    "text": "存取和匯出日誌",
+    "source": "2876eee333ad",
+    "machineMade": true
+  },
+  "endpoint.disclosure.trail.meaning": {
+    "text": "檢視已記錄的存取、匯出和拒絕。",
+    "source": "547dfe102ef2",
+    "machineMade": true
+  },
+  "capability.READ_DISCLOSURE_TRAIL.label": {
+    "text": "檢視存取和匯出日誌",
+    "source": "637731605ab4",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_READ.label": {
+    "text": "案件讀取",
+    "source": "2d7778153461",
+    "machineMade": true
+  },
+  "disclosureKind.ATTACHMENT_DOWNLOAD.label": {
+    "text": "已授權下載附件",
+    "source": "04e0f6179d20",
+    "machineMade": true
+  },
+  "disclosureKind.ATTACHMENT_PREVIEW.label": {
+    "text": "已授權預覽附件",
+    "source": "5e82512366e5",
+    "machineMade": true
+  },
+  "disclosureKind.EXPORT.label": {
+    "text": "匯出",
+    "source": "3664895579f0",
+    "machineMade": true
+  },
+  "disclosureKind.TRAIL_READ.label": {
+    "text": "存取和匯出日誌讀取",
+    "source": "42bd45e7fe95",
+    "machineMade": true
+  },
+  "disclosureOutcome.SUCCEEDED.label": {
+    "text": "成功",
+    "source": "6d9a6f97a5fd",
+    "machineMade": true
+  },
+  "disclosureOutcome.REFUSED.label": {
+    "text": "已拒絕",
+    "source": "66b873543aeb",
+    "machineMade": true
+  },
+  "input.disclosureKind.label": {
+    "text": "事件類型",
+    "source": "7e047de1d852",
+    "machineMade": true
+  },
+  "input.disclosureKind.hint": {
+    "text": "選擇事件類型以篩選日誌。",
+    "source": "c3a76737f118",
+    "machineMade": true
+  },
+  "input.disclosureKind.rule": {
+    "text": "請使用受支援的揭露事件類型。",
+    "source": "164fcd0efd4a",
+    "machineMade": true
+  },
+  "input.disclosureCaseId.hint": {
+    "text": "輸入案件 ID 以篩選日誌。",
+    "source": "d23a16269a61",
+    "machineMade": true
+  },
+  "input.disclosureCaseId.rule": {
+    "text": "請以 UUID 格式輸入案件 ID。",
+    "source": "172a4f1fca6b",
+    "machineMade": true
+  },
+  "input.disclosureFrom.label": {
+    "text": "起始（含）",
+    "source": "0186c425ca2e",
+    "machineMade": true
+  },
+  "input.disclosureFrom.hint": {
+    "text": "請使用帶六位小數秒的 UTC，例如 2026-11-21T09:30:00.000000Z。",
+    "source": "e36c1c702d68",
+    "machineMade": true
+  },
+  "input.disclosureFrom.rule": {
+    "text": "請使用不晚於範圍結束時間的 UTC 時刻。",
+    "source": "406c5d1a2c26",
+    "machineMade": true
+  },
+  "input.disclosureUntil.label": {
+    "text": "結束（不含）",
+    "source": "fac51096ac56",
+    "machineMade": true
+  },
+  "input.disclosureUntil.hint": {
+    "text": "請以帶六位小數秒的 UTC 輸入範圍結束時間。",
+    "source": "747373b6c910",
+    "machineMade": true
+  },
+  "input.disclosureUntil.rule": {
+    "text": "請使用不早於範圍開始時間的 UTC 時刻。",
+    "source": "65efce282118",
+    "machineMade": true
+  },
+  "label.disclosureAnyKind": {
+    "text": "所有事件類型",
+    "source": "2dcabacd08dc",
+    "machineMade": true
+  },
+  "label.disclosureOutcome": {
+    "text": "揭露結果",
+    "source": "eef0e7aec0f3",
+    "machineMade": true
+  },
+  "label.disclosureExportQuery": {
+    "text": "匯出查詢",
+    "source": "9facf63acd8f",
+    "machineMade": true
+  },
+  "label.disclosureExportSelection": {
+    "text": "匯出選項",
+    "source": "c015ee6b5e6e",
+    "machineMade": true
+  },
+  "label.disclosureExportRowCount": {
+    "text": "匯出列數",
+    "source": "eed4b8cd8379",
+    "machineMade": true
+  },
+  "endpoint.people.requests.label": {
+    "text": "存取申請",
+    "source": "34185554f83d",
+    "machineMade": true
+  },
+  "endpoint.people.requests.meaning": {
+    "text": "列出等待存取授權的登入請求。",
+    "source": "cf0e3a6ea687",
+    "machineMade": true
+  },
+  "endpoint.people.requests.dismiss.label": {
+    "text": "忽略存取申請",
+    "source": "83aeff49e156",
+    "machineMade": true
+  },
+  "endpoint.people.requests.dismiss.meaning": {
+    "text": "移除此申請，不會授予存取權限。",
+    "source": "0201b260d157",
+    "machineMade": true
+  },
+  "caseStage.OPENED.label": {
+    "text": "已開案",
+    "source": "b19fb8d1b395",
+    "machineMade": true
+  },
+  "caseStage.DECIDED.label": {
+    "text": "已作決定",
+    "source": "30ba702eee51",
+    "machineMade": true
+  },
+  "caseStage.PAID.label": {
+    "text": "付款涵蓋",
+    "source": "6be717107bb3",
+    "machineMade": true
+  },
+  "caseStage.CLOSED.label": {
+    "text": "已結案",
+    "source": "c21ead0614e7",
+    "machineMade": true
+  },
+  "input.responsibleActorFilter.label": {
+    "text": "負責人篩選",
+    "source": "e2839a467cdc",
+    "machineMade": true
+  },
+  "diagnostic.NOT_OFFERED": {
+    "text": "此操作不可用。案件狀態：{state}。請審閱最新案件。",
+    "source": "73e12fd5253c",
+    "machineMade": true
+  },
+  "diagnostic.REMINDER_NOT_OFFERED": {
+    "text": "此操作不可用。提醒狀態：{state}。請審閱最新提醒。",
+    "source": "1ae8310d09d9",
+    "machineMade": true
+  },
+  "task.people.admit.label": {
+    "text": "從存取請求新增",
+    "source": "dfc39a02ed75",
+    "machineMade": true
+  },
+  "task.people.admit.meaning": {
+    "text": "添加包含姓名和首批角色的帳戶帳戶或服務帳戶。",
+    "source": "9ac2ddd33439",
+    "machineMade": true
+  },
+  "field.grants.label": {
+    "text": "已指派的角色",
+    "source": "c25337055464",
+    "machineMade": true
+  },
+  "diagnostic.GRANT_COUNT_RANGE": {
+    "text": "請選擇 1 到 {maximumGrants} 個角色。",
+    "source": "478dfffa2d20",
+    "machineMade": true
+  },
+  "diagnostic.DUPLICATE_GRANT": {
+    "text": "每個角色與範圍組合只能選擇一次。",
+    "source": "0987eca85974",
+    "machineMade": true
+  },
+  "accountState.ACTIVE.label": {
+    "text": "已啟用且有角色",
+    "source": "1ae3edef3f1d",
+    "machineMade": true
+  },
+  "accountState.ACTIVE.meaning": {
+    "text": "此帳戶已啟用並已分配角色。每項操作仍會檢查適用條件和授權。",
+    "source": "3d7f59a88f38",
+    "machineMade": true
+  },
+  "accountState.NO_ROLES.label": {
+    "text": "尚未分配角色",
+    "source": "0d59908d2b75",
+    "machineMade": true
+  },
+  "accountState.NO_ROLES.meaning": {
+    "text": "此帳戶已註冊並已啟用，但尚未分配角色。",
+    "source": "865ca1078a74",
+    "machineMade": true
+  },
+  "accountState.DISABLED.label": {
+    "text": "已停用",
+    "source": "75081b593d15",
+    "machineMade": true
+  },
+  "accountState.DISABLED.meaning": {
+    "text": "此帳戶已停用。分配的角色仍可在權限審閱中查見。",
+    "source": "eb438244f3bd",
+    "machineMade": true
+  },
+  "label.attention": {
+    "text": "關注事項",
+    "source": "c2eb8cd9d956",
+    "machineMade": true
+  },
+  "label.recommendedNext": {
+    "text": "建議",
+    "source": "bc92e0e35c9a",
+    "machineMade": true
+  },
+  "label.notApplicable": {
+    "text": "不適用",
+    "source": "5237c96ac1a2",
+    "machineMade": true
+  },
+  "label.recordedAt": {
+    "text": "記錄時間",
+    "source": "e4cea0827a11",
+    "machineMade": true
+  },
+  "label.installationOperator": {
+    "text": "安裝營運者",
+    "source": "50798fd4c355",
+    "machineMade": true
+  },
+  "label.recordedBy": {
+    "text": "記錄人",
+    "source": "cebc8d0d5452",
+    "machineMade": true
+  },
+  "label.before": {
+    "text": "更改前",
+    "source": "9bb725005055",
+    "machineMade": true
+  },
+  "label.after": {
+    "text": "更改後",
+    "source": "7b68fe551085",
+    "machineMade": true
+  },
+  "label.changes": {
+    "text": "更改",
+    "source": "bbd4b6a86bc6",
+    "machineMade": true
+  },
+  "label.unchanged": {
+    "text": "未更改",
+    "source": "88b6f7429ce7",
+    "machineMade": true
+  },
+  "label.changesWithheld": {
+    "text": "您無權存取這些更改。",
+    "source": "d6194fd34931",
+    "machineMade": true
+  },
+  "label.changesErased": {
+    "text": "更改內容已永久刪除。",
+    "source": "0a63d396429e",
+    "machineMade": true
+  },
+  "field.incidentDate.hint": {
+    "text": "事故發生的日期。",
+    "source": "ddc981f4ff37",
+    "machineMade": true
+  },
+  "field.receivedDate.hint": {
+    "text": "您的辦事機構收到此索賠的日期。",
+    "source": "2b179e8a82d2",
+    "machineMade": true
+  },
+  "field.incidentCountry.rule": {
+    "text": "請使用 ISO 3166-1 正式分配的代碼或 XK。",
+    "source": "1842dd6e8029",
+    "machineMade": true
+  },
+  "field.incidentCountry.hint": {
+    "text": "事故發生的國家。",
+    "source": "5d6dde720543",
+    "machineMade": true
+  },
+  "field.incidentDescription.hint": {
+    "text": "描述發生了什麼，補充與此次索賠有關的重要情況。",
+    "source": "85ee20de7828",
+    "machineMade": true
+  },
+  "field.claimedAmount.rule": {
+    "text": "小數點前最多 {maximumIntegerDigits} 位，小數點後不得超過該貨幣允許的位數。請使用 ASCII 數字和英文句點；不得包含空格、正負號、逗號或多餘的前導零。",
+    "source": "1d737c355bc8",
+    "machineMade": true
+  },
+  "field.claimedAmount.hint": {
+    "text": "索賠人要求賠付的金額。",
+    "source": "f0ed705645cd",
+    "machineMade": true
+  },
+  "field.claimedCurrency.rule": {
+    "text": "使用受支援的現行 ISO 4217 貨幣清單中的 {length} 個大寫 ASCII 字母；不得使用基金代碼及非國家貨幣代碼。",
+    "source": "b28bec5ff787",
+    "machineMade": true
+  },
+  "field.claimedCurrency.hint": {
+    "text": "索賠金額使用的幣種。",
+    "source": "a9c7400c8361",
+    "machineMade": true
+  },
+  "field.caseReference.rule": {
+    "text": "請使用已指派的完整案件編號，最多 {maximumCharacters} 個 ASCII 字元，並包含兩位檢查碼。",
+    "source": "56f5f95bc680",
+    "machineMade": true
+  },
+  "field.caseReference.hint": {
+    "text": "請輸入案件建立時指派的編號。",
+    "source": "9a782faae879",
+    "machineMade": true
+  },
+  "field.paymentDecisionDate.hint": {
+    "text": "決定賠付金額的日期。",
+    "source": "bb91da5a3bc7",
+    "machineMade": true
+  },
+  "field.payableAmount.rule": {
+    "text": "小數點前最多 {maximumIntegerDigits} 位，小數點後不得超過該貨幣允許的位數。請使用 ASCII 數字和英文句點；不得包含空格、正負號、逗號或多餘的前導零。",
+    "source": "1d737c355bc8",
+    "machineMade": true
+  },
+  "field.payableAmount.hint": {
+    "text": "您決定應付的金額。",
+    "source": "4f043cfac46b",
+    "machineMade": true
+  },
+  "field.payableCurrency.rule": {
+    "text": "使用受支援的現行 ISO 4217 貨幣清單中的 {length} 個大寫 ASCII 字母；不得使用基金代碼及非國家貨幣代碼。",
+    "source": "b28bec5ff787",
+    "machineMade": true
+  },
+  "field.payableCurrency.hint": {
+    "text": "應付金額使用的幣種。",
+    "source": "50e0cf22224e",
+    "machineMade": true
+  },
+  "field.paymentDate.hint": {
+    "text": "這筆款項支付或退還的日期。",
+    "source": "a348fea3ea91",
+    "machineMade": true
+  },
+  "field.status.rule": {
+    "text": "案件是未結案還是已結案。結案不表示已付款。",
+    "source": "ff336eb1fedf",
+    "machineMade": true
+  },
+  "field.status.hint": {
+    "text": "此案件的處理工作是否仍未結束。",
+    "source": "fffd4956b488",
+    "machineMade": true
+  },
+  "field.responsibleActor.rule": {
+    "text": "請使用準確的已註冊帳戶 UUID。",
+    "source": "0b1ca0dd22d3",
+    "machineMade": true
+  },
+  "field.responsibleActor.hint": {
+    "text": "處理此案件的人員。",
+    "source": "3512f100a1a3",
+    "machineMade": true
+  },
+  "field.handlingSummary.hint": {
+    "text": "當前情況和需要處理的事項。",
+    "source": "005333f39f9d",
+    "machineMade": true
+  },
+  "field.operationId.rule": {
+    "text": "用於標識此更改的 UUID 版本 7。僅在重試同一更改時重復使用。",
+    "source": "f6d7498097ed",
+    "machineMade": true
+  },
+  "field.operationId.hint": {
+    "text": "請保留此 ID，以便需要時檢查更改結果。",
+    "source": "e8127247ede6",
+    "machineMade": true
+  },
+  "field.expectedRevision.rule": {
+    "text": "請使用你審閱過的對象版本。建立帳戶時必須為零。",
+    "source": "571e2d58954c",
+    "machineMade": true
+  },
+  "field.expectedRevision.hint": {
+    "text": "編輯前請查看最新儲存的內容。",
+    "source": "b34e81e4f1ba",
+    "machineMade": true
+  },
+  "field.reason.hint": {
+    "text": "需要進行此更改的原因。",
+    "source": "5807ee313f68",
+    "machineMade": true
+  },
+  "field.principal.kind.rule": {
+    "text": "指定登入身分屬於使用者帳戶或服務帳戶。",
+    "source": "47ee5fa95d50",
+    "machineMade": true
+  },
+  "field.principal.kind.hint": {
+    "text": "選擇使用者帳戶或服務帳戶。",
+    "source": "f3f87211e7cd",
+    "machineMade": true
+  },
+  "field.principal.issuer.rule": {
+    "text": "目標登入身分的確切 HTTPS 簽發方地址。",
+    "source": "beb302020cde",
+    "machineMade": true
+  },
+  "field.principal.issuer.hint": {
+    "text": "此帳戶的登入提供者。",
+    "source": "f498f8b21cc0",
+    "machineMade": true
+  },
+  "field.principal.subject.rule": {
+    "text": "目標登入身分不可變的主體或用戶端 ID。",
+    "source": "d1266b4fe2bd",
+    "machineMade": true
+  },
+  "field.principal.subject.hint": {
+    "text": "登入提供者使用的帳戶識別碼。",
+    "source": "e507ab2a5a13",
+    "machineMade": true
+  },
+  "field.profile.displayName.hint": {
+    "text": "在 ClaimGrind 中向他人顯示的姓名或名稱。",
+    "source": "c4c16a9ce4b7",
+    "machineMade": true
+  },
+  "field.profile.contact.hint": {
+    "text": "選填此帳戶的聯絡方式。",
+    "source": "c40419be0609",
+    "machineMade": true
+  },
+  "field.grants.rule": {
+    "text": "1 至 {maximumGrants} 個不同的角色與案件組合。請使用準確編號指定案件。",
+    "source": "d0ade9e832a8",
+    "machineMade": true
+  },
+  "field.grants.hint": {
+    "text": "添加此帳戶需要的角色，並指定適用範圍。",
+    "source": "d5157eb5b897",
+    "machineMade": true
+  },
+  "field.role.rule": {
+    "text": "要授予或撤銷的權限角色。",
+    "source": "5200f053cb35",
+    "machineMade": true
+  },
+  "field.role.hint": {
+    "text": "此帳戶應具有的存取權限。",
+    "source": "82f74f6f8210",
+    "machineMade": true
+  },
+  "field.limit.rule": {
+    "text": "此頁返回的最大行數。",
+    "source": "3be08d2294cb",
+    "machineMade": true
+  },
+  "field.limit.hint": {
+    "text": "每次顯示的結果數量。",
+    "source": "862c69b216db",
+    "machineMade": true
+  },
+  "field.cursor.rule": {
+    "text": "上次響應中的下一頁游標。",
+    "source": "28ace76eeb26",
+    "machineMade": true
+  },
+  "field.cursor.hint": {
+    "text": "繼續查看下一批結果。",
+    "source": "d0f6191b7a15",
+    "machineMade": true
+  },
+  "field.text.hint": {
+    "text": "按編號、索賠人或保險公司查找案件。",
+    "source": "85c1e3c50baf",
+    "machineMade": true
+  },
+  "field.reminderId.rule": {
+    "text": "此案件中一個提醒的不可變識別。",
+    "source": "75b144c00d7f",
+    "machineMade": true
+  },
+  "field.reminderId.hint": {
+    "text": "選擇要更改的提醒。",
+    "source": "45cd075a5640",
+    "machineMade": true
+  },
+  "field.reminderAction.rule": {
+    "text": "請使用單行純文本，最多 {maximumScalars} 個 Unicode 純量值。",
+    "source": "c43c883a8a17",
+    "machineMade": true
+  },
+  "field.reminderAction.hint": {
+    "text": "下一步需要做的事。",
+    "source": "519a734862e6",
+    "machineMade": true
+  },
+  "field.reminderDueDate.rule": {
+    "text": "請使用公曆日期，格式為 YYYY-MM-DD。允許過去和未來日期。",
+    "source": "5ba5ae626394",
+    "machineMade": true
+  },
+  "field.reminderDueDate.hint": {
+    "text": "此事項應完成的日期。",
+    "source": "869b1b89088f",
+    "machineMade": true
+  },
+  "field.expectedWorkRevision.rule": {
+    "text": "您已審閱的工作版本。財務資料的版本獨立計算。",
+    "source": "8367845c96d8",
+    "machineMade": true
+  },
+  "field.expectedWorkRevision.hint": {
+    "text": "編輯前先查看最新的案件工作詳情。",
+    "source": "c027907e839b",
+    "machineMade": true
+  },
+  "field.expectedReminderRevision.rule": {
+    "text": "請使用您已審閱的此提醒的正整數版本號。其他提醒的版本獨立計算。",
+    "source": "0d06e24db334",
+    "machineMade": true
+  },
+  "field.expectedReminderRevision.hint": {
+    "text": "更改前先查閱最新提醒。",
+    "source": "212bd0b60272",
+    "machineMade": true
+  },
+  "input.scope.rule": {
+    "text": "角色適用於整個安裝實例還是單案件件。",
+    "source": "203e1f55cc8f",
+    "machineMade": true
+  },
+  "input.scope.hint": {
+    "text": "選擇此角色的適用範圍。",
+    "source": "784a1e8ee628",
+    "machineMade": true
+  },
+  "input.actorId.rule": {
+    "text": "輸入帳戶的 UUID。",
+    "source": "80981e297dbb",
+    "machineMade": true
+  },
+  "input.actorId.hint": {
+    "text": "選擇要審閱誰的存取權限。",
+    "source": "e258953ada04",
+    "machineMade": true
+  },
+  "input.caseId.rule": {
+    "text": "已接受的 OPEN 操作的穩定 UUID。",
+    "source": "82ff12a11221",
+    "machineMade": true
+  },
+  "input.caseId.hint": {
+    "text": "選擇案件。",
+    "source": "a227ac8a86b0",
+    "machineMade": true
+  },
+  "input.lifecycle.rule": {
+    "text": "僅返回所選生命週期的結果。省略此篩選條件則包含所有生命週期。",
+    "source": "ebd7b5d4233e",
+    "machineMade": true
+  },
+  "input.status.rule": {
+    "text": "僅返回所選未結案或已結案狀態的結果。已永久刪除的案件沒有此狀態。",
+    "source": "4681d2777c7f",
+    "machineMade": true
+  },
+  "input.status.hint": {
+    "text": "此案件的處理工作是否仍未結束。",
+    "source": "fffd4956b488",
+    "machineMade": true
+  },
+  "input.progress.rule": {
+    "text": "僅返回待決定、已作決定或已付款的案件。已永久刪除的案件沒有付款進度。",
+    "source": "4b11514071d0",
+    "machineMade": true
+  },
+  "input.caseView.rule": {
+    "text": "選擇標準案件視圖。其他篩選條件會進一步縮小結果範圍。",
+    "source": "f7d985fc86fb",
+    "machineMade": true
+  },
+  "input.responsibleActorFilter.rule": {
+    "text": "在您可查閱的範圍內，僅返回由所選負責人處理的案件。其他篩選條件會進一步縮小結果範圍。",
+    "source": "285b686608d4",
+    "machineMade": true
+  },
+  "input.reminderView.rule": {
+    "text": "選擇標準提醒視圖。明確指定的狀態、責任分配、日期、文本和所屬檔案篩選條件會進一步縮小結果範圍。",
+    "source": "f7854da89426",
+    "machineMade": true
+  },
+  "input.timelineFilter.rule": {
+    "text": "顯示案件資料，或工作與提醒。未設定時兩者均顯示。",
+    "source": "b509fa37dbfc",
+    "machineMade": true
+  },
+  "input.timelineFilter.hint": {
+    "text": "選擇要顯示的更改。",
+    "source": "2e4de5dc64ba",
+    "machineMade": true
+  },
+  "input.order.rule": {
+    "text": "依參考編號、案件資料的最新更改、收到日期或最早的待處理提醒日期排序。更改由新到舊排列。收到日期和提醒日期由早到晚排列，沒有日期的排在最後。相同時依參考編號排列。",
+    "source": "9bf08ffbeef7",
+    "machineMade": true
+  },
+  "input.order.hint": {
+    "text": "選擇結果的排列方式。",
+    "source": "605e54f803e9",
+    "machineMade": true
+  },
+  "input.assignment.rule": {
+    "text": "按負責人篩選您可查看的案件。僅有查看權限並不使任何人成為負責人。",
+    "source": "c1fd9ddc9516",
+    "machineMade": true
+  },
+  "input.nextReminderTiming.rule": {
+    "text": "按最早的待辦提醒為每個案件分類：已逾期、今天、即將到期、無待辦提醒或非活動。提醒隊列中的單條提醒日期使用另一篩選條件。",
+    "source": "4ee74c3f8c1a",
+    "machineMade": true
+  },
+  "input.reminderState.rule": {
+    "text": "選擇當前待辦、已完成或已取消的記錄。省略時選擇待辦提醒。",
+    "source": "dc7650ae567a",
+    "machineMade": true
+  },
+  "input.reminderDue.rule": {
+    "text": "依據安裝實例的業務日期篩選單條提醒的日期；這與案件最早的下次到期日期不同。",
+    "source": "e22d6ed24c26",
+    "machineMade": true
+  },
+  "input.includeInactive.rule": {
+    "text": "明確包含已結案或已作廢案件上的工作。待辦提醒保留其日期和狀態。",
+    "source": "c8addb209dac",
+    "machineMade": true
+  },
+  "group.registration.rule": {
+    "text": "保留登記資料或更新所選資料。未提供的資料保持不變；金額和幣種須一起提交。",
+    "source": "b1e2f43d3bf8",
+    "machineMade": true
+  },
+  "group.registration.hint": {
+    "text": "選擇要更改的資料。",
+    "source": "d7cfcb3fc991",
+    "machineMade": true
+  },
+  "group.decision.rule": {
+    "text": "保留賠付決定、更新所選資料或清空決定。金額和幣種須一起提交。",
+    "source": "76320d908964",
+    "machineMade": true
+  },
+  "group.decision.hint": {
+    "text": "選擇要更改的資料。",
+    "source": "d7cfcb3fc991",
+    "machineMade": true
+  },
+  "group.payment.rule": {
+    "text": "保留、替換、重申或清空已記錄的付款日期。重申會保留日期；清空日期不會退款。",
+    "source": "91a10732687a",
+    "machineMade": true
+  },
+  "group.payment.hint": {
+    "text": "選擇要更改的資料。",
+    "source": "d7cfcb3fc991",
+    "machineMade": true
+  },
+  "diagnostic.CALENDAR_DATE_REQUIRED.gui": {
+    "text": "請輸入真實有效的日期。",
+    "source": "8d5f43e9e470",
+    "machineMade": true
+  },
+  "diagnostic.COUNTRY_FORMAT.gui": {
+    "text": "請選擇受支援的國家代碼，例如 LV 或 XK。",
+    "source": "03cf24c49011",
+    "machineMade": true
+  },
+  "diagnostic.CURRENCY_FORMAT.gui": {
+    "text": "請選擇受支援的貨幣代碼，例如 EUR。不接受基金代碼及非國家貨幣代碼。",
+    "source": "02e7d4481412",
+    "machineMade": true
+  },
+  "diagnostic.EXPECTED_REVISION_RANGE.gui": {
+    "text": "更改前請先審閱最新記錄。",
+    "source": "02df940bf32a",
+    "machineMade": true
+  },
+  "diagnostic.REFERENCE_FORMAT.gui": {
+    "text": "請檢查完整的案件編號，包括連字號和檢查碼。",
+    "source": "ceed13883bd3",
+    "machineMade": true
+  },
+  "diagnostic.ROLE_SCOPE_NOT_APPLICABLE.gui": {
+    "text": "請選擇適用於此處的角色。",
+    "source": "bc1c13776d33",
+    "machineMade": true
+  },
+  "diagnostic.DUPLICATE_GRANT.gui": {
+    "text": "每個角色及其適用範圍只能選擇一次。",
+    "source": "7a0f01238fda",
+    "machineMade": true
+  },
+  "task.case.open.done": {
+    "text": "已新建案件。",
+    "source": "87e4c2288a79",
+    "machineMade": true
+  },
+  "task.case.amendRegistration.done": {
+    "text": "已更新登記資料。",
+    "source": "bf64cd9ad6ac",
+    "machineMade": true
+  },
+  "task.case.correct.done": {
+    "text": "已更正案件資料。",
+    "source": "a36e2011a7df",
+    "machineMade": true
+  },
+  "task.case.decide.done": {
+    "text": "已記錄賠付決定。",
+    "source": "5c37a8e391bc",
+    "machineMade": true
+  },
+  "task.case.withdrawDecision.done": {
+    "text": "已撤回賠付決定。",
+    "source": "264b3e2b75e7",
+    "machineMade": true
+  },
+  "task.case.recordPayment.done": {
+    "text": "已記錄付款。",
+    "source": "08d843e2c987",
+    "machineMade": true
+  },
+  "task.case.close.done": {
+    "text": "案件已關閉。",
+    "source": "e474c5de64f5",
+    "machineMade": true
+  },
+  "task.case.reopen.done": {
+    "text": "案件已重新開啟。",
+    "source": "2f0851679340",
+    "machineMade": true
+  },
+  "task.case.void.done": {
+    "text": "已作廢案件。",
+    "source": "3879f4c74f67",
+    "machineMade": true
+  },
+  "task.case.void.consequence": {
+    "text": "此案件會保留記錄，並退出日常工作，直到恢復。",
+    "source": "b10ae3c17e24",
+    "machineMade": true
+  },
+  "task.case.reinstate.done": {
+    "text": "已恢復案件。",
+    "source": "e8b79ac26253",
+    "machineMade": true
+  },
+  "task.case.reinstate.consequence": {
+    "text": "此案件重新變為活動狀態。其未結案或已結案狀態保持不變。",
+    "source": "d174ff361378",
+    "machineMade": true
+  },
+  "task.case.erase.done": {
+    "text": "已永久刪除案件。",
+    "source": "c808ff2c3abd",
+    "machineMade": true
+  },
+  "task.case.erase.consequence": {
+    "text": "這會從目前的登記冊永久刪除私密詳細資料、附件以及相關案件的備註與目標。案件 ID、編號和更改記錄仍保留。其他位置保存的複製件不受影響。",
+    "source": "f321e6898ede",
+    "machineMade": true
+  },
+  "task.people.register.done": {
+    "text": "已註冊帳戶。",
+    "source": "8beb0718d0ce",
+    "machineMade": true
+  },
+  "task.people.admit.done": {
+    "text": "已新增帳戶。",
+    "source": "4797d0681dd3",
+    "machineMade": true
+  },
+  "task.people.admit.consequence": {
+    "text": "這會一並添加帳戶、保存帳戶資料並記錄全部所選角色。",
+    "source": "9f450fe5937d",
+    "machineMade": true
+  },
+  "task.people.setProfile.done": {
+    "text": "已更新帳戶資料。",
+    "source": "3a06720a52cb",
+    "machineMade": true
+  },
+  "task.people.eraseProfile.done": {
+    "text": "已永久刪除帳戶資料。",
+    "source": "3f92d421b5a7",
+    "machineMade": true
+  },
+  "task.people.eraseProfile.consequence": {
+    "text": "這會永久刪除保存的名稱和聯絡方式。先前的更改會顯示匿名帳戶名稱。",
+    "source": "a8af8c3aa4bc",
+    "machineMade": true
+  },
+  "task.people.grant.done": {
+    "text": "已授予角色。",
+    "source": "58d5cb320b79",
+    "machineMade": true
+  },
+  "task.people.grant.consequence": {
+    "text": "這會記錄此帳戶的所選角色分配。",
+    "source": "2516ad2235ce",
+    "machineMade": true
+  },
+  "task.people.revoke.done": {
+    "text": "已撤銷角色。",
+    "source": "8cb5dd549927",
+    "machineMade": true
+  },
+  "task.people.revoke.consequence": {
+    "text": "這會移除所選角色分配。",
+    "source": "04f9c1d1eb16",
+    "machineMade": true
+  },
+  "task.people.enable.done": {
+    "text": "已啟用帳戶。",
+    "source": "bc5cec779f5e",
+    "machineMade": true
+  },
+  "task.people.disable.done": {
+    "text": "已停用帳戶。",
+    "source": "baa0517c0ffc",
+    "machineMade": true
+  },
+  "task.people.disable.consequence": {
+    "text": "此帳戶將失去對 ClaimGrind 的存取權限。其已記錄的更改會保留。",
+    "source": "e77c8b1688f3",
+    "machineMade": true
+  },
+  "task.work.update.done": {
+    "text": "已更新案件工作。",
+    "source": "fbdedb4562e0",
+    "machineMade": true
+  },
+  "task.reminder.create.done": {
+    "text": "已添加提醒。",
+    "source": "5e9e2dcc0b92",
+    "machineMade": true
+  },
+  "task.reminder.update.done": {
+    "text": "已更新提醒。",
+    "source": "b744baec4246",
+    "machineMade": true
+  },
+  "task.reminder.complete.done": {
+    "text": "已完成提醒。",
+    "source": "7b359664f423",
+    "machineMade": true
+  },
+  "task.reminder.cancel.done": {
+    "text": "已取消提醒。",
+    "source": "d4f1d5514d81",
+    "machineMade": true
+  },
+  "task.reminder.reopen.done": {
+    "text": "已重新開啟提醒。",
+    "source": "8b94105daf2b",
+    "machineMade": true
+  },
+  "task.reminder.completeAndPlanNext.done": {
+    "text": "已完成提醒並安排下一則提醒。",
+    "source": "517d4d197f41",
+    "machineMade": true
+  },
+  "endpoint.people.requests.dismiss.done": {
+    "text": "已忽略存取申請。",
+    "source": "5dcca45467bc",
+    "machineMade": true
+  },
+  "label.accountState": {
+    "text": "帳戶狀態",
+    "source": "f4d5f36fe0e2",
+    "machineMade": true
+  },
+  "label.responsibleCases": {
+    "text": "負責的未關閉案件",
+    "source": "a47fb8d59c46",
+    "machineMade": true
+  },
+  "label.account": {
+    "text": "帳戶",
+    "source": "7e1b0d5641f2",
+    "machineMade": true
+  },
+  "label.targetAccount": {
+    "text": "被更改的帳戶",
+    "source": "ee6c6ad65095",
+    "machineMade": true
+  },
+  "label.sequence": {
+    "text": "記錄序號",
+    "source": "262fca96392a",
+    "machineMade": true
+  },
+  "label.requestedName": {
+    "text": "姓名提示",
+    "source": "741265bd9824",
+    "machineMade": true
+  },
+  "label.requestedUsername": {
+    "text": "使用者名稱提示",
+    "source": "75bb7e312e9b",
+    "machineMade": true
+  },
+  "label.requestedEmail": {
+    "text": "電子郵件地址提示",
+    "source": "fa8e4fb681b6",
+    "machineMade": true
+  },
+  "label.accessRequest": {
+    "text": "存取申請",
+    "source": "8096ea7049c2",
+    "machineMade": true
+  },
+  "label.profileHintStatus": {
+    "text": "姓名和使用者名稱提示",
+    "source": "fa2a1e0507a9",
+    "machineMade": true
+  },
+  "label.emailHintStatus": {
+    "text": "電子郵件地址驗證",
+    "source": "4d225196c4e2",
+    "machineMade": true
+  },
+  "label.unverifiedProviderHint": {
+    "text": "此資訊由身分提供者提供，未經驗證。",
+    "source": "fb9aebf8d4a1",
+    "machineMade": true
+  },
+  "label.providerVerifiedEmail": {
+    "text": "身分提供者已驗證此電子郵件地址。",
+    "source": "8ad97fcd3941",
+    "machineMade": true
+  },
+  "label.firstSeen": {
+    "text": "首次申請時間",
+    "source": "e2b217b3bde9",
+    "machineMade": true
+  },
+  "label.lastSeen": {
+    "text": "最近申請時間",
+    "source": "45003edbe039",
+    "machineMade": true
+  },
+  "label.capabilities": {
+    "text": "權限",
+    "source": "abccc78cc93c",
+    "machineMade": true
+  },
+  "label.views": {
+    "text": "可用視圖",
+    "source": "a9a9831ca336",
+    "machineMade": true
+  },
+  "label.installationId": {
+    "text": "安裝實例 ID",
+    "source": "a20e85bba3cf",
+    "machineMade": true
+  },
+  "label.productVersion": {
+    "text": "產品版本",
+    "source": "9bb14a0cefac",
+    "machineMade": true
+  },
+  "label.businessDate": {
+    "text": "業務日期",
+    "source": "e727f917d3c3",
+    "machineMade": true
+  },
+  "label.timeZone": {
+    "text": "時區",
+    "source": "b9fe1464783e",
+    "machineMade": true
+  },
+  "label.total": {
+    "text": "總計",
+    "source": "c9b3c38247f7",
+    "machineMade": true
+  },
+  "label.cases": {
+    "text": "理賠案件",
+    "source": "2249bd503ec4",
+    "machineMade": true
+  },
+  "label.claimedTotals": {
+    "text": "按幣種匯總的索賠金額",
+    "source": "03421d768ad1",
+    "machineMade": true
+  },
+  "label.payableTotals": {
+    "text": "按幣種匯總的應付金額",
+    "source": "5132fda471f1",
+    "machineMade": true
+  },
+  "boolean.TRUE.label": {
+    "text": "是",
+    "source": "85a39ab345d6",
+    "machineMade": true
+  },
+  "boolean.FALSE.label": {
+    "text": "否",
+    "source": "1ea442a134b2",
+    "machineMade": true
+  },
+  "view.CASES.label": {
+    "text": "理賠案件",
+    "source": "2249bd503ec4",
+    "machineMade": true
+  },
+  "view.PEOPLE.label": {
+    "text": "帳戶與存取權限",
+    "source": "e5e5c1404727",
+    "machineMade": true
+  },
+  "view.OPERATIONS.label": {
+    "text": "操作",
+    "source": "358cc201f87d",
+    "machineMade": true
+  },
+  "label.details": {
+    "text": "詳細資料",
+    "source": "45989de49fb7",
+    "machineMade": true
+  },
+  "field.directorySearch.label": {
+    "text": "搜尋帳戶",
+    "source": "904f3f107245",
+    "machineMade": true
+  },
+  "field.directorySearch.hint": {
+    "text": "搜尋當前保存的名稱或聯絡方式。",
+    "source": "67c9d6f805b1",
+    "machineMade": true
+  },
+  "field.directorySearch.rule": {
+    "text": "最多 {maximumCharacters} 個字元。不區分大小寫。",
+    "source": "93fa90aba753",
+    "machineMade": true
+  },
+  "label.installationRoleAssigned": {
+    "text": "已分配整個安裝實例的角色",
+    "source": "334357fa72e6",
+    "machineMade": true
+  },
+  "label.caseRoleAssignments": {
+    "text": "單案件件的角色分配",
+    "source": "56c44e688151",
+    "machineMade": true
+  },
+  "label.directRoles": {
+    "text": "直接角色",
+    "source": "57010719ec0f",
+    "machineMade": true
+  },
+  "label.inheritedRoles": {
+    "text": "安裝實例角色",
+    "source": "b9277081250e",
+    "machineMade": true
+  },
+  "label.effect": {
+    "text": "效果",
+    "source": "2252d5cf9376",
+    "machineMade": true
+  },
+  "label.recordedChange": {
+    "text": "已記錄的更改",
+    "source": "595214b94033",
+    "machineMade": true
+  },
+  "label.recordedFacts": {
+    "text": "已記錄的資料",
+    "source": "2c506eb5768e",
+    "machineMade": true
+  },
+  "label.detailsWithheld": {
+    "text": "您無權存取這些資訊。",
+    "source": "d23b2f106566",
+    "machineMade": true
+  },
+  "label.technicalDetails": {
+    "text": "技術詳細資料",
+    "source": "890ab358a55d",
+    "machineMade": true
+  },
+  "label.recorded": {
+    "text": "已記錄。",
+    "source": "6f77cb394836",
+    "machineMade": true
+  },
+  "label.alreadyRecorded": {
+    "text": "已記錄過。",
+    "source": "02a4fc57f331",
+    "machineMade": true
+  },
+  "label.stages": {
+    "text": "案件階段",
+    "source": "8a706bf4add1",
+    "machineMade": true
+  },
+  "label.currentStage": {
+    "text": "當前階段",
+    "source": "91766a00731b",
+    "machineMade": true
+  },
+  "label.stageCompleted": {
+    "text": "已完成",
+    "source": "22a970d2e5b1",
+    "machineMade": true
+  },
+  "label.stageDate": {
+    "text": "日期",
+    "source": "99c40ab40592",
+    "machineMade": true
+  },
+  "label.stageAmount": {
+    "text": "金額",
+    "source": "49e96d7cdf58",
+    "machineMade": true
+  },
+  "label.stageReinstated": {
+    "text": "案件已恢復。先前各階段的日期仍為已記錄的事實。",
+    "source": "fcb51fd4effa",
+    "machineMade": true
+  },
+  "label.summaryChangedAt": {
+    "text": "摘要更改時間",
+    "source": "7a864ec4cf9a",
+    "machineMade": true
+  },
+  "label.summaryRecordedBy": {
+    "text": "摘要編寫人",
+    "source": "0a42850c2ef1",
+    "machineMade": true
+  },
+  "label.unavailableActions": {
+    "text": "不可用的操作",
+    "source": "8c8d95b95e90",
+    "machineMade": true
+  },
+  "label.authenticated": {
+    "text": "已認證",
+    "source": "6ab694cfc6fa",
+    "machineMade": true
+  },
+  "label.contractIdentity": {
+    "text": "契約識別",
+    "source": "002a152b2dfc",
+    "machineMade": true
+  },
+  "label.signedOut": {
+    "text": "已退出登入。",
+    "source": "c99a647715b4",
+    "machineMade": true
+  },
+  "input.roleFilter.label": {
+    "text": "角色篩選",
+    "source": "919616461a99",
+    "machineMade": true
+  },
+  "input.roleFilter.hint": {
+    "text": "查找已分配此角色的帳戶，包括已停用帳戶。",
+    "source": "fb3112ed6597",
+    "machineMade": true
+  },
+  "input.roleFilter.rule": {
+    "text": "匹配整個安裝實例或單案件件中已識別的角色分配。此篩選不檢查當前權限，也不檢查帳戶是否啟用。",
+    "source": "7c1f18508d0a",
+    "machineMade": true
+  },
+  "role.OWNER.meaning": {
+    "text": "管理帳戶、個人資料和角色。不授予案件存取權限。",
+    "source": "f4922d2fcc44",
+    "machineMade": true
+  },
+  "role.CASE_READER.meaning": {
+    "text": "查看案件及其基本歷史記錄。",
+    "source": "ed9a4b343f15",
+    "machineMade": true
+  },
+  "role.CASE_REGISTRAR.meaning": {
+    "text": "記錄和更正索賠資訊，查看案件及其基本歷史記錄。新建案件需要對此角色授予所有案件的權限。",
+    "source": "1c5e9dc7aa0f",
+    "machineMade": true
+  },
+  "role.CASE_HANDLER.meaning": {
+    "text": "處理案件：記錄決定、關閉和重新打開案件，並查看完整歷史記錄。只有帳戶可管理責任分配、摘要和提醒。新建案件需要對此角色授予所有案件的權限。",
+    "source": "7093544b3e28",
+    "machineMade": true
+  },
+  "role.PAYMENT_RECORDER.meaning": {
+    "text": "記錄和清空付款日期，並查看案件及基本歷史。不會發送款項。",
+    "source": "fdc63f0a37f2",
+    "machineMade": true
+  },
+  "role.DATA_STEWARD.meaning": {
+    "text": "作廢、恢復或永久刪除案件，並查看案件及基本歷史。只有使用者帳戶可以擁有此角色。",
+    "source": "908b83e17f56",
+    "machineMade": true
+  },
+  "role.AUDITOR.meaning": {
+    "text": "查看案件及其完整歷史記錄。擁有此角色的所有案件權限時，還可查看帳戶、存取權限和存取和匯出日誌。不能更改任何內容。",
+    "source": "ad459d365859",
+    "machineMade": true
+  },
+  "timeline.event.responsibilityAssigned": {
+    "text": "已指定 {person} 負責",
+    "source": "1cea0340442f",
+    "machineMade": true
+  },
+  "timeline.event.responsibilityCleared": {
+    "text": "{person} 不再負責",
+    "source": "c7f660305433",
+    "machineMade": true
+  },
+  "timeline.event.handlingSummaryAdded": {
+    "text": "已添加處理摘要",
+    "source": "3a01b6b4766a",
+    "machineMade": true
+  },
+  "timeline.event.handlingSummaryChanged": {
+    "text": "已更改處理摘要",
+    "source": "d3f10a0b9c6d",
+    "machineMade": true
+  },
+  "timeline.event.handlingSummaryCleared": {
+    "text": "已清空處理摘要",
+    "source": "36f0669f42f8",
+    "machineMade": true
+  },
+  "timeline.event.reminderPlanned": {
+    "text": "已安排提醒「{action}」，到期日期為 {due}",
+    "source": "bc4358db80c1",
+    "machineMade": true
+  },
+  "timeline.event.reminderChanged": {
+    "text": "已更新提醒「{action}」",
+    "source": "d9b3c3c176d0",
+    "machineMade": true
+  },
+  "timeline.event.reminderCompleted": {
+    "text": "已完成提醒「{action}」",
+    "source": "75b9b8bb82a7",
+    "machineMade": true
+  },
+  "timeline.event.reminderCancelled": {
+    "text": "已取消提醒「{action}」",
+    "source": "db0f0854bd37",
+    "machineMade": true
+  },
+  "timeline.event.reminderReopened": {
+    "text": "已重新開啟提醒「{action}」，到期日期為 {due}",
+    "source": "8c4f1a5f4c44",
+    "machineMade": true
+  },
+  "timeline.event.reminderCompletedAndPlanned": {
+    "text": "已完成「{completedAction}」；已安排「{nextReminder}」，到期日期為 {nextDue}",
+    "source": "d5f74459e998",
+    "machineMade": true
+  },
+  "diagnostic.OPERATION_ID_OUT_OF_WINDOW": {
+    "text": "此更改準備已久，或此設備的時鐘不準確。請重新準備。",
+    "source": "989756780f37",
+    "machineMade": true
+  },
+  "endpoint.operation.get.label": {
+    "text": "檢查更改",
+    "source": "026230b34d61",
+    "machineMade": true
+  },
+  "endpoint.operation.get.meaning": {
+    "text": "顯示更改是否已記入目前的歷程記錄。 更改準備滿 {window} 後，成功的查詢可以最終確認目前的歷程記錄中沒有這項更改。",
+    "source": "94dd8cc746bc",
+    "machineMade": true
+  },
+  "endpoint.work.views.label": {
+    "text": "工作視圖",
+    "source": "f48e918dd51a",
+    "machineMade": true
+  },
+  "endpoint.work.views.meaning": {
+    "text": "今天各視圖中的案件和提醒數量。",
+    "source": "e6e16f38405a",
+    "machineMade": true
+  },
+  "historyAccess.NONE.label": {
+    "text": "無歷史記錄存取權限",
+    "source": "7b14d63fd5c6",
+    "machineMade": true
+  },
+  "historyAccess.SUMMARY.label": {
+    "text": "歷史記錄基本資訊",
+    "source": "b3c1f0c9b2d9",
+    "machineMade": true
+  },
+  "historyAccess.FULL.label": {
+    "text": "完整歷史記錄",
+    "source": "0036ce42c23e",
+    "machineMade": true
+  },
+  "label.reminders": {
+    "text": "提醒",
+    "source": "7971dd752669",
+    "machineMade": true
+  },
+  "scalar.calendarDate.guidance": {
+    "text": "請使用 YYYY-MM-DD，例如 2026-10-06。",
+    "source": "4be0526a5f3c",
+    "machineMade": true
+  },
+  "scalar.text.guidance": {
+    "text": "最多 {maximumCharacters} 個字元。",
+    "source": "caa21d8eaae9",
+    "machineMade": true
+  },
+  "scalar.narrative.guidance": {
+    "text": "可選。最多 {maximumScalars} 個字符，允許換行。保留原樣輸入的空格和寫法；不允許控制字符或文本方向字符。",
+    "source": "0d501fb19878",
+    "machineMade": true
+  },
+  "diagnostic.PRINCIPAL_FORMAT.gui": {
+    "text": "請檢查登入提供者和帳戶 ID。",
+    "source": "5a875ddb5598",
+    "machineMade": true
+  },
+  "label.operationWindow": {
+    "text": "{minutes} 分鐘",
+    "source": "fc339bac371e",
+    "machineMade": true
+  },
+  "field.policyNumber.label": {
+    "text": "保單號",
+    "source": "10ca5fde6a02",
+    "machineMade": true
+  },
+  "field.policyNumber.hint": {
+    "text": "保險公司使用的保單號。",
+    "source": "f0e7244930f5",
+    "machineMade": true
+  },
+  "field.insurerClaimReference.label": {
+    "text": "保險公司索賠編號",
+    "source": "2d8dd08ee82e",
+    "machineMade": true
+  },
+  "field.insurerClaimReference.hint": {
+    "text": "保險公司用於此索賠的參考編號。",
+    "source": "7686a3e64d99",
+    "machineMade": true
+  },
+  "label.observedAt": {
+    "text": "觀測時間",
+    "source": "2f4add0f4415",
+    "machineMade": true
+  },
+  "label.nextCursor": {
+    "text": "下一游標",
+    "source": "a6a87af2fefb",
+    "machineMade": true
+  },
+  "label.exactReference": {
+    "text": "參考編號完全相符",
+    "source": "9b014424509f",
+    "machineMade": true
+  },
+  "label.maintenance": {
+    "text": "維護",
+    "source": "17ccfa5b681e",
+    "machineMade": true
+  },
+  "label.operationPending": {
+    "text": "正在確認此更改是否已記錄。最終答覆期限：",
+    "source": "ce14f32771aa",
+    "machineMade": true
+  },
+  "label.operationNotAccepted": {
+    "text": "此更改未被記錄。",
+    "source": "2b5a10b7c7ee",
+    "machineMade": true
+  },
+  "label.results": {
+    "text": "搜尋結果",
+    "source": "219c4a6c86a7",
+    "machineMade": true
+  },
+  "label.grantedAt": {
+    "text": "授予時間",
+    "source": "62026a42b239",
+    "machineMade": true
+  },
+  "label.grantedBy": {
+    "text": "授予者",
+    "source": "b6f1129ef877",
+    "machineMade": true
+  },
+  "task.case.removePayment.label": {
+    "text": "移除付款記錄",
+    "source": "3765d89e8401",
+    "machineMade": true
+  },
+  "task.case.removePayment.selectionPrompt": {
+    "text": "請選擇要移除的付款紀錄。",
+    "source": "58f0e00f40b7",
+    "machineMade": true
+  },
+  "task.case.removePayment.meaning": {
+    "text": "移除誤錄的付款記錄。此操作不會退款或撤銷轉帳，既有歷史記錄仍會保留。",
+    "source": "839063316dd5",
+    "machineMade": true
+  },
+  "task.case.removePayment.done": {
+    "text": "付款記錄已移除。",
+    "source": "0aa96c610f64",
+    "machineMade": true
+  },
+  "field.paidAmount.label": {
+    "text": "已付金額",
+    "source": "8ceb7388d942",
+    "machineMade": true
+  },
+  "field.paidAmount.hint": {
+    "text": "此項目實際支付或退回的金額。",
+    "source": "e34e07142d65",
+    "machineMade": true
+  },
+  "field.paidAmount.rule": {
+    "text": "請輸入正數金額。小數點前最多 {maximumIntegerDigits} 位，小數點後不得超過該貨幣允許的位數。使用 ASCII 數字及點號，不得包含空格、正負號、逗號或多餘的前導零。",
+    "source": "b8c8a70d35ec",
+    "machineMade": true
+  },
+  "field.paidCurrency.label": {
+    "text": "付款幣別",
+    "source": "c29297adba4a",
+    "machineMade": true
+  },
+  "field.paidCurrency.hint": {
+    "text": "請使用此項目的幣別。",
+    "source": "505516de0d59",
+    "machineMade": true
+  },
+  "field.paidCurrency.rule": {
+    "text": "從支援的現行 ISO 4217 幣別清單中選擇由 {length} 個大寫 ASCII 字母組成的代碼。",
+    "source": "77f925050f81",
+    "machineMade": true
+  },
+  "field.paymentId.label": {
+    "text": "付款 ID",
+    "source": "d9c9afd83681",
+    "machineMade": true
+  },
+  "field.paymentId.rule": {
+    "text": "此案件中受理該付款記錄的操作 UUID。",
+    "source": "4e0e99e689fe",
+    "machineMade": true
+  },
+  "field.paymentId.hint": {
+    "text": "選擇要移除的付款記錄。",
+    "source": "58f0e00f40b7",
+    "machineMade": true
+  },
+  "label.paymentDecisionAndPayments": {
+    "text": "賠付決定與付款",
+    "source": "7f45e69a0511",
+    "machineMade": true
+  },
+  "label.paymentTotals": {
+    "text": "付款合計",
+    "source": "0a5b354b39f8",
+    "machineMade": true
+  },
+  "label.payments": {
+    "text": "付款",
+    "source": "632e1c583941",
+    "machineMade": true
+  },
+  "label.paid": {
+    "text": "已付",
+    "source": "fb81b961af45",
+    "machineMade": true
+  },
+  "label.remaining": {
+    "text": "剩餘金額",
+    "source": "f3e4352a5df6",
+    "machineMade": true
+  },
+  "label.paidTotals": {
+    "text": "依幣別統計的淨付款額",
+    "source": "3824e22f4f0f",
+    "machineMade": true
+  },
+  "label.paymentProgress": {
+    "text": "淨支付 {paid}，應付 {payable}",
+    "source": "56460f70ab2f",
+    "machineMade": true
+  },
+  "progress.PARTLY_PAID.label": {
+    "text": "部分已付",
+    "source": "04739c2e8186",
+    "machineMade": true
+  },
+  "diagnostic.PAYMENT_AMOUNT_POSITIVE": {
+    "text": "請輸入大於零的付款金額。",
+    "source": "dc72fea18ef9",
+    "machineMade": true
+  },
+  "diagnostic.PAYMENT_ID_REQUIRED": {
+    "text": "請使用受理該已記錄付款的操作 UUID。",
+    "source": "c9b9c991dc30",
+    "machineMade": true
+  },
+  "diagnostic.PAYMENT_NOT_FOUND": {
+    "text": "此付款記錄已不存在。繼續前請讀取案件的目前狀態。",
+    "source": "ffdd2d61ba68",
+    "machineMade": true
+  },
+  "task.note.add.done": {
+    "text": "備註已新增。",
+    "source": "26e0eaebce58",
+    "machineMade": true
+  },
+  "task.note.add.label": {
+    "text": "新增備註",
+    "source": "63565c0485fe",
+    "machineMade": true
+  },
+  "task.note.add.meaning": {
+    "text": "為此案件新增備註，不會更改索賠或付款事實。",
+    "source": "41497abc12f4",
+    "machineMade": true
+  },
+  "task.note.remove.done": {
+    "text": "備註已移除。",
+    "source": "bb424a5bfe68",
+    "machineMade": true
+  },
+  "task.note.remove.label": {
+    "text": "移除備註",
+    "source": "c06bd11ad0f6",
+    "machineMade": true
+  },
+  "task.note.remove.meaning": {
+    "text": "從目前備註中隱藏此備註。案件永久刪除前，其文字仍保留在完整歷史中。",
+    "source": "cf678694f353",
+    "machineMade": true
+  },
+  "diagnostic.NOTE_ID_REQUIRED": {
+    "text": "請使用備註的 UUID。",
+    "source": "a31db485d9f0",
+    "machineMade": true
+  },
+  "endpoint.case.notes.label": {
+    "text": "列出備註",
+    "source": "2d942e67f304",
+    "machineMade": true
+  },
+  "endpoint.case.notes.meaning": {
+    "text": "讀取此案件的目前備註，依最新優先排序。",
+    "source": "b8ea9e007695",
+    "machineMade": true
+  },
+  "field.noteId.hint": {
+    "text": "選擇此案件中的一則目前備註。",
+    "source": "29e26279c2eb",
+    "machineMade": true
+  },
+  "field.noteId.label": {
+    "text": "備註 ID",
+    "source": "8b9788063828",
+    "machineMade": true
+  },
+  "field.noteId.rule": {
+    "text": "請使用受理該備註的操作 UUID。",
+    "source": "1f9b8c600ca2",
+    "machineMade": true
+  },
+  "field.noteText.hint": {
+    "text": "為處理此案件的人員撰寫備註。",
+    "source": "0d2c4a00f945",
+    "machineMade": true
+  },
+  "field.noteText.label": {
+    "text": "備註內文",
+    "source": "d8da2c49df39",
+    "machineMade": true
+  },
+  "field.noteText.rule": {
+    "text": "使用 1–{maximumScalars} 個 Unicode 字元，允許換行。",
+    "source": "97b31e9df4ef",
+    "machineMade": true
+  },
+  "label.notesCount": {
+    "text": "備註",
+    "source": "8a7525b1492f",
+    "machineMade": true
+  },
+  "section.notes.label": {
+    "text": "備註",
+    "source": "8a7525b1492f",
+    "machineMade": true
+  },
+  "subject.NOTE.label": {
+    "text": "備註",
+    "source": "d8da2c49df39",
+    "machineMade": true
+  },
+  "diagnostic.PAYMENT_COUNT_LIMIT": {
+    "text": "付款記錄數量已達所支援的精確整數上限。",
+    "source": "69c5c62b381d",
+    "machineMade": true
+  },
+  "endpoint.case.payments.label": {
+    "text": "列出付款",
+    "source": "3dfb132d17d1",
+    "machineMade": true
+  },
+  "endpoint.case.payments.meaning": {
+    "text": "讀取此案件的有效付款，最近受理的效果優先。",
+    "source": "da08cd59df22",
+    "machineMade": true
+  },
+  "label.effectPosition": {
+    "text": "效果位置",
+    "source": "5d28d0e1f16d",
+    "machineMade": true
+  },
+  "diagnostic.OPERATION_CLOCK_UNAVAILABLE": {
+    "text": "此操作的建立時間早於已確認的到期界線。準備其他更改前，請先確認此操作是否已受理；若此更改才剛準備完成，請聯絡維運人員檢查時鐘。",
+    "source": "36382af1ed1b",
+    "machineMade": true
+  },
+  "label.operationHash": {
+    "text": "操作雜湊",
+    "source": "1f0aeffb2f79",
+    "machineMade": true
+  },
+  "label.effectId": {
+    "text": "效果識別碼",
+    "source": "aa08b7d30ad9",
+    "machineMade": true
+  },
+  "diagnostic.CASE_ID_REQUIRED": {
+    "text": "請輸入非空的案件 UUID。",
+    "source": "857bfe9e40a1",
+    "machineMade": true
+  },
+  "diagnostic.RELATED_CASE_REQUIRED": {
+    "text": "請選擇一個相關案件，可使用案件編號或 ID。",
+    "source": "02792c3e87b2",
+    "machineMade": true
+  },
+  "diagnostic.CASE_SELECTION_INVALID": {
+    "text": "單一案件範圍請選擇案件編號或 ID；所有案件範圍請勿填寫這兩項。",
+    "source": "8cd27490b35d",
+    "machineMade": true
+  },
+  "diagnostic.CASE_ID_REQUIRED.gui": {
+    "text": "請輸入非空的案件 UUID。",
+    "source": "857bfe9e40a1",
+    "machineMade": true
+  },
+  "diagnostic.RELATED_CASE_REQUIRED.gui": {
+    "text": "請選擇一個相關案件，可使用案件編號或 ID。",
+    "source": "02792c3e87b2",
+    "machineMade": true
+  },
+  "diagnostic.CASE_SELECTION_INVALID.gui": {
+    "text": "單一案件範圍請選擇案件編號或 ID；所有案件範圍請勿填寫這兩項。",
+    "source": "8cd27490b35d",
+    "machineMade": true
+  },
+  "diagnostic.ACTOR_CHANGED": {
+    "text": "此帳戶在你審閱後發生了變化。請審閱最新帳戶後重試。",
+    "source": "357d6749b470",
+    "machineMade": true
+  },
+  "diagnostic.FAMILY_CHANGED": {
+    "text": "永久刪除覆核已過期。請讀取目前的案件並重新覆核永久刪除。",
+    "source": "557a2c5fec7b",
+    "machineMade": true
+  },
+  "field.erasureReviewToken.hint": {
+    "text": "請重新讀取案件以取得新的權杖。",
+    "source": "3295efe5f5f4",
+    "machineMade": true
+  },
+  "field.erasureReviewToken.label": {
+    "text": "永久刪除覆核權杖",
+    "source": "2dfc6a6b977f",
+    "machineMade": true
+  },
+  "field.erasureReviewToken.rule": {
+    "text": "請使用讀取目前案件時傳回的永久刪除覆核權杖。",
+    "source": "3bd321be769e",
+    "machineMade": true
+  },
+  "timeline.event.noteRemoved": {
+    "text": "已移除備註",
+    "source": "b9096ff4a83e",
+    "machineMade": true
+  },
+  "change.NOTE.removed": {
+    "text": "已移除備註",
+    "source": "b9096ff4a83e",
+    "machineMade": true
+  },
+  "label.profile": {
+    "text": "已儲存的個人資料",
+    "source": "52c48ed49e09",
+    "machineMade": true
+  },
+  "label.correctionSelection": {
+    "text": "選擇對每組資訊執行的操作。",
+    "source": "fe14963d4faf",
+    "machineMade": true
+  },
+  "label.roleNotAvailableAtScope": {
+    "text": "不適用於所選案件",
+    "source": "008dd6597126",
+    "machineMade": true
+  },
+  "label.roleNotAvailableForService": {
+    "text": "不適用於服務帳戶",
+    "source": "23a43af3092c",
+    "machineMade": true
+  },
+  "label.accessDisabled": {
+    "text": "此帳戶已停用",
+    "source": "3c476460f303",
+    "machineMade": true
+  },
+  "label.accessPending": {
+    "text": "您尚無存取權限",
+    "source": "329f122dcf0f",
+    "machineMade": true
+  },
+  "label.accessRequested": {
+    "text": "您的請求已記錄。擁有者可以授予此帳戶存取權限。",
+    "source": "7b609166d892",
+    "machineMade": true
+  },
+  "label.noPayments": {
+    "text": "尚無付款記錄。",
+    "source": "131347633495",
+    "machineMade": true
+  },
+  "label.noReminders": {
+    "text": "沒有符合此視圖的提醒。",
+    "source": "3200239466d8",
+    "machineMade": true
+  },
+  "label.reminderQueueHint": {
+    "text": "這裡的到期篩選適用於每條提醒。案件列表使用每個案件最早的提醒。",
+    "source": "f1ad60c57bf8",
+    "machineMade": true
+  },
+  "label.noPeople": {
+    "text": "沒有可顯示的帳戶。",
+    "source": "db059c51d2da",
+    "machineMade": true
+  },
+  "label.noCases": {
+    "text": "沒有可顯示的案件。",
+    "source": "4b74e082b9b3",
+    "machineMade": true
+  },
+  "label.noCasesForView": {
+    "text": "沒有符合此視圖的案件。",
+    "source": "8b8a577e5f3b",
+    "machineMade": true
+  },
+  "label.noEligibleAccounts": {
+    "text": "本頁沒有符合條件的帳戶。",
+    "source": "f9c5ece19d4b",
+    "machineMade": true
+  },
+  "label.caseDetail": {
+    "text": "案件詳情",
+    "source": "e6aad002458d",
+    "machineMade": true
+  },
+  "label.accessChange": {
+    "text": "存取權限更改",
+    "source": "295239c1b29a",
+    "machineMade": true
+  },
+  "label.chooseRole": {
+    "text": "選擇角色",
+    "source": "a49c49b04c4d",
+    "machineMade": true
+  },
+  "label.existingCaseSelectionHint": {
+    "text": "使用編號或 ID 選擇現有案件。",
+    "source": "bd52439b9b7f",
+    "machineMade": true
+  },
+  "label.caseSelection": {
+    "text": "案件選擇方式",
+    "source": "c1020f56efc0",
+    "machineMade": true
+  },
+  "label.queueDescription": {
+    "text": "查找並繼續處理需要關注的案件工作。",
+    "source": "758595a14f42",
+    "machineMade": true
+  },
+  "label.caseChangedWhileEditing": {
+    "text": "開啟表單後，此案件已更新。",
+    "source": "02e9e52d6f2f",
+    "machineMade": true
+  },
+  "label.recordChanged": {
+    "text": "此記錄已更新",
+    "source": "77ee8a08f97c",
+    "machineMade": true
+  },
+  "label.noAccessRequests": {
+    "text": "沒有待處理的存取申請。",
+    "source": "f258e3645b02",
+    "machineMade": true
+  },
+  "label.actionNotOffered": {
+    "text": "此案件目前不提供此操作。",
+    "source": "78dafa13c3bd",
+    "machineMade": true
+  },
+  "task.case.correctPayment.label": {
+    "text": "更正付款紀錄",
+    "source": "22b058e234e0",
+    "machineMade": true
+  },
+  "task.case.correctPayment.selectionPrompt": {
+    "text": "請選擇要更正的付款紀錄。",
+    "source": "480d7f933767",
+    "machineMade": true
+  },
+  "task.case.correctPayment.meaning": {
+    "text": "更改付款記錄中的所選資訊。省略的項目將保留，包括已移除的原收款人。請明確清空參考資訊或收款人。回執會標明兩筆記錄。",
+    "source": "cc5e912ffeda",
+    "machineMade": true
+  },
+  "task.case.correctPayment.done": {
+    "text": "付款紀錄已更正。",
+    "source": "2439689c02ae",
+    "machineMade": true
+  },
+  "label.assignmentAction": {
+    "text": "重新指派",
+    "source": "4591c339cfa6",
+    "machineMade": true
+  },
+  "endpoint.session.terminateOwn.label": {
+    "text": "結束我的 ClaimGrind 瀏覽器工作階段",
+    "source": "572f333a71c2",
+    "machineMade": true
+  },
+  "endpoint.session.terminateOwn.meaning": {
+    "text": "結束您的所有 ClaimGrind 瀏覽器工作階段，包括目前的工作階段。身分提供者工作階段、認證資料及獨立的持有者權杖仍然有效。完成後建立的工作階段可能保留，已獲准的工作可能完成。",
+    "source": "ef8a54710a50",
+    "machineMade": true
+  },
+  "endpoint.people.terminateSessions.label": {
+    "text": "結束此帳戶的 ClaimGrind 瀏覽器工作階段",
+    "source": "cf9be66e1001",
+    "machineMade": true
+  },
+  "endpoint.people.terminateSessions.meaning": {
+    "text": "結束此帳戶的所有 ClaimGrind 瀏覽器工作階段。身分提供者工作階段、認證資料及獨立的持有者權杖仍然有效。完成後建立的工作階段可能保留，已獲准的工作可能完成。",
+    "source": "26e38f46cf63",
+    "machineMade": true
+  },
+  "label.sessionsTerminated": {
+    "text": "ClaimGrind 瀏覽器工作階段已結束。",
+    "source": "6dc3460d3f48",
+    "machineMade": true
+  },
+  "label.browserSessionsEnded": {
+    "text": "已結束的瀏覽器工作階段",
+    "source": "fbb28e68f709",
+    "machineMade": true
+  },
+  "label.sessionTerminationUnknown": {
+    "text": "這項請求可能已結束瀏覽器工作階段。使用相同的請求 ID 重試可取得結果。新的請求 ID 可能會結束之後建立的工作階段。",
+    "source": "d8331eda3989",
+    "machineMade": true
+  },
+  "label.exportLimitExceeded": {
+    "text": "匯出超過下載大小限制。請縮小選取範圍或使用 CLI 逐頁讀取。",
+    "source": "b139f6f90e4f",
+    "machineMade": true
+  },
+  "label.exportProcessingTimeout": {
+    "text": "匯出未能在處理時限內完成。請重試或縮小選取範圍。",
+    "source": "20181e95d0d9",
+    "machineMade": true
+  },
+  "label.exportInvalidContinuation": {
+    "text": "匯出遇到無效的後續頁資訊。未下載 CSV。",
+    "source": "2cfe661e5f65",
+    "machineMade": true
+  },
+  "label.exportCsv": {
+    "text": "下載 CSV",
+    "source": "a4023b89022f",
+    "machineMade": true
+  },
+  "label.caseReminders": {
+    "text": "此案件的提醒",
+    "source": "faacc37040ae",
+    "machineMade": true
+  },
+  "label.remindersForCaseReference": {
+    "text": "案件 {case} 的提醒",
+    "source": "a6e15367a09d",
+    "machineMade": true
+  },
+  "label.remindersForCaseId": {
+    "text": "案件 ID {case} 的提醒",
+    "source": "f8c19ce78013",
+    "machineMade": true
+  },
+  "reminderStateSelection.ANY.label": {
+    "text": "不限",
+    "source": "2b505597daa7",
+    "machineMade": true
+  },
+  "task.party.add.label": {
+    "text": "新增當事方",
+    "source": "bfb2a7177b88",
+    "machineMade": true
+  },
+  "task.party.add.meaning": {
+    "text": "記錄與此案件相關的當事方。",
+    "source": "d020aaf4dece",
+    "machineMade": true
+  },
+  "task.party.add.done": {
+    "text": "已新增當事方。",
+    "source": "1b16c8f13999",
+    "machineMade": true
+  },
+  "task.party.update.label": {
+    "text": "更新當事方",
+    "source": "3f1af6971de5",
+    "machineMade": true
+  },
+  "task.party.update.meaning": {
+    "text": "修改此當事方的角色、姓名或詳細資料。",
+    "source": "ede0517933fb",
+    "machineMade": true
+  },
+  "task.party.update.done": {
+    "text": "已更新當事方。",
+    "source": "6b1a78c5238e",
+    "machineMade": true
+  },
+  "task.party.remove.label": {
+    "text": "移除當事方",
+    "source": "e842bc4acd74",
+    "machineMade": true
+  },
+  "task.party.remove.meaning": {
+    "text": "從目前案件移除此當事方。先前的資料仍保留在歷程記錄中。",
+    "source": "d3483defc1e0",
+    "machineMade": true
+  },
+  "task.party.remove.done": {
+    "text": "已移除當事方。",
+    "source": "8eadc0c2cd4b",
+    "machineMade": true
+  },
+  "field.parties.label": {
+    "text": "當事方",
+    "source": "2729f5dd4807",
+    "machineMade": true
+  },
+  "field.parties.hint": {
+    "text": "新增已知的當事方。",
+    "source": "7288151f7058",
+    "machineMade": true
+  },
+  "field.partyRole.label": {
+    "text": "當事方角色",
+    "source": "bcc1ec813cc8",
+    "machineMade": true
+  },
+  "field.partyRole.hint": {
+    "text": "選擇該當事方的當事方式。",
+    "source": "9caf1ecfe5c5",
+    "machineMade": true
+  },
+  "field.partyName.label": {
+    "text": "當事方姓名",
+    "source": "10b5c2a3c214",
+    "machineMade": true
+  },
+  "field.partyName.hint": {
+    "text": "如已知，請輸入個人或機構名稱。",
+    "source": "08818ee135dc",
+    "machineMade": true
+  },
+  "field.partyDetails.label": {
+    "text": "當事方詳細資料",
+    "source": "cdfd714a620f",
+    "machineMade": true
+  },
+  "field.partyDetails.hint": {
+    "text": "如已知，請記錄聯絡方式或地址。",
+    "source": "49f5990bbf51",
+    "machineMade": true
+  },
+  "field.partyDetails.rule": {
+    "text": "請使用 1 至 {maximumScalars} 個 Unicode 字元。允許換行。",
+    "source": "97b31e9df4ef",
+    "machineMade": true
+  },
+  "field.partyId.label": {
+    "text": "當事方 ID",
+    "source": "0f3a13efedd3",
+    "machineMade": true
+  },
+  "field.partyId.hint": {
+    "text": "選擇此案件中的當事方。",
+    "source": "1f25f0b7d151",
+    "machineMade": true
+  },
+  "field.expectedPartyRevision.label": {
+    "text": "已檢視的當事方版本版本",
+    "source": "c97597a3cfb7",
+    "machineMade": true
+  },
+  "field.expectedPartyRevision.hint": {
+    "text": "編輯前請檢查當事方的最新資料。",
+    "source": "7750a2981772",
+    "machineMade": true
+  },
+  "diagnostic.PARTY_ID_REQUIRED": {
+    "text": "請使用當事方的 UUID。",
+    "source": "9eae2ce3d0bb",
+    "machineMade": true
+  },
+  "diagnostic.PARTY_ROLE_REQUIRED": {
+    "text": "請選擇當事方角色。",
+    "source": "8c0ee415877b",
+    "machineMade": true
+  },
+  "diagnostic.PARTY_CONTENT_REQUIRED": {
+    "text": "請輸入姓名或詳細資料。",
+    "source": "e2a83b363a1e",
+    "machineMade": true
+  },
+  "diagnostic.PARTY_LIMIT": {
+    "text": "此案件的當事方數量已達上限。",
+    "source": "8d0db8cfb80e",
+    "machineMade": true
+  },
+  "diagnostic.OPENING_CONTENT_TOO_LARGE": {
+    "text": "案件開立內容過大，無法記錄。請縮短當事方姓名或詳細資料，或在開立案件後新增當事方。",
+    "source": "5438d97d1e58",
+    "machineMade": true
+  },
+  "diagnostic.PARTY_COUNT_RANGE": {
+    "text": "指定的當事方數量超過上限。",
+    "source": "ca0d5bfc5351",
+    "machineMade": true
+  },
+  "label.claimants": {
+    "text": "索賠人",
+    "source": "6f70ec3454b9",
+    "machineMade": true
+  },
+  "label.insurers": {
+    "text": "保險公司",
+    "source": "87d705dce51f",
+    "machineMade": true
+  },
+  "partyRole.CLAIMANT.label": {
+    "text": "索賠人",
+    "source": "d64f853383af",
+    "machineMade": true
+  },
+  "partyRole.INSURER.label": {
+    "text": "保險公司",
+    "source": "949b10334d29",
+    "machineMade": true
+  },
+  "partyRole.REPRESENTATIVE.label": {
+    "text": "代表人",
+    "source": "5753cbd622eb",
+    "machineMade": true
+  },
+  "partyRole.OTHER.label": {
+    "text": "其他",
+    "source": "f97e9da0e3b8",
+    "machineMade": true
+  },
+  "subject.PARTY.label": {
+    "text": "當事方",
+    "source": "dfa82f21b3f3",
+    "machineMade": true
+  },
+  "partyRole.CLAIMANT.meaning": {
+    "text": "提出索賠的當事方。",
+    "source": "108eafc68665",
+    "machineMade": true
+  },
+  "partyRole.INSURER.meaning": {
+    "text": "提供與索賠相關保險的當事方。",
+    "source": "38237f8ce797",
+    "machineMade": true
+  },
+  "partyRole.REPRESENTATIVE.meaning": {
+    "text": "代表案件相關人員行事的當事方。",
+    "source": "32e2e342fd38",
+    "machineMade": true
+  },
+  "partyRole.OTHER.meaning": {
+    "text": "以其他角色參與案件的當事方。",
+    "source": "81ae50588caf",
+    "machineMade": true
+  },
+  "field.parties.rule": {
+    "text": "最多新增 {maximumParties} 個當事方。",
+    "source": "f9a268258939",
+    "machineMade": true
+  },
+  "field.partyRole.rule": {
+    "text": "從清單中選擇一個角色。",
+    "source": "7aafde55bcd0",
+    "machineMade": true
+  },
+  "field.partyId.rule": {
+    "text": "請使用要更改的當事方識別碼。",
+    "source": "e8b294381c5a",
+    "machineMade": true
+  },
+  "field.expectedPartyRevision.rule": {
+    "text": "使用所選當事方的版本號碼。",
+    "source": "f6e00e1e4aa8",
+    "machineMade": true
+  },
+  "paymentDirection.PAID.label": {
+    "text": "已付款",
+    "source": "fb81b961af45",
+    "machineMade": true
+  },
+  "paymentDirection.RETURNED.label": {
+    "text": "已退回",
+    "source": "3610231fdcab",
+    "machineMade": true
+  },
+  "paymentDirection.PAID.meaning": {
+    "text": "已向收款人支付的款項。",
+    "source": "adc1cd9ae074",
+    "machineMade": true
+  },
+  "paymentDirection.RETURNED.meaning": {
+    "text": "收款人退回的款項。",
+    "source": "60aaebb58664",
+    "machineMade": true
+  },
+  "progress.OVERPAID.label": {
+    "text": "超額付款",
+    "source": "c93dce4211a4",
+    "machineMade": true
+  },
+  "attention.PAYMENTS_NEED_REVIEW.label": {
+    "text": "付款需要查核",
+    "source": "089412a8dedd",
+    "machineMade": true
+  },
+  "field.direction.label": {
+    "text": "付款方向",
+    "source": "9c8a9579abe5",
+    "machineMade": true
+  },
+  "field.reference.label": {
+    "text": "外部參考編號",
+    "source": "5c54252e696c",
+    "machineMade": true
+  },
+  "field.payee.label": {
+    "text": "收款人",
+    "source": "59d75d3487df",
+    "machineMade": true
+  },
+  "field.direction.hint": {
+    "text": "請選擇已付款或已退回。",
+    "source": "0c315e3c0f14",
+    "machineMade": true
+  },
+  "field.reference.hint": {
+    "text": "請輸入銀行交易或函件的參考編號。",
+    "source": "01f724213899",
+    "machineMade": true
+  },
+  "field.payee.hint": {
+    "text": "請選擇收款或退款的當事方。",
+    "source": "2386d2c68aff",
+    "machineMade": true
+  },
+  "field.direction.rule": {
+    "text": "請選擇已付款或已退回。",
+    "source": "af1d79824fdf",
+    "machineMade": true
+  },
+  "field.payee.rule": {
+    "text": "請使用目前當事方的 ID。",
+    "source": "c30e1b905b82",
+    "machineMade": true
+  },
+  "label.netPaid": {
+    "text": "淨付款額",
+    "source": "9ba8e25ce3ed",
+    "machineMade": true
+  },
+  "label.contributingCases": {
+    "text": "納入統計的案件數",
+    "source": "5fc912b90f67",
+    "machineMade": true
+  },
+  "diagnostic.PAYMENT_DIRECTION_FORMAT": {
+    "text": "請選擇已付款或已退回。",
+    "source": "af1d79824fdf",
+    "machineMade": true
+  },
+  "diagnostic.PAYMENT_TOTAL_RANGE": {
+    "text": "這筆付款會讓該幣別的合計超出精確範圍。",
+    "source": "9a5d02904c32",
+    "machineMade": true
+  },
+  "diagnostic.PAYEE_UNAVAILABLE": {
+    "text": "請選擇此案件目前的當事方。",
+    "source": "cdfdf1e344d9",
+    "machineMade": true
+  },
+  "label.removedPayee": {
+    "text": "已移除的當事方",
+    "source": "551b332ea085",
+    "machineMade": true
+  },
+  "closureOutcome.SETTLED.label": {
+    "text": "已和解",
+    "source": "cc9bec8d2f50",
+    "machineMade": true
+  },
+  "closureOutcome.DECLINED.label": {
+    "text": "已拒絕",
+    "source": "dce083a2c47f",
+    "machineMade": true
+  },
+  "closureOutcome.WITHDRAWN.label": {
+    "text": "已撤回",
+    "source": "00c0b03fcfa2",
+    "machineMade": true
+  },
+  "closureOutcome.DUPLICATE.label": {
+    "text": "重複",
+    "source": "02cdaabfca80",
+    "machineMade": true
+  },
+  "closureOutcome.OTHER.label": {
+    "text": "其他",
+    "source": "f97e9da0e3b8",
+    "machineMade": true
+  },
+  "closureOutcome.SETTLED.meaning": {
+    "text": "因達成和解而結束處理。",
+    "source": "17e7474789bc",
+    "machineMade": true
+  },
+  "closureOutcome.DECLINED.meaning": {
+    "text": "索賠已被拒絕。",
+    "source": "90d1328f879e",
+    "machineMade": true
+  },
+  "closureOutcome.WITHDRAWN.meaning": {
+    "text": "索賠已被撤回。",
+    "source": "c5bf180354f0",
+    "machineMade": true
+  },
+  "closureOutcome.DUPLICATE.meaning": {
+    "text": "另一案件件涵蓋同一索賠。",
+    "source": "1de6fbb9df56",
+    "machineMade": true
+  },
+  "closureOutcome.OTHER.meaning": {
+    "text": "因其他原因結束處理。",
+    "source": "4531c3292721",
+    "machineMade": true
+  },
+  "field.outcome.label": {
+    "text": "結果",
+    "source": "4e80abb5b146",
+    "machineMade": true
+  },
+  "field.outcome.hint": {
+    "text": "請選擇結束處理的原因。",
+    "source": "90a5174e36c7",
+    "machineMade": true
+  },
+  "field.outcome.rule": {
+    "text": "請從清單中選擇一個結果。",
+    "source": "5e26dbf770b1",
+    "machineMade": true
+  },
+  "field.closingNote.label": {
+    "text": "結案備註",
+    "source": "965d7aa086a4",
+    "machineMade": true
+  },
+  "field.closingNote.hint": {
+    "text": "請記錄有關結案的背景。",
+    "source": "799feb796687",
+    "machineMade": true
+  },
+  "field.decisionBasis.label": {
+    "text": "決定依據",
+    "source": "388fb0ebbd5e",
+    "machineMade": true
+  },
+  "field.decisionBasis.hint": {
+    "text": "請記錄決定的證據或理由。",
+    "source": "09d2b6d9d916",
+    "machineMade": true
+  },
+  "field.reopenReason.label": {
+    "text": "重新開案原因",
+    "source": "64c5bfff1bbe",
+    "machineMade": true
+  },
+  "label.closure": {
+    "text": "結案",
+    "source": "e90d617d2b55",
+    "machineMade": true
+  },
+  "diagnostic.CLOSURE_OUTCOME_FORMAT": {
+    "text": "請從清單中選擇結案結果。",
+    "source": "ed45fada7999",
+    "machineMade": true
+  },
+  "field.reopenReason.hint": {
+    "text": "恢復處理的原因。",
+    "source": "52db5e07d84d",
+    "machineMade": true
+  },
+  "task.link.add.label": {
+    "text": "新增相關案件",
+    "source": "eb3cd3601534",
+    "machineMade": true
+  },
+  "task.link.add.meaning": {
+    "text": "將此案件與另一個您有權檢視的案件建立關聯。",
+    "source": "d28cd72a8956",
+    "machineMade": true
+  },
+  "task.link.add.done": {
+    "text": "已相關案件。",
+    "source": "aeec9d496c72",
+    "machineMade": true
+  },
+  "task.link.add.consequence": {
+    "text": "透過編號或 ID 選擇案件。",
+    "source": "dcf4ee138912",
+    "machineMade": true
+  },
+  "task.link.remove.label": {
+    "text": "移除相關案件",
+    "source": "f448df08a6a2",
+    "machineMade": true
+  },
+  "task.link.remove.meaning": {
+    "text": "從此案件中移除所選關聯。",
+    "source": "b6a1194f2cbd",
+    "machineMade": true
+  },
+  "task.link.remove.done": {
+    "text": "已移除相關案件。",
+    "source": "1f4e65eb51e2",
+    "machineMade": true
+  },
+  "task.link.remove.consequence": {
+    "text": "請確認在此處解除案件之間的關聯。",
+    "source": "750a818622cc",
+    "machineMade": true
+  },
+  "subject.LINK.label": {
+    "text": "相關案件",
+    "source": "6b9cb1614d67",
+    "machineMade": true
+  },
+  "field.linkId.label": {
+    "text": "關聯 ID",
+    "source": "0897474545c6",
+    "machineMade": true
+  },
+  "field.linkId.rule": {
+    "text": "請使用記錄該關聯的操作 UUID。",
+    "source": "17a2e4b2f7f3",
+    "machineMade": true
+  },
+  "field.linkId.hint": {
+    "text": "用於識別要移除的關聯。",
+    "source": "374c20224541",
+    "machineMade": true
+  },
+  "field.relatedCase.label": {
+    "text": "相關案件",
+    "source": "6445a4fbb446",
+    "machineMade": true
+  },
+  "field.relatedCaseReference.label": {
+    "text": "相關案件編號",
+    "source": "7b16a01cff1f",
+    "machineMade": true
+  },
+  "field.relatedCaseReference.rule": {
+    "text": "請使用案件編號格式。",
+    "source": "b905bbf44b8b",
+    "machineMade": true
+  },
+  "field.relatedCaseReference.hint": {
+    "text": "輸入編號，或使用相關案件 ID 欄位。",
+    "source": "9e42d91ab4f9",
+    "machineMade": true
+  },
+  "field.relatedCaseId.label": {
+    "text": "相關案件 ID",
+    "source": "494844c9b812",
+    "machineMade": true
+  },
+  "field.relatedCaseId.rule": {
+    "text": "請使用案件的 UUID。",
+    "source": "822311b5e0f7",
+    "machineMade": true
+  },
+  "field.relatedCaseId.hint": {
+    "text": "如果編號留白，請輸入 ID。",
+    "source": "3ecae06ac15d",
+    "machineMade": true
+  },
+  "field.linkNote.label": {
+    "text": "關聯備註",
+    "source": "97479a4da46e",
+    "machineMade": true
+  },
+  "field.linkNote.hint": {
+    "text": "說明這些案件為何相關。",
+    "source": "ace79592f8ef",
+    "machineMade": true
+  },
+  "section.relatedCases.label": {
+    "text": "相關案件",
+    "source": "8b457da8f1af",
+    "machineMade": true
+  },
+  "section.relatedCases.outgoing": {
+    "text": "從此案件發出的關聯",
+    "source": "4672620085ac",
+    "machineMade": true
+  },
+  "section.relatedCases.incoming": {
+    "text": "指向此案件的關聯",
+    "source": "b79c9a3247e6",
+    "machineMade": true
+  },
+  "label.relatedCaseUnavailable": {
+    "text": "無法檢視相關案件",
+    "source": "8d3e0b9b4838",
+    "machineMade": true
+  },
+  "label.readableIncomingLinks": {
+    "text": "可檢視的傳入關聯",
+    "source": "0b19bbdf75d7",
+    "machineMade": true
+  },
+  "diagnostic.LINK_ID_REQUIRED": {
+    "text": "請選擇現有相關案件。",
+    "source": "e9d1ed956838",
+    "machineMade": true
+  },
+  "diagnostic.SELF_LINK": {
+    "text": "案件不能與自身關聯。",
+    "source": "91412b1d0d98",
+    "machineMade": true
+  },
+  "diagnostic.DUPLICATE_LINK": {
+    "text": "此案件已與所選案件關聯。",
+    "source": "2ac00239aa1d",
+    "machineMade": true
+  },
+  "diagnostic.LINK_LIMIT_REACHED": {
+    "text": "請先移除一個現有關聯，再新增另一個。",
+    "source": "c4cb78743077",
+    "machineMade": true
+  },
+  "field.linkNote.rule": {
+    "text": "使用 1–{maximumScalars} 個 Unicode 字元，允許換行。",
+    "source": "97b31e9df4ef",
+    "machineMade": true
+  },
+  "reminderKind.FOLLOW_UP.label": {
+    "text": "跟進",
+    "source": "09b2d9cd1123",
+    "machineMade": true
+  },
+  "reminderKind.FOLLOW_UP.description": {
+    "text": "需要後續跟進的事項。",
+    "source": "ddb9f60245d3",
+    "machineMade": true
+  },
+  "reminderKind.DEADLINE.label": {
+    "text": "截止期限",
+    "source": "6fcb38ddc858",
+    "machineMade": true
+  },
+  "reminderKind.DEADLINE.description": {
+    "text": "需要在到期日之前完成的事項。",
+    "source": "82557632989b",
+    "machineMade": true
+  },
+  "deadlineOutcome.OVERDUE.label": {
+    "text": "已逾期",
+    "source": "d660945bc299",
+    "machineMade": true
+  },
+  "deadlineOutcome.OVERDUE.description": {
+    "text": "到期日已過，事項仍未完成。",
+    "source": "509bdc8331e5",
+    "machineMade": true
+  },
+  "deadlineOutcome.MET.label": {
+    "text": "如期完成",
+    "source": "36a60559bb01",
+    "machineMade": true
+  },
+  "deadlineOutcome.MET.description": {
+    "text": "事項已在到期日當天或之前完成。",
+    "source": "c5115786a9dc",
+    "machineMade": true
+  },
+  "deadlineOutcome.MISSED.label": {
+    "text": "逾期完成",
+    "source": "3d86eb082e36",
+    "machineMade": true
+  },
+  "deadlineOutcome.MISSED.description": {
+    "text": "事項已在到期日之後完成。",
+    "source": "1ba0556d862c",
+    "machineMade": true
+  },
+  "deadlineOutcome.CANCELLED.label": {
+    "text": "已取消",
+    "source": "d353a99eb455",
+    "machineMade": true
+  },
+  "deadlineOutcome.CANCELLED.description": {
+    "text": "截止期限已取消。",
+    "source": "67cf25ba0e66",
+    "machineMade": true
+  },
+  "attention.DEADLINE_OVERDUE.label": {
+    "text": "已逾期的截止期限",
+    "source": "a3992441536e",
+    "machineMade": true
+  },
+  "attention.DEADLINE_OVERDUE.description": {
+    "text": "這個未結案件有一項已逾期但仍未完成的事項。",
+    "source": "7e1744821734",
+    "machineMade": true
+  },
+  "reminderKindSelection.ANY.label": {
+    "text": "不限",
+    "source": "2b505597daa7",
+    "machineMade": true
+  },
+  "field.kind.label": {
+    "text": "提醒類型",
+    "source": "f2d012a6ceef",
+    "machineMade": true
+  },
+  "field.kind.rule": {
+    "text": "選擇跟進或截止期限。",
+    "source": "a147b3933a7e",
+    "machineMade": true
+  },
+  "field.kind.hint": {
+    "text": "選擇追蹤此事項的方式。",
+    "source": "234f11e6ccab",
+    "machineMade": true
+  },
+  "field.doneOn.label": {
+    "text": "完成日期",
+    "source": "e578db73a3df",
+    "machineMade": true
+  },
+  "field.doneOn.rule": {
+    "text": "輸入不晚於業務日期的公曆日期，格式為 YYYY-MM-DD。",
+    "source": "c566e9bce00d",
+    "machineMade": true
+  },
+  "field.doneOn.hint": {
+    "text": "工作完成的日期。該日期不可晚於今天的業務日期。留空即使用今天的日期。",
+    "source": "e6557cef8221",
+    "machineMade": true
+  },
+  "input.reminderKind.rule": {
+    "text": "依提醒類型篩選清單。",
+    "source": "8eda92c2b237",
+    "machineMade": true
+  },
+  "input.deadlineOutcome.label": {
+    "text": "期限結果",
+    "source": "4e26095b423c",
+    "machineMade": true
+  },
+  "input.deadlineOutcome.rule": {
+    "text": "依期限結果篩選清單。",
+    "source": "fe701387e12a",
+    "machineMade": true
+  },
+  "caseGrouping.REGISTERED_MONTH.meaning": {
+    "text": "按登記月份對案件分組。",
+    "source": "ae3d6f1c8ffc",
+    "machineMade": true
+  },
+  "caseGrouping.RECEIVED_MONTH.meaning": {
+    "text": "按案件收到日期的月份分組。",
+    "source": "3f185fe04ce7",
+    "machineMade": true
+  },
+  "caseGrouping.CLOSED_MONTH.meaning": {
+    "text": "按結案月份對案件分組。",
+    "source": "c5d5dceb580f",
+    "machineMade": true
+  },
+  "caseGrouping.OUTCOME.meaning": {
+    "text": "按已記錄的結案原因對案件分組。",
+    "source": "a21f9b310b0b",
+    "machineMade": true
+  },
+  "caseGrouping.RESPONSIBLE.meaning": {
+    "text": "按負責人對案件分組。",
+    "source": "12d953944af4",
+    "machineMade": true
+  },
+  "caseGrouping.DAYS_OPEN.meaning": {
+    "text": "按登記日至結案日或今天的天數對案件分組。",
+    "source": "b652cc66dd22",
+    "machineMade": true
+  },
+  "missingCaseGroup.NOT_RECORDED.meaning": {
+    "text": "未記錄收到日期。",
+    "source": "6766a5433f92",
+    "machineMade": true
+  },
+  "missingCaseGroup.NOT_CLOSED.meaning": {
+    "text": "案件目前未結案。",
+    "source": "76849d9b138b",
+    "machineMade": true
+  },
+  "missingCaseGroup.UNASSIGNED.meaning": {
+    "text": "案件尚未指派負責人。",
+    "source": "b55c00cd4ac0",
+    "machineMade": true
+  },
+  "daysOpenBand.0-30.meaning": {
+    "text": "處理時間為 0–30 天的案件。",
+    "source": "d3c631833478",
+    "machineMade": true
+  },
+  "daysOpenBand.31-90.meaning": {
+    "text": "處理時間為 31–90 天的案件。",
+    "source": "5d2ccee1f1bd",
+    "machineMade": true
+  },
+  "daysOpenBand.91-180.meaning": {
+    "text": "處理時間為 91–180 天的案件。",
+    "source": "2089667c657c",
+    "machineMade": true
+  },
+  "daysOpenBand.181-365.meaning": {
+    "text": "處理時間為 181–365 天的案件。",
+    "source": "5819d0c5a152",
+    "machineMade": true
+  },
+  "daysOpenBand.366+.meaning": {
+    "text": "處理時間為 366 天及以上的案件。",
+    "source": "837d5938f0ed",
+    "machineMade": true
+  },
+  "input.groupBy.rule": {
+    "text": "選擇此摘要中案件的分組方式。",
+    "source": "b0fc5523db39",
+    "machineMade": true
+  },
+  "input.registeredFrom.label": {
+    "text": "登記起始日",
+    "source": "f4ae8ee9fe45",
+    "machineMade": true
+  },
+  "input.registeredThrough.label": {
+    "text": "登記截止日",
+    "source": "cee2eeb23c85",
+    "machineMade": true
+  },
+  "input.receivedFrom.label": {
+    "text": "收到起始日",
+    "source": "08849d7d137f",
+    "machineMade": true
+  },
+  "input.receivedThrough.label": {
+    "text": "收到截止日",
+    "source": "58fdde20b93f",
+    "machineMade": true
+  },
+  "input.closedFrom.label": {
+    "text": "結案起始日",
+    "source": "e88f7e0a99b1",
+    "machineMade": true
+  },
+  "input.closedThrough.label": {
+    "text": "結案截止日",
+    "source": "ee2948c8580d",
+    "machineMade": true
+  },
+  "input.inactiveSince.label": {
+    "text": "自此日期後無活動",
+    "source": "a590f2135807",
+    "machineMade": true
+  },
+  "input.groupBy.label": {
+    "text": "分組依據",
+    "source": "956a51f6b098",
+    "machineMade": true
+  },
+  "caseGrouping.REGISTERED_MONTH.label": {
+    "text": "登記月份",
+    "source": "dd554f0973f8",
+    "machineMade": true
+  },
+  "caseGrouping.RECEIVED_MONTH.label": {
+    "text": "收到月份",
+    "source": "00ffd9e08922",
+    "machineMade": true
+  },
+  "caseGrouping.CLOSED_MONTH.label": {
+    "text": "結案月份",
+    "source": "93bb1e4268d2",
+    "machineMade": true
+  },
+  "caseGrouping.OUTCOME.label": {
+    "text": "結案結果",
+    "source": "f6ddfa19a83e",
+    "machineMade": true
+  },
+  "caseGrouping.DAYS_OPEN.label": {
+    "text": "處理天數",
+    "source": "ae44008a27ba",
+    "machineMade": true
+  },
+  "missingCaseGroup.NOT_RECORDED.label": {
+    "text": "未記錄",
+    "source": "b37c7879f6c3",
+    "machineMade": true
+  },
+  "missingCaseGroup.NOT_CLOSED.label": {
+    "text": "未結案",
+    "source": "b7cbf1a8527f",
+    "machineMade": true
+  },
+  "label.summaryGroups": {
+    "text": "案件分組",
+    "source": "c295f65dce5d",
+    "machineMade": true
+  },
+  "label.reportingCurrency": {
+    "text": "幣別",
+    "source": "3ac1a9ec4fa7",
+    "machineMade": true
+  },
+  "label.claimedCases": {
+    "text": "有索賠金額的案件",
+    "source": "55cbe9265b02",
+    "machineMade": true
+  },
+  "label.payableCases": {
+    "text": "有應付金額的案件",
+    "source": "fab41a03a6d4",
+    "machineMade": true
+  },
+  "label.netPaidCases": {
+    "text": "有付款記錄的案件",
+    "source": "18df4bc8ea1d",
+    "machineMade": true
+  },
+  "notice.summaryCurrentFacts": {
+    "text": "此摘要反映產生時的案件資料。",
+    "source": "c980016168ba",
+    "machineMade": true
+  },
+  "daysOpenBand.0-30.label": {
+    "text": "0–30 天",
+    "source": "fd1c2f2bf857",
+    "machineMade": true
+  },
+  "daysOpenBand.31-90.label": {
+    "text": "31–90 天",
+    "source": "87125a3b4d35",
+    "machineMade": true
+  },
+  "daysOpenBand.91-180.label": {
+    "text": "91–180 天",
+    "source": "646a622b89ab",
+    "machineMade": true
+  },
+  "daysOpenBand.181-365.label": {
+    "text": "181–365 天",
+    "source": "3c50241e5503",
+    "machineMade": true
+  },
+  "daysOpenBand.366+.label": {
+    "text": "366 天及以上",
+    "source": "1741020c66e0",
+    "machineMade": true
+  },
+  "digest.subject.zero": {
+    "text": "每日提醒每日簡報（{count}）",
+    "source": "04909ee7d167",
+    "machineMade": true
+  },
+  "digest.subject.one": {
+    "text": "每日提醒每日簡報（{count}）",
+    "source": "04909ee7d167",
+    "machineMade": true
+  },
+  "digest.subject.two": {
+    "text": "每日提醒每日簡報（{count}）",
+    "source": "04909ee7d167",
+    "machineMade": true
+  },
+  "digest.subject.few": {
+    "text": "每日提醒每日簡報（{count}）",
+    "source": "04909ee7d167",
+    "machineMade": true
+  },
+  "digest.subject.many": {
+    "text": "每日提醒每日簡報（{count}）",
+    "source": "04909ee7d167",
+    "machineMade": true
+  },
+  "digest.subject.other": {
+    "text": "每日提醒每日簡報（{count}）",
+    "source": "04909ee7d167",
+    "machineMade": true
+  },
+  "digest.link": {
+    "text": "在 {url} 開啟您的提醒。",
+    "source": "92b8ddfac58b",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.label": {
+    "text": "已逾期截止事項",
+    "source": "ecedff6e347d",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.label": {
+    "text": "今天截止的事項",
+    "source": "9992a6012371",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.label": {
+    "text": "即將截止的事項",
+    "source": "883496a223d0",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.label": {
+    "text": "已逾期跟進事項",
+    "source": "dafff08429a6",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.label": {
+    "text": "今天到期的跟進事項",
+    "source": "e04e8b1f370c",
+    "machineMade": true
+  },
+  "field.profile.digestEmail.label": {
+    "text": "每日簡報電子郵件",
+    "source": "81eb0536cde2",
+    "machineMade": true
+  },
+  "field.profile.digestEmail.hint": {
+    "text": "輸入接收每日提醒每日簡報的地址。",
+    "source": "a87bcf123cbf",
+    "machineMade": true
+  },
+  "field.profile.digestEmail.rule": {
+    "text": "請使用不超過 {maximumCharacters} 個字元的電子郵件地址。",
+    "source": "838b9cde3f52",
+    "machineMade": true
+  },
+  "diagnostic.EMAIL_ADDRESS_INVALID": {
+    "text": "請輸入不含顯示名稱或空格的電子郵件地址，例如 name@example.org。",
+    "source": "3a947ce8b15f",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.line.zero": {
+    "text": "已逾期截止事項 — {count}",
+    "source": "d13694d7d878",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.line.one": {
+    "text": "已逾期截止事項 — {count}",
+    "source": "9bf9d919b8da",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.line.two": {
+    "text": "已逾期截止事項 — {count}",
+    "source": "d13694d7d878",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.line.few": {
+    "text": "已逾期截止事項 — {count}",
+    "source": "d13694d7d878",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.line.many": {
+    "text": "已逾期截止事項 — {count}",
+    "source": "d13694d7d878",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.line.other": {
+    "text": "已逾期截止事項 — {count}",
+    "source": "d13694d7d878",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.zero": {
+    "text": "今天截止的事項 — {count}",
+    "source": "be73c5df67c2",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.one": {
+    "text": "今天截止的事項 — {count}",
+    "source": "a9f02a4d5f9e",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.two": {
+    "text": "今天截止的事項 — {count}",
+    "source": "be73c5df67c2",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.few": {
+    "text": "今天截止的事項 — {count}",
+    "source": "be73c5df67c2",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.many": {
+    "text": "今天截止的事項 — {count}",
+    "source": "be73c5df67c2",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.line.other": {
+    "text": "今天截止的事項 — {count}",
+    "source": "be73c5df67c2",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.line.zero": {
+    "text": "即將截止的事項 — {count}",
+    "source": "64006b90e7f4",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.line.one": {
+    "text": "即將截止的事項 — {count}",
+    "source": "2f036e89cb04",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.line.two": {
+    "text": "即將截止的事項 — {count}",
+    "source": "64006b90e7f4",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.line.few": {
+    "text": "即將截止的事項 — {count}",
+    "source": "64006b90e7f4",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.line.many": {
+    "text": "即將截止的事項 — {count}",
+    "source": "64006b90e7f4",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.line.other": {
+    "text": "即將截止的事項 — {count}",
+    "source": "64006b90e7f4",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.zero": {
+    "text": "已逾期跟進事項 — {count}",
+    "source": "893563e7b52f",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.one": {
+    "text": "已逾期跟進事項 — {count}",
+    "source": "a79d22497c94",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.two": {
+    "text": "已逾期跟進事項 — {count}",
+    "source": "893563e7b52f",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.few": {
+    "text": "已逾期跟進事項 — {count}",
+    "source": "893563e7b52f",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.many": {
+    "text": "已逾期跟進事項 — {count}",
+    "source": "893563e7b52f",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.line.other": {
+    "text": "已逾期跟進事項 — {count}",
+    "source": "893563e7b52f",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.zero": {
+    "text": "今天到期的跟進事項 — {count}",
+    "source": "a54fcf895ccf",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.one": {
+    "text": "今天到期的跟進事項 — {count}",
+    "source": "afdb472a07af",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.two": {
+    "text": "今天到期的跟進事項 — {count}",
+    "source": "a54fcf895ccf",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.few": {
+    "text": "今天到期的跟進事項 — {count}",
+    "source": "a54fcf895ccf",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.many": {
+    "text": "今天到期的跟進事項 — {count}",
+    "source": "a54fcf895ccf",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.line.other": {
+    "text": "今天到期的跟進事項 — {count}",
+    "source": "a54fcf895ccf",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_DEADLINES.description": {
+    "text": "已過截止日期且尚未完成的事項。",
+    "source": "130012281e15",
+    "machineMade": true
+  },
+  "digestCount.DEADLINES_DUE_TODAY.description": {
+    "text": "今天截止且尚未完成的事項。",
+    "source": "f314b66407fe",
+    "machineMade": true
+  },
+  "digestCount.UPCOMING_DEADLINES.description": {
+    "text": "未來七天內截止且尚未完成的事項。",
+    "source": "e56f4fbab1e7",
+    "machineMade": true
+  },
+  "digestCount.OVERDUE_FOLLOW_UPS.description": {
+    "text": "已過預定日期且尚未完成的跟進事項。",
+    "source": "6169d225f521",
+    "machineMade": true
+  },
+  "digestCount.FOLLOW_UPS_DUE_TODAY.description": {
+    "text": "今天到期且尚未完成的跟進事項。",
+    "source": "2fdacdd03551",
+    "machineMade": true
+  },
+  "label.installationOperator.shortLabel": {
+    "text": "維運人員",
+    "source": "291101a07fe9",
+    "machineMade": true
+  },
+  "label.installationOperator.description": {
+    "text": "透過資料庫管理命令記錄初始化和擁有者復原的權限。",
+    "source": "ee88ee15dfdb",
+    "machineMade": true
+  },
+  "task.attachment.add.label": {
+    "text": "新增附件",
+    "source": "ebda695e767a",
+    "machineMade": true
+  },
+  "task.attachment.add.meaning": {
+    "text": "為此案件新增檔案。",
+    "source": "8a784b5270e1",
+    "machineMade": true
+  },
+  "task.attachment.add.consequence": {
+    "text": "將此檔案上傳到案件。如果上傳已撤回檔案的完全相同內容，該內容將以新的附件 ID 再次提供。",
+    "source": "0b2968896980",
+    "machineMade": true
+  },
+  "task.attachment.add.done": {
+    "text": "已新增附件。",
+    "source": "b7d1991663aa",
+    "machineMade": true
+  },
+  "task.attachment.withdraw.label": {
+    "text": "撤回附件",
+    "source": "affdecbd0abd",
+    "machineMade": true
+  },
+  "task.attachment.withdraw.meaning": {
+    "text": "從此案件撤回該檔案。",
+    "source": "04df59792174",
+    "machineMade": true
+  },
+  "task.attachment.withdraw.consequence": {
+    "text": "該檔案將無法再從登記冊取得。在案件被永久刪除以前，檔案仍占用案件的儲存額度。",
+    "source": "801fa748ec70",
+    "machineMade": true
+  },
+  "task.attachment.withdraw.done": {
+    "text": "已撤回附件。",
+    "source": "2db4eb3ab7f7",
+    "machineMade": true
+  },
+  "endpoint.case.attachments.label": {
+    "text": "列出附件",
+    "source": "6f47c1b68cd1",
+    "machineMade": true
+  },
+  "endpoint.case.attachments.meaning": {
+    "text": "查看此案件目前的附件。",
+    "source": "e4556254958a",
+    "machineMade": true
+  },
+  "field.attachmentId.label": {
+    "text": "附件 ID",
+    "source": "b949685bdf56",
+    "machineMade": true
+  },
+  "field.attachmentId.hint": {
+    "text": "選取此案件目前的一個附件。",
+    "source": "3f81eb25a627",
+    "machineMade": true
+  },
+  "field.attachmentId.rule": {
+    "text": "使用接受此附件的作業 UUID。",
+    "source": "6e62bbf793e6",
+    "machineMade": true
+  },
+  "field.attachmentName.label": {
+    "text": "檔案名稱",
+    "source": "971b974235a8",
+    "machineMade": true
+  },
+  "field.attachmentName.hint": {
+    "text": "選取要核對名稱的檔案。",
+    "source": "409d7e835262",
+    "machineMade": true
+  },
+  "field.attachmentName.rule": {
+    "text": "儲存的檔案名稱可跨平台使用，最多 120 個 UTF-8 位元組。",
+    "source": "6c22f387ff73",
+    "machineMade": true
+  },
+  "field.attachmentLength.label": {
+    "text": "大小（位元組）",
+    "source": "4e160c3973fd",
+    "machineMade": true
+  },
+  "field.attachmentLength.hint": {
+    "text": "大小由選取的檔案決定。",
+    "source": "867cebdd6372",
+    "machineMade": true
+  },
+  "field.attachmentLength.rule": {
+    "text": "請輸入 0 到 26214400 之間的位元組數，請勿加上前置零。",
+    "source": "6cb51d1452b1",
+    "machineMade": true
+  },
+  "field.attachmentDigest.label": {
+    "text": "檔案總和檢查碼",
+    "source": "0ce38f748792",
+    "machineMade": true
+  },
+  "field.attachmentDigest.hint": {
+    "text": "總和檢查碼根據選取的檔案計算。",
+    "source": "cdd4753f6424",
+    "machineMade": true
+  },
+  "field.attachmentDigest.rule": {
+    "text": "使用 SHA-256 總和檢查碼的 64 個十六進位數字。",
+    "source": "f657af02235d",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_ID_REQUIRED": {
+    "text": "使用附件的 ID。",
+    "source": "42983125cb88",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_NAME_INVALID": {
+    "text": "請選取名稱受支援的檔案。",
+    "source": "f1d655317805",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_TYPE_REFUSED": {
+    "text": "此類檔案可以執行程式，因此無法附加。如果案件需要此檔案，請將其放入壓縮檔。",
+    "source": "20ba6ec4e964",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_LENGTH_INVALID": {
+    "text": "對於不超過 25 MiB 的檔案，請填寫不含前置零的位元組數。",
+    "source": "ee139d7317b1",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_DIGEST_INVALID": {
+    "text": "請重新選取檔案以計算總和檢查碼。",
+    "source": "398a8c14aa19",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_PAYLOAD_REQUIRED": {
+    "text": "選取並上傳檔案以新增附件。",
+    "source": "4b3fbe47932c",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_PAYLOAD_MISMATCH": {
+    "text": "上傳的檔案與已核對的檔案不同。請重新選取檔案並再次核對。",
+    "source": "f11297a14f39",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_DUPLICATE": {
+    "text": "此案件已附有該檔案。",
+    "source": "7c0f59f6f6f0",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_PREVIEW_UNAVAILABLE": {
+    "text": "無法預覽此附件。",
+    "source": "a75175457556",
+    "machineMade": true
+  },
+  "diagnostic.ATTACHMENT_CAPACITY_REACHED": {
+    "text": "該案件已達到附件保留上限。",
+    "source": "35e2ca915e42",
+    "machineMade": true
+  },
+  "section.attachments.label": {
+    "text": "附件",
+    "source": "634de1147750",
+    "machineMade": true
+  },
+  "subject.ATTACHMENT.label": {
+    "text": "附件",
+    "source": "040d2b3689dd",
+    "machineMade": true
+  },
+  "endpoint.attachment.download.label": {
+    "text": "下載",
+    "source": "d6eafe823591",
+    "machineMade": true
+  },
+  "endpoint.attachment.download.meaning": {
+    "text": "將目前的附件儲存為檔案。",
+    "source": "6ff0b4d23f78",
+    "machineMade": true
+  },
+  "endpoint.attachment.preview.label": {
+    "text": "嘗試預覽",
+    "source": "ffae6dd64c06",
+    "machineMade": true
+  },
+  "endpoint.attachment.preview.meaning": {
+    "text": "在工作區內檢視目前的附件。",
+    "source": "5e943e102857",
+    "machineMade": true
+  },
+  "headline.withDetail": {
+    "text": "{state}：{detail}",
+    "source": "4849dd0aea3d",
+    "machineMade": true
+  },
+  "collection.parties.item": {
+    "text": "當事方 {number}",
+    "source": "f05452041a6b",
+    "machineMade": true
+  },
+  "collection.parties.add": {
+    "text": "新增當事方",
+    "source": "bfb2a7177b88",
+    "machineMade": true
+  },
+  "collection.parties.remove": {
+    "text": "移除當事方",
+    "source": "e842bc4acd74",
+    "machineMade": true
+  },
+  "empty.nextReminders": {
+    "text": "此案件沒有待處理的提醒。",
+    "source": "1e0fb393bbb4",
+    "machineMade": true
+  },
+  "empty.work": {
+    "text": "未記錄案件工作詳情。",
+    "source": "882deeed66c1",
+    "machineMade": true
+  },
+  "task.case.reviseDecision.label": {
+    "text": "修改賠付決定",
+    "source": "4236683d2784",
+    "machineMade": true
+  },
+  "collection.peopleGrants.item": {
+    "text": "角色 {number}",
+    "source": "00fa69a81cab",
+    "machineMade": true
+  },
+  "collection.peopleGrants.add": {
+    "text": "添加角色",
+    "source": "e53a93625e74",
+    "machineMade": true
+  },
+  "collection.peopleGrants.remove": {
+    "text": "移除角色",
+    "source": "9a1fb81f279f",
+    "machineMade": true
+  },
+  "empty.notes": {
+    "text": "未記錄備註。",
+    "source": "a567e3ebbe5c",
+    "machineMade": true
+  },
+  "empty.attachments": {
+    "text": "沒有目前的附件。",
+    "source": "6d2a34c560f7",
+    "machineMade": true
+  },
+  "empty.relatedCases": {
+    "text": "沒有相關案件。",
+    "source": "633111ebc7ee",
+    "machineMade": true
+  },
+  "empty.activity": {
+    "text": "沒有可顯示的活動。",
+    "source": "5ddccb9ef206",
+    "machineMade": true
+  },
+  "empty.accessHistory": {
+    "text": "沒有符合所選條件的權限更改。",
+    "source": "551e9e8904a3",
+    "machineMade": true
+  },
+  "empty.disclosureTrail": {
+    "text": "沒有符合所選條件的存取或匯出記錄。",
+    "source": "dfbdf8774ba3",
+    "machineMade": true
+  },
+  "label.reminderCompletedInactive": {
+    "text": "已完成（非使用中的處理）",
+    "source": "fa843abf79cb",
+    "machineMade": true
+  },
+  "label.reminderCancelledInactive": {
+    "text": "已取消（非使用中的處理）",
+    "source": "0c7f57d2c13d",
+    "machineMade": true
+  },
+  "notice.signedOutTitle": {
+    "text": "您已登出",
+    "source": "3ee85005ad9d",
+    "machineMade": true
+  },
+  "notice.signInIncomplete": {
+    "text": "登入未完成。",
+    "source": "e5b084eddaec",
+    "machineMade": true
+  },
+  "label.administration": {
+    "text": "管理",
+    "source": "4b42c6690ebe",
+    "machineMade": true
+  },
+  "label.remindersDue.zero": {
+    "text": "{count} 項到期",
+    "source": "ab54b2cef767",
+    "machineMade": true
+  },
+  "label.remindersDue.one": {
+    "text": "{count} 項到期",
+    "source": "ab54b2cef767",
+    "machineMade": true
+  },
+  "label.remindersDue.two": {
+    "text": "{count} 項到期",
+    "source": "ab54b2cef767",
+    "machineMade": true
+  },
+  "label.remindersDue.few": {
+    "text": "{count} 項到期",
+    "source": "ab54b2cef767",
+    "machineMade": true
+  },
+  "label.remindersDue.many": {
+    "text": "{count} 項到期",
+    "source": "ab54b2cef767",
+    "machineMade": true
+  },
+  "label.remindersDue.other": {
+    "text": "{count} 項到期",
+    "source": "ab54b2cef767",
+    "machineMade": true
+  },
+  "label.businessDateCaption": {
+    "text": "{date} · {zone}",
+    "source": "5052078fedd8",
+    "machineMade": true
+  },
+  "label.recoveryCount.zero": {
+    "text": "未確認的更改（{count} 項）",
+    "source": "537d7c75a40f",
+    "machineMade": true
+  },
+  "label.recoveryCount.one": {
+    "text": "未確認的更改（{count} 項）",
+    "source": "871aba49d53b",
+    "machineMade": true
+  },
+  "label.recoveryCount.two": {
+    "text": "未確認的更改（{count} 項）",
+    "source": "537d7c75a40f",
+    "machineMade": true
+  },
+  "label.recoveryCount.few": {
+    "text": "未確認的更改（{count} 項）",
+    "source": "537d7c75a40f",
+    "machineMade": true
+  },
+  "label.recoveryCount.many": {
+    "text": "未確認的更改（{count} 項）",
+    "source": "537d7c75a40f",
+    "machineMade": true
+  },
+  "label.recoveryCount.other": {
+    "text": "未確認的更改（{count} 項）",
+    "source": "537d7c75a40f",
+    "machineMade": true
+  },
+  "label.dataStewardship": {
+    "text": "資料管理",
+    "source": "3f1b2f078556",
+    "machineMade": true
+  },
+  "label.shown.cases.zero": {
+    "text": "已顯示 {count} 案件件",
+    "source": "19e47162fe28",
+    "machineMade": true
+  },
+  "label.shown.cases.one": {
+    "text": "已顯示 {count} 案件件",
+    "source": "07be532c1f47",
+    "machineMade": true
+  },
+  "label.shown.cases.two": {
+    "text": "已顯示 {count} 案件件",
+    "source": "19e47162fe28",
+    "machineMade": true
+  },
+  "label.shown.cases.few": {
+    "text": "已顯示 {count} 案件件",
+    "source": "19e47162fe28",
+    "machineMade": true
+  },
+  "label.shown.cases.many": {
+    "text": "已顯示 {count} 案件件",
+    "source": "19e47162fe28",
+    "machineMade": true
+  },
+  "label.shown.cases.other": {
+    "text": "已顯示 {count} 案件件",
+    "source": "19e47162fe28",
+    "machineMade": true
+  },
+  "label.shown.reminders.zero": {
+    "text": "已顯示 {count} 則提醒",
+    "source": "27845c867e0f",
+    "machineMade": true
+  },
+  "label.shown.reminders.one": {
+    "text": "已顯示 {count} 則提醒",
+    "source": "960227e16c70",
+    "machineMade": true
+  },
+  "label.shown.reminders.two": {
+    "text": "已顯示 {count} 則提醒",
+    "source": "27845c867e0f",
+    "machineMade": true
+  },
+  "label.shown.reminders.few": {
+    "text": "已顯示 {count} 則提醒",
+    "source": "27845c867e0f",
+    "machineMade": true
+  },
+  "label.shown.reminders.many": {
+    "text": "已顯示 {count} 則提醒",
+    "source": "27845c867e0f",
+    "machineMade": true
+  },
+  "label.shown.reminders.other": {
+    "text": "已顯示 {count} 則提醒",
+    "source": "27845c867e0f",
+    "machineMade": true
+  },
+  "label.shown.people.zero": {
+    "text": "已顯示 {count} 個帳戶",
+    "source": "5a5aa987d6bd",
+    "machineMade": true
+  },
+  "label.shown.people.one": {
+    "text": "已顯示 {count} 個帳戶",
+    "source": "879450a2be8e",
+    "machineMade": true
+  },
+  "label.shown.people.two": {
+    "text": "已顯示 {count} 個帳戶",
+    "source": "5a5aa987d6bd",
+    "machineMade": true
+  },
+  "label.shown.people.few": {
+    "text": "已顯示 {count} 個帳戶",
+    "source": "5a5aa987d6bd",
+    "machineMade": true
+  },
+  "label.shown.people.many": {
+    "text": "已顯示 {count} 個帳戶",
+    "source": "5a5aa987d6bd",
+    "machineMade": true
+  },
+  "label.shown.people.other": {
+    "text": "已顯示 {count} 個帳戶",
+    "source": "5a5aa987d6bd",
+    "machineMade": true
+  },
+  "task.reminder.complete.reviewed": {
+    "text": "填寫詳情後完成…",
+    "source": "ae469d43b909",
+    "machineMade": true
+  },
+  "label.reviewNotEntered": {
+    "text": "未填寫：{fields}",
+    "source": "0d20d2d4b6a2",
+    "machineMade": true
+  },
+  "label.addPerson": {
+    "text": "添加帳戶",
+    "source": "ee7ee5830f09",
+    "machineMade": true
+  },
+  "label.caseWorklistCaption": {
+    "text": "{attention} 項需關注 · 共 {total} 項",
+    "source": "df743b5a0f30",
+    "machineMade": true
+  },
+  "empty.parties": {
+    "text": "沒有記錄任何當事方。",
+    "source": "b75b5bbce7cc",
+    "machineMade": true
+  },
+  "empty.caseGroups": {
+    "text": "沒有符合此選擇的案件群組。",
+    "source": "01f1acf91ba7",
+    "machineMade": true
+  },
+  "empty.workViews": {
+    "text": "沒有可用的工作檢視。",
+    "source": "3e86bd3913b7",
+    "machineMade": true
+  },
+  "task.reminder.complete.shortLabel": {
+    "text": "完成",
+    "source": "143b270a3260",
+    "machineMade": true
+  },
+  "task.case.close.shortLabel": {
+    "text": "關閉案件",
+    "source": "dd2b37d18a3e",
+    "machineMade": true
+  },
+  "task.case.decide.shortLabel": {
+    "text": "記錄決定",
+    "source": "0eb246db5087",
+    "machineMade": true
+  },
+  "task.case.recordPayment.shortLabel": {
+    "text": "記錄付款",
+    "source": "1ef3fba4680a",
+    "machineMade": true
+  },
+  "task.case.reviseDecision.shortLabel": {
+    "text": "修改決定",
+    "source": "a77099b9ff99",
+    "machineMade": true
+  },
+  "empty.paymentDecision": {
+    "text": "尚無賠付決定",
+    "source": "fe604fb9208a",
+    "machineMade": true
+  },
+  "label.count.payments.zero": {
+    "text": "{count}筆付款",
+    "source": "b6c9d62a2202",
+    "machineMade": true
+  },
+  "label.count.payments.one": {
+    "text": "{count}筆付款",
+    "source": "0c8035196655",
+    "machineMade": true
+  },
+  "label.count.payments.two": {
+    "text": "{count}筆付款",
+    "source": "b6c9d62a2202",
+    "machineMade": true
+  },
+  "label.count.payments.few": {
+    "text": "{count}筆付款",
+    "source": "b6c9d62a2202",
+    "machineMade": true
+  },
+  "label.count.payments.many": {
+    "text": "{count}筆付款",
+    "source": "b6c9d62a2202",
+    "machineMade": true
+  },
+  "label.count.payments.other": {
+    "text": "{count}筆付款",
+    "source": "b6c9d62a2202",
+    "machineMade": true
+  },
+  "label.count.notes.zero": {
+    "text": "{count}則備註",
+    "source": "ea8395656e1d",
+    "machineMade": true
+  },
+  "label.count.notes.one": {
+    "text": "{count}則備註",
+    "source": "abc682d2bab5",
+    "machineMade": true
+  },
+  "label.count.notes.two": {
+    "text": "{count}則備註",
+    "source": "ea8395656e1d",
+    "machineMade": true
+  },
+  "label.count.notes.few": {
+    "text": "{count}則備註",
+    "source": "ea8395656e1d",
+    "machineMade": true
+  },
+  "label.count.notes.many": {
+    "text": "{count}則備註",
+    "source": "ea8395656e1d",
+    "machineMade": true
+  },
+  "label.count.notes.other": {
+    "text": "{count}則備註",
+    "source": "ea8395656e1d",
+    "machineMade": true
+  },
+  "label.count.attachments.zero": {
+    "text": "{count}個附件",
+    "source": "7bb1847693bc",
+    "machineMade": true
+  },
+  "label.count.attachments.one": {
+    "text": "{count}個附件",
+    "source": "0ebf8f55aef6",
+    "machineMade": true
+  },
+  "label.count.attachments.two": {
+    "text": "{count}個附件",
+    "source": "7bb1847693bc",
+    "machineMade": true
+  },
+  "label.count.attachments.few": {
+    "text": "{count}個附件",
+    "source": "7bb1847693bc",
+    "machineMade": true
+  },
+  "label.count.attachments.many": {
+    "text": "{count}個附件",
+    "source": "7bb1847693bc",
+    "machineMade": true
+  },
+  "label.count.attachments.other": {
+    "text": "{count}個附件",
+    "source": "7bb1847693bc",
+    "machineMade": true
+  },
+  "label.count.activity.zero": {
+    "text": "{count}筆活動記錄",
+    "source": "4c01cfb945ef",
+    "machineMade": true
+  },
+  "label.count.activity.one": {
+    "text": "{count}筆活動記錄",
+    "source": "0d9c66b5ba2e",
+    "machineMade": true
+  },
+  "label.count.activity.two": {
+    "text": "{count}筆活動記錄",
+    "source": "4c01cfb945ef",
+    "machineMade": true
+  },
+  "label.count.activity.few": {
+    "text": "{count}筆活動記錄",
+    "source": "4c01cfb945ef",
+    "machineMade": true
+  },
+  "label.count.activity.many": {
+    "text": "{count}筆活動記錄",
+    "source": "4c01cfb945ef",
+    "machineMade": true
+  },
+  "label.count.activity.other": {
+    "text": "{count}筆活動記錄",
+    "source": "4c01cfb945ef",
+    "machineMade": true
+  },
+  "label.count.accessRequests.zero": {
+    "text": "{count}項存取要求",
+    "source": "43a0751e47d9",
+    "machineMade": true
+  },
+  "label.count.accessRequests.one": {
+    "text": "{count}項存取要求",
+    "source": "83cc6ef40e92",
+    "machineMade": true
+  },
+  "label.count.accessRequests.two": {
+    "text": "{count}項存取要求",
+    "source": "43a0751e47d9",
+    "machineMade": true
+  },
+  "label.count.accessRequests.few": {
+    "text": "{count}項存取要求",
+    "source": "43a0751e47d9",
+    "machineMade": true
+  },
+  "label.count.accessRequests.many": {
+    "text": "{count}項存取要求",
+    "source": "43a0751e47d9",
+    "machineMade": true
+  },
+  "label.count.accessRequests.other": {
+    "text": "{count}項存取要求",
+    "source": "43a0751e47d9",
+    "machineMade": true
+  },
+  "label.useAccountId": {
+    "text": "使用帳戶 ID {id}",
+    "source": "2114d74198b7",
+    "machineMade": true
+  },
+  "label.optional": {
+    "text": "（選填）",
+    "source": "0059798b7f70",
+    "machineMade": true
+  },
+  "label.noCasesInScope": {
+    "text": "您的存取範圍內沒有案件。",
+    "source": "c012e1ce62e8",
+    "machineMade": true
+  },
+  "label.attachmentFileTooLarge": {
+    "text": "檔案大小為 {actualBytes} 位元組。請選擇不超過 {maximumBytes} 位元組的檔案。",
+    "source": "3557e2c1cfae",
+    "machineMade": true
+  },
+  "label.attachmentFileUnreadable": {
+    "text": "無法讀取所選檔案。請重新選擇該檔案。",
+    "source": "f46bfa171169",
+    "machineMade": true
+  },
+  "label.attachmentFileChanged": {
+    "text": "檔案在讀取期間被修改。請重新選擇該檔案。",
+    "source": "aa3223e6c972",
+    "machineMade": true
+  },
+  "label.attachmentSingleFile": {
+    "text": "每次拖放或貼上一個檔案。",
+    "source": "98f09bc70ddb",
+    "machineMade": true
+  },
+  "label.moneyPairOptional": {
+    "text": "將兩項都留空，或同時輸入金額和幣別。",
+    "source": "f12bbc47ecaa",
+    "machineMade": true
+  },
+  "label.moneyPairTogether": {
+    "text": "請輸入金額和幣別。",
+    "source": "11da00ab5ba1",
+    "machineMade": true
+  },
+  "label.caseReferencePending": {
+    "text": "開立案件時分配。",
+    "source": "9fcad855f05a",
+    "machineMade": true
+  },
+  "diagnostic.TRAVERSAL_CHANGED": {
+    "text": "結果已更新。請從第一頁重新開始。",
+    "source": "665b6f15d945",
+    "machineMade": true
+  },
+  "host.IDENTITY_PROVIDER_UNAVAILABLE": {
+    "text": "身分識別提供者暫時無法使用。",
+    "source": "9e961be2f3bb",
+    "machineMade": true
+  },
+  "host.IDENTITY_PROVIDER_UNTRUSTED": {
+    "text": "無法驗證身分識別提供者。",
+    "source": "25a9d3b553db",
+    "machineMade": true
+  },
+  "digestOutcome.RELAY_ACCEPTED.label": {
+    "text": "轉送伺服器已接受",
+    "source": "63f7165a1f87",
+    "machineMade": true
+  },
+  "digestOutcome.FAILED_BEFORE_ACCEPTANCE.label": {
+    "text": "在轉送伺服器接受前失敗",
+    "source": "5c880b1e5090",
+    "machineMade": true
+  },
+  "digestOutcome.UNKNOWN.label": {
+    "text": "轉送伺服器是否接受未知",
+    "source": "77ee1f586df5",
+    "machineMade": true
+  },
+  "diagnostic.DISTINCT_OWNER_REQUIRED": {
+    "text": "需要由另一位已登入的擁有者修改此擁有者的登入身分。",
+    "source": "5841aa2d3007",
+    "machineMade": true
+  },
+  "endpoint.people.requests.submit.label": {
+    "text": "申請存取權限",
+    "source": "b06f1662da4a",
+    "machineMade": true
+  },
+  "endpoint.people.requests.submit.meaning": {
+    "text": "送出或更新你的存取申請。",
+    "source": "7f400ff5361f",
+    "machineMade": true
+  },
+  "requesterState.FORMER_IDENTITY.label": {
+    "text": "登入身分已更換",
+    "source": "77f63171ae89",
+    "machineMade": true
+  },
+  "requesterState.FORMER_IDENTITY.meaning": {
+    "text": "請登出後使用目前的登入身分，或向擁有者尋求協助。",
+    "source": "d8fed4a88ce5",
+    "machineMade": true
+  },
+  "requesterState.SIGN_IN_REQUIRED.label": {
+    "text": "重新登入",
+    "source": "51fbe1dc8a73",
+    "machineMade": true
+  },
+  "requesterState.SIGN_IN_REQUIRED.meaning": {
+    "text": "請登出後重新登入，以繼續使用此帳戶。",
+    "source": "6eaa28ff9e2f",
+    "machineMade": true
+  },
+  "requesterState.ACCESS_PENDING.label": {
+    "text": "已申請存取權限",
+    "source": "119387f35ffc",
+    "machineMade": true
+  },
+  "requesterState.ACCESS_PENDING.meaning": {
+    "text": "擁有者需要先批准加入此帳戶，才能存取 ClaimGrind。",
+    "source": "31107348f7b7",
+    "machineMade": true
+  },
+  "input.settleOnly.label": {
+    "text": "僅查詢已儲存結果",
+    "source": "9bb096ba5a38",
+    "machineMade": true
+  },
+  "input.settleOnly.rule": {
+    "text": "傳回此請求 ID 對應的已儲存結果。瀏覽器工作階段維持原狀。",
+    "source": "8f146aa73078",
+    "machineMade": true
+  },
+  "input.confirmRetirement.label": {
+    "text": "確認清理過期結果",
+    "source": "0cd4a8292d8c",
+    "machineMade": true
+  },
+  "input.confirmRetirement.rule": {
+    "text": "推進已提交的清理截止時間，瀏覽器工作階段維持不變。",
+    "source": "1c32586dd444",
+    "machineMade": true
+  },
+  "label.sessionRetirementConfirmed": {
+    "text": "已確認清理過期的工作階段結束結果。",
+    "source": "f5bdfec416d5",
+    "machineMade": true
+  },
+  "label.paymentOverpayment": {
+    "text": "超額支付",
+    "source": "c401c8b19b9c",
+    "machineMade": true
+  },
+  "label.paymentNegativeBalance": {
+    "text": "負餘額",
+    "source": "416ff745db5a",
+    "machineMade": true
+  },
+  "label.settledWithoutCoverage": {
+    "text": "已結算但應付金額未獲涵蓋",
+    "source": "4afd4a6b2823",
+    "machineMade": true
+  },
+  "label.keepCurrentSelection": {
+    "text": "保留目前選項",
+    "source": "d64220d1c205",
+    "machineMade": true
+  },
+  "label.latestTransferDate": {
+    "text": "最近一次轉帳日期",
+    "source": "86ea49748782",
+    "machineMade": true
+  },
+  "disclosureKind.ACCESS_REQUESTS.label": {
+    "text": "存取申請",
+    "source": "34185554f83d",
+    "machineMade": true
+  },
+  "disclosureKind.ATTACHMENT_LIST.label": {
+    "text": "附件清單",
+    "source": "422ce0f0e16a",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_ASSIGNEES.label": {
+    "text": "案件負責人",
+    "source": "484e079f6527",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_LIST.label": {
+    "text": "案件清單",
+    "source": "6e5d67948527",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_NOTES.label": {
+    "text": "案件備註",
+    "source": "54c2a0df2066",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_PARTIES.label": {
+    "text": "案件當事方",
+    "source": "8eb8f1a7c97c",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_PAYMENTS.label": {
+    "text": "案件付款",
+    "source": "335c4b827ec6",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_SUMMARY.label": {
+    "text": "案件摘要",
+    "source": "8c0199f1bc6e",
+    "machineMade": true
+  },
+  "disclosureKind.CASE_TIMELINE.label": {
+    "text": "讀取案件時間軸",
+    "source": "5f8675c4adb3",
+    "machineMade": true
+  },
+  "disclosureKind.DIGEST.label": {
+    "text": "提醒每日簡報",
+    "source": "b0c80c0e513f",
+    "machineMade": true
+  },
+  "disclosureKind.OPERATION_LOOKUP.label": {
+    "text": "操作查詢",
+    "source": "2bc69d814487",
+    "machineMade": true
+  },
+  "disclosureKind.OPERATION_PREVIEW.label": {
+    "text": "操作預覽",
+    "source": "beed811efa80",
+    "machineMade": true
+  },
+  "disclosureKind.OPERATION_RECEIPT.label": {
+    "text": "操作回執",
+    "source": "c625af47a567",
+    "machineMade": true
+  },
+  "disclosureKind.PEOPLE_DIRECTORY.label": {
+    "text": "帳戶目錄",
+    "source": "3132b11c0d6a",
+    "machineMade": true
+  },
+  "disclosureKind.PEOPLE_GRANTS.label": {
+    "text": "角色指派",
+    "source": "920f9fb81509",
+    "machineMade": true
+  },
+  "disclosureKind.PEOPLE_HISTORY.label": {
+    "text": "帳戶歷史",
+    "source": "fb6268d1fd68",
+    "machineMade": true
+  },
+  "disclosureKind.REMINDER_LIST.label": {
+    "text": "提醒清單",
+    "source": "3ea8b43e40b0",
+    "machineMade": true
+  },
+  "disclosureKind.REMINDER_READ.label": {
+    "text": "讀取提醒",
+    "source": "0cb40c947b2c",
+    "machineMade": true
+  },
+  "disclosureKind.REQUESTER_CONTEXT.label": {
+    "text": "要求者內容",
+    "source": "5611b1b66c86",
+    "machineMade": true
+  },
+  "disclosureKind.REVISION_CONFLICT.label": {
+    "text": "審查後的案件更改",
+    "source": "e8267c9cd91a",
+    "machineMade": true
+  },
+  "disclosureKind.SESSION_TERMINATION.label": {
+    "text": "工作階段終止",
+    "source": "1e5344765c6d",
+    "machineMade": true
+  },
+  "disclosureKind.WORK_VIEWS.label": {
+    "text": "工作檢視計數",
+    "source": "11bb51897a4f",
+    "machineMade": true
+  },
+  "label.disclosedCases": {
+    "text": "已揭露案件",
+    "source": "34ed8ace3cb4",
+    "machineMade": true
+  },
+  "label.disclosedPeople": {
+    "text": "已揭露帳戶",
+    "source": "5b856c5553bc",
+    "machineMade": true
+  },
+  "label.disclosureRowCount": {
+    "text": "傳回的列數",
+    "source": "0d86103584eb",
+    "machineMade": true
+  },
+  "notice.incompleteExport": {
+    "text": "CSV 匯出在所有列傳送完畢前結束。",
+    "source": "cb89d1c5f460",
+    "machineMade": true
+  },
+  "notice.receiptUnavailable": {
+    "text": "無法取得回執。請使用原始操作 ID 查詢該操作。",
+    "source": "f23e5cdf6158",
+    "machineMade": true
+  },
+  "input.cases.label": {
+    "text": "案件篩選條件（JSON）",
+    "source": "be31164a1edd",
+    "machineMade": true
+  },
+  "input.cases.rule": {
+    "text": "請提供不含分頁欄位的 JSON 物件，作為案件清單的篩選條件。",
+    "source": "140996d2ccdf",
+    "machineMade": true
+  },
+  "input.reminders.label": {
+    "text": "提醒篩選條件（JSON）",
+    "source": "a18143581948",
+    "machineMade": true
+  },
+  "input.reminders.rule": {
+    "text": "請提供不含分頁欄位的 JSON 物件，作為提醒清單的篩選條件。",
+    "source": "c7f09f79feec",
+    "machineMade": true
+  },
+  "input.consistentSnapshot.label": {
+    "text": "維持相同的登記冊狀態",
+    "source": "1eee71db4a0b",
+    "machineMade": true
+  },
+  "input.consistentSnapshot.rule": {
+    "text": "如果載入更多結果時登記冊有更新，請從第一頁重新開始。",
+    "source": "6a6641f6f2ee",
+    "machineMade": true
+  },
+  "label.review.exactInstruction": {
+    "text": "請準確輸入 {target} 以確認。",
+    "source": "3241d11f8772",
+    "machineMade": true
+  },
+  "label.review.exactMismatch": {
+    "text": "輸入值不符。請依顯示內容準確輸入，並注意大小寫。",
+    "source": "bd3b4a2950e3",
+    "machineMade": true
+  },
+  "label.review.acknowledgement": {
+    "text": "確認後將記錄已檢閱的更改。",
+    "source": "f41997fa36ab",
+    "machineMade": true
+  },
+  "label.review.formerPayment": {
+    "text": "原付款記錄",
+    "source": "d894c701f9ce",
+    "machineMade": true
+  },
+  "label.review.recordedPayment": {
+    "text": "將要記錄的付款項目",
+    "source": "2d3401520fe4",
+    "machineMade": true
+  },
+  "label.review.installationAccess": {
+    "text": "適用於整個安裝的權限",
+    "source": "68f5c846337a",
+    "machineMade": true
+  },
+  "label.review.selectedCaseAccess": {
+    "text": "所選案件的權限",
+    "source": "5a77abb3aeb3",
+    "machineMade": true
+  },
+  "label.review.otherCaseAccess": {
+    "text": "來自其他案件角色指派的權限",
+    "source": "e11ffb8a56da",
+    "machineMade": true
+  },
+  "label.review.accessAvailable": {
+    "text": "可用",
+    "source": "e674447337e8",
+    "machineMade": true
+  },
+  "label.review.accessUnavailable": {
+    "text": "無法使用",
+    "source": "ca1844969742",
+    "machineMade": true
+  },
+  "label.review.recordedNoAssignmentChange": {
+    "text": "請求已記錄。角色指派維持不變。",
+    "source": "477f33873008",
+    "machineMade": true
+  },
+  "diagnostic.MONEY_FRACTION_DIGITS": {
+    "text": "此貨幣最多允許 {maximumFractionalDigits} 位小數。",
+    "source": "a9312fc3c10e",
+    "machineMade": true
+  },
+  "diagnostic.REQUESTER_NOT_ACTIVE": {
+    "text": "{state}。",
+    "source": "b862d3415e86",
+    "machineMade": true
+  },
+  "notice.caseReferenceCheckDigits": {
+    "text": "請檢查案件編號的最後兩位數字。",
+    "source": "80fdd75fbcb3",
+    "machineMade": true
+  },
+  "task.case.reviseDecision.meaning": {
+    "text": "更改已記錄的賠付決定中的指定資訊。未填寫的值保持原樣。",
+    "source": "0cbab19b7fbd",
+    "machineMade": true
+  },
+  "task.case.reviseDecision.done": {
+    "text": "賠付決定已更改。",
+    "source": "b853b9393650",
+    "machineMade": true
+  },
+  "label.browserSessions": {
+    "text": "ClaimGrind 瀏覽器工作階段",
+    "source": "903d729d6073",
+    "machineMade": true
+  },
+  "notice.recoveryCleanupUnavailable": {
+    "text": "結果已知，但無法清空此本地嘗試。其識別資訊已保留；您可以再次查詢狀態。",
+    "source": "1dc1592f82ad",
+    "machineMade": true
+  },
+  "diagnostic.DISCLOSURE_DATE_RANGE": {
+    "text": "結束日期不得早於開始日期。",
+    "source": "e2337a49cb24",
+    "machineMade": true
+  },
+  "label.conflictField": {
+    "text": "欄位",
+    "source": "f45fc1dfdc96",
+    "machineMade": true
+  },
+  "label.conflictLatest": {
+    "text": "最新值",
+    "source": "d166e735201a",
+    "machineMade": true
+  },
+  "label.conflictReviewed": {
+    "text": "您檢視的值",
+    "source": "4c9b92607c03",
+    "machineMade": true
+  },
+  "label.conflictDraft": {
+    "text": "您的草稿值",
+    "source": "9dc20dbb1e35",
+    "machineMade": true
+  },
+  "input.disclosureFromDate.label": {
+    "text": "起始工作日期",
+    "source": "6d40a550f67a",
+    "machineMade": true
+  },
+  "input.disclosureThroughDate.label": {
+    "text": "截至工作日期",
+    "source": "c301b4889769",
+    "machineMade": true
+  },
+  "label.nextPage": {
+    "text": "下一頁",
+    "source": "c08ac736a5e2",
+    "machineMade": true
+  },
+  "requesterState.SIGN_IN_REQUIRED.retry": {
+    "text": "請在此 UTC 時間後重新登入。",
+    "source": "5846105199a7",
+    "machineMade": true
+  },
+  "label.externalReferences": {
+    "text": "保單編號和保險公司理賠參考編號",
+    "source": "93de75de2ac5",
+    "machineMade": true
+  },
+  "label.workArea": {
+    "text": "工作領域",
+    "source": "6e04f9c51695",
+    "machineMade": true
+  },
+  "label.rowGroupWithCount.zero": {
+    "text": "{group} · {count}",
+    "source": "94e81146b9fd",
+    "machineMade": true
+  },
+  "label.rowGroupWithCount.one": {
+    "text": "{group} · {count}",
+    "source": "94e81146b9fd",
+    "machineMade": true
+  },
+  "label.rowGroupWithCount.two": {
+    "text": "{group} · {count}",
+    "source": "94e81146b9fd",
+    "machineMade": true
+  },
+  "label.rowGroupWithCount.few": {
+    "text": "{group} · {count}",
+    "source": "94e81146b9fd",
+    "machineMade": true
+  },
+  "label.rowGroupWithCount.many": {
+    "text": "{group} · {count}",
+    "source": "94e81146b9fd",
+    "machineMade": true
+  },
+  "label.rowGroupWithCount.other": {
+    "text": "{group} · {count}",
+    "source": "94e81146b9fd",
+    "machineMade": true
+  },
+  "label.count.cases.zero": {
+    "text": "{count} 件案件",
+    "source": "b07d75f71eef",
+    "machineMade": true
+  },
+  "label.count.cases.one": {
+    "text": "{count} 件案件",
+    "source": "69ae24d311e4",
+    "machineMade": true
+  },
+  "label.count.cases.two": {
+    "text": "{count} 件案件",
+    "source": "b07d75f71eef",
+    "machineMade": true
+  },
+  "label.count.cases.few": {
+    "text": "{count} 件案件",
+    "source": "b07d75f71eef",
+    "machineMade": true
+  },
+  "label.count.cases.many": {
+    "text": "{count} 件案件",
+    "source": "b07d75f71eef",
+    "machineMade": true
+  },
+  "label.count.cases.other": {
+    "text": "{count} 件案件",
+    "source": "b07d75f71eef",
+    "machineMade": true
+  },
+  "label.count.reminders.zero": {
+    "text": "{count} 則提醒",
+    "source": "5e9ab33272f9",
+    "machineMade": true
+  },
+  "label.count.reminders.one": {
+    "text": "{count} 則提醒",
+    "source": "eefefd916045",
+    "machineMade": true
+  },
+  "label.count.reminders.two": {
+    "text": "{count} 則提醒",
+    "source": "5e9ab33272f9",
+    "machineMade": true
+  },
+  "label.count.reminders.few": {
+    "text": "{count} 則提醒",
+    "source": "5e9ab33272f9",
+    "machineMade": true
+  },
+  "label.count.reminders.many": {
+    "text": "{count} 則提醒",
+    "source": "5e9ab33272f9",
+    "machineMade": true
+  },
+  "label.count.reminders.other": {
+    "text": "{count} 則提醒",
+    "source": "5e9ab33272f9",
+    "machineMade": true
+  },
+  "label.count.links.zero": {
+    "text": "{count} 件相關案件",
+    "source": "51a4aae065d5",
+    "machineMade": true
+  },
+  "label.count.links.one": {
+    "text": "{count} 件相關案件",
+    "source": "757834d8df5a",
+    "machineMade": true
+  },
+  "label.count.links.two": {
+    "text": "{count} 件相關案件",
+    "source": "51a4aae065d5",
+    "machineMade": true
+  },
+  "label.count.links.few": {
+    "text": "{count} 件相關案件",
+    "source": "51a4aae065d5",
+    "machineMade": true
+  },
+  "label.count.links.many": {
+    "text": "{count} 件相關案件",
+    "source": "51a4aae065d5",
+    "machineMade": true
+  },
+  "label.count.links.other": {
+    "text": "{count} 件相關案件",
+    "source": "51a4aae065d5",
+    "machineMade": true
+  },
+  "label.overview": {
+    "text": "概覽",
+    "source": "d4b1ea5708dd",
+    "machineMade": true
+  },
+  "label.caseWorkAvailability": {
+    "text": "案件工作可用性",
+    "source": "fed64ee500df",
+    "machineMade": true
+  },
+  "diagnostic.HUMAN_ACCOUNT_REQUIRED": {
+    "text": "服務帳戶無法執行此操作（{capability}）。",
+    "source": "474b54ce1ae4",
+    "machineMade": true
+  },
+  "label.review.principalRestrictions": {
+    "text": "帳戶類型限制",
+    "source": "2964bb337a9f",
+    "machineMade": true
+  },
+  "label.review.restrictedCapabilities": {
+    "text": "此帳戶無法使用的權限",
+    "source": "97a4b530488c",
+    "machineMade": true
+  },
+  "notice.attachmentStoredName": {
+    "text": "將 {supplied} 儲存為 {stored}。",
+    "source": "34762937277c",
+    "machineMade": true
+  },
+  "notice.paymentCurrencyMismatch": {
+    "text": "此付款使用 {entry}，賠付決定使用 {decision}。此付款不計入應付金額。",
+    "source": "f7953cf4601a",
+    "machineMade": true
+  },
+  "notice.otherCurrencyCoverage": {
+    "text": "賠付決定所用幣別以外的金額不計入應付金額。",
+    "source": "b375fd90c2d5",
+    "machineMade": true
+  },
+  "timeline.activity.attachment": {
+    "text": "{act} · {name}",
+    "source": "1cb9238a4e4d",
+    "machineMade": true
+  },
+  "timeline.activity.payment": {
+    "text": "{act} · {amount} · {direction}",
+    "source": "4809b84cd393",
+    "machineMade": true
+  },
+  "timeline.activity.decision": {
+    "text": "{act} · {payable}",
+    "source": "c77cf29a8d33",
+    "machineMade": true
+  },
+  "timeline.activity.reminder": {
+    "text": "{act} · {action} · {due}",
+    "source": "074c2f0876d7",
+    "machineMade": true
+  },
+  "timeline.activity.party": {
+    "text": "{act} · {role} · {name}",
+    "source": "543224240e07",
+    "machineMade": true
+  },
+  "timeline.activity.unnamedParty": {
+    "text": "{act} · {role}",
+    "source": "ef7034373a5b",
+    "machineMade": true
+  },
+  "timeline.activity.note": {
+    "text": "{act} · {excerpt}",
+    "source": "4c2c6bac882e",
+    "machineMade": true
+  },
+  "task.people.changeSignInIdentity.activity": {
+    "text": "已更新登入身分",
+    "source": "3a48857ee685",
+    "machineMade": true
+  },
+  "task.case.open.activity": {
+    "text": "已新建案件",
+    "source": "06d0c814073c",
+    "machineMade": true
+  },
+  "task.case.amendRegistration.activity": {
+    "text": "已更新登記資料",
+    "source": "2916020aefb3",
+    "machineMade": true
+  },
+  "task.case.correct.activity": {
+    "text": "已更正案件資料",
+    "source": "9a71874038f0",
+    "machineMade": true
+  },
+  "task.case.decide.activity": {
+    "text": "已記錄賠付決定",
+    "source": "17798f3d21af",
+    "machineMade": true
+  },
+  "task.case.withdrawDecision.activity": {
+    "text": "已撤回賠付決定",
+    "source": "0f54656f1d92",
+    "machineMade": true
+  },
+  "task.case.recordPayment.activity": {
+    "text": "已記錄付款",
+    "source": "00335a8bfd17",
+    "machineMade": true
+  },
+  "task.case.close.activity": {
+    "text": "案件已關閉",
+    "source": "aa56ad4b2d16",
+    "machineMade": true
+  },
+  "task.case.reopen.activity": {
+    "text": "案件已重新開啟",
+    "source": "00dae005cb0c",
+    "machineMade": true
+  },
+  "task.case.void.activity": {
+    "text": "已作廢案件",
+    "source": "38d380a51a59",
+    "machineMade": true
+  },
+  "task.case.reinstate.activity": {
+    "text": "已恢復案件",
+    "source": "d9c28b4df570",
+    "machineMade": true
+  },
+  "task.case.erase.activity": {
+    "text": "已永久刪除案件",
+    "source": "258332be465d",
+    "machineMade": true
+  },
+  "task.people.register.activity": {
+    "text": "已註冊帳戶",
+    "source": "f8dc349a3e1c",
+    "machineMade": true
+  },
+  "task.people.admit.activity": {
+    "text": "已添加帳戶及其角色",
+    "source": "f3537858831f",
+    "machineMade": true
+  },
+  "task.people.setProfile.activity": {
+    "text": "已更新帳戶資料",
+    "source": "9c5551e87cb7",
+    "machineMade": true
+  },
+  "task.people.eraseProfile.activity": {
+    "text": "已永久刪除帳戶資料",
+    "source": "a2b989f6269d",
+    "machineMade": true
+  },
+  "task.people.grant.activity": {
+    "text": "已授予角色",
+    "source": "3a2ecf835f0c",
+    "machineMade": true
+  },
+  "task.people.revoke.activity": {
+    "text": "已撤銷角色",
+    "source": "97b324fe3cb4",
+    "machineMade": true
+  },
+  "task.people.enable.activity": {
+    "text": "已啟用帳戶存取",
+    "source": "b3b0e6520997",
+    "machineMade": true
+  },
+  "task.people.disable.activity": {
+    "text": "已停用帳戶存取",
+    "source": "3d5bc38abba8",
+    "machineMade": true
+  },
+  "task.work.update.activity": {
+    "text": "已更新案件工作",
+    "source": "3dceb48f1eb4",
+    "machineMade": true
+  },
+  "task.reminder.create.activity": {
+    "text": "已添加提醒",
+    "source": "f2947a9333dd",
+    "machineMade": true
+  },
+  "task.reminder.update.activity": {
+    "text": "已更新提醒",
+    "source": "87124f754c23",
+    "machineMade": true
+  },
+  "task.reminder.complete.activity": {
+    "text": "已完成提醒",
+    "source": "1ecfa283c074",
+    "machineMade": true
+  },
+  "task.reminder.cancel.activity": {
+    "text": "已取消提醒",
+    "source": "005e1cd32968",
+    "machineMade": true
+  },
+  "task.reminder.reopen.activity": {
+    "text": "已重新開啟提醒",
+    "source": "3202cb804f79",
+    "machineMade": true
+  },
+  "task.reminder.completeAndPlanNext.activity": {
+    "text": "已完成提醒並安排下一則提醒",
+    "source": "1c57c94fb78e",
+    "machineMade": true
+  },
+  "task.case.removePayment.activity": {
+    "text": "付款記錄已移除",
+    "source": "49cb55fa2f47",
+    "machineMade": true
+  },
+  "task.note.add.activity": {
+    "text": "備註已新增",
+    "source": "a7886ebc4ffd",
+    "machineMade": true
+  },
+  "task.note.remove.activity": {
+    "text": "備註已移除",
+    "source": "b9096ff4a83e",
+    "machineMade": true
+  },
+  "task.case.correctPayment.activity": {
+    "text": "付款紀錄已更正",
+    "source": "afb387bc56bc",
+    "machineMade": true
+  },
+  "task.party.add.activity": {
+    "text": "已新增當事方",
+    "source": "23896a470730",
+    "machineMade": true
+  },
+  "task.party.update.activity": {
+    "text": "已更新當事方",
+    "source": "93569875240e",
+    "machineMade": true
+  },
+  "task.party.remove.activity": {
+    "text": "已移除當事方",
+    "source": "50203943edfd",
+    "machineMade": true
+  },
+  "task.link.add.activity": {
+    "text": "已相關案件",
+    "source": "0843a892d64d",
+    "machineMade": true
+  },
+  "task.link.remove.activity": {
+    "text": "已移除相關案件",
+    "source": "ec83408fc1e7",
+    "machineMade": true
+  },
+  "task.attachment.add.activity": {
+    "text": "已新增附件",
+    "source": "f39a309fb005",
+    "machineMade": true
+  },
+  "task.attachment.withdraw.activity": {
+    "text": "已撤回附件",
+    "source": "62e819592df4",
+    "machineMade": true
+  },
+  "task.case.reviseDecision.activity": {
+    "text": "賠付決定已更改",
+    "source": "c6079016c78e",
+    "machineMade": true
+  },
+  "task.people.provisionOwner.activity": {
+    "text": "已新增第一位擁有者",
+    "source": "0b8d6532525e",
+    "machineMade": true
+  },
+  "task.people.recoverOwner.activity": {
+    "text": "已恢復擁有者存取權限",
+    "source": "cc159abcf58d",
+    "machineMade": true
+  },
+  "label.accountName": {
+    "text": "帳戶名稱",
+    "source": "a704d8d4a818",
+    "machineMade": true
+  },
+  "label.signInGuidance": {
+    "text": "登入指引",
+    "source": "8718f1911f2e",
+    "machineMade": true
+  },
+  "label.receiptCaseSnapshot": {
+    "text": "受理時的案件",
+    "source": "d67a0c0378a7",
+    "machineMade": true
+  },
+  "label.noBalanceIn": {
+    "text": "沒有 {currency} 餘額",
+    "source": "4ca0e80aec26",
+    "machineMade": true
+  },
+  "label.count.fieldsToCheck.zero": {
+    "text": "有 {count} 個欄位需要檢查。",
+    "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "label.count.fieldsToCheck.one": {
+    "text": "有 {count} 個欄位需要檢查。",
+    "source": "49110c659c5c",
+    "machineMade": true
+  },
+  "label.count.fieldsToCheck.two": {
+    "text": "有 {count} 個欄位需要檢查。",
+    "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "label.count.fieldsToCheck.few": {
+    "text": "有 {count} 個欄位需要檢查。",
+    "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "label.count.fieldsToCheck.many": {
+    "text": "有 {count} 個欄位需要檢查。",
+    "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "label.count.fieldsToCheck.other": {
+    "text": "有 {count} 個欄位需要檢查。",
+    "source": "54bd5fdf23a1",
+    "machineMade": true
+  }
+}

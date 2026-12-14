@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../ClaimGrind.Domain/ClaimGrind.Domain.fsproj" />
+    <ProjectReference Include="../ClaimGrind.Json/ClaimGrind.Json.fsproj" />
+    <Compile Include="ExitCode.fs" />
+    <Compile Include="UsageError.fs" />
+    <Compile Include="Frames.fs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,36 @@
+@layer components {
+  .person-avatar {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
+    border-radius: var(--radius-pill);
+    background: var(--avatar-1-bg);
+    color: var(--avatar-1-text);
+    font-size: var(--text-xs);
+    font-weight: 700;
+  }
+  .actor-identity {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .actor-identity > bdi {
+    min-inline-size: 0;
+    overflow-wrap: break-word;
+  }
+
+  .data-table .person-avatar {
+    inline-size: var(--person-avatar-size);
+    block-size: var(--person-avatar-size);
+  }
+
+  .data-table .actor-identity {
+    gap: var(--actor-identity-gap);
+  }
+}

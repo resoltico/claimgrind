@@ -1,0 +1,880 @@
+{
+  "source": "Hand-authored actionable refusal and input-issue witnesses. Current entry payments and notes use their declared fields; retained state and boundary witnesses remain independent of generated declarations.",
+  "observations": [
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "caseId",
+          "code": "CASE_ID_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "caseReference",
+          "code": "CASE_SELECTION_INVALID"
+        }
+      ]
+    },
+    {
+      "code": "RESOURCE_UNAVAILABLE",
+      "action": "AskForAccess",
+      "target": null
+    },
+    {
+      "code": "ACTOR_ALREADY_REGISTERED",
+      "action": "ReviewLatest",
+      "target": null
+    },
+    {
+      "code": "ACTOR_UNKNOWN",
+      "action": "ReviewLatest",
+      "target": null
+    },
+    {
+      "code": "REQUESTER_NOT_ACTIVE",
+      "action": "AskForAccess",
+      "target": null
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "claimedAmount",
+          "code": "MONEY_FRACTION_DIGITS"
+        }
+      ]
+    },
+    {
+      "code": "NOT_AUTHORIZED",
+      "action": "AskForAccess",
+      "target": null
+    },
+    {
+      "code": "HUMAN_ACCOUNT_REQUIRED",
+      "action": "NoneRequired",
+      "target": null
+    },
+    {
+      "code": "REVISION_CONFLICT",
+      "action": "ReviewLatest",
+      "target": null
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "expectedRevision",
+          "code": "EXPECTED_REVISION_RANGE"
+        },
+        {
+          "field": "erasureReviewToken",
+          "code": "TEXT_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "operationId",
+          "code": "OPERATION_ID_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "CORRECTION_REQUIRES_EXISTING_VALUE",
+      "action": "CorrectInput",
+      "target": null
+    },
+    {
+      "code": "HUMAN_PRINCIPAL_REQUIRED",
+      "action": "CorrectInput",
+      "target": null
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "incidentDate",
+          "code": "CALENDAR_DATE_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "receivedDate",
+          "code": "CALENDAR_DATE_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "paymentDate",
+          "code": "CALENDAR_DATE_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "paymentDecisionDate",
+          "code": "CALENDAR_DATE_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "caseReference",
+          "code": "REFERENCE_FORMAT"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "policyNumber",
+          "code": "CONTROL_CHARACTERS"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "incidentCountry",
+          "code": "COUNTRY_FORMAT"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "claimedCurrency",
+          "code": "CURRENCY_FORMAT"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "payableCurrency",
+          "code": "CURRENCY_FORMAT"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "claimedAmount",
+          "code": "DECIMAL_FORMAT"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "payableAmount",
+          "code": "DECIMAL_FORMAT"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "incidentDate",
+          "code": "FUTURE_DATE"
+        },
+        {
+          "field": "receivedDate",
+          "code": "FUTURE_DATE"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "policyNumber",
+          "code": "MALFORMED_UNICODE"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "policyNumber",
+          "code": "SURROUNDING_WHITESPACE"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "policyNumber",
+          "code": "TEXT_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "insurerClaimReference",
+          "code": "TEXT_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "reason",
+          "code": "TEXT_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "policyNumber",
+          "code": "TOO_LONG"
+        }
+      ]
+    },
+    {
+      "code": "LAST_OWNER",
+      "action": "ReviewLatest",
+      "target": null
+    },
+    {
+      "code": "DISTINCT_OWNER_REQUIRED",
+      "action": "ReviewLatest",
+      "target": null
+    },
+    {
+      "code": "IDEMPOTENCY_CONFLICT",
+      "action": "StopAndInvestigate",
+      "target": null
+    },
+    {
+      "code": "INVALID_CURSOR",
+      "action": "ReadCurrent",
+      "target": "cursor"
+    },
+    {
+      "code": "TRAVERSAL_CHANGED",
+      "action": "ReadCurrent",
+      "target": "cursor"
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "limit",
+          "code": "PAGE_LIMIT_RANGE"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "policyNumber",
+          "code": "FORMATTING_CHARACTER"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "principal.issuer",
+          "code": "TEXT_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "principal.issuer",
+          "code": "PRINCIPAL_FORMAT"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "principal.subject",
+          "code": "TEXT_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "principal.subject",
+          "code": "PRINCIPAL_FORMAT"
+        }
+      ]
+    },
+    {
+      "code": "OPERATION_CLOCK_UNAVAILABLE",
+      "target": null,
+      "action": "StopAndInvestigate"
+    },
+    {
+      "code": "OPERATION_ID_OUT_OF_WINDOW",
+      "action": "CorrectInput",
+      "target": "operationId"
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "text",
+          "code": "TEXT_REQUIRED"
+        },
+        {
+          "field": "text",
+          "code": "MALFORMED_UNICODE"
+        },
+        {
+          "field": "text",
+          "code": "SURROUNDING_WHITESPACE"
+        },
+        {
+          "field": "text",
+          "code": "CONTROL_CHARACTERS"
+        },
+        {
+          "field": "text",
+          "code": "FORMATTING_CHARACTER"
+        },
+        {
+          "field": "text",
+          "code": "TOO_LONG"
+        }
+      ]
+    },
+    {
+      "code": "ASSIGNEE_UNAVAILABLE",
+      "action": "ReviewLatest",
+      "target": null
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "responsibleActor",
+          "code": "ACTOR_ID_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "ROLE_SCOPE_NOT_APPLICABLE",
+      "action": "CorrectInput",
+      "target": null
+    },
+    {
+      "code": "REGISTER_MAINTENANCE",
+      "action": "ReadCurrent",
+      "target": null
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "code": "TEXT_REQUIRED",
+          "field": "incidentDescription"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "handlingSummary",
+          "code": "TEXT_REQUIRED"
+        },
+        {
+          "field": "handlingSummary",
+          "code": "UPDATE_REQUIRED"
+        },
+        {
+          "field": "expectedWorkRevision",
+          "code": "EXPECTED_REVISION_RANGE"
+        },
+        {
+          "field": "reminderId",
+          "code": "REMINDER_ID_REQUIRED"
+        },
+        {
+          "field": "expectedReminderRevision",
+          "code": "EXPECTED_REVISION_RANGE"
+        },
+        {
+          "field": "reminderAction",
+          "code": "TEXT_REQUIRED"
+        },
+        {
+          "field": "reminderDueDate",
+          "code": "CALENDAR_DATE_REQUIRED"
+        },
+        {
+          "field": "reminderAction",
+          "code": "TOO_LONG"
+        },
+        {
+          "field": "handlingSummary",
+          "code": "TOO_LONG"
+        }
+      ]
+    },
+    {
+      "code": "NOT_OFFERED",
+      "action": "ReviewLatest",
+      "target": null
+    },
+    {
+      "code": "REMINDER_NOT_OFFERED",
+      "action": "ReviewLatest",
+      "target": null
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "target": null,
+      "issues": [
+        {
+          "field": "profile.displayName",
+          "code": "TEXT_REQUIRED"
+        },
+        {
+          "field": "profile.displayName",
+          "code": "MALFORMED_UNICODE"
+        },
+        {
+          "field": "profile.displayName",
+          "code": "SURROUNDING_WHITESPACE"
+        },
+        {
+          "field": "profile.displayName",
+          "code": "TOO_LONG"
+        },
+        {
+          "field": "profile.displayName",
+          "code": "CONTROL_CHARACTERS"
+        },
+        {
+          "field": "profile.displayName",
+          "code": "FORMATTING_CHARACTER"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "target": null,
+      "issues": [
+        {
+          "field": "profile.contact",
+          "code": "TEXT_REQUIRED"
+        },
+        {
+          "field": "profile.contact",
+          "code": "MALFORMED_UNICODE"
+        },
+        {
+          "field": "profile.contact",
+          "code": "SURROUNDING_WHITESPACE"
+        },
+        {
+          "field": "profile.contact",
+          "code": "TOO_LONG"
+        },
+        {
+          "field": "profile.contact",
+          "code": "CONTROL_CHARACTERS"
+        },
+        {
+          "field": "profile.contact",
+          "code": "FORMATTING_CHARACTER"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "target": null,
+      "issues": [
+        {
+          "field": "directorySearch",
+          "code": "TEXT_REQUIRED"
+        },
+        {
+          "field": "directorySearch",
+          "code": "MALFORMED_UNICODE"
+        },
+        {
+          "field": "directorySearch",
+          "code": "SURROUNDING_WHITESPACE"
+        },
+        {
+          "field": "directorySearch",
+          "code": "TOO_LONG"
+        },
+        {
+          "field": "directorySearch",
+          "code": "CONTROL_CHARACTERS"
+        },
+        {
+          "field": "directorySearch",
+          "code": "FORMATTING_CHARACTER"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "target": null,
+      "issues": [
+        {
+          "field": "grants",
+          "code": "GRANT_COUNT_RANGE"
+        },
+        {
+          "field": "grants",
+          "code": "DUPLICATE_GRANT"
+        }
+      ]
+    },
+    {
+      "code": "PAYMENT_NOT_FOUND",
+      "action": "ReviewLatest",
+      "target": null
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "noteText",
+          "code": "TEXT_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "noteId",
+          "code": "NOTE_ID_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "paymentId",
+          "code": "PAYMENT_ID_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "paidAmount",
+          "code": "PAYMENT_AMOUNT_POSITIVE"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "paidAmount",
+          "code": "DECIMAL_FORMAT"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "paidCurrency",
+          "code": "CURRENCY_FORMAT"
+        }
+      ]
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "payment",
+          "code": "PAYMENT_COUNT_LIMIT"
+        }
+      ]
+    },
+    {
+      "code": "ACTOR_CHANGED",
+      "action": "RefreshPrecondition",
+      "target": null
+    },
+    {
+      "code": "FAMILY_CHANGED",
+      "action": "RefreshPrecondition",
+      "target": null
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "outcome",
+          "code": "CLOSURE_OUTCOME_FORMAT"
+        },
+        {
+          "field": "closingNote",
+          "code": "TEXT_REQUIRED"
+        },
+        {
+          "field": "decisionBasis",
+          "code": "TEXT_REQUIRED"
+        },
+        {
+          "field": "direction",
+          "code": "PAYMENT_DIRECTION_FORMAT"
+        },
+        {
+          "field": "reference",
+          "code": "TEXT_REQUIRED"
+        },
+        {
+          "field": "payee",
+          "code": "PAYEE_UNAVAILABLE"
+        },
+        {
+          "field": "paidAmount",
+          "code": "PAYMENT_TOTAL_RANGE"
+        },
+        {
+          "field": "parties",
+          "code": "PARTY_COUNT_RANGE"
+        },
+        {
+          "field": "parties",
+          "code": "OPENING_CONTENT_TOO_LARGE"
+        },
+        {
+          "field": "partyName",
+          "code": "PARTY_CONTENT_REQUIRED"
+        },
+        {
+          "field": "partyRole",
+          "code": "PARTY_ROLE_REQUIRED"
+        },
+        {
+          "field": "partyDetails",
+          "code": "TEXT_REQUIRED"
+        },
+        {
+          "field": "partyId",
+          "code": "PARTY_ID_REQUIRED"
+        },
+        {
+          "field": "expectedPartyRevision",
+          "code": "EXPECTED_REVISION_RANGE"
+        },
+        {
+          "field": "linkId",
+          "code": "LINK_ID_REQUIRED"
+        },
+        {
+          "field": "relatedCase",
+          "code": "REFERENCE_FORMAT"
+        },
+        {
+          "field": "relatedCase",
+          "code": "CASE_ID_REQUIRED"
+        },
+        {
+          "field": "relatedCase",
+          "code": "RELATED_CASE_REQUIRED"
+        },
+        {
+          "field": "linkNote",
+          "code": "TEXT_REQUIRED"
+        },
+        {
+          "field": "kind",
+          "code": "TEXT_REQUIRED"
+        },
+        {
+          "field": "doneOn",
+          "code": "CALENDAR_DATE_REQUIRED"
+        },
+        {
+          "field": "doneOn",
+          "code": "FUTURE_DATE"
+        },
+        {
+          "field": "profile.digestEmail",
+          "code": "EMAIL_ADDRESS_INVALID"
+        }
+      ]
+    },
+    {
+      "code": "IDENTITY_RESERVED",
+      "action": "CorrectInput",
+      "target": null
+    },
+    {
+      "code": "NO_CHANGES",
+      "action": "NoneRequired",
+      "target": null
+    },
+    {
+      "code": "PARTY_LIMIT",
+      "action": "ReviewLatest",
+      "target": null
+    },
+    {
+      "code": "DISCLOSURE_DATE_RANGE",
+      "action": "CorrectInput",
+      "target": null
+    },
+    {
+      "code": "CASE_DATE_RANGE",
+      "action": "CorrectInput",
+      "target": null
+    },
+    {
+      "code": "SELF_LINK",
+      "action": "CorrectInput",
+      "target": null
+    },
+    {
+      "code": "DUPLICATE_LINK",
+      "action": "CorrectInput",
+      "target": null
+    },
+    {
+      "code": "LINK_LIMIT_REACHED",
+      "action": "CorrectInput",
+      "target": null
+    },
+    {
+      "code": "INVALID_INPUT",
+      "action": "CorrectInput",
+      "issues": [
+        {
+          "field": "attachmentId",
+          "code": "ATTACHMENT_ID_REQUIRED"
+        },
+        {
+          "field": "attachmentName",
+          "code": "ATTACHMENT_NAME_INVALID"
+        },
+        {
+          "field": "attachmentName",
+          "code": "ATTACHMENT_TYPE_REFUSED"
+        },
+        {
+          "field": "attachmentLength",
+          "code": "ATTACHMENT_LENGTH_INVALID"
+        },
+        {
+          "field": "attachmentDigest",
+          "code": "ATTACHMENT_DIGEST_INVALID"
+        },
+        {
+          "field": "attachmentDigest",
+          "code": "ATTACHMENT_PAYLOAD_REQUIRED"
+        },
+        {
+          "field": "attachmentDigest",
+          "code": "ATTACHMENT_PAYLOAD_MISMATCH"
+        }
+      ]
+    },
+    {
+      "code": "ATTACHMENT_DUPLICATE",
+      "action": "ReadCurrent",
+      "target": null
+    },
+    {
+      "code": "ATTACHMENT_CAPACITY_REACHED",
+      "action": "ReadCurrent",
+      "target": null
+    },
+    {
+      "code": "ATTACHMENT_PREVIEW_UNAVAILABLE",
+      "action": "NoneRequired",
+      "target": null
+    }
+  ]
+}

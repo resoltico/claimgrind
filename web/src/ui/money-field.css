@@ -1,0 +1,15 @@
+@layer components {
+  .money-field > .compact-picker {
+    flex: 0 0 45%;
+    max-inline-size: 45%;
+    align-self: stretch;
+    min-inline-size: 0;
+    margin-inline-start: var(--space-2);
+    padding-inline-start: var(--space-2);
+    border: 0;
+    border-inline-start: var(--border-width) solid var(--border-control);
+
+    border-radius: 0;
+    background: transparent;
+  }
+}

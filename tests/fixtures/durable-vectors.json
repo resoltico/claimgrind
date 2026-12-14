@@ -1,0 +1,33 @@
+{
+  "purpose": "Hand-authored canonical JSON and case-list cursor encodings with independent byte and digest derivations. Literal expectations have no updater. Compartment and operation frames are hand-authored in CompartmentTests.fs and OperationRootTests.fs.",
+  "jcs": [
+    {
+      "name": "RFC 8785 3.2.3 property sorting",
+      "canonicalUtf8": "{\"\\r\":\"Carriage Return\",\"1\":\"One\",\"\":\"Control\",\"ö\":\"Latin Small Letter O With Diaeresis\",\"€\":\"Euro Sign\",\"😀\":\"Emoji: Grinning Face\",\"דּ\":\"Hebrew Letter Dalet With Dagesh\"}",
+      "canonicalHex": "7b225c72223a2243617272696167652052657475726e222c2231223a224f6e65222c22c280223a22436f6e74726f6c222c22c3b6223a224c6174696e20536d616c6c204c6574746572204f205769746820446961657265736973222c22e282ac223a224575726f205369676e222c22f09f9880223a22456d6f6a693a204772696e6e696e672046616365222c22efacb3223a22486562726577204c65747465722044616c6574205769746820446167657368227d",
+      "sha256": "5e321556d22018a9656991a9e94f77ec175fa193e52a2429d312f8419ec8b08c",
+      "derivation": "RFC 8785 property ordering/string escaping and the supported safe-integer boundary; UTF-8 and SHA-256 are fixed independently."
+    },
+    {
+      "name": "RFC 8785 3.2.2.2 string escaping",
+      "canonicalUtf8": "{\"string\":\"€$\\u000f\\nA'B\\\"\\\\\\\\\\\"/\"}",
+      "canonicalHex": "7b22737472696e67223a22e282ac245c75303030665c6e4127425c225c5c5c5c5c222f227d",
+      "sha256": "ca355c6f913afd1af684476e56a97043696f617c7e34c84221c5643b66842a63",
+      "derivation": "RFC 8785 property ordering/string escaping and the supported safe-integer boundary; UTF-8 and SHA-256 are fixed independently."
+    },
+    {
+      "name": "largest safe integer",
+      "canonicalUtf8": "{\"n\":9007199254740991}",
+      "canonicalHex": "7b226e223a393030373139393235343734303939317d",
+      "sha256": "e1da48c6a6089f06ecb4e0a2259e658e3786b2420f52baccdf929ec6460d7b41",
+      "derivation": "RFC 8785 property ordering/string escaping and the supported safe-integer boundary; UTF-8 and SHA-256 are fixed independently."
+    }
+  ],
+  "cursor": {
+    "endpoint": "case.list",
+    "canonicalJson": "{\"after\":{\"reference\":\"CC-TGZB-ASN3-7WQW-9Y2R-10\"},\"filters\":{\"assignment\":null,\"lifecycle\":[],\"nextReminderTiming\":null,\"order\":\"REFERENCE\",\"progress\":[],\"responsibleActor\":null,\"status\":[],\"text\":null,\"view\":null},\"installationId\":\"90000000-0000-4000-8000-000000000001\",\"kind\":\"CASES\",\"v\":1}",
+    "token": "eyJhZnRlciI6eyJyZWZlcmVuY2UiOiJDQy1UR1pCLUFTTjMtN1dRVy05WTJSLTEwIn0sImZpbHRlcnMiOnsiYXNzaWdubWVudCI6bnVsbCwibGlmZWN5Y2xlIjpbXSwibmV4dFJlbWluZGVyVGltaW5nIjpudWxsLCJvcmRlciI6IlJFRkVSRU5DRSIsInByb2dyZXNzIjpbXSwicmVzcG9uc2libGVBY3RvciI6bnVsbCwic3RhdHVzIjpbXSwidGV4dCI6bnVsbCwidmlldyI6bnVsbH0sImluc3RhbGxhdGlvbklkIjoiOTAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwia2luZCI6IkNBU0VTIiwidiI6MX0",
+    "tokenLength": 391,
+    "derivation": "Cursor format 1: canonical JSON for an unfiltered reference-order page, encoded as unpadded base64url."
+  }
+}

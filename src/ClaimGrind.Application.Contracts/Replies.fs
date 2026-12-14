@@ -1,0 +1,70 @@
+namespace ClaimGrind.Application.Contracts
+
+open ClaimGrind.Domain
+
+
+open System
+
+type ReviewedGrantRestriction =
+    {
+        Grant: ActorGrant
+        Capabilities: Capability list
+    }
+
+type ReviewedPeopleAccess =
+    {
+        AssignmentChanged: bool option
+        Capabilities: ReviewedCapability list
+        RestrictedGrants: ReviewedGrantRestriction list
+    }
+
+/// Reviews describe accepted part changes, independently of task-specific command representations.
+type OperationReview =
+    {
+        Task: TaskId
+        Target: ReviewTarget
+        References: ChangeReferences
+        Binding: Binding
+        Changes: ClaimGrind.Domain.Changes.DescribedPart list
+        Opening: ClaimGrind.Domain.Changes.OpeningReview option
+        Context: RuntimeContext
+        ChangesOwnSignInIdentity: bool
+        PaymentPayees: PaymentPayee list
+        PaymentCurrencyMismatch: PaymentCurrencyMismatch option
+        AttachmentNameChange: AttachmentNameChange option
+        PeopleAccess: ReviewedPeopleAccess option
+    }
+
+[<RequireQualifiedAccess>]
+type Previewed =
+    | Reviewed of OperationReview
+    | AlreadyAccepted of OperationReceipt
+
+type PreviewReply =
+    {
+        // Correlation echoes authored input even when admission refuses its identity.
+        OperationId: Guid
+        Outcome: Outcome<Previewed>
+    }
+
+[<RequireQualifiedAccess>]
+type ExecuteResult =
+    | Accepted of OperationReceipt
+    | AlreadyAccepted of OperationReceipt
+    | Rejected of Refusal
+    | Failed of CoreFault
+    | ReceiptUnavailable
+    | OutcomeUnknown
+
+type ExecuteReply =
+    {
+        // Correlation echoes authored input even when admission refuses its identity.
+        OperationId: Guid
+        Outcome: ExecuteResult
+    }
+
+type OperationReply<'success> =
+    {
+        OperationId: Guid
+        Outcome: Outcome<'success>
+    }

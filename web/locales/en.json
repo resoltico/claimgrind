@@ -1,0 +1,983 @@
+{
+  "ui.filtersWithCount.zero": {
+    "text": "Filters ({count})",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category zero."
+  },
+  "ui.filtersWithCount.one": {
+    "text": "Filters ({count})",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category one."
+  },
+  "ui.filtersWithCount.two": {
+    "text": "Filters ({count})",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category two."
+  },
+  "ui.filtersWithCount.few": {
+    "text": "Filters ({count})",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category few."
+  },
+  "ui.filtersWithCount.many": {
+    "text": "Filters ({count})",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category many."
+  },
+  "ui.filtersWithCount.other": {
+    "text": "Filters ({count})",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category other."
+  },
+  "ui.viewWithCount.zero": {
+    "text": "{view} · {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category zero."
+  },
+  "ui.viewWithCount.one": {
+    "text": "{view} · {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category one."
+  },
+  "ui.viewWithCount.two": {
+    "text": "{view} · {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category two."
+  },
+  "ui.viewWithCount.few": {
+    "text": "{view} · {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category few."
+  },
+  "ui.viewWithCount.many": {
+    "text": "{view} · {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category many."
+  },
+  "ui.viewWithCount.other": {
+    "text": "{view} · {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category other."
+  },
+  "ui.calendarFor": {
+    "text": "Calendar: {field}",
+    "terms": []
+  },
+  "ui.caseReport": {
+    "text": "Case report",
+    "terms": ["case"]
+  },
+  "ui.reportPage": {
+    "text": "Report page {page}",
+    "terms": []
+  },
+  "ui.nextReportPage": {
+    "text": "Next report page",
+    "terms": []
+  },
+  "ui.restartReport": {
+    "text": "Restart report",
+    "terms": []
+  },
+  "ui.caseSelectionInvalid": {
+    "text": "This Cases selection cannot be used.",
+    "terms": ["case"]
+  },
+  "ui.caseSelectionRepairField": {
+    "text": "Correct the field or clear it to use the remaining filters.",
+    "terms": ["clear"]
+  },
+  "ui.caseSelectionChooseValue": {
+    "text": "Choose one value to keep. Edit it if needed, then apply the correction.",
+    "terms": []
+  },
+  "ui.caseSelectionApply": {
+    "text": "Apply correction",
+    "terms": []
+  },
+  "ui.caseSelectionClear": {
+    "text": "Clear field",
+    "terms": ["clear"]
+  },
+  "ui.reportingDates": {
+    "text": "Reporting dates",
+    "terms": []
+  },
+  "ui.about": {
+    "text": "About ClaimGrind",
+    "terms": []
+  },
+  "ui.accent": {
+    "text": "Accent colour",
+    "terms": []
+  },
+  "ui.accentBlue": {
+    "text": "Blue",
+    "terms": []
+  },
+  "ui.accentGreen": {
+    "text": "Green",
+    "terms": []
+  },
+  "ui.accentSet": {
+    "text": "Accent set to {value}.",
+    "terms": []
+  },
+  "ui.accessState.check": {
+    "text": "Check access",
+    "terms": []
+  },
+  "ui.actDescription": {
+    "text": "{label}: {meaning}",
+    "terms": []
+  },
+  "ui.actorRequestRetained": {
+    "text": "Your current request is kept. Continue it or discard it before starting another action.",
+    "terms": []
+  },
+  "ui.after": {
+    "text": "After: {value}",
+    "terms": []
+  },
+  "ui.anyFilter": {
+    "text": "Any",
+    "terms": []
+  },
+  "ui.appearance": {
+    "text": "Appearance",
+    "terms": []
+  },
+  "ui.before": {
+    "text": "Before: {value}",
+    "terms": []
+  },
+  "ui.canonicalCopyHint": {
+    "text": "Copy this value.",
+    "terms": ["copy"]
+  },
+  "ui.changeActDescription": {
+    "text": "Discard this draft and choose another act?",
+    "terms": []
+  },
+  "ui.changeActTitle": {
+    "text": "Discard these draft changes?",
+    "terms": ["change"]
+  },
+  "ui.changeResponsible": {
+    "text": "Change",
+    "terms": [],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "ui.checkOutcome": {
+    "text": "Check status",
+    "terms": []
+  },
+  "ui.checkUnresolvedOperation": {
+    "text": "Check now",
+    "terms": []
+  },
+  "ui.checking": {
+    "text": "Checking",
+    "terms": []
+  },
+  "ui.clearFilter": {
+    "text": "Clear {filter} {value}",
+    "terms": ["clear"]
+  },
+  "ui.clearFilters": {
+    "text": "Clear filters",
+    "terms": ["clear"]
+  },
+  "ui.close": {
+    "text": "Close",
+    "terms": []
+  },
+  "ui.conflict.kept": {
+    "text": "Your draft is kept. Review the changes before preparing it against the latest version.",
+    "terms": ["change", "version"]
+  },
+  "ui.conflict.loading": {
+    "text": "Loading the latest version…",
+    "terms": ["version"]
+  },
+  "ui.conflict.reviewLatest": {
+    "text": "Review against latest",
+    "terms": []
+  },
+  "ui.continuePeopleRequest": {
+    "text": "Continue current request",
+    "terms": []
+  },
+  "ui.copied": {
+    "text": "{label} copied.",
+    "terms": ["copy"]
+  },
+  "ui.copy": {
+    "text": "Copy {label}",
+    "terms": ["copy"]
+  },
+  "ui.copyFallback": {
+    "text": "{label} copy fallback",
+    "terms": ["copy"]
+  },
+  "ui.countryName": {
+    "text": "{code}: {name}",
+    "terms": []
+  },
+  "ui.countryUnassigned": {
+    "text": "{code} is not a known country code. Check it.",
+    "terms": []
+  },
+  "ui.currentMode": {
+    "text": "Currently {value}",
+    "terms": []
+  },
+  "ui.defaultAccent": {
+    "text": "Default",
+    "terms": []
+  },
+  "ui.detectedLanguage": {
+    "text": "Detected from your browser",
+    "terms": []
+  },
+  "ui.discardAndChange": {
+    "text": "Discard and change action",
+    "terms": [],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "ui.discardAndLeave": {
+    "text": "Discard and leave",
+    "terms": []
+  },
+  "ui.discardUnknownDescription": {
+    "text": "This change may already be recorded. If you discard it, this page can no longer send it again.",
+    "terms": ["change"]
+  },
+  "ui.displayLocale": {
+    "text": "Date and number format",
+    "terms": []
+  },
+  "ui.displayLocaleSet": {
+    "text": "Date and number format set to {value}.",
+    "terms": []
+  },
+  "ui.editSummary": {
+    "text": "Edit handling summary",
+    "terms": ["handlingSummary"]
+  },
+  "ui.enterDetails": {
+    "text": "Enter details",
+    "terms": []
+  },
+  "ui.exactCaseReference": {
+    "text": "{label} (exact)",
+    "terms": []
+  },
+  "ui.exactPrincipalSubject": {
+    "text": "Enter the exact sign-in ID.",
+    "terms": ["signInId"]
+  },
+  "ui.exactOperationId": {
+    "text": "Exact operation ID",
+    "terms": ["operationId"]
+  },
+  "ui.filters": {
+    "text": "More filters",
+    "terms": []
+  },
+  "ui.findCase": {
+    "text": "Find a case",
+    "terms": ["case"]
+  },
+  "ui.formatPreview": {
+    "text": "Preview: {date} · {amount}",
+    "terms": []
+  },
+  "ui.incompleteResponse": {
+    "text": "ClaimGrind sent an incomplete response.",
+    "terms": []
+  },
+  "ui.keepEditing": {
+    "text": "Keep editing",
+    "terms": []
+  },
+  "ui.language": {
+    "text": "Interface language",
+    "terms": []
+  },
+  "ui.languageAppearance": {
+    "text": "Language & appearance",
+    "terms": []
+  },
+  "ui.languageLoadFailed": {
+    "text": "The language could not be loaded. Your working language is unchanged.",
+    "terms": []
+  },
+  "ui.languageRegion": {
+    "text": "Language & region",
+    "terms": []
+  },
+  "ui.languageSet": {
+    "text": "Language set to {value}.",
+    "terms": []
+  },
+  "ui.leaveDraftDescription": {
+    "text": "Discard this draft and leave the editor?",
+    "terms": []
+  },
+  "ui.leaveUnchanged": {
+    "text": "Leave unchanged",
+    "terms": []
+  },
+  "ui.loading": {
+    "text": "Loading…",
+    "terms": []
+  },
+  "ui.loadingCases": {
+    "text": "Loading cases…",
+    "terms": ["case"]
+  },
+  "ui.loadingCurrentCase": {
+    "text": "Loading current case…",
+    "terms": ["case"]
+  },
+  "ui.loadingHistory": {
+    "text": "Loading activity…",
+    "terms": []
+  },
+  "ui.loadingLanguage": {
+    "text": "Loading language…",
+    "terms": []
+  },
+  "ui.loadingSession": {
+    "text": "Loading session…",
+    "terms": []
+  },
+  "ui.signInIncomplete": {
+    "text": "Sign-in could not be completed.",
+    "terms": []
+  },
+  "ui.restartSignIn": {
+    "text": "Restart sign-in",
+    "terms": []
+  },
+  "ui.lookingUp": {
+    "text": "Looking up…",
+    "terms": []
+  },
+  "ui.manualFilters": {
+    "text": "Manual filters",
+    "terms": []
+  },
+  "ui.modeSet": {
+    "text": "Colour mode set to {value}.",
+    "terms": []
+  },
+  "ui.moreCaseActions": {
+    "text": "More actions",
+    "terms": []
+  },
+  "ui.nextMonth": {
+    "text": "Next month",
+    "terms": []
+  },
+  "ui.observeOperation": {
+    "text": "Look up recorded result",
+    "terms": []
+  },
+  "ui.operationLookup": {
+    "text": "Operation lookup",
+    "terms": [],
+    "context": "Browser navigation control to look up an operation result."
+  },
+  "ui.operationUnresolved": {
+    "text": "Not confirmed yet.",
+    "terms": []
+  },
+  "ui.pageNotFound": {
+    "text": "Page not found",
+    "terms": []
+  },
+  "ui.pageNotFoundDescription": {
+    "text": "The address does not identify a ClaimGrind page.",
+    "terms": []
+  },
+  "ui.pairedFacts": {
+    "text": "{first} and {second}",
+    "terms": []
+  },
+  "ui.preferencesNotSaved": {
+    "text": "Preferences work for this session but could not be saved in this browser.",
+    "terms": []
+  },
+  "ui.preparingRecovery": {
+    "text": "Saving…",
+    "terms": []
+  },
+  "ui.previewing": {
+    "text": "Reviewing…",
+    "terms": []
+  },
+  "ui.previousMonth": {
+    "text": "Previous month",
+    "terms": []
+  },
+  "ui.primary": {
+    "text": "Primary",
+    "terms": []
+  },
+  "ui.pseudo": {
+    "text": "Expanded English (layout test)",
+    "terms": []
+  },
+  "ui.recovery": {
+    "text": "Unconfirmed changes",
+    "terms": ["change"]
+  },
+  "ui.recoveryDescription": {
+    "text": "We could not confirm whether these changes were recorded. ClaimGrind checks them for you. Once a change is {window} old, a successful check can confirm final absence in the current history. After a restore, ask the operator to confirm coverage of the earlier outcome before repeating the change.",
+    "terms": ["change"]
+  },
+  "ui.recoveryEmpty": {
+    "text": "No unconfirmed changes.",
+    "terms": ["change"]
+  },
+  "ui.recoveryCoordinationUnavailable": {
+    "text": "Automatic recovery is paused. Check a saved operation manually, or restore browser storage to resume automatic checks.",
+    "terms": []
+  },
+  "ui.recoveryEarlierFormat": {
+    "text": "Your earlier recovery records are preserved. Use the previous ClaimGrind version and service to check those changes.",
+    "terms": ["change", "version"]
+  },
+  "ui.recoveryDamagedRecord": {
+    "text": "Some recovery records could not be identified or read. They are preserved. If you know an operation ID, you can check it directly.",
+    "terms": ["operationId"]
+  },
+  "ui.recoveryListingUnavailable": {
+    "text": "Recovery identities cannot be read or updated. Existing records are preserved. Restore storage access, or resolve older records with the matching client before retrying.",
+    "terms": []
+  },
+  "ui.recoveryUnavailable": {
+    "text": "Not sent: recovery storage is unavailable. Enable site storage or free space, then retry. Your request has not been sent.",
+    "terms": []
+  },
+  "ui.refreshWork": {
+    "text": "Refresh work",
+    "terms": []
+  },
+  "ui.reloadContract": {
+    "text": "Reload page",
+    "terms": []
+  },
+  "ui.reloadCurrentCase": {
+    "text": "Reload current case",
+    "terms": ["case"]
+  },
+  "ui.reloadInterface": {
+    "text": "Reload interface",
+    "terms": []
+  },
+  "ui.retryExact": {
+    "text": "Send again",
+    "terms": []
+  },
+  "ui.retryExactDescription": {
+    "text": "Send again resends exactly the same change; it cannot be recorded twice. If you leave this page, open Unconfirmed changes to see the answer.",
+    "terms": ["change"]
+  },
+  "ui.retryLanguage": {
+    "text": "Retry language",
+    "terms": []
+  },
+  "ui.retryView": {
+    "text": "Retry loading",
+    "terms": []
+  },
+  "ui.returnToCase": {
+    "text": "Return to case",
+    "terms": ["case"]
+  },
+  "ui.returnToEdit": {
+    "text": "Return to editing",
+    "terms": []
+  },
+  "ui.review.checked": {
+    "text": "Checked {when}.",
+    "terms": []
+  },
+  "ui.rightToLeft": {
+    "text": "Right-to-left",
+    "terms": []
+  },
+  "ui.scalarCount.zero": {
+    "text": "Characters: {count}/{maximum}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category zero."
+  },
+  "ui.scalarCount.one": {
+    "text": "Characters: {count}/{maximum}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category one."
+  },
+  "ui.scalarCount.two": {
+    "text": "Characters: {count}/{maximum}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category two."
+  },
+  "ui.scalarCount.few": {
+    "text": "Characters: {count}/{maximum}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category few."
+  },
+  "ui.scalarCount.many": {
+    "text": "Characters: {count}/{maximum}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category many."
+  },
+  "ui.scalarCount.other": {
+    "text": "Characters: {count}/{maximum}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category other."
+  },
+  "ui.settings": {
+    "text": "Settings",
+    "terms": []
+  },
+  "ui.settingsIntroduction": {
+    "text": "These preferences apply to this browser. They never change recorded values.",
+    "terms": [],
+    "not": [
+      {
+        "term": "change",
+        "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
+      }
+    ]
+  },
+  "ui.shell.businessDateChanged": {
+    "text": "The business date is now {date}. Refresh to update due dates.",
+    "terms": []
+  },
+  "ui.shell.unresolved.zero": {
+    "text": "Unconfirmed changes: {count}",
+    "terms": ["change"],
+    "context": "Used when rendering this count. Cardinal category zero."
+  },
+  "ui.shell.unresolved.one": {
+    "text": "Unconfirmed change: {count}",
+    "terms": ["change"],
+    "context": "Used when rendering this count. Cardinal category one."
+  },
+  "ui.shell.unresolved.two": {
+    "text": "Unconfirmed changes: {count}",
+    "terms": ["change"],
+    "context": "Used when rendering this count. Cardinal category two."
+  },
+  "ui.shell.unresolved.few": {
+    "text": "Unconfirmed changes: {count}",
+    "terms": ["change"],
+    "context": "Used when rendering this count. Cardinal category few."
+  },
+  "ui.shell.unresolved.many": {
+    "text": "Unconfirmed changes: {count}",
+    "terms": ["change"],
+    "context": "Used when rendering this count. Cardinal category many."
+  },
+  "ui.shell.unresolved.other": {
+    "text": "Unconfirmed changes: {count}",
+    "terms": ["change"],
+    "context": "Used when rendering this count. Cardinal category other."
+  },
+  "ui.signIn": {
+    "text": "Sign in",
+    "terms": []
+  },
+  "ui.signInTitle": {
+    "text": "Sign in to the case register",
+    "terms": ["case", "register"]
+  },
+  "ui.signOut": {
+    "text": "Sign out",
+    "terms": []
+  },
+  "ui.submitting": {
+    "text": "Recording…",
+    "terms": []
+  },
+  "ui.theme": {
+    "text": "Theme",
+    "terms": []
+  },
+  "ui.themeAccessibility": {
+    "text": "Both accents support light and dark modes. Your device’s contrast settings are respected automatically.",
+    "terms": []
+  },
+  "ui.themeDark": {
+    "text": "Dark",
+    "terms": []
+  },
+  "ui.themeLight": {
+    "text": "Light",
+    "terms": []
+  },
+  "ui.themeSystem": {
+    "text": "Match device",
+    "terms": []
+  },
+  "ui.timeline.all": {
+    "text": "Everything",
+    "terms": []
+  },
+  "ui.timeline.filter": {
+    "text": "Filter activity",
+    "terms": []
+  },
+  "ui.timeline.title": {
+    "text": "Activity",
+    "terms": []
+  },
+  "ui.tryAgain": {
+    "text": "Try again",
+    "terms": []
+  },
+  "ui.unchangedUntilSubmit": {
+    "text": "Nothing is recorded until you confirm.",
+    "terms": []
+  },
+  "ui.viewLoadFailed": {
+    "text": "This view could not be loaded. Retry loading, or reload when you are ready to leave your current work.",
+    "terms": []
+  },
+  "ui.viewLoading": {
+    "text": "Loading view…",
+    "terms": []
+  },
+  "ui.worklistSearch": {
+    "text": "Filter this view",
+    "terms": []
+  },
+  "ui.moreNotes": {
+    "text": "More notes",
+    "terms": ["note"]
+  },
+  "ui.notePlaceholder": {
+    "text": "Write a note…",
+    "terms": ["note"]
+  },
+  "ui.showAllNotes": {
+    "text": "Show all notes",
+    "terms": ["note"]
+  },
+  "ui.openCase": {
+    "text": "Open case",
+    "terms": ["case"]
+  },
+  "ui.recoveryIdentityOnly": {
+    "text": "Only the change identity is saved here. Case details and the original request are not stored.",
+    "terms": ["case", "change"]
+  },
+  "ui.choiceNotOffered": {
+    "text": "Not available with the current facts.",
+    "terms": []
+  },
+  "ui.morePayments": {
+    "text": "More payments",
+    "terms": ["payment"]
+  },
+  "ui.showAllPayments": {
+    "text": "Show all payments",
+    "terms": ["payment"]
+  },
+  "ui.resourceUnavailable": {
+    "text": "This item is unavailable.",
+    "terms": []
+  },
+  "ui.moreRoles": {
+    "text": "More roles",
+    "terms": []
+  },
+  "ui.reloadRoles": {
+    "text": "Reload roles",
+    "terms": []
+  },
+  "ui.rolesEnd": {
+    "text": "All roles are shown.",
+    "terms": []
+  },
+  "ui.rolesPartial": {
+    "text": "Only some roles are shown.",
+    "terms": []
+  },
+  "ui.downloadFailed": {
+    "text": "The browser could not save the download. Try again.",
+    "terms": []
+  },
+  "ui.clearCaseRestriction": {
+    "text": "Clear case restriction",
+    "terms": ["case", "clear"]
+  },
+  "ui.attachments.cancelTransfer": {
+    "text": "Cancel transfer",
+    "terms": ["cancel"]
+  },
+  "ui.attachments.previewReady": {
+    "text": "Preview ready.",
+    "terms": []
+  },
+  "ui.attachments.transferPending": {
+    "text": "Attachment transfer in progress.",
+    "terms": ["attachment"]
+  },
+  "ui.attachments.transferStopping": {
+    "text": "Cancelling the transfer.",
+    "terms": []
+  },
+  "ui.attachments.file": {
+    "text": "Choose a file",
+    "terms": []
+  },
+  "ui.previousPage": {
+    "text": "Previous page",
+    "terms": []
+  },
+  "ui.documentPage.zero": {
+    "text": "Page {page} of {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category zero."
+  },
+  "ui.documentPage.one": {
+    "text": "Page {page} of {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category one."
+  },
+  "ui.documentPage.two": {
+    "text": "Page {page} of {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category two."
+  },
+  "ui.documentPage.few": {
+    "text": "Page {page} of {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category few."
+  },
+  "ui.documentPage.many": {
+    "text": "Page {page} of {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category many."
+  },
+  "ui.documentPage.other": {
+    "text": "Page {page} of {count}",
+    "terms": [],
+    "context": "Used when rendering this count. Cardinal category other."
+  },
+  "ui.exportCasesCsv": {
+    "text": "Case list (CSV)",
+    "terms": ["case"]
+  },
+  "ui.csvDownloadStarted": {
+    "text": "CSV download started.",
+    "terms": []
+  },
+  "ui.exportReportCsv": {
+    "text": "Export report CSV",
+    "terms": []
+  },
+  "ui.applyFilters": {
+    "text": "Apply filters",
+    "terms": []
+  },
+  "ui.cancelChanges": {
+    "text": "Cancel",
+    "terms": ["cancel"]
+  },
+  "ui.accountAccessHistory": {
+    "text": "Account access history",
+    "terms": ["account"]
+  },
+  "ui.legalLicense": {
+    "text": "License",
+    "terms": []
+  },
+  "ui.legalSource": {
+    "text": "Source for this build",
+    "terms": []
+  },
+  "ui.legalProjectNotice": {
+    "text": "Licensing and source details",
+    "terms": []
+  },
+  "ui.legalThirdParty": {
+    "text": "Third-party notices",
+    "terms": [],
+    "not": [
+      {
+        "term": "party",
+        "sense": "Part of the legal term third-party, meaning an external software supplier."
+      }
+    ]
+  },
+  "ui.legalCommercial": {
+    "text": "Commercial terms",
+    "terms": []
+  },
+  "ui.more": {
+    "text": "More",
+    "terms": []
+  },
+  "ui.viewDetails": {
+    "text": "View details",
+    "terms": []
+  },
+  "ui.actionsFor": {
+    "text": "Actions for {row}",
+    "terms": []
+  },
+  "ui.moreViews": {
+    "text": "More views",
+    "terms": []
+  },
+  "ui.loadMore": {
+    "text": "Load more",
+    "terms": []
+  },
+  "ui.updatedAt": {
+    "text": "Updated {time}",
+    "terms": []
+  },
+  "ui.refresh": {
+    "text": "Refresh",
+    "terms": []
+  },
+  "ui.breadcrumb": {
+    "text": "Breadcrumb",
+    "terms": []
+  },
+  "ui.viewReceipt": {
+    "text": "View receipt",
+    "terms": ["receipt"]
+  },
+  "ui.export": {
+    "text": "Export",
+    "terms": [],
+    "context": "Verb on a control that exports the current selection."
+  },
+  "ui.refreshFailed": {
+    "text": "Couldn’t refresh",
+    "terms": []
+  },
+  "ui.retryRefresh": {
+    "text": "Retry",
+    "terms": []
+  },
+  "ui.filtersSheet": {
+    "text": "Filters",
+    "terms": []
+  },
+  "ui.rowActionLabel": {
+    "text": "{action}: {row}",
+    "terms": []
+  },
+  "ui.attachments.drop": {
+    "text": "Drop or paste a file",
+    "terms": []
+  },
+  "ui.incompatiblePreferences": {
+    "text": "ClaimGrind cannot read your saved preferences. Changes apply only to this session until you reset them.",
+    "terms": ["change"]
+  },
+  "ui.resetSavedPreferences": {
+    "text": "Reset saved preferences",
+    "terms": []
+  },
+  "ui.resumeTermination": {
+    "text": "Resume unconfirmed termination",
+    "terms": []
+  },
+  "ui.newTermination": {
+    "text": "Start a new termination",
+    "terms": []
+  },
+  "ui.resumeTerminationDescription": {
+    "text": "Check the saved result of the earlier request. Later sessions will stay open.",
+    "terms": []
+  },
+  "ui.newTerminationDescription": {
+    "text": "A new request can end newer sessions. Earlier request IDs are kept while they can still be recovered.",
+    "terms": []
+  },
+  "ui.terminationOutsideWindow": {
+    "text": "The earlier request is outside the current recovery window. Its saved request ID is kept.",
+    "terms": []
+  },
+  "ui.terminationRecoveryExpired": {
+    "text": "The earlier termination request has expired. Its result is still unconfirmed.",
+    "terms": []
+  },
+  "ui.terminationScopeMismatch": {
+    "text": "The saved termination belongs to a different signed-in account, register or selected account. Return to that selection to resume it.",
+    "terms": ["account", "register"]
+  },
+  "ui.forgetTermination": {
+    "text": "Forget expired request",
+    "terms": []
+  },
+  "ui.terminationRecoveryDamaged": {
+    "text": "Some saved termination requests could not be read.",
+    "terms": []
+  },
+  "ui.invalidAmountFormat": {
+    "text": "Enter the amount using the displayed number format.",
+    "terms": []
+  },
+  "ui.amountEntryExample": {
+    "text": "Enter an amount like {example}.",
+    "terms": []
+  },
+  "ui.amountEntryCurrencyExample": {
+    "text": "Enter an amount like {example}. The maximum number of decimal places is {digits}.",
+    "terms": []
+  },
+  "ui.browserOffline": {
+    "text": "The browser is offline. Draft text stays in this tab.",
+    "terms": []
+  },
+  "ui.unknownFilter": {
+    "text": "Unknown filter",
+    "terms": []
+  },
+  "ui.sessionEnded": {
+    "text": "Your session ended",
+    "terms": []
+  },
+  "ui.retainedDraft": {
+    "text": "Draft text kept in this tab",
+    "terms": []
+  },
+  "ui.disclosureCaseSelector": {
+    "text": "Case reference or ID",
+    "terms": ["case"]
+  },
+  "ui.inlineSeparator": {
+    "text": "·",
+    "terms": []
+  },
+  "ui.nextPage": {
+    "text": "Next page",
+    "terms": [],
+    "context": "Advancing a previewed PDF document"
+  },
+  "ui.titleWithContext": {
+    "text": "{title} {separator} {context}",
+    "terms": []
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "endpoint": "operation.execute",
+  "input": {
+    "task": "case.open",
+    "binding": {
+      "kind": "CASE",
+      "expectedRevision": 0
+    },
+    "inputs": {
+      "field:policyNumber": "DEMO-0001",
+      "field:incidentDate": "2026-08-01",
+      "field:receivedDate": "2026-08-03",
+      "field:incidentCountry": "LT",
+      "field:claimedAmount": "1000.00",
+      "field:claimedCurrency": "EUR",
+      "input:parties": [
+        {
+          "input:partyRole": "CLAIMANT",
+          "input:partyName": "Example Translation Services Ltd"
+        },
+        {
+          "input:partyRole": "INSURER",
+          "input:partyName": "Example Responsible Insurer"
+        }
+      ]
+    }
+  }
+}

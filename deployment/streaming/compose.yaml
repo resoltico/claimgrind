@@ -1,0 +1,67 @@
+# Merge after evaluation or production Compose. Use the same public origin as the server.
+services:
+  web:
+    ports: !reset []
+    environment:
+      CLAIMGRIND_METRICS_STATSD_HOST: collector
+      CLAIMGRIND_EDGE_CORRELATION_FILE: /run/claimgrind-edge.key
+    volumes:
+      - type: bind
+        source: ${CLAIMGRIND_EDGE_CORRELATION_DIR:?}/edge.key
+        target: /run/claimgrind-edge.key
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      default:
+      telemetry:
+
+  proxy:
+    image: nginx:1.30.9-alpine@sha256:f4d899d80aace5e118306956588eb256be0a1bcac97058d98e4788cd1c9082d5
+    environment:
+      CLAIMGRIND_PROXY_TLS_NAME: ${CLAIMGRIND_PROXY_TLS_NAME:?}
+    ports:
+      - target: 8443
+        published: "${CLAIMGRIND_HOST_PORT:-5443}"
+        host_ip: ${CLAIMGRIND_BIND_ADDRESS:-127.0.0.1}
+    volumes:
+      - type: bind
+        source: ${CLAIMGRIND_STREAMING_DIR:?}/nginx.conf.template
+        target: /etc/nginx/templates/default.conf.template
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CLAIMGRIND_PROXY_TLS_DIR:?}
+        target: /etc/claimgrind-tls
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CLAIMGRIND_EDGE_CORRELATION_DIR:?}/headers.conf
+        target: /etc/claimgrind-edge/headers.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    restart: unless-stopped
+
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+    command: [--config=/etc/claimgrind/collector.yaml]
+    volumes:
+      - type: bind
+        source: ${CLAIMGRIND_STREAMING_DIR:?}/collector.yaml
+        target: /etc/claimgrind/collector.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [telemetry, scrape]
+    ports:
+      - "127.0.0.1:${CLAIMGRIND_METRICS_PORT:-9464}:9464"
+    mem_limit: 128m
+    restart: unless-stopped
+
+networks:
+  telemetry:
+    internal: true
+  scrape:

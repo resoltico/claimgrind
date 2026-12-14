@@ -1,0 +1,47 @@
+@layer views {
+  .access-requests-list {
+    display: grid;
+    gap: var(--space-4);
+    padding-inline-start: 0;
+    list-style: none;
+  }
+  .access-requests-list > li {
+    border-block-end: 1px solid var(--border-subtle);
+    padding-block-end: var(--space-4);
+    overflow-wrap: break-word;
+  }
+  .access-request-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+}
+
+@layer views {
+  .access-request-card {
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+    overflow-wrap: break-word;
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+  }
+
+  .access-request-card dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    margin: 0;
+  }
+
+  .access-request-card dl > div {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .access-request-card dd {
+    margin: 0;
+  }
+}

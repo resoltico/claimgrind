@@ -1,0 +1,3904 @@
+{
+  "concepts": [
+    {
+      "id": "case",
+      "definition": "One claim handled in the register.",
+      "technicalNames": [
+        "Case"
+      ],
+      "en": {
+        "term": "case",
+        "stem": "case",
+        "forms": [
+          "cases"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "lieta",
+        "stem": "liet",
+        "forms": [
+          "liet",
+          "lietu",
+          "lietām"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "ملف",
+        "stem": "ملف",
+        "forms": [
+          "ملفات"
+        ],
+        "rejected": [
+          "قضي",
+          "القضايا",
+          "حالات",
+          "الحالات"
+        ],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "청구 건",
+        "stem": "청구 건",
+        "forms": [],
+        "rejected": [
+          "사건",
+          "케이스"
+        ],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "案件",
+        "stem": "案件",
+        "forms": [],
+        "rejected": [
+          "ケース"
+        ],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "案件",
+        "stem": "案件",
+        "forms": [],
+        "rejected": [
+          "个案"
+        ],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "案件",
+        "stem": "案件",
+        "forms": [],
+        "rejected": [
+          "個案"
+        ],
+        "machineMade": true
+      },
+      "es": {
+        "term": "expediente",
+        "stem": "expediente",
+        "forms": [],
+        "rejected": [
+          "caso"
+        ],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Fall",
+        "stem": "fall",
+        "forms": [],
+        "rejected": [],
+        "irregular": [
+          {
+            "form": "Fäll",
+            "reason": "Plural and oblique forms use an umlaut."
+          }
+        ],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "party",
+      "definition": "A claimant, insurer, representative or other person or organisation named on a case.",
+      "technicalNames": [
+        "Party"
+      ],
+      "en": {
+        "term": "party",
+        "stem": "part",
+        "forms": [
+          "parties"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "dalībnieks",
+        "stem": "dalībniek",
+        "forms": [
+          "dalībniek"
+        ],
+        "rejected": [
+          "pus"
+        ],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "طرف",
+        "stem": "طرف",
+        "forms": [],
+        "rejected": [],
+        "irregular": [
+          {
+            "form": "أطراف",
+            "reason": "Broken plural."
+          },
+          {
+            "form": "الأطراف",
+            "reason": "Definite broken plural."
+          }
+        ],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "당사자",
+        "stem": "당사자",
+        "forms": [],
+        "rejected": [
+          "관계자"
+        ],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "関係者",
+        "stem": "関係者",
+        "forms": [],
+        "rejected": [
+          "当事者"
+        ],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "当事方",
+        "stem": "当事方",
+        "forms": [],
+        "rejected": [
+          "相关方",
+          "参与方"
+        ],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "當事方",
+        "stem": "當事方",
+        "forms": [],
+        "rejected": [
+          "相關方",
+          "參與方"
+        ],
+        "machineMade": true
+      },
+      "es": {
+        "term": "parte",
+        "stem": "parte",
+        "forms": [],
+        "rejected": [
+          "interviniente"
+        ],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Partei",
+        "stem": "Partei",
+        "forms": [
+          "Parteien"
+        ],
+        "rejected": [
+          "Beteiligt"
+        ],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "reminder",
+      "definition": "A planned action with a due date on a case. Kinds: follow-up, deadline.",
+      "technicalNames": [
+        "Reminder",
+        "nextReminder",
+        "NEXT_REMINDER",
+        "NO_PENDING_REMINDER"
+      ],
+      "en": {
+        "term": "reminder",
+        "stem": "reminder",
+        "forms": [
+          "reminders"
+        ],
+        "rejected": [
+          "next action",
+          "next actions"
+        ]
+      },
+      "lv": {
+        "term": "atgādinājums",
+        "stem": "atgādinājum",
+        "forms": [
+          "atgādinājum"
+        ],
+        "rejected": [
+          "nākamā darbīb",
+          "nākamās darbīb"
+        ],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "تذكير",
+        "stem": "تذكير",
+        "forms": [
+          "تذكيرات",
+          "التذكيرات"
+        ],
+        "rejected": [
+          "الإجراء التالي"
+        ],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "알림",
+        "stem": "알림",
+        "forms": [],
+        "rejected": [
+          "다음 조치"
+        ],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "リマインダー",
+        "stem": "リマインダー",
+        "forms": [],
+        "rejected": [
+          "次の作業"
+        ],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "提醒",
+        "stem": "提醒",
+        "forms": [
+          "待办提醒"
+        ],
+        "rejected": [
+          "下一事项"
+        ],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "提醒",
+        "stem": "提醒",
+        "forms": [
+          "待辦提醒"
+        ],
+        "rejected": [
+          "下一事項"
+        ],
+        "machineMade": true
+      },
+      "es": {
+        "term": "recordatorio",
+        "stem": "recordatorio",
+        "forms": [
+          "recordatorios"
+        ],
+        "rejected": [
+          "próxima acción"
+        ],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Wiedervorlage",
+        "stem": "Wiedervorlage",
+        "forms": [
+          "Wiedervorlagen"
+        ],
+        "rejected": [
+          "Erinnerung",
+          "nächster Schritt",
+          "nächsten Schritt"
+        ],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "paymentDecision",
+      "definition": "The recorded amount the office decided to pay.",
+      "technicalNames": [
+        "Decision"
+      ],
+      "en": {
+        "term": "payment decision",
+        "stem": "payment decision",
+        "forms": [
+          "payment decisions"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "izmaksas lēmums",
+        "stem": "izmaksas lēmum",
+        "forms": [
+          "izmaksas lēmum"
+        ],
+        "rejected": [
+          "maksājuma lēmum",
+          "lēmums par izmaks",
+          "lēmumu par maksāj"
+        ],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "قرار الدفع",
+        "stem": "قرار",
+        "forms": [
+          "قرارات الدفع",
+          "قرار دفع"
+        ],
+        "rejected": [
+          "قرار التعويض"
+        ],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "지급 결정",
+        "stem": "지급 결정",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "支払決定",
+        "stem": "支払決定",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "赔付决定",
+        "stem": "赔付决定",
+        "forms": [],
+        "rejected": [
+          "付款决定"
+        ],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "賠付決定",
+        "stem": "賠付決定",
+        "forms": [],
+        "rejected": [
+          "付款決定"
+        ],
+        "machineMade": true
+      },
+      "es": {
+        "term": "decisión de pago",
+        "stem": "decisi",
+        "forms": [
+          "decisiones de pago"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Zahlungsentscheidung",
+        "stem": "Zahlungsentscheidung",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "receipt",
+      "definition": "The record shown after a change was accepted. Never the date a claim arrived.",
+      "technicalNames": [
+        "Receipt"
+      ],
+      "en": {
+        "term": "receipt",
+        "stem": "receipt",
+        "forms": [
+          "receipts"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "apliecinājums",
+        "stem": "apliecinājum",
+        "forms": [
+          "apliecinājum"
+        ],
+        "rejected": [
+          "kvīt"
+        ],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "إيصال",
+        "stem": "إيصال",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "기록 확인서",
+        "stem": "기록 확인서",
+        "forms": [],
+        "rejected": [
+          "영수"
+        ],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "記録票",
+        "stem": "記録票",
+        "forms": [],
+        "rejected": [
+          "受領"
+        ],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "回执",
+        "stem": "回执",
+        "forms": [],
+        "rejected": [
+          "收据"
+        ],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "回執",
+        "stem": "回執",
+        "forms": [],
+        "rejected": [
+          "收據"
+        ],
+        "machineMade": true
+      },
+      "es": {
+        "term": "comprobante",
+        "stem": "comprobante",
+        "forms": [],
+        "rejected": [
+          "recibo"
+        ],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Beleg",
+        "stem": "Beleg",
+        "forms": [],
+        "rejected": [
+          "Quittung"
+        ],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "receivedDate",
+      "definition": "The date the office received the claim.",
+      "technicalNames": [
+        "receivedDate"
+      ],
+      "en": {
+        "term": "received date",
+        "stem": "received date",
+        "forms": [
+          "received dates"
+        ],
+        "rejected": [
+          "receipt date",
+          "month of receipt"
+        ]
+      },
+      "lv": {
+        "term": "saņemšanas datums",
+        "stem": "saņemšanas dat",
+        "forms": [
+          "saņemšanas dat"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "تاريخ الاستلام",
+        "stem": "تاريخ الاستلام",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "접수",
+        "stem": "접수",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "受付日",
+        "stem": "受付日",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "收到日期",
+        "stem": "收到日期",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "收到日期",
+        "stem": "收到日期",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "fecha de recepción",
+        "stem": "recepción",
+        "forms": [
+          "recepción"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Eingangsdatum",
+        "stem": "eingang",
+        "forms": [
+          "Eingang"
+        ],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "incident",
+      "definition": "The event the claim is about.",
+      "technicalNames": [
+        "Incident"
+      ],
+      "en": {
+        "term": "incident",
+        "stem": "incident",
+        "forms": [
+          "incidents"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "notikums",
+        "stem": "notikum",
+        "forms": [
+          "notikum"
+        ],
+        "rejected": [
+          "negadījum"
+        ],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "واقعة",
+        "stem": "واقعة",
+        "forms": [
+          "الواقعة"
+        ],
+        "rejected": [
+          "حادث"
+        ],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "사고",
+        "stem": "사고",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "事故",
+        "stem": "事故",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "事故",
+        "stem": "事故",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "事故",
+        "stem": "事故",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "incidente",
+        "stem": "incidente",
+        "forms": [],
+        "rejected": [
+          "siniestro"
+        ],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Vorfall",
+        "stem": "vorfall",
+        "forms": [],
+        "rejected": [
+          "Ereignis"
+        ],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "account",
+      "definition": "A registered identity, human or service.",
+      "technicalNames": [
+        "Actor",
+        "Person",
+        "actorId"
+      ],
+      "en": {
+        "term": "account",
+        "stem": "account",
+        "forms": [
+          "accounts"
+        ],
+        "rejected": [
+          "actor",
+          "actors"
+        ]
+      },
+      "lv": {
+        "term": "konts",
+        "stem": "kont",
+        "forms": [
+          "kont"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "حساب",
+        "stem": "حساب",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "계정",
+        "stem": "계정",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "アカウント",
+        "stem": "アカウント",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "账户",
+        "stem": "账户",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "帳戶",
+        "stem": "帳戶",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "cuenta",
+        "stem": "cuenta",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Konto",
+        "stem": "kont",
+        "forms": [
+          "Konten"
+        ],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "responsiblePerson",
+      "definition": "The account responsible for an open case.",
+      "technicalNames": [
+        "responsibleActor"
+      ],
+      "en": {
+        "term": "responsible person",
+        "stem": "responsible pe",
+        "forms": [
+          "responsible people"
+        ],
+        "rejected": [
+          "assignee",
+          "responsible account"
+        ]
+      },
+      "lv": {
+        "term": "atbildīgais",
+        "stem": "atbildīg",
+        "forms": [
+          "atbildīg",
+          "atbildīgaj",
+          "atbildīgo"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "الشخص المسؤول",
+        "stem": "مسؤول",
+        "forms": [
+          "مسؤول",
+          "الأشخاص المسؤول"
+        ],
+        "rejected": [
+          "مسند"
+        ],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "담당자",
+        "stem": "담당자",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "担当者",
+        "stem": "担当者",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "负责人",
+        "stem": "负责人",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "負責人",
+        "stem": "負責人",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "persona responsable",
+        "stem": "responsable",
+        "forms": [
+          "personas responsables",
+          "responsable",
+          "responsables"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "zuständige Person",
+        "stem": "zuständig",
+        "forms": [
+          "zuständigen Person",
+          "zuständige Personen",
+          "zuständigen Personen",
+          "zuständiger Person"
+        ],
+        "rejected": [
+          "verantwortliche Person",
+          "Verantwortliche Person"
+        ],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "handlingSummary",
+      "definition": "The current summary of case work.",
+      "technicalNames": [
+        "HandlingSummary"
+      ],
+      "en": {
+        "term": "handling summary",
+        "stem": "handling summar",
+        "forms": [
+          "handling summaries"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "apstrādes kopsavilkums",
+        "stem": "apstrādes kopsavilkum",
+        "forms": [
+          "apstrādes kopsavilkum"
+        ],
+        "rejected": [
+          "izskatīšanas kopsavilkum"
+        ],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "ملخص المعالجة",
+        "stem": "ملخص المعالجة",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "처리 요약",
+        "stem": "처리 요약",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "対応概要",
+        "stem": "対応概要",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "处理摘要",
+        "stem": "处理摘要",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "處理摘要",
+        "stem": "處理摘要",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "resumen de tramitación",
+        "stem": "resumen de tramitación",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Bearbeitungszusammenfassung",
+        "stem": "Bearbeitungszusammenfassung",
+        "forms": [],
+        "rejected": [
+          "Bearbeitungsnotiz"
+        ],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "version",
+      "definition": "The number of a record state a person reviewed. Product release uses \"product version\".",
+      "technicalNames": [
+        "Revision",
+        "revision",
+        "expectedRevision"
+      ],
+      "en": {
+        "term": "version",
+        "stem": "version",
+        "forms": [
+          "versions"
+        ],
+        "rejected": [
+          "revision",
+          "revisions"
+        ]
+      },
+      "lv": {
+        "term": "versija",
+        "stem": "versij",
+        "forms": [
+          "versij"
+        ],
+        "rejected": [
+          "redakcij",
+          "revīzij"
+        ],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "إصدار",
+        "stem": "إصدار",
+        "forms": [
+          "الإصدار",
+          "إصدارات"
+        ],
+        "rejected": [
+          "رقم مراجعة",
+          "رقم المراجعة",
+          "النسخة"
+        ],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "버전",
+        "stem": "버전",
+        "forms": [],
+        "rejected": [
+          "리비전",
+          "개정"
+        ],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "版",
+        "stem": "版",
+        "forms": [],
+        "rejected": [
+          "リビジョン",
+          "バージョン"
+        ],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "版本",
+        "stem": "版本",
+        "forms": [],
+        "rejected": [
+          "修订"
+        ],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "版本",
+        "stem": "版本",
+        "forms": [],
+        "rejected": [
+          "修訂"
+        ],
+        "machineMade": true
+      },
+      "es": {
+        "term": "versión",
+        "stem": "versi",
+        "forms": [
+          "versiones"
+        ],
+        "rejected": [
+          "revisión"
+        ],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Version",
+        "stem": "Version",
+        "forms": [],
+        "rejected": [
+          "Versionsstand",
+          "Datenstand",
+          "Fallstand",
+          "aktuellen Stand",
+          "Revision"
+        ],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "change",
+      "definition": "An accepted or submitted alteration of the register. Its identifier is the operation ID.",
+      "technicalNames": [
+        "Operation"
+      ],
+      "en": {
+        "term": "change",
+        "stem": "change",
+        "forms": [
+          "changes"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "izmaiņas",
+        "stem": "izmaiņ",
+        "forms": [
+          "izmaiņ"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "تغيير",
+        "stem": "تغيير",
+        "forms": [
+          "التغيير"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "변경",
+        "stem": "변경",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "変更",
+        "stem": "変更",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "更改",
+        "stem": "更改",
+        "forms": [],
+        "rejected": [
+          "变更"
+        ],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "更改",
+        "stem": "更改",
+        "forms": [],
+        "rejected": [
+          "變更"
+        ],
+        "machineMade": true
+      },
+      "es": {
+        "term": "cambio",
+        "stem": "cambio",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Änderung",
+        "stem": "Änderung",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "signInId",
+      "definition": "An identifier assigned by the sign-in provider.",
+      "technicalNames": [
+        "subject",
+        "clientId"
+      ],
+      "en": {
+        "term": "sign-in ID",
+        "stem": "sign-in ID",
+        "forms": [
+          "sign-in IDs"
+        ],
+        "rejected": [
+          "subject ID"
+        ]
+      },
+      "lv": {
+        "term": "pierakstīšanās ID",
+        "stem": "pierakstīšanās ID",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "معرّف تسجيل الدخول",
+        "stem": "معرّف تسجيل الدخول",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "로그인 ID",
+        "stem": "로그인 ID",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "サインインID",
+        "stem": "サインインID",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "登录 ID",
+        "stem": "登录 ID",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "登入 ID",
+        "stem": "登入 ID",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "ID de inicio de sesión",
+        "stem": "ID de inicio de sesión",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Anmelde-ID",
+        "stem": "Anmelde-ID",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "roleAssignment",
+      "definition": "A role held by an account, for all cases or one case.",
+      "technicalNames": [
+        "Grant"
+      ],
+      "en": {
+        "term": "role assignment",
+        "stem": "role assignment",
+        "forms": [
+          "role assignments"
+        ],
+        "rejected": [
+          "grants"
+        ]
+      },
+      "lv": {
+        "term": "loma",
+        "stem": "loma",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true,
+        "irregular": [
+          {
+            "form": "lomu",
+            "reason": "Accusative singular of loma."
+          }
+        ]
+      },
+      "ar": {
+        "term": "دور",
+        "stem": "دور",
+        "forms": [],
+        "rejected": [],
+        "irregular": [
+          {
+            "form": "أدوار",
+            "reason": "Broken plural."
+          }
+        ],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "역할",
+        "stem": "역할",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "役割",
+        "stem": "役割",
+        "forms": [],
+        "rejected": [
+          "ロール"
+        ],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "角色",
+        "stem": "角色",
+        "forms": [
+          "角色分配"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "角色",
+        "stem": "角色",
+        "forms": [
+          "角色指派"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "rol",
+        "stem": "rol",
+        "forms": [
+          "roles"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Rolle",
+        "stem": "Rolle",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "erase",
+      "definition": "Permanently clear private contents.",
+      "technicalNames": [
+        "Erase"
+      ],
+      "en": {
+        "term": "erase",
+        "stem": "eras",
+        "forms": [
+          "erased",
+          "erasure",
+          "erasing",
+          "erases"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "dzēst",
+        "stem": "dzēs",
+        "forms": [
+          "dzēs"
+        ],
+        "rejected": [],
+        "machineMade": true,
+        "irregular": [
+          {
+            "form": "dzēš",
+            "reason": "Present tense of dzēst."
+          },
+          {
+            "form": "dzēšana",
+            "reason": "Action noun derived from dzēst."
+          },
+          {
+            "form": "dzēšanai",
+            "reason": "Action noun derived from dzēst."
+          },
+          {
+            "form": "dzēšanas",
+            "reason": "Action noun derived from dzēst."
+          },
+          {
+            "form": "dzēšanu",
+            "reason": "Action noun derived from dzēst."
+          }
+        ]
+      },
+      "ar": {
+        "term": "محو",
+        "stem": "محو",
+        "forms": [
+          "يمحو",
+          "الممحوة"
+        ],
+        "rejected": [
+          "حذف"
+        ],
+        "machineMade": true,
+        "irregular": [
+          {
+            "form": "امح",
+            "reason": "Imperative of محو."
+          },
+          {
+            "form": "محي",
+            "reason": "Passive past tense of محو."
+          },
+          {
+            "form": "محيت",
+            "reason": "Passive past tense of محو."
+          }
+        ]
+      },
+      "ko": {
+        "term": "영구 삭제",
+        "stem": "영구 삭제",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "消去",
+        "stem": "消去",
+        "forms": [],
+        "rejected": [
+          "削除"
+        ],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "永久删除",
+        "stem": "永久删除",
+        "forms": [],
+        "rejected": [
+          "清除"
+        ],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "永久刪除",
+        "stem": "永久刪除",
+        "forms": [],
+        "rejected": [
+          "清除"
+        ],
+        "machineMade": true
+      },
+      "es": {
+        "term": "suprimir",
+        "stem": "supr",
+        "forms": [
+          "suprim",
+          "supres"
+        ],
+        "rejected": [
+          "borrar",
+          "borre",
+          "elimin",
+          "borrado ",
+          "borrada "
+        ],
+        "machineMade": true
+      },
+      "de": {
+        "term": "löschen",
+        "stem": "lösch",
+        "forms": [
+          "gelöscht",
+          "Löschung",
+          "löscht",
+          "Löschprüfung"
+        ],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "remove",
+      "definition": "Take an item out of current lists; its history stays.",
+      "technicalNames": [
+        "Remove"
+      ],
+      "en": {
+        "term": "remove",
+        "stem": "remov",
+        "forms": [
+          "removed",
+          "removal",
+          "removing",
+          "removes"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "noņemt",
+        "stem": "noņem",
+        "forms": [
+          "noņem"
+        ],
+        "rejected": [],
+        "machineMade": true,
+        "irregular": [
+          {
+            "form": "noņēma",
+            "reason": "Past tense of noņemt."
+          }
+        ]
+      },
+      "ar": {
+        "term": "إزالة",
+        "stem": "إزال",
+        "forms": [
+          "إزال"
+        ],
+        "rejected": [
+          "حذف"
+        ],
+        "irregular": [
+          {
+            "form": "أزيل",
+            "reason": "Passive form of إزالة."
+          },
+          {
+            "form": "أزل",
+            "reason": "Imperative of إزالة."
+          },
+          {
+            "form": "يزيل",
+            "reason": "Imperfect form of إزالة."
+          }
+        ],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "제거",
+        "stem": "제거",
+        "forms": [],
+        "rejected": [
+          "삭제"
+        ],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "取り外す",
+        "stem": "取り外",
+        "forms": [
+          "取り外"
+        ],
+        "rejected": [
+          "削除"
+        ],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "移除",
+        "stem": "移除",
+        "forms": [],
+        "rejected": [
+          "删除"
+        ],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "移除",
+        "stem": "移除",
+        "forms": [],
+        "rejected": [
+          "刪除"
+        ],
+        "machineMade": true
+      },
+      "es": {
+        "term": "quitar",
+        "stem": "quit",
+        "forms": [
+          "quit"
+        ],
+        "rejected": [
+          "elimin"
+        ],
+        "machineMade": true
+      },
+      "de": {
+        "term": "entfernen",
+        "stem": "entfern",
+        "forms": [
+          "entfern"
+        ],
+        "rejected": [
+          "lösch"
+        ],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "void",
+      "definition": "Stop a record entered in error; contents stay.",
+      "technicalNames": [
+        "Void"
+      ],
+      "en": {
+        "term": "void",
+        "stem": "void",
+        "forms": [
+          "voided",
+          "voiding",
+          "voids"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "anulēt",
+        "stem": "anul",
+        "forms": [
+          "anul"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "إبطال",
+        "stem": "إبطال",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true,
+        "irregular": [
+          {
+            "form": "أبطل",
+            "reason": "Perfect and imperative form of إبطال."
+          },
+          {
+            "form": "يبطل",
+            "reason": "Imperfect form of إبطال."
+          },
+          {
+            "form": "مبطل",
+            "reason": "Participle of إبطال."
+          },
+          {
+            "form": "مبطلة",
+            "reason": "Participle of إبطال."
+          }
+        ]
+      },
+      "ko": {
+        "term": "무효",
+        "stem": "무효",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "無効",
+        "stem": "無効",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "作废",
+        "stem": "作废",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "作廢",
+        "stem": "作廢",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "anular",
+        "stem": "anul",
+        "forms": [
+          "anul"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "stornieren",
+        "stem": "stornier",
+        "forms": [
+          "stornier",
+          "storniert",
+          "Stornierung"
+        ],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "paymentCoverage",
+      "definition": "Whether net paid covers the payable amount.",
+      "technicalNames": [
+        "PAID stage"
+      ],
+      "en": {
+        "term": "payment coverage",
+        "stem": "payment cover",
+        "forms": [
+          "payment covered"
+        ],
+        "rejected": [
+          "payable coverage"
+        ]
+      },
+      "lv": {
+        "term": "segums",
+        "stem": "segu",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true,
+        "irregular": [
+          {
+            "form": "segts",
+            "reason": "Participial form related to segums."
+          },
+          {
+            "form": "segtas",
+            "reason": "Participial form related to segums."
+          }
+        ]
+      },
+      "ar": {
+        "term": "تغطية الدفع",
+        "stem": "تغطي",
+        "forms": [
+          "تغطي"
+        ],
+        "rejected": [],
+        "irregular": [
+          {
+            "form": "مغط",
+            "reason": "Passive participle of تغطية."
+          }
+        ],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "충당",
+        "stem": "충당",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "充足",
+        "stem": "充足",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "付款覆盖",
+        "stem": "覆盖",
+        "forms": [
+          "覆盖",
+          "应付金额已覆盖"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "付款涵蓋",
+        "stem": "涵蓋",
+        "forms": [
+          "應付金額已涵蓋",
+          "應付金額涵蓋",
+          "應付金額未獲涵蓋",
+          "付款已涵蓋"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "cobertura del pago",
+        "stem": "cobertura",
+        "forms": [
+          "cobertura"
+        ],
+        "rejected": [],
+        "irregular": [
+          {
+            "form": "cubierto",
+            "reason": "Past participle of cubrir."
+          },
+          {
+            "form": "cubrir",
+            "reason": "Verb corresponding to cobertura."
+          }
+        ],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Zahlungsdeckung",
+        "stem": "deck",
+        "forms": [
+          "deck",
+          "gedeckt",
+          "gedeck"
+        ],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "digest",
+      "definition": "The daily email of reminder counts.",
+      "technicalNames": [
+        "Digest"
+      ],
+      "en": {
+        "term": "digest",
+        "stem": "digest",
+        "forms": [
+          "digests",
+          "reminder digest",
+          "reminder digests"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "dienas ziņojums",
+        "stem": "dienas ziņojum",
+        "forms": [
+          "dienas ziņojum"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "موجز",
+        "stem": "موجز",
+        "forms": [
+          "الموجز",
+          "للموجز"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "일일 안내",
+        "stem": "일일 안내",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "日報",
+        "stem": "日報",
+        "forms": [],
+        "rejected": [
+          "ダイジェスト",
+          "まとめ"
+        ],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "每日简报",
+        "stem": "每日简报",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "每日簡報",
+        "stem": "每日簡報",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "boletín",
+        "stem": "boletín",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Tagesübersicht",
+        "stem": "Tagesübersicht",
+        "forms": [],
+        "rejected": [
+          "Erinnerungsübersicht"
+        ],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "person",
+      "definition": "The human type of account.",
+      "technicalNames": [
+        "HumanPrincipal",
+        "HUMAN"
+      ],
+      "en": {
+        "term": "person",
+        "stem": "person",
+        "forms": [],
+        "rejected": [],
+        "irregular": [
+          {
+            "form": "people",
+            "reason": "Suppletive plural of person."
+          }
+        ]
+      },
+      "lv": {
+        "term": "persona",
+        "stem": "person",
+        "forms": [
+          "person"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "شخص",
+        "stem": "شخص",
+        "forms": [],
+        "rejected": [],
+        "irregular": [
+          {
+            "form": "أشخاص",
+            "reason": "Broken plural."
+          }
+        ],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "사용자",
+        "stem": "사용자",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "人",
+        "stem": "人",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "人员",
+        "stem": "人员",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "人員",
+        "stem": "人員",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "persona",
+        "stem": "persona",
+        "forms": [
+          "personas"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Person",
+        "stem": "Person",
+        "forms": [
+          "Personen"
+        ],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "productVersion",
+      "definition": "The product build identifier.",
+      "technicalNames": [
+        "ProductVersion"
+      ],
+      "en": {
+        "term": "product version",
+        "stem": "product version",
+        "forms": [
+          "product versions"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "produkta versija",
+        "stem": "produkta versij",
+        "forms": [
+          "produkta versij"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "إصدار المنتج",
+        "stem": "إصدار المنتج",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "제품 버전",
+        "stem": "제품 버전",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "製品バージョン",
+        "stem": "製品バージョン",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "产品版本",
+        "stem": "产品版本",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "產品版本",
+        "stem": "產品版本",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "versión del producto",
+        "stem": "versión del producto",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Produktversion",
+        "stem": "Produktversion",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "operationId",
+      "definition": "The identifier used to submit or look up a change.",
+      "technicalNames": [
+        "OperationId",
+        "operationId"
+      ],
+      "en": {
+        "term": "operation ID",
+        "stem": "operation ID",
+        "forms": [
+          "operation IDs"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "operācijas ID",
+        "stem": "operācijas ID",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "معرّف العملية",
+        "stem": "معرّف العملية",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "작업 ID",
+        "stem": "작업 ID",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "操作ID",
+        "stem": "操作ID",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "操作 ID",
+        "stem": "操作 ID",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "操作 ID",
+        "stem": "操作 ID",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "ID de operación",
+        "stem": "ID de operación",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Vorgangs-ID",
+        "stem": "Vorgangs-ID",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "signInProvider",
+      "definition": "The provider that authenticates a sign-in identity.",
+      "technicalNames": [
+        "issuer",
+        "OIDC issuer"
+      ],
+      "en": {
+        "term": "sign-in provider",
+        "stem": "sign-in provider",
+        "forms": [
+          "sign-in providers"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "pierakstīšanās nodrošinātājs",
+        "stem": "pierakstīšanās nodrošinātāj",
+        "forms": [
+          "pierakstīšanās nodrošinātāj"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "موفّر تسجيل الدخول",
+        "stem": "موفر",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "로그인 제공자",
+        "stem": "로그인 제공자",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "サインインプロバイダー",
+        "stem": "サインインプロバイダー",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "登录提供方",
+        "stem": "登录提供方",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "登入提供者",
+        "stem": "登入提供者",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "proveedor de inicio de sesión",
+        "stem": "proveedor de inicio de sesión",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Anmeldeanbieter",
+        "stem": "Anmeldeanbieter",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "signInIdentity",
+      "definition": "The sign-in provider and sign-in ID that identify an account.",
+      "technicalNames": [
+        "PrincipalKey"
+      ],
+      "en": {
+        "term": "sign-in identity",
+        "stem": "sign-in identit",
+        "forms": [
+          "sign-in identities"
+        ],
+        "rejected": [
+          "principal"
+        ]
+      },
+      "lv": {
+        "term": "pierakstīšanās identitāte",
+        "stem": "pierakstīšanās identitāt",
+        "forms": [
+          "pierakstīšanās identitāt"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "هوية تسجيل الدخول",
+        "stem": "هوية تسجيل الدخول",
+        "forms": [
+          "بيانات هوية تسجيل الدخول"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "로그인 식별 정보",
+        "stem": "로그인 식별 정보",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "サインイン識別情報",
+        "stem": "サインイン識別情報",
+        "forms": [],
+        "rejected": [
+          "ログイン"
+        ],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "登录身份",
+        "stem": "登录身份",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "登入身分",
+        "stem": "登入身分",
+        "forms": [],
+        "rejected": [
+          "登錄"
+        ],
+        "machineMade": true
+      },
+      "es": {
+        "term": "identidad de inicio de sesión",
+        "stem": "identidad de inicio de sesión",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Anmeldeidentität",
+        "stem": "Anmeldeidentität",
+        "forms": [
+          "Anmeldeidentitäten"
+        ],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "register",
+      "definition": "The recorded data and its history.",
+      "technicalNames": [
+        "Register",
+        "Registry"
+      ],
+      "en": {
+        "term": "register",
+        "stem": "register",
+        "forms": [
+          "registers"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "reģistrs",
+        "stem": "reģistr",
+        "forms": [
+          "reģistr"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "سجل",
+        "stem": "سجل",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "등록부",
+        "stem": "등록부",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "台帳",
+        "stem": "台帳",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "登记册",
+        "stem": "登记册",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "登記冊",
+        "stem": "登記冊",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "registro",
+        "stem": "registro",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Register",
+        "stem": "Register",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "installation",
+      "definition": "One deployed instance and its operating resources.",
+      "technicalNames": [
+        "Installation",
+        "installationId"
+      ],
+      "en": {
+        "term": "installation",
+        "stem": "installation",
+        "forms": [
+          "installations"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "instalācija",
+        "stem": "instalācij",
+        "forms": [
+          "instalācij"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "تثبيت",
+        "stem": "تثبيت",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "설치",
+        "stem": "설치",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "設置環境",
+        "stem": "設置環境",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "安装",
+        "stem": "安装",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "安裝",
+        "stem": "安裝",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "instalación",
+        "stem": "instalaci",
+        "forms": [
+          "instalaciones"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Installation",
+        "stem": "Installation",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "withdraw",
+      "definition": "Stop using a recorded decision or attachment while retaining its history.",
+      "technicalNames": [
+        "WithdrawDecision",
+        "Withdrawal"
+      ],
+      "en": {
+        "term": "withdraw",
+        "stem": "withdraw",
+        "forms": [
+          "withdrawn",
+          "withdrawing",
+          "withdrawal"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "atsaukt",
+        "stem": "atsau",
+        "forms": [
+          "atsauktās",
+          "atsauk",
+          "atsauc"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "سحب",
+        "stem": "سحب",
+        "forms": [
+          "السحب",
+          "اسحب"
+        ],
+        "rejected": [],
+        "irregular": [
+          {
+            "form": "مسحوب",
+            "reason": "Passive participle."
+          }
+        ],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "철회",
+        "stem": "철회",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "取り下げる",
+        "stem": "取り下げ",
+        "forms": [
+          "取り下げ"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "撤回",
+        "stem": "撤回",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "撤回",
+        "stem": "撤回",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "retirar",
+        "stem": "retir",
+        "forms": [
+          "retirad",
+          "retir",
+          "retiro"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "zurückziehen",
+        "stem": "zieh",
+        "forms": [
+          "zurückzieh"
+        ],
+        "rejected": [],
+        "irregular": [
+          {
+            "form": "zurückgezog",
+            "reason": "Strong past participle and its inflection stem."
+          }
+        ],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "payment",
+      "definition": "A recorded transfer or return for a case.",
+      "technicalNames": [
+        "Payment",
+        "PaymentEntry"
+      ],
+      "en": {
+        "term": "payment",
+        "stem": "payment",
+        "forms": [
+          "payments"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "maksājums",
+        "stem": "maksāj",
+        "forms": [
+          "maksāj"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "دفع",
+        "stem": "دفع",
+        "forms": [],
+        "rejected": [],
+        "irregular": [
+          {
+            "form": "مدفوع",
+            "reason": "Passive participle used in the plural for payment entries."
+          }
+        ],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "지급",
+        "stem": "지급",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "支払",
+        "stem": "支払",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "付款",
+        "stem": "付款",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "付款",
+        "stem": "付款",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "pago",
+        "stem": "pago",
+        "forms": [
+          "pagos"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Zahlung",
+        "stem": "Zahlung",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "work",
+      "definition": "Responsibility and handling details for a case.",
+      "technicalNames": [
+        "CaseWork",
+        "Work"
+      ],
+      "en": {
+        "term": "case work",
+        "stem": "case work",
+        "forms": [],
+        "rejected": []
+      },
+      "lv": {
+        "term": "lietas apstrāde",
+        "stem": "apstrād",
+        "forms": [
+          "lietas apstrād",
+          "apstrādes dat",
+          "apstrādes informācij",
+          "lietu apstrād"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "عمل الملف",
+        "stem": "عمل الملف",
+        "forms": [
+          "عمل الملفات"
+        ],
+        "rejected": [],
+        "machineMade": true,
+        "irregular": [
+          {
+            "form": "أعمال الملفات",
+            "reason": "أعمال is the broken plural of عمل."
+          }
+        ]
+      },
+      "ko": {
+        "term": "청구 건 업무",
+        "stem": "청구 건 업무",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "案件業務",
+        "stem": "案件業務",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "案件工作",
+        "stem": "案件工作",
+        "forms": [
+          "案件工作详情"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "案件工作",
+        "stem": "案件工作",
+        "forms": [
+          "案件工作詳情"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "tramitación del expediente",
+        "stem": "tramitación",
+        "forms": [
+          "datos de tramitación",
+          "detalles de tramitación",
+          "tramitación de expedientes",
+          "tramitación de los expedientes"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Fallbearbeitung",
+        "stem": "fallbearbeitung",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "note",
+      "definition": "Written information added to a case.",
+      "technicalNames": [
+        "Note",
+        "NoteText"
+      ],
+      "en": {
+        "term": "note",
+        "stem": "note",
+        "forms": [
+          "notes"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "piezīme",
+        "stem": "piezīm",
+        "forms": [
+          "piezīm"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "ملاحظة",
+        "stem": "ملاحظ",
+        "forms": [
+          "ملاحظ"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "메모",
+        "stem": "메모",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "メモ",
+        "stem": "メモ",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "备注",
+        "stem": "备注",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "備註",
+        "stem": "備註",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "nota",
+        "stem": "nota",
+        "forms": [
+          "notas"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Notiz",
+        "stem": "Notiz",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "attachment",
+      "definition": "A file kept with a case.",
+      "technicalNames": [
+        "Attachment",
+        "AttachmentId"
+      ],
+      "en": {
+        "term": "attachment",
+        "stem": "attachment",
+        "forms": [
+          "attachments"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "pielikums",
+        "stem": "pielikum",
+        "forms": [
+          "pielikum"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "مرفق",
+        "stem": "مرفق",
+        "forms": [
+          "مرفقات"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "첨부",
+        "stem": "첨부",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "添付",
+        "stem": "添付",
+        "forms": [
+          "添付ファイル"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "附件",
+        "stem": "附件",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "附件",
+        "stem": "附件",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "adjunto",
+        "stem": "adjunto",
+        "forms": [
+          "adjuntos"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Anhang",
+        "stem": "anhang",
+        "forms": [
+          "Anhangs"
+        ],
+        "rejected": [],
+        "machineMade": true,
+        "irregular": [
+          {
+            "form": "Anhänge",
+            "reason": "Plural of Anhang."
+          }
+        ]
+      }
+    },
+    {
+      "id": "relatedCase",
+      "definition": "A case connected to another case.",
+      "technicalNames": [
+        "Link",
+        "RelatedCase"
+      ],
+      "en": {
+        "term": "related case",
+        "stem": "related case",
+        "forms": [
+          "related cases"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "saistītā lieta",
+        "stem": "saistīt",
+        "forms": [
+          "saistītā liet",
+          "saistītās liet",
+          "saistīto liet",
+          "saistītu liet",
+          "sasaistītās liet",
+          "saistītajām liet",
+          "saistītām liet"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "ملف مرتبط",
+        "stem": "مرتبط",
+        "forms": [
+          "ملفات مرتبطة",
+          "ملفًا مرتبطًا",
+          "الملف المرتبط",
+          "الملفات المرتبطة",
+          "ملفين مرتبطين",
+          "ملفان مرتبطان"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "관련 청구 건",
+        "stem": "관련 청구 건",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "関連案件",
+        "stem": "関連案件",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "关联案件",
+        "stem": "关联案件",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "相關案件",
+        "stem": "相關案件",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "expediente relacionado",
+        "stem": "relacionad",
+        "forms": [
+          "expedientes relacionados"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "verknüpfter Fall",
+        "stem": "verknüpft",
+        "forms": [
+          "verknüpfte Fälle",
+          "verknüpften Fall",
+          "verknüpften Fällen",
+          "verknüpften Falls",
+          "verknüpften Fälle"
+        ],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "owner",
+      "definition": "An installation role that manages accounts and access.",
+      "technicalNames": [
+        "Owner"
+      ],
+      "en": {
+        "term": "owner",
+        "stem": "owner",
+        "forms": [
+          "owners"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "īpašnieks",
+        "stem": "īpašniek",
+        "forms": [
+          "īpašniek"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "مالك",
+        "stem": "مالك",
+        "forms": [
+          "المالك",
+          "مالكي",
+          "مالكو"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "소유자",
+        "stem": "소유자",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "所有者",
+        "stem": "所有者",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "所有者",
+        "stem": "所有者",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "擁有者",
+        "stem": "擁有者",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "propietario",
+        "stem": "propietari",
+        "forms": [
+          "propietarios"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Inhaber",
+        "stem": "inhab",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "caseReader",
+      "definition": "A role that grants read access to cases.",
+      "technicalNames": [
+        "CaseReader"
+      ],
+      "en": {
+        "term": "case reader",
+        "stem": "case reader",
+        "forms": [
+          "case readers"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "lietu lasītājs",
+        "stem": "lietu lasītāj",
+        "forms": [
+          "lietu lasītāj"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "قارئ الملفات",
+        "stem": "قارئ الملفات",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "청구 건 열람자",
+        "stem": "청구 건 열람자",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "案件閲覧者",
+        "stem": "案件閲覧者",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "案件阅读者",
+        "stem": "案件阅读者",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "案件讀取者",
+        "stem": "案件讀取者",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "lector de expedientes",
+        "stem": "lector de expedientes",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Fallleser",
+        "stem": "Fallleser",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "caseRegistrar",
+      "definition": "A role that grants case registration.",
+      "technicalNames": [
+        "CaseRegistrar"
+      ],
+      "en": {
+        "term": "case registrar",
+        "stem": "case registrar",
+        "forms": [
+          "case registrars"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "lietu reģistrētājs",
+        "stem": "lietu reģistrētāj",
+        "forms": [
+          "lietu reģistrētāj"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "مسجل الملفات",
+        "stem": "مسجل الملفات",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "청구 건 등록자",
+        "stem": "청구 건 등록자",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "案件登録者",
+        "stem": "案件登録者",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "案件登记员",
+        "stem": "案件登记员",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "案件登記員",
+        "stem": "案件登記員",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "registrador de expedientes",
+        "stem": "registrador de expedientes",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Fallerfasser",
+        "stem": "Fallerfasser",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "caseHandler",
+      "definition": "A role that grants authority to handle cases.",
+      "technicalNames": [
+        "CaseHandler"
+      ],
+      "en": {
+        "term": "case handler",
+        "stem": "case handler",
+        "forms": [
+          "case handlers"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "lietu apstrādātājs",
+        "stem": "lietu apstrādātāj",
+        "forms": [
+          "lietu apstrādātāj"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "معالج الملفات",
+        "stem": "معالج الملفات",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "청구 건 담당자",
+        "stem": "청구 건 담당자",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "案件担当者",
+        "stem": "案件担当者",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "案件处理员",
+        "stem": "案件处理员",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "案件處理員",
+        "stem": "案件處理員",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "gestor de expedientes",
+        "stem": "gestor de expedientes",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Fallbearbeiter",
+        "stem": "Fallbearbeiter",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "paymentRecorder",
+      "definition": "A role that grants payment decision and recording authority.",
+      "technicalNames": [
+        "PaymentRecorder"
+      ],
+      "en": {
+        "term": "payment recorder",
+        "stem": "payment recorder",
+        "forms": [
+          "payment recorders"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "maksājumu reģistrētājs",
+        "stem": "maksājumu reģistrētāj",
+        "forms": [
+          "maksājumu reģistrētāj"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "مسجل المدفوعات",
+        "stem": "مسجل المدفوعات",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "지급 기록자",
+        "stem": "지급 기록자",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "支払記録者",
+        "stem": "支払記録者",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "付款记录员",
+        "stem": "付款记录员",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "付款記錄員",
+        "stem": "付款記錄員",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "registrador de pagos",
+        "stem": "registrador de pagos",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Zahlungserfasser",
+        "stem": "Zahlungserfasser",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "dataSteward",
+      "definition": "A role that grants authority to void, reinstate or erase cases.",
+      "technicalNames": [
+        "DataSteward"
+      ],
+      "en": {
+        "term": "data steward",
+        "stem": "data steward",
+        "forms": [
+          "data stewards"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "datu pārvaldnieks",
+        "stem": "datu pārvaldniek",
+        "forms": [
+          "datu pārvaldniek"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "مسؤول البيانات",
+        "stem": "مسؤول البيانات",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "데이터 관리자",
+        "stem": "데이터 관리자",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "データ管理者",
+        "stem": "データ管理者",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "数据管理员",
+        "stem": "数据管理员",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "資料管理員",
+        "stem": "資料管理員",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "responsable de datos",
+        "stem": "responsable de datos",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Datenverantwortliche",
+        "stem": "Datenverantwortliche",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "auditor",
+      "definition": "A role that grants access to audit records.",
+      "technicalNames": [
+        "Auditor"
+      ],
+      "en": {
+        "term": "auditor",
+        "stem": "auditor",
+        "forms": [
+          "auditors"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "revidents",
+        "stem": "revident",
+        "forms": [
+          "revident"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "مدقق",
+        "stem": "مدقق",
+        "forms": [
+          "المدقق"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "감사자",
+        "stem": "감사자",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "監査担当者",
+        "stem": "監査担当者",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "审计员",
+        "stem": "审计员",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "稽核員",
+        "stem": "稽核員",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "auditor",
+        "stem": "auditor",
+        "forms": [
+          "auditores"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Prüfer",
+        "stem": "Prüfer",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "cancel",
+      "definition": "End a pending reminder or abandon an interface action.",
+      "technicalNames": [
+        "Cancel",
+        "Cancelled"
+      ],
+      "en": {
+        "term": "cancel",
+        "stem": "cancel",
+        "forms": [
+          "cancelled",
+          "cancellation"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "atcelt",
+        "stem": "atce",
+        "forms": [
+          "atcel",
+          "atceļ"
+        ],
+        "rejected": [],
+        "machineMade": true,
+        "irregular": [
+          {
+            "form": "atcēlāt",
+            "reason": "Second-person plural past tense of atcelt."
+          }
+        ]
+      },
+      "ar": {
+        "term": "إلغاء",
+        "stem": "إلغاء",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true,
+        "irregular": [
+          {
+            "form": "ألغي",
+            "reason": "Conjugated form of إلغاء."
+          },
+          {
+            "form": "ألغيت",
+            "reason": "Conjugated form of إلغاء."
+          },
+          {
+            "form": "ملغى",
+            "reason": "Passive participle of إلغاء."
+          },
+          {
+            "form": "ملغاة",
+            "reason": "Passive participle of إلغاء."
+          }
+        ]
+      },
+      "ko": {
+        "term": "취소",
+        "stem": "취소",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "取消",
+        "stem": "取消",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "取消",
+        "stem": "取消",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "取消",
+        "stem": "取消",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "cancelar",
+        "stem": "cancel",
+        "forms": [
+          "cancelad",
+          "cancelación",
+          "cancel"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "abbrechen",
+        "stem": "brech",
+        "forms": [
+          "brechen"
+        ],
+        "rejected": [],
+        "irregular": [
+          {
+            "form": "abgebrochen",
+            "reason": "Strong past participle."
+          },
+          {
+            "form": "abgebrochene",
+            "reason": "Inflected strong past participle."
+          },
+          {
+            "form": "Abbruch",
+            "reason": "Action noun with vowel alternation."
+          }
+        ],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "clear",
+      "definition": "Set an optional value to empty.",
+      "technicalNames": [
+        "CLEAR",
+        "NULL"
+      ],
+      "en": {
+        "term": "clear",
+        "stem": "clear",
+        "forms": [
+          "cleared",
+          "clearing",
+          "clears"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "notīrīt",
+        "stem": "notīr",
+        "forms": [
+          "notīr"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "إفراغ",
+        "stem": "إفراغ",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true,
+        "irregular": [
+          {
+            "form": "افرغ",
+            "reason": "Imperative of إفراغ without a written hamza."
+          },
+          {
+            "form": "أفرغ",
+            "reason": "Conjugated form of إفراغ."
+          },
+          {
+            "form": "يفرغ",
+            "reason": "Imperfect form of إفراغ."
+          }
+        ]
+      },
+      "ko": {
+        "term": "비우다",
+        "stem": "비우",
+        "forms": [
+          "비우"
+        ],
+        "rejected": [],
+        "irregular": [
+          {
+            "form": "비울",
+            "reason": "Adnominal form of 비우다."
+          },
+          {
+            "form": "비운",
+            "reason": "Completed adnominal form of 비우다."
+          },
+          {
+            "form": "비움",
+            "reason": "Nominal form of 비우다."
+          }
+        ],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "空にする",
+        "stem": "空に",
+        "forms": [
+          "空に"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "清空",
+        "stem": "清空",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "清空",
+        "stem": "清空",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "vaciar",
+        "stem": "vaci",
+        "forms": [
+          "vaciado"
+        ],
+        "rejected": [],
+        "machineMade": true,
+        "irregular": [
+          {
+            "form": "vacía",
+            "reason": "Present or imperative form of vaciar."
+          }
+        ]
+      },
+      "de": {
+        "term": "leeren",
+        "stem": "leer",
+        "forms": [
+          "geleert",
+          "leert"
+        ],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "summary",
+      "definition": "A concise statement of work or a selection of records.",
+      "technicalNames": [
+        "CaseSummary",
+        "Summary"
+      ],
+      "en": {
+        "term": "summary",
+        "stem": "summar",
+        "forms": [
+          "summaries"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "kopsavilkums",
+        "stem": "kopsavilkum",
+        "forms": [
+          "kopsavilkum"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "ملخص",
+        "stem": "ملخص",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "요약",
+        "stem": "요약",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "概要",
+        "stem": "概要",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "摘要",
+        "stem": "摘要",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "摘要",
+        "stem": "摘要",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "resumen",
+        "stem": "resum",
+        "forms": [],
+        "rejected": [],
+        "irregular": [
+          {
+            "form": "resúmenes",
+            "reason": "The plural requires a written stress mark."
+          }
+        ],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Übersicht",
+        "stem": "übersicht",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "copy",
+      "definition": "Put an existing value in another place without changing it.",
+      "technicalNames": [
+        "Clipboard",
+        "Copy"
+      ],
+      "en": {
+        "term": "copy",
+        "stem": "copy",
+        "forms": [
+          "copying"
+        ],
+        "rejected": [],
+        "irregular": [
+          {
+            "form": "copied",
+            "reason": "The final y changes to i before the inflectional ending."
+          },
+          {
+            "form": "copies",
+            "reason": "The final y changes to i before the inflectional ending."
+          }
+        ]
+      },
+      "lv": {
+        "term": "kopēt",
+        "stem": "kopē",
+        "forms": [
+          "kopēšan"
+        ],
+        "rejected": [],
+        "machineMade": true,
+        "irregular": [
+          {
+            "form": "kopijas",
+            "reason": "Inflected noun related to kopēt."
+          }
+        ]
+      },
+      "ar": {
+        "term": "نسخ",
+        "stem": "نسخ",
+        "forms": [
+          "نسخة"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "복사",
+        "stem": "복사",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "コピー",
+        "stem": "コピー",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "复制",
+        "stem": "复制",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "複製",
+        "stem": "複製",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "copiar",
+        "stem": "copi",
+        "forms": [
+          "copia"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "kopieren",
+        "stem": "kopi",
+        "forms": [
+          "Kopie"
+        ],
+        "rejected": [],
+        "machineMade": true
+      }
+    },
+    {
+      "id": "followUp",
+      "definition": "A reminder to take an action on a case, distinct from a deadline.",
+      "technicalNames": [
+        "FOLLOW_UP",
+        "ReminderKind.FollowUp"
+      ],
+      "en": {
+        "term": "follow-up",
+        "stem": "follow-up",
+        "forms": [
+          "follow-ups"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "turpmākā darbība",
+        "stem": "turpmāk",
+        "forms": [
+          "turpmākās darbības",
+          "turpmāko darbību",
+          "turpmākajām darbībām"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "متابعة",
+        "stem": "متابع",
+        "forms": [
+          "متابعات",
+          "متابعتان"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "후속",
+        "stem": "후속",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "フォローアップ",
+        "stem": "フォローアップ",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "跟进",
+        "stem": "跟进",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "跟進",
+        "stem": "跟進",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "seguimiento",
+        "stem": "seguimiento",
+        "forms": [
+          "seguimientos"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Folgemaßnahme",
+        "stem": "folgemaßnahme",
+        "forms": [
+          "Folgemaßnahmen"
+        ],
+        "rejected": [],
+        "machineMade": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../ClaimGrind.Json/ClaimGrind.Json.fsproj" />
+    <Compile Include="RecordedInstant.fs" />
+    <Compile Include="Cursors.fs" />
+    <Compile Include="CheckpointRecord.fs" />
+    <Compile Include="InstallationFormat.fs" />
+    <Compile Include="DecodeProblem.fs" />
+    <Compile Include="VocabularyCodec.fs" />
+    <Compile Include="RecordScalars.fs" />
+    <Compile Include="FinancialCodecs.fs" />
+    <Compile Include="HandlingCodecs.fs" />
+    <Compile Include="RecordCodecs.fs" />
+    <Compile Include="PartCodecs.fs" />
+    <Compile Include="Compartment.fs" />
+    <Compile Include="BindingCodecs.fs" />
+    <Compile Include="InputMapCodecs.fs" />
+    <Compile Include="OperationStructure.fs" />
+    <Compile Include="OperationPublicCodecs.fs" />
+    <Compile Include="OperationRoot.fs" />
+    <Compile Include="RetainedOperation.fs" />
+    <Compile Include="OperationIntent.fs" />
+    <Compile Include="CaseRecord.fs" />
+    <Compile Include="WorkRecord.fs" />
+    <Compile Include="ReminderRecord.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ClaimGrind.Domain/ClaimGrind.Domain.fsproj" />
+  </ItemGroup>
+</Project>
