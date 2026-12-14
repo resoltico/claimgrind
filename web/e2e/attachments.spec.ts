@@ -331,7 +331,9 @@ test("the chooser recovers from read and digest failures without sending the fil
     document.documentElement.dataset["rejectAttachmentDigest"] = "true";
   });
   await select("readable.png");
-  await expect(alert).toHaveText("An internal error occurred. Stop and investigate.");
+  await expect(alert).toHaveText(
+    "The browser could not prepare the selected file. Choose the file again.",
+  );
   await expect(picker).toBeEnabled();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(requests).toEqual([]);

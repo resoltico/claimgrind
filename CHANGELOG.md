@@ -20,6 +20,7 @@
 
 ### Fixed
 
+- Web distinguishes file read failures from browser preparation and preview failures.
 - A rate-limited CLI resend preserves recovery evidence for any earlier dispatch of the same operation.
 - Every file in the CLI archives, and `SOURCE.tar.gz` in the server image, is readable by every user; only the CLI's native host is executable.
 - The Web editor labels stale draft comparison separately from fresh review and identifies the original value as the one your draft was based on.

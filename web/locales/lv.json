@@ -1168,5 +1168,10 @@
     "text": "Pārlūks nesaņēma apstiprinājumu, ka sesijas tika pārtrauktas.",
     "source": "c8d40b4da156",
     "machineMade": true
+  },
+  "ui.attachmentPreparationFailed": {
+    "text": "Pārlūks nevarēja sagatavot atlasīto failu. Izvēlieties failu vēlreiz.",
+    "source": "3c5a2034f3c0",
+    "machineMade": true
   }
 }

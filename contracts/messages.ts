@@ -1291,6 +1291,7 @@ export type MessageArgs = {
   "ui.anyFilter": Readonly<Record<string, never>>;
   "ui.appearance": Readonly<Record<string, never>>;
   "ui.applyFilters": Readonly<Record<string, never>>;
+  "ui.attachmentPreparationFailed": Readonly<Record<string, never>>;
   "ui.attachmentPreviewFailed": Readonly<Record<string, never>>;
   "ui.attachments.cancelTransfer": Readonly<Record<string, never>>;
   "ui.attachments.drop": Readonly<Record<string, never>>;

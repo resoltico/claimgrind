@@ -1168,5 +1168,10 @@
     "text": "浏览器未收到会话已结束的确认。",
     "source": "c8d40b4da156",
     "machineMade": true
+  },
+  "ui.attachmentPreparationFailed": {
+    "text": "浏览器无法准备所选文件。请重新选择文件。",
+    "source": "3c5a2034f3c0",
+    "machineMade": true
   }
 }

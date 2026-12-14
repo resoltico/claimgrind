@@ -1168,5 +1168,10 @@
     "text": "瀏覽器未收到工作階段已結束的確認。",
     "source": "c8d40b4da156",
     "machineMade": true
+  },
+  "ui.attachmentPreparationFailed": {
+    "text": "瀏覽器無法準備所選檔案。請重新選取檔案。",
+    "source": "3c5a2034f3c0",
+    "machineMade": true
   }
 }

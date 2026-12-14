@@ -1168,5 +1168,10 @@
     "text": "Der Browser hat keine Bestätigung erhalten, dass die Sitzungen beendet wurden.",
     "source": "c8d40b4da156",
     "machineMade": true
+  },
+  "ui.attachmentPreparationFailed": {
+    "text": "Der Browser konnte die ausgewählte Datei nicht vorbereiten. Wählen Sie die Datei erneut aus.",
+    "source": "3c5a2034f3c0",
+    "machineMade": true
   }
 }

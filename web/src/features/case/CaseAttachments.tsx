@@ -372,8 +372,9 @@ const captureNotice = (
     case "changed":
       return { kind: "client", reason: "attachmentChanged" };
     case "unreadable":
-    case "failed":
       return { kind: "client", reason: "attachmentUnreadable" };
+    case "failed":
+      return { kind: "client", reason: "attachmentPreparationFailed" };
     case "inactive":
       return null;
   }

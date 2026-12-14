@@ -33,6 +33,7 @@ type ClientNotice =
       reason:
         | "attachmentChanged"
         | "attachmentUnreadable"
+        | "attachmentPreparationFailed"
         | "attachmentSingleFile"
         | "attachmentPreviewFailed"
         | "sessionTerminationUnconfirmed";

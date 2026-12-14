@@ -43,6 +43,8 @@ const renderClientNotice = (
       return renderKey(preferences, "label.attachmentFileChanged");
     case "attachmentUnreadable":
       return renderKey(preferences, "label.attachmentFileUnreadable");
+    case "attachmentPreparationFailed":
+      return renderKey(preferences, "ui.attachmentPreparationFailed");
     case "attachmentSingleFile":
       return renderKey(preferences, "label.attachmentSingleFile");
     case "attachmentPreviewFailed":

@@ -1168,5 +1168,10 @@
     "text": "El navegador no recibió confirmación de que se cerraron las sesiones.",
     "source": "c8d40b4da156",
     "machineMade": true
+  },
+  "ui.attachmentPreparationFailed": {
+    "text": "El navegador no pudo preparar el archivo seleccionado. Vuelva a elegir el archivo.",
+    "source": "3c5a2034f3c0",
+    "machineMade": true
   }
 }
