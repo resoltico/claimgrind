@@ -1414,6 +1414,11 @@
     "source": "6cb433514387",
     "machineMade": true
   },
+  "notice.outcomeCheckRequired": {
+    "text": "تعذر تأكيد تسجيل هذا التغيير. ابحث عن العملية باستخدام معرّف العملية الأصلي.",
+    "source": "3c602261e7d5",
+    "machineMade": true
+  },
   "notice.outcomeUnknown": {
     "text": "تعذر تأكيد تسجيل هذا التغيير. أرسله مجددًا؛ لا يمكن تسجيله مرتين.",
     "source": "eee61e7f5874",

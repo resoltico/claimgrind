@@ -96,6 +96,7 @@ it("admits the authored shared operation settlement cases", () => {
     mayHaveRecorded,
     canResendExact,
     keepFreshRecovery,
+    keepPriorRecovery,
   } of settlements) {
     expect(replyConsequences[observation as keyof typeof replyConsequences]).toEqual({
       settlement,
@@ -103,6 +104,7 @@ it("admits the authored shared operation settlement cases", () => {
       mayHaveRecorded,
       canResendExact,
       keepFreshRecovery,
+      keepPriorRecovery,
     });
   }
 });

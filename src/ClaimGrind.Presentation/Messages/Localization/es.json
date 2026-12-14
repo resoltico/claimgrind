@@ -1404,6 +1404,11 @@
     "source": "a91c7c51f54b",
     "machineMade": true
   },
+  "notice.outcomeCheckRequired": {
+    "text": "No pudimos confirmar si este cambio se registró. Busca la operación con su ID de operación original.",
+    "source": "3c602261e7d5",
+    "machineMade": true
+  },
   "notice.outcomeUnknown": {
     "text": "No pudimos confirmar si este cambio se registró. Envíalo de nuevo; no puede registrarse dos veces.",
     "source": "eee61e7f5874",

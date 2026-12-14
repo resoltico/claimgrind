@@ -21,7 +21,7 @@ import { Dialog } from "../../ui/Dialog";
 import { OperationForm, OperationFormActions, type OperationFormProps } from "./OperationForm";
 import { OperationReview } from "./OperationReview";
 import type { OperationModel } from "../../operation/useOperation";
-type PendingEntry = {
+type MetadataEntry = {
   label: string;
   value: string;
   identifier?: boolean;
@@ -30,12 +30,12 @@ type PendingEntry = {
 const pendingMetadata = (
   model: OperationModel,
   p: ReturnType<typeof usePresentation>,
-): ReadonlyArray<PendingEntry> => {
+): ReadonlyArray<MetadataEntry> => {
   const command = model.prepared?.input;
   if (command === undefined) {
     return [];
   }
-  const entries: PendingEntry[] = [
+  const entries: MetadataEntry[] = [
     { label: p.fieldLabel("operationId"), value: command.operationId, identifier: true },
     { label: p.fieldLabel("act"), value: command.task },
   ];
@@ -54,7 +54,7 @@ const pendingMetadata = (
   return entries;
 };
 
-const PendingMetadata = ({ metadata }: { metadata: ReadonlyArray<PendingEntry> }) => (
+const OperationMetadata = ({ metadata }: { metadata: ReadonlyArray<MetadataEntry> }) => (
   <dl>
     {metadata.map(({ label, value, identifier }) => (
       <div key={label}>
@@ -76,7 +76,7 @@ const UnknownOperation = ({ model }: { model: OperationModel }) => {
     }
   }, [model.busy]);
   const metadata = pendingMetadata(model, p);
-  const reason = model.recoveryOnly ? "unresolved" : "outcomeUnknown";
+  const reason = model.recoveryOnly ? "outcomeCheckRequired" : "outcomeUnknown";
   const notice =
     model.notice?.kind === "local" && model.notice.reason === reason ? null : model.notice;
   return (
@@ -90,7 +90,7 @@ const UnknownOperation = ({ model }: { model: OperationModel }) => {
         />
       </h2>
       <TechnicalDetails>
-        <PendingMetadata metadata={metadata} />
+        <OperationMetadata metadata={metadata} />
       </TechnicalDetails>
       {model.recoveryOnly ? null : <p>{p.text("ui.retryExactDescription")}</p>}
       {notice === null ? null : (
@@ -304,11 +304,22 @@ const OperationSurface = ({
   review: { body: ReactNode; actions: ReactNode } | null;
 }) => {
   const { model, disclosureAvailable = true } = props;
+  const p = usePresentation();
   if (model.phase === "RECORDED" && model.notice !== null) {
+    const operationId = model.prepared?.input.operationId;
     return (
-      <p role="status">
-        <NoticeView value={model.notice} />
-      </p>
+      <>
+        <p role="status">
+          <NoticeView value={model.notice} />
+        </p>
+        {model.ownerVerified && operationId !== undefined ? (
+          <OperationMetadata
+            metadata={[
+              { label: p.fieldLabel("operationId"), value: operationId, identifier: true },
+            ]}
+          />
+        ) : null}
+      </>
     );
   }
   if (model.priorUncertain) {

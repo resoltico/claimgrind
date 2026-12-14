@@ -1404,6 +1404,11 @@
     "source": "a91c7c51f54b",
     "machineMade": true
   },
+  "notice.outcomeCheckRequired": {
+    "text": "无法确认此更改是否已记录。请使用原始操作 ID 查询该操作。",
+    "source": "3c602261e7d5",
+    "machineMade": true
+  },
   "notice.outcomeUnknown": {
     "text": "无法确认此更改是否已记录。请重新发送；不会重复记录。",
     "source": "eee61e7f5874",

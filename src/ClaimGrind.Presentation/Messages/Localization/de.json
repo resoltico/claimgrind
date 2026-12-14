@@ -1404,6 +1404,11 @@
     "source": "a91c7c51f54b",
     "machineMade": true
   },
+  "notice.outcomeCheckRequired": {
+    "text": "Es ließ sich nicht bestätigen, ob diese Änderung erfasst wurde. Suchen Sie den Vorgang anhand seiner ursprünglichen Vorgangs-ID.",
+    "source": "3c602261e7d5",
+    "machineMade": true
+  },
   "notice.outcomeUnknown": {
     "text": "Es ließ sich nicht bestätigen, ob diese Änderung erfasst wurde. Senden Sie sie erneut; sie kann nicht doppelt erfasst werden.",
     "source": "eee61e7f5874",

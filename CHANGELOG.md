@@ -20,6 +20,7 @@
 
 ### Fixed
 
+- A recorded change with a withheld receipt shows its copyable operation ID. Unconfirmed attachment uploads direct users to check the original operation.
 - Web distinguishes file read failures from browser preparation and preview failures.
 - A rate-limited CLI resend preserves recovery evidence for any earlier dispatch of the same operation.
 - Every file in the CLI archives, and `SOURCE.tar.gz` in the server image, is readable by every user; only the CLI's native host is executable.

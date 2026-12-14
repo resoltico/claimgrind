@@ -421,7 +421,7 @@ let settlementContract =
 
             Expect.equal
                 (ChangeConsequence.keepRecovery true consequence)
-                (not (boolean "final"))
+                (boolean "keepPriorRecovery")
                 token
 
             let endpoint = item.GetProperty("endpoint").GetString() |> nonNull

@@ -145,7 +145,8 @@ module TypeScript =
             settlesRecovery = ChangeConsequence.settlesRecovery effect
             mayHaveRecorded = effect.MayHaveRecorded
             canResendExact = effect.CanResendExact
-            keepFreshRecovery = effect.KeepFreshRecovery
+            keepFreshRecovery = ChangeConsequence.keepRecovery false effect
+            keepPriorRecovery = ChangeConsequence.keepRecovery true effect
         |}
 
     let source identity =

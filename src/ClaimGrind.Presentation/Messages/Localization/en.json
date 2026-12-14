@@ -1602,6 +1602,13 @@
       "receipt"
     ]
   },
+  "notice.outcomeCheckRequired": {
+    "text": "We could not confirm whether this change was recorded. Look up the operation using its original operation ID.",
+    "terms": [
+      "change",
+      "operationId"
+    ]
+  },
   "notice.outcomeUnknown": {
     "text": "We could not confirm whether this change was recorded. Send it again; it cannot be recorded twice.",
     "terms": [

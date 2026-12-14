@@ -26,6 +26,12 @@ type Reply = ApiResult<
   | ServiceResponse<typeof apiEndpoints.operationExecute>
   | ServiceResponse<typeof apiEndpoints.operationPreview>
 >;
+const completionNotice = (result: Reply, recoveryOnly: boolean) => {
+  const notice = resultNotice(result);
+  return recoveryOnly && notice.kind === "local" && notice.reason === "outcomeUnknown"
+    ? ({ kind: "local", reason: "outcomeCheckRequired" } as const)
+    : notice;
+};
 const completion = (
   effect: Extract<
     OperationEffect,
@@ -57,17 +63,18 @@ const completion = (
     }
   }
   const uncertain = effect.kind === "EXECUTE" && consequence.mayHaveRecorded;
+  const recoveryOnly = uncertain && !(consequence.canResendExact && canResend);
   return {
     type: "REFUSE",
     identity: effect.identity,
-    notice: resultNotice(result),
+    notice: completionNotice(result, recoveryOnly),
     target: null,
     rejection:
       result.kind === "outcome" && result.value.outcome.kind === replyKinds.REJECTED
         ? result.value.outcome.rejection
         : undefined,
     uncertain,
-    recoveryOnly: uncertain && !(consequence.canResendExact && canResend),
+    recoveryOnly,
     disclosure: isDisclosureRefused(result),
   };
 };
@@ -360,10 +367,11 @@ const executeOwnedAttempt = async (
     };
   }
   const { action, consequence } = prepared.value;
-  if (
-    consequence.settlesRecovery ||
-    (prepared.publication === "inserted" && !consequence.keepFreshRecovery)
-  ) {
+  const keep =
+    prepared.publication === "inserted"
+      ? consequence.keepFreshRecovery
+      : consequence.keepPriorRecovery;
+  if (!keep) {
     await settleAttempt(journal, context.attempts, owned);
   }
   return action;

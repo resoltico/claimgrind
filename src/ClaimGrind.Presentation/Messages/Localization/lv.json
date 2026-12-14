@@ -1414,6 +1414,11 @@
     "source": "6cb433514387",
     "machineMade": true
   },
+  "notice.outcomeCheckRequired": {
+    "text": "Neizdevās apstiprināt, vai šī izmaiņa tika reģistrēta. Atrodiet izmaiņas, izmantojot sākotnējo operācijas ID.",
+    "source": "3c602261e7d5",
+    "machineMade": true
+  },
   "notice.outcomeUnknown": {
     "text": "Neizdevās apstiprināt, vai šī izmaiņa tika reģistrēta. Nosūtiet to vēlreiz; to nevar reģistrēt divreiz.",
     "source": "eee61e7f5874",

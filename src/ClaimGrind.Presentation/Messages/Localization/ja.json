@@ -1404,6 +1404,11 @@
     "source": "a91c7c51f54b",
     "machineMade": true
   },
+  "notice.outcomeCheckRequired": {
+    "text": "この変更が記録されたか確認できませんでした。元の操作IDを使って操作を照会してください。",
+    "source": "3c602261e7d5",
+    "machineMade": true
+  },
   "notice.outcomeUnknown": {
     "text": "この変更が記録されたか確認できませんでした。再送信してください。二重に記録されることはありません。",
     "source": "eee61e7f5874",

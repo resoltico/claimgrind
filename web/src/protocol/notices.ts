@@ -20,6 +20,7 @@ export type LocalNoticeReason =
   | "missingCsrf"
   | "receiptUnavailable"
   | "outcomeUnknown"
+  | "outcomeCheckRequired"
   | "notAccepted"
   | "unresolved"
   | "recoveryUnavailable"
