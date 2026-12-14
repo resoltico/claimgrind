@@ -158,60 +158,67 @@ it("fences refreshed conflict observations by correlation identity and session",
     }),
   ).toBe(replacement);
 });
-it("refuses implicit preview and re-preparation for a different case target", () => {
-  const state = conflicted();
-  const snapshot = state.disclosed.conflict!;
-  const observed = operationReducer(state, {
-    type: "CONFLICT_OBSERVED",
-    identity: effect(),
-    conflictId: snapshot.identity.id,
-    value: {
-      current: {
-        ...current,
-        subject: { ...current.subject, revision: 8 },
-      },
-      revision: 8,
-      latestSeeds: {},
-    },
-  });
-  const prepared = prepareRequest("operation.execute", {
-    operationId: secondId,
-    task: "case.close",
-    binding: {
-      kind: "CASE",
-      target: {
-        kind: "REFERENCE",
-        caseReference: "CC-6990-QC0Q-HE04-SVXM-94",
-      },
-      expectedRevision: 8,
-    },
-    inputs: { "field:outcome": "OTHER" },
-  });
-  expect(
-    operationReducer(observed, {
-      type: "REVIEW_LATEST",
-      identity: effect("new-review"),
+it.each([
+  {
+    reason: "a different target",
+    target: { kind: "REFERENCE", caseReference: "CC-6990-QC0Q-HE04-SVXM-94" },
+    expectedRevision: 8,
+  },
+  { reason: "an older revision than the comparison", target: stableTarget, expectedRevision: 7 },
+] as const)(
+  "refuses implicit preview and re-preparation for $reason",
+  ({ target, expectedRevision }) => {
+    const state = conflicted();
+    const snapshot = state.disclosed.conflict!;
+    const observed = operationReducer(state, {
+      type: "CONFLICT_OBSERVED",
+      identity: effect(),
       conflictId: snapshot.identity.id,
-      generation: observed.draft.generation,
-      values: observed.draft.values,
-      source: {
-        prepared,
-        submittedRows: {},
+      value: {
+        current: {
+          ...current,
+          subject: { ...current.subject, revision: 8 },
+        },
+        revision: 8,
+        latestSeeds: {},
       },
-    }),
-  ).toBe(observed);
-  expect(
-    operationReducer(observed, {
-      type: "PREVIEW",
-      identity: effect("implicit"),
-      generation: observed.draft.generation,
-      source: {
-        prepared,
-        submittedRows: {},
+    });
+    const prepared = prepareRequest("operation.execute", {
+      operationId: secondId,
+      task: "case.close",
+      binding: {
+        kind: "CASE",
+        target,
+        expectedRevision,
       },
-    }),
-  ).toBe(observed);
-});
+      inputs: { "field:outcome": "OTHER" },
+    });
+    expect(
+      operationReducer(observed, {
+        type: "REVIEW_LATEST",
+        identity: effect("new-review"),
+        conflictId: snapshot.identity.id,
+        generation: observed.draft.generation,
+        values: observed.draft.values,
+        source: {
+          prepared,
+          submittedRows: {},
+        },
+      }),
+    ).toBe(observed);
+    expect(
+      operationReducer(observed, {
+        type: "PREVIEW",
+        identity: effect("implicit"),
+        generation: observed.draft.generation,
+        source: {
+          prepared,
+          submittedRows: {},
+        },
+      }),
+    ).toBe(observed);
+  },
+);
 
 it("refreshes both erasure preconditions from the supplied current action after a root revision conflict", () => {
   const target = { kind: "REFERENCE" as const, caseReference: "CC-3PBY-1JRP-Z70W-2VXH-71" };

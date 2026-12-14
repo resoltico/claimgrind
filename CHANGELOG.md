@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The Web editor labels stale draft comparison separately from fresh review and identifies the original value as the one your draft was based on.
+- Conflict comparisons show when an authorized field has no recorded value and keep the draft column in sync with the values sent for fresh review.
+- CLI help groups amount and currency where they must be set or cleared together and explains which updates can accompany clearing a decision.
+
 ## [0.1.0] - 2026-12-14
 
 - Public release.

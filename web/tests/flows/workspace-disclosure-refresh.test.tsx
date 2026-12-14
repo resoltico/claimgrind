@@ -243,6 +243,7 @@ const RefreshDisclosure = () => {
   );
 };
 it("keeps the requested case route while an actual read refusal removes every current fact", async () => {
+  await import("../../src/features/case/CaseDetail");
   let stage: "visible" | "hidden" | "denied" = "visible";
   mockEndpoint("context").mockImplementation(() =>
     Promise.resolve(
@@ -289,19 +290,19 @@ it("keeps the requested case route while an actual read refusal removes every cu
       ],
     },
   );
+  const refusal = deferred<ApiResult<ServiceResponse<"case.get">>>();
   const caseRead = mockEndpoint("case.get").mockImplementation(() =>
-    Promise.resolve(
-      stage === "visible"
-        ? outcome(humanReadReply("case.get", visible))
-        : outcome({ representation: "HUMAN", outcome: unavailable }),
-    ),
+    stage === "denied"
+      ? refusal.promise
+      : Promise.resolve(outcome(humanReadReply("case.get", visible))),
   );
   mockEndpoint("case.timeline").mockResolvedValue(
     outcome({
       ...humanReadReply("case.timeline", timelineDocument()),
     }),
   );
-  navigate(casePath(current.subject.caseId));
+  const path = casePath(current.subject.caseId);
+  navigate(path);
   const user = userEvent.setup();
   render(
     <>
@@ -309,9 +310,8 @@ it("keeps the requested case route while an actual read refusal removes every cu
       <RefreshDisclosure />
     </>,
   );
-  await waitFor(() => {
-    expect(document.body).toHaveTextContent("CURRENT_FACT_CANARY");
-  });
+  const visibleFact = () => screen.findByText("CURRENT_FACT_CANARY", {}, { timeout: 5_000 });
+  expect(await visibleFact()).toBeVisible();
   const submitted = caseRead.mock.calls.length;
   stage = "hidden";
   await user.click(screen.getByRole("button", { name: "Refresh disclosure" }));
@@ -321,12 +321,31 @@ it("keeps the requested case route while an actual read refusal removes every cu
   expect(document.body).not.toHaveTextContent("CURRENT_FACT_CANARY");
   expect(caseRead).toHaveBeenCalledTimes(submitted);
   expect(screen.getByRole("heading", { name: "Case detail", level: 1 })).toBeVisible();
+  expect(window.location.pathname).toBe(path);
+
+  stage = "visible";
+  await user.click(screen.getByRole("button", { name: "Refresh disclosure" }));
+  expect(await visibleFact()).toBeVisible();
+  expect(screen.getByRole("button", { name: "More actions" })).toBeVisible();
+  const beforeRefusal = caseRead.mock.calls.length;
   stage = "denied";
   await user.click(screen.getByRole("button", { name: "Refresh disclosure" }));
   await waitFor(() => {
-    expect(caseRead.mock.calls.length).toBeGreaterThan(submitted);
-    expect(screen.getByRole("alert")).toBeVisible();
+    expect(caseRead).toHaveBeenCalledTimes(beforeRefusal + 1);
   });
+  expect(caseRead.mock.calls[beforeRefusal]?.[1]).toEqual({
+    target: { kind: "ID", caseId: current.subject.caseId },
+  });
+  expect(caseRead.mock.results[beforeRefusal]?.value).toBe(refusal.promise);
+  expect(window.location.pathname).toBe(path);
+  await act(async () => {
+    refusal.finish(outcome({ representation: "HUMAN", outcome: unavailable }));
+    await refusal.promise;
+  });
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This item does not exist, or you do not have access to it.",
+  );
+  expect(window.location.pathname).toBe(path);
   expect(
     screen.getByRole("heading", {
       name: (_name, element) => element.id === "case-detail-title",
@@ -335,6 +354,7 @@ it("keeps the requested case route while an actual read refusal removes every cu
   ).toBeVisible();
   expect(document.body).not.toHaveTextContent("CURRENT_FACT_CANARY");
   expect(document.querySelector('.record-view [data-entry="policyNumber"]')).toBeNull();
+  expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
 });
 
 it.each(["NO_ROLES", "DISABLED"] as const)(

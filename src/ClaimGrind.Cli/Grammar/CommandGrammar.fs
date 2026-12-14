@@ -461,10 +461,11 @@ module CommandGrammar =
                     true
                 | _ -> false)
 
-        let arguments =
+        let named =
             declarations
             |> List.filter (fun input ->
-                not (input.Name = TaskInputId.CaseId && positionalCaseAlternative)
+                input.Argument = CommandArgument.Named
+                && not (input.Name = TaskInputId.CaseId && positionalCaseAlternative)
                 && not (List.contains input relatedFlags)
                 && not (
                     selectsGrantScope operation
@@ -472,29 +473,64 @@ module CommandGrammar =
                         input.Name
                         [ TaskInputId.CaseId; SubmissionDeclarations.caseReferenceInput ]
                 ))
-            |> List.choose (fun input ->
-                match input.Argument with
-                | CommandArgument.Implicit
-                | CommandArgument.Operand -> None
-                | CommandArgument.Named ->
-                    let suffix = placeholder input.Atom
 
-                    let text =
+        let namedIds = named |> List.map _.Name |> Set.ofList
+
+        // A pair points to its second member. Grouping by that member preserves declaration order.
+        let groups =
+            named
+            |> List.groupBy (fun input ->
+                input.Declaration.PairedWith
+                |> Option.filter (fun peer -> Set.contains peer namedIds)
+                |> Option.defaultValue input.Name)
+            |> List.map snd
+
+        let required input =
+            input.Required
+            && not (draft && input.Declaration.Source = InputSource.ExpectedRevision)
+
+        let clearFlag (input: CommandInput) =
+            "--clear-" + kebab (inputName input.Name)
+
+        let clearTogether group =
+            List.length group > 1
+            && not (List.exists required group)
+            && List.forall (canClear operation) group
+
+        let pairedClears =
+            groups
+            |> List.filter clearTogether
+            |> List.collect (List.map _.Name)
+            |> Set.ofList
+
+        let arguments =
+            groups
+            |> List.map (fun group ->
+                let values =
+                    group
+                    |> List.map (fun input ->
+                        let suffix = placeholder input.Atom
+
                         "--"
                         + kebab (inputName input.Name)
-                        + (if suffix = "" then "" else " " + suffix)
+                        + (if suffix = "" then "" else " " + suffix))
+                    |> String.concat " "
 
-                    let required =
-                        input.Required
-                        && not (draft && input.Declaration.Source = InputSource.ExpectedRevision)
+                let syntax =
+                    if List.exists required group then
+                        values
+                    elif clearTogether group then
+                        "["
+                        + values
+                        + " | "
+                        + (group |> List.map clearFlag |> String.concat " ")
+                        + "]"
+                    else
+                        "[" + values + "]"
 
-                    let syntax = if required then text else "[" + text + "]"
-
-                    Some(
-                        match input.Atom with
-                        | CommandAtom.Choices _ -> syntax + "..."
-                        | _ -> syntax
-                    ))
+                match group with
+                | [ { Atom = CommandAtom.Choices _ } ] -> syntax + "..."
+                | _ -> syntax)
 
 
         let textSources =
@@ -511,8 +547,8 @@ module CommandGrammar =
         let clears =
             declarations
             |> List.choose (fun input ->
-                if canClear operation input then
-                    Some("[--clear-" + kebab (inputName input.Name) + "]")
+                if canClear operation input && not (Set.contains input.Name pairedClears) then
+                    Some("[" + clearFlag input + "]")
                 else
                     None)
 

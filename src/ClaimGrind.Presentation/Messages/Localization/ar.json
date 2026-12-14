@@ -2525,8 +2525,8 @@
     "machineMade": true
   },
   "group.decision.rule": {
-    "text": "احتفظ بالقرار أو حدّث البيانات المختارة أو أفرغ خانة القرار. يجب إدخال المبلغ والعملة معًا.",
-    "source": "76320d908964",
+    "text": "احتفظ بالقرار أو حدّث البيانات المختارة أو أفرغ خانة القرار. عند مسح القرار، اترك حقوله فارغة. لا يزال بإمكانك تحديث بيانات التسجيل. يجب إدخال المبلغ والعملة معًا.",
+    "source": "70dd65bc24b4",
     "machineMade": true
   },
   "group.decision.hint": {
@@ -5955,8 +5955,8 @@
     "machineMade": true
   },
   "label.conflictReviewed": {
-    "text": "القيمة التي راجعتها",
-    "source": "4c9b92607c03",
+    "text": "القيمة التي استندت إليها مسودتك",
+    "source": "262f6aca7356",
     "machineMade": true
   },
   "label.conflictDraft": {

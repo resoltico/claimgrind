@@ -744,6 +744,11 @@
     "source": "69b1810710e3",
     "machineMade": true
   },
+  "ui.conflict.compareLatest": {
+    "text": "최신 내용과 비교",
+    "source": "9d02a957fce9",
+    "machineMade": true
+  },
   "ui.conflict.reviewLatest": {
     "text": "최신 버전 기준 검토",
     "source": "f0124537d549",

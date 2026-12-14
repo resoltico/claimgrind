@@ -175,6 +175,7 @@ it("retains an erased current-case status without inventing editable facts or a 
     throw new Error("Expected the erased status.");
   }
   expect(result.value.revision).toBeNull();
+  expect(result.value.latestSeeds).toBeNull();
   expect(result.value.current.disclosure).toBe("ERASED");
   expect(get).not.toHaveBeenCalled();
 });

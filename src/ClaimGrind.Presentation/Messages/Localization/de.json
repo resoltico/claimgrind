@@ -2390,8 +2390,8 @@
     "machineMade": true
   },
   "group.decision.rule": {
-    "text": "Behalten Sie die Entscheidung bei, aktualisieren Sie ausgewählte Daten oder leeren Sie die Entscheidung. Geben Sie Betrag und Währung gemeinsam an.",
-    "source": "76320d908964",
+    "text": "Behalten Sie die Entscheidung bei, aktualisieren Sie ausgewählte Daten oder leeren Sie die Entscheidung. Lassen Sie beim Leeren der Entscheidung deren Felder leer. Sie können weiterhin Registrierungsdaten aktualisieren. Geben Sie Betrag und Währung gemeinsam an.",
+    "source": "70dd65bc24b4",
     "machineMade": true
   },
   "group.decision.hint": {
@@ -5955,8 +5955,8 @@
     "machineMade": true
   },
   "label.conflictReviewed": {
-    "text": "Von Ihnen geprüfter Wert",
-    "source": "4c9b92607c03",
+    "text": "Wert, auf dem Ihr Entwurf basiert",
+    "source": "262f6aca7356",
     "machineMade": true
   },
   "label.conflictDraft": {

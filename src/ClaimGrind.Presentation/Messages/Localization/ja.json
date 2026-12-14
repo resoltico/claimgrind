@@ -2390,8 +2390,8 @@
     "machineMade": true
   },
   "group.decision.rule": {
-    "text": "決定を維持するか、選択した情報を更新するか、決定を空にします。金額と通貨は同時に指定してください。",
-    "source": "76320d908964",
+    "text": "決定を維持するか、選択した情報を更新するか、決定を空にします。決定をクリアする場合は、その決定の項目を空欄にしてください。登録情報は引き続き更新できます。金額と通貨は同時に指定してください。",
+    "source": "70dd65bc24b4",
     "machineMade": true
   },
   "group.decision.hint": {
@@ -5955,8 +5955,8 @@
     "machineMade": true
   },
   "label.conflictReviewed": {
-    "text": "確認した値",
-    "source": "4c9b92607c03",
+    "text": "下書きの基になった値",
+    "source": "262f6aca7356",
     "machineMade": true
   },
   "label.conflictDraft": {

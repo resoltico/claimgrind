@@ -18,6 +18,7 @@ import type {
 import { expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor } from "../support/presentation-test-support";
+import { within } from "@testing-library/react";
 import { timelineDocument } from "../support/timeline-document.fixtures";
 import { humanReadHttpReply } from "../support/human-read-reply.fixtures";
 import { definition, fields } from "../support/service-ui.fixtures";
@@ -461,6 +462,12 @@ it("seeds the bounded conflict range, pages its issued cursor, and explicitly re
   });
   expect(field).toHaveValue("My retained draft");
   expect(JSON.stringify(observed.mock.calls.at(-1)?.[0])).toContain("Latest stored name");
+  expect(screen.getByRole("columnheader", { name: "Value your draft was based on" })).toBeVisible();
+  expect(
+    within(screen.getByRole("row", { name: /^Policy number /u }))
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent),
+  ).toEqual(["Latest stored name", "Original name", "My retained draft"]);
   expect(
     document.querySelectorAll(
       ".revision-conflict .region-timeline > li, .revision-conflict .table-view tbody > tr",
@@ -684,6 +691,18 @@ it.each(["NONE", "SUMMARY"] as const)(
       ),
     ).toBeNull();
     expect(field).toHaveValue("My retained draft");
+    expect(
+      screen.getByRole("columnheader", { name: "Value your draft was based on" }),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole("row", { name: /^Policy number /u }))
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual([
+      "After access change",
+      "You do not have access to these changes.",
+      "My retained draft",
+    ]);
     expect(previews).toBe(1);
   },
 );

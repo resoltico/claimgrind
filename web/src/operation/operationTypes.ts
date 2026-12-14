@@ -41,7 +41,7 @@ export type ConflictSource = LocalSource & {
 export type ConflictObservation = {
   readonly current: CaseDocument;
   readonly revision: number | null;
-  readonly latestSeeds: FormValues;
+  readonly latestSeeds: FormValues | null;
 };
 export type RevisionConflictSnapshot = {
   readonly identity: EffectIdentity;
