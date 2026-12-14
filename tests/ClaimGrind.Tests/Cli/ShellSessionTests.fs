@@ -194,7 +194,7 @@ type private ObservedOutput(onWrite: unit -> unit) =
 let private interruptAroundPublication () =
     task {
         let fixture =
-            Environment.GetEnvironmentVariable "CLAIMGRIND_ATTACHMENT_TEST_NO_HARDLINK_DIRECTORY"
+            Environment.GetEnvironmentVariable "CLAIMGRIND_ATTACHMENT_TEST_CROSS_DEVICE_DIRECTORY"
             |> Option.ofObj
 
         let directory =

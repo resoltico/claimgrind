@@ -438,6 +438,7 @@ verify_interrupted_bootstrap "${production[@]}"
 verify_interrupted_bootstrap "${compose[@]}"
 
 start --build
+bash "${root}/eng/check-server-image.sh" "${evaluation_project}-runtime"
 first_installation="$(set -e; installation_id INITIALIZED)"
 verify_cold_identity_dependency() {
   local url="https://localhost:${web_port}" status
@@ -483,6 +484,7 @@ echo "Compose restart smoke passed: the installation survived down and up."
 
 # Start the production template with this checkout's exact final image and the disposable
 # identity and witness on the evaluation network. No registry image is fetched or published.
+# Its business zone observes daylight saving, so initialization reads the image's time-zone data.
 "${compose[@]}" stop web
 qualification_network="${evaluation_project}-qualification-dependencies"
 qualification_network_id="$(docker network create "${qualification_network}")"
@@ -515,7 +517,7 @@ YAML
 production+=(-f "${production_override}")
 "${production[@]}" up --wait --wait-timeout 120 -d postgres
 owner_subject="$(sed -n 's/^CLAIMGRIND_OWNER_SUBJECT=//p' "${config}/compose.env")"
-"${production[@]}" --profile administration run --rm administration initialize Etc/UTC \
+"${production[@]}" --profile administration run --rm administration initialize Europe/Riga \
   --owner-issuer "https://identity.localhost:${identity_port}/realms/claimgrind" \
   --owner-subject "${owner_subject}" --owner-name 'Synthetic production-template owner' \
   --owner-role CASE_HANDLER --owner-role PAYMENT_RECORDER --owner-role DATA_STEWARD

@@ -11,12 +11,13 @@ open Microsoft.AspNetCore.Http
 open Microsoft.Extensions.Logging
 open ClaimGrind.Server
 
-let certificate () =
+/// A self-issued TLS root that is also the server certificate for the named hosts.
+let certificateFor (names: string list) =
     use key = RSA.Create(2048)
 
     let request =
         CertificateRequest(
-            "CN=probe.localhost",
+            "CN=" + List.head names,
             key,
             HashAlgorithmName.SHA256,
             RSASignaturePadding.Pkcs1
@@ -31,9 +32,12 @@ let certificate () =
         )
     )
 
-    let names = SubjectAlternativeNameBuilder()
-    names.AddDnsName("probe.localhost")
-    request.CertificateExtensions.Add(names.Build())
+    let alternatives = SubjectAlternativeNameBuilder()
+
+    for name in names do
+        alternatives.AddDnsName name
+
+    request.CertificateExtensions.Add(alternatives.Build())
     let usages = OidCollection()
     usages.Add(Oid("1.3.6.1.5.5.7.3.1")) |> ignore
     request.CertificateExtensions.Add(X509EnhancedKeyUsageExtension(usages, false))
@@ -49,6 +53,8 @@ let certificate () =
         "",
         X509KeyStorageFlags.DefaultKeySet
     )
+
+let certificate () = certificateFor [ "probe.localhost" ]
 
 let withServer (work: X509Certificate2 -> WebBinding -> Task<unit>) =
     task {

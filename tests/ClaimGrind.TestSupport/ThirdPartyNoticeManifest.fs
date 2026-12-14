@@ -151,6 +151,83 @@ let exactFile expected actual =
     let bytes = File.ReadAllBytes expected
     require (bytes.Length > 0 && bytes = File.ReadAllBytes actual)
 
+/// The source inventory eng/source-archive.sh publishes: Git index membership in a checkout,
+/// otherwise the SOURCE-FILES inventory of an extracted source archive.
+let sourceInventory root =
+    if
+        Directory.Exists(Path.Combine(root, ".git"))
+        || File.Exists(Path.Combine(root, ".git"))
+    then
+        let start =
+            Diagnostics.ProcessStartInfo(
+                "git",
+                WorkingDirectory = root,
+                RedirectStandardOutput = true,
+                UseShellExecute = false
+            )
+
+        for argument in [ "ls-files"; "-z" ] do
+            start.ArgumentList.Add argument
+
+        use git = Diagnostics.Process.Start start |> nonNull
+        use bytes = new MemoryStream()
+        git.StandardOutput.BaseStream.CopyTo bytes
+        git.WaitForExit()
+        require (git.ExitCode = 0)
+        bytes.ToArray()
+    else
+        File.ReadAllBytes(Path.Combine(root, "SOURCE-FILES"))
+
+/// Require the delivered source archive to hold exactly the source inventory, with current bytes,
+/// plus the SOURCE-FILES inventory itself. Compressed bytes and tar metadata are not compared.
+let sourceComplete root (archivePath: string) =
+    let inventory = sourceInventory root
+
+    let expected =
+        Text.Encoding.UTF8.GetString(inventory).Split('\000', StringSplitOptions.RemoveEmptyEntries)
+        |> Array.toList
+
+    require (not expected.IsEmpty && expected.Length = (Set.ofList expected).Count)
+    require (not (List.contains "SOURCE-FILES" expected))
+    require (File.Exists archivePath)
+    use compressed = File.OpenRead archivePath
+
+    use archive =
+        new System.IO.Compression.GZipStream(
+            compressed,
+            System.IO.Compression.CompressionMode.Decompress
+        )
+
+    use reader = new System.Formats.Tar.TarReader(archive)
+    let found = Collections.Generic.HashSet<string>(StringComparer.Ordinal)
+    let wanted = Set.ofList expected
+    let mutable entry = reader.GetNextEntry()
+
+    while not (isNull entry) do
+        let item = nonNull entry
+
+        require (
+            (item.EntryType = System.Formats.Tar.TarEntryType.RegularFile
+             || item.EntryType = System.Formats.Tar.TarEntryType.V7RegularFile)
+            && found.Add item.Name
+        )
+
+        use bytes = new MemoryStream()
+
+        match Option.ofObj item.DataStream with
+        | Some data -> data.CopyTo bytes
+        | None -> ()
+
+        if item.Name = "SOURCE-FILES" then
+            require (bytes.ToArray() = inventory)
+        else
+            require (Set.contains item.Name wanted)
+            require (bytes.ToArray() = File.ReadAllBytes(Path.Combine(root, item.Name)))
+
+        entry <- reader.GetNextEntry()
+
+    require (found.Count = expected.Length + 1 && found.Contains "SOURCE-FILES")
+
 let delivered root directory =
     let owner = Path.Combine(root, "eng/licenses")
     let output = Path.Combine(directory, "licenses")
@@ -168,30 +245,5 @@ let delivered root directory =
     for file in [ "LICENSE"; "PROJECT-NOTICE.md"; "LICENSE-COMMERCIAL.md" ] do
         exactFile (Path.Combine(root, file)) (Path.Combine(directory, file))
 
-    let source = Path.Combine(directory, "SOURCE.tar.gz")
-    require (File.Exists source)
-    use compressed = File.OpenRead source
-
-    use archive =
-        new System.IO.Compression.GZipStream(
-            compressed,
-            System.IO.Compression.CompressionMode.Decompress
-        )
-
-    use reader = new System.Formats.Tar.TarReader(archive)
-    let mutable found = false
-    let mutable entry = reader.GetNextEntry()
-
-    while not (isNull entry) do
-        let item = nonNull entry
-
-        if item.Name = "src/ClaimGrind.Wire/LegalNotice.fs" then
-            use bytes = new MemoryStream()
-            (nonNull item.DataStream).CopyTo bytes
-            require (bytes.ToArray() = File.ReadAllBytes(Path.Combine(root, item.Name)))
-            found <- true
-
-        entry <- reader.GetNextEntry()
-
-    require found
+    sourceComplete root (Path.Combine(directory, "SOURCE.tar.gz"))
     manifest

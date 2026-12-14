@@ -180,7 +180,15 @@ let private projectEdges () =
         (ProjectReferences.allowed |> Map.keys |> Set.ofSeq)
         "Every product project has an edge policy"
 
-    for configuration in ProjectReferences.shippingConfigurations projects["ClaimGrind.Cli"] do
+    let configurations =
+        ProjectReferences.shippingConfigurations projects["ClaimGrind.Cli"]
+
+    Expect.equal
+        (configurations |> List.choose snd)
+        (ReleaseTargets.cli |> List.map _.Rid)
+        "The CLI project declares exactly the supported release targets, once each, in order"
+
+    for configuration in configurations do
         for KeyValue(name, path) in projects do
             Expect.isTrue
                 (ProjectReferences.permitted

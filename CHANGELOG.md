@@ -2,11 +2,30 @@
 
 ## [Unreleased]
 
+### Action required
+
+- On glibc Linux, move CLI use to a musl system such as Alpine, or use the Web workspace: releases no longer publish `claimgrind-cli-linux-x64.tar.gz`.
+- Install the musl build of the .NET runtime to run a Linux CLI archive; the archives start only through the musl loader.
+
+### Changes
+
+- Releases publish a CLI for Linux ARM64 on musl, `claimgrind-cli-linux-musl-arm64.tar.gz`, beside the Linux x64 musl and macOS ARM64 archives.
+- The server image runs on the Alpine ASP.NET runtime with full ICU data, time-zone data and CA certificates; it includes a shell and stays Linux x64.
+- The server image no longer contains the unused `claimgrind-server` apphost; its `dotnet claimgrind-server.dll` entrypoint and container commands are unchanged.
+
 ### Fixed
 
+- Every file in the CLI archives, and `SOURCE.tar.gz` in the server image, is readable by every user; only the CLI's native host is executable.
 - The Web editor labels stale draft comparison separately from fresh review and identifies the original value as the one your draft was based on.
 - Conflict comparisons show when an authorized field has no recorded value and keep the draft column in sync with the values sent for fresh review.
 - CLI help groups amount and currency where they must be set or cleared together and explains which updates can accompany clearing a decision.
+
+### Contributors
+
+- CI runs pure tests and qualifies each release archive natively: both musl targets in the pinned Alpine SDK on x64 and ARM64 runners, and macOS ARM64 on full events.
+- Publication qualifies the built archives on their native runners before the release job pushes the image and publishes the same files.
+- The attachment fallback fixture variable is `CLAIMGRIND_ATTACHMENT_TEST_CROSS_DEVICE_DIRECTORY`; it must name a filesystem that the OS temporary directory cannot hard-link into.
+- `eng/verify.sh distribution` qualifies a release directory on its native platform; set `CLAIMGRIND_DISTRIBUTION_DIRECTORY` and `CLAIMGRIND_EXPECTED_RID`.
 
 ## [0.1.0] - 2026-12-14
 

@@ -487,104 +487,136 @@ let tests =
                 })
             match
                 Environment.GetEnvironmentVariable
-                    "CLAIMGRIND_ATTACHMENT_TEST_NO_HARDLINK_DIRECTORY"
+                    "CLAIMGRIND_ATTACHMENT_TEST_CROSS_DEVICE_DIRECTORY"
             with
             | null -> ()
             | fixture ->
-                testCase "exclusive output works on a real filesystem without hard links" (fun () ->
-                    let directory =
-                        Directory.CreateDirectory(
-                            Path.Combine(fixture, Guid.NewGuid().ToString("N"))
-                        )
-
-                    try
-                        let source = Path.Combine(directory.FullName, "probe")
-                        let link = Path.Combine(directory.FullName, "link")
-                        let destination = Path.Combine(directory.FullName, "destination")
-                        File.WriteAllBytes(source, bytes)
-
-                        let arguments =
-                            ProcessStartInfo(
-                                "ln",
-                                UseShellExecute = false,
-                                RedirectStandardError = true
+                testCase
+                    "exclusive output works where staging cannot hard-link to the destination"
+                    (fun () ->
+                        let directory =
+                            Directory.CreateDirectory(
+                                Path.Combine(fixture, Guid.NewGuid().ToString("N"))
                             )
 
-                        arguments.ArgumentList.Add source
-                        arguments.ArgumentList.Add link
-                        use probe = Process.Start arguments |> nonNull
+                        // Production stages in the OS temporary directory and hard-links into the
+                        // destination. Prove independently that this link fails for the fixture.
+                        let staging =
+                            Directory.CreateDirectory(
+                                Path.Combine(
+                                    (if OperatingSystem.IsMacOS() then "/private/tmp" else "/tmp"),
+                                    "claimgrind-probe-" + Guid.NewGuid().ToString("N")
+                                ),
+                                UnixFileMode.UserRead
+                                ||| UnixFileMode.UserWrite
+                                ||| UnixFileMode.UserExecute
+                            )
 
-                        Expect.isTrue
-                            (probe.WaitForExit 5000)
-                            "Independent hard-link probe has a deadline"
+                        try
+                            let source = Path.Combine(staging.FullName, "probe")
+                            let link = Path.Combine(directory.FullName, "link")
+                            let destination = Path.Combine(directory.FullName, "destination")
+                            File.WriteAllBytes(source, bytes)
 
-                        Expect.notEqual probe.ExitCode 0 "The writable fixture refuses hard links"
+                            let arguments =
+                                ProcessStartInfo(
+                                    "ln",
+                                    UseShellExecute = false,
+                                    RedirectStandardError = true
+                                )
 
-                        Expect.isOk
-                            (AttachmentFiles.save destination bytes CancellationToken.None)
-                            "Verified bytes publish"
+                            arguments.ArgumentList.Add source
+                            arguments.ArgumentList.Add link
+                            use probe = Process.Start arguments |> nonNull
 
-                        Expect.sequenceEqual
-                            (File.ReadAllBytes destination)
-                            bytes
-                            "Fallback publishes exact bytes"
+                            Expect.isTrue
+                                (probe.WaitForExit 5000)
+                                "Independent hard-link probe has a deadline"
 
-                        Expect.isError
-                            (AttachmentFiles.save destination [| 0uy |] CancellationToken.None)
-                            "Fallback refuses an existing destination"
+                            Expect.notEqual
+                                probe.ExitCode
+                                0
+                                "The OS temporary directory cannot hard-link into the fixture"
 
-                        Expect.sequenceEqual
-                            (File.ReadAllBytes destination)
-                            bytes
-                            "Existing contents survive a second save"
+                            Expect.isFalse (File.Exists link) "The refused probe left no link"
+                            let mutable exclusive = false
 
-                        let failed = Path.Combine(directory.FullName, "failed")
-                        let abandoned = Path.Combine(directory.FullName, "abandoned")
+                            Expect.isOk
+                                (AttachmentFiles.saveWith
+                                    (fun output data ->
+                                        exclusive <- true
+                                        output.Write data
+                                        output.Flush true)
+                                    AttachmentFiles.removeStage
+                                    destination
+                                    bytes
+                                    CancellationToken.None)
+                                "Verified bytes publish"
 
-                        let failAfterByte (file: FileStream) (data: byte array) =
-                            file.WriteByte data[0]
-                            file.Flush(true)
-                            raise (IOException "Synthetic exclusive write failure")
+                            Expect.isTrue exclusive "Publication reached exclusive creation"
 
-                        let failedSave =
-                            AttachmentFiles.saveWith
-                                failAfterByte
-                                AttachmentFiles.removeStage
-                                failed
+                            Expect.sequenceEqual
+                                (File.ReadAllBytes destination)
                                 bytes
-                                CancellationToken.None
+                                "Fallback publishes exact bytes"
 
-                        Expect.equal
-                            failedSave
-                            (Error AttachmentDestinationFailure.Io)
-                            "The incomplete owned entry is removed"
+                            Expect.isError
+                                (AttachmentFiles.save destination [| 0uy |] CancellationToken.None)
+                                "Fallback refuses an existing destination"
 
-                        Expect.isFalse
-                            (File.Exists failed)
-                            "Confirmed cleanup clears the partial entry"
-
-                        let replaced = [| 42uy |]
-
-                        let residual =
-                            AttachmentFiles.saveWith
-                                (fun output buffer ->
-                                    File.Move(failed, abandoned)
-                                    File.WriteAllBytes(failed, replaced)
-                                    failAfterByte output buffer)
-                                AttachmentFiles.removeStage
-                                failed
+                            Expect.sequenceEqual
+                                (File.ReadAllBytes destination)
                                 bytes
-                                CancellationToken.None
+                                "Existing contents survive a second save"
 
-                        Expect.equal
-                            residual
-                            (Error AttachmentDestinationFailure.PossiblePartialFile)
-                            "An unconfirmed removal reports the possible partial file"
+                            let failed = Path.Combine(directory.FullName, "failed")
+                            let abandoned = Path.Combine(directory.FullName, "abandoned")
 
-                        Expect.equal
-                            (File.ReadAllBytes failed)
-                            replaced
-                            "Identity-checked cleanup preserves a competing entry"
-                    finally
-                        directory.Delete true)
+                            let failAfterByte (file: FileStream) (data: byte array) =
+                                file.WriteByte data[0]
+                                file.Flush(true)
+                                raise (IOException "Synthetic exclusive write failure")
+
+                            let failedSave =
+                                AttachmentFiles.saveWith
+                                    failAfterByte
+                                    AttachmentFiles.removeStage
+                                    failed
+                                    bytes
+                                    CancellationToken.None
+
+                            Expect.equal
+                                failedSave
+                                (Error AttachmentDestinationFailure.Io)
+                                "The incomplete owned entry is removed"
+
+                            Expect.isFalse
+                                (File.Exists failed)
+                                "Confirmed cleanup clears the partial entry"
+
+                            let replaced = [| 42uy |]
+
+                            let residual =
+                                AttachmentFiles.saveWith
+                                    (fun output buffer ->
+                                        File.Move(failed, abandoned)
+                                        File.WriteAllBytes(failed, replaced)
+                                        failAfterByte output buffer)
+                                    AttachmentFiles.removeStage
+                                    failed
+                                    bytes
+                                    CancellationToken.None
+
+                            Expect.equal
+                                residual
+                                (Error AttachmentDestinationFailure.PossiblePartialFile)
+                                "An unconfirmed removal reports the possible partial file"
+
+                            Expect.equal
+                                (File.ReadAllBytes failed)
+                                replaced
+                                "Identity-checked cleanup preserves a competing entry"
+                        finally
+                            staging.Delete true
+                            directory.Delete true)
         ]

@@ -249,10 +249,9 @@ npm --prefix web run test:unit -- tests/unit/presentation/presenter.test.ts
 ```
 
 Use `bash eng/verify.sh --fast` at coherent checkpoints. For final qualification, use CI on the delivered
-commit. PRs run Linux x64 and the Chromium shards defined by [CI policy](../eng/ci_policy.py).
+commit. PRs run the Linux musl x64 and ARM64 targets and the Chromium shards defined by [CI policy](../eng/ci_policy.py).
 A PR that changes the Playwright browser bundle also runs the complete Firefox qualification.
-Main pushes, merge groups and manual dispatch run Linux x64, Linux musl, macOS ARM64 and all three
-engines. Use the automatic full main-push result for a release candidate.
+Main pushes, merge groups and manual dispatch add macOS ARM64 and all three engines. Use the automatic full main-push result for a release candidate.
 The required Gate includes [Compose restart](../.github/workflows/compose.yml) on full runs and on
 PRs that affect the image build or stack. It also runs weekly and on demand. For a focused local check,
 run `bash eng/compose-restart-smoke.sh`. The [CI policy](../eng/ci_policy.py) owns change selection
@@ -267,8 +266,14 @@ The [integer plural fixture](../tests/fixtures/integer-plurals.json) records Nod
 categories for all nine languages. The core and browser tests both read these independent values.
 The sample covers 0–204, multiples of 9,973 through 1,994,600 and boundaries near one and two million.
 
-Each native platform publishes and runs the CLI apphost offline and qualifies its dependency closure, notices and source archive. Complete
-published service/client integration runs on Linux x64.
+Each CLI release target publishes and runs the CLI apphost on its own CPU against a synthetic HTTPS
+identity provider and service, and qualifies its dependency closure, notices and source archive.
+The distribution job then qualifies the built release archive for each target the same way. Complete
+published service/client integration runs on the Ubuntu x64 runner.
+
+The attachment fallback cases need `CLAIMGRIND_ATTACHMENT_TEST_CROSS_DEVICE_DIRECTORY` on a filesystem
+the OS temporary directory cannot hard-link into, such as a tmpfs in a container or a RAM disk on macOS.
+Without it those cases are not registered; CI sets it on every native unit lane and requires them by name.
 Web license checks and packaged notices use the production packages selected by pinned npm.
 The notice generator checks license text before it writes the Web assets.
 
@@ -358,8 +363,8 @@ It is excluded from the gate, has no thresholds and writes no reports. It is not
 Use locked restore and `npm ci`; update affected consumers, notices and checks together.
 
 [Dependabot](../.github/dependabot.yml) checks the deployment Dockerfile and both Compose files.
-Its .NET group combines SDK, Dockerfile and NuGet updates. Review the CI Alpine SDK image
-alongside the group. The [CI policy](../eng/ci_policy.py) checks all these servicing pins together.
+Its .NET group combines SDK, Dockerfile and NuGet updates. Review the
+[Alpine qualification](../.github/actions/alpine/action.yml) SDK and runtime images alongside the group. The [CI policy](../eng/ci_policy.py) checks all these servicing pins together.
 The Keycloak fixture reads its image pin from the Dockerfile's `keycloak` stage. Update the
 [Dockerfile](../deployment/Dockerfile) JDK major deliberately when Keycloak's runtime Java changes;
 Dependabot ignores `eclipse-temurin` major updates but still proposes Keycloak majors. Update the
@@ -423,6 +428,8 @@ gh workflow run release.yml --ref main -f tag="$claimgrind_release_tag" -f expec
 
 Publication checks the annotated tag against the evaluated product version, requires one matching dated
 changelog section with notes, and verifies the expected SHA, main-branch CI evidence and all offered translations.
+It then qualifies each built CLI archive on its native runner, and only after every target passes does a
+separate job publish those same files and the built server image.
 The tag must match the commit on `main` when publication is dispatched, because the attestation
 identifies that commit. Confirm the workflow succeeded and the public release contains the dated
 changelog section, archive checksums and server image digest. Verify the image and archive

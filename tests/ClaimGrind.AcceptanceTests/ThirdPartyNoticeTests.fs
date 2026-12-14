@@ -78,11 +78,68 @@ let private unreviewedAsset kind file directory =
         let values = library[kind] |> nonNull |> _.AsObject()
         values.Add(file, JsonObject()))
 
+/// Rewrite the delivered source archive, keeping only the members `keep` selects and
+/// optionally changing one member's bytes. The result remains a valid gzip tar archive.
+let private rewriteSource keep (change: string -> byte array -> byte array) directory =
+    let path = Path.Combine(directory, "SOURCE.tar.gz")
+    let members = ResizeArray<string * byte array>()
+
+    do
+        use input = File.OpenRead path
+
+        use gzip =
+            new System.IO.Compression.GZipStream(
+                input,
+                System.IO.Compression.CompressionMode.Decompress
+            )
+
+        use reader = new System.Formats.Tar.TarReader(gzip)
+        let mutable entry = reader.GetNextEntry()
+
+        while not (isNull entry) do
+            let item = nonNull entry
+
+            if keep item.Name then
+                use bytes = new MemoryStream()
+                (nonNull item.DataStream).CopyTo bytes
+                members.Add(item.Name, change item.Name (bytes.ToArray()))
+
+            entry <- reader.GetNextEntry()
+
+    use output = File.Create path
+
+    use gzip =
+        new System.IO.Compression.GZipStream(output, System.IO.Compression.CompressionLevel.Fastest)
+
+    use writer = new System.Formats.Tar.TarWriter(gzip)
+
+    for name, bytes in members do
+        let entry =
+            System.Formats.Tar.PaxTarEntry(System.Formats.Tar.TarEntryType.RegularFile, name)
+
+        entry.DataStream <- new MemoryStream(bytes)
+        writer.WriteEntry entry
+
+/// A valid archive holding only the legal-notice source and the inventory.
+let private truncatedSource =
+    rewriteSource
+        (fun name -> name = "src/ClaimGrind.Wire/LegalNotice.fs" || name = "SOURCE-FILES")
+        (fun _ bytes -> bytes)
+
+let private alteredSource =
+    rewriteSource (fun _ -> true) (fun name bytes ->
+        if name = "src/ClaimGrind.Cli/Program.fs" then
+            Array.append bytes [| byte '\n' |]
+        else
+            bytes)
+
 let private damageCases () =
     [
         "missing project notice",
         fun directory -> File.Delete(Path.Combine(directory, "PROJECT-NOTICE.md"))
         "missing source", fun directory -> File.Delete(Path.Combine(directory, "SOURCE.tar.gz"))
+        "truncated source", truncatedSource
+        "altered source", alteredSource
         "corrupt source",
         fun directory ->
             File.WriteAllText(Path.Combine(directory, "SOURCE.tar.gz"), "not a source archive")
@@ -153,10 +210,18 @@ let private qualify () =
     try
         let mutable distributed = Set.empty
 
-        for name in [ "ClaimGrind.Cli"; "ClaimGrind.Server"; "ClaimGrind.Server" ] do
+        for name in [ "ClaimGrind.Cli"; "ClaimGrind.Server" ] do
             let binary = PublishedProcesses.publish root directory name
             let output = Path.GetDirectoryName binary |> nonNull
-            distributed <- Set.union distributed (ThirdPartyNotices.qualify root output name)
+
+            distributed <-
+                Set.union
+                    distributed
+                    (ThirdPartyNotices.qualify
+                        root
+                        output
+                        name
+                        (PublishedProcesses.publication name))
 
         let manifest =
             ThirdPartyNoticeManifest.read (
@@ -176,8 +241,45 @@ let private qualify () =
             damage target
 
             Expect.throws
-                (fun () -> ThirdPartyNotices.qualify root target "ClaimGrind.Cli" |> ignore)
+                (fun () ->
+                    ThirdPartyNotices.qualify
+                        root
+                        target
+                        "ClaimGrind.Cli"
+                        (PublishedProcesses.publication "ClaimGrind.Cli")
+                    |> ignore)
                 reason
+
+        // The container form starts the DLL with dotnet; an unused native host is refused.
+        let server = Path.Combine(directory, "ClaimGrind.Server")
+        let withHost = Path.Combine(directory, "server-with-apphost")
+        copy server withHost
+        File.WriteAllBytes(Path.Combine(withHost, "claimgrind-server"), [| 0x7Fuy |])
+
+        Expect.throws
+            (fun () ->
+                ThirdPartyNotices.qualify
+                    root
+                    withHost
+                    "ClaimGrind.Server"
+                    (PublishedProcesses.publication "ClaimGrind.Server")
+                |> ignore)
+            "unused server native host"
+
+        // A development publication follows the build host; a release RID must match exactly.
+        for rid in [ "linux-musl-x64"; "linux-arm64"; "osx-arm64" ] do
+            Expect.throws
+                (fun () ->
+                    ThirdPartyNotices.qualify
+                        root
+                        original
+                        "ClaimGrind.Cli"
+                        {
+                            Rid = Some rid
+                            Entry = ThirdPartyNoticeAssets.Entry.AppHost
+                        }
+                    |> ignore)
+                ("RID-less dependency graph is not a " + rid + " release")
 
         manifestRefusals directory root
     finally
