@@ -20,6 +20,7 @@
 
 ### Fixed
 
+- A recorded inline note clears its captured draft and refreshes the case even when the receipt is withheld.
 - A recorded change with a withheld receipt shows its copyable operation ID. Unconfirmed attachment uploads direct users to check the original operation.
 - Web distinguishes file read failures from browser preparation and preview failures.
 - A rate-limited CLI resend preserves recovery evidence for any earlier dispatch of the same operation.
@@ -30,6 +31,7 @@
 
 ### Contributors
 
+- CI retains short-lived amd64 server and identity payload evidence alongside the release candidate for cross-host comparison.
 - Canonical value codecs live in ValueFormat. The published CLI excludes RecordFormat.
 - Cross-platform image builds run the SDK, Web and identity asset stages on the build platform.
 

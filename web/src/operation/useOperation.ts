@@ -57,7 +57,7 @@ import {
   type OperationAction,
   type EffectIdentity,
 } from "./operationState";
-import type { LocalSource } from "./operationTypes";
+import type { LocalSource, OperationEffect } from "./operationTypes";
 import type { Notice } from "../protocol/notices";
 type Options = {
   affordance?: OperationAffordance | undefined;
@@ -82,6 +82,7 @@ type Options = {
   ) => FormValue;
   onLockChange: MutationLockChange;
   onRecorded?: (receipt: OperationReceipt, operationId: string) => void;
+  onRecordedWithoutReceipt?: ((operationId: string) => void) | undefined;
   onDisclosureRefused?: (notice: Notice) => void;
 };
 const targetKey = (options: Options): string =>
@@ -199,10 +200,24 @@ const identity = (options: Options, contextGeneration: number): EffectIdentity =
     target: targetKey(options),
   };
 };
-const publishRecord = (state: OperationState, publish: Options["onRecorded"]) => {
+const publishRecord = (
+  state: OperationState,
+  effect: Extract<OperationEffect, { kind: "RECORDED" }>,
+  options: Options,
+  cache: ReturnType<typeof useEndpointCache>,
+) => {
   const { phase } = state.delivery;
-  if (state.disclosed.receipt !== null && phase.kind === "RECORDED") {
-    publish?.(state.disclosed.receipt, phase.source.prepared.input.operationId);
+  if (phase.kind !== "RECORDED" || phase.source.prepared.input.operationId !== effect.operationId) {
+    return;
+  }
+  if (effect.receipt === "WITHHELD") {
+    if (options.onRecordedWithoutReceipt === undefined) {
+      void cache?.revalidate(window.location.pathname);
+    } else {
+      options.onRecordedWithoutReceipt(effect.operationId);
+    }
+  } else if (state.disclosed.receipt !== null) {
+    options.onRecorded?.(state.disclosed.receipt, effect.operationId);
   }
 };
 
@@ -371,7 +386,7 @@ const useEffects = (
         continue;
       }
       if (effect.kind === "RECORDED") {
-        publishRecord(state, options.onRecorded);
+        publishRecord(state, effect, options, cache);
       } else if (effect.kind === "DISCLOSURE_REFUSED") {
         options.onDisclosureRefused?.(effect.notice);
       } else {

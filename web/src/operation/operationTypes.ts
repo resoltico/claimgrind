@@ -113,6 +113,8 @@ export type OperationEffect =
   | {
       kind: "RECORDED";
       identity: EffectIdentity;
+      operationId: string;
+      receipt: "AVAILABLE" | "WITHHELD";
     }
   | {
       kind: "DISCLOSURE_REFUSED";
@@ -249,7 +251,6 @@ export type OperationAction =
   | {
       type: "RECORD";
       receipt: OperationReceipt | null;
-      notice?: OperationDelivery["notice"];
       identity: EffectIdentity;
     }
   | {

@@ -48,9 +48,7 @@ const completion = (
     if (consequence.settlement === "RECORDED") {
       return {
         type: "RECORD",
-        ...("document" in outcome
-          ? { receipt: outcome.document }
-          : { receipt: null, notice: { kind: "local", reason: "receiptUnavailable" } }),
+        receipt: "document" in outcome ? outcome.document : null,
         identity: effect.identity,
       };
     }

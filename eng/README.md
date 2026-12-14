@@ -78,3 +78,28 @@ For simultaneous published acceptance processes on one development host, set
 Use disjoint ranges within 10000–32767. Each fixture still skips restricted, ephemeral and occupied ports.
 
 See the [glossary](../docs/glossary.md) for project terminology.
+
+### Image parity evidence
+
+On image-relevant changes and full runs, the non-publishing release-artifacts job saves `amd64-image-evidence` separately from
+`release-candidate` for three days. It uses the engine-backed default Docker builder, so the
+reported engine platform identifies the build platform. The evidence records the two image
+identities, the checked server payload, identity assets and disk headroom around the identity build.
+
+Use the evidence artifact's Dockerfile and the matching `release-candidate/SOURCE.tar.gz` from the
+same run in an empty build context. Verify both together with `shasum -a 256 -c inputs.sha256`. The
+source archive is the exact input that produced the server and identity images.
+
+For a local comparison, use the `default` Docker context and its engine-backed builder. Build both
+targets and capture their manifests:
+
+```sh
+DOCKER_CONTEXT=default docker build --builder default --platform linux/amd64 --target runtime -t claimgrind-server:compare context
+DOCKER_CONTEXT=default docker build --builder default --platform linux/amd64 --target identity -t claimgrind-identity:compare context
+DOCKER_CONTEXT=default bash eng/capture-image-evidence.sh local-evidence claimgrind-server:compare claimgrind-identity:compare \
+  context/Dockerfile context/SOURCE.tar.gz COMMIT_SHA_FROM_EVIDENCE
+```
+
+Compare `server-files.txt`, `server-dll.sha256`, `identity-theme.sha256` and
+`identity-jar.sha256` from the two hosts. JAR hashes cover names and decompressed entry
+contents. ZIP timestamps can differ between hosts. The Web notice is retained separately because it can name platform-specific build dependencies.

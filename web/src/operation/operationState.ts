@@ -449,15 +449,18 @@ const record = (
   if (source === null) {
     return state;
   }
+  const verified = current(state, action.identity);
   const publish =
-    current(state, action.identity) &&
+    verified &&
     state.disclosed.confirmedContext === state.disclosed.context &&
     !state.disclosed.refused;
+  const receipt = publish ? action.receipt : null;
+  const withheld = receipt === null;
   const accepted: OperationState = {
     ...state,
     delivery: {
       ...state.delivery,
-      notice: action.notice ?? null,
+      notice: verified && withheld ? { kind: "local", reason: "receiptUnavailable" } : null,
       phase: {
         kind: "RECORDED",
         source,
@@ -471,15 +474,17 @@ const record = (
     disclosed: {
       ...state.disclosed,
       notice: null,
-      receipt: publish ? action.receipt : null,
+      receipt,
       confirmedContext: publish ? state.disclosed.context : state.disclosed.confirmedContext,
       refused: state.disclosed.refused,
     },
   };
-  return publish
+  return verified
     ? append(accepted, {
         kind: "RECORDED",
         identity: action.identity,
+        operationId: source.prepared.input.operationId,
+        receipt: withheld ? "WITHHELD" : "AVAILABLE",
       })
     : accepted;
 };

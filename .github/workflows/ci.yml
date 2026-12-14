@@ -335,10 +335,49 @@ jobs:
       - name: Build and verify the distribution
         env:
           RELEASE_ARTIFACTS: ${{ runner.temp }}/claimgrind-release
+          DOCKER_CONTEXT: default
+          BUILDX_BUILDER: default
         run: |
           set -euo pipefail
           bash eng/build-release-artifacts.sh "$RELEASE_ARTIFACTS" claimgrind-server:ci
           (cd "$RELEASE_ARTIFACTS" && shasum -a 256 -c SHA256SUMS)
+      - name: Capture amd64 image parity evidence
+        if: needs.configuration.outputs.compose_restart == 'true'
+        env:
+          DOCKER_CONTEXT: default
+          RELEASE_ARTIFACTS: ${{ runner.temp }}/claimgrind-release
+          IMAGE_EVIDENCE: ${{ runner.temp }}/claimgrind-image-evidence
+        run: |
+          set -euo pipefail
+          if [[ "$(uname -sm)" != "Linux x86_64" || "$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')" != linux/amd64 ]]; then
+            echo "Native amd64 image evidence requires a Linux amd64 Docker engine." >&2
+            exit 1
+          fi
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          context="$scratch/context"
+          mkdir "$context"
+          cp deployment/Dockerfile "$RELEASE_ARTIFACTS/SOURCE.tar.gz" "$context/"
+          record_disk() {
+            df -Pk "$RUNNER_TEMP"
+            docker system df
+          }
+          record_disk > "$scratch/runner-disk.txt"
+          docker build --builder default --platform linux/amd64 --target identity \
+            --tag claimgrind-identity:ci --file "$context/Dockerfile" "$context"
+          record_disk >> "$scratch/runner-disk.txt"
+          bash eng/capture-image-evidence.sh "$IMAGE_EVIDENCE" claimgrind-server:ci claimgrind-identity:ci \
+            "$context/Dockerfile" "$context/SOURCE.tar.gz" "$GITHUB_SHA"
+          uname -sm > "$IMAGE_EVIDENCE/runner-platform.txt"
+          mv "$scratch/runner-disk.txt" "$IMAGE_EVIDENCE/runner-disk.txt"
+      - name: Retain amd64 image parity evidence
+        if: needs.configuration.outputs.compose_restart == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: amd64-image-evidence
+          retention-days: 3
+          if-no-files-found: error
+          path: ${{ runner.temp }}/claimgrind-image-evidence/
       - name: Hand the release files to native qualification
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
