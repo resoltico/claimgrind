@@ -93,6 +93,17 @@ const ShellLink = ({
       data-active-area={active === area.name || undefined}
       aria-current={current === area.name ? "page" : undefined}
       aria-disabled={locked || undefined}
+      onFocus={({ currentTarget: link }) => {
+        const nav = link.closest(".workspace-sidebar nav");
+        if (nav !== null && nav.scrollHeight > nav.clientHeight) {
+          // Native focus scrolling can leave the outline clipped at the scrollport edge.
+          requestAnimationFrame(() => {
+            if (document.activeElement === link) {
+              link.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+            }
+          });
+        }
+      }}
       onClick={(event) => {
         followLink(event, () => {
           navigate(area.path);

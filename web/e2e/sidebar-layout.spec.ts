@@ -66,24 +66,26 @@ test("short desktop keeps the full administration navigation and footer keyboard
     await document.fonts.ready;
   });
   expect(await geometryFailures(page)).not.toContain("G2");
-  await page.setViewportSize({ width: 1440, height: 400 });
-  await expect
-    .poll(() => navigation.evaluate((nav) => nav.scrollHeight > nav.clientHeight))
-    .toBe(true);
-
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
-  const find = sidebar.locator("#workspace-find");
-  await find.focus();
-  await page.keyboard.press(tab);
-  // Firefox includes the overflowing navigation itself in the tab sequence.
-  if (await navigation.evaluate((nav) => nav === document.activeElement)) {
+  for (const height of [399, 400]) {
+    await page.setViewportSize({ width: 1440, height });
+    await expect
+      .poll(() => navigation.evaluate((nav) => nav.scrollHeight > nav.clientHeight))
+      .toBe(true);
+
+    const find = sidebar.locator("#workspace-find");
+    await find.focus();
     await page.keyboard.press(tab);
-  }
-  for (const path of paths) {
-    const link = navigation.locator(`a[href="${path}"]`);
-    await expect(link).toBeFocused();
-    await expect(link).toBeInViewport({ ratio: 1 });
-    await page.keyboard.press(tab);
+    // Firefox includes the overflowing navigation itself in the tab sequence.
+    if (await navigation.evaluate((nav) => nav === document.activeElement)) {
+      await page.keyboard.press(tab);
+    }
+    for (const path of paths) {
+      const link = navigation.locator(`a[href="${path}"]`);
+      await expect(link).toBeFocused();
+      await expect(link).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press(tab);
+    }
   }
   await expect(footer.getByRole("link", { name: "About ClaimGrind" })).toBeFocused();
   await page.keyboard.press(tab);
