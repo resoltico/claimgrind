@@ -7,7 +7,10 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from ci_policy import browser_matrix, check_dotnet_servicing, gate_failures, qualification
+from ci_policy import (
+    browser_matrix, check_dotnet_servicing, gate_failures, native_platforms, platform_failures,
+    qualification, release_targets,
+)
 from validate_advisories import expected_frameworks, findings
 
 
@@ -20,26 +23,67 @@ class QualificationTests(unittest.TestCase):
     def test_dotnet_servicing_rejects_mismatched_images_and_packages(self):
         dockerfile = (
             "FROM mcr.microsoft.com/dotnet/sdk:11.0.102 AS sdk\n"
-            "FROM mcr.microsoft.com/dotnet/aspnet:11.0.2-resolute-chiseled-extra AS runtime"
+            "FROM mcr.microsoft.com/dotnet/aspnet:11.0.2-alpine3.24-extra AS runtime"
         )
-        workflow = "mcr.microsoft.com/dotnet/sdk:11.0.102-alpine3.24"
+        alpine = (
+            "image: mcr.microsoft.com/dotnet/sdk:11.0.102-alpine3.24@sha256:0\n"
+            "runtime: mcr.microsoft.com/dotnet/runtime:11.0.2-alpine3.24-extra@sha256:0"
+        )
         props = (
             '<Project><PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.2" />'
             '<PackageVersion Include="Microsoft.OpenApi" Version="3.11.1" /></Project>'
         )
-        check_dotnet_servicing("11.0.102", dockerfile, workflow, ET.fromstring(props))
+        check_dotnet_servicing("11.0.102", dockerfile, alpine, ET.fromstring(props))
 
-        for invalid_dockerfile, invalid_workflow, invalid_props, message in (
-            (dockerfile.replace("11.0.102", "11.0.101"), workflow, props, "expected one .NET sdk image"),
-            (dockerfile.replace("11.0.2-", "11.0.1-"), workflow, props, "expected one .NET aspnet image"),
-            (dockerfile, workflow.replace("11.0.102", "11.0.101"), props, "expected one .NET sdk image"),
-            (dockerfile, workflow, props.replace("11.0.2", "11.0.1"), "expected Microsoft.Extensions.Configuration"),
+        for invalid_dockerfile, invalid_alpine, invalid_props, message in (
+            (dockerfile.replace("11.0.102", "11.0.101"), alpine, props, "Dockerfile: expected one .NET sdk image"),
+            (dockerfile.replace("11.0.2-", "11.0.1-"), alpine, props, "Dockerfile: expected one .NET aspnet image"),
+            (dockerfile, alpine.replace("11.0.102", "11.0.101"), props, "action.yml: expected one .NET sdk image"),
+            (dockerfile, alpine.replace("11.0.2-", "11.0.1-"), props, "action.yml: expected one .NET runtime image"),
+            (dockerfile, alpine + "\nmcr.microsoft.com/dotnet/runtime:11.0.2", props, "expected one .NET runtime"),
+            (dockerfile, alpine, props.replace("11.0.2", "11.0.1"), "expected Microsoft.Extensions.Configuration"),
         ):
             with self.subTest(message=message):
                 with self.assertRaisesRegex(ValueError, message):
                     check_dotnet_servicing(
-                        "11.0.102", invalid_dockerfile, invalid_workflow, ET.fromstring(invalid_props)
+                        "11.0.102", invalid_dockerfile, invalid_alpine, ET.fromstring(invalid_props)
                     )
+
+    def test_every_release_target_runs_on_its_native_platform(self):
+        targets = release_targets(
+            "<PropertyGroup><RuntimeIdentifiers>linux-musl-x64;linux-musl-arm64;osx-arm64</RuntimeIdentifiers>"
+        )
+        self.assertEqual(targets, ["linux-musl-x64", "linux-musl-arm64", "osx-arm64"])
+        x64 = {"rid": "linux-musl-x64", "os": "ubuntu-24.04", "container": "alpine", "platform": "linux/amd64"}
+        arm64 = {
+            "rid": "linux-musl-arm64", "os": "ubuntu-24.04-arm", "container": "alpine", "platform": "linux/arm64",
+        }
+        mac = {"rid": "osx-arm64", "os": "macos-15", "container": "", "platform": ""}
+        self.assertEqual(native_platforms(False, targets), [x64, arm64])
+        self.assertEqual(native_platforms(True, targets), [x64, arm64, mac])
+
+        for invalid in (
+            targets + ["linux-x64"], targets + ["linux-arm64"], targets + ["osx-arm64"], [],
+        ):
+            with self.subTest(targets=invalid), self.assertRaises(ValueError):
+                if not invalid:
+                    release_targets("<Project />")
+                else:
+                    native_platforms(True, invalid)
+
+        self.assertEqual(platform_failures({"include": [x64, arm64]}, False, targets), [])
+        self.assertEqual(platform_failures({"include": [x64, arm64, mac]}, True, targets), [])
+        for platforms, full in (
+            ({"include": [x64]}, False),
+            ({"include": [x64, arm64]}, True),
+            ({"include": [x64, arm64 | {"os": "ubuntu-24.04"}]}, False),
+            ({"include": [x64, arm64 | {"platform": "linux/amd64"}]}, False),
+            ({"include": [arm64, x64]}, False),
+        ):
+            with self.subTest(platforms=platforms, full=full):
+                self.assertTrue(platform_failures(platforms, full, targets))
+        # Removing a target from the CLI project removes its qualification but never passes a stale matrix.
+        self.assertTrue(platform_failures({"include": [x64, arm64]}, False, ["linux-musl-x64"]))
 
     def test_changes_require_only_applicable_pr_checks(self):
         for path in (
@@ -53,6 +97,14 @@ class QualificationTests(unittest.TestCase):
                     {"docs_only": False, "advisories": True, "compose_restart": True},
                 )
 
+        self.assertEqual(
+            qualification("pull_request", [".github/actions/alpine/action.yml"]),
+            {"docs_only": False, "advisories": True, "compose_restart": False},
+        )
+        self.assertEqual(
+            qualification("pull_request", ["eng/check-server-image.sh"]),
+            {"docs_only": False, "advisories": False, "compose_restart": True},
+        )
         self.assertEqual(
             qualification("pull_request", ["contracts/client.ts", "web/src/main.tsx"]),
             {"docs_only": False, "advisories": False, "compose_restart": True},
@@ -70,7 +122,7 @@ class QualificationTests(unittest.TestCase):
         success = {
             name: {"result": "success"}
             for name in (
-                "configuration", "lint", "unit", "release_artifacts", "integration", "server",
+                "configuration", "lint", "unit", "release_artifacts", "distribution", "integration", "server",
                 "frontend", "acceptance_native", "acceptance", "advisories", "compose_restart",
             )
         }
@@ -105,12 +157,12 @@ class AdvisoryTests(unittest.TestCase):
             project.parent.mkdir()
             solution = root / "Example.slnx"
             solution.write_text('<Solution><Project Path="src/Test.fsproj" /></Solution>', encoding="utf-8")
-            targets = {"net11.0": {}, "net11.0/linux-x64": {}, "net10.0": {}}
+            targets = {"net11.0": {}, "net11.0/linux-musl-x64": {}, "net10.0": {}}
             project.with_name("packages.lock.json").write_text(
                 json.dumps({"dependencies": targets}), encoding="utf-8"
             )
             self.assertEqual(expected_frameworks(solution), {project.resolve(): {"net10.0", "net11.0"}})
-            targets["net11.0/linux-x64"]["Example.Dependency"] = {"type": "Transitive", "resolved": "1.0.0"}
+            targets["net11.0/linux-musl-x64"]["Example.Dependency"] = {"type": "Transitive", "resolved": "1.0.0"}
             project.with_name("packages.lock.json").write_text(
                 json.dumps({"dependencies": targets}), encoding="utf-8"
             )

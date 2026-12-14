@@ -21,18 +21,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Publish verified release
+  build:
+    name: Build release candidate
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    environment: release
     permissions:
       actions: read # Read the CI conclusion for the tagged commit.
-      attestations: write # Publish provenance for the image and archives.
-      contents: write # Create the release for the existing tag.
-      id-token: write # Authenticate the provenance signer.
-      packages: write # Publish the server image to GHCR.
+      contents: read
+    outputs:
+      sha: ${{ steps.candidate.outputs.sha }}
+      version: ${{ steps.candidate.outputs.version }}
+      platforms: ${{ steps.plan.outputs.platforms }}
+      checksums: ${{ steps.distribution.outputs.checksums }}
+      image_id: ${{ steps.distribution.outputs.image_id }}
     env:
       IMAGE_REPOSITORY: ghcr.io/resoltico/claimgrind-server
     steps:
@@ -54,7 +56,8 @@ jobs:
           test "$(git cat-file -t "refs/tags/$TAG")" = "tag"
           sha="$(git rev-parse "refs/tags/$TAG^{commit}")"
           test "$sha" = "$EXPECTED_SHA"
-          # GitHub provenance records the dispatch commit from the runner's OIDC token.
+          # GitHub provenance records the dispatch commit from the runner's OIDC token, and
+          # native qualification checks out the same commit.
           if [[ "$sha" != "$GITHUB_SHA" ]]; then
             echo "The release tag must identify the main commit that started this run." >&2
             exit 1
@@ -71,13 +74,22 @@ jobs:
         with:
           ref: ${{ steps.candidate.outputs.sha }}
           persist-credentials: false
+      - name: Plan native qualification of every release target
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: python3 eng/ci_policy.py plan
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
       - name: Verify the product version and extract release notes
         env:
           TAG: ${{ inputs.tag }}
-        run: python3 eng/versioning.py release-notes "$TAG" > notes.md
+          PUBLICATION: ${{ runner.temp }}/claimgrind-publication
+        run: |
+          set -euo pipefail
+          mkdir "$PUBLICATION"
+          python3 eng/versioning.py release-notes "$TAG" > "$PUBLICATION/notes.md"
       - name: Require complete current translations for every offered language
         run: |
           dotnet restore eng/ClaimGrind.ContractGenerator --locked-mode
@@ -87,17 +99,84 @@ jobs:
         env:
           CANDIDATE_VERSION: ${{ steps.candidate.outputs.version }}
           RELEASE_ARTIFACTS: ${{ runner.temp }}/claimgrind-release
+          PUBLICATION: ${{ runner.temp }}/claimgrind-publication
         run: |
           set -euo pipefail
           test ! -e "$RELEASE_ARTIFACTS"
-          bash eng/build-release-artifacts.sh "$RELEASE_ARTIFACTS" "$IMAGE_REPOSITORY:$CANDIDATE_VERSION"
+          image="$IMAGE_REPOSITORY:$CANDIDATE_VERSION"
+          bash eng/build-release-artifacts.sh "$RELEASE_ARTIFACTS" "$image"
           (cd "$RELEASE_ARTIFACTS" && shasum -a 256 -c SHA256SUMS)
+          docker save --output "$PUBLICATION/server-image.tar" "$image"
+          echo "checksums=$(shasum -a 256 "$RELEASE_ARTIFACTS/SHA256SUMS" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          echo "image_id=$(docker image inspect --format '{{.Id}}' "$image")" >> "$GITHUB_OUTPUT"
+      - name: Hand the release files to native qualification
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-candidate
+          retention-days: 3
+          if-no-files-found: error
+          path: ${{ runner.temp }}/claimgrind-release/*
+      - name: Hand the server image and notes to publication
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-publication
+          retention-days: 3
+          if-no-files-found: error
+          path: ${{ runner.temp }}/claimgrind-publication/*
+
+  qualify:
+    name: Qualify release archives
+    needs: [build]
+    uses: ./.github/workflows/distribution.yml # zizmor: ignore[self-repository] -- actionlint 1.7.12 rejects $/ syntax.
+    with:
+      platforms: ${{ needs.build.outputs.platforms }}
+      artifact: release-candidate
+
+  publish:
+    name: Publish verified release
+    needs: [build, qualify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      attestations: write # Publish provenance for the image and archives.
+      contents: write # Create the release for the existing tag.
+      id-token: write # Authenticate the provenance signer.
+      packages: write # Publish the server image to GHCR.
+    env:
+      IMAGE_REPOSITORY: ghcr.io/resoltico/claimgrind-server
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-candidate
+          path: ${{ runner.temp }}/claimgrind-release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-publication
+          path: ${{ runner.temp }}/claimgrind-publication
+      - name: Require the qualified files and image
+        id: distribution
+        env:
+          CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
+          CHECKSUMS: ${{ needs.build.outputs.checksums }}
+          IMAGE_ID: ${{ needs.build.outputs.image_id }}
+          RELEASE_ARTIFACTS: ${{ runner.temp }}/claimgrind-release
+          PUBLICATION: ${{ runner.temp }}/claimgrind-publication
+        run: |
+          set -euo pipefail
+          cd "$RELEASE_ARTIFACTS"
+          test "$(shasum -a 256 SHA256SUMS | cut -d ' ' -f 1)" = "$CHECKSUMS"
+          shasum -a 256 -c SHA256SUMS
+          # Publish exactly the files the checksums name, which qualification ran.
+          diff <( (sed -E 's/^[0-9a-f]{64}  //' SHA256SUMS; echo SHA256SUMS) | LC_ALL=C sort) <(LC_ALL=C ls -A)
+          docker load --input "$PUBLICATION/server-image.tar"
+          test "$(docker image inspect --format '{{.Id}}' "$IMAGE_REPOSITORY:$CANDIDATE_VERSION")" = "$IMAGE_ID"
           echo "directory=$RELEASE_ARTIFACTS" >> "$GITHUB_OUTPUT"
       - name: Push the versioned server image
         id: image
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE_VERSION: ${{ steps.candidate.outputs.version }}
+          CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
           REGISTRY_USER: ${{ github.actor }}
         run: |
           set -euo pipefail
@@ -137,9 +216,11 @@ jobs:
           TAG: ${{ inputs.tag }}
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
           RELEASE_ARTIFACTS: ${{ steps.distribution.outputs.directory }}
+          PUBLICATION: ${{ runner.temp }}/claimgrind-publication
         run: |
           set -euo pipefail
           (cd "$RELEASE_ARTIFACTS" && shasum -a 256 -c SHA256SUMS)
-          printf "\\nServer image: \`%s@%s\`\\n" "$IMAGE_REPOSITORY" "$IMAGE_DIGEST" >> notes.md
-          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md \
+          notes="$PUBLICATION/notes.md"
+          printf "\\nServer image: \`%s@%s\`\\n" "$IMAGE_REPOSITORY" "$IMAGE_DIGEST" >> "$notes"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file "$notes" \
             "$RELEASE_ARTIFACTS/SOURCE.tar.gz" "$RELEASE_ARTIFACTS/SHA256SUMS" "$RELEASE_ARTIFACTS"/claimgrind-cli-*.tar.gz

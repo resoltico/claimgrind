@@ -1,0 +1,74 @@
+name: Release distribution
+
+# CI and the release workflow qualify the exact release files a build job uploaded, on each
+# target's native runner, before anything consumes them.
+on:
+  workflow_call:
+    inputs:
+      platforms:
+        description: The native platform matrix from eng/ci_policy.py plan.
+        required: true
+        type: string
+      artifact:
+        description: Workflow artifact holding SHA256SUMS, SOURCE.tar.gz and the CLI archives.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    name: Release archive (${{ matrix.rid }})
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(inputs.platforms) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      TESTINGPLATFORM_TELEMETRY_OPTOUT: "1"
+      NO_COLOR: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/claimgrind-release
+      - name: Record the qualified files
+        env:
+          RELEASE_ARTIFACTS: ${{ runner.temp }}/claimgrind-release
+        run: (cd "$RELEASE_ARTIFACTS" && shasum -a 256 -c SHA256SUMS && shasum -a 256 SHA256SUMS)
+      - if: matrix.container == 'alpine'
+        uses: ./.github/actions/alpine # zizmor: ignore[self-repository] -- checkout supplies the pinned Alpine images.
+        with:
+          rid: ${{ matrix.rid }}
+          platform: ${{ matrix.platform }}
+          stages: distribution
+          distribution: ${{ runner.temp }}/claimgrind-release
+      - if: matrix.container == ''
+        uses: ./.github/actions/toolchain # zizmor: ignore[self-repository] -- actionlint 1.7.12 rejects $/ syntax; checkout supplies this action.
+        with:
+          node: "false"
+      - if: matrix.container == ''
+        name: Qualify and run the release archive on the native host
+        env:
+          CLAIMGRIND_EXPECTED_RID: ${{ matrix.rid }}
+          CLAIMGRIND_DISTRIBUTION_DIRECTORY: ${{ runner.temp }}/claimgrind-release
+        run: |
+          set -euo pipefail
+          bash eng/verify.sh distribution
+          cli="$(mktemp -d)"
+          tar -xzf "$CLAIMGRIND_DISTRIBUTION_DIRECTORY/claimgrind-cli-$CLAIMGRIND_EXPECTED_RID.tar.gz" -C "$cli"
+          sh eng/smoke-cli-archive.sh "$cli/claimgrind"
+      - name: Retain verification evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distribution-verification-${{ inputs.artifact }}-${{ matrix.rid }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: artifacts/verification/**

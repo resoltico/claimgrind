@@ -43,6 +43,18 @@ let private retainPublishFailure directory name stdout stderr =
     FixtureFiles.write directory ("publish-" + name + ".stderr") stderr |> ignore
     Console.Error.WriteLine("Publish diagnostics retained privately: " + directory)
 
+/// The development publication form of each published project. The CLI keeps its native host;
+/// the server matches the container payload, which `dotnet` starts without a native host.
+let publication name : ThirdPartyNoticeAssets.Publication =
+    {
+        Rid = None
+        Entry =
+            if name = "ClaimGrind.Cli" then
+                ThirdPartyNoticeAssets.Entry.AppHost
+            else
+                ThirdPartyNoticeAssets.Entry.ManagedOnly
+    }
+
 let publish root directory name =
     let output = Path.Combine(directory, name)
 
@@ -56,6 +68,8 @@ let publish root directory name =
             "--no-restore"
             "--output"
             output
+            if (publication name).Entry = ThirdPartyNoticeAssets.Entry.ManagedOnly then
+                "-p:UseAppHost=false"
         ]
 
     let result =
@@ -91,7 +105,7 @@ let publish root directory name =
                     retainPublishFailure directory name result.StandardOutput result.StandardError
             ]
 
-    ThirdPartyNotices.qualify root output name |> ignore
+    ThirdPartyNotices.qualify root output name (publication name) |> ignore
 
     if name = "ClaimGrind.Cli" then
         Expect.isEmpty

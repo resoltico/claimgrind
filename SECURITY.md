@@ -16,7 +16,7 @@ Protected actions recheck the current binding, credential generation and scoped 
 snapshot. Browser POSTs require antiforgery bound to the server-side ticket. A recovery witness and
 synchronized clocks establish the restore credential floor. See the
 [identity and clock requirements](docs/operating.md#access-review-and-sessions). The browser and actor CLI have no
-database credentials. Owner administration uses the `claimgrind-server` executable with a separate
+database credentials. Owner administration uses the `claimgrind-server` administration commands with a separate
 database-owner credential. The serving process uses runtime credentials.
 
 The dedicated database owner has no superuser, role creation, replication or row-security bypass

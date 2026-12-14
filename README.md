@@ -54,7 +54,7 @@ run `claimgrind work views` to inspect work queues or `claimgrind operation get 
 | Verify and recover recorded work | Authorized receipts and history, an access and export log, checkpoint verification, projection rebuild and repair from matching retained attachment bytes | Running the independent PostgreSQL recovery witness, keeping trusted checkpoints and restoring backups and WAL |
 | Erase private contents | Erasure of private case and profile contents in the live register. Permanent case references and retained ledger metadata remain | Managing retention and disposal of WAL, backups, replicas and other copies |
 | Run the service | Attested Linux x64 server image, production Compose template and separate evaluation setup | Hosting, capacity, monitoring, HTTPS credentials, key custody and backups |
-| Access the workspace | CLI for `linux-x64`, `linux-musl-x64` and `osx-arm64`. Windows users use the Web workspace. | A supported CLI platform or a browser |
+| Access the workspace | CLI for `linux-musl-x64`, `linux-musl-arm64` and `osx-arm64`. Other systems use the Web workspace. | A supported CLI platform or a browser |
 
 ## Languages
 

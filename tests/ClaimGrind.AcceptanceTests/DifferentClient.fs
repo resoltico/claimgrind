@@ -145,7 +145,14 @@ let private publish (fixture: PublishedFixture.Fixture) directory name =
 
     Expect.equal built.ExitCode 0 "Compile the isolated client source control; see owned build logs"
 
-    ThirdPartyNotices.qualify fixture.Root output "ClaimGrind.Cli" |> ignore
+    // The publication delivers the copied client source, so qualify it against that inventory.
+    ThirdPartyNotices.qualify
+        directory
+        output
+        "ClaimGrind.Cli"
+        (PublishedProcesses.publication "ClaimGrind.Cli")
+    |> ignore
+
     output
 
 let private changeLocaleText directory =

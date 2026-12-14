@@ -13,7 +13,8 @@ prints the commands to run after installing NSS tools. The Playwright browser fa
 npm version in [`web/package.json`](../web/package.json). Building the optional CLI needs the
 .NET SDK in [`global.json`](../global.json).
 
-The CLI supports `linux-x64`, `linux-musl-x64` and `osx-arm64`. Windows users use the Web workspace.
+The CLI supports `linux-musl-x64`, `linux-musl-arm64` and `osx-arm64`. Linux CLIs run on musl-based systems
+such as Alpine. Other systems use the Web workspace.
 
 For certificate setup, put an OpenSSL with `x509 -copy_extensions` on PATH. On macOS, select a
 compatible OpenSSL earlier on PATH if the system LibreSSL lacks this option.

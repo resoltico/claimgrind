@@ -5,7 +5,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 default_stages=(lint unit frontend workflows advisories integration acceptance)
 fast_stages=(lint unit frontend)
-valid_stages=("${default_stages[@]}" postgres server browsers acceptance-native acceptance-browser automation-contract)
+valid_stages=("${default_stages[@]}" postgres server browsers acceptance-native acceptance-browser automation-contract distribution)
 
 if [[ $# -eq 1 && "$1" == --help ]]; then
   printf 'Usage: bash eng/verify.sh [--help | --fast | STAGE ...]\n\n'
@@ -24,6 +24,14 @@ Browser selectors
 
 With no selectors, native acceptance runs both groups and browser acceptance
 runs all engines. Firefox and WebKit run the @engine cases.
+
+Native platform qualification
+  CLAIMGRIND_EXPECTED_RID=<RID> requires unit and distribution to run natively on that
+    release target (see eng/require-platform.sh).
+  CLAIMGRIND_ATTACHMENT_TEST_CROSS_DEVICE_DIRECTORY=<directory> on a filesystem other than
+    the OS temporary directory; unit then requires the attachment fallback cases to pass.
+  CLAIMGRIND_DISTRIBUTION_DIRECTORY=<directory> from eng/build-release-artifacts.sh;
+    distribution qualifies and executes that release archive for CLAIMGRIND_EXPECTED_RID.
 EOF
   exit 0
 fi
@@ -116,8 +124,20 @@ tests() ( # <project> [configuration] [timeout] [settings] [filter]
   if [[ -n "${filter}" ]]; then test_command+=(--filter "${filter}"); fi
   CLAIMGRIND_TEST_REPORT_DIRECTORY="${report_directory}" "${test_command[@]}" \
     -- --settings="${PWD}/${4:-eng/expecto.runsettings}"
-  python3 eng/native_test_report.py "${report}"
+  local -a require_arguments=()
+  local name
+  for name in ${required_tests[@]+"${required_tests[@]}"}; do require_arguments+=(--require "${name}"); done
+  python3 eng/native_test_report.py "${report}" ${require_arguments[@]+"${require_arguments[@]}"}
 )
+
+# Cases a stage must observe passing by name, beyond the strict nonempty completed count.
+required_tests=()
+
+require_platform() {
+  if [[ -n "${CLAIMGRIND_EXPECTED_RID:-}" ]]; then
+    bash eng/require-platform.sh "${CLAIMGRIND_EXPECTED_RID}"
+  fi
+}
 
 native_restored=false
 restore_native() {
@@ -174,6 +194,7 @@ advisories() {
 
 unit() {
   local stage=unit project
+  require_platform
   python3 eng/versioning.py check
   python3 - <<'PYTHON'
 import sys
@@ -186,12 +207,38 @@ if any(suite.countTestCases() == 0 for suite in suites):
 result = unittest.TextTestRunner().run(unittest.TestSuite(suites))
 sys.exit(not result.wasSuccessful() or result.testsRun == 0 or bool(result.skipped or result.expectedFailures))
 PYTHON
+  local required_tests=()
+  if [[ -n "${CLAIMGRIND_ATTACHMENT_TEST_CROSS_DEVICE_DIRECTORY:-}" ]]; then
+    required_tests=(
+      "attachment client.exclusive output works where staging cannot hard-link to the destination"
+      "interactive shell session.Ctrl-C reports cancellation before attachment publication and success after it"
+    )
+  fi
   for project in "${unit_projects[@]}"; do
     restore_native "${project}"
     dotnet build "${project}" --configuration Debug --no-restore -p:Optimize=false
     tests "${project}" Debug 15m
   done
   bash eng/check-disclosure-boundary.sh
+}
+
+distribution() {
+  local stage=distribution
+  if [[ -z "${CLAIMGRIND_DISTRIBUTION_DIRECTORY:-}" || -z "${CLAIMGRIND_EXPECTED_RID:-}" ]]; then
+    echo "distribution requires CLAIMGRIND_DISTRIBUTION_DIRECTORY and CLAIMGRIND_EXPECTED_RID" >&2
+    return 64
+  fi
+  # The release source is the checked-out commit; tracked modifications would not be.
+  if ! git diff --quiet HEAD --; then
+    echo "distribution qualification requires a checkout without tracked modifications" >&2
+    return 65
+  fi
+  require_platform
+  local project="${unit_projects[0]}"
+  local required_tests=("release distribution.release archive qualifies and executes on its native platform")
+  restore_native "${project}"
+  dotnet build "${project}" --configuration Debug --no-restore -p:Optimize=false
+  tests "${project}" Debug 15m eng/expecto.runsettings 'FullyQualifiedName~release distribution'
 }
 
 frontend() {

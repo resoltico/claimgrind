@@ -14,6 +14,23 @@ type Asset =
         Kind: string
     }
 
+/// How the publication starts its main assembly.
+[<RequireQualifiedAccess>]
+type Entry =
+    /// The CLI's native host starts the main assembly.
+    | AppHost
+    /// The container starts `dotnet <assembly>.dll`; a native host is not part of the payload.
+    | ManagedOnly
+
+/// The expected publication contract, supplied by the caller rather than read from the files.
+[<NoComparison>]
+type Publication =
+    {
+        /// None for a development publication that follows the build host.
+        Rid: string option
+        Entry: Entry
+    }
+
 let private unique (value: JsonElement) =
     let names = value.EnumerateObject() |> Seq.map _.Name |> Seq.toList
     require (names.Length = (Set.ofList names).Count)
@@ -113,7 +130,7 @@ let private review inventory (manifest: Manifest) kind identity (entries: Asset 
         for entry in entries do
             require (entry.Kind = "runtime" && entry.Path = owner + ".dll")
 
-let graph root directory name (manifest: Manifest) =
+let graph root directory name (publication: Publication) (manifest: Manifest) =
     use document =
         JsonDocument.Parse(
             File.ReadAllBytes(Path.Combine(directory, name + ".deps.json")).AsMemory()
@@ -127,7 +144,12 @@ let graph root directory name (manifest: Manifest) =
         |> nonNull
         |> _.FrameworkName
 
-    require (selected = framework)
+    let expected =
+        match publication.Rid with
+        | None -> framework
+        | Some rid -> framework + "/" + rid
+
+    require (selected = expected)
     let target = data.GetProperty("targets").GetProperty selected
     let libraries = data.GetProperty "libraries"
     unique target
@@ -151,16 +173,48 @@ let graph root directory name (manifest: Manifest) =
     require (paths.Length = (Set.ofList paths).Count)
     found |> Seq.toList
 
-let host directory name (manifest: Manifest) =
-    require (List.contains name manifest.Host.Assets)
-    require (File.Exists(Path.Combine(directory, name)))
-
+let private frameworkDependent directory name =
     use runtime =
         JsonDocument.Parse(
             File.ReadAllBytes(Path.Combine(directory, name + ".runtimeconfig.json")).AsMemory()
         )
 
     let options = runtime.RootElement.GetProperty "runtimeOptions"
-    let mutable included = Unchecked.defaultof<JsonElement>
-    require (not (options.TryGetProperty("includedFrameworks", &included)))
-    name
+    let mutable value = Unchecked.defaultof<JsonElement>
+    require (not (options.TryGetProperty("includedFrameworks", &value)))
+
+    let frameworks =
+        [
+            if options.TryGetProperty("framework", &value) then
+                yield value
+
+            if options.TryGetProperty("frameworks", &value) then
+                yield! value.EnumerateArray()
+        ]
+
+    require (
+        frameworks
+        |> List.exists (fun framework ->
+            text "name" framework = "Microsoft.NETCore.App"
+            || text "name" framework = "Microsoft.AspNetCore.App")
+    )
+
+/// Returns the native host file when the publication form requires one.
+let host directory name (publication: Publication) (manifest: Manifest) =
+    frameworkDependent directory name
+    require (File.Exists(Path.Combine(directory, name + ".dll")))
+
+    match publication.Entry with
+    | Entry.ManagedOnly ->
+        // The unexplained-file check rejects a native host that this form does not list.
+        require (not (File.Exists(Path.Combine(directory, name))))
+        None
+    | Entry.AppHost ->
+        require (List.contains name manifest.Host.Assets)
+        let path = Path.Combine(directory, name)
+        require (File.Exists path)
+
+        publication.Rid
+        |> Option.iter (fun rid -> ReleaseTargets.requireExecutable (ReleaseTargets.find rid) path)
+
+        Some name

@@ -4,14 +4,14 @@ The production Compose template uses the released server image and operator-prov
 identity provider and credentials. Operators manage storage, key custody, backups and monitoring.
 For a separate synthetic installation, see [Getting started](getting-started.md).
 
-`claimgrind-server serve` starts the HTTPS host. The same executable supplies owner administration
+`claimgrind-server serve` starts the HTTPS host. The same program supplies owner administration
 subcommands; it requires a subcommand and returns usage status 64 when none is supplied. Use
 `claimgrind-server help` for administration and `claimgrind-server serve --help` for host settings.
 Owner credentials belong only in the administration environment. The runtime image contains the
-server and its assets and uses a [chiseled ASP.NET base](../deployment/Dockerfile) with ICU and
-time-zone data.
-The image contains no shell. Run the server's administration commands directly and inspect container
-files with `docker cp`. The human CLI is distributed separately.
+server and its assets on an [Alpine ASP.NET base](../deployment/Dockerfile) with full ICU data,
+time-zone data and CA certificates. It runs as a non-root user and starts `dotnet claimgrind-server.dll`;
+pass a subcommand as the container command, as the Compose `administration` and `web` services do.
+The human CLI is distributed separately.
 
 ## Install from release artifacts
 
@@ -24,7 +24,7 @@ release notes and set the CLI archive name for your platform.
 
 ```sh
 claimgrind_release_workflow=resoltico/claimgrind/.github/workflows/release.yml
-claimgrind_cli_archive=claimgrind-cli-linux-x64.tar.gz
+claimgrind_cli_archive=claimgrind-cli-linux-musl-x64.tar.gz
 gh attestation verify oci://ghcr.io/resoltico/claimgrind-server@sha256:IMAGE_SHA256 \
   --repo resoltico/claimgrind --signer-workflow "$claimgrind_release_workflow"
 gh attestation verify SOURCE.tar.gz \
@@ -45,12 +45,14 @@ grep -F "  $claimgrind_cli_archive" SHA256SUMS | shasum -a 256 -c
 
 | Platform | CLI archive |
 | --- | --- |
-| Linux x64 (glibc) | `claimgrind-cli-linux-x64.tar.gz` |
-| Linux x64 (musl, including Alpine) | `claimgrind-cli-linux-musl-x64.tar.gz` |
+| Linux x64 (musl, such as Alpine) | `claimgrind-cli-linux-musl-x64.tar.gz` |
+| Linux ARM64 (musl, such as Alpine) | `claimgrind-cli-linux-musl-arm64.tar.gz` |
 | macOS ARM64 | `claimgrind-cli-osx-arm64.tar.gz` |
 
 Extract the CLI archive into its own directory, keep the apphost and supporting files together, and
-run `./claimgrind help` there. Install the matching .NET runtime for the framework-dependent CLI. See
+run `./claimgrind help` there. Install the matching .NET runtime for the framework-dependent CLI; the
+Linux archives need the musl build of the runtime, such as the Linux musl download from Microsoft or
+Microsoft's Alpine runtime image. See
 [global.json](../global.json) for the SDK baseline and [CLI use](integrating.md#cli-use) for configuration.
 
 From the extracted source, use [compose.yaml](../deployment/production/compose.yaml) and copy
