@@ -580,7 +580,7 @@ const AttachmentPreview = ({
   interaction: Interaction;
 }) => {
   const p = usePresentation();
-  const unavailable = renderCatalogKey(p, "diagnostic.ATTACHMENT_PREVIEW_UNAVAILABLE");
+  const unavailable = p.text("ui.attachmentPreviewFailed");
   const control = useRef<HTMLButtonElement>(null);
   const image = useRef<HTMLImageElement>(null);
   const { focusOrigin } = preview;

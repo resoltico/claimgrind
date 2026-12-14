@@ -62,6 +62,7 @@
     {
       "name": "operation.execute-store-failed",
       "endpoint": "operation.execute",
+      "status": 503,
       "valid": true,
       "value": {
         "representation": "DATA",

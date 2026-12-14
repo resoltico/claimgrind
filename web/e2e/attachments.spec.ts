@@ -633,7 +633,9 @@ for (const moveFocusOutside of [false, true]) {
     await page.evaluate(() => {
       document.dispatchEvent(new Event("qualification-pdf-deadline"));
     });
-    await expect(row.getByRole("alert")).toHaveText("This attachment cannot be previewed.");
+    await expect(row.getByRole("alert")).toHaveText(
+      "The browser could not open the attachment preview.",
+    );
     await expect(iframe).toHaveCount(0);
     await expect(moveFocusOutside ? downloadButton : close).toBeFocused();
     await download(page, row, pdfName, bytes);
@@ -807,7 +809,9 @@ for (const transfer of ["preview", "download"] as const) {
     }
 
     if (delivery === null) {
-      await expect(panel.getByRole("alert")).toHaveText("This attachment cannot be previewed.");
+      await expect(panel.getByRole("alert")).toHaveText(
+        "The browser could not open the attachment preview.",
+      );
       await row.getByRole("button", { name: "Close", exact: true }).click();
     } else {
       const downloaded = await delivery;
@@ -2216,7 +2220,7 @@ for (const change of ["preview label on Download", "missing Download"] as const)
     if (!mislabeled) {
       await chooseAttachmentAction(row, "Try preview");
       await expect(
-        row.getByText("This attachment cannot be previewed.", { exact: true }),
+        row.getByText("The browser could not open the attachment preview.", { exact: true }),
       ).toBeVisible({ timeout: 24_000 });
       expect(saves).toBe(0);
     }

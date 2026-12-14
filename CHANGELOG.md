@@ -7,6 +7,8 @@
 - On glibc Linux, move CLI use to a musl system such as Alpine, or use the Web workspace: releases no longer publish `claimgrind-cli-linux-x64.tar.gz`.
 - Install the musl build of the .NET runtime to run a Linux CLI archive; the archives start only through the musl loader.
 
+- Treat `RECEIPT_UNAVAILABLE` as recorded in recovery integrations. Retire the recovery record and use the original operation ID to look up the receipt.
+
 ### Changes
 
 - Releases publish a CLI for Linux ARM64 on musl, `claimgrind-cli-linux-musl-arm64.tar.gz`, beside the Linux x64 musl and macOS ARM64 archives.
@@ -18,7 +20,6 @@
 
 ### Fixed
 
-- A withheld receipt confirms recording. The CLI and Web clear recovery for that operation, and Web stops offering a resend.
 - A rate-limited CLI resend preserves recovery evidence for any earlier dispatch of the same operation.
 - Every file in the CLI archives, and `SOURCE.tar.gz` in the server image, is readable by every user; only the CLI's native host is executable.
 - The Web editor labels stale draft comparison separately from fresh review and identifies the original value as the one your draft was based on.
