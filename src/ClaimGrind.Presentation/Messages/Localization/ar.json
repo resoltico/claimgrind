@@ -580,8 +580,8 @@
     "machineMade": true
   },
   "diagnostic.NOT_AUTHORIZED": {
-    "text": "تحتاج إلى دور {required} لاستخدام هذه الميزة. اطلب من المالك منحك حق الوصول.",
-    "source": "b1b6fc7322fa",
+    "text": "تحتاج إلى دور {required} لاستخدام هذه الميزة.",
+    "source": "c2a53f9c4c8d",
     "machineMade": true
   },
   "diagnostic.OPERATION_ID_REQUIRED": {
@@ -1410,8 +1410,8 @@
     "machineMade": true
   },
   "notice.receiptUnavailable": {
-    "text": "الإيصال غير متاح. ابحث عن العملية باستخدام معرّف العملية الأصلي.",
-    "source": "f23e5cdf6158",
+    "text": "سُجِّل التغيير. الإيصال غير متاح. ابحث عن العملية باستخدام معرّف العملية الأصلي.",
+    "source": "6cb433514387",
     "machineMade": true
   },
   "notice.outcomeUnknown": {
@@ -6442,6 +6442,41 @@
   "label.count.fieldsToCheck.other": {
     "text": "{count} حقل للتحقق.",
     "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "notice.next.correctInput": {
+    "text": "صحّح الحقول المشار إليها ثم أعد المحاولة.",
+    "source": "2c034083a7d5",
+    "machineMade": true
+  },
+  "notice.next.readCurrent": {
+    "text": "اقرأ السجل الحالي وراجعه قبل إعادة المحاولة.",
+    "source": "6d91ac78825c",
+    "machineMade": true
+  },
+  "notice.next.retrySafe": {
+    "text": "أعد إرسال الطلب نفسه تمامًا.",
+    "source": "6971123a315b",
+    "machineMade": true
+  },
+  "notice.next.investigate": {
+    "text": "توقف واطلب من المسؤول فحص المشكلة.",
+    "source": "5b8f17a04e98",
+    "machineMade": true
+  },
+  "notice.next.askAccess": {
+    "text": "اطلب من المالك منحك حق الوصول.",
+    "source": "905050e35d5b",
+    "machineMade": true
+  },
+  "notice.next.reviewLatest": {
+    "text": "اقرأ أحدث سجل وراجع التغييرات قبل إعادة المحاولة.",
+    "source": "d232a68f0042",
+    "machineMade": true
+  },
+  "notice.next.refreshPrecondition": {
+    "text": "اقرأ السجل الحالي وراجع التغيير مرة أخرى.",
+    "source": "3592557ebc93",
     "machineMade": true
   }
 }

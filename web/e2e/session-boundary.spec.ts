@@ -564,7 +564,7 @@ test("settles a committed lost termination after sign-in without ending the newe
   await control.click();
   await dialog.getByRole("button", { name: action, exact: true }).click();
   await expect(dialog.getByRole("alert")).toHaveText(
-    "The request may have ended browser sessions. Repeat it using the same request ID to recover the result. A new request ID can end newer sessions.",
+    "The browser did not receive confirmation that the sessions ended.",
   );
   await expect(dialog).not.toContainText("ClaimGrind browser sessions ended.");
   await expect.poll(() => recoveryRecords(page, { allowMissing: true })).toEqual([]);

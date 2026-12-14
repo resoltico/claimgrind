@@ -580,8 +580,8 @@
     "machineMade": true
   },
   "diagnostic.NOT_AUTHORIZED": {
-    "text": "この機能を使うには {required} の役割が必要です。所有者にアクセスを依頼してください。",
-    "source": "b1b6fc7322fa",
+    "text": "この機能を使うには {required} の役割が必要です。",
+    "source": "c2a53f9c4c8d",
     "machineMade": true
   },
   "diagnostic.OPERATION_ID_REQUIRED": {
@@ -5815,8 +5815,8 @@
     "machineMade": true
   },
   "notice.receiptUnavailable": {
-    "text": "記録票を取得できません。元の操作IDを使って操作を照会してください。",
-    "source": "f23e5cdf6158",
+    "text": "変更は記録されました。記録票を取得できません。元の操作IDを使って操作を照会してください。",
+    "source": "6cb433514387",
     "machineMade": true
   },
   "input.cases.label": {
@@ -6442,6 +6442,41 @@
   "label.count.fieldsToCheck.other": {
     "text": "確認する項目は{count}件です。",
     "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "notice.next.correctInput": {
+    "text": "指摘された入力を修正して再試行してください。",
+    "source": "2c034083a7d5",
+    "machineMade": true
+  },
+  "notice.next.readCurrent": {
+    "text": "現在の記録を取得・確認してから再試行してください。",
+    "source": "6d91ac78825c",
+    "machineMade": true
+  },
+  "notice.next.retrySafe": {
+    "text": "まったく同じリクエストを再試行してください。",
+    "source": "6971123a315b",
+    "machineMade": true
+  },
+  "notice.next.investigate": {
+    "text": "操作を中止し、管理者に調査を依頼してください。",
+    "source": "5b8f17a04e98",
+    "machineMade": true
+  },
+  "notice.next.askAccess": {
+    "text": "所有者にアクセスを依頼してください。",
+    "source": "905050e35d5b",
+    "machineMade": true
+  },
+  "notice.next.reviewLatest": {
+    "text": "最新の記録を取得し、変更内容を確認してから再試行してください。",
+    "source": "d232a68f0042",
+    "machineMade": true
+  },
+  "notice.next.refreshPrecondition": {
+    "text": "現在の記録を読み、変更内容をもう一度確認してください。",
+    "source": "3592557ebc93",
     "machineMade": true
   }
 }

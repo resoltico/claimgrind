@@ -1,5 +1,6 @@
 namespace ClaimGrind.RecordFormat
 
+open ClaimGrind.ValueFormat
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Changes
 open ClaimGrind.Json
@@ -7,7 +8,7 @@ open ClaimGrind.Json
 /// Closed retained structure; part value grammar is owned by its codec pair.
 module OperationPublicCodecs =
     open Codec
-    open RecordScalars
+    open ValueScalars
 
     let task =
         text

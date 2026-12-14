@@ -1,4 +1,11 @@
-import type { HostFailure, HumanAdvice, HumanInputIssue, Screen } from "@contracts/client";
+import {
+  recommendedActions,
+  type Fault,
+  type HostFailure,
+  type HumanAdvice,
+  type HumanInputIssue,
+  type Screen,
+} from "@contracts/client";
 export type LocalNoticeReason =
   | "downloadFailed"
   | "responseTimeout"
@@ -19,7 +26,21 @@ export type LocalNoticeReason =
   | "recoveryCoordinationUnavailable"
   | "recoveryListingUnavailable"
   | "recoveryCleanupUnavailable";
+type ClientNotice =
+  | { kind: "client"; reason: "attachmentTooLarge"; actualBytes: number; maximumBytes: number }
+  | {
+      kind: "client";
+      reason:
+        | "attachmentChanged"
+        | "attachmentUnreadable"
+        | "attachmentSingleFile"
+        | "attachmentPreviewFailed"
+        | "sessionTerminationUnconfirmed";
+    };
+
 export type Notice =
+  | ClientNotice
+  | { readonly kind: "fault"; readonly fault: Fault }
   | { readonly kind: "human"; readonly advice: HumanAdvice }
   | { readonly kind: "humanIssues"; readonly issues: ReadonlyArray<HumanInputIssue> }
   | { readonly kind: "pending"; readonly screen: Screen }
@@ -28,3 +49,14 @@ export type Notice =
   | { readonly kind: "invalidHttp"; readonly status: number }
   | { readonly kind: "accepted"; readonly operationId: string };
 export const localNotice = (reason: LocalNoticeReason): Notice => ({ kind: "local", reason });
+
+export const offersNoticeReread = (notice: Notice): boolean => {
+  switch (notice.kind) {
+    case "human":
+      return recommendedActions[notice.advice.action].offersReread;
+    case "fault":
+      return recommendedActions[notice.fault.action].offersReread;
+    default:
+      return true;
+  }
+};

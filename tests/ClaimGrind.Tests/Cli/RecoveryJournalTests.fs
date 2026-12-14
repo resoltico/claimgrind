@@ -7,6 +7,8 @@ open Expecto
 open ClaimGrind.Cli
 open ClaimGrind.Domain
 open ClaimGrind.Application.Contracts
+open ClaimGrind.Json
+open ClaimGrind.Wire
 
 let private record (attempt: string) : RecoveryIdentity =
     {
@@ -370,12 +372,99 @@ let settlementContract =
                 )
             )
 
-        Expect.equal (cases.RootElement.GetArrayLength()) 8 "The settlement control set is present"
+        Expect.equal
+            (cases.RootElement.GetArrayLength())
+            (Vocabulary.all ReplyKind.vocabulary |> List.length)
+            "The settlement control set is present"
+
+        use examples =
+            JsonDocument.Parse(
+                File.ReadAllBytes(Path.Combine(root, "tests/fixtures/examples/responses.json"))
+            )
+
+        let replies =
+            examples.RootElement.GetProperty("cases").EnumerateArray()
+            |> Seq.filter (fun row -> row.GetProperty("valid").GetBoolean())
+            |> Seq.choose (fun row ->
+                let value = row.GetProperty("value")
+
+                match value.TryGetProperty "representation" with
+                | true, representation when representation.GetString() = "DATA" ->
+                    let endpoint = row.GetProperty("endpoint").GetString() |> nonNull
+
+                    let token =
+                        value.GetProperty("outcome").GetProperty("kind").GetString() |> nonNull
+
+                    Some(
+                        (endpoint, token),
+                        System.Text.Encoding.UTF8.GetBytes(value.GetRawText())
+                    )
+                | _ -> None)
+            |> Map.ofSeq
 
         for item in cases.RootElement.EnumerateArray() do
             let token = item.GetProperty("observation").GetString() |> nonNull
             let kind = Vocabulary.tryParse ReplyKind.vocabulary token |> Option.get
-            let settlement = OperationSettlement.ofReply kind
+            let consequence, _ = ChangeConsequence.reply kind
+            let settlement = consequence.Settlement
+
+            let boolean name =
+                item.GetProperty(name: string).GetBoolean()
+
+            Expect.equal consequence.MayHaveRecorded (boolean "mayHaveRecorded") token
+            Expect.equal consequence.CanResendExact (boolean "canResendExact") token
+
+            Expect.equal
+                (ChangeConsequence.keepRecovery false consequence)
+                (boolean "keepFreshRecovery")
+                token
+
+            Expect.equal
+                (ChangeConsequence.keepRecovery true consequence)
+                (not (boolean "final"))
+                token
+
+            let endpoint = item.GetProperty("endpoint").GetString() |> nonNull
+
+            let request =
+                CliTransportFixture.frame endpoint
+                |> Frames.withRepresentation Representation.Data
+
+            let wire =
+                replies
+                |> Map.tryFind (endpoint, token)
+                |> Option.defaultWith (fun () ->
+                    failtestf "Missing %s example for %s" token endpoint)
+                |> CliTransportFixture.echoedBody request
+                |> StrictJson.read Limits.MaximumResponseBytes
+                |> CaseBuilders.accepted
+
+            let reply = CliReply.result request wire |> CaseBuilders.accepted
+
+            let expectedDelivery =
+                if boolean "mayHaveRecorded" then
+                    DeliveryState.Uncertain
+                else
+                    DeliveryState.Delivered
+
+            Expect.equal reply.Frame.Delivery expectedDelivery token
+            Expect.equal reply.ExitCode (item.GetProperty("exitCode").GetInt32()) token
+
+            use output = new MemoryStream()
+            use errors = new MemoryStream()
+            let delivery = FrameDelivery(output, errors, "en")
+            delivery.BeforeDispatch request
+            delivery.Write reply
+
+            let frozen = System.Text.Encoding.UTF8.GetString(Frames.encodeInvocation request)
+            let printed = System.Text.Encoding.UTF8.GetString(errors.ToArray())
+
+            Expect.equal
+                (printed.EndsWith(frozen + "\n", StringComparison.Ordinal))
+                (boolean "retryFrame")
+                token
+
+            Expect.isTrue (output.Length > 0L) token
 
             Expect.equal
                 (OperationSettlement.token settlement)

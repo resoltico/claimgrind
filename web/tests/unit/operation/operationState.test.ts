@@ -174,7 +174,7 @@ it("settles original acceptance after epoch or target change while keeping discl
       receipt: closeReceipt,
       identity: effect("execute"),
     });
-    expect(late.delivery.phase.kind).toBe("ACCEPTED");
+    expect(late.delivery.phase.kind).toBe("RECORDED");
     expect(late.outbox).toBe(invalidated.outbox);
     expect(operationView(late).prepared).toBe(operationView(submitting).prepared);
     expect(operationView(late).receipt).toBeNull();
@@ -201,7 +201,7 @@ it("disclosure invalidation removes a submitting review and its late completion 
     identity: effect("execute"),
     receipt: closeReceipt,
   });
-  expect(late.delivery.phase.kind).toBe("ACCEPTED");
+  expect(late.delivery.phase.kind).toBe("RECORDED");
   expect(operationView(late).receipt).toBeNull();
   expect(operationView(late).review).toBeNull();
 });
@@ -753,7 +753,7 @@ it("a partial date replaces a stale canonical value without adding network effec
     }),
   ).toBe(state);
 });
-it.each(["PREVIEWING", "REVIEWING", "PREPARING", "SUBMITTING", "UNRESOLVED", "ACCEPTED"] as const)(
+it.each(["PREVIEWING", "REVIEWING", "PREPARING", "SUBMITTING", "UNRESOLVED", "RECORDED"] as const)(
   "does not restore editable creation entry while %s",
   (kind) => {
     const state = creationRefresh();
@@ -819,7 +819,7 @@ it.each(["PREVIEWING", "REVIEWING", "PREPARING", "SUBMITTING", "UNRESOLVED", "AC
           pending: null,
         };
         break;
-      case "ACCEPTED":
+      case "RECORDED":
         operation = {
           kind,
           source,
@@ -872,7 +872,7 @@ it("acceptance clears transient segment buffers without adding them to its froze
     identity: effect("execute"),
     receipt: closeReceipt,
   });
-  expect(operationView(recorded).phase).toBe("ACCEPTED");
+  expect(operationView(recorded).phase).toBe("RECORDED");
   expect(recorded.draft.dateEntries).toEqual({});
   expect(operationView(recorded).prepared).toBe(operationView(active).prepared);
   expect(operationView(recorded).prepared!.bytes).not.toContain("inactive-date-field");
@@ -955,7 +955,7 @@ it.each(["serviceOrigin", "installationId", "actorId", "sessionEpoch"] as const)
       }),
     ).toBe(changed);
     const late = operationReducer(changed, { type: "RECORD", identity, receipt: closeReceipt });
-    expect(late.delivery.phase.kind).toBe("ACCEPTED");
+    expect(late.delivery.phase.kind).toBe("RECORDED");
     expect(late.disclosed.receipt).toBeNull();
     expect(late.outbox).toHaveLength(0);
   },
@@ -964,7 +964,7 @@ it("rejects a current read whose document belongs to another case", () => {
   const state = initial();
   const identity = effect("case-read");
   const reading = operationReducer(state, {
-    type: "READ_CURRENT",
+    type: "READ_CASE",
     identity,
     caseId: "requested-case",
     reference: "CC-55KW-SSJ4-8HMS-G1BH-73",

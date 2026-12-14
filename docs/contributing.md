@@ -59,6 +59,7 @@ The table below defines project ownership. Supported contracts are documented in
 | Json | Strict JSON, codecs, schemas and writers |
 | Domain | Values, task declarations, checks, decisions, aggregates, part descriptions and access policy |
 | Application.Contracts | Use-case contracts, endpoint declarations, client task metadata, typed assembly and outcomes |
+| ValueFormat | Canonical business-value codecs and precise UTC cutoff representation |
 | RecordFormat | Current durable grammars, literal spellings, limits and cursors |
 | Application | Execution, reads, verification, storage and administration; PostgreSQL transactions and projections |
 | Presentation | Semantic regions, screen presenters, messages and language policy |
@@ -72,8 +73,14 @@ The [evaluated edge policy](../tests/ClaimGrind.Tests/Architecture/ProjectRefere
 references. Domain is independent of transport and JSON. Application does not depend on Wire
 or Presentation. Its internal Storage namespace owns connections, concrete transactions and ledger
 writes; Reads owns SQL, and Administration supplies the operator facade. Npgsql is compile-private.
-The published CLI excludes Application. Product friendship is limited to tests. Presentation and Wire
-use Application.Contracts reply kinds; CLI alone maps those kinds to process exit codes.
+The published CLI excludes Application and RecordFormat. Product friendship is limited to tests.
+Application.Contracts declares reply, host and transport consequences. CLI maps the core disposition to
+process exit codes, and Web consumes the generated consequences. Presentation declares recommended-action
+properties and next-step messages for both clients.
+
+[ValueFormat](../src/ClaimGrind.ValueFormat) sits above Domain and the generic Json library. Wire and
+RecordFormat share its canonical codecs for business values and precise UTC cutoffs. The project keeps
+value serialization independent of transport, durable records and their respective grammars.
 
 ## Source vocabulary
 
@@ -97,7 +104,7 @@ reviews, receipts and history.
 selected authored values with a real reviewed basis. Presentation attaches wording to those identities.
 Generated types and task metadata live in `contracts/client.ts`; collection row keys stay outside submissions.
 
-RecordFormat owns canonical business-input codecs and the single installation format. Wire owns closed submission maps and transport choices. Domain vocabularies supply business tokens. [Compiled negative controls](../tests/ClaimGrind.Tests/Architecture/NegativeFixtures.fs)
+RecordFormat owns durable record grammars, including stored input maps and the installation format. Wire owns closed submission maps and transport choices. Domain vocabularies supply business tokens. [Compiled negative controls](../tests/ClaimGrind.Tests/Architecture/NegativeFixtures.fs)
 exercise the architecture boundaries, including synchronous and asynchronous calls.
 
 `Codec.validate` admits strict structural JSON without invoking semantic constructors. `Read` and
@@ -444,8 +451,9 @@ Read the [project notice](../PROJECT-NOTICE.md) before contributing or distribut
 Submitting a contribution accepts the [contribution terms](../PROJECT-NOTICE.md#contribution-terms).
 Confirm your agreement using the checkbox in the pull request template.
 
-Stage new source files before publishing. Publications capture tracked working files in `SOURCE.tar.gz`;
-keep inputs stable through frontend and native publication and inspect the archive before delivery.
+Stage new source files before publishing. Publications capture tracked working files in `SOURCE.tar.gz`.
+The CLI supplies a root archive. The server qualifies and serves the single archive in its Web asset
+inventory. Keep inputs stable through frontend and native publication and inspect the archive before delivery.
 Source archives retain a `SOURCE-FILES` inventory for rebuilding publications without Git. When adding
 files to an extracted source tree, initialize a Git checkout and stage its source before publishing.
 Build and publish require Git (for checkouts), Bash, tar and gzip, in addition to the pinned .NET and frontend toolchains.

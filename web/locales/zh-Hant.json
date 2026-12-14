@@ -1158,5 +1158,15 @@
     "text": "{title} {separator} {context}",
     "source": "e596277a5977",
     "machineMade": true
+  },
+  "ui.attachmentPreviewFailed": {
+    "text": "瀏覽器無法開啟附件預覽。",
+    "source": "976d890bc3b8",
+    "machineMade": true
+  },
+  "ui.sessionTerminationUnconfirmed": {
+    "text": "瀏覽器未收到工作階段已結束的確認。",
+    "source": "c8d40b4da156",
+    "machineMade": true
   }
 }

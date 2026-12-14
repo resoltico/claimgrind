@@ -546,10 +546,11 @@ operation and attempt IDs. The [browser journal](../web/src/protocol/recoveryJou
 records the task subject. Each journal admits its own record format and leaves incompatible
 records intact.
 
-The clients settle attempts they created after a delivered definite refusal or a host failure in
-phase `NOT_STARTED`. The CLI keeps a caller-supplied operation ID recoverable for an explicit resend
-after a definite refusal. If both sends are rate-limited before execution, the CLI clears that attempt
-and reports that the request was not sent.
+The clients retire a fresh recovery entry after a definite refusal or a host failure before
+execution. A later refusal, including a rate limit before execution, cannot settle an earlier
+dispatch of the same identity. The CLI keeps caller-supplied identities recoverable in that case.
+The [generated client consequences](../contracts/client.ts) describe which replies and failures
+retire the record or allow an exact resend.
 
 `claimgrind recovery list` reads the local user's private journal offline, including attempts under
 other local profiles, and marks the listing `NOT_CHECKED`. Checking an attempt still requires the
@@ -577,9 +578,10 @@ If delivery is uncertain in the live installation:
 4. Resend only the exact original request when the status permits it.
 5. Start a changed intent only after resolving the original outcome.
 
-In the live history, an accepted operation remains accepted even when current access or erasure
-withholds part or all of its receipt. A final `NOT_ACCEPTED` conclusively settles absence for the
-original ID. Treat `PENDING` and transport failures as unresolved. A lost reply alone is no basis
+In the live history, `RECEIPT_UNAVAILABLE` confirms recording and withholds the receipt. Both clients
+retire the recovery record. The CLI reports a delivered reply with exit 3 for the unavailable receipt.
+Look up the original operation ID if you need the receipt. A final `NOT_ACCEPTED` conclusively settles
+absence for the original ID. Treat `PENDING` and transport failures as unresolved. A lost reply alone is no basis
 for a replacement operation.
 
 After a restore, the same guarantees apply to earlier outcomes covered by the verified ledger prefix
@@ -787,7 +789,7 @@ unresolved results, 3 for a definite fault, 2 for a refusal, or 0 for completed 
 order. An empty batch completes with 0. A pending operation lookup does not stop later frames.
 An uncertain write, cancellation, unexpected internal failure, output failure, or an oversized
 line without a bounded delimiter stops processing. Earlier complete frames remain readable. A
-closed or incomplete stdout causes failure. If the CLI received an accepted reply, it exits 3 and
+closed or incomplete stdout causes failure. If the reply confirmed recording, the CLI exits 3 and
 reports the recorded operation ID on stderr. A write with no conclusive reply preserves exit 4 and
 recovery guidance. Pre-dispatch cancellation exits 130 and an unexpected internal failure exits 70.
 

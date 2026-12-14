@@ -29,6 +29,28 @@ const localMessageKey = (reason: Extract<Notice, { kind: "local" }>["reason"]): 
       return `notice.${reason}`;
   }
 };
+const renderClientNotice = (
+  preferences: Preferences,
+  notice: Extract<Notice, { kind: "client" }>,
+): string => {
+  switch (notice.reason) {
+    case "attachmentTooLarge":
+      return translate(preferences, "label.attachmentFileTooLarge", {
+        actualBytes: exactInteger(String(notice.actualBytes), preferences.displayLocale),
+        maximumBytes: exactInteger(String(notice.maximumBytes), preferences.displayLocale),
+      });
+    case "attachmentChanged":
+      return renderKey(preferences, "label.attachmentFileChanged");
+    case "attachmentUnreadable":
+      return renderKey(preferences, "label.attachmentFileUnreadable");
+    case "attachmentSingleFile":
+      return renderKey(preferences, "label.attachmentSingleFile");
+    case "attachmentPreviewFailed":
+      return renderKey(preferences, "ui.attachmentPreviewFailed");
+    case "sessionTerminationUnconfirmed":
+      return renderKey(preferences, "ui.sessionTerminationUnconfirmed");
+  }
+};
 export const renderNotice = (
   preferences: Preferences,
   notice: Exclude<Notice, { kind: "human" | "humanIssues" }>,
@@ -38,6 +60,10 @@ export const renderNotice = (
       const key = localMessageKey(notice.reason);
       return renderKey(preferences, key);
     }
+    case "client":
+      return renderClientNotice(preferences, notice);
+    case "fault":
+      return renderKey(preferences, notice.fault.messageId);
     case "diagnostic":
       return renderKey(preferences, diagnosticMessageKeys[notice.diagnostic.code]);
     case "invalidHttp":

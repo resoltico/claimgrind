@@ -201,7 +201,7 @@ const identity = (options: Options, contextGeneration: number): EffectIdentity =
 };
 const publishRecord = (state: OperationState, publish: Options["onRecorded"]) => {
   const { phase } = state.delivery;
-  if (state.disclosed.receipt !== null && phase.kind === "ACCEPTED") {
+  if (state.disclosed.receipt !== null && phase.kind === "RECORDED") {
     publish?.(state.disclosed.receipt, phase.source.prepared.input.operationId);
   }
 };
@@ -523,7 +523,7 @@ const reviewLatestDraft = (
       draft.reviewedSeeds,
     );
     dispatch({
-      type: "REVIEW_LATEST",
+      type: "REVIEW_CONFLICT",
       conflictId: conflict.identity.id,
       generation: state.draft.generation,
       identity: identity(options, state.disclosed.context.generation),
@@ -569,7 +569,7 @@ const editing = (
     !ownerVerified ||
     view.busy ||
     view.priorUncertain ||
-    view.phase === "ACCEPTED" ||
+    view.phase === "RECORDED" ||
     state.draft.target !== targetKey(options);
   const comparison = blocked ? null : comparisonDraft(state, options);
   const revalidate = (erased?: true) => {
@@ -593,7 +593,7 @@ const editing = (
       });
     } else if (options.subject !== "PEOPLE" && options.current !== null) {
       dispatch({
-        type: "READ_CURRENT",
+        type: "READ_CASE",
         identity: identity(options, state.disclosed.context.generation),
         caseId: options.current.subject.caseId,
         reference: "",
@@ -871,7 +871,7 @@ const useSessionDraft = (state: OperationState, dispatch: Dispatch, ownerVerifie
         return;
       }
     }
-    const accepted = delivery.phase.kind === "ACCEPTED";
+    const accepted = delivery.phase.kind === "RECORDED";
     store.record({
       owner,
       key,

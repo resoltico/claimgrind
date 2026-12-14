@@ -1,4 +1,4 @@
-namespace ClaimGrind.RecordFormat
+namespace ClaimGrind.ValueFormat
 
 open ClaimGrind.Domain
 open ClaimGrind.Json
@@ -35,7 +35,7 @@ module FinancialCodecs =
                     }))
             CalendarDate.format
 
-    let private currency = RecordScalars.scalar Currency.parse Currency.format
+    let private currency = ValueScalars.scalar Currency.parse Currency.format
 
     let private money =
         (record Money.create: Fields<Money, _>)
@@ -49,7 +49,7 @@ module FinancialCodecs =
 
     let private direction = VocabularyCodec.create PaymentDirection.vocabulary
 
-    let private entryDetails fields =
+    let entryDetails fields =
         fields
         |> field "direction" PaymentEntry.direction direction
         |> field "money" PaymentEntry.money money
@@ -57,21 +57,18 @@ module FinancialCodecs =
         |> field
             "reference"
             PaymentEntry.reference
-            (nullable (RecordScalars.scalar Identifier.parse Identifier.format))
+            (nullable (ValueScalars.scalar Identifier.parse Identifier.format))
         |> field
             "payee"
             PaymentEntry.payee
-            (nullable (RecordScalars.identifier PartyId.create PartyId.value))
+            (nullable (ValueScalars.identifier PartyId.create PartyId.value))
         |> buildResult (fun path reason -> { Path = path; Reason = reason })
 
     let entry =
         (record PaymentEntry.create: Fields<PaymentEntry, _>)
-        |> field "paymentId" PaymentEntry.id RecordScalars.operationId
+        |> field "paymentId" PaymentEntry.id ValueScalars.operationId
         |> entryDetails
         |> named "PaymentEntry"
-
-    let privateEntry id =
-        (record (PaymentEntry.create id): Fields<PaymentEntry, _>) |> entryDetails
 
     let difference =
         tagged

@@ -37,7 +37,7 @@ export const deliveryCompleting = (
 };
 export const invalidateDelivery = (delivery: OperationDelivery): OperationDelivery => {
   const { phase } = delivery;
-  if (phase.kind === "SUBMITTING" || phase.kind === "ACCEPTED") {
+  if (phase.kind === "SUBMITTING" || phase.kind === "RECORDED") {
     return delivery;
   }
   return {

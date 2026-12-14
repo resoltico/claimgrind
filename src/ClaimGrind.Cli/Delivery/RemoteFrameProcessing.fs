@@ -51,12 +51,6 @@ type internal AuthenticatedFrameAccess =
     }
 
 module private FrameInvocation =
-    let private definitive (reply: CliReply) =
-        match reply.Frame.Result with
-        | FrameResult.Reply value ->
-            value.Class |> OperationSettlement.ofReply |> OperationSettlement.isFinal
-        | _ -> false
-
     let private termination
         (access: AuthenticatedFrameAccess)
         (target: RemoteServiceCall.Access)
@@ -250,7 +244,9 @@ module private FrameInvocation =
                                 beforeSend frame)
                             cancelled
 
-                    if definitive reply then
+                    let consequence = Frames.changeConsequence reply.Frame
+
+                    if ChangeConsequence.settlesRecovery consequence then
                         return
                             { reply with
                                 AfterPublication =
@@ -258,21 +254,12 @@ module private FrameInvocation =
                                         RecoveryJournal.remove directory identity |> ignore)
                             }
                     else
-                        let refused, rateLimited =
-                            match reply.Frame.Result with
-                            | FrameResult.Reply value ->
-                                OperationSettlement.ofReply value.Class =
-                                    OperationSettlement.Refused,
-                                false
-                            | FrameResult.HostFailure failure ->
-                                let notStarted = failure.Phase = Some ExecutionPhase.NotStarted
-                                notStarted, notStarted && failure.Code = HostFailureCode.RateLimited
-                            | _ -> false, false
-
                         if
-                            reply.Frame.Delivery = DeliveryState.Delivered
-                            && refused
-                            && (rateLimited || Frames.mintedIdentity frame)
+                            not (
+                                ChangeConsequence.keepRecovery
+                                    (not (Frames.mintedIdentity frame))
+                                    consequence
+                            )
                         then
                             RecoveryJournal.remove directory identity |> ignore
 

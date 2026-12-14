@@ -1,6 +1,7 @@
 namespace ClaimGrind.Cli
 
 open ClaimGrind.CommandLine
+open ClaimGrind.Application.Contracts
 
 open ClaimGrind.Application.Contracts
 open ClaimGrind.Domain
@@ -81,9 +82,8 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
                 errors.Flush())
 
     let writeWith (renderReply: CliReply -> byte array) (reply: CliReply) =
-        let uncertainChange =
-            Frames.verdict reply.Frame = ExitCode.OutcomeUnknown
-            && Frames.mayChange reply.Frame
+        let consequence = Frames.changeConsequence reply.Frame
+        let uncertainChange = consequence.MayHaveRecorded && Frames.mayChange reply.Frame
 
         advance (fun () ->
             if reply.Frame.Delivery = DeliveryState.Delivered && not uncertainChange then
@@ -91,8 +91,7 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
 
             recordedOperation <-
                 if
-                    Frames.verdict reply.Frame = ExitCode.Success
-                    && reply.Frame.Delivery = DeliveryState.Delivered
+                    consequence.Settlement = OperationSettlement.Recorded
                     && Frames.isLedgerExecution reply.Frame
                 then
                     reply.Frame.OperationId
@@ -107,7 +106,7 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
         lock gate (fun () ->
             potentiallyChanged <- uncertainChange
 
-            if uncertainChange then
+            if uncertainChange && consequence.CanResendExact then
                 retryFrame ()
 
             if pending |> Option.exists (Frames.upload >> Option.isSome) then

@@ -1,3 +1,4 @@
+import { changeConsequence } from "../protocol/delivery";
 import {
   leadRecovery,
   lookupHasFeedback,
@@ -103,7 +104,7 @@ const attemptFeedback = (
   if (outcome.kind === "PENDING") {
     return { kind: "pending", view: outcome.document.screen };
   }
-  if (outcome.kind === "ACCEPTED") {
+  if (outcome.kind === "ACCEPTED" && changeConsequence(result).settlesRecovery) {
     const { byRequester, document } = outcome;
     if (document.basis.kind !== "SNAPSHOT") {
       return { kind: "notice", notice: { kind: "local", reason: "incomplete" } };
@@ -125,7 +126,7 @@ const attemptFeedback = (
         : { kind: "NOT_RECORDED", view: null },
     };
   }
-  if (outcome.kind === "NOT_ACCEPTED") {
+  if (outcome.kind === "NOT_ACCEPTED" && changeConsequence(result).settlesRecovery) {
     return { kind: "final", outcome: { kind: "NOT_RECORDED", view: outcome.document.screen } };
   }
   return { kind: "notice", notice: resultNotice(result) };

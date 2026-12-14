@@ -59,7 +59,7 @@ it("exact preview replay accepts without executing and an observation never reso
   await act(async () => {
     await view.result.current.preview();
   });
-  expect(view.result.current.phase).toBe("ACCEPTED");
+  expect(view.result.current.phase).toBe("RECORDED");
   expect(view.result.current.priorUncertain).toBe(false);
   expect(execute).not.toHaveBeenCalled();
 });

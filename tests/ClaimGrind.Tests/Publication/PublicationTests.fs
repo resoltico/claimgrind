@@ -35,6 +35,15 @@ let private publishedClosure () =
             [ "ClaimGrind.Application" ]
             "A real compiled server assembly is rejected"
 
+        File.Delete target
+        let records = Path.Combine(AppContext.BaseDirectory, "ClaimGrind.RecordFormat.dll")
+        File.Copy(records, Path.Combine(directory.FullName, Path.GetFileName records))
+
+        Expect.equal
+            (check ())
+            [ "ClaimGrind.RecordFormat" ]
+            "A copied storage assembly is rejected"
+
 
     finally
         directory.Delete true

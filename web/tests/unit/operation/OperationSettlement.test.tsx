@@ -78,7 +78,7 @@ it.each([false, true])(
         transfers: new Map(),
       },
     );
-    expect(decision.type).toBe("NOT_ACCEPTED");
+    expect(decision.type).toBe("RECORD_ABSENT");
     expect(remove).toHaveBeenCalledExactlyOnceWith(attempt);
     expect(attempts.get(operationId)).toBe(cleanupFails ? attempt : undefined);
   },
@@ -457,12 +457,28 @@ it("settles acceptance under the original journal owner after requester/display 
   await waitFor(() => {
     expect(f.records).toHaveLength(0);
   });
-  expect(f.get().phase).toBe("ACCEPTED");
+  expect(f.get().phase).toBe("RECORDED");
   expect(f.get().receipt).toBeNull();
   expect(f.get().prepared).toBe(original);
   expect(f.recorded).not.toHaveBeenCalled();
   expect(f.bodies).toHaveLength(2);
   expect(f.bodies[1]).toBe(f.bodies[0]);
+});
+it("settles a withheld receipt as recorded, without retaining retry or publishing a document", async () => {
+  const f = await fixture();
+  await act(() =>
+    Promise.try(() => {
+      f.complete((id) => humanReply(id, { kind: "RECEIPT_UNAVAILABLE" }));
+    }),
+  );
+  await waitFor(() => {
+    expect(f.get().phase).toBe("RECORDED");
+  });
+  expect(f.records).toHaveLength(0);
+  expect(f.get().priorUncertain).toBe(false);
+  expect(f.get().receipt).toBeNull();
+  expect(f.get().notice).toEqual({ kind: "local", reason: "receiptUnavailable" });
+  expect(f.recorded).not.toHaveBeenCalled();
 });
 it("settles a confirmed dispatched acceptance after unmount without notifying a replacement display", async () => {
   const f = await fixture();
@@ -500,7 +516,7 @@ it("settles an exact retry after display invalidation without another send or id
   await waitFor(() => {
     expect(f.records).toHaveLength(0);
   });
-  expect(f.get().phase).toBe("ACCEPTED");
+  expect(f.get().phase).toBe("RECORDED");
   expect(f.get().receipt).toBeNull();
   expect(f.get().prepared).toBe(original);
   expect(f.bodies).toHaveLength(3);
@@ -634,7 +650,7 @@ it("keeps confirmed acceptance and its recovery identity when original-owner cle
     }),
   );
   await waitFor(() => {
-    expect(f.get().phase).toBe("ACCEPTED");
+    expect(f.get().phase).toBe("RECORDED");
   });
   expect(f.records).toHaveLength(1);
   expect(f.get().receipt).toBeNull();
@@ -649,7 +665,7 @@ it("a cache generation change masks the accepted artifact even when requester pr
     }),
   );
   await waitFor(() => {
-    expect(f.get().phase).toBe("ACCEPTED");
+    expect(f.get().phase).toBe("RECORDED");
   });
   expect(f.get().receipt).not.toBeNull();
   await act(() =>
@@ -659,7 +675,7 @@ it("a cache generation change masks the accepted artifact even when requester pr
   );
   expect(f.get().receipt).toBeNull();
   expect(f.get().currentCase).toBeNull();
-  expect(f.get().phase).toBe("ACCEPTED");
+  expect(f.get().phase).toBe("RECORDED");
   expect(f.bodies).toHaveLength(2);
 });
 it("a cache generation change during delivery settles without republishing the accepted artifact", async () => {
@@ -676,7 +692,7 @@ it("a cache generation change during delivery settles without republishing the a
     }),
   );
   await waitFor(() => {
-    expect(f.get().phase).toBe("ACCEPTED");
+    expect(f.get().phase).toBe("RECORDED");
   });
   expect(f.records).toHaveLength(0);
   expect(f.get().receipt).toBeNull();
@@ -734,7 +750,7 @@ it.each([false, true])(
       }),
     );
     await waitFor(() => {
-      expect(f.get().phase).toBe("ACCEPTED");
+      expect(f.get().phase).toBe("RECORDED");
     });
     expect(f.get().prepared).toBe(original);
     expect(f.get().receipt).toEqual(receipt);
@@ -804,7 +820,7 @@ it.each(["WITHHELD", "ERASED"] as const)(
       }),
     );
     await waitFor(() => {
-      expect(f.get().phase).toBe("ACCEPTED");
+      expect(f.get().phase).toBe("RECORDED");
     });
     expect(f.get().receipt).toEqual(masked);
     expect(f.records).toHaveLength(0);

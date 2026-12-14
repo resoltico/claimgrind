@@ -124,7 +124,7 @@ module internal ReplyText =
                     (Vocabulary.token HostFailureCode.vocabulary failure.Code)
                 if
                     failure.Code = HostFailureCode.RateLimited
-                    && failure.Phase = Some ExecutionPhase.NotStarted
+                    && not (ChangeConsequence.hostFailure failure.Phase).MayHaveRecorded
                 then
                     MessageCatalogs.renderCli rendering.Language CliMessage.RateLimitedNotSent
             ]

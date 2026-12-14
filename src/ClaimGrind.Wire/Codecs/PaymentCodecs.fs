@@ -9,8 +9,8 @@ module PaymentCodecs =
     open Codec
     open ResponseScalars
 
-    let entry = ClaimGrind.RecordFormat.FinancialCodecs.entry
-    let private difference = ClaimGrind.RecordFormat.FinancialCodecs.difference
+    let entry = ClaimGrind.ValueFormat.FinancialCodecs.entry
+    let private difference = ClaimGrind.ValueFormat.FinancialCodecs.difference
 
     let payee =
         (record (fun id name removed ->

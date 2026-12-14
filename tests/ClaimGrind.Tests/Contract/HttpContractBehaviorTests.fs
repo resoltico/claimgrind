@@ -7,6 +7,7 @@ open Expecto
 open global.Json.Schema
 open ClaimGrind.Domain
 open ClaimGrind.Wire
+open ClaimGrind.Application.Contracts
 open ClaimGrind.Presentation
 open ClaimGrind.Json
 

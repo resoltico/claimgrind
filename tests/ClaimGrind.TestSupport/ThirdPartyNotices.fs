@@ -24,7 +24,14 @@ let private explained name known (relative: string) =
 
 let qualify root directory project publication =
     let name = ThirdPartyNoticeAssets.assemblyName root project
-    let manifest = delivered root directory
+
+    let sourcePath =
+        match project with
+        | "ClaimGrind.Cli" -> "SOURCE.tar.gz"
+        | "ClaimGrind.Server" -> Path.Combine("wwwroot", "SOURCE.tar.gz")
+        | _ -> invalidArg (nameof project) "Unexpected shipped application."
+
+    let manifest = delivered root directory sourcePath
     let assets = ThirdPartyNoticeAssets.graph root directory name publication manifest
     let native = ThirdPartyNoticeAssets.host directory name publication manifest
 

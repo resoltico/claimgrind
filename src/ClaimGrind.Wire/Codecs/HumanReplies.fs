@@ -77,9 +77,7 @@ module HumanReplies =
                 Map.ofList
                     [
                         "expiredBefore",
-                        PresentedValue.Text(
-                            ClaimGrind.RecordFormat.CheckpointRecord.formatFrontier cutoff
-                        )
+                        PresentedValue.Text(ClaimGrind.ValueFormat.CutoffInstant.format cutoff)
                         "observedAt", PresentedValue.Instant observed
                     ]
             | Refusal.OperationIdOutOfWindow(issued, observed) ->

@@ -1,3 +1,4 @@
+import { offersNoticeReread } from "../../protocol/notices";
 import { apiEndpoints } from "../../api/service";
 import { isOperationAffordance } from "../../operation/affordances";
 import { useContentRoute } from "../../hooks/SettingsDetourContext";
@@ -67,11 +68,7 @@ export const SelectedReminder = ({
           <NoticeView value={read.message} />
         </p>
       )}
-      {read.message === null ||
-      (read.message.kind === "human" &&
-        !["RETRY_SAFE", "READ_CURRENT", "REVIEW_LATEST"].includes(
-          read.message.advice.action,
-        )) ? null : (
+      {read.message === null || !offersNoticeReread(read.message) ? null : (
         <Button variant="secondary" isDisabled={read.loading} onPress={read.reload}>
           {p.text("ui.tryAgain")}
         </Button>

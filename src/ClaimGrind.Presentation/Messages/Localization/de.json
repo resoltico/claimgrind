@@ -580,8 +580,8 @@
     "machineMade": true
   },
   "diagnostic.NOT_AUTHORIZED": {
-    "text": "Für diese Funktion ist die Rolle {required} erforderlich. Bitten Sie einen Inhaber um Zugriff.",
-    "source": "b1b6fc7322fa",
+    "text": "Für diese Funktion ist die Rolle {required} erforderlich.",
+    "source": "c2a53f9c4c8d",
     "machineMade": true
   },
   "diagnostic.OPERATION_ID_REQUIRED": {
@@ -5815,8 +5815,8 @@
     "machineMade": true
   },
   "notice.receiptUnavailable": {
-    "text": "Der Beleg ist nicht verfügbar. Suchen Sie den Vorgang anhand seiner ursprünglichen Vorgangs-ID.",
-    "source": "f23e5cdf6158",
+    "text": "Die Änderung wurde erfasst. Der Beleg ist nicht verfügbar. Suchen Sie den Vorgang anhand seiner ursprünglichen Vorgangs-ID.",
+    "source": "6cb433514387",
     "machineMade": true
   },
   "input.cases.label": {
@@ -6442,6 +6442,41 @@
   "label.count.fieldsToCheck.other": {
     "text": "{count} Felder prüfen.",
     "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "notice.next.correctInput": {
+    "text": "Korrigieren Sie die gemeldeten Eingaben und versuchen Sie es erneut.",
+    "source": "2c034083a7d5",
+    "machineMade": true
+  },
+  "notice.next.readCurrent": {
+    "text": "Lesen und prüfen Sie den aktuellen Eintrag, bevor Sie es erneut versuchen.",
+    "source": "6d91ac78825c",
+    "machineMade": true
+  },
+  "notice.next.retrySafe": {
+    "text": "Wiederholen Sie genau dieselbe Anfrage.",
+    "source": "6971123a315b",
+    "machineMade": true
+  },
+  "notice.next.investigate": {
+    "text": "Halten Sie an und bitten Sie einen Administrator, die Ursache zu untersuchen.",
+    "source": "5b8f17a04e98",
+    "machineMade": true
+  },
+  "notice.next.askAccess": {
+    "text": "Bitten Sie einen Inhaber um Zugriff.",
+    "source": "905050e35d5b",
+    "machineMade": true
+  },
+  "notice.next.reviewLatest": {
+    "text": "Lesen Sie den neuesten Eintrag und prüfen Sie die Änderungen, bevor Sie es erneut versuchen.",
+    "source": "d232a68f0042",
+    "machineMade": true
+  },
+  "notice.next.refreshPrecondition": {
+    "text": "Lesen Sie den aktuellen Eintrag und prüfen Sie die Änderung erneut.",
+    "source": "3592557ebc93",
     "machineMade": true
   }
 }

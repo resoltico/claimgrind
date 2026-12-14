@@ -116,7 +116,7 @@ module UsageText =
             [ yield CliIdentity.programName; yield "help"; yield! Option.toList topic ]
             |> String.concat " "
 
-        let help = message language (CliMessage.RunHelp helpCommand)
+        let help = message language (CliMessage.RunCommand helpCommand)
         let problems = errors |> List.map (line language topic >> TerminalText.data)
         String.concat "\n" (problems @ [ help ]) + "\n"
 

@@ -266,6 +266,7 @@
         "dependencies": {
           "ClaimGrind.Domain": "[0.1.0, )",
           "ClaimGrind.Json": "[0.1.0, )",
+          "ClaimGrind.ValueFormat": "[0.1.0, )",
           "FSharp.Core": "[11.0.102, )"
         }
       },
@@ -289,6 +290,14 @@
           "claimgrind-server": "[0.1.0, )"
         }
       },
+      "claimgrind.valueformat": {
+        "type": "Project",
+        "dependencies": {
+          "ClaimGrind.Domain": "[0.1.0, )",
+          "ClaimGrind.Json": "[0.1.0, )",
+          "FSharp.Core": "[11.0.102, )"
+        }
+      },
       "claimgrind.wire": {
         "type": "Project",
         "dependencies": {
@@ -296,7 +305,7 @@
           "ClaimGrind.Domain": "[0.1.0, )",
           "ClaimGrind.Json": "[0.1.0, )",
           "ClaimGrind.Presentation": "[0.1.0, )",
-          "ClaimGrind.RecordFormat": "[0.1.0, )",
+          "ClaimGrind.ValueFormat": "[0.1.0, )",
           "FSharp.Core": "[11.0.102, )"
         }
       },

@@ -350,20 +350,6 @@ const useAttachmentList = (target: Target, available: boolean, onDisclosureChang
   return { owner, credential, document, sequence, query, invalid };
 };
 
-const intakeNotice = (messageId: string, counts: Record<string, number> = {}): Notice => ({
-  kind: "human",
-  advice: {
-    action: "NONE_REQUIRED",
-    message: {
-      messageId,
-      arguments: Object.entries(counts).map(([key, value]) => ({
-        key,
-        value: { kind: "COUNT", value },
-      })),
-    },
-  },
-});
-
 const captureSelection = async (select: NonNullable<FileSelection>, signal: AbortSignal) => {
   try {
     return await captureAttachment(select, signal);
@@ -377,16 +363,17 @@ const captureNotice = (
 ): Notice | null => {
   switch (failure.kind) {
     case "tooLarge":
-      return intakeNotice("label.attachmentFileTooLarge", {
+      return {
+        kind: "client",
+        reason: "attachmentTooLarge",
         maximumBytes: attachmentTransport.maximumFileBytes,
         actualBytes: failure.actualBytes,
-      });
+      };
     case "changed":
-      return intakeNotice("label.attachmentFileChanged");
+      return { kind: "client", reason: "attachmentChanged" };
     case "unreadable":
-      return intakeNotice("label.attachmentFileUnreadable");
     case "failed":
-      return intakeNotice("fault.CORE_INTERNAL_ERROR");
+      return { kind: "client", reason: "attachmentUnreadable" };
     case "inactive":
       return null;
   }
@@ -529,19 +516,10 @@ const useAttachmentInteraction = (
       try {
         deliver(control, result.value.file, focusMoved ? null : document.activeElement);
       } catch {
-        const failed =
+        const failed: Notice =
           control.kind === "DOWNLOAD"
             ? localNotice("downloadFailed")
-            : {
-                kind: "human" as const,
-                advice: {
-                  message: {
-                    messageId: "diagnostic.ATTACHMENT_PREVIEW_UNAVAILABLE",
-                    arguments: [],
-                  },
-                  action: "NONE_REQUIRED" as const,
-                },
-              };
+            : { kind: "client", reason: "attachmentPreviewFailed" };
         setNotice(failed);
       }
     }
@@ -557,7 +535,7 @@ const useAttachmentInteraction = (
     }
     if (selection === null) {
       if (finish(request)) {
-        setNotice(intakeNotice("label.attachmentSingleFile"));
+        setNotice({ kind: "client", reason: "attachmentSingleFile" });
       }
       return;
     }

@@ -28,7 +28,7 @@ module RemoteServiceCall =
 
     let private invalid frame =
         CliReply.protocol CliFailure.InvalidResponse
-        |> CliReply.forAttempt frame DeliveryState.Uncertain
+        |> CliReply.transportFailure frame true
 
     let private encode frame make =
         try
@@ -119,7 +119,8 @@ module RemoteServiceCall =
         match reply.Frame.Result with
         | FrameResult.HostFailure failure when
             failure.Code = HostFailureCode.RateLimited
-            && failure.Phase = Some ExecutionPhase.NotStarted
+            && (ChangeConsequence.hostFailure failure.Phase).CanResendExact
+            && not (ChangeConsequence.hostFailure failure.Phase).MayHaveRecorded
             ->
             let delay =
                 match Option.ofObj response.Headers.RetryAfter with
@@ -192,8 +193,7 @@ module RemoteServiceCall =
             with
             | :? OperationCanceledException when cancelled.IsCancellationRequested ->
                 return
-                    (CliReply.local ClientFailure.Cancelled
-                     |> CliReply.forAttempt frame DeliveryState.Uncertain),
+                    (CliReply.local ClientFailure.Cancelled |> CliReply.transportFailure frame true),
                     None
             | :? HttpRequestException
             | :? OperationCanceledException
@@ -201,7 +201,7 @@ module RemoteServiceCall =
             | :? InvalidOperationException ->
                 return
                     (CliReply.local ClientFailure.Unavailable
-                     |> CliReply.forAttempt frame DeliveryState.Uncertain),
+                     |> CliReply.transportFailure frame true),
                     None
         }
 
@@ -229,7 +229,7 @@ module RemoteServiceCall =
         if Api.requiresInstallation (Frames.endpoint frame) && access.InstallationId.IsNone then
             System.Threading.Tasks.Task.FromResult(
                 CliReply.local ClientFailure.Configuration
-                |> CliReply.forAttempt frame DeliveryState.NotSent
+                |> CliReply.transportFailure frame false
             )
         elif
             Api.terminatesSessions (Frames.endpoint frame)
@@ -237,7 +237,7 @@ module RemoteServiceCall =
         then
             System.Threading.Tasks.Task.FromResult(
                 CliReply.local ClientFailure.InstallationMismatch
-                |> CliReply.forAttempt frame DeliveryState.NotSent
+                |> CliReply.transportFailure frame false
             )
         else
             sendBound client access frame beforeSend cancelled

@@ -158,6 +158,9 @@ Use the owner’s declaration to find the current version and admission rules.
 | Product release | [Build properties](../Directory.Build.props) |
 | HTTPS requests and replies | [OpenAPI source](../src/ClaimGrind.Wire/Api/OpenApi.fs) and [published contract](../contracts/openapi.json) |
 | Register, ledger and recovery witness | [Installation format](../src/ClaimGrind.RecordFormat/InstallationFormat.fs) and [SQL integrity](../db/schema-integrity.md) |
+| Reply settlement and recovery | [Change consequences](../src/ClaimGrind.Application.Contracts/ReplyKind.fs) |
+| Recommended actions and next steps | [Reply presentation](../src/ClaimGrind.Presentation/Documents/ReplyPresentation.fs) |
+| Canonical business-value codecs | [ValueFormat](../src/ClaimGrind.ValueFormat) |
 | Pagination tokens | [Cursor encoders and decoders](../src/ClaimGrind.RecordFormat/Cursors.fs) |
 | CLI and browser recovery records | [CLI journal](../src/ClaimGrind.Cli/Recovery/RecoveryJournal.fs) and [browser journal protocol](../web/src/protocol/recoveryJournal.ts) |
 | Browser preferences | [Preference store](../web/src/presentation/preferences.ts) |

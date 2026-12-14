@@ -195,7 +195,7 @@ it.each([
     });
     expect(
       operationReducer(observed, {
-        type: "REVIEW_LATEST",
+        type: "REVIEW_CONFLICT",
         identity: effect("new-review"),
         conflictId: snapshot.identity.id,
         generation: observed.draft.generation,

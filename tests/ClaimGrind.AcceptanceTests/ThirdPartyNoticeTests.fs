@@ -250,6 +250,24 @@ let private qualify () =
                     |> ignore)
                 reason
 
+        let servedSource =
+            Path.Combine(directory, "ClaimGrind.Server", "wwwroot", "SOURCE.tar.gz")
+
+        let rootSource = Path.Combine(directory, "ClaimGrind.Server", "SOURCE.tar.gz")
+        File.Copy(servedSource, rootSource)
+
+        Expect.throws
+            (fun () ->
+                ThirdPartyNotices.qualify
+                    root
+                    (Path.GetDirectoryName rootSource |> nonNull)
+                    "ClaimGrind.Server"
+                    (PublishedProcesses.publication "ClaimGrind.Server")
+                |> ignore)
+            "A second source archive is rejected even when its bytes are identical"
+
+        File.Delete rootSource
+
         // The container form starts the DLL with dotnet; an unused native host is refused.
         let server = Path.Combine(directory, "ClaimGrind.Server")
         let withHost = Path.Combine(directory, "server-with-apphost")

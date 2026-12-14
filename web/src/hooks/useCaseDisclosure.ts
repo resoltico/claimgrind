@@ -1,3 +1,4 @@
+import { recommendedActions } from "@contracts/client";
 import { apiEndpoints } from "../api/service";
 import { isDisclosureRefused } from "../api/outcomes";
 import { useLayoutEffect } from "react";
@@ -29,7 +30,7 @@ const referenceIssue = (target: CaseSelector, reply: CaseRead["value"]): Notice 
     return null;
   }
   const { rejection } = outcome;
-  if (rejection.kind !== "INPUT" || rejection.advice.action !== "CORRECT_INPUT") {
+  if (rejection.kind !== "INPUT" || !recommendedActions[rejection.advice.action].correctsInput) {
     return null;
   }
   const issue = rejection.issues.find(

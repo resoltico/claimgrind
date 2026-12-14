@@ -1,5 +1,6 @@
 namespace ClaimGrind.Wire
 
+open ClaimGrind.ValueFormat
 open System
 open ClaimGrind.Domain
 open ClaimGrind.Application.Contracts
@@ -57,7 +58,7 @@ module AffordanceCodecs =
         let seeds =
             TaskInputId.all
             |> List.map (fun input ->
-                input, TaskInputId.token input, true, ClaimGrind.RecordFormat.InputMapCodecs.atom)
+                input, TaskInputId.token input, true, ClaimGrind.ValueFormat.InputAtomCodecs.atom)
             |> fieldMapWithPresence
             |> named "AffordanceSeeds"
 

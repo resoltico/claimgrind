@@ -697,6 +697,17 @@ module Frames =
             | JsonValue.String tag -> Some tag
             | _ -> None)
 
+    let changeConsequence frame =
+        match frame.Result with
+        | FrameResult.Reply value -> ChangeConsequence.reply value.Class |> fst
+        | FrameResult.HostFailure failure -> ChangeConsequence.hostFailure failure.Phase
+        | FrameResult.PreparationFailure _ -> ChangeConsequence.transportFailure (Some false)
+        | FrameResult.LocalFailure _ ->
+            match frame.Delivery with
+            | DeliveryState.NotSent -> ChangeConsequence.transportFailure (Some false)
+            | DeliveryState.Uncertain -> ChangeConsequence.transportFailure None
+            | DeliveryState.Delivered -> invalidOp "A local failure cannot be delivered."
+
     let isLedgerExecution frame =
         frame.Endpoint
         |> Option.exists (fun id ->

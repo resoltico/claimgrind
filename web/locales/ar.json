@@ -1158,5 +1158,15 @@
     "text": "{title} {separator} {context}",
     "source": "e596277a5977",
     "machineMade": true
+  },
+  "ui.attachmentPreviewFailed": {
+    "text": "تعذّر على المتصفح فتح معاينة المرفق.",
+    "source": "976d890bc3b8",
+    "machineMade": true
+  },
+  "ui.sessionTerminationUnconfirmed": {
+    "text": "لم يتلقّ المتصفح تأكيدًا على إنهاء الجلسات.",
+    "source": "c8d40b4da156",
+    "machineMade": true
   }
 }

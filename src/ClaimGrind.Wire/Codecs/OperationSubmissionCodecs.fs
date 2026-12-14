@@ -1,5 +1,6 @@
 namespace ClaimGrind.Wire
 
+open ClaimGrind.ValueFormat
 open ClaimGrind.Domain
 open ClaimGrind.Application.Contracts
 open ClaimGrind.Json
@@ -259,7 +260,7 @@ module OperationSubmissionCodecs =
                     (function
                     | OperationBinding.Case(_, _, _, Some family) -> family
                     | _ -> invalidOp "Erasure basis required.")
-                    ClaimGrind.RecordFormat.BindingCodecs.erasureReviewToken
+                    ClaimGrind.ValueFormat.BindingCodecs.erasureReviewToken
                 |> build
             | ActSubject.Case ->
                 record (fun target revision -> OperationBinding.Case(target, revision, None, None))

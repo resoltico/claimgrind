@@ -716,10 +716,8 @@
     "terms": []
   },
   "diagnostic.NOT_AUTHORIZED": {
-    "text": "You need the {required} role to use this feature. Ask an owner for access.",
-    "terms": [
-      "owner"
-    ]
+    "text": "You need the {required} role to use this feature.",
+    "terms": []
   },
   "diagnostic.OPERATION_ID_REQUIRED": {
     "text": "Use a UUID version 7 created when the change is sent.",
@@ -1597,8 +1595,9 @@
     "terms": []
   },
   "notice.receiptUnavailable": {
-    "text": "The receipt is unavailable. Look up the operation using its original operation ID.",
+    "text": "The change was recorded. The receipt is unavailable. Look up the operation using its original operation ID.",
     "terms": [
+      "change",
       "operationId",
       "receipt"
     ]
@@ -7138,5 +7137,39 @@
     "text": "{count} fields to check.",
     "terms": [],
     "context": "Used for the other plural category in the display language."
+  },
+  "notice.next.correctInput": {
+    "text": "Correct the reported inputs and try again.",
+    "terms": []
+  },
+  "notice.next.readCurrent": {
+    "text": "Read the current record and review it before trying again.",
+    "terms": []
+  },
+  "notice.next.retrySafe": {
+    "text": "Retry the exact same request.",
+    "terms": []
+  },
+  "notice.next.investigate": {
+    "text": "Stop and ask an administrator to investigate.",
+    "terms": []
+  },
+  "notice.next.askAccess": {
+    "text": "Ask an owner for access.",
+    "terms": [
+      "owner"
+    ]
+  },
+  "notice.next.reviewLatest": {
+    "text": "Read the latest record and review the changes before trying again.",
+    "terms": [
+      "change"
+    ]
+  },
+  "notice.next.refreshPrecondition": {
+    "text": "Read the current record and review the change again.",
+    "terms": [
+      "change"
+    ]
   }
 }

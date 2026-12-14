@@ -170,13 +170,7 @@ export const csvExportNotice = (result: ApiResult<CsvOutcome>): Notice | null =>
     case "REJECTED":
       return { kind: "human", advice: outcome.rejection.advice };
     case "FAILED":
-      return {
-        kind: "human",
-        advice: {
-          message: { messageId: outcome.fault.messageId, arguments: [] },
-          action: outcome.fault.action,
-        },
-      };
+      return { kind: "fault", fault: outcome.fault };
     case "LIMIT_EXCEEDED":
     case "PROCESSING_TIMEOUT":
     case "INVALID_CONTINUATION":

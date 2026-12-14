@@ -75,7 +75,7 @@ it("coalesces people execution before React commits busy state", async () => {
     await task;
   });
   expect(view.result.current.priorUncertain).toBe(false);
-  expect(view.result.current.phase).toBe("ACCEPTED");
+  expect(view.result.current.phase).toBe("RECORDED");
 });
 it("keeps a superseded session attempt pending then settles failure without publishing stale content", async () => {
   const completion = pending<Awaited<ReturnType<typeof service.execute>>>();

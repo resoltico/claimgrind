@@ -661,7 +661,9 @@ module OpenApi =
                     Vocabulary.all ReplyKind.vocabulary
                     |> List.map (fun kind ->
                         ReplyKind.token kind,
-                        kind |> OperationSettlement.ofReply |> OperationSettlement.token |> text)
+                        (ChangeConsequence.reply kind |> fst).Settlement
+                        |> OperationSettlement.token
+                        |> text)
                 )
                 "jsonSchemaDialect", text "https://json-schema.org/draft/2020-12/schema"
                 "info", object [ "title", text "ClaimGrind"; "version", text "1" ]

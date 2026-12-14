@@ -7,6 +7,7 @@ import type {
   Screen,
   WorkDateBasis,
   ResponseByEndpoint,
+  replyKinds,
 } from "@contracts/client";
 import type { productMetadata } from "./productMetadata";
 import type { Notice } from "./notices";
@@ -50,7 +51,10 @@ export type ServiceResponse<
 > = ResponseFor<K, R>;
 export type EndpointOutcome = ResponseByEndpoint[keyof ResponseByEndpoint];
 type Success<K extends keyof ResponseByEndpoint> =
-  Extract<ResponseByEndpoint[K]["outcome"], { kind: "SUCCEEDED"; data: unknown }> extends {
+  Extract<
+    ResponseByEndpoint[K]["outcome"],
+    { kind: typeof replyKinds.SUCCEEDED; data: unknown }
+  > extends {
     readonly data: infer T;
   }
     ? T

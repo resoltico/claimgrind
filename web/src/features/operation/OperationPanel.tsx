@@ -1,3 +1,4 @@
+import { recommendedActions } from "@contracts/client";
 import { TechnicalDetails } from "../../ui/TechnicalDetails";
 import { useCompact } from "../../hooks/useCompact";
 import { WorkDialog } from "../../ui/WorkDialog";
@@ -75,7 +76,7 @@ const UnknownOperation = ({ model }: { model: OperationModel }) => {
     }
   }, [model.busy]);
   const metadata = pendingMetadata(model, p);
-  const reason = model.recoveryOnly ? "receiptUnavailable" : "outcomeUnknown";
+  const reason = model.recoveryOnly ? "unresolved" : "outcomeUnknown";
   const notice =
     model.notice?.kind === "local" && model.notice.reason === reason ? null : model.notice;
   return (
@@ -303,6 +304,13 @@ const OperationSurface = ({
   review: { body: ReactNode; actions: ReactNode } | null;
 }) => {
   const { model, disclosureAvailable = true } = props;
+  if (model.phase === "RECORDED" && model.notice !== null) {
+    return (
+      <p role="status">
+        <NoticeView value={model.notice} />
+      </p>
+    );
+  }
   if (model.priorUncertain) {
     return <UnknownOperation model={model} />;
   }
@@ -451,7 +459,11 @@ const OperationFooter = ({
   if (review !== null) {
     return review.actions;
   }
-  if (model.priorUncertain || !hasCurrentDisclosure(model, disclosureAvailable)) {
+  if (
+    model.phase === "RECORDED" ||
+    model.priorUncertain ||
+    !hasCurrentDisclosure(model, disclosureAvailable)
+  ) {
     return (
       <Button variant="secondary" isDisabled={model.busy} onPress={close}>
         {p.text("ui.close")}
@@ -462,7 +474,8 @@ const OperationFooter = ({
 };
 const FreshPrecondition = ({ model }: { model: OperationModel }) => {
   const p = usePresentation();
-  const changed = model.rejection?.advice.action === "REFRESH_PRECONDITION";
+  const changed =
+    model.rejection !== null && recommendedActions[model.rejection.advice.action].preconditionMoved;
   return changed ? (
     <button
       type="button"
@@ -478,13 +491,18 @@ const operationVisible = (
   paused: boolean,
   open: boolean,
   disclosureAvailable: boolean,
-) =>
-  !paused &&
-  open &&
-  model.pendingDiscard === null &&
-  (disclosureAvailable || model.priorUncertain) &&
-  model.ownerVerified &&
-  model.phase !== "ACCEPTED";
+) => {
+  const recorded = model.phase === "RECORDED";
+  const recordedNotice = recorded && model.notice !== null;
+  return (
+    !paused &&
+    open &&
+    model.pendingDiscard === null &&
+    model.ownerVerified &&
+    (disclosureAvailable || model.priorUncertain || recordedNotice) &&
+    (!recorded || recordedNotice)
+  );
+};
 const reviewVisible = (model: OperationModel, visible: boolean, offered: ReadonlyArray<string>) =>
   visible && model.review !== null && model.notice === null && offered.includes(model.entry.kind);
 const useCompletionAnchor = ({ model, disclosureAvailable, completionAnchor }: Props) => {
@@ -517,6 +535,7 @@ export const OperationPanel = (props: Props) => {
     reviewVisible(model, visible, props.offered),
     model.phase === "EDITING",
   );
+  const recorded = model.phase === "RECORDED";
   const selection = useFieldSelection(JSON.stringify([model.task.id, model.bindingSource]));
   const anchor = useCompletionAnchor(props);
   const steps = anchor === undefined ? <OperationSteps model={model} /> : null;
@@ -564,14 +583,7 @@ export const OperationPanel = (props: Props) => {
                 />
               </div>
             }
-            isOpen={
-              settings?.paused !== true &&
-              open &&
-              model.pendingDiscard === null &&
-              (disclosureAvailable || model.priorUncertain) &&
-              model.ownerVerified &&
-              model.phase !== "ACCEPTED"
-            }
+            isOpen={visible}
             isDismissable={!model.busy}
             onOpenChange={(next) => {
               if (!next) {
@@ -588,7 +600,7 @@ export const OperationPanel = (props: Props) => {
               />
             }
           >
-            {review === null ? <EditorEntryFacts props={props} /> : null}
+            {review === null && !recorded ? <EditorEntryFacts props={props} /> : null}
             <OperationSurface props={{ ...props, ...selection, formId }} review={review} />
             <FreshPrecondition model={model} />
           </WorkDialog>

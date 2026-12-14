@@ -1,4 +1,4 @@
-import { mutationUncertain } from "../../../src/protocol/delivery";
+import { changeConsequence } from "../../../src/protocol/delivery";
 import { afterEach, it, expect, vi } from "vitest";
 import {
   type ApiResult,
@@ -8,7 +8,7 @@ import {
 } from "../../../src/api/service";
 
 it("explicit uncertainty is retained while definite rejection and cancellation remain definite", () => {
-  const unknown: ApiResult<EndpointOutcome> = {
+  const unknown = {
     kind: "outcome",
     status: 200,
     value: {
@@ -18,10 +18,10 @@ it("explicit uncertainty is retained while definite rejection and cancellation r
         kind: "OUTCOME_UNKNOWN",
       },
     },
-  };
-  expect(mutationUncertain(unknown)).toBe(true);
+  } satisfies ApiResult<EndpointOutcome>;
+  expect(changeConsequence(unknown).mayHaveRecorded).toBe(true);
   expect(
-    mutationUncertain({
+    changeConsequence({
       kind: "outcome",
       status: 200,
       value: {
@@ -36,16 +36,16 @@ it("explicit uncertainty is retained while definite rejection and cancellation r
           },
         },
       },
-    }),
+    } satisfies ApiResult<EndpointOutcome>).mayHaveRecorded,
   ).toBe(false);
   expect(
-    mutationUncertain({
+    changeConsequence({
       kind: "deliveryFailure",
       notice: {
         kind: "local",
         reason: "unreachable",
       },
-    }),
+    }).mayHaveRecorded,
   ).toBe(true);
 });
 
@@ -166,7 +166,7 @@ it("checks the typed execute operation echo before accepting delivery", async ()
   );
   const result = await service.execute(prepared(), "csrf", installation);
   expect(result.kind).toBe("deliveryFailure");
-  expect(mutationUncertain(result)).toBe(true);
+  expect(changeConsequence(result).mayHaveRecorded).toBe(true);
 });
 it("lookup keeps its installation binding and rejects an operation echo mismatch", async () => {
   vi.stubGlobal("fetch", vi.fn());
@@ -348,7 +348,7 @@ it.each([undefined, null, "false", 0])(
     );
     const result = await service.operationGet(operation, "csrf", installation);
     expect(result.kind).toBe("deliveryFailure");
-    expect(mutationUncertain(result)).toBe(true);
+    expect(changeConsequence(result).mayHaveRecorded).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(1);
   },
 );

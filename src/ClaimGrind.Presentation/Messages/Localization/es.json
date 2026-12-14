@@ -580,8 +580,8 @@
     "machineMade": true
   },
   "diagnostic.NOT_AUTHORIZED": {
-    "text": "Necesitas el rol {required} para usar esta función. Pide acceso a un propietario.",
-    "source": "b1b6fc7322fa",
+    "text": "Necesitas el rol {required} para usar esta función.",
+    "source": "c2a53f9c4c8d",
     "machineMade": true
   },
   "diagnostic.OPERATION_ID_REQUIRED": {
@@ -5815,8 +5815,8 @@
     "machineMade": true
   },
   "notice.receiptUnavailable": {
-    "text": "El comprobante no está disponible. Busca la operación con su ID de operación original.",
-    "source": "f23e5cdf6158",
+    "text": "El cambio quedó registrado. El comprobante no está disponible. Busca la operación con su ID de operación original.",
+    "source": "6cb433514387",
     "machineMade": true
   },
   "input.cases.label": {
@@ -6442,6 +6442,41 @@
   "label.count.fieldsToCheck.other": {
     "text": "{count} campos por comprobar.",
     "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "notice.next.correctInput": {
+    "text": "Corrige las entradas indicadas y vuelve a intentarlo.",
+    "source": "2c034083a7d5",
+    "machineMade": true
+  },
+  "notice.next.readCurrent": {
+    "text": "Consulta y revisa el registro actual antes de volver a intentarlo.",
+    "source": "6d91ac78825c",
+    "machineMade": true
+  },
+  "notice.next.retrySafe": {
+    "text": "Repite exactamente la misma solicitud.",
+    "source": "6971123a315b",
+    "machineMade": true
+  },
+  "notice.next.investigate": {
+    "text": "Detente y pide a un administrador que investigue la causa.",
+    "source": "5b8f17a04e98",
+    "machineMade": true
+  },
+  "notice.next.askAccess": {
+    "text": "Pide acceso a un propietario.",
+    "source": "905050e35d5b",
+    "machineMade": true
+  },
+  "notice.next.reviewLatest": {
+    "text": "Consulta la última versión del registro y revisa los cambios antes de volver a intentarlo.",
+    "source": "d232a68f0042",
+    "machineMade": true
+  },
+  "notice.next.refreshPrecondition": {
+    "text": "Lea el registro actual y vuelva a revisar el cambio.",
+    "source": "3592557ebc93",
     "machineMade": true
   }
 }

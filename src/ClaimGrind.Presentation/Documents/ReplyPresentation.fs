@@ -92,6 +92,38 @@ module RecommendedAction =
     let all = Vocabulary.entries vocabulary
     let token = Vocabulary.token vocabulary
 
+    let guidanceKey =
+        function
+        | CorrectInput -> Some "notice.next.correctInput"
+        | ReadCurrent -> Some "notice.next.readCurrent"
+        | RetrySafe -> Some "notice.next.retrySafe"
+        | StopAndInvestigate -> Some "notice.next.investigate"
+        | AskForAccess -> Some "notice.next.askAccess"
+        | ReviewLatest -> Some "notice.next.reviewLatest"
+        | RefreshPrecondition -> Some "notice.next.refreshPrecondition"
+        | NoneRequired -> None
+
+    let properties action =
+        let offersReread =
+            match action with
+            | RetrySafe
+            | ReadCurrent
+            | ReviewLatest -> true
+            | CorrectInput
+            | StopAndInvestigate
+            | AskForAccess
+            | RefreshPrecondition
+            | NoneRequired -> false
+
+        {|
+            OffersReread = offersReread
+            PreconditionMoved = action = RefreshPrecondition
+            ReadsCurrent =
+                action = ReadCurrent || action = ReviewLatest || action = RefreshPrecondition
+            CorrectsInput = action = CorrectInput
+            RequestsAccess = action = AskForAccess
+        |}
+
 [<AutoOpen>]
 module RefusalProperties =
     type Refusal with

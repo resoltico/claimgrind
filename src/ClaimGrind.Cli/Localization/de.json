@@ -469,47 +469,7 @@
     "source": "a339111148f7",
     "machineMade": true
   },
-  "cli.next.correctInput": {
-    "text": "Korrigieren Sie die gemeldeten Eingaben und versuchen Sie es erneut.",
-    "source": "2c034083a7d5",
-    "machineMade": true
-  },
-  "cli.next.readCurrent": {
-    "text": "Lesen und prüfen Sie den aktuellen Eintrag, bevor Sie es erneut versuchen.",
-    "source": "6d91ac78825c",
-    "machineMade": true
-  },
-  "cli.next.retrySafe": {
-    "text": "Wiederholen Sie genau dieselbe Anfrage.",
-    "source": "6971123a315b",
-    "machineMade": true
-  },
-  "cli.next.investigate": {
-    "text": "Halten Sie an und bitten Sie einen Administrator, die Ursache zu untersuchen.",
-    "source": "5b8f17a04e98",
-    "machineMade": true
-  },
-  "cli.next.askAccess": {
-    "text": "Bitten Sie einen Inhaber, Ihren Zugriff zu prüfen.",
-    "source": "a18257b39d89",
-    "machineMade": true
-  },
-  "cli.next.askRoles": {
-    "text": "Bitten Sie einen Inhaber um die Rolle {roles}.",
-    "source": "1519ea1bb543",
-    "machineMade": true
-  },
-  "cli.next.reviewLatest": {
-    "text": "Lesen Sie den neuesten Eintrag und prüfen Sie die Änderungen, bevor Sie es erneut versuchen.",
-    "source": "d232a68f0042",
-    "machineMade": true
-  },
-  "cli.next.reviewCommand": {
-    "text": "Führen Sie {command} aus und prüfen Sie die Änderungen.",
-    "source": "cf870c2bb8f5",
-    "machineMade": true
-  },
-  "cli.next.conflictMore": {
+  "cli.text.conflictMore": {
     "text": "Weitere Änderungen — führen Sie {command} aus.",
     "source": "bc8d51b8ce45",
     "machineMade": true
@@ -664,7 +624,7 @@
     "source": "b1798c9cad20",
     "machineMade": true
   },
-  "cli.usage.runHelp": {
+  "cli.text.runCommand": {
     "text": "Führen Sie {command} aus.",
     "source": "66cccfc35cda",
     "machineMade": true

@@ -185,7 +185,11 @@ it.each(["acknowledgement", "delivery", "malformed"] as const)(
       </SessionContext>,
     );
     await confirm("End my ClaimGrind browser sessions");
-    await screen.findByText(/Repeat it using the same request ID/u);
+    await screen.findByText(
+      kind === "acknowledgement"
+        ? /Repeat it using the same request ID/u
+        : "The browser did not receive confirmation that the sessions ended.",
+    );
     expect(ended).not.toHaveBeenCalled();
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("Browser sessions ended")).not.toBeInTheDocument();
@@ -271,7 +275,7 @@ it("resumes the same request after Escape and remount, isolated by requester and
     </SessionContext>,
   );
   await confirm("End my ClaimGrind browser sessions");
-  await screen.findByText(/Repeat it using the same request ID/u);
+  await screen.findByText("The browser did not receive confirmation that the sessions ended.");
   const dialog = screen.getByRole("dialog");
   await waitFor(() => {
     expect(
@@ -382,7 +386,7 @@ it("makes room for a fresh request when expired foreign entries fill the tab", a
   });
 
   await confirm("End my ClaimGrind browser sessions");
-  await screen.findByText(/Repeat it using the same request ID/u);
+  await screen.findByText("The browser did not receive confirmation that the sessions ended.");
   expect(transport).toHaveBeenCalledOnce();
   expect(currentAttempts()).toHaveLength(1);
   expect(currentAttempts()).toMatchObject([{ requesterKey: scope.requesterKey, target: "self" }]);
@@ -400,7 +404,7 @@ it("preserves active evidence beside an independently damaged entry", async () =
   expect(screen.queryByRole("button", { name: "Resume unconfirmed termination" })).toBeNull();
 
   await confirm("Start a new termination");
-  await screen.findByText(/Repeat it using the same request ID/u);
+  await screen.findByText("The browser did not receive confirmation that the sessions ended.");
   expect(transport).toHaveBeenCalledOnce();
   expect(currentAttempts()).toHaveLength(2);
   expect(currentAttempts()).toMatchObject([
@@ -484,7 +488,7 @@ it("refreshes a stale mounted observation before giving up on a fresh request", 
   renderOwnTermination();
 
   await confirm("Start a new termination");
-  await screen.findByText(/Repeat it using the same request ID/u);
+  await screen.findByText("The browser did not receive confirmation that the sessions ended.");
   expect(revalidation).toHaveBeenCalledTimes(2);
   expect(transport).toHaveBeenCalledTimes(2);
   const prepared: unknown = JSON.parse(requestText(transport.mock.calls[1]?.[1]?.body));
@@ -556,7 +560,7 @@ it("keeps the earlier same-target identity after a forward read and a lost trans
   expect(typeof newer).toBe("string");
   expect(newer).not.toBe(attempt.id);
   reply.reject(new Error("Lost reply"));
-  await screen.findByText(/Repeat it using the same request ID/u);
+  await screen.findByText("The browser did not receive confirmation that the sessions ended.");
   expect(heading).toHaveFocus();
   expect(currentAttempts()).toMatchObject([attempt, { target: "self", id: newer }]);
 
