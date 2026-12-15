@@ -1163,6 +1163,59 @@ let private copyDestination directory cli =
 
     Expect.isFalse (Directory.Exists shadow) "The symbolic-link parent leads to no writes"
 
+    let maskedHome = Path.Combine(directory, "restricted-umask")
+    let maskedDirectory = Path.Combine(maskedHome, "claimgrind")
+
+    Directory.CreateDirectory(
+        maskedDirectory,
+        UnixFileMode.UserRead ||| UnixFileMode.UserWrite ||| UnixFileMode.UserExecute
+    )
+    |> ignore
+
+    let start =
+        ProcessStartInfo(
+            "sh",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        )
+
+    CliProcessEnvironment.clearInherited start
+
+    for pair in environment do
+        start.Environment[pair.Key] <- pair.Value
+
+    for arg in
+        [
+            "-c"
+            "umask 777; exec dotnet \"$@\""
+            "copy"
+            cli
+            "configure"
+            "--copy-with-system-trust"
+            maskedHome
+        ] do
+        start.ArgumentList.Add arg
+
+    let masked = BoundedProcess.run start None 1048576 8000
+
+    Expect.equal
+        masked.ExitCode
+        0
+        "Publication succeeds under a mask removing the owner's permissions"
+
+    let maskedProfile = Path.Combine(maskedDirectory, "profile.json")
+
+    Expect.equal
+        (File.GetUnixFileMode maskedProfile)
+        privateMode
+        "Published bytes remain readable only by the owner"
+
+    Expect.sequenceEqual
+        (File.ReadAllBytes maskedProfile)
+        (snd snapshots.Head)
+        "The owner can read the entire copied profile"
+
     for path, bytes in snapshots do
         Expect.sequenceEqual
             (File.ReadAllBytes path)

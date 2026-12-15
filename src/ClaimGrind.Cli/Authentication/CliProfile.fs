@@ -184,6 +184,8 @@ module internal CliProfile =
 
                         do
                             use stream = new FileStream(temporary, options)
+                            // The reader requires owner read/write even if the umask removes owner bits.
+                            File.SetUnixFileMode(stream.SafeFileHandle, fileMode)
                             stream.Write bytes
                             stream.Flush(true)
 
