@@ -139,6 +139,16 @@ module TypeScript =
             + " } as const;"
         ]
 
+    let private changeConsequence (effect: ChangeConsequence) =
+        {|
+            settlement = OperationSettlement.token effect.Settlement
+            settlesRecovery = ChangeConsequence.settlesRecovery effect
+            mayHaveRecorded = effect.MayHaveRecorded
+            canResendExact = effect.CanResendExact
+            keepFreshRecovery = ChangeConsequence.keepRecovery false effect
+            keepPriorRecovery = ChangeConsequence.keepRecovery true effect
+        |}
+
     let source identity =
         let definitions =
             ClaimGrind.Wire.OpenApi.definitions
@@ -163,11 +173,48 @@ module TypeScript =
             + " as const;"
             "export const isInterchangeText = (value:string):boolean => Array.from(value).every(character => { const scalar=character.codePointAt(0)!; return !(scalar>=0xd800&&scalar<=0xdfff) && !(scalar>=0xfdd0&&scalar<=0xfdef) && (scalar&0xffff)<0xfffe; });"
             "export const isRepresentable = (value:string):boolean => !value.includes(String.fromCharCode(0)) && isInterchangeText(value);"
-            "export const operationSettlement = "
+            "export const replyKinds = "
+            + (Vocabulary.all ReplyKind.vocabulary
+               |> List.map (fun kind -> let token = ReplyKind.token kind in token, token)
+               |> Map.ofList
+               |> JsonSerializer.Serialize)
+            + " as const;"
+            "export const replyConsequences = "
             + (Vocabulary.all ReplyKind.vocabulary
                |> List.map (fun kind ->
-                   ReplyKind.token kind,
-                   OperationSettlement.ofReply kind |> OperationSettlement.token)
+                   ReplyKind.token kind, ChangeConsequence.reply kind |> fst |> changeConsequence)
+               |> Map.ofList
+               |> JsonSerializer.Serialize)
+            + " as const;"
+            "export const hostFailureConsequences = "
+            + ((None, "unknown")
+               :: (Vocabulary.all ExecutionPhase.vocabulary
+                   |> List.map (fun phase -> Some phase, ExecutionPhase.phase phase))
+               |> List.map (fun (phase, key) ->
+                   key, ChangeConsequence.hostFailure phase |> changeConsequence)
+               |> Map.ofList
+               |> JsonSerializer.Serialize)
+            + " as const;"
+            "export const transportFailureConsequences = "
+            + ([ Some false, "notDispatched"; Some true, "dispatched"; None, "unknown" ]
+               |> List.map (fun (dispatched, key) ->
+                   key, ChangeConsequence.transportFailure dispatched |> changeConsequence)
+               |> Map.ofList
+               |> JsonSerializer.Serialize)
+            + " as const;"
+            "export const recommendedActions = "
+            + (RecommendedAction.all
+               |> List.map (fun (action, token) ->
+                   let properties = RecommendedAction.properties action
+
+                   token,
+                   {|
+                       offersReread = properties.OffersReread
+                       preconditionMoved = properties.PreconditionMoved
+                       correctsInput = properties.CorrectsInput
+                       requestsAccess = properties.RequestsAccess
+                       guidanceKey = RecommendedAction.guidanceKey action
+                   |})
                |> Map.ofList
                |> JsonSerializer.Serialize)
             + " as const;"

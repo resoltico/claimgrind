@@ -7,20 +7,33 @@
 - On glibc Linux, move CLI use to a musl system such as Alpine, or use the Web workspace: releases no longer publish `claimgrind-cli-linux-x64.tar.gz`.
 - Install the musl build of the .NET runtime to run a Linux CLI archive; the archives start only through the musl loader.
 
+- Treat `RECEIPT_UNAVAILABLE` as recorded in recovery integrations. Retire the recovery record and use the original operation ID to look up the receipt.
+
 ### Changes
 
 - Releases publish a CLI for Linux ARM64 on musl, `claimgrind-cli-linux-musl-arm64.tar.gz`, beside the Linux x64 musl and macOS ARM64 archives.
 - The server image runs on the Alpine ASP.NET runtime with full ICU data, time-zone data and CA certificates; it includes a shell and stays Linux x64.
 - The server image no longer contains the unused `claimgrind-server` apphost; its `dotnet claimgrind-server.dll` entrypoint and container commands are unchanged.
 
+- Web refusals show the core next steps used by the CLI.
+- The server image carries one corresponding-source archive, served at `/SOURCE.tar.gz`.
+
 ### Fixed
 
+- A recorded inline note clears its captured draft and refreshes the case even when the receipt is withheld.
+- A recorded change with a withheld receipt shows its copyable operation ID. Unconfirmed attachment uploads direct users to check the original operation.
+- Web distinguishes file read failures from browser preparation and preview failures.
+- A rate-limited CLI resend preserves recovery evidence for any earlier dispatch of the same operation.
 - Every file in the CLI archives, and `SOURCE.tar.gz` in the server image, is readable by every user; only the CLI's native host is executable.
 - The Web editor labels stale draft comparison separately from fresh review and identifies the original value as the one your draft was based on.
 - Conflict comparisons show when an authorized field has no recorded value and keep the draft column in sync with the values sent for fresh review.
 - CLI help groups amount and currency where they must be set or cleared together and explains which updates can accompany clearing a decision.
 
 ### Contributors
+
+- CI retains short-lived amd64 server and identity payload evidence alongside the release candidate for cross-host comparison.
+- Canonical value codecs live in ValueFormat. The published CLI excludes RecordFormat.
+- Cross-platform image builds run the SDK, Web and identity asset stages on the build platform.
 
 - CI runs pure tests and qualifies each release archive natively: both musl targets in the pinned Alpine SDK on x64 and ARM64 runners, and macOS ARM64 on full events.
 - Publication qualifies the built archives on their native runners before the release job pushes the image and publishes the same files.

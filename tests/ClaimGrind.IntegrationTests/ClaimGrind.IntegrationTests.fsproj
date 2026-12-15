@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="../../src/ClaimGrind.ValueFormat/ClaimGrind.ValueFormat.fsproj" />
     <ProjectReference Include="../../src/ClaimGrind.CommandLine/ClaimGrind.CommandLine.fsproj" />
     <ProjectReference Include="../../src/ClaimGrind.Application.Contracts/ClaimGrind.Application.Contracts.fsproj" />
     <ProjectReference Include="../../src/ClaimGrind.Json/ClaimGrind.Json.fsproj" />

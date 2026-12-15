@@ -1,4 +1,4 @@
-import { operationSettlement } from "@contracts/client";
+import { replyConsequences } from "@contracts/client";
 import settlements from "../../../../tests/fixtures/operation-settlement.json" with { type: "json" };
 import { expect, it, vi } from "vitest";
 import {
@@ -88,12 +88,24 @@ it("admits recovers identity independently of current task captions", () => {
 });
 
 it("admits the authored shared operation settlement cases", () => {
-  expect(settlements).toHaveLength(8);
-  for (const expected of settlements) {
-    const settlement =
-      operationSettlement[expected.observation as keyof typeof operationSettlement];
-    expect(settlement).toBe(expected.settlement);
-    expect(settlement === "RECORDED" || settlement === "NOT_RECORDED").toBe(expected.final);
+  expect(settlements).toHaveLength(Object.keys(replyConsequences).length);
+  for (const {
+    observation,
+    settlement,
+    final,
+    mayHaveRecorded,
+    canResendExact,
+    keepFreshRecovery,
+    keepPriorRecovery,
+  } of settlements) {
+    expect(replyConsequences[observation as keyof typeof replyConsequences]).toEqual({
+      settlement,
+      settlesRecovery: final,
+      mayHaveRecorded,
+      canResendExact,
+      keepFreshRecovery,
+      keepPriorRecovery,
+    });
   }
 });
 

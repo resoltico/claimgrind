@@ -1,11 +1,12 @@
 namespace ClaimGrind.RecordFormat
 
+open ClaimGrind.ValueFormat
 open ClaimGrind.Domain
 open ClaimGrind.Json
 
 module ReminderRecord =
     open Codec
-    open RecordScalars
+    open ValueScalars
 
     let private reminder =
         (record Reminder.decode: Fields<Reminder, _>)

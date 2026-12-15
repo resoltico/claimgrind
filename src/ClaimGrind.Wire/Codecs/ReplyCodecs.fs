@@ -1,5 +1,6 @@
 namespace ClaimGrind.Wire
 
+open ClaimGrind.ValueFormat
 open ClaimGrind.Wire
 open ClaimGrind.Presentation
 
@@ -235,7 +236,7 @@ module ReplyCodecs =
         |> field "task" _.Task TaskVocabulary.codec
         |> field "target" _.Target target
         |> field "references" _.References PartDescriptionCodecs.references
-        |> field "binding" _.Binding ClaimGrind.RecordFormat.BindingCodecs.reviewBinding
+        |> field "binding" _.Binding ClaimGrind.ValueFormat.BindingCodecs.reviewBinding
         |> field "changes" _.Changes (list 50 PartDescriptionCodecs.part)
         |> optionalField "opening" _.Opening PartDescriptionCodecs.opening
         |> field "context" _.Context ResponseCodecs.runtimeContext

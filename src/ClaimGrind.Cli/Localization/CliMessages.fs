@@ -49,15 +49,7 @@ type CliMessage =
     | [<MessageKey("label.browserSessions")>] BrowserSessions
     | [<MessageKey("cli.text.notRecorded")>] NotRecorded
     | [<MessageKey("cli.text.operationalUnresolved")>] OperationalUnresolved
-    | [<MessageKey("cli.next.correctInput")>] NextCorrectInput
-    | [<MessageKey("cli.next.readCurrent")>] NextReadCurrent
-    | [<MessageKey("cli.next.retrySafe")>] NextRetrySafe
-    | [<MessageKey("cli.next.investigate")>] NextInvestigate
-    | [<MessageKey("cli.next.askAccess")>] NextAskAccess
-    | [<MessageKey("cli.next.askRoles")>] NextAskRoles of roles: string
-    | [<MessageKey("cli.next.reviewLatest")>] NextReviewLatest
-    | [<MessageKey("cli.next.reviewCommand")>] NextReviewCommand of command: string
-    | [<MessageKey("cli.next.conflictMore")>] ConflictMore of command: string
+    | [<MessageKey("cli.text.conflictMore")>] ConflictMore of command: string
     | [<MessageKey("cli.text.observed")>] Observed of
         observed: string *
         businessDate: string *
@@ -104,7 +96,7 @@ type CliMessage =
     | [<MessageKey("cli.usage.notApplicable")>] NotApplicable of flag: string * because: string
     | [<MessageKey("cli.usage.duplicateOption")>] DuplicateOption of flag: string
     | [<MessageKey("cli.usage.missingValue")>] MissingValue of flag: string
-    | [<MessageKey("cli.usage.runHelp")>] RunHelp of command: string
+    | [<MessageKey("cli.text.runCommand")>] RunCommand of command: string
     | [<MessageKey("cli.usage.fileMissing")>] UsageFileMissing
     | [<MessageKey("cli.usage.fileNotRegular")>] UsageFileNotRegular
     | [<MessageKey("cli.usage.fileUnreadable")>] UsageFileUnreadable

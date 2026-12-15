@@ -5,7 +5,6 @@ open System.Globalization
 open System.Text
 open ClaimGrind.Wire
 open ClaimGrind.Presentation
-open ClaimGrind.Presentation
 open ClaimGrind.Domain
 open ClaimGrind.Application.Contracts
 open ClaimGrind.Json
@@ -74,37 +73,22 @@ module internal DiagnosticText =
         + " "
         + CommandGrammar.quoteArgument reference
 
-    let private next (rendering: RenderingContext) reference required action =
-        let message =
-            match action with
-            | RecommendedAction.CorrectInput -> Some CliMessage.NextCorrectInput
-            | RecommendedAction.ReadCurrent -> Some CliMessage.NextReadCurrent
-            | RecommendedAction.RetrySafe -> Some CliMessage.NextRetrySafe
-            | RecommendedAction.StopAndInvestigate -> Some CliMessage.NextInvestigate
-            | RecommendedAction.AskForAccess ->
-                Some(
-                    required
-                    |> Option.map (requiredRoles rendering >> CliMessage.NextAskRoles)
-                    |> Option.defaultValue CliMessage.NextAskAccess
-                )
-            | RecommendedAction.ReviewLatest
-            | RecommendedAction.RefreshPrecondition ->
-                Some(
-                    reference
-                    |> Option.map (
-                        caseCommand "get" >> TerminalText.data >> CliMessage.NextReviewCommand
-                    )
-                    |> Option.defaultValue CliMessage.NextReviewLatest
-                )
-            | RecommendedAction.NoneRequired -> None
+    let private next (rendering: RenderingContext) reference action =
+        [
+            match RecommendedAction.guidanceKey action with
+            | Some key ->
+                line rendering (CliMessages.key CliMessage.NextLabel) (label rendering key)
+            | None -> ()
 
-        message
-        |> Option.toList
-        |> List.map (fun message ->
-            line
-                rendering
-                (CliMessages.key CliMessage.NextLabel)
-                (MessageCatalogs.renderCli rendering.Language message))
+            if (RecommendedAction.properties action).ReadsCurrent then
+                match reference with
+                | Some value ->
+                    caseCommand "get" value
+                    |> TerminalText.data
+                    |> CliMessage.RunCommand
+                    |> MessageCatalogs.renderCli rendering.Language
+                | None -> ()
+        ]
 
     let private conflictLines details view (rendering: RenderingContext) reference =
         function
@@ -210,11 +194,7 @@ module internal DiagnosticText =
         @ [
             line rendering (CliMessages.key CliMessage.CodeLabel) (DiagnosticCodecs.code refusal)
         ]
-        @ (match refusal with
-           | Refusal.Access(AccessRefusal.RequesterNotActive _) -> []
-           | Refusal.Access(AccessRefusal.NotAuthorized required) ->
-               next rendering reference (Some required) refusal.Action
-           | _ -> next rendering reference None refusal.Action)
+        @ next rendering reference refusal.Action
 
     let refusalLinesFor (rendering: RenderingContext) reference refusal =
         refusalLinesWithView false None rendering reference refusal
@@ -228,7 +208,7 @@ module internal DiagnosticText =
             label rendering (DiagnosticCode.key code)
             line rendering (CliMessages.key CliMessage.CodeLabel) code
         ]
-        @ next rendering None None fault.Action
+        @ next rendering None fault.Action
 
     let readLinesFor (rendering: RenderingContext) reference success outcome =
         Outcome.fold success (refusalLinesFor rendering reference) (faultLines rendering) outcome

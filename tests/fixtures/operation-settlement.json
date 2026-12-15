@@ -1,10 +1,12 @@
 [
-  { "observation": "ACCEPTED", "settlement": "RECORDED", "final": true },
-  { "observation": "ALREADY_ACCEPTED", "settlement": "RECORDED", "final": true },
-  { "observation": "NOT_ACCEPTED", "settlement": "NOT_RECORDED", "final": true },
-  { "observation": "PENDING", "settlement": "PENDING", "final": false },
-  { "observation": "REJECTED", "settlement": "REFUSED", "final": false },
-  { "observation": "FAILED", "settlement": "UNRESOLVED", "final": false },
-  { "observation": "RECEIPT_UNAVAILABLE", "settlement": "UNRESOLVED", "final": false },
-  { "observation": "OUTCOME_UNKNOWN", "settlement": "UNRESOLVED", "final": false }
+  {"observation": "SUCCEEDED", "settlement": "UNRESOLVED", "final": false, "mayHaveRecorded": false, "canResendExact": false, "keepFreshRecovery": true, "keepPriorRecovery": true, "exitCode": 0, "endpoint": "case.get", "retryFrame": false},
+  {"observation": "REVIEWED", "settlement": "UNRESOLVED", "final": false, "mayHaveRecorded": false, "canResendExact": false, "keepFreshRecovery": true, "keepPriorRecovery": true, "exitCode": 0, "endpoint": "operation.preview", "retryFrame": false},
+  {"observation": "ACCEPTED", "settlement": "RECORDED", "final": true, "mayHaveRecorded": false, "canResendExact": false, "keepFreshRecovery": false, "keepPriorRecovery": false, "exitCode": 0, "endpoint": "operation.execute", "retryFrame": false},
+  {"observation": "ALREADY_ACCEPTED", "settlement": "RECORDED", "final": true, "mayHaveRecorded": false, "canResendExact": false, "keepFreshRecovery": false, "keepPriorRecovery": false, "exitCode": 0, "endpoint": "operation.execute", "retryFrame": false},
+  {"observation": "NOT_ACCEPTED", "settlement": "NOT_RECORDED", "final": true, "mayHaveRecorded": false, "canResendExact": false, "keepFreshRecovery": false, "keepPriorRecovery": false, "exitCode": 2, "endpoint": "operation.get", "retryFrame": false},
+  {"observation": "PENDING", "settlement": "PENDING", "final": false, "mayHaveRecorded": false, "canResendExact": false, "keepFreshRecovery": true, "keepPriorRecovery": true, "exitCode": 4, "endpoint": "operation.get", "retryFrame": false},
+  {"observation": "REJECTED", "settlement": "REFUSED", "final": false, "mayHaveRecorded": false, "canResendExact": false, "keepFreshRecovery": false, "keepPriorRecovery": true, "exitCode": 2, "endpoint": "operation.execute", "retryFrame": false},
+  {"observation": "FAILED", "settlement": "UNRESOLVED", "final": false, "mayHaveRecorded": false, "canResendExact": false, "keepFreshRecovery": true, "keepPriorRecovery": true, "exitCode": 3, "endpoint": "operation.execute", "retryFrame": false},
+  {"observation": "RECEIPT_UNAVAILABLE", "settlement": "RECORDED", "final": true, "mayHaveRecorded": false, "canResendExact": false, "keepFreshRecovery": false, "keepPriorRecovery": false, "exitCode": 3, "endpoint": "operation.execute", "retryFrame": false},
+  {"observation": "OUTCOME_UNKNOWN", "settlement": "UNRESOLVED", "final": false, "mayHaveRecorded": true, "canResendExact": true, "keepFreshRecovery": true, "keepPriorRecovery": true, "exitCode": 4, "endpoint": "operation.execute", "retryFrame": true}
 ]

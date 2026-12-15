@@ -1,4 +1,4 @@
-namespace ClaimGrind.RecordFormat
+namespace ClaimGrind.ValueFormat
 
 open ClaimGrind.Domain
 open ClaimGrind.Json

@@ -983,5 +983,17 @@
   "ui.titleWithContext": {
     "text": "{title} {separator} {context}",
     "terms": []
+  },
+  "ui.attachmentPreviewFailed": {
+    "text": "The browser could not open the attachment preview.",
+    "terms": ["attachment"]
+  },
+  "ui.sessionTerminationUnconfirmed": {
+    "text": "The browser did not receive confirmation that the sessions ended.",
+    "terms": []
+  },
+  "ui.attachmentPreparationFailed": {
+    "text": "The browser could not prepare the selected file. Choose the file again.",
+    "terms": []
   }
 }

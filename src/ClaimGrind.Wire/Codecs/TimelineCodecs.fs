@@ -1,5 +1,6 @@
 namespace ClaimGrind.Wire
 
+open ClaimGrind.ValueFormat
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Changes
 open ClaimGrind.Application.Contracts

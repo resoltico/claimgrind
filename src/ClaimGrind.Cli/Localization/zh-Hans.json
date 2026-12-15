@@ -469,47 +469,7 @@
     "source": "a339111148f7",
     "machineMade": true
   },
-  "cli.next.correctInput": {
-    "text": "更正所列输入问题后重试。",
-    "source": "2c034083a7d5",
-    "machineMade": true
-  },
-  "cli.next.readCurrent": {
-    "text": "重试前请查阅并审阅当前记录。",
-    "source": "6d91ac78825c",
-    "machineMade": true
-  },
-  "cli.next.retrySafe": {
-    "text": "请原样重试同一请求。",
-    "source": "6971123a315b",
-    "machineMade": true
-  },
-  "cli.next.investigate": {
-    "text": "请停止操作，并联系管理员调查。",
-    "source": "5b8f17a04e98",
-    "machineMade": true
-  },
-  "cli.next.askAccess": {
-    "text": "请联系所有者检查您的访问权限。",
-    "source": "a18257b39d89",
-    "machineMade": true
-  },
-  "cli.next.askRoles": {
-    "text": "请联系所有者授予 {roles} 角色。",
-    "source": "1519ea1bb543",
-    "machineMade": true
-  },
-  "cli.next.reviewLatest": {
-    "text": "请先查阅最新记录并审阅更改，再重试。",
-    "source": "d232a68f0042",
-    "machineMade": true
-  },
-  "cli.next.reviewCommand": {
-    "text": "请运行 {command} 并审阅更改。",
-    "source": "cf870c2bb8f5",
-    "machineMade": true
-  },
-  "cli.next.conflictMore": {
+  "cli.text.conflictMore": {
     "text": "还有更多更改；请运行 {command}。",
     "source": "bc8d51b8ce45",
     "machineMade": true
@@ -664,7 +624,7 @@
     "source": "b1798c9cad20",
     "machineMade": true
   },
-  "cli.usage.runHelp": {
+  "cli.text.runCommand": {
     "text": "运行 {command}。",
     "source": "66cccfc35cda",
     "machineMade": true

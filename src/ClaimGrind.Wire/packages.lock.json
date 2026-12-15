@@ -36,7 +36,7 @@
           "FSharp.Core": "[11.0.102, )"
         }
       },
-      "claimgrind.recordformat": {
+      "claimgrind.valueformat": {
         "type": "Project",
         "dependencies": {
           "ClaimGrind.Domain": "[0.1.0, )",

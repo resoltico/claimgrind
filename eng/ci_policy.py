@@ -57,7 +57,8 @@ def compose_input(path):
     return package_input(path) or path.startswith(
         ("deployment/", "db/", "src/", "web/", "contracts/", "eng/licenses/", "eng/ClaimGrind.ContractGenerator/")
     ) or path in {
-        ".dockerignore", "eng/compose-restart-smoke.sh", "eng/check-server-image.sh", "eng/source-archive.sh",
+        ".dockerignore", "eng/compose-restart-smoke.sh", "eng/check-server-image.sh",
+        "eng/capture-image-evidence.sh", "eng/source-archive.sh",
         "eng/prepare-browser-catalogs.sh", "eng/ci_policy.py",
         ".github/workflows/ci.yml", ".github/workflows/compose.yml",
     }
@@ -156,6 +157,17 @@ def browser_matrix(full, playwright_changed):
     ]
 
 
+def pinned_node_image(dockerfile):
+    stages = re.findall(
+        r"^FROM(?:[ \t]+--platform=\S+)?[ \t]+(\S+)[ \t]+AS[ \t]+node[ \t]*$",
+        dockerfile,
+        re.M | re.I,
+    )
+    if len(stages) != 1 or not re.fullmatch(r"node:[^\s@]+@sha256:[0-9a-f]{64}", stages[0]):
+        raise ValueError("Expected one digest-pinned Node stage in deployment/Dockerfile.")
+    return stages[0]
+
+
 def plan():
     event = os.environ["EVENT_NAME"]
     full = event != "pull_request"
@@ -179,14 +191,11 @@ def plan():
         Path(ALPINE_ACTION).read_text(encoding="utf-8"),
         ET.parse("Directory.Packages.props"),
     )
-    images = re.findall(r"^FROM (node:[^\s]+@sha256:[0-9a-f]{64}) AS node$", dockerfile, re.M)
-    if len(images) != 1:
-        raise ValueError("Expected one pinned Node stage in deployment/Dockerfile.")
     outputs = {key: str(value).lower() for key, value in qualification(event, paths).items()}
     outputs.update(
         platforms=json.dumps({"include": platforms}, separators=(",", ":")),
         engines=json.dumps({"include": browser_matrix(full, playwright_changed)}, separators=(",", ":")),
-        node_image=images[0],
+        node_image=pinned_node_image(dockerfile),
     )
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         for key, value in outputs.items():

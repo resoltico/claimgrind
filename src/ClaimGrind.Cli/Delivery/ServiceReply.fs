@@ -19,18 +19,12 @@ type ServiceReply =
     member this.Endpoint = this.Route.Id
 
 module ReplyExitCode =
-    let ofKind =
-        function
-        | ReplyKind.Succeeded
-        | ReplyKind.Reviewed
-        | ReplyKind.Accepted
-        | ReplyKind.AlreadyAccepted -> ExitCode.Success
-        | ReplyKind.NotAccepted
-        | ReplyKind.Rejected -> ExitCode.Rejected
-        | ReplyKind.Failed
-        | ReplyKind.ReceiptUnavailable -> ExitCode.Failed
-        | ReplyKind.Pending
-        | ReplyKind.OutcomeUnknown -> ExitCode.OutcomeUnknown
+    let ofKind kind =
+        match ChangeConsequence.reply kind |> snd with
+        | ReplyDisposition.Completed -> ExitCode.Success
+        | ReplyDisposition.Refused -> ExitCode.Rejected
+        | ReplyDisposition.Failed -> ExitCode.Failed
+        | ReplyDisposition.Unconfirmed -> ExitCode.OutcomeUnknown
 
 module ServiceReply =
     let json (reply: ServiceReply) = reply.Wire

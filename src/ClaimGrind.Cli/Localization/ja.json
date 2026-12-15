@@ -469,47 +469,7 @@
     "source": "a339111148f7",
     "machineMade": true
   },
-  "cli.next.correctInput": {
-    "text": "指摘された入力を修正して再試行してください。",
-    "source": "2c034083a7d5",
-    "machineMade": true
-  },
-  "cli.next.readCurrent": {
-    "text": "現在の記録を取得・確認してから再試行してください。",
-    "source": "6d91ac78825c",
-    "machineMade": true
-  },
-  "cli.next.retrySafe": {
-    "text": "まったく同じリクエストを再試行してください。",
-    "source": "6971123a315b",
-    "machineMade": true
-  },
-  "cli.next.investigate": {
-    "text": "操作を中止し、管理者に調査を依頼してください。",
-    "source": "5b8f17a04e98",
-    "machineMade": true
-  },
-  "cli.next.askAccess": {
-    "text": "所有者にアクセス権限の確認を依頼してください。",
-    "source": "a18257b39d89",
-    "machineMade": true
-  },
-  "cli.next.askRoles": {
-    "text": "所有者に{roles}の役割を依頼してください。",
-    "source": "1519ea1bb543",
-    "machineMade": true
-  },
-  "cli.next.reviewLatest": {
-    "text": "最新の記録を取得し、変更内容を確認してから再試行してください。",
-    "source": "d232a68f0042",
-    "machineMade": true
-  },
-  "cli.next.reviewCommand": {
-    "text": "{command}を実行し、変更内容を確認してください。",
-    "source": "cf870c2bb8f5",
-    "machineMade": true
-  },
-  "cli.next.conflictMore": {
+  "cli.text.conflictMore": {
     "text": "ほかにも変更があります。{command}を実行してください。",
     "source": "bc8d51b8ce45",
     "machineMade": true
@@ -664,7 +624,7 @@
     "source": "b1798c9cad20",
     "machineMade": true
   },
-  "cli.usage.runHelp": {
+  "cli.text.runCommand": {
     "text": "{command} を実行してください。",
     "source": "66cccfc35cda",
     "machineMade": true

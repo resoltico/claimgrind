@@ -88,6 +88,7 @@ let private ambientEffects () =
             "ClaimGrind.Domain"
             "ClaimGrind.Application.Contracts"
             "ClaimGrind.RecordFormat"
+            "ClaimGrind.ValueFormat"
             "ClaimGrind.Application"
         ] do
         let assembly = Assembly.Load name
@@ -211,7 +212,13 @@ let private projectEdges () =
     importedReference projects
 
 let private serializer () =
-    for name in [ "ClaimGrind.Json"; "ClaimGrind.Wire"; "ClaimGrind.RecordFormat" ] do
+    for name in
+        [
+            "ClaimGrind.Json"
+            "ClaimGrind.Wire"
+            "ClaimGrind.RecordFormat"
+            "ClaimGrind.ValueFormat"
+        ] do
         check ArchitectureRule.Serializer (Assembly.Load name)
 
     rejects ArchitectureRule.Serializer typeof<JsonSerializerCall>

@@ -471,47 +471,7 @@
     "text": "More available — use --cursor {cursor} or --all.",
     "terms": []
   },
-  "cli.next.correctInput": {
-    "text": "Correct the reported inputs and try again.",
-    "terms": []
-  },
-  "cli.next.readCurrent": {
-    "text": "Read the current record and review it before trying again.",
-    "terms": []
-  },
-  "cli.next.retrySafe": {
-    "text": "Retry the exact same request.",
-    "terms": []
-  },
-  "cli.next.investigate": {
-    "text": "Stop and ask an administrator to investigate.",
-    "terms": []
-  },
-  "cli.next.askAccess": {
-    "text": "Ask an owner to check your access.",
-    "terms": [
-      "owner"
-    ]
-  },
-  "cli.next.askRoles": {
-    "text": "Ask an owner for the {roles} role.",
-    "terms": [
-      "owner"
-    ]
-  },
-  "cli.next.reviewLatest": {
-    "text": "Read the latest record and review the changes before trying again.",
-    "terms": [
-      "change"
-    ]
-  },
-  "cli.next.reviewCommand": {
-    "text": "Run {command} and review the changes.",
-    "terms": [
-      "change"
-    ]
-  },
-  "cli.next.conflictMore": {
+  "cli.text.conflictMore": {
     "text": "More changes — run {command}.",
     "terms": [
       "change"
@@ -628,7 +588,7 @@
     "text": "n|no",
     "terms": []
   },
-  "cli.usage.runHelp": {
+  "cli.text.runCommand": {
     "text": "Run {command}.",
     "terms": []
   },

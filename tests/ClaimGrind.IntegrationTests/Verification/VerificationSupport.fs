@@ -1,5 +1,6 @@
 module internal ClaimGrind.IntegrationTests.VerificationSupport
 
+open ClaimGrind.ValueFormat
 open ClaimGrind.TestSupport
 
 open ClaimGrind.Wire

@@ -23,7 +23,7 @@
     "PENDING": "PENDING",
     "REJECTED": "REFUSED",
     "FAILED": "UNRESOLVED",
-    "RECEIPT_UNAVAILABLE": "UNRESOLVED",
+    "RECEIPT_UNAVAILABLE": "RECORDED",
     "OUTCOME_UNKNOWN": "UNRESOLVED"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",

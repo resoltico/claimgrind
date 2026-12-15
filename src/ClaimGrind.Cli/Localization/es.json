@@ -469,47 +469,7 @@
     "source": "a339111148f7",
     "machineMade": true
   },
-  "cli.next.correctInput": {
-    "text": "Corrige las entradas indicadas y vuelve a intentarlo.",
-    "source": "2c034083a7d5",
-    "machineMade": true
-  },
-  "cli.next.readCurrent": {
-    "text": "Consulta y revisa el registro actual antes de volver a intentarlo.",
-    "source": "6d91ac78825c",
-    "machineMade": true
-  },
-  "cli.next.retrySafe": {
-    "text": "Repite exactamente la misma solicitud.",
-    "source": "6971123a315b",
-    "machineMade": true
-  },
-  "cli.next.investigate": {
-    "text": "Detente y pide a un administrador que investigue la causa.",
-    "source": "5b8f17a04e98",
-    "machineMade": true
-  },
-  "cli.next.askAccess": {
-    "text": "Pide a un propietario que compruebe tu acceso.",
-    "source": "a18257b39d89",
-    "machineMade": true
-  },
-  "cli.next.askRoles": {
-    "text": "Pide a un propietario el rol {roles}.",
-    "source": "1519ea1bb543",
-    "machineMade": true
-  },
-  "cli.next.reviewLatest": {
-    "text": "Consulta la última versión del registro y revisa los cambios antes de volver a intentarlo.",
-    "source": "d232a68f0042",
-    "machineMade": true
-  },
-  "cli.next.reviewCommand": {
-    "text": "Ejecuta {command} y revisa los cambios.",
-    "source": "cf870c2bb8f5",
-    "machineMade": true
-  },
-  "cli.next.conflictMore": {
+  "cli.text.conflictMore": {
     "text": "Más cambios: ejecuta {command}.",
     "source": "bc8d51b8ce45",
     "machineMade": true
@@ -664,7 +624,7 @@
     "source": "b1798c9cad20",
     "machineMade": true
   },
-  "cli.usage.runHelp": {
+  "cli.text.runCommand": {
     "text": "Ejecuta {command}.",
     "source": "66cccfc35cda",
     "machineMade": true

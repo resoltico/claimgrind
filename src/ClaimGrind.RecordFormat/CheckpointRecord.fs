@@ -1,7 +1,7 @@
 namespace ClaimGrind.RecordFormat
 
+open ClaimGrind.ValueFormat
 open System
-open System.Globalization
 open ClaimGrind.Domain
 open ClaimGrind.Json
 
@@ -11,38 +11,6 @@ module CheckpointRecord =
 
     [<Literal>]
     let MaximumBytes = 4096
-
-    let private frontierFormat = "yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'"
-
-    let formatFrontier (value: DateTimeOffset) =
-        value.ToUniversalTime().ToString(frontierFormat, CultureInfo.InvariantCulture)
-
-    /// Operational cutoffs preserve all ticks, independently of microsecond ledger recording time.
-    let frontierInstant =
-
-        patternedText
-            28
-            28
-            "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{7}Z$"
-            (Some "date-time")
-        |> interpret
-            (fun path raw ->
-                match
-                    DateTimeOffset.TryParseExact(
-                        raw,
-                        frontierFormat,
-                        CultureInfo.InvariantCulture,
-                        DateTimeStyles.AssumeUniversal ||| DateTimeStyles.AdjustToUniversal
-                    )
-                with
-                | true, value -> Ok value
-                | _ ->
-                    Error
-                        {
-                            Path = path
-                            Reason = "Invalid precise UTC cutoff."
-                        })
-            formatFrontier
 
     let private hash =
         patternedText 64 64 "^[0-9a-f]{64}$" None
@@ -66,7 +34,7 @@ module CheckpointRecord =
             (integer 0L SafeInteger.Maximum
              |> map (Sequence.create >> Option.get) Sequence.value)
         |> field "operationHash" (fun checkpoint -> checkpoint.Position.EntryHash) hash
-        |> field "expiredBefore" _.ExpiredBefore (nullable frontierInstant)
+        |> field "expiredBefore" _.ExpiredBefore (nullable CutoffInstant.codec)
         |> buildResult (fun path () ->
             {
                 Path = path

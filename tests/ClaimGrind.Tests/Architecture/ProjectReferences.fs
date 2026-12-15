@@ -71,13 +71,15 @@ let allowed =
         [ "ClaimGrind.Domain"; "ClaimGrind.Application.Contracts"; "ClaimGrind.Json" ]
         "ClaimGrind.Wire",
         [
-            "ClaimGrind.RecordFormat"
+            "ClaimGrind.ValueFormat"
             "ClaimGrind.Domain"
             "ClaimGrind.Application.Contracts"
             "ClaimGrind.Json"
             "ClaimGrind.Presentation"
         ]
-        "ClaimGrind.RecordFormat", [ "ClaimGrind.Domain"; "ClaimGrind.Json" ]
+        "ClaimGrind.ValueFormat", [ "ClaimGrind.Domain"; "ClaimGrind.Json" ]
+        "ClaimGrind.RecordFormat",
+        [ "ClaimGrind.Domain"; "ClaimGrind.Json"; "ClaimGrind.ValueFormat" ]
         "ClaimGrind.Application",
         [
             "ClaimGrind.Domain"

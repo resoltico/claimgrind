@@ -152,6 +152,33 @@ let tests =
                         (delivery.Interrupt())
                         (ExitCode.value ExitCode.Cancelled)
                         "A read cannot leave a possible write behind")
+            testCase "a withheld receipt reports recording without retry guidance" (fun () ->
+                let request = frame "operation.execute"
+
+                let response =
+                    admittedReply
+                        request
+                        (CliReplies.writeData
+                            Api.operationExecute
+                            {
+                                ExecuteReply.OperationId = Frames.operationId request |> Option.get
+                                Outcome = ExecuteResult.ReceiptUnavailable
+                            })
+
+                use output = new System.IO.MemoryStream()
+                use errors = new System.IO.MemoryStream()
+                let delivery = FrameDelivery(output, errors, "en")
+                delivery.BeforeDispatch request
+                delivery.Write response
+                Expect.equal response.ExitCode 3 "The receipt request failed"
+
+                Expect.equal
+                    response.Frame.Delivery
+                    DeliveryState.Delivered
+                    "The reply is conclusive"
+
+                Expect.equal errors.Length 0L "No retry frame"
+                Expect.isTrue (output.Length > 0L) "The conclusive frame was published")
             testCase "reply shape failures are ordinary results" (fun () ->
                 let invocation = frame "operation.execute"
 

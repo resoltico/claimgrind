@@ -1,5 +1,6 @@
 namespace ClaimGrind.Wire
 
+open ClaimGrind.ValueFormat
 open System
 open ClaimGrind.Domain
 open ClaimGrind.Application.Contracts
@@ -7,7 +8,6 @@ open ClaimGrind.Application.Contracts
 open ClaimGrind.Wire
 open ClaimGrind.Presentation
 open ClaimGrind.Json
-open ClaimGrind.RecordFormat
 
 
 module RequestCodecs =

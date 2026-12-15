@@ -171,6 +171,8 @@ module internal MessageCatalogs =
                 (CliMessage.HelpConfiguration(effectiveProfile language, documentation))
         | HelpTopic.Delivery ->
             renderCli language (CliMessage.HelpDelivery(window formatNumber language))
+            + "\n\n"
+            + render language "notice.receiptUnavailable" Map.empty
         | HelpTopic.Examples -> renderCli language CliMessage.HelpExamples
         | HelpTopic.Help -> renderCli language CliMessage.HelpHelp
         | HelpTopic.Schema -> renderCli language CliMessage.HelpSchema

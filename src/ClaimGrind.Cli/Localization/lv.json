@@ -499,47 +499,7 @@
     "source": "a339111148f7",
     "machineMade": true
   },
-  "cli.next.correctInput": {
-    "text": "Izlabojiet norādītos laukus un mēģiniet vēlreiz.",
-    "source": "2c034083a7d5",
-    "machineMade": true
-  },
-  "cli.next.readCurrent": {
-    "text": "Pirms atkārtotas darbības izlasiet un pārskatiet pašreizējo ierakstu.",
-    "source": "6d91ac78825c",
-    "machineMade": true
-  },
-  "cli.next.retrySafe": {
-    "text": "Atkārtojiet tieši to pašu pieprasījumu.",
-    "source": "6971123a315b",
-    "machineMade": true
-  },
-  "cli.next.investigate": {
-    "text": "Apturiet darbību un lūdziet administratoram pārbaudīt problēmu.",
-    "source": "5b8f17a04e98",
-    "machineMade": true
-  },
-  "cli.next.askAccess": {
-    "text": "Lūdziet īpašniekam pārbaudīt jūsu piekļuvi.",
-    "source": "a18257b39d89",
-    "machineMade": true
-  },
-  "cli.next.askRoles": {
-    "text": "Lūdziet īpašniekam piešķirt lomu: {roles}.",
-    "source": "1519ea1bb543",
-    "machineMade": true
-  },
-  "cli.next.reviewLatest": {
-    "text": "Izlasiet jaunāko ierakstu un pārskatiet izmaiņas pirms atkārtotas darbības.",
-    "source": "d232a68f0042",
-    "machineMade": true
-  },
-  "cli.next.reviewCommand": {
-    "text": "Izpildiet {command} un pārskatiet izmaiņas.",
-    "source": "cf870c2bb8f5",
-    "machineMade": true
-  },
-  "cli.next.conflictMore": {
+  "cli.text.conflictMore": {
     "text": "Vairāk izmaiņu — izpildiet {command}.",
     "source": "bc8d51b8ce45",
     "machineMade": true
@@ -664,7 +624,7 @@
     "source": "b1798c9cad20",
     "machineMade": true
   },
-  "cli.usage.runHelp": {
+  "cli.text.runCommand": {
     "text": "Palaidiet {command}.",
     "source": "66cccfc35cda",
     "machineMade": true

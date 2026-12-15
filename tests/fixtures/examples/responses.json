@@ -49,12 +49,31 @@
       "name": "operation.execute-receipt-unavailable",
       "endpoint": "operation.execute",
       "valid": true,
+      "settlement": "RECORDED",
       "value": {
         "representation": "DATA",
         "operationId": "10000000-0000-7000-8000-000000000001",
         "outcome": {
           "kind": "RECEIPT_UNAVAILABLE",
           "data": null
+        }
+      }
+    },
+    {
+      "name": "operation.execute-store-failed",
+      "endpoint": "operation.execute",
+      "status": 503,
+      "valid": true,
+      "value": {
+        "representation": "DATA",
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "FAILED",
+          "fault": {
+            "code": "CORE_STORE_UNAVAILABLE",
+            "action": "RETRY_SAFE",
+            "messageId": "fault.CORE_STORE_UNAVAILABLE"
+          }
         }
       }
     },

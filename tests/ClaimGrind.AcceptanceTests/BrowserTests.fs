@@ -444,7 +444,7 @@ let installationBindingTests =
 
             Expect.equal
                 failure.Phase
-                (Some ClaimGrind.Wire.ExecutionPhase.NotStarted)
+                (Some ClaimGrind.Application.Contracts.ExecutionPhase.NotStarted)
                 "Context reports the original phase"
 
             Expect.equal

@@ -1158,5 +1158,20 @@
     "text": "{title} {separator} {context}",
     "source": "e596277a5977",
     "machineMade": true
+  },
+  "ui.attachmentPreviewFailed": {
+    "text": "브라우저에서 첨부 파일 미리보기를 열 수 없습니다.",
+    "source": "976d890bc3b8",
+    "machineMade": true
+  },
+  "ui.sessionTerminationUnconfirmed": {
+    "text": "브라우저에서 세션이 종료되었다는 확인을 받지 못했습니다.",
+    "source": "c8d40b4da156",
+    "machineMade": true
+  },
+  "ui.attachmentPreparationFailed": {
+    "text": "브라우저에서 선택한 파일을 준비할 수 없습니다. 파일을 다시 선택하세요.",
+    "source": "3c5a2034f3c0",
+    "machineMade": true
   }
 }

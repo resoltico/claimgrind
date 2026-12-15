@@ -152,7 +152,9 @@ module internal RecoveryCommand =
                                 let outcome =
                                     match response.Frame.Result with
                                     | FrameResult.Reply value ->
-                                        Some(OperationSettlement.ofReply value.Class)
+                                        Some(
+                                            (ChangeConsequence.reply value.Class |> fst).Settlement
+                                        )
                                     | _ -> None
 
                                 match outcome with

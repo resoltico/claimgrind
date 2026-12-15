@@ -33,8 +33,8 @@ let private expectedExit =
     | "ALREADY_ACCEPTED" -> 0
     | "REJECTED"
     | "NOT_ACCEPTED" -> 2
-    | "RECEIPT_UNAVAILABLE"
     | "FAILED" -> 3
+    | "RECEIPT_UNAVAILABLE" -> 3
     | "OUTCOME_UNKNOWN"
     | "PENDING" -> 4
     | _ -> failtest "The authored reply requires a declared outcome kind."
@@ -88,6 +88,16 @@ let private examples () =
                 (classification |> ClaimGrind.Cli.ReplyExitCode.ofKind |> ExitCode.value)
                 (expectedExit kind)
                 "Every wire outcome retains its declared exit meaning"
+
+            match sample.TryGetProperty "settlement" with
+            | true, expectedSettlement ->
+                let consequence, _ = ChangeConsequence.reply classification
+
+                Expect.equal
+                    (OperationSettlement.token consequence.Settlement)
+                    (expectedSettlement.GetString() |> nonNull)
+                    "The authored reply proves recording even when its receipt is withheld"
+            | false, _ -> ()
 
             Expect.equal
                 (CanonicalWriter.bytes (encoded |> accepted))

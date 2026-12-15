@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <ProjectReference Include="../ClaimGrind.RecordFormat/ClaimGrind.RecordFormat.fsproj" />
+    <ProjectReference Include="../ClaimGrind.ValueFormat/ClaimGrind.ValueFormat.fsproj" />
     <ProjectReference Include="../ClaimGrind.Domain/ClaimGrind.Domain.fsproj" />
     <ProjectReference Include="../ClaimGrind.Application.Contracts/ClaimGrind.Application.Contracts.fsproj" />
     <ProjectReference Include="../ClaimGrind.Json/ClaimGrind.Json.fsproj" />
@@ -10,10 +10,8 @@
     <Compile Include="BuildIdentity.fs" />
     <Compile Include="Api/Representation.fs" />
     <Compile Include="Catalog/EndpointInputs.fs" />
-    <Compile Include="Vocabulary/VocabularyCodec.fs" />
     <Compile Include="Vocabulary/TaskVocabulary.fs" />
     <Compile Include="Api/Operations.fs" />
-    <Compile Include="Vocabulary/DeliveryVocabulary.fs" />
     <Compile Include="Vocabulary/ProtocolFailures.fs" />
     <Compile Include="Api/Limits.fs" />
     <Compile Include="Codecs/HostReplies.fs" />

@@ -1,4 +1,4 @@
-import { mutationUncertain } from "../../src/protocol/delivery";
+import { changeConsequence } from "../../src/protocol/delivery";
 import { prepareRequest } from "../../src/protocol/preparedRequest";
 import { it, expect, vi, afterEach } from "vitest";
 import { service } from "../../src/api/service";
@@ -22,7 +22,7 @@ it("fetch never follows redirects and dispatched delivery loss remains uncertain
     "csrf",
     "90000000-0000-4000-8000-000000000001",
   );
-  expect(mutationUncertain(result)).toBe(true);
+  expect(changeConsequence(result).mayHaveRecorded).toBe(true);
   expect(vi.mocked(fetch).mock.calls[0]?.[1]).toMatchObject({
     redirect: "error",
     credentials: "same-origin",

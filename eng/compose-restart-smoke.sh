@@ -440,6 +440,10 @@ verify_interrupted_bootstrap "${compose[@]}"
 start --build
 bash "${root}/eng/check-server-image.sh" "${evaluation_project}-runtime"
 first_installation="$(set -e; installation_id INITIALIZED)"
+curl --fail --silent --show-error --max-time 15 --cacert "${config}/ca.pem" \
+  "https://localhost:${web_port}/SOURCE.tar.gz" -o "${work}/served-source.tar.gz"
+"${compose[@]}" exec -T web cat /app/wwwroot/SOURCE.tar.gz >"${work}/packaged-source.tar.gz"
+cmp "${work}/served-source.tar.gz" "${work}/packaged-source.tar.gz"
 verify_cold_identity_dependency() {
   local url="https://localhost:${web_port}" status
   "${compose[@]}" stop identity

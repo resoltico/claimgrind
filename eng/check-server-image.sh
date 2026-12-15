@@ -38,6 +38,11 @@ docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
     test -f /app/claimgrind-server.dll
     test -f /app/claimgrind-server.runtimeconfig.json
     test ! -e /app/claimgrind-server
+    source_archives="$(find /app -name SOURCE.tar.gz)"
+    if [ "${source_archives}" != /app/wwwroot/SOURCE.tar.gz ]; then
+      printf "Expected exactly one SOURCE.tar.gz at /app/wwwroot/SOURCE.tar.gz.\nFound:\n%s\n" "${source_archives}" >&2
+      exit 1
+    fi
     # The image user reads every delivered path, cannot change the payload, and finds no native
     # executable or library in a DLL-only payload.
     find /app | while IFS= read -r path; do

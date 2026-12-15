@@ -182,7 +182,7 @@ export const usePeopleTarget = (
     if (source !== null && recommended !== undefined) {
       seeded.current = source.key;
       adopt(model, recommended);
-    } else if (source === null && seeded.current !== null && model.phase !== "ACCEPTED") {
+    } else if (source === null && seeded.current !== null && model.phase !== "RECORDED") {
       seeded.current = null;
       if (boundActor(model) !== undefined) {
         model.discard(false, principalCreationTask().id, {});

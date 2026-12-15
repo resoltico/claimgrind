@@ -469,47 +469,7 @@
     "source": "a339111148f7",
     "machineMade": true
   },
-  "cli.next.correctInput": {
-    "text": "보고된 입력 문제를 수정하고 다시 시도하세요.",
-    "source": "2c034083a7d5",
-    "machineMade": true
-  },
-  "cli.next.readCurrent": {
-    "text": "현재 기록을 조회하고 검토한 후 다시 시도하세요.",
-    "source": "6d91ac78825c",
-    "machineMade": true
-  },
-  "cli.next.retrySafe": {
-    "text": "정확히 동일한 요청을 다시 시도하세요.",
-    "source": "6971123a315b",
-    "machineMade": true
-  },
-  "cli.next.investigate": {
-    "text": "작업을 중지하고 관리자에게 조사를 요청하세요.",
-    "source": "5b8f17a04e98",
-    "machineMade": true
-  },
-  "cli.next.askAccess": {
-    "text": "소유자에게 접근 권한 확인을 요청하세요.",
-    "source": "a18257b39d89",
-    "machineMade": true
-  },
-  "cli.next.askRoles": {
-    "text": "소유자에게 {roles} 역할을 요청하세요.",
-    "source": "1519ea1bb543",
-    "machineMade": true
-  },
-  "cli.next.reviewLatest": {
-    "text": "최신 기록을 조회하고 변경 사항을 검토한 후 다시 시도하세요.",
-    "source": "d232a68f0042",
-    "machineMade": true
-  },
-  "cli.next.reviewCommand": {
-    "text": "{command}를 실행하고 변경 사항을 검토하세요.",
-    "source": "cf870c2bb8f5",
-    "machineMade": true
-  },
-  "cli.next.conflictMore": {
+  "cli.text.conflictMore": {
     "text": "변경 사항이 더 있습니다. {command}를 실행하세요.",
     "source": "bc8d51b8ce45",
     "machineMade": true
@@ -664,7 +624,7 @@
     "source": "b1798c9cad20",
     "machineMade": true
   },
-  "cli.usage.runHelp": {
+  "cli.text.runCommand": {
     "text": "{command} 명령을 실행하세요.",
     "source": "66cccfc35cda",
     "machineMade": true

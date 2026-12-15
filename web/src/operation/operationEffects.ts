@@ -1,4 +1,4 @@
-import { operationSettlement } from "@contracts/client";
+import { replyKinds } from "@contracts/client";
 import { recoveryLookup, type RecoveryReply } from "../recovery/recoveryLookup";
 import {
   apiEndpoints,
@@ -11,7 +11,7 @@ import {
 } from "../api/service";
 import { isDisclosureRefused } from "../api/outcomes";
 import type { OperationAction, OperationEffect } from "./operationTypes";
-import { mutationUncertain } from "../protocol/delivery";
+import { changeConsequence } from "../protocol/delivery";
 import {
   journalBeforeSend,
   recoveryRecordFormat,
@@ -26,6 +26,12 @@ type Reply = ApiResult<
   | ServiceResponse<typeof apiEndpoints.operationExecute>
   | ServiceResponse<typeof apiEndpoints.operationPreview>
 >;
+const completionNotice = (result: Reply, recoveryOnly: boolean) => {
+  const notice = resultNotice(result);
+  return recoveryOnly && notice.kind === "local" && notice.reason === "outcomeUnknown"
+    ? ({ kind: "local", reason: "outcomeCheckRequired" } as const)
+    : notice;
+};
 const completion = (
   effect: Extract<
     OperationEffect,
@@ -34,20 +40,19 @@ const completion = (
     }
   >,
   result: Reply,
+  consequence = changeConsequence(result),
+  canResend = true,
 ): OperationAction => {
   if (result.kind === "outcome") {
     const { outcome } = result.value;
-    if (
-      (outcome.kind === "ACCEPTED" || outcome.kind === "ALREADY_ACCEPTED") &&
-      operationSettlement[outcome.kind] === "RECORDED"
-    ) {
+    if (consequence.settlement === "RECORDED") {
       return {
         type: "RECORD",
-        receipt: outcome.document,
+        receipt: "document" in outcome ? outcome.document : null,
         identity: effect.identity,
       };
     }
-    if (outcome.kind === "REVIEWED") {
+    if (outcome.kind === replyKinds.REVIEWED) {
       return {
         type: "REVIEW",
         review: outcome.review,
@@ -55,16 +60,19 @@ const completion = (
       };
     }
   }
+  const uncertain = effect.kind === "EXECUTE" && consequence.mayHaveRecorded;
+  const recoveryOnly = uncertain && !(consequence.canResendExact && canResend);
   return {
     type: "REFUSE",
     identity: effect.identity,
-    notice: resultNotice(result),
+    notice: completionNotice(result, recoveryOnly),
     target: null,
     rejection:
-      result.kind === "outcome" && result.value.outcome.kind === "REJECTED"
+      result.kind === "outcome" && result.value.outcome.kind === replyKinds.REJECTED
         ? result.value.outcome.rejection
         : undefined,
-    uncertain: effect.kind === "EXECUTE" && mutationUncertain(result),
+    uncertain,
+    recoveryOnly,
     disclosure: isDisclosureRefused(result),
   };
 };
@@ -73,29 +81,29 @@ const lookupAction = (
   result: RecoveryReply,
 ): OperationAction => {
   if (result.kind === "outcome") {
-    if (result.value.outcome.kind === "ACCEPTED" && !result.value.outcome.byRequester) {
+    if (result.value.outcome.kind === replyKinds.ACCEPTED && !result.value.outcome.byRequester) {
       return {
-        type: "NOT_ACCEPTED",
+        type: "RECORD_ABSENT",
         identity,
       };
     }
-    if (result.value.outcome.kind === "ACCEPTED") {
+    if (result.value.outcome.kind === replyKinds.ACCEPTED) {
       return {
         type: "RECORD",
         identity,
         receipt: result.value.outcome.document,
       };
     }
-    if (result.value.outcome.kind === "PENDING") {
+    if (result.value.outcome.kind === replyKinds.PENDING) {
       return {
         type: "OPERATION_PENDING",
         identity,
         screen: result.value.outcome.document.screen,
       };
     }
-    if (result.value.outcome.kind === "NOT_ACCEPTED") {
+    if (result.value.outcome.kind === replyKinds.NOT_ACCEPTED) {
       return {
-        type: "NOT_ACCEPTED",
+        type: "RECORD_ABSENT",
         identity,
       };
     }
@@ -109,61 +117,17 @@ const lookupAction = (
     disclosure: isDisclosureRefused(result),
   };
 };
-const runNetwork = async (
-  effect: Extract<
-    OperationEffect,
-    {
-      kind: "PREVIEW" | "EXECUTE" | "CHECK_OPERATION";
-    }
-  >,
-  installationId?: string,
-  signal?: AbortSignal,
-  record?: RecoveryRecord,
-  firstWrite = false,
-): Promise<OperationAction> => {
-  if (effect.kind === "CHECK_OPERATION") {
-    if (record === undefined || signal === undefined || effect.identity.owner === null) {
-      throw new Error("Operation recovery requires an owned identity");
-    }
-    const result =
-      effect.reply ??
-      (await recoveryLookup(
-        record,
-        effect.identity.credential,
-        effect.identity.owner.sessionEpoch,
-        signal,
-      ));
-    return lookupAction(effect.identity, result);
-  }
-  return completion(
-    effect,
-    effect.kind === "PREVIEW"
-      ? await service.preview(effect.source.prepared, effect.identity.credential, signal)
-      : await service.execute(
-          effect.source.prepared,
-          effect.identity.credential,
-          installationId,
-          firstWrite,
-        ),
-  );
-};
-const ownedNetworkRead = async (
-  effect: Extract<
-    OperationEffect,
-    {
-      kind: "PREVIEW" | "CHECK_OPERATION";
-    }
-  >,
+const ownedNetworkRead = async <T>(
+  identity: OperationEffect["identity"],
   reads: Map<string, AbortController>,
-  installationId?: string,
-  record?: RecoveryRecord,
-): Promise<OperationAction> => {
+  read: (signal: AbortSignal) => Promise<T>,
+): Promise<T> => {
   const controller = new AbortController();
-  reads.set(effect.identity.id, controller);
+  reads.set(identity.id, controller);
   try {
-    return await runNetwork(effect, installationId, controller.signal, record);
+    return await read(controller.signal);
   } finally {
-    reads.delete(effect.identity.id);
+    reads.delete(identity.id);
   }
 };
 const settleAttempt = async (
@@ -212,17 +176,26 @@ const checkOwnedStatus = async (
     };
   }
   // A passive read uses the existing attempt; it never publishes another journal write.
-  const action = await ownedNetworkRead(effect, reads, owned.installationId, owned);
-  if (stillCurrent() && (action.type === "RECORD" || action.type === "NOT_ACCEPTED")) {
+  const { identity } = effect;
+  if (identity.owner === null) {
+    throw new Error("Operation recovery requires an owned identity");
+  }
+  const { sessionEpoch } = identity.owner;
+  const reply =
+    effect.reply ??
+    (await ownedNetworkRead(identity, reads, (signal) =>
+      recoveryLookup(owned, identity.credential, sessionEpoch, signal),
+    ));
+  if (stillCurrent() && changeConsequence(reply).settlesRecovery) {
     await settleAttempt(journal, attempts, owned, true);
   }
-  return action;
+  return lookupAction(identity, reply);
 };
 const readCaseDisclosure = async (
   effect: Extract<
     OperationEffect,
     {
-      kind: "READ_CURRENT";
+      kind: "READ_CASE";
     }
   >,
   reads: Map<string, AbortController>,
@@ -241,7 +214,7 @@ const readCaseDisclosure = async (
       },
       controller.signal,
     );
-    if (result.kind === "outcome" && result.value.outcome.kind === "SUCCEEDED") {
+    if (result.kind === "outcome" && result.value.outcome.kind === replyKinds.SUCCEEDED) {
       const value = result.value.outcome.document;
       if (isCurrentCase(value)) {
         return {
@@ -285,11 +258,11 @@ const readCaseDisclosure = async (
 type DisclosureEffect = Extract<
   OperationEffect,
   {
-    kind: "READ_CURRENT" | "READ_CONFLICT";
+    kind: "READ_CASE" | "READ_CONFLICT";
   }
 >;
 const isDisclosureEffect = (effect: OperationEffect): effect is DisclosureEffect =>
-  effect.kind === "READ_CURRENT" || effect.kind === "READ_CONFLICT";
+  effect.kind === "READ_CASE" || effect.kind === "READ_CONFLICT";
 const readDisclosure = (effect: DisclosureEffect, reads: Map<string, AbortController>) =>
   effect.kind === "READ_CONFLICT" ? readConflict(effect, reads) : readCaseDisclosure(effect, reads);
 type ExecuteEffect = Extract<
@@ -348,28 +321,33 @@ const executeOwnedAttempt = async (
     journal,
     owned,
     () => stillCurrent() && signal?.aborted !== true,
-    (publication) => {
+    async (publication) => {
       const firstWrite = publication === "inserted";
       context.handoff();
-      if (upload === undefined) {
-        return runNetwork(executing, scope.installationId, undefined, undefined, firstWrite);
-      }
-      if (signal === undefined) {
+      if (upload !== undefined && signal === undefined) {
         throw new Error("Attachment upload requires an owned cancellation signal.");
       }
-      return service
-        .uploadAttachment(
-          executing.source.prepared,
-          upload,
-          effect.identity.credential,
-          scope.installationId,
-          signal,
-          firstWrite,
-        )
-        .then((reply) => ({
-          ...completion(executing, reply),
-          ...(mutationUncertain(reply) ? { recoveryOnly: true } : {}),
-        }));
+      const reply =
+        upload !== undefined && signal !== undefined
+          ? await service.uploadAttachment(
+              executing.source.prepared,
+              upload,
+              effect.identity.credential,
+              scope.installationId,
+              signal,
+              firstWrite,
+            )
+          : await service.execute(
+              executing.source.prepared,
+              effect.identity.credential,
+              scope.installationId,
+              firstWrite,
+            );
+      const consequence = changeConsequence(reply);
+      return {
+        action: completion(executing, reply, consequence, upload === undefined),
+        consequence,
+      };
     },
     () => stillCurrent() && signal?.aborted === true,
   );
@@ -386,13 +364,12 @@ const executeOwnedAttempt = async (
       disclosure: false,
     };
   }
-  const action = prepared.value;
-  // An exact record already present can belong to a prior dispatch with no known outcome.
-  if (
-    action.type === "RECORD" ||
-    action.type === "NOT_ACCEPTED" ||
-    (prepared.publication === "inserted" && action.type === "REFUSE" && !action.uncertain)
-  ) {
+  const { action, consequence } = prepared.value;
+  const keep =
+    prepared.publication === "inserted"
+      ? consequence.keepFreshRecovery
+      : consequence.keepPriorRecovery;
+  if (!keep) {
     await settleAttempt(journal, context.attempts, owned);
   }
   return action;
@@ -413,7 +390,12 @@ export const runOperationEffect = (
     return readDisclosure(effect, reads);
   }
   if (effect.kind === "PREVIEW") {
-    return ownedNetworkRead(effect, reads, scope?.installationId);
+    return ownedNetworkRead(effect.identity, reads, async (signal) =>
+      completion(
+        effect,
+        await service.preview(effect.source.prepared, effect.identity.credential, signal),
+      ),
+    );
   }
   if (scope === undefined || journal === undefined) {
     return Promise.resolve({

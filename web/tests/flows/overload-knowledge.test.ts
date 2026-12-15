@@ -1,4 +1,4 @@
-import { mutationUncertain } from "../../src/protocol/delivery";
+import { changeConsequence } from "../../src/protocol/delivery";
 import { prepareRequest } from "../../src/protocol/preparedRequest";
 import { beforeEach, expect, it, vi } from "vitest";
 import { service } from "../../src/api/service";
@@ -43,7 +43,7 @@ it("classifies verified overload as not started and refuses the old ambiguous bu
     kind: "hostFailure",
     status: 429,
   });
-  expect(mutationUncertain(refused)).toBe(false);
+  expect(changeConsequence(refused).mayHaveRecorded).toBe(false);
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(fetch.mock.calls[0]?.[1]?.body).toBe(fetch.mock.calls[1]?.[1]?.body);
   fetch.mockResolvedValueOnce(overloaded(null));
@@ -53,6 +53,6 @@ it("classifies verified overload as not started and refuses the old ambiguous bu
     "90000000-0000-4000-8000-000000000001",
   );
   expect(invalid.kind).toBe("deliveryFailure");
-  expect(mutationUncertain(invalid)).toBe(true);
+  expect(changeConsequence(invalid).mayHaveRecorded).toBe(true);
   expect(fetch).toHaveBeenCalledTimes(3);
 });

@@ -580,8 +580,8 @@
     "machineMade": true
   },
   "diagnostic.NOT_AUTHORIZED": {
-    "text": "使用此功能需要 {required} 角色。请向所有者申请访问权限。",
-    "source": "b1b6fc7322fa",
+    "text": "使用此功能需要 {required} 角色。",
+    "source": "c2a53f9c4c8d",
     "machineMade": true
   },
   "diagnostic.OPERATION_ID_REQUIRED": {
@@ -1402,6 +1402,11 @@
   "notice.notAccepted": {
     "text": "此更改未记入当前历史记录。 从备份还原后，请先让运维人员确认还原后的历史记录涵盖先前的结果，再重复这项更改。",
     "source": "a91c7c51f54b",
+    "machineMade": true
+  },
+  "notice.outcomeCheckRequired": {
+    "text": "无法确认此更改是否已记录。请使用原始操作 ID 查询该操作。",
+    "source": "3c602261e7d5",
     "machineMade": true
   },
   "notice.outcomeUnknown": {
@@ -5815,8 +5820,8 @@
     "machineMade": true
   },
   "notice.receiptUnavailable": {
-    "text": "无法获取回执。请使用原始操作 ID 查询该操作。",
-    "source": "f23e5cdf6158",
+    "text": "更改已记录。无法获取回执。请使用原始操作 ID 查询该操作。",
+    "source": "6cb433514387",
     "machineMade": true
   },
   "input.cases.label": {
@@ -6442,6 +6447,41 @@
   "label.count.fieldsToCheck.other": {
     "text": "有 {count} 个字段需要检查。",
     "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "notice.next.correctInput": {
+    "text": "更正所列输入问题后重试。",
+    "source": "2c034083a7d5",
+    "machineMade": true
+  },
+  "notice.next.readCurrent": {
+    "text": "重试前请查阅并审阅当前记录。",
+    "source": "6d91ac78825c",
+    "machineMade": true
+  },
+  "notice.next.retrySafe": {
+    "text": "请原样重试同一请求。",
+    "source": "6971123a315b",
+    "machineMade": true
+  },
+  "notice.next.investigate": {
+    "text": "请停止操作，并联系管理员调查。",
+    "source": "5b8f17a04e98",
+    "machineMade": true
+  },
+  "notice.next.askAccess": {
+    "text": "请向所有者申请访问权限。",
+    "source": "905050e35d5b",
+    "machineMade": true
+  },
+  "notice.next.reviewLatest": {
+    "text": "请先查阅最新记录并审阅更改，再重试。",
+    "source": "d232a68f0042",
+    "machineMade": true
+  },
+  "notice.next.refreshPrecondition": {
+    "text": "请读取当前记录，然后重新审阅更改。",
+    "source": "3592557ebc93",
     "machineMade": true
   }
 }

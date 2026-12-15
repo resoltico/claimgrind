@@ -1,5 +1,6 @@
 namespace ClaimGrind.Wire
 
+open ClaimGrind.ValueFormat
 open System
 open Microsoft.FSharp.Reflection
 open ClaimGrind.Domain
@@ -297,10 +298,7 @@ module DiagnosticCodecs =
                 (record (fun cutoff observed -> cutoff, observed)
                  |> actionField RecommendedAction.StopAndInvestigate
                  |> Codec.fixedField "phase" "NOT_STARTED"
-                 |> field
-                     "expiredBefore"
-                     fst
-                     ClaimGrind.RecordFormat.CheckpointRecord.frontierInstant
+                 |> field "expiredBefore" fst ClaimGrind.ValueFormat.CutoffInstant.codec
                  |> field "observedAt" snd instant)
             variant
                 "OPERATION_ID_OUT_OF_WINDOW"

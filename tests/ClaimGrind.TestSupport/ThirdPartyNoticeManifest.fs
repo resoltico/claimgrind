@@ -228,7 +228,7 @@ let sourceComplete root (archivePath: string) =
 
     require (found.Count = expected.Length + 1 && found.Contains "SOURCE-FILES")
 
-let delivered root directory =
+let delivered root directory sourcePath =
     let owner = Path.Combine(root, "eng/licenses")
     let output = Path.Combine(directory, "licenses")
     let manifest = read (Path.Combine(owner, "third-party-notices.json"))
@@ -245,5 +245,13 @@ let delivered root directory =
     for file in [ "LICENSE"; "PROJECT-NOTICE.md"; "LICENSE-COMMERCIAL.md" ] do
         exactFile (Path.Combine(root, file)) (Path.Combine(directory, file))
 
-    sourceComplete root (Path.Combine(directory, "SOURCE.tar.gz"))
+    let sourceArchive = Path.Combine(directory, sourcePath)
+
+    require (
+        Directory.EnumerateFiles(directory, "SOURCE.tar.gz", SearchOption.AllDirectories)
+        |> Seq.toList =
+            [ sourceArchive ]
+    )
+
+    sourceComplete root sourceArchive
     manifest

@@ -5,6 +5,7 @@
   <Project Path="src/ClaimGrind.Presentation/ClaimGrind.Presentation.fsproj" />
   <Project Path="src/ClaimGrind.Wire/ClaimGrind.Wire.fsproj" />
   <Project Path="src/ClaimGrind.Domain/ClaimGrind.Domain.fsproj" />
+  <Project Path="src/ClaimGrind.ValueFormat/ClaimGrind.ValueFormat.fsproj" />
   <Project Path="src/ClaimGrind.RecordFormat/ClaimGrind.RecordFormat.fsproj" />
   <Project Path="tests/ClaimGrind.Tests/ClaimGrind.Tests.fsproj" />
   <Project Path="src/ClaimGrind.Application/ClaimGrind.Application.fsproj" />
