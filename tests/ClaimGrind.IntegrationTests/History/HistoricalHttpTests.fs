@@ -5,8 +5,6 @@ open ClaimGrind.Presentation
 
 open ClaimGrind.TestSupport
 
-open ClaimGrind.TestSupport
-
 open ClaimGrind.Json
 
 open System
@@ -33,15 +31,17 @@ let private outcome (bytes: byte array) =
     use document = JsonDocument.Parse bytes
     document.RootElement.GetProperty("outcome").Clone()
 
+let private browserPrincipal =
+    PrincipalKey.human
+        ClaimGrind.TestSupport.TestServerFixture.oidc.Issuer.AbsoluteUri
+        "synthetic-human"
+    |> Result.defaultWith (fun _ -> failtest "Synthetic human")
+
 let private caller (database: PostgresFixture.Database) =
     task {
         let! owner = caseWorker database.Fixture
 
-        let principal =
-            PrincipalKey.human
-                ClaimGrind.TestSupport.TestServerFixture.oidc.Issuer.AbsoluteUri
-                "synthetic-human"
-            |> Result.defaultWith (fun _ -> failtest "Synthetic human")
+        let principal = browserPrincipal
 
         let! registered =
             ((task {
@@ -104,15 +104,17 @@ let private retainedHistory (database: PostgresFixture.Database) =
         let! forActor = caller database
         let name = String.replicate 80 "A"
         do! AcceptedHistoryFixtures.seed database name
+        do! TestServerFixture.waitForFreshBrowserProof database browserPrincipal
 
         use host =
             new ClaimGrind.TestSupport.TestServerFixture.Host(
                 true,
                 forActor = forActor,
-                installationId = database.Fixture.InstallationId
+                installationId = database.Fixture.InstallationId,
+                sessions = TestServerFixture.sessionStore database
             )
 
-        let! status, _ = host.Login()
+        let! status, _ = host.LoginProtected()
         Expect.equal status 200 "Authenticated synthetic browser"
         let! csrf = host.Token()
 
@@ -227,15 +229,17 @@ let private invalidCreationRevisionReply status response =
 let private absentRevision (database: PostgresFixture.Database) =
     task {
         let! forActor = caller database
+        do! TestServerFixture.waitForFreshBrowserProof database browserPrincipal
 
         use host =
             new ClaimGrind.TestSupport.TestServerFixture.Host(
                 true,
                 forActor = forActor,
-                installationId = database.Fixture.InstallationId
+                installationId = database.Fixture.InstallationId,
+                sessions = TestServerFixture.sessionStore database
             )
 
-        let! _ = host.Login()
+        let! _ = host.LoginProtected()
         let! csrf = host.Token()
         let! before = verified database
 

@@ -14,6 +14,8 @@ open Microsoft.AspNetCore.Authentication
 open Microsoft.AspNetCore.Http
 open Microsoft.Extensions.DependencyInjection
 open ClaimGrind.Server
+open ClaimGrind.Application
+open ClaimGrind.TestSupport.HandlerStub
 
 let private origin = Uri("https://localhost:5443")
 
@@ -52,6 +54,15 @@ let private refusingAntiforgery =
 let private authenticated claims =
     let principal = ClaimsPrincipal(ClaimsIdentity(claims, "synthetic-authentication"))
     AuthenticateResult.Success(AuthenticationTicket(principal, "synthetic-authentication"))
+
+let private authenticatedBrowser claims =
+    let principal = ClaimsPrincipal(ClaimsIdentity(claims, "synthetic-authentication"))
+    let properties = AuthenticationProperties()
+    BrowserTicket.bind properties BrowserCredential.StatusOnly
+
+    AuthenticateResult.Success(
+        AuthenticationTicket(principal, properties, "synthetic-authentication")
+    )
 
 let private servicePrincipal client subject =
     authenticated
@@ -196,12 +207,17 @@ let private bearerShapeRefusals () =
         Expect.equal calls.Value 0 "Malformed bearer transport cannot reach authentication")
 
 let private browserIdentity () =
-    withAuthentication (authenticated [ Claim("sub", "person-2") ]) (fun provider calls ->
+    withAuthentication (authenticatedBrowser [ Claim("sub", "person-2") ]) (fun provider calls ->
         let request = cookieContext provider
 
         match actorPost request, PrincipalIdentity.human configuration.Issuer "person-2" with
         | Ok actual, Ok expected ->
-            Expect.equal actual expected "A browser cookie binds its human subject"
+            Expect.equal
+                actual
+                (AuthenticatedPrincipals.withCredential
+                    (VerifiedCredential.Browser BrowserCredential.StatusOnly)
+                    expected)
+                "A browser cookie binds its human subject and status-only proof"
         | _ -> failtest "A valid browser cookie must select its human subject"
 
         Expect.isOk (actorGet request) "A browser cookie admits a read"
@@ -218,8 +234,24 @@ let private browserIdentity () =
 
             Expect.equal calls.Value 1 "Cookie refusal reaches authentication once")
 
-let private browserShapeRefusals () =
+let private browserProofRefusal () =
     withAuthentication (authenticated [ Claim("sub", "person-2") ]) (fun provider calls ->
+        let request = cookieContext provider
+
+        Expect.equal
+            (actorGet request)
+            (Error GateFailure.SessionRejected)
+            "An authenticated cookie without a credential proof cannot enter a read"
+
+        Expect.equal
+            (actorPost request)
+            (Error GateFailure.SessionRejected)
+            "An authenticated cookie without a credential proof cannot enter a write"
+
+        Expect.equal calls.Value 2 "Both request methods refuse at the authentication boundary")
+
+let private browserShapeRefusals () =
+    withAuthentication (authenticatedBrowser [ Claim("sub", "person-2") ]) (fun provider calls ->
         let refused configure expected =
             let request = cookieContext provider
             configure request
@@ -290,6 +322,17 @@ let private getShapeRefusals () =
 
         Expect.equal calls.Value 0 "Unsafe GET transport cannot reach authentication")
 
+let private serviceContextRequiresCredential () =
+    let principal =
+        PrincipalIdentity.human configuration.Issuer "person-2"
+        |> Result.defaultWith (fun _ -> failtest "Synthetic principal is valid")
+
+    let core = Stub().InvocationContext(AuthenticatedPrincipals.key principal)
+
+    Expect.throwsT<InvalidOperationException>
+        (fun () -> AuthenticatedPrincipals.serviceContext principal core |> ignore)
+        "A missed gate cannot pass a proofless HTTP principal into Core"
+
 [<Tests>]
 let tests =
     testList
@@ -302,6 +345,10 @@ let tests =
                 bearerShapeRefusals
             testCase "an ended browser session takes precedence over antiforgery" endedSession
             testCase "browser cookie gate binds and rechecks a human actor" browserIdentity
+            testCase "browser cookie gate refuses missing credential proof" browserProofRefusal
+            testCase
+                "HTTP service context refuses missing credential proof"
+                serviceContextRequiresCredential
             testCase
                 "browser cookie refuses unsafe transport before actor lookup"
                 browserShapeRefusals

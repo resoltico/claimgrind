@@ -18,19 +18,32 @@ open ClaimGrind.TestSupport
 open ClaimGrind.Application
 
 /// Real PostgreSQL preserves the same Application authorization exercised through OIDC.
-type Fixture(database: PostgresFixture.Database, caseId: CaseId) =
+type Fixture(database: PostgresFixture.Database, caseId: CaseId, principal: PrincipalKey) =
     member _.CaseId = caseId
     member _.InstallationId = database.Fixture.InstallationId
     member _.Actor principal = core database.Fixture principal
 
-    member _.Sessions =
-        SessionStore(database.RuntimeSource, database.Installation) :> ISessionStore
+    member _.WaitForFreshBrowserProof() =
+        TestServerFixture.waitForFreshBrowserProof database principal
+
+    member _.Sessions = TestServerFixture.sessionStore database
 
     member _.SessionCount =
         use connection = database.OwnerSource.OpenConnection()
 
         use command =
             new Npgsql.NpgsqlCommand("SELECT count(*) FROM claimgrind.sessions", connection)
+
+        command.ExecuteScalar() :?> int64
+
+    member _.ProtectedSessionCount =
+        use connection = database.OwnerSource.OpenConnection()
+
+        use command =
+            new Npgsql.NpgsqlCommand(
+                "SELECT count(*) FROM claimgrind.sessions WHERE credential_actor IS NOT NULL",
+                connection
+            )
 
         command.ExecuteScalar() :?> int64
 
@@ -100,7 +113,7 @@ let createFor issuer subject =
             let! opened = Service.executeSubmission owner opening CancellationToken.None
 
             let case = accepted opened |> caseReceipt
-            return new Fixture(database, case.CaseId)
+            return new Fixture(database, case.CaseId, principal)
         with error ->
             database.Fixture.Dispose()
             return raise error

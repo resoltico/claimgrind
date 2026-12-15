@@ -19,6 +19,11 @@ synchronized clocks establish the restore credential floor. See the
 database credentials. Owner administration uses the `claimgrind-server` administration commands with a separate
 database-owner credential. The serving process uses runtime credentials.
 
+The primary runtime database credential can read plaintext case, note and party projections directly.
+Those SQL reads bypass ClaimGrind's request authorization and disclosure trail. The Web host also
+has the wrapping master key and browser key ring. Treat that host and its credentials as trusted
+register-data access, even when individual users have narrower grants.
+
 The dedicated database owner has no superuser, role creation, replication or row-security bypass
 privileges. The PostgreSQL bootstrap superuser is confined to the database container's local socket
 in Compose. The IdP, service host, database owner and backup operator remain trusted. Hashes detect inconsistency against

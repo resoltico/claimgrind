@@ -381,14 +381,21 @@ let private inactiveAndExport (database: PostgresFixture.Database) service =
 
         expectRows database [] (read contradictory)
 
+        let principal =
+            PrincipalKey.human TestServerFixture.oidc.Issuer.AbsoluteUri "synthetic-human"
+            |> required
+
+        do! TestServerFixture.waitForFreshBrowserProof database principal
+
         use host =
             new TestServerFixture.Host(
                 true,
                 installationId = database.Fixture.InstallationId,
-                forActor = (fun principal -> core database.Fixture principal)
+                forActor = (fun principal -> core database.Fixture principal),
+                sessions = TestServerFixture.sessionStore database
             )
 
-        let! _ = host.Login()
+        let! _ = host.LoginProtected()
         let! credential = host.Token()
 
         let export query expected =

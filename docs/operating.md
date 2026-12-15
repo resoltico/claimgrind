@@ -89,6 +89,9 @@ Use `Host=postgres;Database=claimgrind;SSL Mode=VerifyFull` in both connections,
 password for that connection. Make the web and administration files readable by the configured UID
 and GID, and give the key ring directory to that UID. See [Private configuration](#private-configuration).
 
+For suspected runtime or OIDC credential exposure, see
+[Credential exposure and replacement](#credential-exposure-and-replacement).
+
 Provision a dedicated PostgreSQL witness for each installation before initialization. Give its database owner the
 `claimgrind_witness_owner` login and create an unprivileged `claimgrind_witness_runtime` login.
 Use the owner to apply [witness.sql](../db/witness.sql). Restrict database connections to the
@@ -846,6 +849,9 @@ database owner and backup operator are trusted. Hashes detect inconsistency agai
 evidence; they do not prove real-world facts, independent freshness or administrator honesty.
 There is no tenancy isolation or deployment orchestrator.
 
+See the [security policy](../SECURITY.md#understand-the-trust-boundary) for the primary runtime
+credential's direct SQL access and the limits of application disclosure logging.
+
 ### Identity and hosting
 
 Bearer verification checks issuer, audience and JWT type. Human subjects and service-client identities
@@ -864,6 +870,30 @@ the reader cannot freeze a file against a directory writer.
 [PrivateFile](../src/ClaimGrind.HostSecurity/PrivateFile.fs) enforces file admission and handle checks.
 Use `claimgrind configure --show` to inspect public configuration without opening secret contents.
 See [CLI use](integrating.md#cli-use) for settings and overrides.
+
+### Credential exposure and replacement
+
+If the primary or witness runtime database credential or confidential Web OIDC client secret may
+have been exposed, isolate every affected Web host and let admitted work drain. Keep the
+database, witness, key ring and recovery evidence intact. Replacing a mounted file alone does not
+revoke the credential held by its database or identity provider.
+
+1. Use the owning database or identity provider's protected procedure to replace the exposed
+   credential. Coordinate every Web host that uses it. Keep secret values out of command lines,
+   logs and incident reports.
+2. Replace the corresponding private file named by `CLAIMGRIND_CONNECTION_FILE`,
+   `CLAIMGRIND_WITNESS_CONNECTION_FILE` or `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` on every affected
+   host. Admit its permissions as in [Private configuration](#private-configuration), then restart
+   Web with the provider and file changes in agreement.
+3. Check Web [readiness](#startup-and-health), complete a fresh sign-in and protected read, and
+   verify that the retired credential is refused by its provider with a synthetic, read-only probe.
+   Inspect sanitized diagnostics without copying secrets into the report.
+
+Changing an OIDC client secret does not retire already issued bearer tokens or browser tickets.
+Use the identity provider's token controls and [session termination](#access-review-and-sessions)
+when those credentials may also be exposed. A suspected master-key or key-ring exposure needs its
+own response; see [Data-at-rest keys](#data-at-rest-keys),
+[Access review and sessions](#access-review-and-sessions) and [Backups and restore](#backups-and-restore).
 
 ## Streaming TLS edge and collector
 
