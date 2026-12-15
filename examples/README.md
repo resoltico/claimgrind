@@ -53,7 +53,7 @@ removed; change metadata remains. Erasure does not remove WAL, backups or extern
 
 ## Preserve the dispatched ID
 
-The numbered files omit operationId. The CLI mints a UUIDv7 at dispatch, prints it to stderr and records
+The numbered files omit operationId. The CLI mints a UUIDv7 at dispatch, prints an `operation-id UUID` line to stderr and records
 its identity. First execution is allowed for ten minutes; an accepted change remains replayable after
 expiry while its retained content and current disclosure permit it.
 
