@@ -139,7 +139,11 @@ let tests =
                                 "Stored display locale is used independently from stored language"
                         | _ -> failtest "Human verb required"
 
-                        let shown = CliConfigure.showWith true environment |> required
+                        let shown =
+                            CliConfigure.runWith environment CliPresentationOptions.empty None true
+                            |> snd
+                            |> required
+
                         use shownDocument = System.Text.Json.JsonDocument.Parse(shown: byte array)
 
                         let display =
@@ -240,7 +244,7 @@ let tests =
                             (Ok(
                                 CliInvocation.ConfigurationFailure(
                                     ClientFailure.ConfigurationIssue(
-                                        CliSetting.DisplayLocale,
+                                        CliSetting.ProfileDisplayLocale,
                                         ConfigurationIssue.DisplayLocaleUnknown
                                     ),
                                     false,

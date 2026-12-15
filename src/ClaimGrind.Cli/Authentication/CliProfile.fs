@@ -70,7 +70,7 @@ module internal CliProfile =
             ->
             Error(
                 ClientFailure.ConfigurationIssue(
-                    CliSetting.Language,
+                    CliSetting.ProfileLanguage,
                     ConfigurationIssue.LanguageUnknown
                 )
             )
@@ -79,7 +79,7 @@ module internal CliProfile =
             ->
             Error(
                 ClientFailure.ConfigurationIssue(
-                    CliSetting.DisplayLocale,
+                    CliSetting.ProfileDisplayLocale,
                     ConfigurationIssue.DisplayLocaleUnknown
                 )
             )

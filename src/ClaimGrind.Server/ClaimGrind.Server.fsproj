@@ -74,6 +74,7 @@
     <ProjectReference Include="../ClaimGrind.Application/ClaimGrind.Application.fsproj" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../deployment/host-auth-routes.json" LogicalName="ClaimGrind.HostAuthRoutes.json" />
     <EmbeddedResource Include="../ClaimGrind.Presentation/Messages/Localization/*.json" LogicalName="ClaimGrind.Localization.%(Filename).core%(Extension)" />
     <PackageReference Include="Acornima" />
     <PackageReference Include="MailKit" />

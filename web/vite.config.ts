@@ -1,3 +1,4 @@
+import authRoutes from "../deployment/host-auth-routes.json" with { type: "json" };
 import reactAriaLayout, { reactAriaLayoutBanner } from "./scripts/react-aria-layout.plugin.mjs";
 import { fileURLToPath } from "node:url";
 import { availableParallelism } from "node:os";
@@ -27,6 +28,10 @@ export default {
   cacheDir: "artifacts/vite",
   plugins: [
     themeStylesheet,
+    {
+      name: "claimgrind-auth-routes",
+      transformIndexHtml: (html) => html.replaceAll("%CLAIMGRIND_LOGIN_PATH%", authRoutes.login),
+    },
     reactAriaLiveAnnouncer(),
     reactAriaLayout(),
     react(),

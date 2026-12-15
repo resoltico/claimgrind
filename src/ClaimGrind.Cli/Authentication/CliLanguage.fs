@@ -42,6 +42,19 @@ module RenderingContext =
         let option = LocalizationPolicy.languageOption language
         create language option.displayLocale |> Option.get
 
+type CliPresentationOptions =
+    {
+        Language: string option
+        DisplayLocale: string option
+    }
+
+module CliPresentationOptions =
+    let empty =
+        {
+            Language = None
+            DisplayLocale = None
+        }
+
 /// Presentation selection never changes authored requests or structured reply bytes.
 module internal CliLanguage =
     let private supported value =
@@ -101,3 +114,11 @@ module internal CliLanguage =
         |> Option.map (fun context -> context, snd selected)
         |> Option.map Ok
         |> Option.defaultValue (Error(fst selected))
+
+    let resolve read profile (options: CliPresentationOptions) =
+        let language =
+            match options.Language |> Option.filter supported with
+            | Some language -> language, "flag"
+            | None -> choose read profile
+
+        language, displayLocale read profile (fst language) options.DisplayLocale

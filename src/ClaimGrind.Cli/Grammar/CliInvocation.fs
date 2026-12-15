@@ -44,7 +44,7 @@ type CliInvocation =
     | Configure of
         updates: Map<CliSetting, string> option *
         json: bool *
-        rendering: RenderingContext
+        preferences: CliPresentationOptions
     | ConfigurationFailure of ClientFailure * json: bool * language: string
     | Verb of string list
 
@@ -252,7 +252,7 @@ module CliInvocations =
             | CliCommand.Configure ->
                 CliConfigure.admit tail
                 |> Result.map (fun (updates, json) ->
-                    CliInvocation.Configure(updates, json, RenderingContext.forLanguage "en"))
+                    CliInvocation.Configure(updates, json, CliPresentationOptions.empty))
             | CliCommand.Shell -> noArguments CliInvocation.Shell tail
             | CliCommand.Batch -> noArguments CliInvocation.Batch tail
 
@@ -336,8 +336,6 @@ module CliInvocations =
             CliInvocation.CommandHelp(words, context, json)
         | CliInvocation.Recovery invocation ->
             CliInvocation.Recovery { invocation with Rendering = context }
-        | CliInvocation.Configure(updates, json, _) ->
-            CliInvocation.Configure(updates, json, context)
         | invocation -> invocation
 
     let private admitRendering arguments =
@@ -374,6 +372,14 @@ module CliInvocations =
             |> Result.map (function
                 | CliInvocation.Verb words ->
                     rendering, CliInvocation.Verb(VerbOptions.insertOptions flags words)
+                | CliInvocation.Configure(updates, json, _) ->
+                    let preferences =
+                        {
+                            Language = Map.tryFind "--language" rendering
+                            DisplayLocale = Map.tryFind "--display-locale" rendering
+                        }
+
+                    rendering, CliInvocation.Configure(updates, json, preferences)
                 | invocation -> rendering, applyRendering context invocation))
 
     let admit arguments =
@@ -430,9 +436,13 @@ module CliInvocations =
                 let profileResult = CliProfile.location environment |> Result.bind CliProfile.read
                 let profile = profileResult |> Result.defaultValue Map.empty
 
-                let language =
-                    Map.tryFind "--language" rendering
-                    |> Option.defaultWith (fun () -> CliLanguage.choose environment profile |> fst)
+                let preferences =
+                    {
+                        Language = Map.tryFind "--language" rendering
+                        DisplayLocale = Map.tryFind "--display-locale" rendering
+                    }
+
+                let (language, _), display = CliLanguage.resolve environment profile preferences
 
                 let json =
                     match invocation with
@@ -445,7 +455,7 @@ module CliInvocations =
                 let failure reason =
                     Ok(CliInvocation.ConfigurationFailure(reason, json, language))
 
-                let suppliedLocale = Map.tryFind "--display-locale" rendering
+                let suppliedLocale = preferences.DisplayLocale
 
                 let help =
                     match invocation with
@@ -453,10 +463,7 @@ module CliInvocations =
                     | CliInvocation.CommandHelp _ -> true
                     | _ -> false
 
-                match
-                    profileResult,
-                    CliLanguage.displayLocale environment profile language suppliedLocale
-                with
+                match profileResult, display with
                 | Error _, Ok(context, _) when help -> Ok(applyRendering context invocation)
                 | _, Error _ when help ->
                     Ok(applyRendering (RenderingContext.forLanguage language) invocation)

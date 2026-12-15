@@ -79,10 +79,12 @@ let private localDiagnostics () =
 
             let text = System.Text.Encoding.UTF8.GetString bytes
             Expect.stringContains text ("\"issue\":\"" + token + "\"") "Declared issue token"
-            let lines = ReplyText.configurationLines "en" false setting issue
-            Expect.stringContains lines.Head name "The sentence identifies the setting"
-            Expect.isFalse (lines.Head.Contains token) "The sentence uses human wording"
-            Expect.stringContains lines[1] "claimgrind " "Repair command"
+
+            let sentence =
+                CliMessages.configurationIssue name issue |> MessageCatalogs.renderCli "en"
+
+            Expect.stringContains sentence name "The sentence identifies the setting"
+            Expect.isFalse (sentence.Contains token) "The sentence uses human wording"
             Expect.equal (ClaimGrind.Cli.Frames.exitCode frame) 78 "Definite configuration failure"
 
 [<Tests>]

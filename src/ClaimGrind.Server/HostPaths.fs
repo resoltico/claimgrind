@@ -1,5 +1,7 @@
 namespace ClaimGrind.Server
 
+open System.Text.Json
+
 [<RequireQualifiedAccess>]
 type internal HealthTarget =
     | Live
@@ -42,10 +44,22 @@ module internal HostPaths =
                 "Check whether the issuer metadata is available."
         ]
 
-    let login = route "/auth/login" "auth.login"
-    let signInCallback = route "/signin-oidc" "auth.callback"
-    let remoteSignOut = route "/signout-oidc" "auth.signout"
-    let signOutCallback = route "/signout-callback-oidc" "auth.signout"
+    let private authRoutes =
+        use input =
+            typeof<HealthTarget>
+                .Assembly.GetManifestResourceStream("ClaimGrind.HostAuthRoutes.json")
+            |> nonNull
+
+        use document = JsonDocument.Parse input
+
+        document.RootElement.EnumerateObject()
+        |> Seq.map (fun entry -> entry.Name, entry.Value.GetString() |> nonNull)
+        |> Map.ofSeq
+
+    let login = route authRoutes["login"] "auth.login"
+    let signInCallback = route authRoutes["signInCallback"] "auth.callback"
+    let remoteSignOut = route authRoutes["remoteSignOut"] "auth.signout"
+    let signOutCallback = route authRoutes["signOutCallback"] "auth.signout"
     let authentication = [ login; signInCallback; remoteSignOut; signOutCallback ]
 
     let all = (health |> List.map _.Route) @ authentication

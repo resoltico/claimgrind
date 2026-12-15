@@ -174,7 +174,15 @@ let tests =
                         [ "call" ], CliInvocation.Call
                         [ "batch" ], CliInvocation.Batch
                         [ "shell" ], CliInvocation.Shell
-                        [ "configure"; "--show" ], CliInvocation.Configure(None, false, rendering)
+                        [ "configure"; "--show" ],
+                        CliInvocation.Configure(
+                            None,
+                            false,
+                            {
+                                Language = Some "lv"
+                                DisplayLocale = Some "de-DE"
+                            }
+                        )
                         [ "recovery"; "list" ],
                         CliInvocation.Recovery
                             {

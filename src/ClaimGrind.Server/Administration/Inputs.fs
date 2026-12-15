@@ -152,7 +152,7 @@ module AdministrationSettings =
             "CLAIMGRIND_ADMIN_CONNECTION_FILE",
             "Provide a private administration connection file."
             AdministrationSetting.DataKeyFile,
-            ClaimGrind.Server.MasterKeyFile.setting,
+            ClaimGrind.Server.WebSettings.token ClaimGrind.Server.WebSetting.DataKeyFile,
             "Provide the private installation data key file."
             AdministrationSetting.WitnessConnectionFile,
             "CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE",

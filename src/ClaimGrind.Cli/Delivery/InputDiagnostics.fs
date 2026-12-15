@@ -26,6 +26,8 @@ type CliSetting =
     | Language
     | DisplayLocale
     | Profile
+    | ProfileLanguage
+    | ProfileDisplayLocale
 
 [<RequireQualifiedAccess>]
 type ConfigurationIssue =
@@ -78,12 +80,21 @@ module InputDiagnostics =
         | CliSetting.Language -> "CLAIMGRIND_LANGUAGE"
         | CliSetting.DisplayLocale -> "CLAIMGRIND_DISPLAY_LOCALE"
         | CliSetting.Profile -> "profile.json"
+        | CliSetting.ProfileLanguage -> "profile.json language"
+        | CliSetting.ProfileDisplayLocale -> "profile.json displayLocale"
 
     let configurationSettings =
         Vocabulary.all CliSetting.vocabulary
         |> List.map (fun setting -> setting, settingName setting)
 
-    let settings = configurationSettings |> List.filter (fst >> (<>) CliSetting.Profile)
+    let settings =
+        configurationSettings
+        |> List.filter (fun (setting, _) ->
+            match setting with
+            | CliSetting.Profile
+            | CliSetting.ProfileLanguage
+            | CliSetting.ProfileDisplayLocale -> false
+            | _ -> true)
 
 /// Existing CLI admission/read bounds; help and boundary consumers share these exact values.
 module CliConfigurationLimits =

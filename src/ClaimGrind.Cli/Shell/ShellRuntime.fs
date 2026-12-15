@@ -74,7 +74,7 @@ module internal ShellRuntime =
                 errors
                 false
                 (CliLanguage.effective ())
-                false
+                None
                 failure
         | Ok configuration ->
             let streams =

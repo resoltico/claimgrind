@@ -88,20 +88,16 @@ module internal ReplyText =
     let private replyLines details (rendering: RenderingContext) request (reply: ServiceReply) =
         presenterFor reply.Route.Id details rendering request reply
 
-    let configurationLines language configure setting issue =
-        let name =
-            if configure then
-                CliConfigure.settingName setting
-            else
-                InputDiagnostics.settingName setting
+    let configurationLines language updates setting issue =
+        let name, command =
+            CliConfigure.repair RemoteConfiguration.environment updates setting issue
 
         [
             CliMessages.configurationIssue name issue |> MessageCatalogs.renderCli language
-            CliMessage.RunConfigurationCommand(CliConfigure.fixCommand setting issue)
-            |> MessageCatalogs.renderCli language
+            CliMessage.RunConfigurationCommand command |> MessageCatalogs.renderCli language
         ]
 
-    let writeConfigurationFailure output errors json language configure reason =
+    let writeConfigurationFailure output errors json language updates reason =
         let reply = CliReply.local reason
 
         if json then
@@ -110,7 +106,7 @@ module internal ReplyText =
             let lines =
                 match reason with
                 | ClientFailure.ConfigurationIssue(setting, issue) ->
-                    configurationLines language configure setting issue
+                    configurationLines language updates setting issue
                 | _ -> [ MessageCatalogs.renderCli language (CliMessage.Failure reason) ]
 
             CliDiscovery.writeText errors (String.concat "\n" lines + "\n")
@@ -158,7 +154,7 @@ module internal ReplyText =
                     MessageCatalogs.renderCli rendering.Language CliMessage.RateLimitedNotSent
             ]
         | FrameResult.LocalFailure(CliFailure.ConfigurationIssue(setting, issue)) ->
-            configurationLines rendering.Language false setting issue
+            configurationLines rendering.Language None setting issue
         | FrameResult.LocalFailure(CliFailure.RecoveryRootNotAbsolute setting) ->
             let name = RecoveryRootSetting.token setting
 

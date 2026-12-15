@@ -40,6 +40,11 @@ module RemoteConfiguration =
                 value.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
                 && uri.Scheme = Uri.UriSchemeHttps
                 && uri.Host <> ""
+                && not (
+                    value
+                    |> Seq.exists (fun ch ->
+                        Char.IsWhiteSpace ch || Char.IsControl ch || ch = '\\')
+                )
                 ->
                 let pathStart = value.IndexOfAny([| '/'; '\\'; '?'; '#' |], "https://".Length)
                 let authority = if pathStart < 0 then value else value[.. pathStart - 1]
@@ -51,11 +56,6 @@ module RemoteConfiguration =
                     && (uri.AbsolutePath <> "/" || (pathStart >= 0 && value[pathStart..] <> "/"))
                 then
                     refuse setting ConfigurationIssue.OriginRequired
-                elif
-                    setting = CliSetting.Issuer
-                    && not (String.Equals(value, uri.AbsoluteUri, StringComparison.Ordinal))
-                then
-                    refuse setting ConfigurationIssue.IssuerExactMatch
                 else
                     Ok uri
             | _ -> refuse setting ConfigurationIssue.HttpsRequired)
@@ -116,8 +116,7 @@ module RemoteConfiguration =
             |> Result.map (fun service -> oidc, service))
 
     let internal fromSettings read =
-        presentation read
-        |> Result.bind (fun () -> connection read)
+        connection read
         |> Result.bind (fun (service, issuer, id, mode) ->
             let secret =
                 match mode with
@@ -164,26 +163,25 @@ module RemoteConfiguration =
         |> Result.bind (fun () -> admittedConnection ())
         |> Result.bind (fun values -> trustPaths read |> Result.map (fun _ -> values))
 
+    let internal settingSources environment profile =
+        InputDiagnostics.settings
+        |> List.map (fun (setting, name) ->
+            let valueSource =
+                match environment name with
+                | Some value -> Some value, "environment"
+                | None ->
+                    match Map.tryFind setting profile with
+                    | Some value -> Some value, "profile"
+                    | None -> None, "missing"
+
+            setting, valueSource)
+        |> Map.ofList
+
     let internal sources readEnvironment =
         CliProfile.location readEnvironment
         |> Result.bind (fun path ->
             CliProfile.read path
-            |> Result.map (fun profile ->
-                let values =
-                    InputDiagnostics.settings
-                    |> List.map (fun (setting, name) ->
-                        let value, source =
-                            match readEnvironment name with
-                            | Some value -> Some value, "environment"
-                            | None ->
-                                match Map.tryFind setting profile with
-                                | Some value -> Some value, "profile"
-                                | None -> None, "missing"
-
-                        setting, (value, source))
-                    |> Map.ofList
-
-                path, values))
+            |> Result.map (fun profile -> path, settingSources readEnvironment profile))
 
     let internal environment name =
         Environment.GetEnvironmentVariable name |> Option.ofObj

@@ -63,7 +63,8 @@ operator-controlled path. Set `CLAIMGRIND_SERVER_SHA256` to the 64 hexadecimal d
 PostgreSQL and the server on a private network and publishes the server's HTTPS port.
 
 Set the public web origin and OIDC client settings for your issuer. Register the confidential
-browser client's redirect URI at the web origin plus `/signin-oidc`, and its post-logout redirect
+browser client's redirect URI at the web origin plus the sign-in callback in the
+[host authentication paths](../deployment/host-auth-routes.json), and its post-logout redirect
 URI at the web origin plus `/`. The issuer must advertise an HTTPS `end_session_endpoint` in
 discovery metadata. Keep logout query parameters out of identity-provider and proxy logs because
 the request carries an ID token hint. Configure the native client and API audience for CLI access. See [CLI use](integrating.md#cli-use).
@@ -717,6 +718,9 @@ preserved recovery evidence. Restoring the witness along with the register defea
 independence. Protect witness backups separately and reconcile their coverage before resuming.
 
 ### Startup and health
+
+The host, browser sign-in link, and local identity setup share the authentication path
+declaration. Keycloak's own readiness path is part of the Keycloak service contract.
 
 The host validates its declared configuration before opening the databases or starting the listener.
 On a configuration failure, it exits 78 and writes one `STARTUP_FAILURE` JSON record to stderr.

@@ -187,7 +187,7 @@ type internal ShellSession
                         console.Errors
                         json
                         language
-                        false
+                        None
                         reason
                     |> VerbCompletion.Completed
             | Ok invocation ->

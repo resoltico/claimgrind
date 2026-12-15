@@ -28,7 +28,7 @@ module InteractiveAuthorization =
     let internal configuration (issuer: Uri) clientId (browser: LoopbackBrowser) =
         let options =
             OidcClientOptions(
-                Authority = issuer.OriginalString,
+                Authority = issuer.AbsoluteUri,
                 ClientId = clientId,
                 Scope = "openid",
                 RedirectUri = browser.RedirectUri,

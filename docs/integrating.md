@@ -856,8 +856,13 @@ arguments and `claimgrind help configuration` for the profile location and envir
 
 Supply an HTTPS service origin, with an optional trailing slash. ClaimGrind uses and stores the
 canonical origin. Copy the OIDC issuer identifier exactly as published by discovery, including
-case and any trailing slash. Keep client secrets outside the profile in a private file and set
+case and any trailing slash. ClaimGrind uses a parsed HTTPS URL for transport and compares the
+configured identifier verbatim with discovery. Keep client secrets outside the profile in a private file and set
 `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` to its absolute path for automation.
+
+Remove a bad environment override to use the profile setting again. If ClaimGrind refuses the
+profile file, run `export XDG_CONFIG_HOME="$(mktemp -d)"` and configure the new profile. This
+keeps the original profile available for inspection or restoration.
 
 ### CLI language and display locale
 

@@ -112,11 +112,9 @@ let private verb (output: System.IO.Stream) (errors: System.IO.Stream) arguments
             VerbRunner.run io processor arguments CancellationToken.None
             |> _.GetAwaiter().GetResult())
 
-let private configure output errors updates json (rendering: RenderingContext) =
-    let result =
-        match updates with
-        | None -> CliConfigure.show json
-        | Some values -> CliConfigure.save values |> Result.map (fun () -> [||])
+let private configure output errors updates json preferences =
+    let language, result =
+        CliConfigure.runWith RemoteConfiguration.environment preferences updates json
 
     match result with
     | Ok bytes ->
@@ -124,8 +122,7 @@ let private configure output errors updates json (rendering: RenderingContext) =
             writeOutputBytes output bytes
 
         ExitCode.value ExitCode.Success
-    | Error reason ->
-        ReplyText.writeConfigurationFailure output errors json rendering.Language true reason
+    | Error reason -> ReplyText.writeConfigurationFailure output errors json language updates reason
 
 let internal run output errors openInput argv =
     try
@@ -189,7 +186,7 @@ let internal run output errors openInput argv =
         | Ok(CliInvocation.Configure(updates, json, rendering)) ->
             configure output errors updates json rendering
         | Ok(CliInvocation.ConfigurationFailure(reason, json, language)) ->
-            ReplyText.writeConfigurationFailure output errors json language false reason
+            ReplyText.writeConfigurationFailure output errors json language None reason
         | Ok(CliInvocation.Verb arguments) -> verb output errors arguments
         | Ok invocation ->
             discovery

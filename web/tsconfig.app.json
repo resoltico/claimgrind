@@ -11,5 +11,5 @@
     "resolveJsonModule": true
   },
   "references": [{ "path": "./tsconfig.protocol.json" }],
-  "include": ["src", "../contracts/*.ts"]
+  "include": ["src", "../contracts/*.ts", "../deployment/host-auth-routes.json"]
 }

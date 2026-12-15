@@ -191,6 +191,40 @@ let tests =
                         WebSettings.required.Length
                         "Each missing setting occurs once"
                 })
+            testCaseAsync
+                "serve accumulates relative certificate path with malformed binding settings"
+                (async {
+                    let! status, stdout, stderr =
+                        invokeWith
+                            [
+                                "CLAIMGRIND_WEB_CERTIFICATE_PATH", "relative.pfx"
+                                "CLAIMGRIND_WEB_ORIGIN", "not-an-origin"
+                                "CLAIMGRIND_WEB_LISTEN_PORT", "invalid"
+                            ]
+                            [ "serve" ]
+                        |> Async.AwaitTask
+
+                    Expect.equal (status, stdout) (78, "") "Startup problems use stderr"
+                    use fault = JsonDocument.Parse stderr
+
+                    let problems =
+                        fault.RootElement.GetProperty("problems").EnumerateArray()
+                        |> Seq.map (fun issue ->
+                            issue.GetProperty("setting").GetString(),
+                            issue.GetProperty("code").GetString())
+                        |> Set.ofSeq
+
+                    for problem in
+                        [
+                            "CLAIMGRIND_WEB_CERTIFICATE_PATH", "SETTING_INVALID"
+                            "CLAIMGRIND_WEB_ORIGIN", "ORIGIN_INVALID"
+                            "CLAIMGRIND_WEB_LISTEN_PORT", "SETTING_INVALID"
+                        ] do
+                        Expect.contains
+                            problems
+                            problem
+                            "Independent path and binding errors are accumulated"
+                })
             testCase "every host path has exactly one route and a nonempty log name" (fun () ->
                 let paths = HostPaths.all |> List.map _.Path
                 Expect.equal (Set.ofList paths |> Set.count) paths.Length "Route paths are unique"
@@ -207,7 +241,7 @@ let tests =
             testCase "server setting literals occur only at declaration sites" (fun () ->
                 let root = ClaimGrind.TestSupport.RepositoryRoot.find ()
                 let source = Path.Combine(root, "src", "ClaimGrind.Server")
-                let declarations = set [ "StartupDiagnostics.fs"; "MasterKeyFile.fs"; "Inputs.fs" ]
+                let declarations = set [ "StartupDiagnostics.fs"; "Inputs.fs" ]
 
                 let literal =
                     System.Text.RegularExpressions.Regex("\"" + "CLAIMGRIND_[A-Z0-9_]+" + "\"")

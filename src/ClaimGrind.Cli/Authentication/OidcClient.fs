@@ -37,12 +37,12 @@ module OidcClient =
             use deadline = HttpRequestDeadline.link client cancelled
 
             try
-                let policy = DiscoveryPolicy(Authority = issuer.OriginalString)
+                let policy = DiscoveryPolicy(Authority = issuer.AbsoluteUri)
                 let exact = ExactIssuer(issuer, policy)
                 policy.AuthorityValidationStrategy <- exact
 
                 use request =
-                    new DiscoveryDocumentRequest(Address = issuer.OriginalString, Policy = policy)
+                    new DiscoveryDocumentRequest(Address = issuer.AbsoluteUri, Policy = policy)
 
                 let! response = client.GetDiscoveryDocumentAsync(request, deadline.Token)
 

@@ -20,21 +20,46 @@ module internal CliConfigure =
         |> List.map (fun (flag, setting) -> setting, flag)
         |> Map.ofList
 
-    let settingName setting =
+    let private settingName setting =
         Map.tryFind setting flagBySetting
         |> Option.defaultWith (fun () -> InputDiagnostics.settingName setting)
 
-    let fixCommand setting issue =
+    let repair read (updates: Map<CliSetting, string> option) setting issue =
         let command = "claimgrind configure"
 
+        let connection =
+            command + " --service-url URL --issuer ISSUER --client-id ID --auth-mode MODE"
+
+        let name = InputDiagnostics.settingName setting
+
+        let profileName =
+            CliProfile.fields
+            |> List.tryFind (fst >> (=) setting)
+            |> Option.map (fun (_, key) -> "profile.json " + key)
+            |> Option.defaultValue name
+
         match setting, issue with
-        | CliSetting.Profile, _ -> "claimgrind help configuration"
-        | CliSetting.SecretFile, _
-        | _, ConfigurationIssue.TrustRootRequiresLocalEndpoint
-        | _, ConfigurationIssue.PrivateInputRefused -> command + " --show"
+        | (CliSetting.Profile | CliSetting.ProfileLanguage | CliSetting.ProfileDisplayLocale),
+          ConfigurationIssue.PlatformUnsupported -> name, "claimgrind help configuration"
+        | (CliSetting.Profile | CliSetting.ProfileLanguage | CliSetting.ProfileDisplayLocale), _ ->
+            name, "export XDG_CONFIG_HOME=\"$(mktemp -d)\""
+        | CliSetting.SecretFile, _ -> name, "export " + name + "=/ABSOLUTE/CLIENT-SECRET"
+        | _, _ when updates |> Option.exists (fun values -> Map.containsKey setting values) ->
+            let fix =
+                match setting with
+                | CliSetting.Language
+                | CliSetting.DisplayLocale
+                | CliSetting.OidcTrustRoot
+                | CliSetting.ServiceTrustRoot -> command + " " + settingName setting + " VALUE"
+                | _ -> connection
+
+            settingName setting, fix
+        | _, ConfigurationIssue.Missing ->
+            (if updates.IsSome then settingName setting else name), connection
+        | _, _ when updates.IsNone && (read name |> Option.isSome) -> name, "unset " + name
         | (CliSetting.Language | CliSetting.DisplayLocale | CliSetting.OidcTrustRoot | CliSetting.ServiceTrustRoot),
-          _ -> command + " " + settingName setting + " VALUE"
-        | _ -> command + " --service-url URL --issuer ISSUER --client-id ID --auth-mode MODE"
+          _ -> profileName, command + " " + settingName setting + " VALUE"
+        | _ -> profileName, connection
 
     let private shown
         json
@@ -104,42 +129,40 @@ module internal CliConfigure =
                 ]
             |> WireWriter.indentedBytes
 
-    let showWith json environment =
-        RemoteConfiguration.sources environment
-        |> Result.bind (fun (path, values) ->
-            let profile =
-                values
-                |> Map.toList
-                |> List.choose (fun (setting, (value, source)) ->
-                    if source = "profile" then
-                        value |> Option.map (fun value -> setting, value)
-                    else
-                        None)
-                |> Map.ofList
+    let runWith environment preferences updates json =
+        let profileResult =
+            CliProfile.location environment
+            |> Result.bind (fun path ->
+                CliProfile.read path |> Result.map (fun values -> path, values))
 
-            let language = CliLanguage.choose environment profile
+        let profile = profileResult |> Result.map snd |> Result.defaultValue Map.empty
+        let language, display = CliLanguage.resolve environment profile preferences
 
-            CliLanguage.displayLocale environment profile (fst language) None
-            |> Result.mapError (fun _ ->
-                ClientFailure.ConfigurationIssue(
-                    CliSetting.DisplayLocale,
-                    ConfigurationIssue.DisplayLocaleUnknown
-                ))
-            |> Result.map (fun (context, source) ->
-                shown json language (context.DisplayLocale, source) path values))
+        let result =
+            profileResult
+            |> Result.bind (fun (path, profile) ->
+                match updates with
+                | None ->
+                    display
+                    |> Result.mapError (fun _ ->
+                        ClientFailure.ConfigurationIssue(
+                            CliSetting.DisplayLocale,
+                            ConfigurationIssue.DisplayLocaleUnknown
+                        ))
+                    |> Result.map (fun (context, source) ->
+                        shown
+                            json
+                            language
+                            (context.DisplayLocale, source)
+                            path
+                            (RemoteConfiguration.settingSources environment profile))
+                | Some updates ->
+                    Map.fold (fun values key value -> Map.add key value values) profile updates
+                    |> RemoteConfiguration.validatePublic
+                    |> Result.bind (CliProfile.write path)
+                    |> Result.map (fun () -> [||]))
 
-    let show json =
-        showWith json RemoteConfiguration.environment
-
-    let save updates =
-        CliProfile.location RemoteConfiguration.environment
-        |> Result.bind (fun path ->
-            CliProfile.read path
-            |> Result.bind (fun existing ->
-                let values =
-                    Map.fold (fun values key value -> Map.add key value values) existing updates
-
-                RemoteConfiguration.validatePublic values |> Result.bind (CliProfile.write path)))
+        fst language, result
 
     let admit arguments =
         let argumentValue flag =

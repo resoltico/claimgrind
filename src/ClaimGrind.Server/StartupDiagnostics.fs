@@ -57,7 +57,7 @@ module WebSettings =
         [
             WebSetting.WitnessConnectionFile, "CLAIMGRIND_WITNESS_CONNECTION_FILE"
             WebSetting.ConnectionFile, "CLAIMGRIND_CONNECTION_FILE"
-            WebSetting.DataKeyFile, MasterKeyFile.setting
+            WebSetting.DataKeyFile, "CLAIMGRIND_DATA_KEY_FILE"
             WebSetting.KeyRingDirectory, "CLAIMGRIND_WEB_KEY_RING_DIRECTORY"
             WebSetting.CertificatePath, "CLAIMGRIND_WEB_CERTIFICATE_PATH"
             WebSetting.Origin, "CLAIMGRIND_WEB_ORIGIN"

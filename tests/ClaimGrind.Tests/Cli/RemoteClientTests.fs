@@ -163,6 +163,54 @@ let private discovery () =
         | _ -> failtest "Changed issuer identifier must be rejected"
 
 
+let private interactiveDiscoveryIdentity () =
+    let origin = "https://identity.example.test"
+    let upper = "https://Identity.example.test"
+
+    for configured, published, exact in
+        [
+            origin, origin, true
+            upper, upper, true
+            origin + "/", origin, false
+            upper, origin, false
+        ] do
+        let issuerMarker = "\"issuer\":\""
+
+        let altered =
+            metadata.Replace(
+                issuerMarker + "https://identity.example.test/realms/synthetic\"",
+                issuerMarker + published + "\""
+            )
+
+        use browser = new LoopbackBrowser()
+        use handler = provider altered
+        use client = new HttpClient(handler, false)
+
+        let options, strategy =
+            InteractiveAuthorization.configuration (Uri configured) "claimgrind-cli" browser
+
+        options.HttpClientFactory <- Func<OidcClientOptions, HttpClient>(fun _ -> client)
+        let oidc = Duende.IdentityModel.OidcClient.OidcClient options
+
+        let admitted =
+            try
+                let state =
+                    oidc
+                        .PrepareLoginAsync(cancellationToken = CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult()
+
+                not (String.IsNullOrWhiteSpace state.StartUrl)
+            with _ when strategy.Mismatch ->
+                false
+
+        Expect.equal admitted exact "Interactive preparation admits only exact discovery identity"
+
+        Expect.equal
+            strategy.Mismatch
+            (not exact)
+            "The ordinal comparison identified the changed issuer"
+
 let private libraryConfiguration () =
     use browser = new LoopbackBrowser()
 
@@ -595,6 +643,9 @@ let tests =
             testTask "admits one contract fingerprint only on the typed mismatch" {
                 do! mismatchIdentity ()
             }
+            testCase
+                "interactive discovery preserves the exact configured issuer identifier"
+                interactiveDiscoveryIdentity
             testCase
                 "loopback response renders generated core messages as framed UTF-8"
                 callbackMessages

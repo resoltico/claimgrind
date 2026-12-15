@@ -246,7 +246,13 @@ module Configuration =
             check WebSetting.WitnessConnectionFile (fun path ->
                 connection path WebSetting.WitnessConnectionFile)
 
-        let certificatePath = check WebSetting.CertificatePath id
+        let certificatePath =
+            check WebSetting.CertificatePath (fun path ->
+                if not (Path.IsPathFullyQualified path) then
+                    invalid WebSetting.CertificatePath
+
+                path)
+
         let keyRingDirectory = check WebSetting.KeyRingDirectory SessionKeys.admit
 
         let dataKey =

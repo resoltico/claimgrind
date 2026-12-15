@@ -10,6 +10,10 @@ open ClaimGrind.Cli
 open ClaimGrind.Domain
 open ClaimGrind.TestSupport
 open Expecto
+open Microsoft.AspNetCore.Builder
+open Microsoft.AspNetCore.Hosting
+open Microsoft.AspNetCore.Http
+open Microsoft.Extensions.Logging
 
 let private privateMode = UnixFileMode.UserRead ||| UnixFileMode.UserWrite
 
@@ -293,6 +297,255 @@ let private streams directory cli =
         "--service-url must be an HTTPS origin with no path."
         "Names the authored flag and rule"
 
+let private repairSources directory cli =
+    let home =
+        Directory.CreateDirectory(Path.Combine(directory, "repair-home")).FullName
+
+    let environment = Dictionary<string, string>()
+    environment["HOME"] <- home
+    environment["XDG_CONFIG_HOME"] <- home
+    let run arguments = invoke cli environment arguments
+    let save = run configurationArguments
+    Expect.equal save.ExitCode 0 "The process saved a private profile"
+
+    let error (result: ProcessRunner.Result) =
+        Expect.equal result.ExitCode 78 "Configuration failed before dispatch"
+        Expect.isEmpty result.StandardOutput "Text failure leaves stdout empty"
+        Encoding.UTF8.GetString result.StandardError
+
+    environment["CLAIMGRIND_SERVICE_URL"] <- "http://claims.example.invalid"
+    let overrideFailure = run [ "case"; "list" ] |> error
+
+    Expect.stringContains
+        overrideFailure
+        "CLAIMGRIND_SERVICE_URL must be an absolute HTTPS URL."
+        "The bad override is named"
+
+    Expect.stringContains
+        overrideFailure
+        "unset CLAIMGRIND_SERVICE_URL"
+        "The command clears the effective override"
+
+    environment.Remove("CLAIMGRIND_SERVICE_URL") |> ignore
+
+    environment["CLAIMGRIND_DISPLAY_LOCALE"] <- "BAD"
+    let localeFailure = run [ "case"; "list"; "--dry-run" ] |> error
+    Expect.stringContains localeFailure "CLAIMGRIND_DISPLAY_LOCALE" "The locale override is named"
+
+    Expect.stringContains
+        localeFailure
+        "unset CLAIMGRIND_DISPLAY_LOCALE"
+        "The command removes the bad locale override"
+
+    let offline = run [ "case"; "list"; "--dry-run"; "--display-locale"; "en-US" ]
+    Expect.equal offline.ExitCode 0 "The valid locale flag wins during offline preparation"
+    Expect.isEmpty offline.StandardError "Offline preparation disregards the overridden value"
+
+    let show =
+        run [ "configure"; "--show"; "--format"; "json"; "--display-locale"; "en-US" ]
+
+    Expect.equal show.ExitCode 0 "Configure show admits the locale flag"
+    Expect.isEmpty show.StandardError "Configure show emits only structured output"
+    use shown = JsonDocument.Parse(show.StandardOutput)
+    let locale = shown.RootElement.GetProperty("effectiveDisplayLocale")
+
+    Expect.equal
+        (locale.GetProperty("value").GetString())
+        "en-US"
+        "Show reports the selected locale"
+
+    Expect.equal (locale.GetProperty("source").GetString()) "flag" "Show reports the winning source"
+    environment.Remove("CLAIMGRIND_DISPLAY_LOCALE") |> ignore
+
+    environment["CLAIMGRIND_LANGUAGE"] <- "de"
+
+    let translated =
+        run [ "configure"; "--service-url"; "http://example.invalid" ] |> error
+
+    Expect.stringContains
+        translated
+        "--service-url muss eine absolute HTTPS-URL sein."
+        "Configure applies the effective language"
+
+    environment.Remove("CLAIMGRIND_LANGUAGE") |> ignore
+
+    environment["CLAIMGRIND_CLI_AUTH_MODE"] <- "automation"
+    environment["CLAIMGRIND_OIDC_CLIENT_SECRET_FILE"] <- "private-relative-canary"
+    let secretFailure = run [ "case"; "list" ] |> error
+
+    Expect.stringContains
+        secretFailure
+        "CLAIMGRIND_OIDC_CLIENT_SECRET_FILE must be an absolute file path."
+        "Names the file setting"
+
+    Expect.stringContains
+        secretFailure
+        "export CLAIMGRIND_OIDC_CLIENT_SECRET_FILE=/ABSOLUTE/CLIENT-SECRET"
+        "The repair sets the path that is actually read"
+
+    Expect.isFalse
+        (secretFailure.Contains "private-relative-canary")
+        "The supplied path remains private"
+
+    environment.Remove("CLAIMGRIND_CLI_AUTH_MODE") |> ignore
+    environment.Remove("CLAIMGRIND_OIDC_CLIENT_SECRET_FILE") |> ignore
+
+    let profileDir = Path.Combine(home, "claimgrind")
+
+    let profile =
+        FixtureFiles.text profileDir "profile.json" """{"displayLocale":"BAD"}"""
+
+    let original = File.ReadAllBytes profile
+    let refused = run [ "case"; "list" ] |> error
+
+    Expect.stringContains
+        refused
+        "profile.json displayLocale"
+        "The stored field is distinguished from the environment variable"
+
+    Expect.stringContains
+        refused
+        "export XDG_CONFIG_HOME=\"$(mktemp -d)\""
+        "The repair can start with an isolated directory offline"
+
+    Expect.sequenceEqual
+        (File.ReadAllBytes profile)
+        original
+        "Refusing the profile leaves its bytes intact"
+
+let private issuerIdentity directory cli =
+    let openBuilder = Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder()
+    openBuilder.Logging.ClearProviders() |> ignore
+    use certificate = ProbeHttpsFixture.certificateFor [ "localhost" ]
+
+    openBuilder.WebHost.ConfigureKestrel(fun options ->
+        options.Listen(
+            System.Net.IPAddress.Loopback,
+            0,
+            fun endpoint -> endpoint.UseHttps(certificate) |> ignore
+        ))
+    |> ignore
+
+    use app = openBuilder.Build()
+    let mutable publishedIssuer = ""
+    let mutable transportOrigin = ""
+    let mutable discovery = 0
+    let mutable token = 0
+    let state = obj ()
+
+    app.Run(
+        Microsoft.AspNetCore.Http.RequestDelegate(fun context ->
+            task {
+                match context.Request.Path.Value with
+                | "/.well-known/openid-configuration" ->
+                    let issuer, origin =
+                        lock state (fun () ->
+                            discovery <- discovery + 1
+                            publishedIssuer, transportOrigin)
+
+                    let document =
+                        {|
+                            issuer = issuer
+                            authorization_endpoint = origin + "/authorize"
+                            token_endpoint = origin + "/token"
+                            jwks_uri = origin + "/keys"
+                        |}
+
+                    do! context.Response.WriteAsJsonAsync document
+                | "/keys" ->
+                    do!
+                        context.Response.WriteAsync
+                            """{"keys":[{"kty":"RSA","n":"AQAB","e":"AQAB","kid":"synthetic"}]}"""
+                | "/token" ->
+                    lock state (fun () -> token <- token + 1)
+                    context.Response.StatusCode <- 401
+                | _ -> context.Response.StatusCode <- 404
+            }
+            :> System.Threading.Tasks.Task)
+    )
+
+    app.StartAsync().GetAwaiter().GetResult()
+
+    try
+        let port = Uri(Seq.exactlyOne app.Urls).Port
+        let origin = $"https://localhost:{port}"
+        let upper = $"https://LOCALHOST:{port}"
+        let environment = Dictionary<string, string>()
+        environment["HOME"] <- directory
+        environment["XDG_CONFIG_HOME"] <- directory
+        environment["CLAIMGRIND_SERVICE_URL"] <- "https://claims.example.invalid"
+        environment["CLAIMGRIND_OIDC_CLIENT_ID"] <- "synthetic-client"
+        environment["CLAIMGRIND_CLI_AUTH_MODE"] <- "automation"
+
+        environment["CLAIMGRIND_OIDC_CLIENT_SECRET_FILE"] <-
+            FixtureFiles.text directory "issuer.secret" "synthetic"
+
+        environment["CLAIMGRIND_CLI_OIDC_TRUST_ROOT_FILE"] <-
+            FixtureFiles.text directory "issuer-root.pem" (certificate.ExportCertificatePem())
+
+        let launchers =
+            Directory.CreateDirectory(Path.Combine(directory, "synthetic-browser")).FullName
+
+        for launcher in [ "open"; "xdg-open" ] do
+            let path = FixtureFiles.text launchers launcher "#!/bin/sh\nexit 1\n"
+            File.SetUnixFileMode(path, privateMode ||| UnixFileMode.UserExecute)
+
+        let searchPath =
+            Environment.GetEnvironmentVariable("PATH")
+            |> Option.ofObj
+            |> Option.defaultValue ""
+
+        environment["PATH"] <- launchers + string Path.PathSeparator + searchPath
+
+        for configured, published, exact, mode in
+            [
+                origin, origin, true, "automation"
+                upper, upper, true, "automation"
+                origin + "/", origin, false, "automation"
+                upper, origin, false, "automation"
+                origin + "/", origin, false, "interactive"
+                upper, origin, false, "interactive"
+            ] do
+            lock state (fun () ->
+                publishedIssuer <- published
+                transportOrigin <- origin
+                discovery <- 0
+                token <- 0)
+
+            environment["CLAIMGRIND_OIDC_ISSUER"] <- configured
+            environment["CLAIMGRIND_CLI_AUTH_MODE"] <- mode
+            // The configured environment locale would normally refuse the verb before discovery.
+            environment["CLAIMGRIND_DISPLAY_LOCALE"] <- "BAD"
+
+            let result =
+                invoke
+                    cli
+                    environment
+                    [ "case"; "list"; "--display-locale"; "en-US"; "--format"; "json" ]
+
+            Expect.equal
+                result.ExitCode
+                (if exact then 3 else 78)
+                "Discovery decides exact identity"
+
+            Expect.isEmpty result.StandardError "Structured discovery faults use stdout"
+            let response = Encoding.UTF8.GetString result.StandardOutput
+
+            Expect.stringContains
+                response
+                (if exact then
+                     "AUTHENTICATION_FAILED"
+                 else
+                     "ISSUER_EXACT_MATCH")
+                "The process distinguishes token refusal from issuer mismatch"
+
+            Expect.equal
+                (lock state (fun () -> discovery, token))
+                (1, (if exact then 1 else 0))
+                "Only exact identities reach the synthetic token endpoint"
+    finally
+        app.StopAsync().GetAwaiter().GetResult()
+
 [<Tests>]
 let tests =
     testList
@@ -304,6 +557,12 @@ let tests =
             testCase
                 "redirected streams follow the selected format"
                 (withCli (fun _ directory cli -> streams directory cli))
+            testCase
+                "repair commands follow the effective setting source"
+                (withCli (fun _ directory cli -> repairSources directory cli))
+            testCase
+                "exact configured issuer text is compared after HTTPS discovery"
+                (withCli (fun _ directory cli -> issuerIdentity directory cli))
             testCase "native terminal history signals EOF and automation refusal" (withCli terminal)
         ]
     |> testSequenced
