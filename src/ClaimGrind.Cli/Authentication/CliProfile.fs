@@ -2,6 +2,7 @@ namespace ClaimGrind.Cli
 
 open System
 open System.IO
+open System.Runtime.InteropServices
 open System.Security.Cryptography
 open ClaimGrind.Domain
 open ClaimGrind.Json
@@ -118,23 +119,21 @@ module internal CliProfile =
 
     let private fileMode = UnixFileMode.UserRead ||| UnixFileMode.UserWrite
 
+    [<DllImport("libc", EntryPoint = "umask")>]
+    extern void private setCreationMask(uint32 mode)
+
+    /// Only the dedicated executable invocation sets this process-wide mask.
+    let usePrivateCreationMask () =
+        if not (OperatingSystem.IsWindows()) then
+            setCreationMask 0o077u
+
     let private directory path =
-        if Directory.Exists path then
-            let info = DirectoryInfo path
+        let info = Directory.CreateDirectory(path, directoryMode)
 
-            if info.LinkTarget <> null || File.GetUnixFileMode path <> directoryMode then
-                invalid ()
-            else
-                Ok()
-        elif File.Exists path then
-            invalid ()
+        if info.LinkTarget = null && File.GetUnixFileMode path = directoryMode then
+            Ok()
         else
-            Directory.CreateDirectory(path, directoryMode) |> ignore
-
-            if File.GetUnixFileMode path = directoryMode then
-                Ok()
-            else
-                invalid ()
+            invalid ()
 
     let private encoded values =
         fields
@@ -184,8 +183,6 @@ module internal CliProfile =
 
                         do
                             use stream = new FileStream(temporary, options)
-                            // The reader requires owner read/write even if the umask removes owner bits.
-                            File.SetUnixFileMode(stream.SafeFileHandle, fileMode)
                             stream.Write bytes
                             stream.Flush(true)
 

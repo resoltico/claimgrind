@@ -423,7 +423,7 @@ let private repairSources directory cli =
 
     Expect.stringContains
         refused
-        "export XDG_CONFIG_HOME=\"$(mktemp -d)\""
+        "XDG_CONFIG_HOME=\"$(umask 077 && mktemp -d)\" && export XDG_CONFIG_HOME"
         "The repair can start with an isolated directory offline"
 
     Expect.sequenceEqual
@@ -453,9 +453,9 @@ let private executeTrustRepair cli home (env: Dictionary<string, string>) showPa
     start.Environment["TMPDIR"] <- home
 
     let shell =
-        "umask 077; claimgrind() { dotnet \"$cli\" \"$@\"; }; cli=$1; "
+        "umask 777; claimgrind() { dotnet \"$cli\" \"$@\"; }; cli=$1; "
         + command
-        + " && claimgrind configure --show --format json >\"$2\" && claimgrind case list --format json"
+        + " && umask 077 && claimgrind configure --show --format json >\"$2\" && claimgrind case list --format json"
 
     for arg in [ "-c"; shell; "repair"; cli; showPath ] do
         start.ArgumentList.Add arg
@@ -1163,58 +1163,104 @@ let private copyDestination directory cli =
 
     Expect.isFalse (Directory.Exists shadow) "The symbolic-link parent leads to no writes"
 
-    let maskedHome = Path.Combine(directory, "restricted-umask")
-    let maskedDirectory = Path.Combine(maskedHome, "claimgrind")
+    let masked home arguments =
+        let start =
+            ProcessStartInfo(
+                "sh",
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            )
 
-    Directory.CreateDirectory(
-        maskedDirectory,
+        CliProcessEnvironment.clearInherited start
+        start.Environment["HOME"] <- directory
+        start.Environment["XDG_CONFIG_HOME"] <- home
+
+        for arg in
+            [ "-c"; "umask 777; exec dotnet \"$@\""; "configure"; cli; "configure" ]
+            @ arguments do
+            start.ArgumentList.Add arg
+
+        BoundedProcess.run start None 1048576 8000
+
+    let mode =
         UnixFileMode.UserRead ||| UnixFileMode.UserWrite ||| UnixFileMode.UserExecute
-    )
-    |> ignore
 
-    let start =
-        ProcessStartInfo(
-            "sh",
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        )
+    for copyProfile in [ false; true ] do
+        let home =
+            Directory.CreateDirectory(Path.Combine(directory, string copyProfile), mode).FullName
 
-    CliProcessEnvironment.clearInherited start
+        let child = Path.Combine(home, "claimgrind")
+        Expect.isFalse (Directory.Exists child) "The private child directory starts absent"
 
-    for pair in environment do
-        start.Environment[pair.Key] <- pair.Value
+        let stored =
+            if copyProfile then
+                masked source [ "--copy-with-system-trust"; home ]
+            else
+                masked home [ "--language"; "en" ]
 
-    for arg in
-        [
-            "-c"
-            "umask 777; exec dotnet \"$@\""
-            "copy"
-            cli
-            "configure"
-            "--copy-with-system-trust"
-            maskedHome
-        ] do
-        start.ArgumentList.Add arg
+        Expect.equal stored.ExitCode 0 "The process creates a complete fresh profile under the mask"
+        let path = Path.Combine(child, "profile.json")
 
-    let masked = BoundedProcess.run start None 1048576 8000
+        Expect.equal
+            (File.GetUnixFileMode child)
+            mode
+            "The new private directory is traversable by the owner"
 
-    Expect.equal
-        masked.ExitCode
-        0
-        "Publication succeeds under a mask removing the owner's permissions"
+        Expect.equal
+            (File.GetUnixFileMode path)
+            privateMode
+            "Only the owner can read or write the profile"
 
-    let maskedProfile = Path.Combine(maskedDirectory, "profile.json")
+        Expect.sequenceEqual
+            (File.ReadAllBytes path)
+            (snd snapshots.Head)
+            "The complete profile was written"
 
-    Expect.equal
-        (File.GetUnixFileMode maskedProfile)
-        privateMode
-        "Published bytes remain readable only by the owner"
+        environment["XDG_CONFIG_HOME"] <- home
+        let shown = invoke cli environment [ "configure"; "--show"; "--format"; "json" ]
+        Expect.equal shown.ExitCode 0 "A second process reads the newly created profile"
 
-    Expect.sequenceEqual
-        (File.ReadAllBytes maskedProfile)
-        (snd snapshots.Head)
-        "The owner can read the entire copied profile"
+    for useSymlink in [ false; true ] do
+        let home = Path.Combine(directory, "invalid-" + string useSymlink)
+        Directory.CreateDirectory home |> ignore
+        let path = Path.Combine(home, "claimgrind")
+
+        let actual, originalMode =
+            if useSymlink then
+                let other = Directory.CreateDirectory(Path.Combine(home, "other"), mode).FullName
+                Directory.CreateSymbolicLink(path, other) |> ignore
+                other, mode
+            else
+                let unsafeMode = mode ||| UnixFileMode.GroupExecute
+                Directory.CreateDirectory path |> ignore
+                File.SetUnixFileMode(path, unsafeMode)
+                path, unsafeMode
+
+        Expect.equal
+            (masked home [ "--language"; "en" ]).ExitCode
+            78
+            "Save refuses the existing path"
+
+        Expect.equal
+            (masked source [ "--copy-with-system-trust"; home ]).ExitCode
+            78
+            "Copy refuses the existing path"
+
+        Expect.equal
+            (File.GetUnixFileMode actual)
+            originalMode
+            "The existing directory keeps its mode"
+
+        Expect.isEmpty
+            (Directory.GetFileSystemEntries actual)
+            "The existing directory receives no writes"
+
+        if useSymlink then
+            Expect.equal
+                (DirectoryInfo path).LinkTarget
+                actual
+                "Refusal preserves the symbolic link"
 
     for path, bytes in snapshots do
         Expect.sequenceEqual

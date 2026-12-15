@@ -124,7 +124,7 @@ let private configure output errors action json preferences =
     | Error reason ->
         ReplyText.writeConfigurationFailure output errors json language (Some action) reason
 
-let internal run output errors openInput argv =
+let internal run output errors openInput prepareProfileWrite argv =
     try
         match CliInvocations.admitConfigured (Array.toList argv) with
         | Ok(CliInvocation.Call preferences) ->
@@ -185,8 +185,13 @@ let internal run output errors openInput argv =
                     ExitCode.value ExitCode.OutcomeUnknown
                 else
                     ExitCode.value ExitCode.Failed
-        | Ok(CliInvocation.Configure(updates, json, rendering)) ->
-            configure output errors updates json rendering
+        | Ok(CliInvocation.Configure(action, json, rendering)) ->
+            match action with
+            | ConfigureAction.Show -> ()
+            | ConfigureAction.Save _
+            | ConfigureAction.CopyWithSystemTrust _ -> prepareProfileWrite ()
+
+            configure output errors action json rendering
         | Ok(CliInvocation.ConfigurationFailure(reason, json, language)) ->
             ReplyText.writeConfigurationFailure output errors json language None reason
         | Ok(CliInvocation.Verb arguments) -> verb output errors arguments
@@ -220,6 +225,6 @@ let main argv =
     try
         use output = StandardSinks.output ()
         use errors = StandardSinks.errors ()
-        run output errors Console.OpenStandardInput argv
+        run output errors Console.OpenStandardInput CliProfile.usePrivateCreationMask argv
     with _ ->
         ExitCode.value ExitCode.InternalError

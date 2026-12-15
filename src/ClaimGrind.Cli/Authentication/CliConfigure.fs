@@ -41,6 +41,8 @@ module internal CliConfigure =
         | CliSetting.OidcTrustRoot -> Some TrustEndpoint.Oidc
         | _ -> None
 
+    let private freshProfileHome = "\"$(umask 077 && mktemp -d)\""
+
     let private copyCommand endpoint =
         let scope =
             match endpoint with
@@ -49,7 +51,9 @@ module internal CliConfigure =
                 let token = endpointChoices |> List.find (snd >> (=) selected) |> fst
                 " " + CliCommands.trustEndpoint + " " + token
 
-        "claimgrind_copy_home=\"$(mktemp -d)\" && claimgrind configure "
+        "claimgrind_copy_home="
+        + freshProfileHome
+        + " && claimgrind configure "
         + copyFlag
         + " \"$claimgrind_copy_home\""
         + scope
@@ -105,7 +109,7 @@ module internal CliConfigure =
         | (CliSetting.Profile | CliSetting.ProfileLanguage | CliSetting.ProfileDisplayLocale),
           ConfigurationIssue.PlatformUnsupported -> name, "claimgrind help configuration"
         | (CliSetting.Profile | CliSetting.ProfileLanguage | CliSetting.ProfileDisplayLocale), _ ->
-            name, "export XDG_CONFIG_HOME=\"$(mktemp -d)\""
+            name, "XDG_CONFIG_HOME=" + freshProfileHome + " && export XDG_CONFIG_HOME"
         | CliSetting.SecretFile, _ -> name, "export " + name + "=/ABSOLUTE/CLIENT-SECRET"
         | _, _ when updates |> Option.exists (fun values -> Map.containsKey setting values) ->
             let fix =

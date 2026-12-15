@@ -31,6 +31,7 @@
 
 - CLI configuration names the failed rule and provides a repair command for the effective source. Service origins accept a missing slash and mixed case.
 - CLI accepts the issuer identifier exactly as published by discovery. Presentation flags override environment preferences for live commands and configuration inspection.
+- CLI configuration creates readable owner-private profiles and directories under restrictive inherited file-creation masks.
 - When profile copies compete for one destination, only the copy that publishes the complete private profile reports success.
 - Server startup reports independent configuration problems together and names the affected OIDC settings.
 

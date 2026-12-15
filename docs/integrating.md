@@ -861,8 +861,8 @@ configured identifier verbatim with discovery. Keep client secrets outside the p
 `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` to its absolute path for automation.
 
 Remove a bad environment override to use the profile setting again. If ClaimGrind refuses the
-profile file, run `export XDG_CONFIG_HOME="$(mktemp -d)"` and configure the new profile. This
-keeps the original profile available for inspection or restoration.
+profile file, run `XDG_CONFIG_HOME="$(umask 077 && mktemp -d)" && export XDG_CONFIG_HOME` and
+configure the new profile. This keeps the original profile available for inspection or restoration.
 
 A custom CLI trust root applies only to a local HTTPS origin. A trust-scope
 failure gives a command that copies the saved profile to a fresh directory, removes
@@ -870,7 +870,7 @@ the root for the refused endpoint, and clears that endpoint's environment overri
 For example, the repair for a public service origin is:
 
 ```sh
-claimgrind_copy_home="$(mktemp -d)" &&
+claimgrind_copy_home="$(umask 077 && mktemp -d)" &&
   claimgrind configure --copy-with-system-trust "$claimgrind_copy_home" --trust-endpoint service &&
   export XDG_CONFIG_HOME="$claimgrind_copy_home" &&
   unset CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE
