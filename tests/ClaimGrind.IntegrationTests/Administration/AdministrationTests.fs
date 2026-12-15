@@ -472,14 +472,30 @@ let private connectionGuards
         let! failed = invoke binary path keyFile [ "head" ] 2
         fault "CONNECTION_REJECTED" failed
         File.SetUnixFileMode(path, UnixFileMode.UserRead ||| UnixFileMode.GroupWrite)
-        let! _ = invoke binary path keyFile [ "head" ] 2
+        let! unreadable = invoke binary path keyFile [ "head" ] 78
+
+        Expect.equal
+            (unreadable.GetProperty("fault").GetString())
+            "CONNECTION_FILE_REFUSED"
+            "Unsafe file permissions are a configuration fault"
+
         File.SetUnixFileMode(path, UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
         settings.Host <- "external.invalid"
         settings.SslMode <- SslMode.Prefer
         File.WriteAllText(path, settings.ConnectionString)
-        let! _ = invoke binary path keyFile ([ "initialize"; "Etc/UTC" ] @ ownerArguments) 2
+
+        let! unsafe =
+            invoke binary path keyFile ([ "initialize"; "Etc/UTC" ] @ ownerArguments) 2
+
+        fault "UNSAFE_TRANSPORT" unsafe
         File.WriteAllBytes(path, [| 0xffuy |])
-        let! _ = invoke binary path keyFile [ "head" ] 2
+        let! invalid = invoke binary path keyFile [ "head" ] 78
+
+        Expect.equal
+            (invalid.GetProperty("fault").GetString())
+            "CONNECTION_FILE_INVALID"
+            "Malformed UTF-8 is a configuration fault"
+
         ()
     }
 
