@@ -155,7 +155,8 @@ def measure(config, cli, profile, environment, public_environment, size, write_s
     (media, content), csv_seconds = elapsed(lambda: send("export", {"query": "case.list", "selection": {}}))
     csv_limit_seconds = None
     paged_csv_seconds = None
-    if media == "application/json" and json.loads(content).get("kind") == "LIMIT_EXCEEDED":
+    bounded_refusal = json.loads(content).get("outcome", {}).get("kind") if media == "application/json" else None
+    if bounded_refusal == "LIMIT_EXCEEDED":
         csv_limit_seconds, csv_seconds = csv_seconds, None
         content, paged_csv_seconds = elapsed(
             lambda: run([cli, "case", "list", "--all", "--format", "csv"], env=environment)
