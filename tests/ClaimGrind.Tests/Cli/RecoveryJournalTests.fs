@@ -274,7 +274,7 @@ let localListing =
 let private journalDirectoryMode =
     UnixFileMode.UserRead ||| UnixFileMode.UserWrite ||| UnixFileMode.UserExecute
 
-let private publishAttempt scratch stateHome mask =
+let private publishAttemptAs (runAs: string option) scratch stateHome mask =
     let directory = Path.Combine(stateHome, "claimgrind")
     let script = Path.Combine(scratch, "publisher.fsx")
     let binary = typeof<RecoveryIdentity>.Assembly.Location
@@ -292,6 +292,15 @@ let private publishAttempt scratch stateHome mask =
         + "\nClaimGrind.Tests.RecoveryJournalProcess.publish fsi.CommandLineArgs[1] (System.UInt32.Parse fsi.CommandLineArgs[2])\n"
     )
 
+    if runAs.IsSome then
+        File.SetUnixFileMode(
+            script,
+            UnixFileMode.UserRead
+            ||| UnixFileMode.UserWrite
+            ||| UnixFileMode.GroupRead
+            ||| UnixFileMode.OtherRead
+        )
+
     let start =
         ProcessStartInfo(
             "dotnet",
@@ -299,6 +308,12 @@ let private publishAttempt scratch stateHome mask =
             RedirectStandardOutput = true,
             RedirectStandardError = true
         )
+
+    runAs
+    |> Option.iter (fun user ->
+        start.UserName <- user
+        start.Environment["HOME"] <- scratch
+        start.Environment["DOTNET_CLI_HOME"] <- scratch)
 
     for argument in [ "fsi"; "--nologo"; "--exec"; script; directory; string mask ] do
         start.ArgumentList.Add argument
@@ -326,6 +341,9 @@ let private publishAttempt scratch stateHome mask =
             child.Kill true
 
         child.WaitForExit(5000) |> ignore
+
+let private publishAttempt scratch stateHome mask =
+    publishAttemptAs None scratch stateHome mask
 
 
 let private publicListing stateHome format =
@@ -547,6 +565,58 @@ extern int private openReadOnly(string path, int flags)
 [<DllImport("libc", EntryPoint = "close")>]
 extern int private closeDescriptor(int descriptor)
 
+[<DllImport("libc", EntryPoint = "geteuid")>]
+extern uint32 private effectiveUserId()
+
+[<DllImport("libc", EntryPoint = "chown", SetLastError = true)>]
+extern int private changeOwner(string path, uint32 owner, int group)
+
+let private nobodyId () =
+    let start =
+        ProcessStartInfo("id", UseShellExecute = false, RedirectStandardOutput = true)
+
+    start.ArgumentList.Add "-u"
+    start.ArgumentList.Add "nobody"
+    use child = Process.Start(start) |> nonNull
+    let output = child.StandardOutput.ReadToEnd()
+    Expect.isTrue (child.WaitForExit 5000) "The unprivileged account lookup finishes"
+    Expect.equal child.ExitCode 0 "The test host supplies an unprivileged account"
+    uint32 (Int64.Parse(output.Trim(), Globalization.CultureInfo.InvariantCulture))
+
+let private readOnlyOpenError path runAs =
+    match runAs with
+    | None ->
+        let descriptor = openReadOnly (path, 0)
+        let errno = Marshal.GetLastPInvokeError()
+
+        if descriptor >= 0 then
+            closeDescriptor descriptor |> ignore
+
+        descriptor < 0, errno
+    | Some user ->
+        let start =
+            ProcessStartInfo(
+                "python3",
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            )
+
+        start.UserName <- user
+        start.ArgumentList.Add "-c"
+
+        start.ArgumentList.Add
+            "import os,sys\ntry:\n d=os.open(sys.argv[1],os.O_RDONLY); os.close(d); print(0)\nexcept OSError as error:\n print(error.errno)"
+
+        start.ArgumentList.Add path
+        use child = Process.Start(start) |> nonNull
+        let output = child.StandardOutput.ReadToEnd()
+        let errors = child.StandardError.ReadToEnd()
+        Expect.isTrue (child.WaitForExit 5000) "The independent open probe finishes"
+        Expect.equal child.ExitCode 0 ("The independent open probe runs: " + errors)
+        let errno = Int32.Parse(output.Trim(), Globalization.CultureInfo.InvariantCulture)
+        errno <> 0, errno
+
 let private physicalAncestorThroughAlias () =
     let owned = Directory.CreateTempSubdirectory "claimgrind-journal-physical-"
 
@@ -561,32 +631,59 @@ let private physicalAncestorThroughAlias () =
         let alias = Path.Combine(aliases, "state")
         Directory.CreateSymbolicLink(alias, stateHome) |> ignore
 
+        let runAs =
+            if effectiveUserId () = 0u then
+                let owner = nobodyId ()
+
+                for path in [ owned.FullName; aliases; physical ] do
+                    Expect.equal
+                        (changeOwner (path, owner, -1))
+                        0
+                        "The unprivileged publisher owns its test directory"
+
+                Some "nobody"
+            else
+                None
+
         let blockedMode = UnixFileMode.UserWrite ||| UnixFileMode.UserExecute
         File.SetUnixFileMode(physical, blockedMode)
 
         try
-            let descriptor = openReadOnly (physical, 0)
-            let errno = Marshal.GetLastPInvokeError()
-
-            if descriptor >= 0 then
-                closeDescriptor descriptor |> ignore
-
-            Expect.equal descriptor -1 "The physical ancestor refuses an independent read-only open"
+            let refused, errno = readOnlyOpenError physical runAs
+            Expect.isTrue refused "The physical ancestor refuses an independent read-only open"
             Expect.equal errno 13 "The read-only open fails with EACCES"
 
             let journal = Path.Combine(stateHome, "claimgrind")
 
             for destination in [ stateHome; stateHome; alias ] do
-                Expect.isError
-                    (publishAttempt owned.FullName destination 0o077u)
-                    "Each spelling refuses while the physical ancestor cannot be synced"
+                match publishAttemptAs runAs owned.FullName destination 0o077u with
+                | Error errors ->
+                    Expect.stringContains
+                        errors
+                        "Owned journal publication refused."
+                        "The publisher reached the journal and refused establishment"
+                | Ok() ->
+                    failtest "The publisher acknowledged without syncing its physical ancestor"
 
                 Expect.isTrue (Directory.Exists journal) "The journal has been created"
                 Expect.isEmpty (Directory.GetFileSystemEntries journal) "Refusal stages no attempt"
         finally
             File.SetUnixFileMode(physical, journalDirectoryMode)
 
-        publishAndList owned.FullName alias 0o077u
+        Expect.isOk
+            (publishAttemptAs runAs owned.FullName alias 0o077u)
+            "Restored access permits the unprivileged publisher"
+
+        Expect.equal
+            (File.GetUnixFileMode(Path.Combine(stateHome, "claimgrind")))
+            journalDirectoryMode
+            "The journal remains private"
+
+        Expect.isEmpty
+            (Directory.GetFiles(Path.Combine(stateHome, "claimgrind"), ".attempt-*"))
+            "Publication leaves no temporary write"
+
+        expectPublicListing alias [ record "10000000-0000-7000-8000-000000000004" ]
         expectPublicListing stateHome [ record "10000000-0000-7000-8000-000000000004" ]
     finally
         owned.Delete true
