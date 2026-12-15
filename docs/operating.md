@@ -766,25 +766,29 @@ requires clients to start cursor traversals again.
 
 ## Installation sizing
 
-The sizing probe covers installations with up to 2,000 case records on an Apple M4 Mac with
-32 GiB of RAM and 7.75 GiB assigned to Docker Desktop. The workload uses synthetic case facts,
-installation-wide access and no attachment payloads. Treat the observed times as planning inputs
-for this workload. Qualification at larger sizes depends on the number of cases, retained effects,
-grant distribution, reminder density and attachment bytes.
+The sizing qualification covers up to 20,200 case records for registers comparable to the test
+workload. The probe used synthetic case facts, installation-wide access and no attachments on an
+Apple M4 Mac with 32 GiB of RAM and 7.75 GiB assigned to Docker Desktop. Retained effects, grant
+distribution, reminder density, attachment bytes and concurrent work affect these costs.
 
-| Cases | Writes per second | First-page case reads | Case summary | Work views | Web worklist | Complete CSV | Verify |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2,000 | 8.1 | 27–100 ms | 22 ms | 20 ms | 0.35 s | 0.93 s | 5.89 s |
+| Cases | Writes/s | First-page case reads | Case summary | Work views | Web worklist | Bounded CSV | Paged CSV | Verify |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2,000 | 8.1 | 27–100 ms | 22 ms | 20 ms | 0.35 s | 0.93 s | — | 5.89 s |
+| 12,000 | 10.8 | 27–109 ms | 117 ms | 52 ms | 0.25 s | 7.39 s | — | 36.53 s |
+| 20,200 | 23.6 | 40–94 ms | 109 ms | 45 ms | 0.25 s | Limit exceeded | 45.34 s | 56.16 s |
 
-API read timings are medians after sign-in. Client-credentials sign-in took 30 ms separately.
+API read timings are medians after sign-in. Client-credentials sign-in took 15–30 ms separately.
 Web timing measures a signed-in reload. Write rate includes the CLI, authentication and recording
-a 200-case batch. Verification includes starting the administration container.
+a 200-case batch. Verification and paged CSV include command startup. Concurrent verification ran
+on the same machine during the probe.
 
 Queue counts and summary aggregates visit the authorized selection. A snapshot continuation also
 checks its selection witness. Full CSV export processes every selected row, and verification
-reads retained effects and checks their projections and attachments. Plan for those costs to grow
-with the selected or retained data. Use the [scale stage](contributing.md#verification) to measure
-the intended workload on representative infrastructure.
+reads retained effects and checks their projections and attachments. A bounded CSV response has a
+4 MiB limit. For a full selection that exceeds that limit, run
+`claimgrind case list --all --format csv` for [paged traversal](integrating.md#csv-downloads).
+Use the [scale stage](contributing.md#verification) to measure larger or different workloads on
+representative infrastructure.
 
 ## Monitoring
 

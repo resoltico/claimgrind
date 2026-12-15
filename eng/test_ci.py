@@ -12,7 +12,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from acceptance_shards import BROWSER_CASE, JOB_MINUTES, SESSION_MINUTES, manifest, plan as check_shards
-from scale import growth_failures
+from scale import check_growth, growth_failures
 
 from ci_policy import (
     browser_matrix, check_dotnet_servicing, gate_failures, native_platforms, platform_failures,
@@ -69,6 +69,19 @@ class QualificationTests(unittest.TestCase):
             with self.subTest(metric=metric):
                 self.assertEqual(len(growth_failures(small, planted)), 1)
                 self.assertTrue(growth_failures(small, planted)[0].startswith(metric + ":"))
+
+    def test_scale_checks_bounded_exports_when_the_largest_selection_exceeds_the_limit(self):
+        small = {"cases": 2000, "writeSeconds": 8, "readSeconds": .1,
+                 "csvSeconds": 2, "verifySeconds": 3}
+        bounded = {"cases": 12000, "writeSeconds": 8, "readSeconds": .3,
+                   "csvSeconds": 12, "verifySeconds": 20}
+        limited = {"cases": 20200, "writeSeconds": 9, "readSeconds": 1,
+                   "csvSeconds": None, "verifySeconds": 30}
+        check_growth([small, bounded, limited])
+        with self.assertRaisesRegex(ValueError, "csvSeconds"):
+            check_growth([small, {**bounded, "csvSeconds": 72}, limited])
+        with self.assertRaisesRegex(ValueError, "two sizes"):
+            check_growth([small, limited])
 
     def test_node_image_requires_one_digest_pinned_stage(self):
         digest = "a" * 64

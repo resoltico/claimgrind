@@ -310,8 +310,10 @@ admitted automation profile with permission to open and read cases at installati
 matching CLI apphost. Run `bash eng/verify.sh scale` before qualifying a release for larger
 installations. It creates synthetic cases at three sizes and emits numeric measurements.
 Set `CLAIMGRIND_SCALE_BROWSER=1` to include worklist load time in the isolated Firefox profile.
-Dispose of the evaluation
-installation after collecting the results.
+The stage compares bounded CSV costs at sizes that fit the response limit and measures paged
+export when the complete-response route reaches that limit. Use
+`python3 eng/scale.py --config CONFIG --cli CLI --seed-only N` to seed a fresh register
+without timing it. Dispose of the evaluation installation after collecting the results.
 
 The [engineering guide](../eng/README.md) describes the verification tools and hosted checks.
 Run the focused independent consumer with `bash eng/verify.sh automation-contract` from a clean
