@@ -27,6 +27,7 @@ export const caseListData = (exactReference: ExactCaseReference | null) =>
           exactReference,
           wrongReferenceCheckDigits: false,
           authorizedScopeEmpty: exactReference === null,
+          order: "RECENT",
           viewCounts: [],
         },
       },
