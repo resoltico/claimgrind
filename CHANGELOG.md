@@ -48,6 +48,10 @@
 - Conflict comparisons show when an authorized field has no recorded value and keep the draft column in sync with the values sent for fresh review.
 - CLI help groups amount and currency where they must be set or cleared together and explains which updates can accompany clearing a decision.
 
+### Security
+
+- Web requests with an authenticated cookie lacking stored credential proof now refuse before Core access.
+
 ### Contributors
 
 - CI retains short-lived amd64 server and identity payload evidence alongside the release candidate for cross-host comparison.

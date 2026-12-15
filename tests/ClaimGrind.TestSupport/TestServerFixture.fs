@@ -204,6 +204,8 @@ let private login (storage: ISessionStore option) (context: HttpContext) : Task 
                 .Get(CookieAuthenticationDefaults.AuthenticationScheme)
 
         if isNull cookies.SessionStore then
+            // Framework-only test cookies still carry the explicit status-only proof.
+            BrowserTicket.bind properties BrowserCredential.StatusOnly
             properties.Items[AuthMiddleware.idTokenProperty] <- "synthetic-logout-hint"
 
         if context.Request.Query.ContainsKey "protected" then

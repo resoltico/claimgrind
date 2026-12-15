@@ -96,6 +96,7 @@ let private busy (response: System.Net.Http.HttpResponseMessage) =
 let private pressure () =
     task {
         use! fixture = OidcCoreFixture.createFor oidc.Issuer.AbsoluteUri "synthetic-human"
+        do! fixture.WaitForFreshBrowserProof()
 
         let principal =
             PrincipalKey.human oidc.Issuer.AbsoluteUri "synthetic-human"
@@ -107,10 +108,15 @@ let private pressure () =
             fixture.Actor actor |> Service.mapStore (fun _ -> held)
 
         use host =
-            new Host(true, forActor = service, installationId = fixture.InstallationId)
+            new Host(
+                true,
+                forActor = service,
+                installationId = fixture.InstallationId,
+                sessions = fixture.Sessions
+            )
 
         let observed = DateTimeOffset.UtcNow
-        let! login, _ = host.Login()
+        let! login, _ = host.LoginProtected()
         Expect.equal login 200 "Cookie authentication control"
         let! token = host.Token()
         let body = Encoding.UTF8.GetBytes "{}"
@@ -207,6 +213,7 @@ let private pressure () =
 let private confirmationBudget () =
     task {
         use! fixture = OidcCoreFixture.createFor oidc.Issuer.AbsoluteUri "synthetic-human"
+        do! fixture.WaitForFreshBrowserProof()
         let writes = System.Collections.Concurrent.ConcurrentQueue<unit>()
 
         let forActor principal =
@@ -226,9 +233,14 @@ let private confirmationBudget () =
                 })
 
         use host =
-            new Host(true, forActor = forActor, installationId = fixture.InstallationId)
+            new Host(
+                true,
+                forActor = forActor,
+                installationId = fixture.InstallationId,
+                sessions = fixture.Sessions
+            )
 
-        let! _ = host.Login()
+        let! _ = host.LoginProtected()
         let! token = host.Token()
 
         let principal =

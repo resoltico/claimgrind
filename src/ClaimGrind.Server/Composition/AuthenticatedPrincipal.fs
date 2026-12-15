@@ -31,7 +31,6 @@ module AuthenticatedPrincipals =
         AuthenticatedPrincipal(principal, claims, Some credential)
 
     let internal serviceContext (AuthenticatedPrincipal(_, claims, credential)) core =
-        let services = Service.withClaims claims core
-
-        credential
-        |> Option.fold (fun services proof -> Service.withCredential proof services) services
+        match credential with
+        | Some proof -> core |> Service.withClaims claims |> Service.withCredential proof
+        | None -> invalidOp "An HTTP principal has no verified credential."
