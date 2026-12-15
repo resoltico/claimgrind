@@ -93,9 +93,13 @@ let parse code (result: ProcessRunner.Result) =
         let actual = UTF8Encoding(false, true).GetString(result.StandardError)
 
         let expected =
-            admitted.OperationId |> Option.map (fun value -> value.ToString("D") + "\n")
+            admitted.OperationId
+            |> Option.map (fun value -> "operation-id " + value.ToString("D") + "\n")
 
-        Expect.equal (Some actual) expected "An ID-less call prints only its dispatched UUID"
+        Expect.equal
+            (Some actual)
+            expected
+            "An ID-less call prints the labelled UUID before dispatch"
 
     Expect.equal (ClaimGrind.Cli.Frames.exitCode admitted) code "Frame and process exits agree"
     use document = JsonDocument.Parse(ReadOnlyMemory result.StandardOutput)

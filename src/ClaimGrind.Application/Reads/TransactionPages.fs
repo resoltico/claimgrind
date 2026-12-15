@@ -46,11 +46,11 @@ module internal TransactionPages =
                     None
         }
 
-    let private caseQuery (query: CaseQuery) =
+    let caseQuery (query: CaseQuery) =
         let key = "upper(c.case_reference COLLATE \"C\")"
 
         let after, sorting, values, limit =
-            match query.Selection.Filter.Order, query.AfterPosition with
+            match (CaseListFilter.effectiveOrder query.Selection.Filter), query.AfterPosition with
             | CaseListOrder.Reference, position ->
                 let reference =
                     match position with
@@ -130,7 +130,7 @@ module internal TransactionPages =
     // Erasure can preserve the ID and order. The witness reads no private case contents.
     let caseTraversalWitness connection (selection: CaseSelection) (token: CancellationToken) =
         let sortValue =
-            match selection.Filter.Order with
+            match (CaseListFilter.effectiveOrder selection.Filter) with
             | CaseListOrder.Reference -> "NULL::text"
             | CaseListOrder.Recent -> DatabaseSession.instantExpression "c.changed_at"
             | CaseListOrder.Received -> DatabaseSession.dateExpression "c.received_on"
@@ -153,7 +153,7 @@ module internal TransactionPages =
                 |> List.map (Projections.caseRow installation)
                 |> page query.Limit (fun record ->
                     CaseListPosition.create
-                        query.Selection.Filter.Order
+                        (CaseListFilter.effectiveOrder query.Selection.Filter)
                         record.Index.ChangedAt
                         record.Index.ReceivedOn
                         record.Index.FollowUp

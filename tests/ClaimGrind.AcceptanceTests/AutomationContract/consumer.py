@@ -329,6 +329,22 @@ assert result.returncode == 4
 assert [decode(line)["result"]["outcome"]["kind"] for line in result.stdout.splitlines()] == ["REJECTED", "PENDING", "SUCCEEDED"]
 note("CLI-1 mixed, empty and all-good batches, CLI-2 pending read continues")
 
+minted = encode({"endpoint": "operation.execute", "input": {
+    "task": "case.open", "binding": {"kind": "CASE", "expectedRevision": 0}, "inputs": {},
+}})
+generated = cli(["batch"], minted + b"\n" + minted + b"\n")
+assert generated.returncode == 0
+generated_replies = [decode(line) for line in generated.stdout.splitlines()]
+assert len(generated_replies) == 2
+generated_ids = [reply["operationId"] for reply in generated_replies]
+assert generated_ids[0] != generated_ids[1]
+assert all(uuid.UUID(value).version == 7 for value in generated_ids)
+assert generated.stderr == b"".join(
+    b"operation-id " + value.encode("ascii") + b"\n" for value in generated_ids
+)
+note("CLI pre-dispatch batch operation IDs match the two delivered frames")
+
+
 outsider = {k: v for k, v in env.items() if not k.startswith("CLAIMGRIND_")}
 outsider.update(fixture["outsider"])
 outsider["CLAIMGRIND_LANGUAGE"] = "en"

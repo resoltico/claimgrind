@@ -233,6 +233,10 @@ headline. When current disclosure withholds or erases a subject, only its visibl
 Keep the observation basis with the data you display. It identifies the server observation and the
 business date/time zone. Changing a display locale does not change a recorded date or amount.
 
+Omit the case-list `order` to use the selected [view’s default](case-work.md#find-work). Omit the
+view to use the All order. DATA returns the applied `order` in the page and HUMAN reports it as an
+Order entry. Keep the same effective order when continuing a case list.
+
 Follow supplied continuation cursors for the same selection and installation. Do not interpret or edit
 cursor contents. CLI `--all` traverses supported page commands while preserving their filters; help
 shows where that option is available.
@@ -795,6 +799,12 @@ Declining a text review exits 130. For named JSON verbs, confirmation guidance g
 one correlated `NOT_SENT` frame with step `CONFIRMATION` and exits 130. This includes handled SIGINT and SIGTERM while the confirmation prompt is active.
 In the shell, Ctrl-C returns to the command prompt after publishing the frame. SIGTERM publishes the
 frame before exiting when stdout is available.
+
+When `call` or `batch` supplies the UUIDv7 for an `operation.execute` input that omitted
+`operationId`, it flushes `operation-id <uuid>` followed by LF to stderr before the first
+dispatch. The UUID is lowercase and hyphenated. A caller can retain it and use
+`operation get` when stdout never delivers the correlated frame. The line records dispatch
+intent. Use the operation outcome to establish whether the write was recorded.
 
 Use individual frames for per-request outcomes. At clean EOF the batch exit precedence is 4 for
 pending or unresolved results, 78 for a local configuration failure, 3 for a definite fault, 2 for

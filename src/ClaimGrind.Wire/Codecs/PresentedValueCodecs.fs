@@ -130,6 +130,7 @@ module PresentedValueCodecs =
             codeVariant many ReminderDue.vocabulary
             codeVariant many ReminderKind.vocabulary
             codeVariant many DeadlineOutcome.vocabulary
+            codeVariant many CaseListOrder.vocabulary
         ]
         |> taggedOn "vocabulary" (if many then "PresentedCodes" else "PresentedCode")
 

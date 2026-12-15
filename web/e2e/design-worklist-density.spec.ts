@@ -16,6 +16,7 @@ test("case overview stays compact without repeating assignment at 1280 and 375",
   for (const width of [1280, 375]) {
     await configureDimension(page, { width, language: "en", mode: "light", accent: "blue" });
     await page.goto(`/cases?view=ALL&q=${encodeURIComponent(marker)}`);
+    await expect(page.getByRole("combobox", { name: /order/iu })).toContainText("Recently changed");
     const groups = page.locator(".worklist .chip-list[data-condensed]:visible");
     await expect(groups).toHaveCount(6);
     for (const group of await groups.all()) {
@@ -23,12 +24,12 @@ test("case overview stays compact without repeating assignment at 1280 and 375",
       await expect(group).not.toContainText("Unassigned");
     }
     await expect(
-      page.getByText("Sample claimant", { exact: true }).filter({ visible: true }),
+      page.getByText("Synthetic claimant 12453", { exact: true }).filter({ visible: true }),
     ).toHaveCount(1);
     if (width === 1280) {
       await expect(
         page.locator('.worklist .data-table-stack [data-stacked-column="claimants"]:visible'),
-      ).toContainText("Sample claimant");
+      ).toContainText("Synthetic claimant 12453");
       expect(
         await groups.evaluateAll((lists) =>
           lists.map((list) => {
@@ -68,6 +69,9 @@ test("case overview stays compact without repeating assignment at 1280 and 375",
       );
       expect(Math.max(...lines), JSON.stringify(lines)).toBeLessThanOrEqual(2);
     }
+    const { splitWords } = await geometryReport(page);
+    expect(splitWords).not.toContain("claimant");
+    expect(splitWords).not.toContain("12453");
     await noHorizontalOverflow(page, width === 375 ? "narrow" : "cases");
     if (width === 375) {
       expect(

@@ -17,15 +17,10 @@ module internal PersonInputs =
 
     let principal inputs =
         let kind =
-            Parsing.text InputTarget.PrincipalKind inputs
-            |> Result.bind (fun raw ->
-                Vocabulary.tryParse PrincipalKind.vocabulary raw
-                |> Option.map Ok
-                |> Option.defaultValue (
-                    Error(
-                        Refusal.invalidInput (InputTarget.PrincipalKind, Violation.PrincipalFormat)
-                    )
-                ))
+            Parsing.choice
+                InputTarget.PrincipalKind
+                (Vocabulary.tryParse PrincipalKind.vocabulary)
+                inputs
 
         Admission.map2
             (fun kind (issuer, subject) -> kind, issuer, subject)
@@ -85,14 +80,7 @@ module internal PersonInputs =
 
     let grant (inputs: InputMap) =
         let role =
-            Parsing.text InputTarget.Role inputs
-            |> Result.bind (fun raw ->
-                Role.all
-                |> List.tryFind (fun role -> Role.token role = raw)
-                |> Option.map Ok
-                |> Option.defaultValue (
-                    Error(Refusal.invalidInput (InputTarget.Role, Violation.TextRequired))
-                ))
+            Parsing.choice InputTarget.Role (Vocabulary.tryParse Role.vocabulary) inputs
 
         let scope = GrantScopeInput.parse inputs.Values
 

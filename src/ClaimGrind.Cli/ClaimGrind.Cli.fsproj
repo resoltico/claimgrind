@@ -33,11 +33,11 @@
     <Compile Include="Grammar/TaskArguments.fs" />
     <Compile Include="Grammar/QueryArguments.fs" />
     <Compile Include="Grammar/Grammar.fs" />
+    <Compile Include="Text/MessageCatalogs.fs" />
     <Compile Include="Authentication/CliConfigure.fs" />
     <Compile Include="Grammar/CliInvocation.fs" />
     <Compile Include="Delivery/ClientFailures.fs" />
     <Compile Include="Authentication/PrivateInputs.fs" />
-    <Compile Include="Text/MessageCatalogs.fs" />
     <Compile Include="Text/TerminalText.fs" />
     <Compile Include="Text/ReplyTextFormat.fs" />
     <Compile Include="Text/CliConfirmation.fs" />

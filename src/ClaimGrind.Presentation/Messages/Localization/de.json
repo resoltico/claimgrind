@@ -2350,8 +2350,8 @@
     "machineMade": true
   },
   "input.order.rule": {
-    "text": "Sortieren Sie nach Aktenzeichen, letzter Änderung der Falldaten, Eingangsdatum oder frühestem offenen Wiedervorlagetermin. Änderungen erscheinen absteigend. Eingangs- und Wiedervorlagetermine erscheinen aufsteigend, fehlende Daten zuletzt. Bei Gleichstand entscheidet das Aktenzeichen.",
-    "source": "9bf08ffbeef7",
+    "text": "Sortieren Sie nach Aktenzeichen, letzter Änderung der Falldaten, Eingangsdatum oder frühestem offenen Wiedervorlagetermin. Änderungen erscheinen absteigend. Eingangs- und Wiedervorlagetermine erscheinen aufsteigend, fehlende Daten zuletzt. Bei Gleichstand entscheidet das Aktenzeichen. Ohne Auswahl gilt die Standardsortierung der gewählten Ansicht.",
+    "source": "9a919648bf83",
     "machineMade": true
   },
   "input.order.hint": {
@@ -6482,6 +6482,16 @@
   "notice.next.refreshPrecondition": {
     "text": "Lesen Sie den aktuellen Eintrag und prüfen Sie die Änderung erneut.",
     "source": "3592557ebc93",
+    "machineMade": true
+  },
+  "diagnostic.CHOICE_REQUIRED": {
+    "text": "Wählen Sie eine Option.",
+    "source": "0a2d6b586843",
+    "machineMade": true
+  },
+  "input.order.default": {
+    "text": "Standard der Ansicht",
+    "source": "eba66bc69b62",
     "machineMade": true
   }
 }

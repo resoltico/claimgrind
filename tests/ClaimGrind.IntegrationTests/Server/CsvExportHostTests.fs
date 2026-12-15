@@ -1061,7 +1061,7 @@ let private changingPagedExports () =
                     Text = Some wildcardText
                     View = Some CaseView.All
                     Statuses = [ CaseStatus.Opened ]
-                    Order = CaseListOrder.Received
+                    Order = Some CaseListOrder.Received
                     Dates =
                         Map.ofList
                             [

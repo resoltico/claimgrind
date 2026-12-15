@@ -280,6 +280,50 @@ let tests =
     testList
         "CLI profile"
         [
+            testCase "configure confirms the saved settings and shows plain values" (fun () ->
+                for language, confirmation in [ "en", "Saved "; "de", " wurden in " ] do
+                    withDirectory (fun root ->
+                        let read = environment root []
+                        let path = CliProfile.location read |> accepted
+                        let settings = Map.add CliSetting.Language language values
+
+                        let run action =
+                            CliConfigure.runWith read CliPresentationOptions.empty action false
+                            |> snd
+                            |> accepted
+                            |> Encoding.UTF8.GetString
+
+                        let saved = run (ConfigureAction.Save settings)
+
+                        Expect.stringContains
+                            saved
+                            confirmation
+                            "The confirmation uses the saved language"
+
+                        Expect.stringContains
+                            saved
+                            path
+                            "The confirmation identifies the saved file"
+
+                        Expect.stringContains
+                            saved
+                            "CLAIMGRIND_LANGUAGE"
+                            "The confirmation names the changed setting"
+
+                        let table = run ConfigureAction.Show
+
+                        Expect.stringContains
+                            table
+                            $"profile.json\t{path}\tprofile\n"
+                            "The profile file has a source"
+
+                        Expect.stringContains
+                            table
+                            $"CLAIMGRIND_LANGUAGE\t{language}\tprofile\n"
+                            "Text values have no JSON quotation marks"
+
+                        Expect.stringContains table "\t—\t" "The table marks missing values"))
+
             testCase "uses one fixed Unix location" locations
             testCase "atomic writes use 0600 files and 0700 directories" atomicPermissions
             testCase "refuses malformed unknown secret and oversized members" members

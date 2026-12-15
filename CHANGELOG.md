@@ -4,6 +4,9 @@
 
 ### Action required
 
+- Parse `operation-id UUID` for CLI-generated operation IDs on stderr before `call` and `batch` dispatch.
+- Restart an interrupted case-list traversal when its cursor used a different order. Choose `--order reference` to keep sorting by issued reference.
+
 - On glibc Linux, move CLI use to a musl system such as Alpine, or use the Web workspace: releases no longer publish `claimgrind-cli-linux-x64.tar.gz`.
 - Install the musl build of the .NET runtime to run a Linux CLI archive; the archives start only through the musl loader.
 
@@ -19,6 +22,9 @@
 
 ### Changes
 
+- Case views default to earliest reminder, oldest received date or latest case-fact change. Case lists report the order used.
+- CLI configuration saves confirm the profile and settings on stderr. Text `configure --show` displays plain values and their sources.
+
 - Releases publish a CLI for Linux ARM64 on musl, `claimgrind-cli-linux-musl-arm64.tar.gz`, beside the Linux x64 musl and macOS ARM64 archives.
 - The server image runs on the Alpine ASP.NET runtime with full ICU data, time-zone data and CA certificates; it includes a shell and stays Linux x64.
 - The server image no longer contains the unused `claimgrind-server` apphost; its `dotnet claimgrind-server.dll` entrypoint and container commands are unchanged.
@@ -27,6 +33,8 @@
 - The server image carries one corresponding-source archive, served at `/SOURCE.tar.gz`.
 
 ### Fixed
+
+- A missing choice in an operation or grant scope asks the user to choose an option.
 
 - Reject invalid selected language and display locale settings before dispatch. Copy a CLI profile without either or both private trust roots.
 
@@ -53,6 +61,8 @@
 - Web requests with an authenticated cookie lacking stored credential proof now refuse before Core access.
 
 ### Contributors
+
+- Native acceptance verifies declared shards against discovered tests and reports session headroom. The opt-in scale stage checks growth on synthetic cases.
 
 - CI retains short-lived amd64 server and identity payload evidence alongside the release candidate for cross-host comparison.
 - Canonical value codecs live in ValueFormat. The published CLI excludes RecordFormat.

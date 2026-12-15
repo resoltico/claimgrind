@@ -26,6 +26,17 @@ for (const path of readdirSync(resolve(root, "src"), { recursive: true, encoding
     continue;
   }
   const source = readFileSync(resolve(root, "src", path), "utf8");
+  // Omitted case order is resolved by the service. An explicit reference order remains legal.
+  if (
+    /\.tsx?$/u.test(path) &&
+    /\b(?:order|effectiveOrder)\s*\?\?\s*["'](?:REFERENCE|RECENT|RECEIVED|NEXT_REMINDER)["']/u.test(
+      source,
+    )
+  ) {
+    identifierFindings.push(
+      `${path}: the case order fallback must come from the service response.`,
+    );
+  }
   // Read quoted tokens while skipping comments; URL strings remain whole literals.
   for (const match of source.matchAll(
     /\/\/[^\n]*|\/\*[\s\S]*?\*\/|(["'\x60])((?:\\.|(?!\1)[^\r\n])*)\1/gu,

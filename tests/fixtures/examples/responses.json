@@ -630,6 +630,7 @@
         "outcome": {
           "kind": "SUCCEEDED",
           "data": {
+            "order": "RECENT",
             "viewCounts": [],
             "items": [
               {

@@ -22,7 +22,7 @@ let tests =
             task {
                 let filter =
                     { CaseListFilter.empty<string> with
-                        Order = CaseListOrder.Recent
+                        Order = Some CaseListOrder.Recent
                     }
 
                 let admitted =

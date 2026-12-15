@@ -73,6 +73,7 @@ type ExactCaseReference =
 
 type CaseSummaryPage =
     {
+        Order: CaseListOrder
         Basis: WorkDateBasis
         Items: CaseSummary list
         Offers: InstallationOffer list

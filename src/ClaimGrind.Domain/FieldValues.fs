@@ -33,6 +33,11 @@ type FieldValueKind =
     | Reason
 
 module FieldValueKind =
+    let missing =
+        function
+        | FieldValueKind.ClosureOutcome -> Violation.ChoiceRequired
+        | _ -> Violation.TextRequired
+
     let vocabulary =
         Vocabulary.ofUnion<FieldValueKind> "fieldValueKind" TokenCasing.ScreamingSnake None
 
@@ -85,7 +90,14 @@ module FieldValue =
         | FieldValueKind.ClosureOutcome ->
             Vocabulary.tryParse ClosureOutcome.vocabulary value
             |> Option.map (Admitted.Outcome >> Ok)
-            |> Option.defaultValue (Error Violation.ClosureOutcomeFormat)
+            |> Option.defaultValue (
+                Error(
+                    if System.String.IsNullOrWhiteSpace value then
+                        Violation.ChoiceRequired
+                    else
+                        Violation.ClosureOutcomeFormat
+                )
+            )
         | FieldValueKind.ActorId
         | FieldValueKind.HandlingSummary
         | FieldValueKind.PlannedDate

@@ -981,7 +981,7 @@ export const prepareWorklistDensity = async (browser: Browser, baseURL: string) 
           ...(number === 1
             ? {
                 "input:parties": [
-                  { "input:partyRole": "CLAIMANT", "input:partyName": "Sample claimant" },
+                  { "input:partyRole": "CLAIMANT", "input:partyName": "Synthetic claimant 12453" },
                 ],
               }
             : {}),

@@ -458,6 +458,69 @@ let private literalLifecycle (database: PostgresFixture.Database) =
                 Limit = 50
             }
 
+        do!
+            DatabaseSession.transaction
+                database.OwnerSource
+                Data.IsolationLevel.ReadCommitted
+                token
+                (fun connection _ ->
+                    task {
+                        let! _ =
+                            DatabaseSession.execute
+                                connection
+                                "SET LOCAL enable_seqscan=off"
+                                [||]
+                                token
+
+                        let cases =
+                            [
+                                CaseView.NeedsAttention, "cases_follow_up"
+                                CaseView.DueToday, "reminders_parent"
+                                CaseView.Unassigned, "cases_received"
+                                CaseView.All, "cases_recent"
+                            ]
+
+                        for view, expectedIndex in cases do
+                            let original = query DateTimeOffset.UtcNow
+                            let selection = original.Selection
+
+                            let defaults =
+                                { original with
+                                    Selection =
+                                        { selection with
+                                            Filter =
+                                                { CaseListFilter.empty with
+                                                    View = Some view
+                                                }
+                                        }
+                                }
+
+                            let sql, parameters = TransactionPages.caseQuery defaults
+
+                            let! plan =
+                                DatabaseSession.rows connection ("EXPLAIN " + sql) parameters token
+
+                            let text =
+                                plan
+                                |> List.map (DatabaseSession.value<string> 0)
+                                |> String.concat "\n"
+
+                            Expect.stringContains
+                                text
+                                expectedIndex
+                                $"The {view} default can use its supporting index"
+
+                            if view = CaseView.DueToday then
+                                Expect.stringContains
+                                    text
+                                    "Index Scan using cases_pkey"
+                                    "The due-day index narrows cases before sorting them"
+                            else
+                                Expect.isFalse
+                                    (text.Contains("Sort Key:"))
+                                    $"The {view} order is satisfied by the scan"
+                    })
+
         let selected (page: ClaimGrind.Application.Storage.Page<CasePageItem, CaseListPosition>) =
             page.Items
             |> List.map (fun item -> caseAlias database.Fixture item.Case.CaseId)

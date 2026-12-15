@@ -828,5 +828,10 @@
     "text": "--confirm {value}를 사용하세요.",
     "source": "32a82133bf0d",
     "machineMade": true
+  },
+  "cli.configuration.saved": {
+    "text": "{settings} 설정을 {profile}에 저장했습니다.",
+    "source": "3b16de1c295b",
+    "machineMade": true
   }
 }

@@ -132,20 +132,24 @@ const WorkChoice = ({ query, onChange, input }: Props & { input: (typeof inputs)
     />
   );
 };
-const OrderControl = ({ query, onChange }: Props) => {
+type OrderProps = { effectiveOrder?: WorklistQuery["order"] };
+const OrderControl = ({ query, onChange, effectiveOrder }: Props & OrderProps) => {
   const p = usePresentation();
   const options = queryInput(apiEndpoints.caseList, "input:order").choices;
   return (
     <Select
       inlineLabel
       label={p.text("input.order.label")}
-      value={query.order ?? "REFERENCE"}
-      options={options
-        .filter((order) => isTerm("caseOrder", order))
-        .map((order) => ({ value: order, label: p.term("caseOrder", order) }))}
+      value={query.order ?? effectiveOrder ?? ""}
+      options={[
+        { value: "", label: p.text("input.order.default") },
+        ...options
+          .filter((order) => isTerm("caseOrder", order))
+          .map((order) => ({ value: order, label: p.term("caseOrder", order) })),
+      ]}
       onChange={(value) => {
-        const manual = query;
-        onChange({ ...manual, order: isTerm("caseOrder", value) ? value : "REFERENCE" });
+        const { order: _order, ...filters } = query;
+        onChange(isTerm("caseOrder", value) ? { ...filters, order: value } : filters);
       }}
     />
   );
@@ -200,7 +204,13 @@ export const WorklistFilters = ({
   exportAction,
   additionalFilters,
   allInDialog = false,
-}: Props & { exportAction?: ReactNode; additionalFilters?: ReactNode; allInDialog?: boolean }) => {
+  effectiveOrder,
+}: Props &
+  OrderProps & {
+    exportAction?: ReactNode;
+    additionalFilters?: ReactNode;
+    allInDialog?: boolean;
+  }) => {
   const p = usePresentation();
   const [draft, setDraft] = useState<WorklistQuery | null>(null);
   const [invalid, setInvalid] = useState<ReturnType<typeof invalidCaseDateEnd>>();
@@ -233,7 +243,7 @@ export const WorklistFilters = ({
         .map((input) => (
           <WorkChoice key={input.key} input={input} query={selection} onChange={change} />
         ))}
-      <OrderControl query={selection} onChange={change} />
+      <OrderControl query={selection} onChange={change} effectiveOrder={effectiveOrder} />
     </>
   );
   return (

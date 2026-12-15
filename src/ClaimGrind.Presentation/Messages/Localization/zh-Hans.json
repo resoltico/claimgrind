@@ -2350,8 +2350,8 @@
     "machineMade": true
   },
   "input.order.rule": {
-    "text": "按参考编号、案件资料的最近更改、收到日期或最早的待处理提醒日期排序。更改按从新到旧排列。收到日期和提醒日期按从早到晚排列，无日期的排在最后。相同时按参考编号排列。",
-    "source": "9bf08ffbeef7",
+    "text": "按参考编号、案件资料的最近更改、收到日期或最早的待处理提醒日期排序。更改按从新到旧排列。收到日期和提醒日期按从早到晚排列，无日期的排在最后。相同时按参考编号排列。如果未选择排序方式，则使用所选视图的默认顺序。",
+    "source": "9a919648bf83",
     "machineMade": true
   },
   "input.order.hint": {
@@ -6482,6 +6482,16 @@
   "notice.next.refreshPrecondition": {
     "text": "请读取当前记录，然后重新审阅更改。",
     "source": "3592557ebc93",
+    "machineMade": true
+  },
+  "diagnostic.CHOICE_REQUIRED": {
+    "text": "请选择一个选项。",
+    "source": "0a2d6b586843",
+    "machineMade": true
+  },
+  "input.order.default": {
+    "text": "视图默认顺序",
+    "source": "eba66bc69b62",
     "machineMade": true
   }
 }

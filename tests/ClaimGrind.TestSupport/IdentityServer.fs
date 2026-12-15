@@ -93,11 +93,55 @@ let private keycloakImage (lines: seq<string>) =
         invalidOp
             "deployment/Dockerfile must declare one digest-pinned Keycloak image in its keycloak stage."
 
-type Identity(origin: string, accessTokenLifespan: int, accounts: IdentityRealm.Account list) =
-    let image =
-        Path.Combine(RepositoryRoot.find (), "deployment", "Dockerfile")
-        |> File.ReadLines
-        |> keycloakImage
+let private pinnedImage () =
+    Path.Combine(RepositoryRoot.find (), "deployment", "Dockerfile")
+    |> File.ReadLines
+    |> keycloakImage
+
+// Share the augmented server image only. Each fixture imports fresh realms and generates its
+// own credentials, keys and runtime data in an independently owned container.
+let private optimizedImage =
+    lazy
+        let context = Directory.CreateTempSubdirectory("claimgrind-identity-build-")
+        let path = Path.Combine(context.FullName, "Dockerfile")
+        let image = pinnedImage ()
+
+        File.WriteAllText(
+            path,
+            $"FROM {image}\nRUN /opt/keycloak/bin/kc.sh build --db=dev-file --cache=local\n"
+        )
+
+        try
+            let timer = System.Diagnostics.Stopwatch.StartNew()
+
+            let configured =
+                ImageFromDockerfileBuilder()
+                    .WithName("claimgrind-identity-test:" + Guid.NewGuid().ToString("N"))
+                    .WithDockerfileDirectory(context.FullName)
+                    .WithDeleteIfExists(false)
+                    .WithCleanUp(true)
+                    .Build()
+
+            use deadline = new CancellationTokenSource(TimeSpan.FromMinutes 3.)
+            configured.CreateAsync(deadline.Token).GetAwaiter().GetResult()
+
+            Console.WriteLine(
+                $"Acceptance identity image preparation: {timer.Elapsed.TotalSeconds:F2}s"
+            )
+
+            configured.FullName
+        finally
+            context.Delete true
+
+type Identity
+    (
+        origin: string,
+        accessTokenLifespan: int,
+        accounts: IdentityRealm.Account list,
+        ?optimized: bool
+    ) =
+    let optimized = defaultArg optimized false
+    let image = if optimized then optimizedImage.Value else pinnedImage ()
 
     let realm: IdentityRealm.Definition =
         {
@@ -175,13 +219,19 @@ type Identity(origin: string, accessTokenLifespan: int, accounts: IdentityRealm.
                 FilePath.Of "/opt/keycloak/data/import/foreign.json"
             )
             .WithCommand(
-                "start-dev",
-                "--http-enabled=false",
-                "--hostname-strict=false",
-                "--https-certificate-file=/opt/keycloak/conf/server.crt",
-                "--https-certificate-key-file=/opt/keycloak/conf/server.key",
-                "--import-realm",
-                "--log-level=warn"
+                [|
+                    if optimized then
+                        "start"
+                        "--optimized"
+                    else
+                        "start-dev"
+                    "--http-enabled=false"
+                    "--hostname-strict=false"
+                    "--https-certificate-file=/opt/keycloak/conf/server.crt"
+                    "--https-certificate-key-file=/opt/keycloak/conf/server.key"
+                    "--import-realm"
+                    "--log-level=warn"
+                |]
             )
             .WithWaitStrategy(Wait.ForUnixContainer().UntilInternalTcpPortIsAvailable(8443))
             .Build()

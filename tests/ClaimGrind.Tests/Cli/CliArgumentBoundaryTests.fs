@@ -271,7 +271,7 @@ let tests =
                             [ CaseStatus.Closed; CaseStatus.Opened ]
                             [ CaseProgress.PartlyPaid; CaseProgress.Decided ]
                             (Some text)
-                            CaseListOrder.Recent
+                            (Some CaseListOrder.Recent)
 
                     let hint =
                         ControlHints.link (
@@ -310,7 +310,7 @@ let tests =
 
                     Expect.equal
                         request.Filter.Order
-                        CaseListOrder.Recent
+                        (Some CaseListOrder.Recent)
                         "Named selection is unchanged"
 
                     Expect.equal request.Page.Limit 17 "Pagination stays a named argument")

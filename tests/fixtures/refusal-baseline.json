@@ -771,7 +771,7 @@
         },
         {
           "field": "kind",
-          "code": "TEXT_REQUIRED"
+          "code": "CHOICE_REQUIRED"
         },
         {
           "field": "doneOn",

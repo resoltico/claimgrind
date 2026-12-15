@@ -873,11 +873,11 @@ try {
     [path.join(root, "eng/source-archive.sh"), path.join(root, "SOURCE.tar.gz")],
     120_000,
   );
-  compose("build", "identity");
+  compose("build");
   progress("readiness-negative");
   rejectUnstartedIdentity();
   progress("build-and-start");
-  compose("up", "--build", "--detach", "--wait", "--wait-timeout", "240");
+  compose("up", "--no-build", "--detach", "--wait", "--wait-timeout", "240");
   qualifyIdentityMemory();
   const ca = readFileSync(path.join(configuration, "ca.pem"));
   await awaitReady(origin, ca);

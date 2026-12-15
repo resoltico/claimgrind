@@ -764,6 +764,28 @@ wrapping keys together under your recovery policy. Rewrapping the installation r
 the active encryption generation are separate owner operations. Rotating the active generation
 requires clients to start cursor traversals again.
 
+## Installation sizing
+
+The sizing probe covers installations with up to 2,000 case records on an Apple M4 Mac with
+32 GiB of RAM and 7.75 GiB assigned to Docker Desktop. The workload uses synthetic case facts,
+installation-wide access and no attachment payloads. Treat the observed times as planning inputs
+for this workload. Qualification at larger sizes depends on the number of cases, retained effects,
+grant distribution, reminder density and attachment bytes.
+
+| Cases | Writes per second | First-page case reads | Case summary | Work views | Web worklist | Complete CSV | Verify |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2,000 | 8.1 | 27–100 ms | 22 ms | 20 ms | 0.35 s | 0.93 s | 5.89 s |
+
+API read timings are medians after sign-in. Client-credentials sign-in took 30 ms separately.
+Web timing measures a signed-in reload. Write rate includes the CLI, authentication and recording
+a 200-case batch. Verification includes starting the administration container.
+
+Queue counts and summary aggregates visit the authorized selection. A snapshot continuation also
+checks its selection witness. Full CSV export processes every selected row, and verification
+reads retained effects and checks their projections and attachments. Plan for those costs to grow
+with the selected or retained data. Use the [scale stage](contributing.md#verification) to measure
+the intended workload on representative infrastructure.
+
 ## Monitoring
 
 The host closes admission on stop and starts one monotonic 30-second budget. A mutation that

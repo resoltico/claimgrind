@@ -756,7 +756,7 @@ let tests =
                     RegionRole.Details
                 ]
                 (fun () -> CaseScreen.view ResponseExamples.caseRead)
-            matches "case list" [ RegionRole.Results ] (fun () ->
+            matches "case list" [ RegionRole.Results; RegionRole.Facts ] (fun () ->
                 data Api.caseList |> CaseListScreen.view)
             matches "paged payments" [ RegionRole.Identity; RegionRole.Payments ] (fun () ->
                 data Api.casePayments |> PaymentsScreen.page)

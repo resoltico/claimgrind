@@ -40,6 +40,7 @@ let private walk fixture (filter: CaseListFilter<string>) limit (membership: Exp
             fixture
             { CaseListFilter.empty with
                 Order = filter.Order
+                View = filter.View
             }
         |> List.filter (fun row -> Set.contains row.Reference names)
 
@@ -104,7 +105,7 @@ let private namedQueues fixture =
                     [ CaseStatus.Opened ]
                     [ CaseProgress.Undecided ]
                     None
-                    CaseListOrder.Reference,
+                    (Some CaseListOrder.Reference),
                 [ "mix-04" ]
                 "decided and unpaid",
                 CaseListFilter.create
@@ -112,19 +113,24 @@ let private namedQueues fixture =
                     []
                     [ CaseProgress.Decided ]
                     None
-                    CaseListOrder.Reference,
+                    (Some CaseListOrder.Reference),
                 [ "work-02"; "Work-11" ]
                 "closed",
-                CaseListFilter.create [] [ CaseStatus.Closed ] [] None CaseListOrder.Reference,
+                CaseListFilter.create
+                    []
+                    [ CaseStatus.Closed ]
+                    []
+                    None
+                    (Some CaseListOrder.Reference),
                 [ "work-02"; "work-05"; "work-06"; "work-08"; "WORK-09"; "Work-10" ]
                 "voided",
-                CaseListFilter.create [ Lifecycle.Voided ] [] [] None CaseListOrder.Reference,
+                CaseListFilter.create [ Lifecycle.Voided ] [] [] None (Some CaseListOrder.Reference),
                 [ "work-03"; "work-07"; "work-08"; "WORK-09"; "Work-10"; "Work-12" ]
                 "erased",
-                CaseListFilter.create [ Lifecycle.Erased ] [] [] None CaseListOrder.Reference,
+                CaseListFilter.create [ Lifecycle.Erased ] [] [] None (Some CaseListOrder.Reference),
                 [ "work-13" ]
                 "recent",
-                CaseListFilter.create [] [] [] None CaseListOrder.Recent,
+                CaseListFilter.create [] [] [] None (Some CaseListOrder.Recent),
                 [
                     "mix-04"
                     "work-13"
@@ -221,7 +227,12 @@ let private facets fixture =
                         for progress in progressSets do
                             for order in orders do
                                 let filter =
-                                    CaseListFilter.create lifecycle status progress None order
+                                    CaseListFilter.create
+                                        lifecycle
+                                        status
+                                        progress
+                                        None
+                                        (Some order)
 
                                 let rows = expected fixture filter
 
@@ -287,7 +298,7 @@ let private search fixture =
 
         for text, references in samples do
             for order in orders do
-                let filter = CaseListFilter.create [] [] [] (Some text) order
+                let filter = CaseListFilter.create [] [] [] (Some text) (Some order)
 
                 let rows =
                     expected fixture filter
@@ -340,11 +351,21 @@ let private cursorBinding fixture =
 
         let changes =
             [
-                CaseListFilter.create [ Lifecycle.Active ] [] [] None CaseListOrder.Reference
-                CaseListFilter.create [] [ CaseStatus.Opened ] [] None CaseListOrder.Reference
-                CaseListFilter.create [] [] [ CaseProgress.Decided ] None CaseListOrder.Reference
-                CaseListFilter.create [] [] [] (Some "Rīgas") CaseListOrder.Reference
-                CaseListFilter.create [] [] [] None CaseListOrder.Recent
+                CaseListFilter.create [ Lifecycle.Active ] [] [] None (Some CaseListOrder.Reference)
+                CaseListFilter.create
+                    []
+                    [ CaseStatus.Opened ]
+                    []
+                    None
+                    (Some CaseListOrder.Reference)
+                CaseListFilter.create
+                    []
+                    []
+                    [ CaseProgress.Decided ]
+                    None
+                    (Some CaseListOrder.Reference)
+                CaseListFilter.create [] [] [] (Some "Rīgas") (Some CaseListOrder.Reference)
+                CaseListFilter.create [] [] [] None (Some CaseListOrder.Reference)
                 { all with View = Some CaseView.All }
             ]
 

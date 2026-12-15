@@ -259,20 +259,13 @@ module RequestCodecs =
                 (defaultArg statuses [])
                 (defaultArg progress [])
                 text
-                (defaultArg order CaseListOrder.Reference))
+                order)
         : Fields<CaseListFilter<string>, _>)
         |> optionalChoices "lifecycle" _.Lifecycles Lifecycle.vocabulary
         |> optionalChoices "status" _.Statuses CaseStatus.vocabulary
         |> optionalChoices "progress" _.Progress CaseProgress.vocabulary
         |> optionalField "text" _.Text text
-        |> optionalField
-            "order"
-            (fun value ->
-                if value.Order = CaseListOrder.Reference then
-                    None
-                else
-                    Some value.Order)
-            (VocabularyCodec.create CaseListOrder.vocabulary)
+        |> optionalField "order" _.Order (VocabularyCodec.create CaseListOrder.vocabulary)
 
     let private dateFilter field =
         optionalField (CaseDateFilter.token field) (Map.tryFind field) CalendarDateCodecs.value

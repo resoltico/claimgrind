@@ -158,7 +158,7 @@ let private read core text statuses limit =
         {
             ConsistentSnapshot = None
             Page = { AfterCursor = None; Limit = limit }
-            Filter = CaseListFilter.create [] statuses [] (Some text) CaseListOrder.Reference
+            Filter = CaseListFilter.create [] statuses [] (Some text) (Some CaseListOrder.Reference)
         }
         CancellationToken.None
     |> fun task -> task.GetAwaiter().GetResult()
@@ -190,6 +190,7 @@ let tests =
                         let all =
                             { CaseListFilter.empty with
                                 View = Some CaseView.All
+                                Order = Some CaseListOrder.Reference
                             }
 
                         let read filter after limit =

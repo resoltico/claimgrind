@@ -114,6 +114,39 @@ let publish root directory name =
 
     Path.Combine(output, ThirdPartyNoticeAssets.assemblyName root name + ".dll")
 
+// Each fixture owns a writable copy because published-asset tests deliberately damage their copy.
+let private fixturePayloads =
+    lazy
+        let root = RepositoryRoot.find ()
+        let directory = FixtureFiles.directory ()
+
+        let timer = Stopwatch.StartNew()
+        let cli = publish root directory "ClaimGrind.Cli"
+        let server = publish root directory "ClaimGrind.Server"
+        Console.WriteLine($"Acceptance publication: {timer.Elapsed.TotalSeconds:F2}s")
+        AppDomain.CurrentDomain.ProcessExit.Add(fun _ -> Directory.Delete(directory, true))
+        cli, server
+
+let fixturePayload directory =
+    let copy (binary: string) =
+        let source = Path.GetDirectoryName binary |> nonNull
+        let target = Path.Combine(directory, Path.GetFileName source)
+        Directory.CreateDirectory target |> ignore
+
+        for file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories) do
+            let destination = Path.Combine(target, Path.GetRelativePath(source, file))
+
+            Directory.CreateDirectory(Path.GetDirectoryName destination |> nonNull)
+            |> ignore
+
+            File.Copy(file, destination)
+            File.SetUnixFileMode(destination, File.GetUnixFileMode file)
+
+        Path.Combine(target, Path.GetFileName binary)
+
+    let cli, server = fixturePayloads.Value
+    copy cli, copy server
+
 let publicationFailure () =
     let directory = FixtureFiles.directory ()
 

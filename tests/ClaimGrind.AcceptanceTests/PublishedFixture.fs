@@ -179,18 +179,25 @@ let private startPrerequisites
         use identityHttp = controlClient identity.Root ignore
         identityHttp.MaxResponseContentBufferSize <- 65536L
 
-        let ready (start: CancellationToken -> Task) =
+        let ready name (start: CancellationToken -> Task) =
             task {
                 try
+                    let timer = System.Diagnostics.Stopwatch.StartNew()
                     do! start startup.Token
+
+                    Console.WriteLine(
+                        $"Acceptance prerequisite {name}: {timer.Elapsed.TotalSeconds:F2}s"
+                    )
                 with error ->
                     startup.Cancel()
                     return raise error
             }
 
-        let databaseReady = ready (fun token -> postgres.StartAsync token)
-        let witnessReady = ready (fun token -> witness.StartAsync token)
-        let identityReady = ready (fun token -> identity.Start(identityHttp, token) :> Task)
+        let databaseReady = ready "PostgreSQL" (fun token -> postgres.StartAsync token)
+        let witnessReady = ready "witness" (fun token -> witness.StartAsync token)
+
+        let identityReady =
+            ready "identity" (fun token -> identity.Start(identityHttp, token) :> Task)
         // Await both tasks even on refusal before fixture teardown disposes their containers.
         do! Task.WhenAll([| databaseReady :> Task; witnessReady :> Task; identityReady :> Task |])
     }
@@ -388,7 +395,12 @@ type Fixture(?corePermits: int) =
             let backendPort = hold (FixtureFiles.port ())
 
             let identity =
-                new IdentityServer.Identity(originPort.Https, 300, IdentityRealm.workflowAccounts)
+                new IdentityServer.Identity(
+                    originPort.Https,
+                    300,
+                    IdentityRealm.workflowAccounts,
+                    optimized = true
+                )
 
             owned.Insert(
                 0,
@@ -696,8 +708,10 @@ type Fixture(?corePermits: int) =
 
     member _.Start() =
         task {
-            cli <- PublishedProcesses.publish root directory "ClaimGrind.Cli"
-            webBinary <- PublishedProcesses.publish root directory "ClaimGrind.Server"
+            let timer = System.Diagnostics.Stopwatch.StartNew()
+            let cliPayload, serverPayload = PublishedProcesses.fixturePayload directory
+            cli <- cliPayload
+            webBinary <- serverPayload
             admin <- webBinary
             do! startPrerequisites postgres witness identity
             adminEnvironment["CLAIMGRIND_DATA_KEY_FILE"] <- dataKeyFile
@@ -765,6 +779,8 @@ type Fixture(?corePermits: int) =
                         serviceClientId = "service"
                     |})
             |> ignore
+
+            Console.WriteLine($"Acceptance fixture start: {timer.Elapsed.TotalSeconds:F2}s")
         }
 
     interface IAsyncDisposable with

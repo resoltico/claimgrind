@@ -179,7 +179,8 @@ module Cursors =
                 filter.Text
                 |> Option.map (CaseSearchText.value >> JsonValue.String)
                 |> Option.defaultValue JsonValue.Null
-                "order", JsonValue.String(CaseListOrder.token filter.Order)
+                "order",
+                JsonValue.String(CaseListOrder.token (CaseListFilter.effectiveOrder filter))
                 "nextReminderTiming",
                 filter.NextReminderTiming
                 |> Option.map (NextReminderTiming.token >> JsonValue.String)
@@ -269,7 +270,7 @@ module Cursors =
 
     let encodeCases installation (filter: CaseListFilter<CaseSearchText>) position =
         let after =
-            match filter.Order, position with
+            match (CaseListFilter.effectiveOrder filter), position with
             | CaseListOrder.Reference, CaseListPosition.Reference reference ->
                 JsonValue.Object [ "reference", JsonValue.String(CaseReference.key reference) ]
             | CaseListOrder.Recent, CaseListPosition.Recent(changedAt, reference) ->
@@ -358,7 +359,7 @@ module Cursors =
                                  "v", JsonValue.Integer 1L ] when
                 CanonicalWriter.bytes filters = CanonicalWriter.bytes (caseFilters filter)
                 ->
-                casePosition filter.Order after
+                casePosition (CaseListFilter.effectiveOrder filter) after
             | _ -> None)
             token
 

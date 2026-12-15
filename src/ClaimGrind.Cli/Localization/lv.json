@@ -828,5 +828,10 @@
     "text": "Izmantojiet --confirm {value}.",
     "source": "32a82133bf0d",
     "machineMade": true
+  },
+  "cli.configuration.saved": {
+    "text": "Iestatījumi {settings} ir saglabāti failā {profile}.",
+    "source": "3b16de1c295b",
+    "machineMade": true
   }
 }

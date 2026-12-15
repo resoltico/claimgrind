@@ -4,6 +4,9 @@ open ClaimGrind.Domain
 open ClaimGrind.Domain.Inputs
 
 module internal CaseParsing =
+    let private missing field =
+        (BusinessField.describe field).Kind |> FieldValueKind.missing
+
     /// Keep independently parsed scalars through current admission.
     let values (inputs: InputMap) =
         inputs.Values
@@ -18,7 +21,7 @@ module internal CaseParsing =
                     | InputValue.Text raw ->
                         FieldValue.parse (BusinessField.describe field).Kind raw |> Result.map Some
                     | InputValue.Null -> Ok None
-                    | _ -> Error Violation.TextRequired
+                    | _ -> Error(missing field)
 
                 Some(field, parsed)
             | _ -> None)
@@ -32,7 +35,7 @@ module internal CaseParsing =
             | Some(Ok None) when (BusinessField.describe field).AllowsAbsence -> None
             | Some(Ok(Some value)) -> Some(field, Ok value)
             | Some(Error issue) -> Some(field, Error issue)
-            | _ -> Some(field, Error Violation.TextRequired))
+            | _ -> Some(field, Error(missing field)))
 
     let registration admit values =
         fields RecordGroup.Registration values
@@ -73,9 +76,9 @@ module internal CaseParsing =
                 let parsed =
                     match Map.tryFind field values with
                     | Some(Ok None) when not (BusinessField.describe field).AllowsAbsence ->
-                        Error Violation.TextRequired
+                        Error(missing field)
                     | Some value -> value
-                    | None -> Error Violation.TextRequired
+                    | None -> Error(missing field)
 
                 Some(field, parsed))
 

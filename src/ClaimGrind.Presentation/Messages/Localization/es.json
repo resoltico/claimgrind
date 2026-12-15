@@ -2350,8 +2350,8 @@
     "machineMade": true
   },
   "input.order.rule": {
-    "text": "Ordene por referencia, último cambio de datos del expediente, fecha de recepción o primera fecha de recordatorio pendiente. Los cambios más recientes aparecen primero. Las fechas de recepción y de recordatorio más antiguas aparecen primero y las que faltan, al final. La referencia resuelve los empates.",
-    "source": "9bf08ffbeef7",
+    "text": "Ordene por referencia, último cambio de datos del expediente, fecha de recepción o primera fecha de recordatorio pendiente. Los cambios más recientes aparecen primero. Las fechas de recepción y de recordatorio más antiguas aparecen primero y las que faltan, al final. La referencia resuelve los empates. Si no elige un orden, se aplica el orden predeterminado de la vista seleccionada.",
+    "source": "9a919648bf83",
     "machineMade": true
   },
   "input.order.hint": {
@@ -6482,6 +6482,16 @@
   "notice.next.refreshPrecondition": {
     "text": "Lea el registro actual y vuelva a revisar el cambio.",
     "source": "3592557ebc93",
+    "machineMade": true
+  },
+  "diagnostic.CHOICE_REQUIRED": {
+    "text": "Elija una opción.",
+    "source": "0a2d6b586843",
+    "machineMade": true
+  },
+  "input.order.default": {
+    "text": "Orden predeterminado de la vista",
+    "source": "eba66bc69b62",
     "machineMade": true
   }
 }

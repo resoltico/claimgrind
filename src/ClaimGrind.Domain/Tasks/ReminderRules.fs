@@ -22,7 +22,7 @@ module internal ReminderRules =
                     Vocabulary.tryParse ReminderKind.vocabulary token
                     |> Option.map Ok
                     |> Option.defaultValue (
-                        Error(Parsing.issue InputTarget.ReminderPlanKind Violation.TextRequired)
+                        Error(Parsing.issue InputTarget.ReminderPlanKind Violation.ChoiceRequired)
                     ))
 
         Admission.map2

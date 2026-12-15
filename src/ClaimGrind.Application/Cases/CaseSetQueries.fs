@@ -342,7 +342,12 @@ module internal CaseSetQueries =
                                                         return
                                                             Outcome.Succeeded
                                                                 {
-                                                                    CaseSummaryPage.Basis =
+                                                                    CaseSummaryPage.Order =
+                                                                        CaseListFilter
+                                                                            .effectiveOrder
+                                                                            selection.Selection
+                                                                                .Filter
+                                                                    Basis =
                                                                         selection.Selection
                                                                             .DateBasis
                                                                     Items = items

@@ -8,6 +8,8 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+from acceptance_shards import JOB_MINUTES, manifest
+
 
 ALWAYS_REQUIRED = {"configuration", "lint", "unit", "release_artifacts", "distribution"}
 PRODUCT_CHECKS = {"integration", "server", "frontend", "acceptance_native", "acceptance"}
@@ -193,6 +195,8 @@ def plan():
     )
     outputs = {key: str(value).lower() for key, value in qualification(event, paths).items()}
     outputs.update(
+        native_acceptance=json.dumps({"shard": list(manifest())}, separators=(",", ":")),
+        native_acceptance_job_minutes=str(JOB_MINUTES),
         platforms=json.dumps({"include": platforms}, separators=(",", ":")),
         engines=json.dumps({"include": browser_matrix(full, playwright_changed)}, separators=(",", ":")),
         node_image=pinned_node_image(dockerfile),

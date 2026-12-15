@@ -12,6 +12,7 @@ export const worklistSearchId = "worklist-search";
 
 type Props = {
   query: WorklistQuery;
+  effectiveOrder?: WorklistQuery["order"];
   search: string;
   onSearch: (value: string) => void;
   onChange: (query: WorklistQuery) => void;
@@ -97,6 +98,7 @@ export const WorklistToolbar = (props: Props) => (
     >
       <WorklistFilters
         query={props.query}
+        effectiveOrder={props.effectiveOrder}
         onChange={props.onChange}
         exportAction={props.exportAction}
         additionalFilters={props.additionalFilters}

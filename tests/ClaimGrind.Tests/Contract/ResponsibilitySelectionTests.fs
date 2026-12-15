@@ -24,6 +24,7 @@ let tests =
                     { CaseListFilter.empty<string> with
                         ResponsibleActor = Some actorId
                         View = Some CaseView.All
+                        Order = Some CaseListOrder.Reference
                         Statuses = [ CaseStatus.Closed ]
                     }
 

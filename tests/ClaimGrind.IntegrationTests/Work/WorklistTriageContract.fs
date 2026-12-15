@@ -345,7 +345,7 @@ let internal oldestPaging fixture =
 
         let filter =
             { CaseListFilter.empty<string> with
-                Order = CaseListOrder.Received
+                Order = Some CaseListOrder.Received
             }
 
         let! first = list owner filter None

@@ -375,7 +375,7 @@ for (const task of ["people.grant", "people.admit"] as const) {
 
     await review.click();
     await expect(scope).toHaveAttribute("aria-invalid", "true");
-    await expect(scope).toHaveAccessibleDescription(/A non-blank value is required/u);
+    await expect(scope).toHaveAccessibleDescription(/Choose an option/u);
     await expect(installation).toBeFocused();
 
     const refuse = async (field: typeof id, message: RegExp) => {
@@ -496,7 +496,7 @@ test("admission shows every invalid selector together and keeps errors with thei
 
   await review.click();
   await expect(scope(1)).toHaveAttribute("aria-invalid", "true");
-  await expect(scope(1)).toHaveAccessibleDescription(/A non-blank value is required/u);
+  await expect(scope(1)).toHaveAccessibleDescription(/Choose an option/u);
   await expect(scope(1).getByRole("radio", { name: "All cases", exact: true })).toBeFocused();
   await expectInvalidTargets(2, 3);
   await expect(editor.locator("[data-error-summary] a")).toHaveCount(3);

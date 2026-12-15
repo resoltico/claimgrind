@@ -2350,8 +2350,8 @@
     "machineMade": true
   },
   "input.order.rule": {
-    "text": "참조 번호, 최근 청구 건 정보 변경, 접수일 또는 가장 빠른 미완료 알림 날짜로 정렬하세요. 변경은 최신순입니다. 접수일과 알림 날짜는 오래된 순이며 누락된 날짜는 마지막입니다. 값이 같으면 참조 번호로 정렬합니다.",
-    "source": "9bf08ffbeef7",
+    "text": "참조 번호, 최근 청구 건 정보 변경, 접수일 또는 가장 빠른 미완료 알림 날짜로 정렬하세요. 변경은 최신순입니다. 접수일과 알림 날짜는 오래된 순이며 누락된 날짜는 마지막입니다. 값이 같으면 참조 번호로 정렬합니다.정렬 순서를 선택하지 않으면 선택한 보기의 기본 순서를 사용합니다.",
+    "source": "9a919648bf83",
     "machineMade": true
   },
   "input.order.hint": {
@@ -6482,6 +6482,16 @@
   "notice.next.refreshPrecondition": {
     "text": "현재 기록을 읽고 변경 사항을 다시 검토하세요.",
     "source": "3592557ebc93",
+    "machineMade": true
+  },
+  "diagnostic.CHOICE_REQUIRED": {
+    "text": "옵션을 선택하세요.",
+    "source": "0a2d6b586843",
+    "machineMade": true
+  },
+  "input.order.default": {
+    "text": "보기 기본 정렬",
+    "source": "eba66bc69b62",
     "machineMade": true
   }
 }
