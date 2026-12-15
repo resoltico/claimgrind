@@ -156,10 +156,7 @@ module internal CliConfigure =
             let row label value source =
                 label
                 + "\t"
-                + (value
-                   |> Option.map (fun (text: string) ->
-                       text.Replace("\t", "\\t").Replace("\r", "\\r").Replace("\n", "\\n"))
-                   |> Option.defaultValue "—")
+                + (value |> Option.map TerminalText.data |> Option.defaultValue "—")
                 + "\t"
                 + source
 
@@ -243,7 +240,7 @@ module internal CliConfigure =
                         let message =
                             MessageCatalogs.renderCli
                                 savedLanguage
-                                (CliMessage.ConfigurationSaved(path, settings))
+                                (CliMessage.ConfigurationSaved(TerminalText.data path, settings))
 
                         System.Text.Encoding.UTF8.GetBytes(message + "\n"))
                 | ConfigureAction.CopyWithSystemTrust(directory, endpoint) ->

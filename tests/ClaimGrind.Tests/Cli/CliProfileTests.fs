@@ -280,6 +280,28 @@ let tests =
     testList
         "CLI profile"
         [
+            testCase "configure escapes terminal controls in the profile path" (fun () ->
+                withDirectory (fun scratch ->
+                    let root = Path.Combine(scratch, "synthetic-\u001B[0m")
+                    let read = environment root []
+
+                    let run action =
+                        CliConfigure.runWith read CliPresentationOptions.empty action false
+                        |> snd
+                        |> accepted
+                        |> Encoding.UTF8.GetString
+
+                    for action in [ ConfigureAction.Save values; ConfigureAction.Show ] do
+                        let output = run action
+
+                        Expect.stringContains
+                            output
+                            "synthetic-\\u{001B}[0m"
+                            "The path remains readable"
+
+                        Expect.isFalse
+                            (output.Contains '\u001B')
+                            "The path cannot emit terminal controls"))
             testCase "configure confirms the saved settings and shows plain values" (fun () ->
                 for language, confirmation in [ "en", "Saved "; "de", " wurden in " ] do
                     withDirectory (fun root ->
