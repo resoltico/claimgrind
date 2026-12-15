@@ -75,9 +75,11 @@ type internal ShellSession
         console: ShellConsole,
         processor: RemoteFrameProcessor,
         ?saveAttachment,
-        ?confirmationStalled: unit -> unit
+        ?confirmationStalled: unit -> unit,
+        ?presentation: CliPresentationOptions
     ) =
     let confirmationStalled = defaultArg confirmationStalled ignore
+    let presentation = defaultArg presentation CliPresentationOptions.empty
     let saveAttachment = defaultArg saveAttachment AttachmentFiles.save
     let gate = obj ()
     let mutable active: CancellationTokenSource option = None
@@ -176,9 +178,9 @@ type internal ShellSession
                         processor
                         arguments
                         token
-            | Ok(CliInvocation.Configure(None, _, _)) ->
+            | Ok(CliInvocation.Configure(ConfigureAction.Show, _, _)) ->
                 return unsupported (UsageError.NotApplicable("--show", "shell"))
-            | Ok(CliInvocation.Call | CliInvocation.Batch | CliInvocation.Shell | CliInvocation.Recovery _ | CliInvocation.Configure _) ->
+            | Ok(CliInvocation.Call _ | CliInvocation.Batch _ | CliInvocation.Shell _ | CliInvocation.Recovery _ | CliInvocation.Configure _) ->
                 return unsupported (UsageError.NotApplicable("command", "shell"))
             | Ok(CliInvocation.ConfigurationFailure(reason, json, language)) ->
                 return
@@ -204,7 +206,7 @@ type internal ShellSession
     let execute words =
         task {
             use cancellation = new CancellationTokenSource()
-            let admitted = CliInvocations.admitConfigured words
+            let admitted = CliInvocations.admitWithPresentation presentation words
 
             let language =
                 match admitted with

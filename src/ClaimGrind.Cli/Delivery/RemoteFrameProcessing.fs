@@ -13,14 +13,14 @@ open System.IO
 open System.Threading
 open System.Threading.Tasks
 
-type private RemoteSessionHolder(configuration: RemoteConfiguration option) =
+type private RemoteSessionHolder(load: unit -> Result<RemoteConfiguration, ClientFailure>) =
     let mutable session: RemoteAccessSession option = None
 
     member _.Acquire() =
         match session with
         | Some value -> Ok value
         | None ->
-            match configuration |> Option.map Ok |> Option.defaultWith RemoteConfiguration.load with
+            match load () with
             | Error failure -> Error failure
             | Ok configuration ->
                 match RemoteAccessSession.Open configuration with
@@ -580,8 +580,8 @@ type private RemoteTransport =
     }
 
 module private RemoteTransport =
-    let create configuration =
-        let holder = new RemoteSessionHolder(configuration)
+    let create load =
+        let holder = new RemoteSessionHolder(load)
 
         {
             Invoke = FrameInvocation.invoke holder
@@ -659,7 +659,7 @@ type RemoteFrameProcessor
             },
             language,
             render,
-            RemoteTransport.create None
+            RemoteTransport.create RemoteConfiguration.load
         )
 
     new(input: Stream, output: Stream, errors: Stream, language: string) =
@@ -671,12 +671,20 @@ type RemoteFrameProcessor
             (fun (reply: CliReply) -> reply.Bytes)
         )
 
+    static member internal ForStructured(streams, language, render, preferences) =
+        new RemoteFrameProcessor(
+            streams,
+            language,
+            render,
+            RemoteTransport.create (fun () -> RemoteConfiguration.loadWithPreferences preferences)
+        )
+
     static member internal ForShell(streams, configuration) =
         new RemoteFrameProcessor(
             streams,
             "en",
             (fun (reply: CliReply) -> reply.Bytes),
-            RemoteTransport.create (Some configuration)
+            RemoteTransport.create (fun () -> Ok configuration)
         )
 
     static member internal ForTest(input, output, errors, invoke, discard, ?download) =

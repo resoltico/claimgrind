@@ -221,7 +221,7 @@ let private sourceAttribution () =
         CliProfile.write path values |> accepted
 
         let bytes =
-            CliConfigure.runWith read CliPresentationOptions.empty None true
+            CliConfigure.runWith read CliPresentationOptions.empty ConfigureAction.Show true
             |> snd
             |> accepted
 
@@ -354,7 +354,11 @@ let languageTests =
                             "The stored language is used"
 
                         let shown =
-                            CliConfigure.runWith read CliPresentationOptions.empty None true
+                            CliConfigure.runWith
+                                read
+                                CliPresentationOptions.empty
+                                ConfigureAction.Show
+                                true
                             |> snd
                             |> accepted
 

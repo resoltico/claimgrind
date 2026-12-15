@@ -8,7 +8,20 @@ open ClaimGrind.Wire
 open ClaimGrind.Presentation
 open ClaimGrind.Json
 
+[<RequireQualifiedAccess>]
+type ConfigureAction =
+    | Show
+    | Save of Map<CliSetting, string>
+    | CopyWithSystemTrust of directory: string
+
 module internal CliConfigure =
+    let authoredSettings =
+        function
+        | ConfigureAction.Save values -> Some values
+        | _ -> None
+
+    let private copyFlag = CliCommands.copyWithSystemTrust
+
     let private names =
         CliProfile.fields
         |> List.map (fun (setting, name) -> "--" + CommandGrammar.kebab name, setting)
@@ -38,7 +51,21 @@ module internal CliConfigure =
             |> Option.map (fun (_, key) -> "profile.json " + key)
             |> Option.defaultValue name
 
+        let trustRepair =
+            "claimgrind_system_trust_home=\"$(mktemp -d)\" && "
+            + command
+            + " "
+            + copyFlag
+            + " \"$claimgrind_system_trust_home\" && "
+            + "export XDG_CONFIG_HOME=\"$claimgrind_system_trust_home\" && unset "
+            + InputDiagnostics.settingName CliSetting.OidcTrustRoot
+            + " "
+            + InputDiagnostics.settingName CliSetting.ServiceTrustRoot
+
         match setting, issue with
+        | (CliSetting.OidcTrustRoot | CliSetting.ServiceTrustRoot),
+          ConfigurationIssue.TrustRootRequiresLocalEndpoint ->
+            (if read name |> Option.isSome then name else profileName), trustRepair
         | (CliSetting.Profile | CliSetting.ProfileLanguage | CliSetting.ProfileDisplayLocale),
           ConfigurationIssue.PlatformUnsupported -> name, "claimgrind help configuration"
         | (CliSetting.Profile | CliSetting.ProfileLanguage | CliSetting.ProfileDisplayLocale), _ ->
@@ -129,7 +156,7 @@ module internal CliConfigure =
                 ]
             |> WireWriter.indentedBytes
 
-    let runWith environment preferences updates json =
+    let runWith environment preferences action json =
         let profileResult =
             CliProfile.location environment
             |> Result.bind (fun path ->
@@ -141,14 +168,9 @@ module internal CliConfigure =
         let result =
             profileResult
             |> Result.bind (fun (path, profile) ->
-                match updates with
-                | None ->
+                match action with
+                | ConfigureAction.Show ->
                     display
-                    |> Result.mapError (fun _ ->
-                        ClientFailure.ConfigurationIssue(
-                            CliSetting.DisplayLocale,
-                            ConfigurationIssue.DisplayLocaleUnknown
-                        ))
                     |> Result.map (fun (context, source) ->
                         shown
                             json
@@ -156,10 +178,17 @@ module internal CliConfigure =
                             (context.DisplayLocale, source)
                             path
                             (RemoteConfiguration.settingSources environment profile))
-                | Some updates ->
+                | ConfigureAction.Save updates ->
                     Map.fold (fun values key value -> Map.add key value values) profile updates
                     |> RemoteConfiguration.validatePublic
                     |> Result.bind (CliProfile.write path)
+                    |> Result.map (fun () -> [||])
+                | ConfigureAction.CopyWithSystemTrust directory ->
+                    profile
+                    |> Map.remove CliSetting.OidcTrustRoot
+                    |> Map.remove CliSetting.ServiceTrustRoot
+                    |> RemoteConfiguration.validatePublic
+                    |> Result.bind (CliProfile.writeFresh directory)
                     |> Result.map (fun () -> [||]))
 
         fst language, result
@@ -171,17 +200,29 @@ module internal CliConfigure =
             | VerbOptions.OptionValue.Supplied value -> Ok value
             | _ -> Error(UsageError.MissingValue flag)
 
-        let rec collect show (format: string option) values =
+        let rec collect show copy (format: string option) values =
             function
-            | [] when show && Map.isEmpty values -> Ok(None, (format = Some "json"))
+            | [] when show && Map.isEmpty values && Option.isNone copy ->
+                Ok(ConfigureAction.Show, (format = Some "json"))
             | [] when show -> Error(UsageError.NotApplicable("--show", "configuration updates"))
+            | [] when Option.isSome copy && Map.isEmpty values ->
+                Ok(ConfigureAction.CopyWithSystemTrust(Option.get copy), (format = Some "json"))
+            | [] when Option.isSome copy ->
+                Error(UsageError.NotApplicable(copyFlag, "configuration updates"))
             | [] when Map.isEmpty values -> Error UsageError.SettingRequired
-            | [] -> Ok(Some values, (format = Some "json"))
+            | [] -> Ok(ConfigureAction.Save values, (format = Some "json"))
+            | VerbOptions.Argument.Option(flag, value) :: rest when flag = copyFlag ->
+                if Option.isSome copy then
+                    Error(UsageError.DuplicateOption flag)
+                else
+                    argumentValue flag value
+                    |> Result.bind (fun directory ->
+                        collect show (Some directory) format values rest)
             | VerbOptions.Argument.Option("--show", VerbOptions.OptionValue.Switch) :: rest ->
                 if show then
                     Error(UsageError.DuplicateOption "--show")
                 else
-                    collect true format values rest
+                    collect true copy format values rest
             | VerbOptions.Argument.Option("--show", _) :: _ ->
                 Error(UsageError.NotApplicable("value", "--show"))
             | VerbOptions.Argument.Option("--format", value) :: rest ->
@@ -191,7 +232,7 @@ module internal CliConfigure =
                     argumentValue "--format" value
                     |> Result.bind (fun value ->
                         if value = "text" || value = "json" then
-                            collect show (Some value) values rest
+                            collect show copy (Some value) values rest
                         else
                             Error(UsageError.InvalidChoice("--format", value, [ "text"; "json" ])))
             | VerbOptions.Argument.Option(flag, value) :: rest ->
@@ -202,8 +243,8 @@ module internal CliConfigure =
                 | Some setting ->
                     argumentValue flag value
                     |> Result.bind (fun value ->
-                        collect show format (Map.add setting value values) rest)
+                        collect show copy format (Map.add setting value values) rest)
             | VerbOptions.Argument.Operand _ :: _ ->
                 Error(UsageError.NotApplicable("operand", "configure"))
 
-        VerbOptions.classify [ "--show" ] arguments |> collect false None Map.empty
+        VerbOptions.classify [ "--show" ] arguments |> collect false None None Map.empty

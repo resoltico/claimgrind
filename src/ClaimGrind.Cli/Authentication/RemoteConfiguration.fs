@@ -100,14 +100,15 @@ module RemoteConfiguration =
                     mode read |> Result.map (fun mode -> service, issuer, id, mode))))
 
     let private presentation read =
-        match read CliSetting.Language with
-        | Some value when not (List.contains value LocalizationPolicy.languages) ->
-            refuse CliSetting.Language ConfigurationIssue.LanguageUnknown
-        | _ ->
-            match read CliSetting.DisplayLocale with
-            | Some value when not (List.contains value LocalizationPolicy.displayLocales) ->
-                refuse CliSetting.DisplayLocale ConfigurationIssue.DisplayLocaleUnknown
-            | _ -> Ok()
+        CliLanguage.resolve
+            (fun _ -> None)
+            Map.empty
+            {
+                Language = read CliSetting.Language
+                DisplayLocale = read CliSetting.DisplayLocale
+            }
+        |> snd
+        |> Result.map ignore
 
     let private trustPaths read =
         optionalPath read CliSetting.OidcTrustRoot
@@ -186,6 +187,17 @@ module RemoteConfiguration =
     let internal environment name =
         Environment.GetEnvironmentVariable name |> Option.ofObj
 
-    let load () =
-        sources environment
-        |> Result.bind (fun (_, values) -> fromSettings (fun setting -> fst values[setting]))
+    let private loadWith checkPreferences =
+        CliProfile.location environment
+        |> Result.bind CliProfile.read
+        |> Result.bind (fun profile ->
+            checkPreferences profile
+            |> Result.bind (fun () ->
+                let values = settingSources environment profile
+                fromSettings (fun setting -> fst values[setting])))
+
+    let load () = loadWith (fun _ -> Ok())
+
+    let loadWithPreferences preferences =
+        loadWith (fun profile ->
+            CliLanguage.resolve environment profile preferences |> snd |> Result.map ignore)

@@ -15,7 +15,7 @@ import time
 
 
 class Terminal:
-    def __init__(self, cli, environment, redirect_output=False):
+    def __init__(self, cli, environment, redirect_output=False, arguments=()):
         self.master, slave = pty.openpty()
         self.output = bytearray()
         self.offset = 0
@@ -28,7 +28,7 @@ class Terminal:
 
         try:
             self.child = subprocess.Popen(
-                ["dotnet", cli, "shell"], stdin=slave, stdout=subprocess.PIPE if redirect_output else slave, stderr=slave,
+                ["dotnet", cli, "shell", *arguments], stdin=slave, stdout=subprocess.PIPE if redirect_output else slave, stderr=slave,
                 env=environment, preexec_fn=session, close_fds=True,
             )
         except BaseException:
@@ -63,6 +63,15 @@ class Terminal:
             if self.child.poll() is not None:
                 raise RuntimeError("Shell exited before the expected terminal state")
             self.read(0.05)
+        print(json.dumps({
+            "terminalStateTimeout": True,
+            "expected": literal.decode("utf-8", errors="replace"),
+            "pid": self.child.pid,
+            "childRunning": self.child.poll() is None,
+            "signals": self.signals,
+            "outputAfterLastMatch": self.output[self.offset:][-512:].decode("utf-8", errors="replace"),
+            "outputTail": self.output[-512:].decode("utf-8", errors="replace"),
+        }), file=sys.stderr)
         raise RuntimeError("Shell terminal state deadline")
 
     def send(self, source):
@@ -74,8 +83,8 @@ class Terminal:
         self.expect(b"claimgrind> ")
 
     def signal(self, received):
-        self.signals.append({"signal": received, "atSeconds": time.monotonic() - self.started})
         os.kill(self.child.pid, received)
+        self.signals.append({"signal": received, "sentAtSeconds": time.monotonic() - self.started})
 
     def _wait_exit(self, timeout):
         deadline = time.monotonic() + timeout
@@ -177,6 +186,27 @@ def run(cli, home):
     try:
         terminal.expect(b"claimgrind> ")
         terminal.command(b"case close REF", 64)
+        terminal.send(b"exit\n")
+        terminal.finish(0)
+    finally:
+        terminal.close()
+
+    for setting in ("CLAIMGRIND_LANGUAGE", "CLAIMGRIND_DISPLAY_LOCALE"):
+        terminal = Terminal(cli, environment | {setting: "bad"})
+        try:
+            terminal.expect(setting.encode("ascii"))
+            terminal.expect(("unset " + setting).encode("ascii"))
+            terminal.finish(78)
+            if b"claimgrind> " in terminal.output or b"localFailure" in terminal.output:
+                raise RuntimeError("Invalid shell preferences must refuse admission as text")
+        finally:
+            terminal.close()
+
+    overridden = environment | {"CLAIMGRIND_LANGUAGE": "bad", "CLAIMGRIND_DISPLAY_LOCALE": "bad"}
+    terminal = Terminal(cli, overridden, arguments=("--language", "en", "--display-locale", "en-US"))
+    try:
+        terminal.expect(b"claimgrind> ")
+        terminal.command(b"case list --dry-run", 0)
         terminal.send(b"exit\n")
         terminal.finish(0)
     finally:

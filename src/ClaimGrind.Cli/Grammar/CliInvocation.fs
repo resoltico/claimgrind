@@ -37,14 +37,11 @@ type CliInvocation =
     | CommandHelp of words: string list * rendering: RenderingContext * json: bool
     | Version of json: bool
     | Schema of selection: CliSchema
-    | Call
-    | Batch
-    | Shell
+    | Call of CliPresentationOptions
+    | Batch of CliPresentationOptions
+    | Shell of CliPresentationOptions
     | Recovery of RecoveryInvocation
-    | Configure of
-        updates: Map<CliSetting, string> option *
-        json: bool *
-        preferences: CliPresentationOptions
+    | Configure of action: ConfigureAction * json: bool * preferences: CliPresentationOptions
     | ConfigurationFailure of ClientFailure * json: bool * language: string
     | Verb of string list
 
@@ -80,17 +77,23 @@ module CliInvocations =
         | VerbOptions.OptionValue.Missing
         | VerbOptions.OptionValue.Switch -> None
 
+    let private inspectsOrCopiesSettings words =
+        words
+        |> List.exists (fun word ->
+            word = "--show"
+            || word = CliCommands.copyWithSystemTrust
+            || word.StartsWith(
+                CliCommands.copyWithSystemTrust + "=",
+                System.StringComparison.Ordinal
+            )
+            || List.contains word CliCommands.aliases)
+
     let private renderOptions arguments =
         let command, rendering = renderingArguments arguments
 
         let savingSettings =
             match command with
-            | "configure" :: tail ->
-                not (
-                    tail
-                    |> List.exists (fun word ->
-                        word = "--show" || List.contains word CliCommands.aliases)
-                )
+            | "configure" :: tail -> not (inspectsOrCopiesSettings tail)
             | _ -> false
 
         let admit values (name, token) =
@@ -247,14 +250,16 @@ module CliInvocations =
             | CliCommand.Help -> admitHelp tail
             | CliCommand.Version -> admitVersion tail
             | CliCommand.Schema -> admitSchema tail
-            | CliCommand.Call -> noArguments CliInvocation.Call tail
+            | CliCommand.Call -> noArguments (CliInvocation.Call CliPresentationOptions.empty) tail
             | CliCommand.Recovery -> admitRecovery tail
             | CliCommand.Configure ->
                 CliConfigure.admit tail
                 |> Result.map (fun (updates, json) ->
                     CliInvocation.Configure(updates, json, CliPresentationOptions.empty))
-            | CliCommand.Shell -> noArguments CliInvocation.Shell tail
-            | CliCommand.Batch -> noArguments CliInvocation.Batch tail
+            | CliCommand.Shell ->
+                noArguments (CliInvocation.Shell CliPresentationOptions.empty) tail
+            | CliCommand.Batch ->
+                noArguments (CliInvocation.Batch CliPresentationOptions.empty) tail
 
     let private wantsCommandHelp (arguments: string list) =
         let switches =
@@ -346,11 +351,7 @@ module CliInvocations =
 
             let command =
                 match command with
-                | "configure" :: tail when
-                    List.contains "--show" tail
-                    || (tail |> List.exists (fun flag -> List.contains flag CliCommands.aliases))
-                    ->
-                    command
+                | "configure" :: tail when inspectsOrCopiesSettings tail -> command
                 | "configure" :: _ -> VerbOptions.insertOptions flags command
                 | _ -> command
 
@@ -368,18 +369,21 @@ module CliInvocations =
 
             let context = RenderingContext.create language displayLocale |> Option.get
 
+            let preferences =
+                {
+                    Language = Map.tryFind "--language" rendering
+                    DisplayLocale = Map.tryFind "--display-locale" rendering
+                }
+
             admitCommandLine command
             |> Result.map (function
                 | CliInvocation.Verb words ->
                     rendering, CliInvocation.Verb(VerbOptions.insertOptions flags words)
-                | CliInvocation.Configure(updates, json, _) ->
-                    let preferences =
-                        {
-                            Language = Map.tryFind "--language" rendering
-                            DisplayLocale = Map.tryFind "--display-locale" rendering
-                        }
-
-                    rendering, CliInvocation.Configure(updates, json, preferences)
+                | CliInvocation.Configure(action, json, _) ->
+                    rendering, CliInvocation.Configure(action, json, preferences)
+                | CliInvocation.Call _ -> rendering, CliInvocation.Call preferences
+                | CliInvocation.Batch _ -> rendering, CliInvocation.Batch preferences
+                | CliInvocation.Shell _ -> rendering, CliInvocation.Shell preferences
                 | invocation -> rendering, applyRendering context invocation))
 
     let admit arguments =
@@ -420,14 +424,14 @@ module CliInvocations =
             || (CommandGrammar.tryOperation words |> Option.isSome)
         | CliInvocation.Version _
         | CliInvocation.Schema _
-        | CliInvocation.Call
-        | CliInvocation.Batch
-        | CliInvocation.Shell
+        | CliInvocation.Call _
+        | CliInvocation.Batch _
+        | CliInvocation.Shell _
         | CliInvocation.Configure _
         | CliInvocation.ConfigurationFailure _ -> false
 
     /// Resolve public preferences once at each executable or shell command boundary.
-    let admitConfiguredWith environment arguments =
+    let private admitConfiguredWithDefaults environment defaults arguments =
         admitRendering arguments
         |> Result.bind (fun (rendering, invocation) ->
             if not (rendersPreferences invocation) then
@@ -438,8 +442,11 @@ module CliInvocations =
 
                 let preferences =
                     {
-                        Language = Map.tryFind "--language" rendering
-                        DisplayLocale = Map.tryFind "--display-locale" rendering
+                        Language =
+                            Map.tryFind "--language" rendering |> Option.orElse defaults.Language
+                        DisplayLocale =
+                            Map.tryFind "--display-locale" rendering
+                            |> Option.orElse defaults.DisplayLocale
                     }
 
                 let (language, _), display = CliLanguage.resolve environment profile preferences
@@ -455,7 +462,7 @@ module CliInvocations =
                 let failure reason =
                     Ok(CliInvocation.ConfigurationFailure(reason, json, language))
 
-                let suppliedLocale = preferences.DisplayLocale
+                let suppliedLocale = Map.tryFind "--display-locale" rendering
 
                 let help =
                     match invocation with
@@ -468,13 +475,7 @@ module CliInvocations =
                 | _, Error _ when help ->
                     Ok(applyRendering (RenderingContext.forLanguage language) invocation)
                 | Error reason, _ -> failure reason
-                | _, Error _ ->
-                    failure (
-                        ClientFailure.ConfigurationIssue(
-                            CliSetting.DisplayLocale,
-                            ConfigurationIssue.DisplayLocaleUnknown
-                        )
-                    )
+                | _, Error reason -> failure reason
                 | Ok profile, Ok(context, _) ->
                     let configured =
                         match invocation with
@@ -492,8 +493,14 @@ module CliInvocations =
 
                     Ok(principalIssuer profile configured))
 
+    let admitConfiguredWith environment arguments =
+        admitConfiguredWithDefaults environment CliPresentationOptions.empty arguments
+
     let admitConfigured arguments =
         admitConfiguredWith CliLanguage.environment arguments
+
+    let internal admitWithPresentation preferences arguments =
+        admitConfiguredWithDefaults CliLanguage.environment preferences arguments
 
     let usageLanguage arguments =
         let _, rendering = renderingArguments arguments

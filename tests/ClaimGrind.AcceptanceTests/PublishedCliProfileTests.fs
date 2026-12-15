@@ -543,8 +543,323 @@ let private issuerIdentity directory cli =
                 (lock state (fun () -> discovery, token))
                 (1, (if exact then 1 else 0))
                 "Only exact identities reach the synthetic token endpoint"
+
+        lock state (fun () ->
+            publishedIssuer <- origin
+            discovery <- 0
+            token <- 0)
+
+        environment["CLAIMGRIND_OIDC_ISSUER"] <- origin
+        environment["CLAIMGRIND_CLI_AUTH_MODE"] <- "automation"
+        environment.Remove("CLAIMGRIND_DISPLAY_LOCALE") |> ignore
+        let validFrame = """{"endpoint":"case.list","input":{"limit":1}}"""
+
+        let run arguments input =
+            ProcessRunner.dotnet 8000 cli arguments environment input
+
+        for setting, issue in
+            [
+                "CLAIMGRIND_LANGUAGE", "LANGUAGE_UNKNOWN"
+                "CLAIMGRIND_DISPLAY_LOCALE", "DISPLAY_LOCALE_UNKNOWN"
+            ] do
+            environment[setting] <- "bad"
+
+            for arguments, input in
+                [
+                    [ "case"; "list"; "--format"; "json" ], None
+                    [ "call" ], Some(Encoding.UTF8.GetBytes validFrame)
+                    [ "batch" ], Some(Encoding.UTF8.GetBytes("not-json\n" + validFrame + "\n"))
+                ] do
+                let result = run arguments input
+
+                Expect.equal
+                    result.ExitCode
+                    78
+                    "Invalid selected preference cannot reach the service"
+
+                Expect.isEmpty result.StandardError "Structured failures stay on stdout"
+
+                let lines =
+                    Encoding.UTF8
+                        .GetString(result.StandardOutput)
+                        .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+
+                if arguments = [ "batch" ] then
+                    Expect.hasLength lines 2 "Batch keeps a frame for each input"
+
+                    Expect.stringContains
+                        lines[0]
+                        "INVALID_FRAME"
+                        "Invalid input precedes configuration in the mixed batch"
+
+                use reply = JsonDocument.Parse(Array.last lines)
+                let root = reply.RootElement
+
+                Expect.equal
+                    (root.GetProperty("delivery").GetString())
+                    "NOT_SENT"
+                    "The request was not sent"
+
+                let result = root.GetProperty("result")
+
+                let failure =
+                    match result.TryGetProperty("preparationFailure") with
+                    | true, preparation ->
+                        preparation.GetProperty("cause").GetProperty("localFailure")
+                    | _ -> result.GetProperty("localFailure")
+
+                Expect.equal
+                    (failure.GetProperty("issue").GetString())
+                    issue
+                    "The selected preference rule is visible"
+
+                Expect.equal
+                    (failure.GetProperty("setting").GetString())
+                    setting
+                    "The failing environment source is named"
+
+            let malformed = run [ "call" ] (Some(Encoding.UTF8.GetBytes("not-json")))
+
+            Expect.equal
+                malformed.ExitCode
+                2
+                "Malformed frames are still refused before configuration"
+
+            Expect.isEmpty malformed.StandardError "Malformed machine faults stay on stdout"
+            let shown = run [ "configure"; "--show" ] None
+            Expect.equal shown.ExitCode 78 "Inspection refuses an invalid effective preference"
+            Expect.isEmpty shown.StandardOutput "Failed text inspection emits no data"
+
+            Expect.stringContains
+                (Encoding.UTF8.GetString shown.StandardError)
+                ("unset " + setting)
+                "The repair removes the environment override"
+
+            let help = run [ "help"; "configuration" ] None
+            Expect.equal help.ExitCode 0 "Repair help remains available with a fallback"
+            environment.Remove setting |> ignore
+
+        Expect.equal
+            (lock state (fun () -> discovery, token))
+            (0, 0)
+            "Invalid presentation settings cannot start discovery or token acquisition"
+
+        environment["CLAIMGRIND_LANGUAGE"] <- "bad"
+        environment["CLAIMGRIND_DISPLAY_LOCALE"] <- "bad"
+
+        for command in [ "call"; "batch" ] do
+            let arguments = [ command; "--language"; "en"; "--display-locale"; "en-US" ]
+            let result = run arguments (Some(Encoding.UTF8.GetBytes(validFrame + "\n")))
+
+            Expect.equal
+                result.ExitCode
+                3
+                "Both explicit flags win at the structured command boundary"
+
+            Expect.isEmpty result.StandardError "The simulated token refusal is a machine frame"
+
+            Expect.stringContains
+                (Encoding.UTF8.GetString result.StandardOutput)
+                "AUTHENTICATION_FAILED"
+                "Preference overrides reached the synthetic token response"
+
+        Expect.equal
+            (lock state (fun () -> discovery, token))
+            (2, 2)
+            "Both structured commands dispatch after validating the explicit selections"
     finally
         app.StopAsync().GetAwaiter().GetResult()
+
+let private withRejectingProxy work =
+    use proxy = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0)
+    use stopping = new System.Threading.CancellationTokenSource()
+    let mutable connects = 0
+    proxy.Start()
+
+    let serve =
+        task {
+            try
+                while not stopping.IsCancellationRequested do
+                    use! client = proxy.AcceptTcpClientAsync(stopping.Token)
+                    use stream = client.GetStream()
+                    use reader = new StreamReader(stream)
+                    let! request = reader.ReadLineAsync(stopping.Token)
+
+                    if
+                        request
+                        |> Option.ofObj
+                        |> Option.exists (fun line ->
+                            line.StartsWith(
+                                "CONNECT id.example.invalid:443 ",
+                                StringComparison.Ordinal
+                            ))
+                    then
+                        System.Threading.Interlocked.Increment(&connects) |> ignore
+
+                    let mutable reading = true
+
+                    while reading do
+                        let! line = reader.ReadLineAsync(stopping.Token)
+                        reading <- not (String.IsNullOrEmpty line)
+
+                    let response =
+                        Encoding.ASCII.GetBytes(
+                            "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        )
+
+                    do! stream.WriteAsync(response.AsMemory(), stopping.Token)
+            with :? OperationCanceledException when stopping.IsCancellationRequested ->
+                ()
+        }
+
+    try
+        work (proxy.LocalEndpoint :?> System.Net.IPEndPoint).Port (fun () ->
+            System.Threading.Volatile.Read(&connects))
+    finally
+        stopping.Cancel()
+        serve.GetAwaiter().GetResult()
+
+let private systemTrustRepair directory cli proxyAddress connects =
+    let secret = FixtureFiles.text directory "copy-client.secret" "synthetic"
+
+    for flag, setting, field in
+        [
+            "--service-trust-root-file",
+            "CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE",
+            "serviceTrustRootFile"
+            "--oidc-trust-root-file", "CLAIMGRIND_CLI_OIDC_TRUST_ROOT_FILE", "oidcTrustRootFile"
+        ] do
+        let home = Directory.CreateDirectory(Path.Combine(directory, field)).FullName
+        let env = Dictionary<string, string>()
+        env["HOME"] <- home
+        env["XDG_CONFIG_HOME"] <- home
+        env["CLAIMGRIND_LANGUAGE"] <- "en"
+        env["CLAIMGRIND_OIDC_CLIENT_SECRET_FILE"] <- secret
+        env["HTTPS_PROXY"] <- $"http://127.0.0.1:{proxyAddress}"
+        env["https_proxy"] <- env["HTTPS_PROXY"]
+        env["NO_PROXY"] <- ""
+        env["no_proxy"] <- ""
+
+        let originalArgs =
+            [
+                "configure"
+                "--service-url"
+                "https://claims.example.invalid"
+                "--issuer"
+                "https://id.example.invalid"
+                "--client-id"
+                "synthetic-cli"
+                "--auth-mode"
+                "automation"
+                flag
+                Path.Combine(home, "stored.pem")
+            ]
+
+        Expect.equal (invoke cli env originalArgs).ExitCode 0 "Save the original private profile"
+        let profile = Path.Combine(home, "claimgrind", "profile.json")
+        let bytes = File.ReadAllBytes profile
+
+        for overridden in [ false; true ] do
+            if overridden then
+                env[setting] <- Path.Combine(home, "override.pem")
+
+            let refused = invoke cli env [ "case"; "list" ]
+            Expect.equal refused.ExitCode 78 "A custom root for a public endpoint is refused"
+            Expect.isEmpty refused.StandardOutput "The text fault uses stderr"
+            let text = Encoding.UTF8.GetString refused.StandardError
+
+            Expect.stringContains
+                text
+                (if overridden then setting else "profile.json " + field)
+                "The incompatible source is identified"
+
+            let command =
+                text.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                |> Array.find (fun line -> line.StartsWith("Run `", StringComparison.Ordinal))
+                |> fun line -> line[5 .. line.LastIndexOf('`') - 1]
+
+            let showPath = Path.Combine(home, "repaired-inspection.json")
+
+            let start =
+                new ProcessStartInfo(
+                    "bash",
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                )
+
+            CliProcessEnvironment.clearInherited start
+
+            for pair in env do
+                start.Environment[pair.Key] <- pair.Value
+
+            start.Environment["TMPDIR"] <- home
+
+            let shell =
+                "umask 077; claimgrind() { dotnet \"$cli\" \"$@\"; }; cli=$1; "
+                + command
+                + " && claimgrind configure --show --format json >\"$2\" && claimgrind case list --format json"
+
+            for arg in [ "-c"; shell; "repair"; cli; showPath ] do
+                start.ArgumentList.Add arg
+
+            let before = connects ()
+            let repaired = BoundedProcess.run start None 1048576 8000
+
+            Expect.isGreaterThan
+                (connects ())
+                before
+                "The repaired command reaches discovery through the local proxy"
+
+            Expect.equal
+                repaired.ExitCode
+                3
+                "The local proxy refusal is the remaining transport failure"
+
+            Expect.isEmpty repaired.StandardError "The repaired command emits one machine reply"
+
+            Expect.stringContains
+                (Encoding.UTF8.GetString repaired.StandardOutput)
+                "IDENTITY_PROVIDER_UNAVAILABLE"
+                "The original trust fault is gone"
+
+            use shown = JsonDocument.Parse(File.ReadAllBytes showPath)
+            let settings = shown.RootElement.GetProperty("settings")
+
+            for name in
+                [
+                    "CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE"
+                    "CLAIMGRIND_CLI_OIDC_TRUST_ROOT_FILE"
+                ] do
+                Expect.equal
+                    (settings.GetProperty(name).GetProperty("source").GetString())
+                    "missing"
+                    "System trust is selected"
+
+            Expect.equal
+                (settings.GetProperty("CLAIMGRIND_SERVICE_URL").GetProperty("value").GetString())
+                "https://claims.example.invalid/"
+                "The public service is retained"
+
+            Expect.equal
+                (settings.GetProperty("CLAIMGRIND_OIDC_ISSUER").GetProperty("value").GetString())
+                "https://id.example.invalid"
+                "The exact public issuer is retained"
+
+            Expect.sequenceEqual
+                (File.ReadAllBytes profile)
+                bytes
+                "The original profile bytes are preserved"
+
+            env.Remove(setting) |> ignore
+
+        let collision = invoke cli env [ "configure"; "--copy-with-system-trust"; home ]
+        Expect.equal collision.ExitCode 78 "A copy refuses to overwrite an existing profile"
+
+        Expect.sequenceEqual
+            (File.ReadAllBytes profile)
+            bytes
+            "A destination collision preserves the original"
 
 [<Tests>]
 let tests =
@@ -563,6 +878,10 @@ let tests =
             testCase
                 "exact configured issuer text is compared after HTTPS discovery"
                 (withCli (fun _ directory cli -> issuerIdentity directory cli))
+            testCase
+                "trust-root repair copies a profile without changing its public endpoints"
+                (withCli (fun _ directory cli ->
+                    withRejectingProxy (systemTrustRepair directory cli)))
             testCase "native terminal history signals EOF and automation refusal" (withCli terminal)
         ]
     |> testSequenced

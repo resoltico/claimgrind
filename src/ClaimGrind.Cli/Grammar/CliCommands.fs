@@ -76,6 +76,8 @@ module CliTopic =
     let parse = Vocabulary.tryParse vocabulary
 
 module CliCommands =
+    let internal copyWithSystemTrust = "--copy-with-system-trust"
+
     let aliases = [ "--help"; "-h" ]
 
     let commandTopic =
@@ -124,6 +126,7 @@ module CliCommands =
         | CliCommand.Configure ->
             [
                 "configure --show [--format text|json]"
+                "configure " + copyWithSystemTrust + " ABSOLUTE_DIRECTORY"
                 "configure --language " + languageChoices + " [--format text|json]"
                 "configure --display-locale " + displayChoices + " [--format text|json]"
                 "configure --service-url URL --issuer URL --client-id ID --auth-mode interactive|automation [--service-trust-root-file PATH] [--oidc-trust-root-file PATH] [--language "

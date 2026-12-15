@@ -864,6 +864,20 @@ Remove a bad environment override to use the profile setting again. If ClaimGrin
 profile file, run `export XDG_CONFIG_HOME="$(mktemp -d)"` and configure the new profile. This
 keeps the original profile available for inspection or restoration.
 
+A custom CLI trust root applies only to a local HTTPS origin. To use
+system trust with the existing public connection settings, create a private
+directory and copy the saved profile without either custom root:
+
+```sh
+claimgrind_system_trust_home="$(mktemp -d)" &&
+  claimgrind configure --copy-with-system-trust "$claimgrind_system_trust_home" &&
+  export XDG_CONFIG_HOME="$claimgrind_system_trust_home" &&
+  unset CLAIMGRIND_CLI_OIDC_TRUST_ROOT_FILE CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE
+```
+
+The copy keeps the original profile and refuses to overwrite a profile in the
+destination. Unsetting both overrides lets the new profile use system trust.
+
 ### CLI language and display locale
 
 Human CLI output selects wording independently from dates, times, numbers and money.
@@ -872,15 +886,16 @@ After `--` they are ordinary arguments. Use `--display-locale`, `CLAIMGRIND_DISP
 or `claimgrind configure --display-locale de-DE`. The finite shared display-locale catalog is printed
 in command help. Selection uses flag, environment, profile `displayLocale`, then the selected
 language's regional default. An explicit unsupported selected locale refuses visibly, including
-offline preparation. Offline help remains available with a usable display locale when the profile
+offline preparation, shell startup, and valid frames sent to `call` or `batch`.
+Offline help remains available with a usable display locale when the profile
 or its locale preference cannot be used. `claimgrind configure --show` reports the effective display
 locale and its source.
 
 The wording selection uses `--language`, `CLAIMGRIND_LANGUAGE`, profile `language`, then `LC_ALL`,
 `LC_MESSAGES` and `LANG` through supported language matching. For example,
 `claimgrind case get REF --language en --display-locale lv-LV` uses English wording with Latvian
-date and numeric conventions. CLI and Web use medium dates for the selected display locale. Each shell
-command resolves a fresh immutable presentation context; review, paging, receipts and recovery keep
+date and numeric conventions. CLI and Web use medium dates for the selected display locale. Explicit preferences at shell startup
+are defaults for commands in that shell. Each command resolves a fresh presentation context; review, paging, receipts and recovery keep
 that command's context. If the client's timezone database lacks the supplied installation zone,
 observation output shows the same instant explicitly labelled UTC; the server's business date is
 retained. Changing a preference does not reinterpret a previously authored amount or

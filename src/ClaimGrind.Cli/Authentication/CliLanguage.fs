@@ -117,8 +117,27 @@ module internal CliLanguage =
 
     let resolve read profile (options: CliPresentationOptions) =
         let language =
-            match options.Language |> Option.filter supported with
-            | Some language -> language, "flag"
+            match options.Language with
+            | Some language when supported language -> language, "flag"
+            | Some _ -> fst (choose read profile), "invalid-flag"
             | None -> choose read profile
 
-        language, displayLocale read profile (fst language) options.DisplayLocale
+        let presentation =
+            match snd language with
+            | "invalid-environment"
+            | "invalid-flag" ->
+                Error(
+                    ClientFailure.ConfigurationIssue(
+                        CliSetting.Language,
+                        ConfigurationIssue.LanguageUnknown
+                    )
+                )
+            | _ ->
+                displayLocale read profile (fst language) options.DisplayLocale
+                |> Result.mapError (fun _ ->
+                    ClientFailure.ConfigurationIssue(
+                        CliSetting.DisplayLocale,
+                        ConfigurationIssue.DisplayLocaleUnknown
+                    ))
+
+        language, presentation

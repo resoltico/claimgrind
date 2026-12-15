@@ -140,7 +140,11 @@ let tests =
                         | _ -> failtest "Human verb required"
 
                         let shown =
-                            CliConfigure.runWith environment CliPresentationOptions.empty None true
+                            CliConfigure.runWith
+                                environment
+                                CliPresentationOptions.empty
+                                ConfigureAction.Show
+                                true
                             |> snd
                             |> required
 

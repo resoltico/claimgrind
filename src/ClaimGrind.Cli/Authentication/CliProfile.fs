@@ -146,7 +146,7 @@ module internal CliProfile =
         |> WireWriter.indentedBytes
 
     /// The caller validates public values first. No environment-derived value is written implicitly.
-    let write path (values: Map<CliSetting, string>) =
+    let private writeTo replace path (values: Map<CliSetting, string>) =
         let targetDirectory = Path.GetDirectoryName(path: string) |> nonNull
 
         let temporary =
@@ -168,9 +168,9 @@ module internal CliProfile =
                  else
                      invalid ())
                 |> Result.bind (fun () ->
-                    match read path with
+                    match (if replace then read path |> Result.map ignore else Ok()) with
                     | Error reason -> Error reason
-                    | Ok _ ->
+                    | Ok() ->
                         let options =
                             FileStreamOptions(
                                 Mode = FileMode.CreateNew,
@@ -184,7 +184,7 @@ module internal CliProfile =
                             stream.Write bytes
                             stream.Flush(true)
 
-                        File.Move(temporary, path, true)
+                        File.Move(temporary, path, replace)
                         Ok())
             with
             | :? IOException
@@ -194,3 +194,9 @@ module internal CliProfile =
         finally
             if File.Exists temporary then
                 File.Delete temporary
+
+    let write path values = writeTo true path values
+
+    let writeFresh configHome values =
+        location (fun name -> if name = "XDG_CONFIG_HOME" then Some configHome else None)
+        |> Result.bind (fun path -> writeTo false path values)
