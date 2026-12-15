@@ -251,7 +251,7 @@ let private qualify () =
                 substitute, [ "Content-Digest", "sha-256=:" + selfConsistent + ":" ]
         )
 
-        cli [ "attachment"; "download"; reference; add; "--output"; substituted ] 2
+        cli [ "attachment"; "download"; reference; add; "--output"; substituted ] 3
         |> ignore
 
         Expect.equal (Volatile.Read(&substitutions)) 1 "The published CLI received the substitute"
