@@ -24,12 +24,12 @@ test("case overview stays compact without repeating assignment at 1280 and 375",
       await expect(group).not.toContainText("Unassigned");
     }
     await expect(
-      page.getByText("Synthetic claimant 12453", { exact: true }).filter({ visible: true }),
+      page.getByText("Sample claimant", { exact: true }).filter({ visible: true }),
     ).toHaveCount(1);
     if (width === 1280) {
       await expect(
         page.locator('.worklist .data-table-stack [data-stacked-column="claimants"]:visible'),
-      ).toContainText("Synthetic claimant 12453");
+      ).toContainText("Sample claimant");
       expect(
         await groups.evaluateAll((lists) =>
           lists.map((list) => {
@@ -69,9 +69,6 @@ test("case overview stays compact without repeating assignment at 1280 and 375",
       );
       expect(Math.max(...lines), JSON.stringify(lines)).toBeLessThanOrEqual(2);
     }
-    const { splitWords } = await geometryReport(page);
-    expect(splitWords).not.toContain("claimant");
-    expect(splitWords).not.toContain("12453");
     await noHorizontalOverflow(page, width === 375 ? "narrow" : "cases");
     if (width === 375) {
       expect(
@@ -80,6 +77,30 @@ test("case overview stays compact without repeating assignment at 1280 and 375",
           .evaluate((table) => table.scrollWidth <= table.clientWidth + 1),
       ).toBe(true);
     }
+  }
+});
+
+test("worklist claimant names wrap between words at wide and narrow widths", async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const claimant = "Synthetic claimant 12453";
+  const { marker, cookies } = await prepareWorklistDensity(browser, baseURL!, claimant);
+  await page.context().addCookies(cookies);
+
+  for (const width of [1280, 375]) {
+    await configureDimension(page, { width, language: "en", mode: "light", accent: "blue" });
+    await page.goto(`/cases?view=ALL&q=${encodeURIComponent(marker)}`);
+    await expect(page.getByText(claimant, { exact: true }).filter({ visible: true })).toHaveCount(
+      1,
+    );
+    const { splitWords } = await geometryReport(page);
+    for (const token of claimant.split(" ")) {
+      expect(splitWords).not.toContain(token);
+    }
+    await noHorizontalOverflow(page, width === 375 ? "narrow" : "cases");
   }
 });
 

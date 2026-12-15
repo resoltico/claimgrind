@@ -125,10 +125,61 @@ def growth_failures(low, high):
         ("csvSeconds", multiplier * 1.5, 0.5),
         ("verifySeconds", multiplier * 1.5, 0.5),
     ]:
+        if low[metric] is None or high[metric] is None:
+            continue
         bound = low[metric] * ceiling + floor
         if high[metric] > bound:
             failures.append(f"{metric}: {high[metric]:.3f}s exceeds {bound:.3f}s.")
     return failures
+
+
+def measure(config, cli, profile, environment, public_environment, size, write_seconds, browser):
+    data, send, sign_in = service(config, profile)
+    page = {"limit": json.loads((ROOT / "contracts/catalog.json").read_bytes())["limits"]["defaultPageSize"]}
+    case_counts = data("case.list", {"view": "ALL", "limit": 1})["viewCounts"]
+    views = [count["view"] for count in case_counts]
+    timings = {}
+    probes = [(f"list/{view}", "case.list", {**page, "view": view}) for view in views]
+    probes.extend([
+        ("list/search", "case.list", {**page, "view": "ALL", "text": "synthetic claimant"}),
+        ("list/snapshot", "case.list", {**page, "view": "NEEDS_ATTENTION", "consistentSnapshot": True}),
+        ("summary", "case.summary", page),
+        ("views", "work.views", {}),
+    ])
+    for label, endpoint, payload in probes:
+        data(endpoint, payload)
+        timings[label] = statistics.median(
+            elapsed(lambda: data(endpoint, payload))[1] for _ in range(REPEATS)
+        )
+
+    (media, content), csv_seconds = elapsed(lambda: send("export", {"query": "case.list", "selection": {}}))
+    csv_limit_seconds = None
+    paged_csv_seconds = None
+    if media == "application/json" and json.loads(content).get("kind") == "LIMIT_EXCEEDED":
+        csv_limit_seconds, csv_seconds = csv_seconds, None
+        content, paged_csv_seconds = elapsed(
+            lambda: run([cli, "case", "list", "--all", "--format", "csv"], env=environment)
+        )
+    elif media != "text/csv":
+        raise ValueError("The bounded CSV returned an unexpected media type or failure.")
+
+    if sum(1 for _ in csv.reader(io.StringIO(content.decode()))) != size + 1:
+        raise ValueError("The complete CSV did not include every synthetic case.")
+
+    administration = [
+        "docker", "compose", "--env-file", str(config / "compose.env"),
+        "-f", str(ROOT / "deployment/compose.yaml"), "run", "--rm", "--no-deps", "-T",
+        "administration",
+    ]
+    _, verify_seconds = elapsed(lambda: run([*administration, "verify"], env=public_environment))
+    row = dict(cases=size, writeSeconds=write_seconds, writesPerSecond=BATCH / write_seconds,
+               requestSeconds=timings, readSeconds=max(timings.values()), signInSeconds=sign_in,
+               csvSeconds=csv_seconds, csvLimitSeconds=csv_limit_seconds, pagedCsvSeconds=paged_csv_seconds,
+               verifySeconds=verify_seconds)
+    if browser:
+        origin = profile["CLAIMGRIND_SERVICE_URL"]["value"].rstrip("/")
+        row.update(json.loads(run(["node", str(ROOT / "eng/scale-browser.mjs"), str(config), origin])))
+    return row
 
 
 def benchmark(config, cli, sizes, browser, seed_only):
@@ -136,8 +187,8 @@ def benchmark(config, cli, sizes, browser, seed_only):
         key: value for key, value in os.environ.items()
         if not key.startswith(("CLAIMGRIND_", "COMPOSE_"))
     }
-    environment = dict(public_environment,
-
+    environment = dict(
+        public_environment,
         XDG_CONFIG_HOME=str(config / "automation-cli"),
         XDG_STATE_HOME=str(config / "automation-state"),
         CLAIMGRIND_OIDC_CLIENT_SECRET_FILE=str(config / "service-client.secret"),
@@ -145,10 +196,7 @@ def benchmark(config, cli, sizes, browser, seed_only):
     )
     profile = json.loads(run([cli, "configure", "--show", "--format", "json"], env=environment))["settings"]
 
-    def connect():
-        return service(config, profile)
-
-    data, _, _ = connect()
+    data, _, _ = service(config, profile)
     counts = data("case.list", {"view": "ALL", "limit": 1})["viewCounts"]
     if next(count["count"] for count in counts if count["view"] == "ALL") != 0:
         raise ValueError("Use a fresh evaluation installation with no cases.")
@@ -156,48 +204,30 @@ def benchmark(config, cli, sizes, browser, seed_only):
         _, seconds = elapsed(lambda: seed(cli, environment, 0, seed_only))
         print(json.dumps({"cases": seed_only, "seedSeconds": seconds}))
         return
-    views = [count["view"] for count in counts]
-    page = {"limit": json.loads((ROOT / "contracts/catalog.json").read_bytes())["limits"]["defaultPageSize"]}
     previous = 0
     measurements = []
-    administration = [
-        "docker", "compose", "--env-file", str(config / "compose.env"),
-        "-f", str(ROOT / "deployment/compose.yaml"), "run", "--rm", "--no-deps", "-T",
-        "administration",
-    ]
     for size in sizes:
         seed(cli, environment, previous, size - previous - BATCH)
         _, write_seconds = elapsed(lambda: seed(cli, environment, size - BATCH, BATCH))
         previous = size
 
-        data, send, sign_in = connect()
-        timings = {}
-        probes = [(f"list/{view}", "case.list", {**page, "view": view}) for view in views]
-        probes.extend([
-            ("list/search", "case.list", {**page, "view": "ALL", "text": "synthetic claimant"}),
-            ("list/snapshot", "case.list", {**page, "view": "NEEDS_ATTENTION", "consistentSnapshot": True}),
-            ("summary", "case.summary", page),
-            ("views", "work.views", {}),
-        ])
-        for label, endpoint, payload in probes:
-            data(endpoint, payload)
-            timings[label] = statistics.median(
-                elapsed(lambda: data(endpoint, payload))[1] for _ in range(REPEATS)
-            )
-        (media, content), csv_seconds = elapsed(lambda: send("export", {"query": "case.list", "selection": {}}))
-        if media != "text/csv" or sum(1 for _ in csv.reader(io.StringIO(content.decode()))) != size + 1:
-            raise ValueError("The full CSV did not include every synthetic case.")
-        _, verify_seconds = elapsed(lambda: run([*administration, "verify"], env=public_environment))
-        row = dict(cases=size, writeSeconds=write_seconds, writesPerSecond=BATCH / write_seconds,
-                   requestSeconds=timings, readSeconds=max(timings.values()), signInSeconds=sign_in,
-                   csvSeconds=csv_seconds, verifySeconds=verify_seconds)
-        if browser:
-            origin = profile["CLAIMGRIND_SERVICE_URL"]["value"].rstrip("/")
-            row.update(json.loads(run(["node", str(ROOT / "eng/scale-browser.mjs"), str(config), origin])))
+        row = measure(config, cli, profile, environment, public_environment, size, write_seconds, browser)
         print(json.dumps(row, sort_keys=True), flush=True)
         measurements.append(row)
-    if failures := growth_failures(measurements[0], measurements[-1]):
-        raise ValueError("Scale growth exceeded the bound. " + " ".join(failures))
+    check_growth(measurements)
+
+
+def check_growth(measurements):
+    comparisons = [(measurements[0], measurements[-1])]
+    bounded = [row for row in measurements if row["csvSeconds"] is not None]
+    if len(bounded) < 2:
+        raise ValueError("Export growth needs measurements at two sizes that fit in a bounded CSV.")
+    if bounded[-1] is not measurements[-1]:
+        comparisons.append((bounded[0], bounded[-1]))
+    for low, high in comparisons:
+        if failures := growth_failures(low, high):
+            raise ValueError("Scale growth exceeded the bound. " + " ".join(failures))
+
 
 
 def main():
