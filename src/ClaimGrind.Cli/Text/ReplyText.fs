@@ -88,16 +88,16 @@ module internal ReplyText =
     let private replyLines details (rendering: RenderingContext) request (reply: ServiceReply) =
         presenterFor reply.Route.Id details rendering request reply
 
-    let configurationLines language updates setting issue =
+    let configurationLines language action setting issue =
         let name, command =
-            CliConfigure.repair RemoteConfiguration.environment updates setting issue
+            CliConfigure.repair RemoteConfiguration.environment action setting issue
 
         [
             CliMessages.configurationIssue name issue |> MessageCatalogs.renderCli language
             CliMessage.RunConfigurationCommand command |> MessageCatalogs.renderCli language
         ]
 
-    let writeConfigurationFailure output errors json language updates reason =
+    let writeConfigurationFailure output errors json language action reason =
         let reply = CliReply.local reason
 
         if json then
@@ -106,7 +106,7 @@ module internal ReplyText =
             let lines =
                 match reason with
                 | ClientFailure.ConfigurationIssue(setting, issue) ->
-                    configurationLines language updates setting issue
+                    configurationLines language action setting issue
                 | _ -> [ MessageCatalogs.renderCli language (CliMessage.Failure reason) ]
 
             CliDiscovery.writeText errors (String.concat "\n" lines + "\n")

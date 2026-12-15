@@ -109,6 +109,21 @@
     "source": "7de8d19b9247",
     "machineMade": true
   },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "Geben Sie für {setting} ein absolutes Zielverzeichnis an.",
+    "source": "650e518de3ce",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "Das Ziel für {setting} enthält bereits ein Profil.",
+    "source": "f3f337b0e4c5",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "ClaimGrind konnte im Ziel für {setting} kein privates Profil schreiben.",
+    "source": "d00917483c28",
+    "machineMade": true
+  },
   "cli.configuration.platformUnsupported": {
     "text": "ClaimGrind benötigt macOS oder Linux, um {setting} für entfernte Befehle zu verwenden.",
     "source": "dfb0b53c9e56",

@@ -74,9 +74,11 @@ class Terminal:
     def send(self, source):
         os.write(self.master, source)
 
-    def command(self, source, code):
+    def command(self, source, code, *, diagnostic=None, status_label="Exit code"):
         self.send(source + b"\n")
-        self.expect(f"Exit code: {code}".encode())
+        if diagnostic is not None:
+            self.expect(diagnostic.encode("utf-8"))
+        self.expect(f"{status_label}: {code}".encode())
         self.expect(b"claimgrind> ")
 
     def signal(self, received):
@@ -218,6 +220,19 @@ def run(cli, home):
     finally:
         terminal.close()
 
+    german = Terminal(cli, environment | {"CLAIMGRIND_LANGUAGE": "en"}, arguments=("--language", "de"))
+    try:
+        german.expect(b"claimgrind> ")
+        german.command(b"nonsense", 64, diagnostic="Unbekannter Befehl", status_label="Exitcode")
+        german.command(b"help nonsense", 64, diagnostic="Unbekanntes Hilfethema nonsense.", status_label="Exitcode")
+        german.command(b"configure --show", 64, diagnostic="--show ist mit shell nicht anwendbar.", status_label="Exitcode")
+        german.command(b"help 'unfinished", 64, diagnostic="Nicht geschlossenes Anführungszeichen", status_label="Exitcode")
+        german.command(b"help nonsense --language en", 64, diagnostic="Unknown help topic nonsense.")
+        german.send(b"exit\n")
+        german.finish(0)
+    finally:
+        german.close()
+
     environment["CLAIMGRIND_CLI_AUTH_MODE"] = "automation"
     environment["CLAIMGRIND_OIDC_CLIENT_SECRET_FILE"] = str(Path(home) / "not-created")
     terminal = Terminal(cli, environment)
@@ -232,7 +247,7 @@ def run(cli, home):
     if list(Path(home).iterdir()):
         raise RuntimeError("Shell wrote files under HOME")
     print(json.dumps({"history": True, "literalMetacharacters": True, "quoting": True,
-                      "inheritedInterrupt": True, "exit": True, "eof": True, "sigterm": True,
+                      "inheritedInterrupt": True, "startupLanguage": True, "exit": True, "eof": True, "sigterm": True,
                       "terminalDataEscaped": True, "automationRefused": True, "redirectedReviewRefused": True, "homeUnchanged": True}))
 
 

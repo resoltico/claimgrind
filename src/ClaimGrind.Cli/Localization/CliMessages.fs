@@ -150,6 +150,12 @@ type CliMessage =
         setting: string
     | [<MessageKey("cli.configuration.profileLocationInvalid")>] ConfigurationProfileLocationInvalid of
         setting: string
+    | [<MessageKey("cli.configuration.copyDestinationNotAbsolute")>] ConfigurationCopyDestinationNotAbsolute of
+        setting: string
+    | [<MessageKey("cli.configuration.copyDestinationExists")>] ConfigurationCopyDestinationExists of
+        setting: string
+    | [<MessageKey("cli.configuration.copyDestinationRefused")>] ConfigurationCopyDestinationRefused of
+        setting: string
     | [<MessageKey("cli.configuration.platformUnsupported")>] ConfigurationPlatformUnsupported of
         setting: string
     | [<MessageKey("cli.configuration.runConfigurationCommand")>] RunConfigurationCommand of
@@ -342,6 +348,12 @@ module CliMessages =
         | ConfigurationIssue.ProfileInvalid -> CliMessage.ConfigurationProfileInvalid(setting)
         | ConfigurationIssue.ProfileLocationInvalid ->
             CliMessage.ConfigurationProfileLocationInvalid(setting)
+        | ConfigurationIssue.CopyDestinationNotAbsolute ->
+            CliMessage.ConfigurationCopyDestinationNotAbsolute setting
+        | ConfigurationIssue.CopyDestinationExists ->
+            CliMessage.ConfigurationCopyDestinationExists setting
+        | ConfigurationIssue.CopyDestinationRefused ->
+            CliMessage.ConfigurationCopyDestinationRefused setting
         | ConfigurationIssue.PlatformUnsupported ->
             CliMessage.ConfigurationPlatformUnsupported(setting)
 

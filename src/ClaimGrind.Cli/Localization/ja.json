@@ -109,6 +109,21 @@
     "source": "7de8d19b9247",
     "machineMade": true
   },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "{setting} にはコピー先ディレクトリの絶対パスを指定してください。",
+    "source": "650e518de3ce",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "{setting} のコピー先には既にプロファイルがあります。",
+    "source": "f3f337b0e4c5",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "ClaimGrind は {setting} のコピー先に非公開のプロファイルを書き込めませんでした。",
+    "source": "d00917483c28",
+    "machineMade": true
+  },
   "cli.configuration.platformUnsupported": {
     "text": "リモートコマンドで {setting} を使用するには macOS または Linux が必要です。",
     "source": "dfb0b53c9e56",

@@ -122,13 +122,7 @@ let private configure output errors action json preferences =
 
         ExitCode.value ExitCode.Success
     | Error reason ->
-        ReplyText.writeConfigurationFailure
-            output
-            errors
-            json
-            language
-            (CliConfigure.authoredSettings action)
-            reason
+        ReplyText.writeConfigurationFailure output errors json language (Some action) reason
 
 let internal run output errors openInput argv =
     try

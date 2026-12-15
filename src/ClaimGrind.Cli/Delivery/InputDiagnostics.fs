@@ -28,6 +28,7 @@ type CliSetting =
     | Profile
     | ProfileLanguage
     | ProfileDisplayLocale
+    | CopyDestination
 
 [<RequireQualifiedAccess>]
 type ConfigurationIssue =
@@ -48,6 +49,9 @@ type ConfigurationIssue =
     | DisplayLocaleUnknown
     | ProfileInvalid
     | ProfileLocationInvalid
+    | CopyDestinationNotAbsolute
+    | CopyDestinationExists
+    | CopyDestinationRefused
     | PlatformUnsupported
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
@@ -64,6 +68,7 @@ module ConfigurationIssue =
 
 module InputDiagnostics =
     let configurationId = CliGuidance.token CliGuidance.ConfigurationIssue
+    let copyDestinationFlag = "--copy-with-system-trust"
     let localId = "CLI_LOCAL_FAILURE"
     let protocolId = CliGuidance.token CliGuidance.ProtocolGuidance
 
@@ -82,6 +87,7 @@ module InputDiagnostics =
         | CliSetting.Profile -> "profile.json"
         | CliSetting.ProfileLanguage -> "profile.json language"
         | CliSetting.ProfileDisplayLocale -> "profile.json displayLocale"
+        | CliSetting.CopyDestination -> copyDestinationFlag
 
     let configurationSettings =
         Vocabulary.all CliSetting.vocabulary
@@ -93,7 +99,8 @@ module InputDiagnostics =
             match setting with
             | CliSetting.Profile
             | CliSetting.ProfileLanguage
-            | CliSetting.ProfileDisplayLocale -> false
+            | CliSetting.ProfileDisplayLocale
+            | CliSetting.CopyDestination -> false
             | _ -> true)
 
 /// Existing CLI admission/read bounds; help and boundary consumers share these exact values.

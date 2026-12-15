@@ -176,6 +176,7 @@ let private terminal root directory cli =
             "terminalDataEscaped"
             "quoting"
             "inheritedInterrupt"
+            "startupLanguage"
             "exit"
             "eof"
             "sigterm"
@@ -201,6 +202,21 @@ let private terminal root directory cli =
         (Encoding.UTF8.GetString refused.StandardError)
         "Use batch for piped requests."
         "The usage error offers the piped interface"
+
+    let assertGermanAdmission arguments =
+        let reply = invoke cli environment arguments
+        Expect.equal reply.ExitCode 64 "Redirected shell fails as usage"
+        Expect.isEmpty reply.StandardOutput "Shell admission leaves stdout empty"
+
+        Expect.stringContains
+            (Encoding.UTF8.GetString reply.StandardError)
+            "shell benötigt ein interaktives Terminal"
+            "Shell admission uses the selected language"
+
+    environment["CLAIMGRIND_LANGUAGE"] <- "en"
+    assertGermanAdmission [ "shell"; "--language"; "de" ]
+    environment["CLAIMGRIND_LANGUAGE"] <- "de"
+    assertGermanAdmission [ "shell" ]
 
 let private streams directory cli =
     let home = Directory.CreateDirectory(Path.Combine(directory, "empty-home")).FullName
@@ -413,6 +429,38 @@ let private repairSources directory cli =
         original
         "Refusing the profile leaves its bytes intact"
 
+let private executeTrustRepair cli home (env: Dictionary<string, string>) showPath (text: string) =
+    let command =
+        text.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        |> Array.find (fun line -> line.StartsWith("Run `", StringComparison.Ordinal))
+        |> fun line -> line[5 .. line.LastIndexOf('`') - 1]
+
+    let start =
+        new ProcessStartInfo(
+            "bash",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        )
+
+    CliProcessEnvironment.clearInherited start
+
+    for pair in env do
+        start.Environment[pair.Key] <- pair.Value
+
+    start.Environment["TMPDIR"] <- home
+
+    let shell =
+        "umask 077; claimgrind() { dotnet \"$cli\" \"$@\"; }; cli=$1; "
+        + command
+        + " && claimgrind configure --show --format json >\"$2\" && claimgrind case list --format json"
+
+    for arg in [ "-c"; shell; "repair"; cli; showPath ] do
+        start.ArgumentList.Add arg
+
+    BoundedProcess.run start None 1048576 8000
+
+
 let private issuerIdentity directory cli =
     let openBuilder = Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder()
     openBuilder.Logging.ClearProviders() |> ignore
@@ -430,6 +478,7 @@ let private issuerIdentity directory cli =
     let mutable publishedIssuer = ""
     let mutable transportOrigin = ""
     let mutable discovery = 0
+    let mutable keys = 0
     let mutable token = 0
     let state = obj ()
 
@@ -453,6 +502,8 @@ let private issuerIdentity directory cli =
 
                     do! context.Response.WriteAsJsonAsync document
                 | "/keys" ->
+                    lock state (fun () -> keys <- keys + 1)
+
                     do!
                         context.Response.WriteAsync
                             """{"keys":[{"kty":"RSA","n":"AQAB","e":"AQAB","kid":"synthetic"}]}"""
@@ -667,6 +718,142 @@ let private issuerIdentity directory cli =
             (lock state (fun () -> discovery, token))
             (2, 2)
             "Both structured commands dispatch after validating the explicit selections"
+
+        environment.Remove("CLAIMGRIND_LANGUAGE") |> ignore
+        environment.Remove("CLAIMGRIND_DISPLAY_LOCALE") |> ignore
+        let issuerRoot = environment["CLAIMGRIND_CLI_OIDC_TRUST_ROOT_FILE"]
+        environment.Remove("CLAIMGRIND_CLI_OIDC_TRUST_ROOT_FILE") |> ignore
+        environment.Remove("CLAIMGRIND_SERVICE_URL") |> ignore
+        environment.Remove("CLAIMGRIND_OIDC_ISSUER") |> ignore
+
+        let saved =
+            run
+                [
+                    "configure"
+                    "--service-url"
+                    "https://claims.example.invalid"
+                    "--issuer"
+                    origin
+                    "--client-id"
+                    "synthetic-client"
+                    "--auth-mode"
+                    "automation"
+                    "--service-trust-root-file"
+                    Path.Combine(directory, "saved-service.pem")
+                    "--oidc-trust-root-file"
+                    issuerRoot
+                ]
+                None
+
+        Expect.equal saved.ExitCode 0 "Saved a public service and a privately trusted local issuer"
+        let source = Path.Combine(directory, "claimgrind", "profile.json")
+        let bytes = File.ReadAllBytes source
+
+        let overrideRoot =
+            FixtureFiles.text
+                directory
+                "issuer-root-override.pem"
+                (certificate.ExportCertificatePem())
+
+        for overridden in [ false; true ] do
+            if overridden then
+                environment["CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE"] <-
+                    Path.Combine(directory, "service-override.pem")
+
+                environment["CLAIMGRIND_CLI_OIDC_TRUST_ROOT_FILE"] <- overrideRoot
+
+            lock state (fun () ->
+                publishedIssuer <- origin
+                discovery <- 0
+                keys <- 0
+                token <- 0)
+
+            let refused = run [ "case"; "list" ] None
+
+            Expect.equal
+                refused.ExitCode
+                78
+                "The public service root is refused before authenticating"
+
+            Expect.equal
+                (lock state (fun () -> discovery, keys, token))
+                (0, 0, 0)
+                "No issuer requests precede the repair"
+
+            let showPath = Path.Combine(directory, "issuer-repair-inspection.json")
+
+            let repaired =
+                executeTrustRepair
+                    cli
+                    directory
+                    environment
+                    showPath
+                    (Encoding.UTF8.GetString refused.StandardError)
+
+            Expect.equal
+                repaired.ExitCode
+                3
+                "The repaired command reaches the synthetic token refusal"
+
+            Expect.stringContains
+                (Encoding.UTF8.GetString repaired.StandardOutput)
+                "AUTHENTICATION_FAILED"
+                "Root scoping no longer prevents authentication"
+
+            Expect.equal
+                (lock state (fun () -> discovery, keys, token))
+                (1, 1, 1)
+                "Discovery, keys and token prove issuer trust still works"
+
+            use shown = JsonDocument.Parse(File.ReadAllBytes showPath)
+            let settings = shown.RootElement.GetProperty("settings")
+            let issuerTrust = settings.GetProperty("CLAIMGRIND_CLI_OIDC_TRUST_ROOT_FILE")
+
+            Expect.equal
+                (issuerTrust.GetProperty("source").GetString())
+                (if overridden then "environment" else "profile")
+                "The OIDC trust source is retained"
+
+            Expect.equal
+                (issuerTrust.GetProperty("value").GetString())
+                (if overridden then overrideRoot else issuerRoot)
+                "The OIDC trust value is retained"
+
+            let copied = shown.RootElement.GetProperty("profileFile").GetString() |> nonNull
+            use saved = JsonDocument.Parse(File.ReadAllBytes copied)
+
+            Expect.equal
+                (saved.RootElement.GetProperty("oidcTrustRootFile").GetString())
+                issuerRoot
+                "The copy preserves the saved OIDC root under an override"
+
+            Expect.isFalse
+                (saved.RootElement.TryGetProperty("serviceTrustRootFile") |> fst)
+                "The copy removes the refused service root"
+
+            Expect.sequenceEqual
+                (File.ReadAllBytes source)
+                bytes
+                "The original profile remains unchanged"
+
+        let destination = Path.Combine(directory, "copy-without-keys")
+        let unscoped = run [ "configure"; "--copy-with-system-trust"; destination ] None
+        Expect.equal unscoped.ExitCode 0 "An explicit unscoped copy removes both custom roots"
+
+        use copied =
+            JsonDocument.Parse(
+                File.ReadAllBytes(Path.Combine(destination, "claimgrind", "profile.json"))
+            )
+
+        for key in [ "serviceTrustRootFile"; "oidcTrustRootFile" ] do
+            Expect.isFalse
+                (copied.RootElement.TryGetProperty(key) |> fst)
+                "The unscoped copy uses system trust for both endpoints"
+
+        Expect.sequenceEqual
+            (File.ReadAllBytes source)
+            bytes
+            "An unscoped copy still preserves the source"
     finally
         app.StopAsync().GetAwaiter().GetResult()
 
@@ -720,6 +907,14 @@ let private withRejectingProxy work =
         serve.GetAwaiter().GetResult()
 
 let private systemTrustRepair directory cli proxyAddress connects =
+    use certificate = ProbeHttpsFixture.certificateFor [ "localhost" ]
+
+    let serviceRoot =
+        FixtureFiles.text directory "service-root.pem" (certificate.ExportCertificatePem())
+
+    let otherRoot =
+        FixtureFiles.text directory "other-service-root.pem" (certificate.ExportCertificatePem())
+
     let secret = FixtureFiles.text directory "copy-client.secret" "synthetic"
 
     for flag, setting, field in
@@ -740,11 +935,17 @@ let private systemTrustRepair directory cli proxyAddress connects =
         env["NO_PROXY"] <- ""
         env["no_proxy"] <- ""
 
+        let serviceOrigin =
+            if field = "oidcTrustRootFile" then
+                "https://localhost"
+            else
+                "https://claims.example.invalid"
+
         let originalArgs =
             [
                 "configure"
                 "--service-url"
-                "https://claims.example.invalid"
+                serviceOrigin
                 "--issuer"
                 "https://id.example.invalid"
                 "--client-id"
@@ -754,6 +955,10 @@ let private systemTrustRepair directory cli proxyAddress connects =
                 flag
                 Path.Combine(home, "stored.pem")
             ]
+            @ (if field = "oidcTrustRootFile" then
+                   [ "--service-trust-root-file"; serviceRoot ]
+               else
+                   [])
 
         Expect.equal (invoke cli env originalArgs).ExitCode 0 "Save the original private profile"
         let profile = Path.Combine(home, "claimgrind", "profile.json")
@@ -762,6 +967,9 @@ let private systemTrustRepair directory cli proxyAddress connects =
         for overridden in [ false; true ] do
             if overridden then
                 env[setting] <- Path.Combine(home, "override.pem")
+
+                if field = "oidcTrustRootFile" then
+                    env["CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE"] <- otherRoot
 
             let refused = invoke cli env [ "case"; "list" ]
             Expect.equal refused.ExitCode 78 "A custom root for a public endpoint is refused"
@@ -773,38 +981,9 @@ let private systemTrustRepair directory cli proxyAddress connects =
                 (if overridden then setting else "profile.json " + field)
                 "The incompatible source is identified"
 
-            let command =
-                text.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                |> Array.find (fun line -> line.StartsWith("Run `", StringComparison.Ordinal))
-                |> fun line -> line[5 .. line.LastIndexOf('`') - 1]
-
             let showPath = Path.Combine(home, "repaired-inspection.json")
-
-            let start =
-                new ProcessStartInfo(
-                    "bash",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true
-                )
-
-            CliProcessEnvironment.clearInherited start
-
-            for pair in env do
-                start.Environment[pair.Key] <- pair.Value
-
-            start.Environment["TMPDIR"] <- home
-
-            let shell =
-                "umask 077; claimgrind() { dotnet \"$cli\" \"$@\"; }; cli=$1; "
-                + command
-                + " && claimgrind configure --show --format json >\"$2\" && claimgrind case list --format json"
-
-            for arg in [ "-c"; shell; "repair"; cli; showPath ] do
-                start.ArgumentList.Add arg
-
             let before = connects ()
-            let repaired = BoundedProcess.run start None 1048576 8000
+            let repaired = executeTrustRepair cli home env showPath text
 
             Expect.isGreaterThan
                 (connects ())
@@ -826,19 +1005,38 @@ let private systemTrustRepair directory cli proxyAddress connects =
             use shown = JsonDocument.Parse(File.ReadAllBytes showPath)
             let settings = shown.RootElement.GetProperty("settings")
 
-            for name in
-                [
-                    "CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE"
-                    "CLAIMGRIND_CLI_OIDC_TRUST_ROOT_FILE"
-                ] do
+            Expect.equal
+                (settings.GetProperty(setting).GetProperty("source").GetString())
+                "missing"
+                "The refused root is removed from the profile and environment"
+
+            if field = "oidcTrustRootFile" then
+                let serviceTrust = settings.GetProperty("CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE")
+
                 Expect.equal
-                    (settings.GetProperty(name).GetProperty("source").GetString())
-                    "missing"
-                    "System trust is selected"
+                    (serviceTrust.GetProperty("source").GetString())
+                    (if overridden then "environment" else "profile")
+                    "The local service trust source is retained"
+
+                Expect.equal
+                    (serviceTrust.GetProperty("value").GetString())
+                    (if overridden then otherRoot else serviceRoot)
+                    "The local service trust value is retained"
+
+                let copied = shown.RootElement.GetProperty("profileFile").GetString() |> nonNull
+                use saved = JsonDocument.Parse(File.ReadAllBytes copied)
+
+                Expect.equal
+                    (saved.RootElement.GetProperty("serviceTrustRootFile").GetString())
+                    serviceRoot
+                    "The saved service root is also retained"
 
             Expect.equal
                 (settings.GetProperty("CLAIMGRIND_SERVICE_URL").GetProperty("value").GetString())
-                "https://claims.example.invalid/"
+                (if field = "oidcTrustRootFile" then
+                     "https://localhost/"
+                 else
+                     "https://claims.example.invalid/")
                 "The public service is retained"
 
             Expect.equal
@@ -861,6 +1059,91 @@ let private systemTrustRepair directory cli proxyAddress connects =
             bytes
             "A destination collision preserves the original"
 
+let private copyDestination directory cli =
+    let source = Directory.CreateDirectory(Path.Combine(directory, "source")).FullName
+
+    let destination =
+        Directory.CreateDirectory(Path.Combine(directory, "destination")).FullName
+
+    let environment = Dictionary<string, string>()
+    environment["HOME"] <- directory
+
+    for home, language in [ source, "en"; destination, "de" ] do
+        environment["XDG_CONFIG_HOME"] <- home
+
+        Expect.equal
+            (invoke cli environment [ "configure"; "--language"; language ]).ExitCode
+            0
+            "Write a valid private profile"
+
+    let snapshots =
+        [ source; destination ]
+        |> List.map (fun home ->
+            let path = Path.Combine(home, "claimgrind", "profile.json") in
+            path, File.ReadAllBytes path)
+
+    environment["XDG_CONFIG_HOME"] <- source
+
+    for target, issue, sentence in
+        [
+            "relative",
+            "COPY_DESTINATION_NOT_ABSOLUTE",
+            "Supply an absolute destination directory for --copy-with-system-trust."
+            destination,
+            "COPY_DESTINATION_EXISTS",
+            "The destination for --copy-with-system-trust already contains a profile."
+        ] do
+        let args =
+            [
+                "configure"
+                "--copy-with-system-trust"
+                target
+                "--trust-endpoint"
+                "service"
+            ]
+
+        let text = invoke cli environment args
+        Expect.equal text.ExitCode 78 "Invalid copy destination exits 78"
+        Expect.isEmpty text.StandardOutput "The text fault uses stderr"
+        let diagnostic = Encoding.UTF8.GetString text.StandardError
+        Expect.stringContains diagnostic sentence "The actual destination problem is identified"
+
+        Expect.stringContains
+            diagnostic
+            "--copy-with-system-trust \"$claimgrind_copy_home\" --trust-endpoint service"
+            "The repair retries the same scope using a fresh absolute destination"
+
+        Expect.isFalse
+            (diagnostic.Contains "XDG_CONFIG_HOME")
+            "Destination advice leaves the source selected"
+
+        let machine = invoke cli environment (args @ [ "--format"; "json" ])
+        Expect.equal machine.ExitCode 78 "The machine fault preserves the configuration exit"
+        Expect.isEmpty machine.StandardError "The JSON fault uses stdout"
+        use frame = JsonDocument.Parse machine.StandardOutput
+        let failure = frame.RootElement.GetProperty("result").GetProperty("localFailure")
+
+        Expect.equal
+            (frame.RootElement.GetProperty("delivery").GetString())
+            "NOT_SENT"
+            "The copy was refused locally"
+
+        Expect.equal
+            (failure.GetProperty("setting").GetString())
+            "--copy-with-system-trust"
+            "Names the copy destination flag"
+
+        Expect.equal
+            (failure.GetProperty("issue").GetString())
+            issue
+            "Names the copy destination problem"
+
+    for path, bytes in snapshots do
+        Expect.sequenceEqual
+            (File.ReadAllBytes path)
+            bytes
+            "Both original profiles retain their bytes"
+
 [<Tests>]
 let tests =
     testList
@@ -882,6 +1165,9 @@ let tests =
                 "trust-root repair copies a profile without changing its public endpoints"
                 (withCli (fun _ directory cli ->
                     withRejectingProxy (systemTrustRepair directory cli)))
+            testCase
+                "copy faults identify the destination and preserve both profiles"
+                (withCli (fun _ directory cli -> copyDestination directory cli))
             testCase
                 "native terminal history, inherited signals, EOF and automation refusal"
                 (withCli terminal)

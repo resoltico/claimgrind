@@ -197,6 +197,31 @@ module internal CliProfile =
 
     let write path values = writeTo true path values
 
-    let writeFresh configHome values =
-        location (fun name -> if name = "XDG_CONFIG_HOME" then Some configHome else None)
-        |> Result.bind (fun path -> writeTo false path values)
+    let writeFresh (configHome: string) values =
+        let refuse issue =
+            Error(ClientFailure.ConfigurationIssue(CliSetting.CopyDestination, issue))
+
+        let occupied path =
+            try
+                File.Exists path || Directory.Exists path || (FileInfo path).LinkTarget <> null
+            with
+            | :? IOException
+            | :? UnauthorizedAccessException
+            | :? ArgumentException
+            | :? NotSupportedException -> false
+
+        if OperatingSystem.IsWindows() then
+            refuse ConfigurationIssue.PlatformUnsupported
+        elif not (Path.IsPathFullyQualified configHome) then
+            refuse ConfigurationIssue.CopyDestinationNotAbsolute
+        else
+            let path = Path.Combine(configHome, "claimgrind", "profile.json")
+
+            if occupied path then
+                refuse ConfigurationIssue.CopyDestinationExists
+            else
+                // The no-replace move also rejects a destination created during this copy.
+                match writeTo false path values with
+                | Ok() -> Ok()
+                | Error _ when occupied path -> refuse ConfigurationIssue.CopyDestinationExists
+                | Error _ -> refuse ConfigurationIssue.CopyDestinationRefused

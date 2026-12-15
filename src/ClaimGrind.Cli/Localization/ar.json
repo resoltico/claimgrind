@@ -139,6 +139,21 @@
     "source": "7de8d19b9247",
     "machineMade": true
   },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "حدّد مسارًا مطلقًا لمجلد الوجهة للخيار {setting}.",
+    "source": "650e518de3ce",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "يحتوي مجلد الوجهة للخيار {setting} بالفعل على ملف تعريف.",
+    "source": "f3f337b0e4c5",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "تعذّر على ClaimGrind كتابة ملف تعريف خاص في الوجهة للخيار {setting}.",
+    "source": "d00917483c28",
+    "machineMade": true
+  },
   "cli.configuration.platformUnsupported": {
     "text": "تحتاج ClaimGrind إلى macOS أو Linux لاستخدام {setting} للأوامر البعيدة.",
     "source": "dfb0b53c9e56",

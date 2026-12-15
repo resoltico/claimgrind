@@ -27,7 +27,7 @@
 
 ### Fixed
 
-- Reject invalid selected language and display locale settings before dispatch. Copy a CLI profile without custom roots using `configure --copy-with-system-trust ABSOLUTE_DIRECTORY`.
+- Reject invalid selected language and display locale settings before dispatch. Copy a CLI profile without either or both private trust roots.
 
 - CLI configuration names the failed rule and provides a repair command for the effective source. Service origins accept a missing slash and mixed case.
 - CLI accepts the issuer identifier exactly as published by discovery. Presentation flags override environment preferences for live commands and configuration inspection.

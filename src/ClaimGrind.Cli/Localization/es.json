@@ -109,6 +109,21 @@
     "source": "7de8d19b9247",
     "machineMade": true
   },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "Indique un directorio de destino absoluto para {setting}.",
+    "source": "650e518de3ce",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "El destino de {setting} ya contiene un perfil.",
+    "source": "f3f337b0e4c5",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "ClaimGrind no pudo escribir un perfil privado en el destino de {setting}.",
+    "source": "d00917483c28",
+    "machineMade": true
+  },
   "cli.configuration.platformUnsupported": {
     "text": "ClaimGrind requiere macOS o Linux para usar {setting} con comandos remotos.",
     "source": "dfb0b53c9e56",

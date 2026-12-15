@@ -435,7 +435,16 @@ module CliInvocations =
         admitRendering arguments
         |> Result.bind (fun (rendering, invocation) ->
             if not (rendersPreferences invocation) then
-                Ok invocation
+                match invocation, defaults.Language with
+                | CliInvocation.Verb words, Some language when
+                    not (Map.containsKey "--language" rendering)
+                    ->
+                    Ok(
+                        CliInvocation.Verb(
+                            VerbOptions.insertOptions [ "--language"; language ] words
+                        )
+                    )
+                | _ -> Ok invocation
             else
                 let profileResult = CliProfile.location environment |> Result.bind CliProfile.read
                 let profile = profileResult |> Result.defaultValue Map.empty
@@ -502,7 +511,7 @@ module CliInvocations =
     let internal admitWithPresentation preferences arguments =
         admitConfiguredWithDefaults CliLanguage.environment preferences arguments
 
-    let usageLanguage arguments =
+    let internal usageLanguageWith (preferences: CliPresentationOptions) arguments =
         let _, rendering = renderingArguments arguments
 
         match
@@ -516,4 +525,7 @@ module CliInvocations =
                     None)
         with
         | [ language ] -> language
-        | _ -> CliLanguage.effective ()
+        | _ -> preferences.Language |> Option.defaultWith CliLanguage.effective
+
+    let usageLanguage arguments =
+        usageLanguageWith CliPresentationOptions.empty arguments

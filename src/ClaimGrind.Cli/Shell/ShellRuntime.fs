@@ -58,24 +58,18 @@ module internal ShellRuntime =
         errors.Write(notice, 0, notice.Length)
         errors.Flush()
 
+        let language = CliInvocations.usageLanguageWith preferences []
+
         match configured preferences with
         | Error InteractiveRequired ->
             CliDiscovery.writeText
                 errors
-                (MessageCatalogs.renderCli
-                    (CliLanguage.effective ())
-                    CliMessage.ShellInteractiveRequired
+                (MessageCatalogs.renderCli language CliMessage.ShellInteractiveRequired
                  + Environment.NewLine)
 
             ExitCode.value ExitCode.Usage
         | Error(ConfigurationFailure failure) ->
-            ReplyText.writeConfigurationFailure
-                output
-                errors
-                false
-                (preferences.Language |> Option.defaultWith CliLanguage.effective)
-                None
-                failure
+            ReplyText.writeConfigurationFailure output errors false language None failure
         | Ok configuration ->
             let streams =
                 {

@@ -139,6 +139,21 @@
     "source": "7de8d19b9247",
     "machineMade": true
   },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "Opcijai {setting} norādiet mērķa direktoriju ar absolūtu ceļu.",
+    "source": "650e518de3ce",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "Opcijas {setting} mērķa direktorijā jau ir profils.",
+    "source": "f3f337b0e4c5",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "ClaimGrind nevarēja ierakstīt privātu profilu opcijas {setting} mērķa direktorijā.",
+    "source": "d00917483c28",
+    "machineMade": true
+  },
   "cli.configuration.platformUnsupported": {
     "text": "Lai izmantotu {setting} attālām komandām, ClaimGrind vajag macOS vai Linux.",
     "source": "dfb0b53c9e56",

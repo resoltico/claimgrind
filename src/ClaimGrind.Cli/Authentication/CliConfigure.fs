@@ -9,18 +9,50 @@ open ClaimGrind.Presentation
 open ClaimGrind.Json
 
 [<RequireQualifiedAccess>]
+type TrustEndpoint =
+    | Service
+    | Oidc
+
+[<RequireQualifiedAccess>]
 type ConfigureAction =
     | Show
     | Save of Map<CliSetting, string>
-    | CopyWithSystemTrust of directory: string
+    | CopyWithSystemTrust of directory: string * endpoint: TrustEndpoint option
 
 module internal CliConfigure =
-    let authoredSettings =
+    let private authoredSettings =
         function
         | ConfigureAction.Save values -> Some values
         | _ -> None
 
     let private copyFlag = CliCommands.copyWithSystemTrust
+
+    let private endpointChoices =
+        [ "service", TrustEndpoint.Service; "oidc", TrustEndpoint.Oidc ]
+
+    let private trustSetting =
+        function
+        | TrustEndpoint.Service -> CliSetting.ServiceTrustRoot
+        | TrustEndpoint.Oidc -> CliSetting.OidcTrustRoot
+
+    let private selectedEndpoint =
+        function
+        | CliSetting.ServiceTrustRoot -> Some TrustEndpoint.Service
+        | CliSetting.OidcTrustRoot -> Some TrustEndpoint.Oidc
+        | _ -> None
+
+    let private copyCommand endpoint =
+        let scope =
+            match endpoint with
+            | None -> ""
+            | Some selected ->
+                let token = endpointChoices |> List.find (snd >> (=) selected) |> fst
+                " " + CliCommands.trustEndpoint + " " + token
+
+        "claimgrind_copy_home=\"$(mktemp -d)\" && claimgrind configure "
+        + copyFlag
+        + " \"$claimgrind_copy_home\""
+        + scope
 
     let private names =
         CliProfile.fields
@@ -37,7 +69,8 @@ module internal CliConfigure =
         Map.tryFind setting flagBySetting
         |> Option.defaultWith (fun () -> InputDiagnostics.settingName setting)
 
-    let repair read (updates: Map<CliSetting, string> option) setting issue =
+    let repair read action setting issue =
+        let updates = action |> Option.bind authoredSettings
         let command = "claimgrind configure"
 
         let connection =
@@ -51,21 +84,24 @@ module internal CliConfigure =
             |> Option.map (fun (_, key) -> "profile.json " + key)
             |> Option.defaultValue name
 
-        let trustRepair =
-            "claimgrind_system_trust_home=\"$(mktemp -d)\" && "
-            + command
-            + " "
-            + copyFlag
-            + " \"$claimgrind_system_trust_home\" && "
-            + "export XDG_CONFIG_HOME=\"$claimgrind_system_trust_home\" && unset "
-            + InputDiagnostics.settingName CliSetting.OidcTrustRoot
-            + " "
-            + InputDiagnostics.settingName CliSetting.ServiceTrustRoot
-
         match setting, issue with
+        | CliSetting.CopyDestination, ConfigurationIssue.PlatformUnsupported ->
+            name, "claimgrind help configuration"
+        | CliSetting.CopyDestination, _ ->
+            let endpoint =
+                match action with
+                | Some(ConfigureAction.CopyWithSystemTrust(_, endpoint)) -> endpoint
+                | _ -> None
+
+            name, copyCommand endpoint
         | (CliSetting.OidcTrustRoot | CliSetting.ServiceTrustRoot),
           ConfigurationIssue.TrustRootRequiresLocalEndpoint ->
-            (if read name |> Option.isSome then name else profileName), trustRepair
+            let repair =
+                copyCommand (selectedEndpoint setting)
+                + " && export XDG_CONFIG_HOME=\"$claimgrind_copy_home\" && unset "
+                + name
+
+            (if read name |> Option.isSome then name else profileName), repair
         | (CliSetting.Profile | CliSetting.ProfileLanguage | CliSetting.ProfileDisplayLocale),
           ConfigurationIssue.PlatformUnsupported -> name, "claimgrind help configuration"
         | (CliSetting.Profile | CliSetting.ProfileLanguage | CliSetting.ProfileDisplayLocale), _ ->
@@ -183,10 +219,13 @@ module internal CliConfigure =
                     |> RemoteConfiguration.validatePublic
                     |> Result.bind (CliProfile.write path)
                     |> Result.map (fun () -> [||])
-                | ConfigureAction.CopyWithSystemTrust directory ->
-                    profile
-                    |> Map.remove CliSetting.OidcTrustRoot
-                    |> Map.remove CliSetting.ServiceTrustRoot
+                | ConfigureAction.CopyWithSystemTrust(directory, endpoint) ->
+                    (match endpoint with
+                     | Some selected -> Map.remove (trustSetting selected) profile
+                     | None ->
+                         profile
+                         |> Map.remove CliSetting.OidcTrustRoot
+                         |> Map.remove CliSetting.ServiceTrustRoot)
                     |> RemoteConfiguration.validatePublic
                     |> Result.bind (CliProfile.writeFresh directory)
                     |> Result.map (fun () -> [||]))
@@ -200,13 +239,18 @@ module internal CliConfigure =
             | VerbOptions.OptionValue.Supplied value -> Ok value
             | _ -> Error(UsageError.MissingValue flag)
 
-        let rec collect show copy (format: string option) values =
+        let rec collect show copy endpoint (format: string option) values =
             function
+            | [] when Option.isSome endpoint && Option.isNone copy ->
+                Error(UsageError.MissingOption copyFlag)
             | [] when show && Map.isEmpty values && Option.isNone copy ->
                 Ok(ConfigureAction.Show, (format = Some "json"))
             | [] when show -> Error(UsageError.NotApplicable("--show", "configuration updates"))
             | [] when Option.isSome copy && Map.isEmpty values ->
-                Ok(ConfigureAction.CopyWithSystemTrust(Option.get copy), (format = Some "json"))
+                Ok(
+                    ConfigureAction.CopyWithSystemTrust(Option.get copy, endpoint),
+                    (format = Some "json")
+                )
             | [] when Option.isSome copy ->
                 Error(UsageError.NotApplicable(copyFlag, "configuration updates"))
             | [] when Map.isEmpty values -> Error UsageError.SettingRequired
@@ -217,12 +261,24 @@ module internal CliConfigure =
                 else
                     argumentValue flag value
                     |> Result.bind (fun directory ->
-                        collect show (Some directory) format values rest)
+                        collect show (Some directory) endpoint format values rest)
+            | VerbOptions.Argument.Option(flag, value) :: rest when flag = CliCommands.trustEndpoint ->
+                if Option.isSome endpoint then
+                    Error(UsageError.DuplicateOption flag)
+                else
+                    argumentValue flag value
+                    |> Result.bind (fun raw ->
+                        match endpointChoices |> List.tryFind (fst >> (=) raw) with
+                        | Some(_, value) -> collect show copy (Some value) format values rest
+                        | None ->
+                            Error(
+                                UsageError.InvalidChoice(flag, raw, List.map fst endpointChoices)
+                            ))
             | VerbOptions.Argument.Option("--show", VerbOptions.OptionValue.Switch) :: rest ->
                 if show then
                     Error(UsageError.DuplicateOption "--show")
                 else
-                    collect true copy format values rest
+                    collect true copy endpoint format values rest
             | VerbOptions.Argument.Option("--show", _) :: _ ->
                 Error(UsageError.NotApplicable("value", "--show"))
             | VerbOptions.Argument.Option("--format", value) :: rest ->
@@ -232,7 +288,7 @@ module internal CliConfigure =
                     argumentValue "--format" value
                     |> Result.bind (fun value ->
                         if value = "text" || value = "json" then
-                            collect show copy (Some value) values rest
+                            collect show copy endpoint (Some value) values rest
                         else
                             Error(UsageError.InvalidChoice("--format", value, [ "text"; "json" ])))
             | VerbOptions.Argument.Option(flag, value) :: rest ->
@@ -243,8 +299,9 @@ module internal CliConfigure =
                 | Some setting ->
                     argumentValue flag value
                     |> Result.bind (fun value ->
-                        collect show copy format (Map.add setting value values) rest)
+                        collect show copy endpoint format (Map.add setting value values) rest)
             | VerbOptions.Argument.Operand _ :: _ ->
                 Error(UsageError.NotApplicable("operand", "configure"))
 
-        VerbOptions.classify [ "--show" ] arguments |> collect false None None Map.empty
+        VerbOptions.classify [ "--show" ] arguments
+        |> collect false None None None Map.empty

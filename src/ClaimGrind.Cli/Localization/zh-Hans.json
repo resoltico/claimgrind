@@ -109,6 +109,21 @@
     "source": "7de8d19b9247",
     "machineMade": true
   },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "请为 {setting} 指定目标目录的绝对路径。",
+    "source": "650e518de3ce",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "{setting} 的目标目录已有配置文件。",
+    "source": "f3f337b0e4c5",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "ClaimGrind 无法在 {setting} 的目标目录写入私有配置文件。",
+    "source": "d00917483c28",
+    "machineMade": true
+  },
   "cli.configuration.platformUnsupported": {
     "text": "ClaimGrind 需要 macOS 或 Linux 才能在远程命令中使用 {setting}。",
     "source": "dfb0b53c9e56",

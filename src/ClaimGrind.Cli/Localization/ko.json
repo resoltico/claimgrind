@@ -109,6 +109,21 @@
     "source": "7de8d19b9247",
     "machineMade": true
   },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "{setting}에 대상 디렉터리의 절대 경로를 지정하세요.",
+    "source": "650e518de3ce",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "{setting}의 대상에 이미 프로필이 있습니다.",
+    "source": "f3f337b0e4c5",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "ClaimGrind가 {setting}의 대상에 비공개 프로필을 쓸 수 없습니다.",
+    "source": "d00917483c28",
+    "machineMade": true
+  },
   "cli.configuration.platformUnsupported": {
     "text": "원격 명령에 {setting}을(를) 사용하려면 macOS 또는 Linux가 필요합니다.",
     "source": "dfb0b53c9e56",

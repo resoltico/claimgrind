@@ -864,19 +864,22 @@ Remove a bad environment override to use the profile setting again. If ClaimGrin
 profile file, run `export XDG_CONFIG_HOME="$(mktemp -d)"` and configure the new profile. This
 keeps the original profile available for inspection or restoration.
 
-A custom CLI trust root applies only to a local HTTPS origin. To use
-system trust with the existing public connection settings, create a private
-directory and copy the saved profile without either custom root:
+A custom CLI trust root applies only to a local HTTPS origin. A trust-scope
+failure gives a command that copies the saved profile to a fresh directory, removes
+the root for the refused endpoint, and clears that endpoint's environment override.
+For example, the repair for a public service origin is:
 
 ```sh
-claimgrind_system_trust_home="$(mktemp -d)" &&
-  claimgrind configure --copy-with-system-trust "$claimgrind_system_trust_home" &&
-  export XDG_CONFIG_HOME="$claimgrind_system_trust_home" &&
-  unset CLAIMGRIND_CLI_OIDC_TRUST_ROOT_FILE CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE
+claimgrind_copy_home="$(mktemp -d)" &&
+  claimgrind configure --copy-with-system-trust "$claimgrind_copy_home" --trust-endpoint service &&
+  export XDG_CONFIG_HOME="$claimgrind_copy_home" &&
+  unset CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE
 ```
 
-The copy keeps the original profile and refuses to overwrite a profile in the
-destination. Unsetting both overrides lets the new profile use system trust.
+Use `--trust-endpoint oidc` for the issuer. Omitting `--trust-endpoint` removes both
+roots from the copy. The copy requires an absolute destination directory, keeps the
+original profile, and refuses to overwrite an existing destination profile. Other
+environment overrides retain their precedence.
 
 ### CLI language and display locale
 

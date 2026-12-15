@@ -157,16 +157,12 @@ type internal ShellSession
             ReadConfirmation = Some readConfirmation
         }
 
-    let dispatch words admitted (token: CancellationToken) =
+    let dispatch words admitted language (token: CancellationToken) =
         task {
             token.ThrowIfCancellationRequested()
 
             let unsupported issue =
-                CliDiscovery.unsupported
-                    console.Errors
-                    (CliInvocations.usageLanguage words)
-                    words
-                    issue
+                CliDiscovery.unsupported console.Errors language words issue
                 |> VerbCompletion.Completed
 
             match admitted with
@@ -197,7 +193,7 @@ type internal ShellSession
                     CliDiscovery.discovery
                         console.Output
                         console.Errors
-                        (fun () -> CliInvocations.usageLanguage words)
+                        (fun () -> language)
                         invocation
                     |> VerbCompletion.Completed
             | Error issue -> return unsupported issue
@@ -214,7 +210,8 @@ type internal ShellSession
                 | Ok(CliInvocation.Help(_, rendering, _) | CliInvocation.CommandHelp(_, rendering, _)) ->
                     rendering.Language
                 | Ok(CliInvocation.Recovery selected) -> selected.Language
-                | _ -> CliInvocations.usageLanguage words
+                | Ok(CliInvocation.ConfigurationFailure(_, _, language)) -> language
+                | _ -> CliInvocations.usageLanguageWith presentation words
 
             lock gate (fun () ->
                 processor.BeginCommand language
@@ -230,7 +227,7 @@ type internal ShellSession
 
             try
                 try
-                    let! completion = dispatch words admitted cancellation.Token
+                    let! completion = dispatch words admitted language cancellation.Token
 
                     match completion with
                     | VerbCompletion.Completed _ when cancellation.IsCancellationRequested ->
@@ -266,7 +263,7 @@ type internal ShellSession
 
                 return None
             | Error _ ->
-                let language = CliLanguage.effective ()
+                let language = CliInvocations.usageLanguageWith presentation []
 
                 CliDiscovery.writeText
                     console.Errors

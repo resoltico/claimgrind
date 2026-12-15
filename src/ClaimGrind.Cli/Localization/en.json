@@ -118,6 +118,18 @@
     "text": "ClaimGrind needs an absolute configuration directory to locate {setting}.",
     "terms": []
   },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "Supply an absolute destination directory for {setting}.",
+    "terms": []
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "The destination for {setting} already contains a profile.",
+    "terms": []
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "ClaimGrind could not write a private profile at the destination for {setting}.",
+    "terms": []
+  },
   "cli.configuration.platformUnsupported": {
     "text": "ClaimGrind requires macOS or Linux to use {setting} for remote commands.",
     "terms": []
