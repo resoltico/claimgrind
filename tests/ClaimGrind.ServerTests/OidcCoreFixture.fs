@@ -23,45 +23,10 @@ type Fixture(database: PostgresFixture.Database, caseId: CaseId, principal: Prin
     member _.InstallationId = database.Fixture.InstallationId
     member _.Actor principal = core database.Fixture principal
 
-    // Fixture writes just advanced the credential cutoff. Wait for the real admission rule.
     member _.WaitForFreshBrowserProof() =
-        task {
-            use connection = database.RuntimeSource.OpenConnection()
-            let timer = Diagnostics.Stopwatch.StartNew()
-            let mutable ready = false
+        TestServerFixture.waitForFreshBrowserProof database principal
 
-            while not ready && timer.Elapsed < TimeSpan.FromSeconds 10. do
-                let! state = Credentials.current connection principal CancellationToken.None
-
-                let issued =
-                    DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds())
-
-                let! observed = SessionRows.now connection CancellationToken.None
-
-                ready <-
-                    match
-                        Credentials.browser
-                            database.Fixture.InstallationId
-                            observed
-                            state
-                            (Some
-                                {
-                                    IssuedAt = issued
-                                    AuthenticatedAt = issued
-                                })
-                    with
-                    | BrowserCredential.Protected _ -> true
-                    | BrowserCredential.StatusOnly -> false
-
-                if not ready then
-                    do! System.Threading.Tasks.Task.Delay 100
-
-            if not ready then
-                invalidOp "Synthetic browser credentials did not become fresh."
-        }
-
-    member _.Sessions =
-        SessionStore(database.RuntimeSource, database.Installation) :> ISessionStore
+    member _.Sessions = TestServerFixture.sessionStore database
 
     member _.SessionCount =
         use connection = database.OwnerSource.OpenConnection()

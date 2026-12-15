@@ -963,15 +963,17 @@ let private postgresFailureAtHttpBoundary () =
                     let fixture = database.Fixture
                     let! owner = VerificationSupport.populated database
                     let! attachment = upload fixture owner
+                    do! TestServerFixture.waitForFreshBrowserProof database principal
 
                     use host =
                         new TestServerFixture.Host(
                             true,
                             installationId = fixture.InstallationId,
-                            forActor = core fixture
+                            forActor = core fixture,
+                            sessions = TestServerFixture.sessionStore database
                         )
 
-                    let! _ = host.Login()
+                    let! _ = host.LoginProtected()
                     let! credential = host.Token()
                     let caseBody = Codec.encode Api.caseGet.Input { Target = target fixture }
 
@@ -1149,10 +1151,11 @@ let private postgresFailureAtHttpBoundary () =
                                     new TestServerFixture.Host(
                                         true,
                                         installationId = fixture.InstallationId,
-                                        forActor = (fun _ -> paused)
+                                        forActor = (fun _ -> paused),
+                                        sessions = TestServerFixture.sessionStore database
                                     )
 
-                                let! _ = interrupted.Login()
+                                let! _ = interrupted.LoginProtected()
                                 let! credential = interrupted.Token()
 
                                 try

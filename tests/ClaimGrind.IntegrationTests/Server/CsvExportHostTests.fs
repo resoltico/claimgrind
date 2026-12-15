@@ -208,16 +208,19 @@ let private qualify () =
                         }
                 }
 
+            do! TestServerFixture.waitForFreshBrowserProof database principal
+
             use host =
                 new TestServerFixture.Host(
                     true,
                     installationId = fixture.InstallationId,
                     forActor =
-                        (fun principal -> core fixture principal |> Service.mapStore decorate)
+                        (fun principal -> core fixture principal |> Service.mapStore decorate),
+                    sessions = TestServerFixture.sessionStore database
                 )
 
             capacity <- Some(host.Services.GetRequiredService<PrincipalAdmission>())
-            let! _ = host.Login()
+            let! _ = host.LoginProtected()
             let! credential = host.Token()
 
             let filter =
@@ -980,15 +983,17 @@ let private changingPagedExports () =
 
         try
             let! owner = caseWorker fixture
+            do! TestServerFixture.waitForFreshBrowserProof database (principal "synthetic-human")
 
             use host =
                 new TestServerFixture.Host(
                     true,
                     forActor = core fixture,
-                    installationId = fixture.InstallationId
+                    installationId = fixture.InstallationId,
+                    sessions = TestServerFixture.sessionStore database
                 )
 
-            let! _ = host.Login()
+            let! _ = host.LoginProtected()
             let! credential = host.Token()
 
             let send selection =
@@ -1404,18 +1409,20 @@ let private changingPagedExports () =
 
             do! changeGrant 71051 "A" true
             do! changeGrant 71052 "B" true
+            do! TestServerFixture.waitForFreshBrowserProof database reader
 
             use scopedHost =
                 new TestServerFixture.Host(
                     true,
                     forActor = core fixture,
-                    installationId = fixture.InstallationId
+                    installationId = fixture.InstallationId,
+                    sessions = TestServerFixture.sessionStore database
                 )
 
             let! _ =
                 scopedHost.Send(
                     Net.Http.HttpMethod.Post,
-                    "/__test/login?subject=csv-matrix-reader",
+                    "/__test/login?protected=true&subject=csv-matrix-reader",
                     None,
                     []
                 )

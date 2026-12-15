@@ -261,6 +261,14 @@ let private qualify () =
 
             accepted opened |> ignore
             let probe = StoreProbe(fixture.Store)
+            let! ownerCredential = protectedBrowserCredential database owner
+            let! otherCredential = protectedBrowserCredential database other
+
+            let browserCredentialFor subject =
+                match subject with
+                | "synthetic-human" -> ownerCredential
+                | "normal-reader" -> otherCredential
+                | _ -> BrowserCredential.StatusOnly
 
             use host =
                 new Host(
@@ -273,7 +281,8 @@ let private qualify () =
                                 probe
                                 fixture.Calendar
                                 principal),
-                    installationId = fixture.InstallationId
+                    installationId = fixture.InstallationId,
+                    browserCredentialFor = browserCredentialFor
                 )
 
             let! noisy = login host "synthetic-human"
