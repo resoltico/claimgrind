@@ -4,6 +4,7 @@ open System
 open System.Diagnostics
 open System.IO
 open System.Text.Json
+open System.Threading.Tasks
 open Expecto
 open ClaimGrind.Cli
 open ClaimGrind.Domain
@@ -240,13 +241,39 @@ let localListing =
                 (RecoveryJournal.find root.FullName first.Scope second.AttemptId)
                 (Ok None)
                 "Remote checks still require the authenticated attempt scope"
+
+            let attemptPath =
+                Directory.EnumerateFiles(root.FullName)
+                |> Seq.find (fun file ->
+                    file.EndsWith(
+                        first.AttemptId.ToString("D") + ".json",
+                        StringComparison.Ordinal
+                    ))
+
+            File.Delete attemptPath
+            Directory.CreateDirectory attemptPath |> ignore
+
+            Expect.equal
+                (RecoveryJournal.list root.FullName None)
+                (Ok { Records = [ second ]; Damaged = 1 })
+                "A directory occupying an attempt path is damaged evidence"
+
+            Expect.isError
+                (RecoveryJournal.find root.FullName first.Scope first.AttemptId)
+                "Lookup reports that the attempt slot is occupied by an invalid entry"
+
+            Expect.isError
+                (RecoveryJournal.remove root.FullName first)
+                "Removal refuses an invalid attempt entry"
+
+            Expect.isTrue (Directory.Exists attemptPath) "Removal preserves the invalid entry"
         finally
             root.Delete true)
 
 let private journalDirectoryMode =
     UnixFileMode.UserRead ||| UnixFileMode.UserWrite ||| UnixFileMode.UserExecute
 
-let private publishAndList scratch stateHome mask =
+let private publishAttempt scratch stateHome mask =
     let directory = Path.Combine(stateHome, "claimgrind")
     let script = Path.Combine(scratch, "publisher.fsx")
     let binary = typeof<RecoveryIdentity>.Assembly.Location
@@ -286,51 +313,65 @@ let private publishAndList scratch stateHome mask =
                 .GetAwaiter()
                 .GetResult()
 
-        if line <> "published" then
-            child.WaitForExit(5000) |> ignore
-            failtest ("Publisher setup failed: " + errors.GetAwaiter().GetResult())
+        if line = "published" then
+            child.Kill true
+            Expect.isTrue (child.WaitForExit 5000) "The owned process was terminated"
+            Ok()
+        else
+            Expect.isTrue (child.WaitForExit 5000) "The refused publisher exited"
+            Error(errors.GetAwaiter().GetResult())
+    finally
+        if not child.HasExited then
+            child.Kill true
 
-        child.Kill true
-        Expect.isTrue (child.WaitForExit 5000) "The owned process was terminated"
+        child.WaitForExit(5000) |> ignore
 
-        let expected = record "10000000-0000-7000-8000-000000000004"
+
+let private publicListing stateHome format =
+    let binary = typeof<RecoveryIdentity>.Assembly.Location
+
+    let listing =
+        ProcessStartInfo(
+            "dotnet",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        )
+
+    CliProcessEnvironment.clearInherited listing
+    listing.Environment["XDG_STATE_HOME"] <- stateHome
+
+    for argument in [ binary; "recovery"; "list"; "--format"; format ] do
+        listing.ArgumentList.Add argument
+
+    BoundedProcess.run listing None 1048576 8000
+
+let private expectPublicListing stateHome expected =
+    let read = publicListing stateHome "json"
+    Expect.equal read.ExitCode 0 "The public CLI reads the journal after abrupt termination"
+    Expect.isEmpty read.StandardError "Recovery listing emits no error"
+
+    Expect.equal
+        (Codec.decode 1048576 CliSchemas.recoveryList read.StandardOutput)
+        (Ok { Records = expected; Damaged = 0 })
+        "The public CLI lists exactly the complete attempts"
+
+let private publishAndList scratch stateHome mask =
+    match publishAttempt scratch stateHome mask with
+    | Error errors -> failtest ("Publisher setup failed: " + errors)
+    | Ok() ->
+        let directory = Path.Combine(stateHome, "claimgrind")
 
         Expect.equal
             (File.GetUnixFileMode directory)
             journalDirectoryMode
             "The journal directory is private"
 
-        let listing =
-            ProcessStartInfo(
-                "dotnet",
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            )
-
-        CliProcessEnvironment.clearInherited listing
-        listing.Environment["XDG_STATE_HOME"] <- stateHome
-
-        for argument in [ binary; "recovery"; "list"; "--format"; "json" ] do
-            listing.ArgumentList.Add argument
-
-        let read = BoundedProcess.run listing None 1048576 8000
-        Expect.equal read.ExitCode 0 "The public CLI reads the journal after abrupt termination"
-        Expect.isEmpty read.StandardError "Recovery listing emits no error"
-
-        Expect.equal
-            (Codec.decode 1048576 CliSchemas.recoveryList read.StandardOutput)
-            (Ok { Records = [ expected ]; Damaged = 0 })
-            "The acknowledged attempt is complete and readable to the public CLI"
+        expectPublicListing stateHome [ record "10000000-0000-7000-8000-000000000004" ]
 
         Expect.isEmpty
             (Directory.GetFiles(directory, ".attempt-*"))
             "Publication leaves no temporary write"
-    finally
-        if not child.HasExited then
-            child.Kill true
-
-        child.WaitForExit(5000) |> ignore
 
 let private publishedAttempt mask precreate =
     let owned = Directory.CreateTempSubdirectory "claimgrind-journal-process-"
@@ -410,6 +451,206 @@ let private publishedThroughAlias withDecoy =
     finally
         owned.Delete true
 
+let private parentSyncRetry () =
+    let owned = Directory.CreateTempSubdirectory "claimgrind-journal-parent-"
+
+    try
+        let stateHome =
+            Directory.CreateDirectory(Path.Combine(owned.FullName, "state")).FullName
+
+        let blockedMode = UnixFileMode.UserWrite ||| UnixFileMode.UserExecute
+        File.SetUnixFileMode(stateHome, blockedMode)
+
+        try
+            let readable =
+                try
+                    Directory.GetFileSystemEntries stateHome |> ignore
+                    true
+                with :? UnauthorizedAccessException ->
+                    false
+
+            if readable then
+                // Elevated processes can read mode-0300 directories. Exercise their successful path.
+                publishAndList owned.FullName stateHome 0o077u
+            else
+                let journal = Path.Combine(stateHome, "claimgrind")
+
+                Expect.isError
+                    (publishAttempt owned.FullName stateHome 0o077u)
+                    "An unreadable parent refuses establishment"
+
+                Expect.equal
+                    (File.GetUnixFileMode journal)
+                    journalDirectoryMode
+                    "The first publisher created the journal"
+
+                Expect.isEmpty (Directory.GetFileSystemEntries journal) "Refusal leaves no attempt"
+
+                Expect.isError
+                    (publishAttempt owned.FullName stateHome 0o077u)
+                    "An immediate retry still requires the parent sync"
+
+                expectPublicListing stateHome []
+
+                let concurrent =
+                    Directory.CreateDirectory(Path.Combine(owned.FullName, "concurrent")).FullName
+
+                File.SetUnixFileMode(concurrent, blockedMode)
+
+                try
+                    let attempts =
+                        [| 1; 2 |]
+                        |> Array.map (fun writer ->
+                            let scratch =
+                                Directory
+                                    .CreateDirectory(Path.Combine(owned.FullName, string writer))
+                                    .FullName
+
+                            Task.Run(fun () -> publishAttempt scratch concurrent 0o077u))
+
+                    for attempt in Task.WhenAll(attempts).GetAwaiter().GetResult() do
+                        Expect.isError
+                            attempt
+                            "A concurrent creator cannot bypass the required parent sync"
+
+                    expectPublicListing concurrent []
+                finally
+                    File.SetUnixFileMode(concurrent, journalDirectoryMode)
+
+                let ancestor =
+                    Directory.CreateDirectory(Path.Combine(owned.FullName, "ancestor")).FullName
+
+                let nested = Directory.CreateDirectory(Path.Combine(ancestor, "state")).FullName
+                File.SetUnixFileMode(ancestor, blockedMode)
+
+                try
+                    Expect.isError
+                        (publishAttempt owned.FullName nested 0o077u)
+                        "An unreadable ancestor also prevents acknowledgement"
+
+                    expectPublicListing nested []
+                finally
+                    File.SetUnixFileMode(ancestor, journalDirectoryMode)
+
+                publishAndList owned.FullName nested 0o077u
+        finally
+            File.SetUnixFileMode(stateHome, journalDirectoryMode)
+
+        publishAndList owned.FullName stateHome 0o077u
+    finally
+        owned.Delete true
+
+[<Tests>]
+let publicListingAdmission =
+    testCase "public recovery listing distinguishes absent and invalid journal paths" (fun () ->
+        let owned = Directory.CreateTempSubdirectory "claimgrind-journal-admission-"
+
+        try
+            let identity = record "10000000-0000-7000-8000-000000000004"
+
+            for case in
+                [
+                    "absent"
+                    "file"
+                    "dangling"
+                    "directory-link"
+                    "private"
+                    "public"
+                    "ancestor-file"
+                    "ancestor-link"
+                ] do
+                let home = Directory.CreateDirectory(Path.Combine(owned.FullName, case)).FullName
+
+                let stateHome =
+                    if case.StartsWith("ancestor-", StringComparison.Ordinal) then
+                        Path.Combine(home, "ancestor", "state")
+                    else
+                        home
+
+                let journal = Path.Combine(stateHome, "claimgrind")
+
+                match case with
+                | "file" -> File.WriteAllText(journal, "preserve this file")
+                | "dangling" ->
+                    Directory.CreateSymbolicLink(journal, Path.Combine(home, "missing")) |> ignore
+                | "directory-link" -> Directory.CreateSymbolicLink(journal, home) |> ignore
+                | "private" -> Directory.CreateDirectory(journal, journalDirectoryMode) |> ignore
+                | "public" ->
+                    Directory.CreateDirectory journal |> ignore
+                    File.SetUnixFileMode(journal, journalDirectoryMode ||| UnixFileMode.OtherRead)
+                | "ancestor-file" ->
+                    File.WriteAllText(Path.Combine(home, "ancestor"), "preserve this ancestor")
+                | "ancestor-link" ->
+                    Directory.CreateSymbolicLink(
+                        Path.Combine(home, "ancestor"),
+                        Path.Combine(home, "missing")
+                    )
+                    |> ignore
+                | _ -> ()
+
+                if case = "absent" || case = "private" then
+                    expectPublicListing stateHome []
+                    let text = publicListing stateHome "text"
+                    Expect.equal text.ExitCode 0 case
+                    Expect.isEmpty text.StandardError case
+                    Expect.isNonEmpty text.StandardOutput case
+
+                    Expect.equal
+                        (RecoveryJournal.find journal identity.Scope identity.AttemptId)
+                        (Ok None)
+                        case
+                else
+                    let json = publicListing stateHome "json"
+                    Expect.equal json.ExitCode 3 case
+                    Expect.isEmpty json.StandardError case
+                    use frame = JsonDocument.Parse json.StandardOutput
+
+                    let code =
+                        frame.RootElement
+                            .GetProperty("result")
+                            .GetProperty("localFailure")
+                            .GetProperty("code")
+
+                    Expect.equal (code.GetString()) "RECOVERY_UNAVAILABLE" case
+
+                    let text = publicListing stateHome "text"
+                    Expect.equal text.ExitCode 3 case
+                    Expect.isEmpty text.StandardOutput case
+                    Expect.isNonEmpty text.StandardError case
+
+                    Expect.isError
+                        (RecoveryJournal.find journal identity.Scope identity.AttemptId)
+                        case
+
+                    Expect.isError (RecoveryJournal.remove journal identity) case
+
+                match case with
+                | "file" -> Expect.equal (File.ReadAllText journal) "preserve this file" case
+                | "dangling" ->
+                    Expect.equal
+                        (DirectoryInfo journal).LinkTarget
+                        (Path.Combine(home, "missing"))
+                        case
+                | "directory-link" -> Expect.equal (DirectoryInfo journal).LinkTarget home case
+                | "public" ->
+                    Expect.equal
+                        (File.GetUnixFileMode journal)
+                        (journalDirectoryMode ||| UnixFileMode.OtherRead)
+                        case
+                | "ancestor-file" ->
+                    Expect.equal
+                        (File.ReadAllText(Path.Combine(home, "ancestor")))
+                        "preserve this ancestor"
+                        case
+                | "ancestor-link" ->
+                    Expect.equal
+                        (DirectoryInfo(Path.Combine(home, "ancestor"))).LinkTarget
+                        (Path.Combine(home, "missing"))
+                        case
+                | _ -> ()
+        finally
+            owned.Delete true)
+
 [<Tests>]
 let processTermination =
     testList
@@ -429,6 +670,9 @@ let processTermination =
             testCase
                 "a symlink followed by a parent segment leaves the decoy journal untouched"
                 (fun () -> publishedThroughAlias true)
+            testCase
+                "immediate and concurrent journal publishers all require a successful parent sync"
+                parentSyncRetry
         ]
 
 [<Tests>]

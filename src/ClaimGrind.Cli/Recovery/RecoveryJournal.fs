@@ -67,6 +67,13 @@ module private RecoveryFileSync =
         finally
             close descriptor |> ignore
 
+    let rec ancestors path =
+        match Directory.GetParent path with
+        | null -> ()
+        | parent ->
+            directory parent.FullName
+            ancestors parent.FullName
+
 /// Private attempt identities. Each attempt publishes independently and unresolved files never expire.
 module internal RecoveryJournal =
     let private directoryMode =
@@ -156,6 +163,18 @@ module internal RecoveryJournal =
     let private path directory (record: RecoveryIdentity) =
         attemptPath directory record.Scope record.AttemptId
 
+    let rec private isAbsent (path: string) =
+        try
+            File.GetAttributes path |> ignore
+            false
+        with
+        | :? FileNotFoundException
+        | :? DirectoryNotFoundException ->
+            // A missing component is harmless only under a usable or genuinely absent parent.
+            match Path.GetDirectoryName path with
+            | null -> false
+            | parent -> Directory.Exists parent || isAbsent parent
+
     let private privateDirectory directory =
         Directory.Exists directory
         && isNull ((DirectoryInfo directory).LinkTarget)
@@ -164,7 +183,7 @@ module internal RecoveryJournal =
     let rec private ensurePrivateDirectory directory =
         if Directory.Exists directory then
             privateDirectory directory
-        elif File.Exists directory || not (isNull ((DirectoryInfo directory).LinkTarget)) then
+        elif not (isAbsent directory) then
             false
         else
             let parent = (Directory.GetParent(directory) |> nonNull).FullName
@@ -192,14 +211,16 @@ module internal RecoveryJournal =
                 child.WaitForExit()
 
                 // A concurrent creator may have won. Admit it only under the same policy.
-                if privateDirectory directory then
-                    RecoveryFileSync.directory parent
-                    true
-                else
-                    false
+                privateDirectory directory
 
     let private readRecord file =
-        if (FileInfo file).LinkTarget <> null || File.GetUnixFileMode file <> fileMode then
+        let attributes = File.GetAttributes(file: string)
+        let invalidType = FileAttributes.Directory ||| FileAttributes.ReparsePoint
+
+        if
+            attributes &&& invalidType <> enum<FileAttributes> 0
+            || File.GetUnixFileMode file <> fileMode
+        then
             Error()
         else
             match PrivateFile.read maximumBytes file with
@@ -222,6 +243,8 @@ module internal RecoveryJournal =
                 if not (valid record) || not (ensurePrivateDirectory directory) then
                     Error()
                 else
+                    // A previous or concurrent creator may have left any ancestor unsynced.
+                    RecoveryFileSync.ancestors directory
                     let destination = path directory record
                     let bytes = Codec.encode identityCodec record
 
@@ -275,18 +298,14 @@ module internal RecoveryJournal =
         try
             let directory = Path.GetFullPath directory
 
-            if
-                not (Directory.Exists directory)
-                && not (File.Exists directory)
-                && isNull ((DirectoryInfo directory).LinkTarget)
-            then
+            if isAbsent directory then
                 Ok()
             elif not (privateDirectory directory) then
                 Error()
             else
                 let target = path directory record
 
-                if not (File.Exists target) then
+                if isAbsent target then
                     Ok()
                 elif readRecord target = Ok record then
                     File.Delete target
@@ -312,14 +331,17 @@ module internal RecoveryJournal =
         try
             let directory = Path.GetFullPath directory
 
-            let target = attemptPath directory scope attempt
-
-            if not (File.Exists target) && isNull ((FileInfo target).LinkTarget) then
+            if isAbsent directory then
                 Ok None
             elif not (privateDirectory directory) then
                 Error()
             else
-                readOwned directory (Some scope) target |> Result.map Some
+                let target = attemptPath directory scope attempt
+
+                if isAbsent target then
+                    Ok None
+                else
+                    readOwned directory (Some scope) target |> Result.map Some
         with
         | :? IOException
         | :? UnauthorizedAccessException
@@ -332,12 +354,12 @@ module internal RecoveryJournal =
         try
             let directory = Path.GetFullPath directory
 
-            if not (Directory.Exists directory) then
+            if isAbsent directory then
                 Ok empty
             elif not (privateDirectory directory) then
                 Error()
             else
-                Directory.EnumerateFiles(
+                Directory.EnumerateFileSystemEntries(
                     directory,
                     (scope |> Option.map prefix |> Option.defaultValue "") + "*.json"
                 )

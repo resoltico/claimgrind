@@ -15,6 +15,7 @@
 - Read startup diagnostics from the `problems` list in the server's `STARTUP_FAILURE` response and use underscore-separated codes such as `ASSETS_MISSING`.
 - Request machine-readable server help with `help --json` and release identity with `version --json`.
 - Use `recovery` as the recovery dependency name in server metrics.
+- Grant read and search access along the CLI recovery journal path so the CLI can sync directory entries before sending a mutation.
 
 ### Changes
 
@@ -34,6 +35,7 @@
 - CLI configuration creates readable owner-private profiles and directories under restrictive inherited file-creation masks, and preserves profile selection when a repair cannot create a directory.
 - The CLI recovery journal publishes owner-readable attempts under restrictive inherited file-creation masks.
 - The CLI reads, writes and syncs the same recovery directory when the absolute state path contains dot segments.
+- CLI recovery listing reports invalid journal paths as unavailable.
 - When profile copies compete for one destination, only the copy that publishes the complete private profile reports success.
 - Server startup reports independent configuration problems together and names the affected OIDC settings.
 
