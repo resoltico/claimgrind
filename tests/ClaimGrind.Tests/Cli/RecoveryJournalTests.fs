@@ -3,6 +3,7 @@ module ClaimGrind.Tests.RecoveryJournalTests
 open System
 open System.Diagnostics
 open System.IO
+open System.Runtime.InteropServices
 open System.Text.Json
 open System.Threading.Tasks
 open Expecto
@@ -540,6 +541,52 @@ let private parentSyncRetry () =
     finally
         owned.Delete true
 
+[<DllImport("libc", EntryPoint = "open", SetLastError = true)>]
+extern int private openReadOnly(string path, int flags)
+
+[<DllImport("libc", EntryPoint = "close")>]
+extern int private closeDescriptor(int descriptor)
+
+let private physicalAncestorThroughAlias () =
+    let owned = Directory.CreateTempSubdirectory "claimgrind-journal-physical-"
+
+    try
+        let physical = Directory.CreateDirectory(Path.Combine(owned.FullName, "physical")).FullName
+        let aliases = Directory.CreateDirectory(Path.Combine(owned.FullName, "aliases")).FullName
+        let stateHome = Path.Combine(physical, "unpublished-state")
+        let alias = Path.Combine(aliases, "state")
+        Directory.CreateSymbolicLink(alias, stateHome) |> ignore
+
+        let blockedMode = UnixFileMode.UserWrite ||| UnixFileMode.UserExecute
+        File.SetUnixFileMode(physical, blockedMode)
+
+        try
+            let descriptor = openReadOnly (physical, 0)
+            let errno = Marshal.GetLastPInvokeError()
+
+            if descriptor >= 0 then
+                closeDescriptor descriptor |> ignore
+
+            Expect.equal descriptor -1 "The physical ancestor refuses an independent read-only open"
+            Expect.equal errno 13 "The read-only open fails with EACCES"
+
+            let journal = Path.Combine(stateHome, "claimgrind")
+
+            for destination in [ stateHome; stateHome; alias ] do
+                Expect.isError
+                    (publishAttempt owned.FullName destination 0o077u)
+                    "Each spelling refuses while the physical ancestor cannot be synced"
+
+                Expect.isTrue (Directory.Exists journal) "The journal has been created"
+                Expect.isEmpty (Directory.GetFileSystemEntries journal) "Refusal stages no attempt"
+        finally
+            File.SetUnixFileMode(physical, journalDirectoryMode)
+
+        publishAndList owned.FullName alias 0o077u
+        expectPublicListing stateHome [ record "10000000-0000-7000-8000-000000000004" ]
+    finally
+        owned.Delete true
+
 [<Tests>]
 let publicListingAdmission =
     testCase "public recovery listing distinguishes absent and invalid journal paths" (fun () ->
@@ -673,6 +720,9 @@ let processTermination =
             testCase
                 "immediate and concurrent journal publishers all require a successful parent sync"
                 parentSyncRetry
+            testCase
+                "an alias cannot skip syncing its unreadable physical ancestor"
+                physicalAncestorThroughAlias
         ]
 
 [<Tests>]

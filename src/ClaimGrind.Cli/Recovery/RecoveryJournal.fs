@@ -55,6 +55,12 @@ module private RecoveryFileSync =
     [<DllImport("libc")>]
     extern int close(int descriptor)
 
+    [<DllImport("libc", SetLastError = true)>]
+    extern nativeint private realpath(string path, nativeint resolved)
+
+    [<DllImport("libc")>]
+    extern void private free(nativeint pointer)
+
     let directory path =
         let descriptor = openDirectory (path, 0)
 
@@ -67,12 +73,29 @@ module private RecoveryFileSync =
         finally
             close descriptor |> ignore
 
-    let rec ancestors path =
-        match Directory.GetParent path with
-        | null -> ()
-        | parent ->
-            directory parent.FullName
-            ancestors parent.FullName
+    let ancestors path =
+        // Resolve after creation: a lexical parent can skip the directory that owns
+        // the new entry when the configured path traverses a symlink.
+        let resolved = realpath (path, nativeint 0)
+
+        if resolved = nativeint 0 then
+            raise (IOException("Cannot resolve the recovery directory for durable publication."))
+
+        let physical =
+            try
+                Marshal.PtrToStringUTF8 resolved |> nonNull
+            finally
+                free resolved
+
+        let rec syncParents path =
+            match Directory.GetParent path with
+            | null -> ()
+            | parent ->
+                directory parent.FullName
+                syncParents parent.FullName
+
+        syncParents physical
+        physical
 
 /// Private attempt identities. Each attempt publishes independently and unresolved files never expire.
 module internal RecoveryJournal =
@@ -235,16 +258,18 @@ module internal RecoveryJournal =
 
     let save directory record =
         try
-            // Keep lexical resolution identical for managed IO and native directory sync.
+            // Normalize dot segments before creation and physical path resolution.
             let directory = Path.GetFullPath directory
-            let temporary = Path.Combine(directory, ".attempt-" + Guid.NewGuid().ToString("N"))
+            let temporaryName = ".attempt-" + Guid.NewGuid().ToString("N")
+            let mutable temporary = Path.Combine(directory, temporaryName)
 
             try
                 if not (valid record) || not (ensurePrivateDirectory directory) then
                     Error()
                 else
                     // A previous or concurrent creator may have left any ancestor unsynced.
-                    RecoveryFileSync.ancestors directory
+                    let directory = RecoveryFileSync.ancestors directory
+                    temporary <- Path.Combine(directory, temporaryName)
                     let destination = path directory record
                     let bytes = Codec.encode identityCodec record
 

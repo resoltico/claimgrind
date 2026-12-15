@@ -15,7 +15,7 @@
 - Read startup diagnostics from the `problems` list in the server's `STARTUP_FAILURE` response and use underscore-separated codes such as `ASSETS_MISSING`.
 - Request machine-readable server help with `help --json` and release identity with `version --json`.
 - Use `recovery` as the recovery dependency name in server metrics.
-- Grant read and search access along the CLI recovery journal path so the CLI can sync directory entries before sending a mutation.
+- Grant read and search access along the physical CLI recovery journal path so the CLI can sync directory entries before sending a mutation.
 
 ### Changes
 
