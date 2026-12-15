@@ -175,7 +175,7 @@ let private terminal root directory cli =
             "literalMetacharacters"
             "terminalDataEscaped"
             "quoting"
-            "interrupt"
+            "inheritedInterrupt"
             "exit"
             "eof"
             "sigterm"
@@ -882,6 +882,8 @@ let tests =
                 "trust-root repair copies a profile without changing its public endpoints"
                 (withCli (fun _ directory cli ->
                     withRejectingProxy (systemTrustRepair directory cli)))
-            testCase "native terminal history signals EOF and automation refusal" (withCli terminal)
+            testCase
+                "native terminal history, inherited signals, EOF and automation refusal"
+                (withCli terminal)
         ]
     |> testSequenced

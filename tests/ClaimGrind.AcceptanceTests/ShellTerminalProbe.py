@@ -1,7 +1,6 @@
 """Bounded Unix terminal checks for the published CLI; no browser or network is needed."""
 
 import errno
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -10,7 +9,6 @@ import select
 import signal
 import subprocess
 import sys
-import termios
 import time
 
 
@@ -22,14 +20,13 @@ class Terminal:
         self.started = time.monotonic()
         self.signals = []
 
-        def session():
-            os.setsid()
-            fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
-
+        launcher = Path(__file__).with_name("PtyChild.py")
         try:
             self.child = subprocess.Popen(
-                ["dotnet", cli, "shell", *arguments], stdin=slave, stdout=subprocess.PIPE if redirect_output else slave, stderr=slave,
-                env=environment, preexec_fn=session, close_fds=True,
+                [sys.executable, "-I", str(launcher), "--controlling-terminal",
+                 "dotnet", cli, "shell", *arguments],
+                stdin=slave, stdout=subprocess.PIPE if redirect_output else slave, stderr=slave,
+                env=environment, start_new_session=True, close_fds=True,
             )
         except BaseException:
             os.close(self.master)
@@ -148,7 +145,16 @@ def run(cli, home):
     if list(Path(home).iterdir()):
         raise RuntimeError("HOME must start empty")
 
-    terminal = Terminal(cli, environment)
+    # Exercise the same inherited ignore as a background test runner, plus a
+    # blocked mask. The two SIGINT assertions below require both to be reset.
+    previous_handler = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    previous_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+    try:
+        terminal = Terminal(cli, environment)
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, previous_mask)
+        signal.signal(signal.SIGINT, previous_handler)
+
     try:
         terminal.expect(b"claimgrind> ")
         terminal.command(b"help 'overview'", 0)
@@ -226,7 +232,7 @@ def run(cli, home):
     if list(Path(home).iterdir()):
         raise RuntimeError("Shell wrote files under HOME")
     print(json.dumps({"history": True, "literalMetacharacters": True, "quoting": True,
-                      "interrupt": True, "exit": True, "eof": True, "sigterm": True,
+                      "inheritedInterrupt": True, "exit": True, "eof": True, "sigterm": True,
                       "terminalDataEscaped": True, "automationRefused": True, "redirectedReviewRefused": True, "homeUnchanged": True}))
 
 
