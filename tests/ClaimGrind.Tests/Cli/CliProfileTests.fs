@@ -219,7 +219,7 @@ let private sourceAttribution () =
 
         let path = CliProfile.location read |> accepted
         CliProfile.write path values |> accepted
-        let bytes = CliConfigure.showWith read |> accepted
+        let bytes = CliConfigure.showWith true read |> accepted
         let source = Encoding.UTF8.GetString bytes
 
         Expect.isFalse
@@ -348,7 +348,7 @@ let languageTests =
                             ("lv", "profile")
                             "The stored language is used"
 
-                        let shown = CliConfigure.showWith read |> accepted
+                        let shown = CliConfigure.showWith true read |> accepted
                         use document = JsonDocument.Parse(shown: byte array)
                         let language = document.RootElement.GetProperty("effectiveLanguage")
 

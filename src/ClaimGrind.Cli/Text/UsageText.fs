@@ -39,6 +39,7 @@ module UsageText =
                 | None -> CliMessage.UnknownOption flag
 
             suggest (message language issue) suggestion
+        | UsageError.SettingRequired -> message language CliMessage.ConfigureSettingRequired
         | UsageError.MissingOption flag -> message language (CliMessage.MissingOption flag)
         | UsageError.MissingOperand operand -> message language (CliMessage.MissingOperand operand)
         | UsageError.ExtraOperand operand -> message language (CliMessage.ExtraOperand operand)

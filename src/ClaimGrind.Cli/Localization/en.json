@@ -50,8 +50,84 @@
     "text": "Authentication response refused.",
     "terms": []
   },
-  "cli.configurationIssue": {
-    "text": "{setting}: {issue}.",
+  "cli.configuration.missing": {
+    "text": "{setting} is required.",
+    "terms": []
+  },
+  "cli.configuration.httpsRequired": {
+    "text": "{setting} must be an absolute HTTPS URL.",
+    "terms": []
+  },
+  "cli.configuration.urlComponentsRefused": {
+    "text": "{setting} must not contain user information, a query, or a fragment.",
+    "terms": []
+  },
+  "cli.configuration.originRequired": {
+    "text": "{setting} must be an HTTPS origin with no path.",
+    "terms": []
+  },
+  "cli.configuration.issuerExactMatch": {
+    "text": "{setting} must match the provider's issuer identifier exactly, including upper- and lowercase letters and any trailing slash.",
+    "terms": []
+  },
+  "cli.configuration.clientIdBlank": {
+    "text": "{setting} must contain a client identifier.",
+    "terms": []
+  },
+  "cli.configuration.clientIdPadded": {
+    "text": "{setting} must have no leading or trailing whitespace.",
+    "terms": []
+  },
+  "cli.configuration.clientIdTooLong": {
+    "text": "{setting} must be at most {limit} UTF-16 code units long.",
+    "terms": []
+  },
+  "cli.configuration.authModeUnknown": {
+    "text": "{setting} must be one of {allowed}.",
+    "terms": []
+  },
+  "cli.configuration.absolutePathRequired": {
+    "text": "{setting} must be an absolute file path.",
+    "terms": []
+  },
+  "cli.configuration.privateInputRefused": {
+    "text": "ClaimGrind could not read the file named by {setting} as a private input file.",
+    "terms": []
+  },
+  "cli.configuration.trustRootInvalid": {
+    "text": "{setting} must point to a valid PEM certificate authority.",
+    "terms": []
+  },
+  "cli.configuration.trustRootRequiresLocalEndpoint": {
+    "text": "{setting} is allowed only for a local HTTPS endpoint.",
+    "terms": []
+  },
+  "cli.configuration.languageUnknown": {
+    "text": "{setting} must name one of the supported languages: {allowed}.",
+    "terms": []
+  },
+  "cli.configuration.displayLocaleUnknown": {
+    "text": "{setting} must name one of the supported display locales: {allowed}.",
+    "terms": []
+  },
+  "cli.configuration.profileInvalid": {
+    "text": "ClaimGrind could not read or write a valid private {setting} file.",
+    "terms": []
+  },
+  "cli.configuration.profileLocationInvalid": {
+    "text": "ClaimGrind needs an absolute configuration directory to locate {setting}.",
+    "terms": []
+  },
+  "cli.configuration.platformUnsupported": {
+    "text": "ClaimGrind requires macOS or Linux to use {setting} for remote commands.",
+    "terms": []
+  },
+  "cli.configuration.runConfigurationCommand": {
+    "text": "Run `{command}`.",
+    "terms": []
+  },
+  "cli.configuration.configureSettingRequired": {
+    "text": "Provide at least one setting to configure.",
     "terms": []
   },
   "cli.delivery.unresolved": {
@@ -69,10 +145,6 @@
     "terms": [
       "cancel"
     ]
-  },
-  "cli.failure.CONFIGURATION_INVALID": {
-    "text": "CLI configuration is invalid.",
-    "terms": []
   },
   "cli.failure.CONTRACT_MISMATCH": {
     "text": "This CLI and the service are different versions. Use the CLI from the same ClaimGrind release as the service.",
@@ -486,7 +558,7 @@
     "context": "Command family for reads and changes to a case’s notes."
   },
   "cli.help.exitCodes": {
-    "text": "{success} Success.\n{rejected} Request refused.\n{failed} Failure; inspect delivery before retrying.\n{unknown} Outcome unknown; check the original operation.\n{usage} Usage error.\n{internalError} Local CLI error.\n{cancelled} Cancelled.",
+    "text": "{success} Success.\n{rejected} Request refused.\n{failed} Failure; inspect delivery before retrying.\n{unknown} Outcome unknown; check the original operation.\n{usage} Usage error.\n{internalError} Local CLI error.\n{configuration} Correct the local configuration before retrying.\n{cancelled} Cancelled.",
     "terms": [
       "cancel"
     ]

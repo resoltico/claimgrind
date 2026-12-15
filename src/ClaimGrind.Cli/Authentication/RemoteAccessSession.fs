@@ -84,10 +84,14 @@ type RemoteAccessSession
         match reason with
         | AccessFailure.TlsTrustRootUnavailable ->
             ClientFailure.ConfigurationIssue(setting, ConfigurationIssue.PrivateInputRefused)
-        | AccessFailure.TlsTrustRootInvalid
+        | AccessFailure.TlsTrustRootInvalid ->
+            ClientFailure.ConfigurationIssue(setting, ConfigurationIssue.TrustRootInvalid)
         | AccessFailure.TlsTrustRootScopeInvalid ->
-            ClientFailure.ConfigurationIssue(setting, ConfigurationIssue.Invalid)
-        | _ -> ClientFailure.Configuration
+            ClientFailure.ConfigurationIssue(
+                setting,
+                ConfigurationIssue.TrustRootRequiresLocalEndpoint
+            )
+        | _ -> ClientFailure.Unexpected
 
     static member Open(configuration: RemoteConfiguration) =
         match RemoteTls.Create(configuration.OidcTrustRootFile, configuration.Issuer) with

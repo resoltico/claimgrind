@@ -62,29 +62,20 @@ let private ownerArguments =
 let private discovery binary connection keyFile =
     task {
         for _ in 1..2 do
-            let! help = invoke binary (connection + ".absent") (keyFile + ".absent") [ "help" ] 0
+            let! help =
+                invoke binary (connection + ".absent") (keyFile + ".absent") [ "help"; "--json" ] 0
+
+            let commands =
+                ClaimGrind.Server.Program.commands
+                |> List.filter (fun command -> not command.Internal)
+                |> List.map _.Name
 
             Expect.equal
-                (help.GetProperty("acts").EnumerateArray()
-                 |> Seq.map (fun item -> item.GetString() |> nonNull)
+                (help.GetProperty("commands").EnumerateArray()
+                 |> Seq.map (fun item -> item.GetProperty("name").GetString() |> nonNull)
                  |> Seq.toList)
-                [
-                    "serve"
-                    "initialize"
-                    "recover-owner"
-                    "rotate-master-key"
-                    "rotate-encryption-generation"
-                    "verify"
-                    "rebuild"
-                    "repair-attachment"
-                    "admit-restored-installation"
-                    "head"
-                    "status"
-                    "maintenance"
-                    "help"
-                    "version"
-                ]
-                "Exact command set"
+                commands
+                "Exact declared command set"
 
             let! version =
                 invoke binary (connection + ".absent") (keyFile + ".absent") [ "version" ] 0
@@ -98,19 +89,6 @@ let private discovery binary connection keyFile =
                     0
 
             Expect.equal (json.GetRawText()) (version.GetRawText()) "Both version forms emit JSON"
-
-            let! hosted =
-                invoke
-                    binary
-                    (connection + ".absent")
-                    (keyFile + ".absent")
-                    [ "serve"; "version"; "--json" ]
-                    0
-
-            Expect.equal
-                (hosted.GetRawText())
-                (version.GetRawText())
-                "Serve emits the same version frame"
 
             let! probe =
                 invoke binary (connection + ".absent") (keyFile + ".absent") [ "probe" ] 64
@@ -801,7 +779,7 @@ let private inputAndDeliveryGuards () =
             [ "verify"; "--expect"; "9007199254740992:" + String.replicate 64 "0" ]
         ] do
         Expect.isError
-            (ClaimGrind.Server.Administration.Inputs.command arguments)
+            (ClaimGrind.Server.Program.admitAdministration arguments)
             "Exact arguments are refused"
 
     let directory = PrivateTestPaths.newPrivateDirectory "claimgrind-checkpoint-input-"
@@ -814,8 +792,7 @@ let private inputAndDeliveryGuards () =
                 """{"installationId":"10000000-0000-4000-8000-000000000001","operationSequence":0,"operationHash":"0000000000000000000000000000000000000000000000000000000000000000","expiredBefore":null}"""
 
         Expect.isOk
-            (ClaimGrind.Server.Administration.Inputs.command
-                [ "verify"; "--checkpoint"; checkpoint ])
+            (ClaimGrind.Server.Program.admitAdministration [ "verify"; "--checkpoint"; checkpoint ])
             "A valid private checkpoint is admitted"
     finally
         Directory.Delete(directory, true)

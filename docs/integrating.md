@@ -761,8 +761,10 @@ Text reads show the data, any core recommendation and a command for the next pag
 Use `--actions` to print the available commands with a case reference or row number in a shell comment.
 Supply the requested values for placeholders. Use `--dry-run` to check the assembled command without
 sending a request. Erasure requires its normal review or a token obtained through a separate preview.
-For structured calls, inspect the invocation and response schemas before writing an adapter. Keep
-stdout machine frames separate from stderr guidance. Each machine reply ends with LF. Batch input
+Successful output goes to stdout. Usage errors, text-mode failures and refusals, and human guidance
+go to stderr. JSON reply frames, including failures, go to stdout. CSV uses stdout for data and
+stderr for failures. Each machine reply ends with LF. Inspect the invocation and response schemas
+before writing a structured adapter. Batch input
 has a 131,072-byte allocation per frame excluding LF. A preceding CR counts, and EOF may end the
 last frame. Call counts all stdin bytes against the same allocation. Invocation and response
 schemas publish `x-claimgrind-cli-framing`, including the wrapper depth and reply-byte headroom.
@@ -784,9 +786,11 @@ one correlated `NOT_SENT` frame with step `CONFIRMATION` and exits 130. This inc
 In the shell, Ctrl-C returns to the command prompt after publishing the frame. SIGTERM publishes the
 frame before exiting when stdout is available.
 
-Use individual frames for per-request outcomes. At clean EOF batch returns 4 for pending or
-unresolved results, 3 for a definite fault, 2 for a refusal, or 0 for completed success, in that
-order. An empty batch completes with 0. A pending operation lookup does not stop later frames.
+Use individual frames for per-request outcomes. At clean EOF the batch exit precedence is 4 for
+pending or unresolved results, 78 for a local configuration failure, 3 for a definite fault, 2 for
+a refusal, and 0 for success. Local configuration failures have delivery state `NOT_SENT`.
+An invalid input frame is refused with exit 2. Invalid service replies and contract mismatches use
+exit 3 when delivery is definite. A dispatched write without a conclusive result uses exit 4. An empty batch completes with 0. A pending operation lookup does not stop later frames.
 An uncertain write, cancellation, unexpected internal failure, output failure, or an oversized
 line without a bounded delimiter stops processing. Earlier complete frames remain readable. A
 closed or incomplete stdout causes failure. If the reply confirmed recording, the CLI exits 3 and
@@ -843,6 +847,18 @@ Text acquired from files, stdin or an editor is passed as an assigned value and 
 option. Contextual read-form hints include required acquisition placeholders such as
 `<operation-id>`. Replace the placeholder with the intended value.
 
+### CLI configuration
+
+Run `claimgrind configure --show` for a text table of effective settings and their sources. Select
+`--format json` for structured output. Plain `configure` requires at least one setting, and
+`configure --language en` can set a preference on its own. Run `claimgrind help configure` for
+arguments and `claimgrind help configuration` for the profile location and environment bindings.
+
+Supply an HTTPS service origin, with an optional trailing slash. ClaimGrind uses and stores the
+canonical origin. Copy the OIDC issuer identifier exactly as published by discovery, including
+case and any trailing slash. Keep client secrets outside the profile in a private file and set
+`CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` to its absolute path for automation.
+
 ### CLI language and display locale
 
 Human CLI output selects wording independently from dates, times, numbers and money.
@@ -851,7 +867,9 @@ After `--` they are ordinary arguments. Use `--display-locale`, `CLAIMGRIND_DISP
 or `claimgrind configure --display-locale de-DE`. The finite shared display-locale catalog is printed
 in command help. Selection uses flag, environment, profile `displayLocale`, then the selected
 language's regional default. An explicit unsupported selected locale refuses visibly, including
-offline preparation. `claimgrind configure --show` reports the effective display locale and its source.
+offline preparation. Offline help remains available with a usable display locale when the profile
+or its locale preference cannot be used. `claimgrind configure --show` reports the effective display
+locale and its source.
 
 The wording selection uses `--language`, `CLAIMGRIND_LANGUAGE`, profile `language`, then `LC_ALL`,
 `LC_MESSAGES` and `LANG` through supported language matching. For example,

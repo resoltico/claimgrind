@@ -1,7 +1,10 @@
 namespace ClaimGrind.Server
 
 open System.Text.Json
+open ClaimGrind.CommandLine
 open ClaimGrind.Application
+open ClaimGrind.Application.Contracts
+open ClaimGrind.Domain
 
 [<RequireQualifiedAccess>]
 type WebSetting =
@@ -26,6 +29,8 @@ type WebSetting =
     | SessionIdle
     | SessionAbsolute
     | OidcCaCertFile
+    | MetricsStatsdHost
+    | EdgeCorrelationFile
     | DigestSmtpHost
     | DigestSmtpPort
     | DigestSmtpTls
@@ -71,6 +76,8 @@ module WebSettings =
             WebSetting.SessionIdle, "CLAIMGRIND_WEB_SESSION_IDLE_MINUTES"
             WebSetting.SessionAbsolute, "CLAIMGRIND_WEB_SESSION_ABSOLUTE_MINUTES"
             WebSetting.OidcCaCertFile, "CLAIMGRIND_OIDC_CA_CERT_FILE"
+            WebSetting.MetricsStatsdHost, "CLAIMGRIND_METRICS_STATSD_HOST"
+            WebSetting.EdgeCorrelationFile, "CLAIMGRIND_EDGE_CORRELATION_FILE"
         ]
         @ digestEntries
 
@@ -99,22 +106,81 @@ module WebSettings =
     let token setting =
         entries |> List.find (fst >> (=) setting) |> snd
 
+    let guidance =
+        function
+        | WebSetting.ConnectionFile
+        | WebSetting.WitnessConnectionFile ->
+            "Supply an absolute private file containing the database connection string."
+        | WebSetting.DataKeyFile ->
+            "Supply an absolute private file containing the installation data key."
+        | WebSetting.CertificatePath ->
+            "Supply an absolute private file containing the host certificate and private key."
+        | WebSetting.KeyRingDirectory ->
+            "Supply the absolute path to the host-owned private key-ring directory."
+        | WebSetting.Origin ->
+            "Supply an HTTPS origin without a path, query, fragment, or user information."
+        | WebSetting.ListenAddress -> "Supply a numeric IPv4 or IPv6 listen address."
+        | WebSetting.ListenPort -> "Supply a listen port between 1 and 65535."
+        | WebSetting.ProbeCaCertFile
+        | WebSetting.OidcCaCertFile ->
+            "Supply an absolute path to a PEM certificate authority for the local HTTPS endpoint."
+        | WebSetting.OidcIssuer ->
+            "Supply the exact HTTPS issuer identifier published by the identity provider."
+        | WebSetting.OidcClientId ->
+            "Supply the identity provider's registered client ID for browser login."
+        | WebSetting.OidcClientSecretFile ->
+            "Supply an absolute private file containing the browser client's secret."
+        | WebSetting.OidcApiAudience -> "Supply the registered API audience."
+        | WebSetting.OidcCliClientId ->
+            "Supply the identity provider's registered client ID for interactive CLI login."
+        | WebSetting.OidcServiceClientIds ->
+            "Supply a comma-separated list of distinct registered service client IDs."
+        | WebSetting.CorePermits
+        | WebSetting.CoreQueue
+        | WebSetting.LoginPermits ->
+            "Supply a positive integer within the limit described in the operating guide."
+        | WebSetting.SessionIdle
+        | WebSetting.SessionAbsolute ->
+            "Supply a session lifetime in whole minutes within the limits in the operating guide."
+        | WebSetting.MetricsStatsdHost ->
+            "Supply the hostname or IP address of the private StatsD collector."
+        | WebSetting.EdgeCorrelationFile ->
+            "Supply an absolute private file containing the 64 lowercase hexadecimal digits of the edge credential."
+        | WebSetting.DigestSmtpHost -> "Supply the hostname or IP address of the SMTP service."
+        | WebSetting.DigestSmtpPort -> "Supply an SMTP port between 1 and 65535."
+        | WebSetting.DigestSmtpTls ->
+            "Select implicit TLS or STARTTLS using the value shown in the operating guide."
+        | WebSetting.DigestSmtpCredentialsFile ->
+            "Supply an absolute private file with the SMTP username and password on separate lines."
+        | WebSetting.DigestSmtpCaCertFile ->
+            "Supply an absolute path to the SMTP service's PEM certificate authority."
+        | WebSetting.DigestFrom -> "Supply a bare email address for the digest sender."
+        | WebSetting.DigestTime -> "Supply the scheduled time in 24-hour HH:mm format."
+        | WebSetting.DigestLanguage -> "Supply a supported ClaimGrind language tag."
+
+    let read setting =
+        System.Environment.GetEnvironmentVariable(token setting) |> Option.ofObj
+
+    let defaultOrigin = "https://localhost:5443"
+    let defaultListenAddress = "127.0.0.1"
+
 [<RequireQualifiedAccess; NoComparison; NoEquality>]
 type WebStartupProblem =
     | MissingSetting of WebSetting
     | InvalidSetting of WebSetting
     | OriginInvalid
-    | ConnectionFileRefused
-    | ConnectionFileEmpty
+    | ConnectionFileRefused of WebSetting
+    | ConnectionFileInvalid of WebSetting
     | DataKeyFileInvalid
-    | PoolCapacityInsufficient
+    | PoolCapacityInsufficient of WebSetting
     | SessionLifetimeInvalid
-    | OidcConfigurationInvalid
+    | OidcPrivateInputRefused
+    | OidcIdentifiersOverlap of WebSetting
+    | LocalEndpointRequired of WebSetting
     | CertificateAccessRefused
     | CertificateInvalid
     | CertificateKeyMissing
     | AssetsMissing
-    | UnsupportedInvocation
     | UnexpectedFailure
     | RuntimeOpen of RuntimeOpenFault
     | RuntimeDrainBoundExpired
@@ -124,42 +190,146 @@ type WebStartupProblem =
 [<NoEquality; NoComparison>]
 exception WebStartupException of WebStartupProblem
 
+[<NoEquality; NoComparison>]
+exception WebConfigurationException of WebStartupProblem list
+
+/// Evaluate independent settings before admitting their combined value.
+type internal StartupValidation() =
+    let problems = ResizeArray<WebStartupProblem>()
+    member _.Add problem = problems.Add problem
+    member _.Problems = List.ofSeq problems
+
+    member _.Check(read: unit -> 'value) =
+        try
+            Some(read ())
+        with WebStartupException problem ->
+            problems.Add problem
+            None
+
 module WebStartupDiagnostics =
     let refuse reason = raise (WebStartupException reason)
 
-    let encode reason =
-        let code, setting =
-            match reason with
-            | WebStartupProblem.MissingSetting setting ->
-                "SETTING_REQUIRED", Some(WebSettings.token setting)
-            | WebStartupProblem.InvalidSetting setting ->
-                "SETTING_INVALID", Some(WebSettings.token setting)
-            | WebStartupProblem.DataKeyFileInvalid ->
-                "DATA_KEY_FILE_INVALID", Some(WebSettings.token WebSetting.DataKeyFile)
-            | WebStartupProblem.PoolCapacityInsufficient ->
-                "POOL_CAPACITY_INSUFFICIENT", Some(WebSettings.token WebSetting.ConnectionFile)
-            | WebStartupProblem.RuntimeOpen fault ->
-                (match fault with
-                 | RuntimeOpenFault.InvalidTransport -> "RUNTIME_INVALID_TRANSPORT"
-                 | RuntimeOpenFault.UnsupportedServer -> "RUNTIME_UNSUPPORTED_SERVER"
-                 | RuntimeOpenFault.UnsupportedDatabase -> "RUNTIME_UNSUPPORTED_DATABASE"
-                 | RuntimeOpenFault.UnsafeRole -> "RUNTIME_UNSAFE_ROLE"
-                 | RuntimeOpenFault.SchemaMismatch -> "RUNTIME_SCHEMA_MISMATCH"
-                 | RuntimeOpenFault.WitnessMismatch -> "RUNTIME_WITNESS_MISMATCH"
-                 | RuntimeOpenFault.InstallationInvalid -> "RUNTIME_INSTALLATION_INVALID"
-                 | RuntimeOpenFault.DataKeyInvalid -> "RUNTIME_DATA_KEY_INVALID"
-                 | RuntimeOpenFault.HeadMismatch -> "RUNTIME_HEAD_MISMATCH"
-                 | RuntimeOpenFault.Unavailable -> "RUNTIME_UNAVAILABLE"
-                 | RuntimeOpenFault.Cancelled -> "RUNTIME_CANCELLED"),
-                None
-            | WebStartupProblem.RuntimeDrainBoundExpired -> "RUNTIME_DRAIN_BOUND_EXPIRED", None
-            | WebStartupProblem.RuntimeTeardownFailed -> "RUNTIME_TEARDOWN_FAILED", None
-            | WebStartupProblem.OutputDeliveryFailed -> "OUTPUT_DELIVERY_FAILED", None
-            | value -> (string value).ToUpperInvariant(), None
+    let exitCode =
+        function
+        | WebStartupProblem.UnexpectedFailure -> ExitCode.InternalError
+        | WebStartupProblem.RuntimeOpen _
+        | WebStartupProblem.RuntimeDrainBoundExpired
+        | WebStartupProblem.RuntimeTeardownFailed
+        | WebStartupProblem.OutputDeliveryFailed -> ExitCode.Failed
+        | WebStartupProblem.MissingSetting _
+        | WebStartupProblem.InvalidSetting _
+        | WebStartupProblem.OriginInvalid
+        | WebStartupProblem.ConnectionFileRefused _
+        | WebStartupProblem.ConnectionFileInvalid _
+        | WebStartupProblem.DataKeyFileInvalid
+        | WebStartupProblem.PoolCapacityInsufficient _
+        | WebStartupProblem.SessionLifetimeInvalid
+        | WebStartupProblem.OidcPrivateInputRefused
+        | WebStartupProblem.OidcIdentifiersOverlap _
+        | WebStartupProblem.LocalEndpointRequired _
+        | WebStartupProblem.CertificateAccessRefused
+        | WebStartupProblem.CertificateInvalid
+        | WebStartupProblem.CertificateKeyMissing
+        | WebStartupProblem.AssetsMissing -> ExitCode.Configuration
 
+    let private declared =
+        let setting code setting = code, Some(WebSettings.token setting)
+
+        let operatorCode fault =
+            Vocabulary.token OperatorFault.vocabulary fault
+
+        function
+        | WebStartupProblem.MissingSetting name -> setting "SETTING_REQUIRED" name
+        | WebStartupProblem.InvalidSetting name -> setting "SETTING_INVALID" name
+        | WebStartupProblem.OriginInvalid -> setting "ORIGIN_INVALID" WebSetting.Origin
+        | WebStartupProblem.ConnectionFileRefused name ->
+            setting (operatorCode OperatorFault.ConnectionFileRefused) name
+        | WebStartupProblem.ConnectionFileInvalid name ->
+            setting (operatorCode OperatorFault.ConnectionFileInvalid) name
+        | WebStartupProblem.DataKeyFileInvalid ->
+            setting (operatorCode OperatorFault.DataKeyFileInvalid) WebSetting.DataKeyFile
+        | WebStartupProblem.PoolCapacityInsufficient name ->
+            setting "POOL_CAPACITY_INSUFFICIENT" name
+        | WebStartupProblem.SessionLifetimeInvalid ->
+            setting "SESSION_LIFETIME_INVALID" WebSetting.SessionAbsolute
+        | WebStartupProblem.OidcPrivateInputRefused ->
+            setting "PRIVATE_INPUT_REFUSED" WebSetting.OidcClientSecretFile
+        | WebStartupProblem.OidcIdentifiersOverlap name -> setting "OIDC_IDENTIFIERS_OVERLAP" name
+        | WebStartupProblem.LocalEndpointRequired name -> setting "LOCAL_ENDPOINT_REQUIRED" name
+        | WebStartupProblem.CertificateAccessRefused ->
+            setting "CERTIFICATE_ACCESS_REFUSED" WebSetting.CertificatePath
+        | WebStartupProblem.CertificateInvalid ->
+            setting "CERTIFICATE_INVALID" WebSetting.CertificatePath
+        | WebStartupProblem.CertificateKeyMissing ->
+            setting "CERTIFICATE_KEY_MISSING" WebSetting.CertificatePath
+        | WebStartupProblem.AssetsMissing -> "ASSETS_MISSING", None
+        | WebStartupProblem.UnexpectedFailure -> "UNEXPECTED_FAILURE", None
+        | WebStartupProblem.RuntimeOpen fault ->
+            (match fault with
+             | RuntimeOpenFault.InvalidTransport -> "RUNTIME_INVALID_TRANSPORT"
+             | RuntimeOpenFault.UnsupportedServer -> "RUNTIME_UNSUPPORTED_SERVER"
+             | RuntimeOpenFault.UnsupportedDatabase -> "RUNTIME_UNSUPPORTED_DATABASE"
+             | RuntimeOpenFault.UnsafeRole -> "RUNTIME_UNSAFE_ROLE"
+             | RuntimeOpenFault.SchemaMismatch -> "RUNTIME_SCHEMA_MISMATCH"
+             | RuntimeOpenFault.WitnessMismatch -> "RUNTIME_WITNESS_MISMATCH"
+             | RuntimeOpenFault.InstallationInvalid -> "RUNTIME_INSTALLATION_INVALID"
+             | RuntimeOpenFault.DataKeyInvalid -> "RUNTIME_DATA_KEY_INVALID"
+             | RuntimeOpenFault.HeadMismatch -> "RUNTIME_HEAD_MISMATCH"
+             | RuntimeOpenFault.Unavailable -> "RUNTIME_UNAVAILABLE"
+             | RuntimeOpenFault.Cancelled -> "RUNTIME_CANCELLED"),
+            None
+        | WebStartupProblem.RuntimeDrainBoundExpired -> "RUNTIME_DRAIN_BOUND_EXPIRED", None
+        | WebStartupProblem.RuntimeTeardownFailed -> "RUNTIME_TEARDOWN_FAILED", None
+        | WebStartupProblem.OutputDeliveryFailed -> "OUTPUT_DELIVERY_FAILED", None
+
+    let encode problems =
         JsonSerializer.SerializeToUtf8Bytes
             {|
-                kind = "startupFailure"
-                code = code
-                setting = setting
+                kind = "STARTUP_FAILURE"
+                problems =
+                    problems
+                    |> List.map (fun reason ->
+                        let code, setting = declared reason
+                        {| code = code; setting = setting |})
+                    |> List.toArray
             |}
+
+    let text reason =
+        let _, setting = declared reason
+        let name = setting |> Option.defaultValue "the host"
+
+        match reason with
+        | WebStartupProblem.MissingSetting setting ->
+            $"Set {name} before starting ClaimGrind. {WebSettings.guidance setting}"
+        | WebStartupProblem.InvalidSetting setting ->
+            $"Correct {name}. {WebSettings.guidance setting}"
+        | WebStartupProblem.OriginInvalid ->
+            $"Correct {name}. {WebSettings.guidance WebSetting.Origin}"
+        | WebStartupProblem.ConnectionFileRefused _
+        | WebStartupProblem.ConnectionFileInvalid _
+        | WebStartupProblem.DataKeyFileInvalid
+        | WebStartupProblem.OidcPrivateInputRefused ->
+            $"Point {name} to a readable private file containing the required value."
+        | WebStartupProblem.PoolCapacityInsufficient _ ->
+            $"Increase the connection pool capacity in the file named by {name}."
+        | WebStartupProblem.SessionLifetimeInvalid ->
+            $"Set {name} at or above the idle session lifetime."
+        | WebStartupProblem.OidcIdentifiersOverlap _ ->
+            $"Set {name} to an identifier that is distinct from the other OIDC client identifiers and audience."
+        | WebStartupProblem.LocalEndpointRequired _ ->
+            $"Remove {name} or configure a local HTTPS endpoint."
+        | WebStartupProblem.CertificateAccessRefused
+        | WebStartupProblem.CertificateInvalid
+        | WebStartupProblem.CertificateKeyMissing ->
+            $"Set {name} to a readable private file with a valid server certificate and private key."
+        | WebStartupProblem.AssetsMissing ->
+            "Install the complete published server distribution, including browser assets."
+        | WebStartupProblem.RuntimeOpen _ ->
+            "Check the database, connection files, and installation status before retrying."
+        | WebStartupProblem.RuntimeDrainBoundExpired ->
+            "The host did not finish draining within the shutdown deadline."
+        | WebStartupProblem.RuntimeTeardownFailed ->
+            "The host could not release all runtime resources."
+        | WebStartupProblem.OutputDeliveryFailed -> "The host could not write its output."
+        | WebStartupProblem.UnexpectedFailure ->
+            "An unexpected host error occurred. Inspect the server log."

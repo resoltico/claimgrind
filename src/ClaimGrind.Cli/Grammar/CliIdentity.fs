@@ -21,5 +21,6 @@ module CliIdentity =
             ExitCode.OutcomeUnknown
             ExitCode.Usage
             ExitCode.InternalError
+            ExitCode.Configuration
             ExitCode.Cancelled
         ]

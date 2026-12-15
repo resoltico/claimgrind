@@ -50,22 +50,12 @@ module internal RequestLog =
         |> Map.ofList
 
     let private endpoint path =
-        match Map.tryFind path paths with
-        | Some name -> Some name
-        | None ->
-            match path with
-            | "/health/live" -> Some "health.live"
-            | "/health/ready" -> Some "health.ready"
-            | "/health/primary" -> Some "health.primary"
-            | "/health/recovery" -> Some "health.recovery"
-            | "/health/identity" -> Some "health.identity"
-            | "/auth/login" -> Some "auth.login"
-            | "/signin-oidc" -> Some "auth.callback"
-            | "/signout-oidc"
-            | "/signout-callback-oidc" -> Some "auth.signout"
-            | _ when path = "/api" || path.StartsWith("/api/", StringComparison.Ordinal) ->
-                Some "unknown"
-            | _ -> None
+        match Map.tryFind path paths, HostPaths.logName path with
+        | Some name, _
+        | _, Some name -> Some name
+        | _ when path = "/api" || path.StartsWith("/api/", StringComparison.Ordinal) ->
+            Some "unknown"
+        | _ -> None
 
     let private start name (context: HttpContext) =
         let value =
@@ -170,17 +160,6 @@ module internal RequestLog =
         value.Length = length
         && (value
             |> Seq.forall (fun ch -> (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f')))
-
-    let loadEdgeCredential () =
-        match
-            Environment.GetEnvironmentVariable "CLAIMGRIND_EDGE_CORRELATION_FILE"
-            |> Option.ofObj
-        with
-        | None -> None
-        | Some path ->
-            match PrivateInputs.text 128 path with
-            | Ok secret when isHex 64 (secret.Trim()) -> Some(Convert.FromHexString(secret.Trim()))
-            | _ -> invalidOp "The edge correlation credential file is invalid."
 
     let edgeRequestId (credential: byte array option) (context: HttpContext) =
         let singleton name =

@@ -444,7 +444,7 @@ module Frames =
     let private configurationFailure =
         Codec.record (fun setting issue -> setting, issue)
         |> Codec.fixedField "code" (CliFailureCode.token CliFailureCode.ConfigurationInvalid)
-        |> Codec.field "setting" fst (Codec.enumeration InputDiagnostics.settings)
+        |> Codec.field "setting" fst (Codec.enumeration InputDiagnostics.configurationSettings)
         |> Codec.field "issue" snd (Codec.enumeration ConfigurationIssue.all)
         |> Codec.build
 
@@ -731,6 +731,22 @@ module Frames =
             | EndpointEffect.OperationalWrite
             | EndpointEffect.LedgerExecution -> true)
 
+    let private localVerdict =
+        function
+        | CliFailure.ConfigurationIssue _
+        | CliFailure.RecoveryRootNotAbsolute _ -> ExitCode.Configuration
+        | CliFailure.Cancelled -> ExitCode.Cancelled
+        | CliFailure.Internal -> ExitCode.InternalError
+        | CliFailure.InvalidFrame _ -> ExitCode.Rejected
+        | CliFailure.InstallationMismatch
+        | CliFailure.RecoveryUnavailable
+        | CliFailure.AuthenticationFailed
+        | CliFailure.AuthenticationTimeout
+        | CliFailure.IdentityProviderUnavailable
+        | CliFailure.ServiceUnavailable
+        | CliFailure.InvalidResponse
+        | CliFailure.ContractMismatch -> ExitCode.Failed
+
     let verdict frame =
         if frame.Delivery = DeliveryState.Uncertain && mayChange frame then
             ExitCode.OutcomeUnknown
@@ -740,16 +756,10 @@ module Frames =
                 match failure.Cause with
                 | PreparationCause.Requester _
                 | PreparationCause.CoreRefusal _ -> ExitCode.Rejected
-                | PreparationCause.LocalFailure CliFailure.Cancelled -> ExitCode.Cancelled
-                | PreparationCause.LocalFailure CliFailure.Internal -> ExitCode.InternalError
-                | PreparationCause.LocalFailure _
+                | PreparationCause.LocalFailure reason -> localVerdict reason
                 | PreparationCause.HostFailure _
                 | PreparationCause.CoreFault _ -> ExitCode.Failed
-            | FrameResult.LocalFailure CliFailure.Cancelled -> ExitCode.Cancelled
-            | FrameResult.LocalFailure CliFailure.Internal -> ExitCode.InternalError
-            | FrameResult.LocalFailure(CliFailure.InvalidFrame _ | CliFailure.InvalidResponse | CliFailure.ContractMismatch) ->
-                ExitCode.Rejected
-            | FrameResult.LocalFailure _
+            | FrameResult.LocalFailure reason -> localVerdict reason
             | FrameResult.HostFailure _ -> ExitCode.Failed
             | FrameResult.Reply reply -> ServiceReply.exitCode reply
 

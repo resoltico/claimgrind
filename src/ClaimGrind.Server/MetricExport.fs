@@ -137,15 +137,8 @@ type internal MetricExport(host: string, ?port: int, ?snapshotInterval: TimeSpan
         }
 
 module internal MetricExport =
-    let configure (services: IServiceCollection) =
-        match
-            Environment.GetEnvironmentVariable "CLAIMGRIND_METRICS_STATSD_HOST"
-            |> Option.ofObj
-        with
-        | None -> ()
-        | Some host ->
-            if Uri.CheckHostName(host) = UriHostNameType.Unknown then
-                invalidOp "CLAIMGRIND_METRICS_STATSD_HOST must name a private collector host."
-
+    let configure host (services: IServiceCollection) =
+        host
+        |> Option.iter (fun host ->
             services.AddHostedService<MetricExport>(fun _ -> new MetricExport(host))
-            |> ignore
+            |> ignore)

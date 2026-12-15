@@ -139,7 +139,7 @@ let tests =
                                 "Stored display locale is used independently from stored language"
                         | _ -> failtest "Human verb required"
 
-                        let shown = CliConfigure.showWith environment |> required
+                        let shown = CliConfigure.showWith true environment |> required
                         use shownDocument = System.Text.Json.JsonDocument.Parse(shown: byte array)
 
                         let display =
@@ -204,7 +204,7 @@ let tests =
                                 "Recovery resolves wording and display independently"
                         | _ -> failtest "Recovery required"
 
-                        Expect.isError
+                        Expect.equal
                             (CliInvocations.admitConfiguredWith
                                 (read
                                     [
@@ -212,7 +212,17 @@ let tests =
                                         "CLAIMGRIND_DISPLAY_LOCALE", "bad"
                                     ])
                                 [ "case"; "list"; "--dry-run" ])
-                            "Invalid environment is visible offline"
+                            (Ok(
+                                CliInvocation.ConfigurationFailure(
+                                    ClientFailure.ConfigurationIssue(
+                                        CliSetting.DisplayLocale,
+                                        ConfigurationIssue.DisplayLocaleUnknown
+                                    ),
+                                    false,
+                                    "ar"
+                                )
+                            ))
+                            "Invalid environment is a configuration failure even offline"
 
                         File.WriteAllText(
                             profile,
@@ -223,11 +233,21 @@ let tests =
                             (CliProfile.read profile)
                             "Malformed stored locale does not become a default"
 
-                        Expect.isError
+                        Expect.equal
                             (CliInvocations.admitConfiguredWith
                                 environment
                                 [ "case"; "get"; "CC-JNBE-ED50-FGSC-P1TC-23" ])
-                            "Invalid loaded configuration refuses visibly"
+                            (Ok(
+                                CliInvocation.ConfigurationFailure(
+                                    ClientFailure.ConfigurationIssue(
+                                        CliSetting.DisplayLocale,
+                                        ConfigurationIssue.DisplayLocaleUnknown
+                                    ),
+                                    false,
+                                    "en"
+                                )
+                            ))
+                            "Invalid profile preference is a configuration failure"
                     finally
                         directory.Delete(true))
             testCase

@@ -1,5 +1,6 @@
 namespace ClaimGrind.Server
 
+open ClaimGrind.Application
 open ClaimGrind.Wire
 open ClaimGrind.Presentation
 open ClaimGrind.Domain
@@ -40,137 +41,184 @@ type WebConfiguration =
         Binding: WebBinding
         ConnectionString: string
         WitnessConnectionString: string
-        DataKeyFile: string
         Certificate: ServerCertificateBundle
         SessionIdle: TimeSpan
         SessionAbsolute: TimeSpan
         RequestGate: RequestGateLimits
         Oidc: OidcConfiguration option
         Digest: DigestConfiguration option
+        MetricsHost: string option
+        EdgeCredential: byte array option
     }
 
 module Configuration =
-    let private environment name =
-        Environment.GetEnvironmentVariable(name)
-        |> Option.ofObj
-        |> Option.filter (String.IsNullOrWhiteSpace >> not)
+    let parseOrigin = WebBindings.parseOrigin
 
-    let private required setting =
-        environment (WebSettings.token setting)
+    let private invalid setting =
+        WebStartupDiagnostics.refuse (WebStartupProblem.InvalidSetting setting)
+
+    let private optionalText read setting =
+        read setting |> Option.filter (String.IsNullOrWhiteSpace >> not)
+
+    let private required read setting =
+        optionalText read setting
         |> Option.defaultWith (fun () ->
             WebStartupDiagnostics.refuse (WebStartupProblem.MissingSetting setting))
 
-    let parseOrigin = WebBindings.parseOrigin
+    let private boundedInt setting maximum (raw: string) =
+        match Int32.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture) with
+        | true, value when value >= 1 && value <= maximum -> value
+        | _ -> invalid setting
 
-    let private origin () =
-        environment "CLAIMGRIND_WEB_ORIGIN"
-        |> Option.defaultValue "https://localhost:5443"
-        |> parseOrigin
+    let private number read setting fallback maximum =
+        read setting
+        |> Option.map (boundedInt setting maximum)
+        |> Option.defaultValue fallback
 
-    let private boundedInt setting fallback maximum =
-        match environment (WebSettings.token setting) with
-        | None -> fallback
-        | Some raw ->
-            match Int32.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture) with
-            | true, value when value >= 1 && value <= maximum -> value
-            | _ -> WebStartupDiagnostics.refuse (WebStartupProblem.InvalidSetting setting)
+    let private validateBinding (validation: StartupValidation) read =
+        let origin =
+            validation.Check(fun () ->
+                optionalText read WebSetting.Origin
+                |> Option.defaultValue WebSettings.defaultOrigin
+                |> parseOrigin)
 
-    let private requestLimits () =
-        {
-            CorePermitLimit =
-                boundedInt
-                    WebSetting.CorePermits
-                    AdmissionPolicy.maximumCorePermits
-                    AdmissionPolicy.maximumCorePermits
-            CoreQueueLimit =
-                boundedInt
-                    WebSetting.CoreQueue
-                    AdmissionPolicy.maximumQueuedWriters
-                    AdmissionPolicy.maximumQueuedWriters
-            LoginPermitLimit = boundedInt WebSetting.LoginPermits 60 600
-        }
+        let address =
+            validation.Check(fun () ->
+                optionalText read WebSetting.ListenAddress
+                |> Option.defaultValue WebSettings.defaultListenAddress
+                |> WebBindings.address)
 
-    let private minutes name fallback maximum =
-        boundedInt name fallback maximum |> float |> TimeSpan.FromMinutes
+        let port =
+            optionalText read WebSetting.ListenPort
+            |> Option.bind (fun value ->
+                validation.Check(fun () -> boundedInt WebSetting.ListenPort 65535 value))
 
-    let private privateConnection setting refused empty =
-        let path = required setting
+        match origin, address with
+        | Some origin, Some address ->
+            Some
+                {
+                    Origin = origin
+                    ListenAddress = address
+                    ListenPort = defaultArg port origin.Port
+                }
+        | _ -> None
 
-        let value =
-            match PrivateInputs.text 8192 path with
-            | Ok text -> text.Trim()
-            | Error _ -> WebStartupDiagnostics.refuse refused
+    let private trustPath (validation: StartupValidation) read setting origin =
+        match read setting with
+        | Some(_: string) when origin |> Option.exists (HttpsOrigins.isLocal >> not) ->
+            validation.Add(WebStartupProblem.LocalEndpointRequired setting)
+            None
+        | Some path ->
+            validation.Check(fun () ->
+                if not (Path.IsPathFullyQualified path) then
+                    invalid setting
 
-        if String.IsNullOrWhiteSpace(value) then
-            WebStartupDiagnostics.refuse empty
-
-        value
-
-    let private oidc () =
-        match environment (WebSettings.token WebSetting.OidcIssuer) with
+                path)
         | None -> None
-        | Some source ->
-            let invalid () =
-                WebStartupDiagnostics.refuse WebStartupProblem.OidcConfigurationInvalid
 
-            let issuer =
-                match OidcAuthority.parse source with
-                | Ok value -> value
-                | Error _ -> invalid ()
+    let internal probeConfiguration () =
+        let validation = StartupValidation()
+        let binding = validateBinding validation WebSettings.read
 
-            let requiredName setting =
-                match environment (WebSettings.token setting) with
-                | Some value when value.Length <= 256 -> value
-                | _ -> invalid ()
+        let root =
+            trustPath
+                validation
+                (optionalText WebSettings.read)
+                WebSetting.ProbeCaCertFile
+                (Option.map _.Origin binding)
 
-            let secretPath = requiredName WebSetting.OidcClientSecretFile
+        match validation.Problems with
+        | [] -> Option.get binding, root
+        | problems -> raise (WebConfigurationException problems)
 
-            let clientSecret =
-                match PrivateInputs.text 8192 secretPath with
+    let private connection path setting =
+        match PrivateInputs.text 8192 path with
+        | Ok text when not (String.IsNullOrWhiteSpace text) -> text.Trim()
+        | Ok _ -> WebStartupDiagnostics.refuse (WebStartupProblem.ConnectionFileInvalid setting)
+        | Error _ -> WebStartupDiagnostics.refuse (WebStartupProblem.ConnectionFileRefused setting)
+
+    let private oidc (validation: StartupValidation) read =
+        let check setting parse =
+            validation.Check(fun () -> required read setting |> parse)
+
+        let issuer =
+            check WebSetting.OidcIssuer (fun value ->
+                match OidcAuthority.parse value with
+                | Ok issuer -> issuer
+                | Error _ -> invalid WebSetting.OidcIssuer)
+
+        let identifier setting =
+            check setting (fun (value: string) ->
+                if value.Length > 256 || value <> value.Trim() then
+                    invalid setting
+
+                value)
+
+        let clientId = identifier WebSetting.OidcClientId
+        let audience = identifier WebSetting.OidcApiAudience
+        let cliClient = identifier WebSetting.OidcCliClientId
+
+        let serviceClients =
+            identifier WebSetting.OidcServiceClientIds
+            |> Option.bind (fun value ->
+                validation.Check(fun () ->
+                    let names = value.Split(',') |> Array.map _.Trim() |> Array.toList
+
+                    if List.exists String.IsNullOrWhiteSpace names then
+                        invalid WebSetting.OidcServiceClientIds
+
+                    names))
+
+        let secret =
+            check WebSetting.OidcClientSecretFile (fun path ->
+                match PrivateInputs.text 8192 path with
                 | Ok value when not (String.IsNullOrWhiteSpace value) -> value.Trim()
-                | _ -> invalid ()
+                | _ -> WebStartupDiagnostics.refuse WebStartupProblem.OidcPrivateInputRefused)
 
-            let clientId = requiredName WebSetting.OidcClientId
-            let audience = requiredName WebSetting.OidcApiAudience
-            let cliClient = requiredName WebSetting.OidcCliClientId
+        let namedIdentifiers =
+            [
+                WebSetting.OidcClientId, clientId |> Option.toList
+                WebSetting.OidcApiAudience, audience |> Option.toList
+                WebSetting.OidcCliClientId, cliClient |> Option.toList
+                WebSetting.OidcServiceClientIds, defaultArg serviceClients []
+            ]
 
-            let serviceClients =
-                (requiredName WebSetting.OidcServiceClientIds).Split(',')
-                |> Array.map _.Trim()
-                |> Array.toList
+        let counts = namedIdentifiers |> List.collect snd |> List.countBy id |> Map.ofList
 
-            let all = clientId :: audience :: cliClient :: serviceClients
+        for setting, names in namedIdentifiers do
+            if names |> List.exists (fun identifier -> counts[identifier] > 1) then
+                validation.Add(WebStartupProblem.OidcIdentifiersOverlap setting)
 
-            if
-                (all |> Set.ofList |> Set.count) <> all.Length
-                || serviceClients |> List.exists String.IsNullOrWhiteSpace
-            then
-                invalid ()
+        let root = trustPath validation read WebSetting.OidcCaCertFile issuer
 
-            let trustRoot =
-                match environment "CLAIMGRIND_OIDC_CA_CERT_FILE" with
-                | None -> None
-                | Some path when HttpsOrigins.isLocal issuer ->
-                    Some(PrivateTrustRoot.load WebStartupProblem.OidcConfigurationInvalid path)
-                | Some _ -> invalid ()
-
+        match issuer, clientId, audience, cliClient, serviceClients, secret with
+        | Some issuer,
+          Some clientId,
+          Some audience,
+          Some cliClient,
+          Some serviceClients,
+          Some secret ->
             Some
                 {
                     Issuer = issuer
-                    TrustRoot = trustRoot
+                    TrustRoot = None
                     ClientId = clientId
-                    ClientSecret = clientSecret
+                    ClientSecret = secret
                     ApiAudience = audience
                     CliClientId = cliClient
                     ServiceClientIds = Set.ofList serviceClients
-                }
+                },
+            root
+        | _ -> None, root
 
-    /// The startup caller owns the certificates of a successfully loaded configuration.
-    let ownCertificates (configuration: WebConfiguration) =
+    let ownResources (configuration: WebConfiguration) =
         { new IDisposable with
             member _.Dispose() =
                 try
                     configuration.Digest |> Option.iter DigestConfiguration.dispose
+
+                    configuration.EdgeCredential
+                    |> Option.iter (fun value -> CryptographicOperations.ZeroMemory value)
                 finally
                     try
                         configuration.Oidc |> Option.bind _.TrustRoot |> Option.iter _.Dispose()
@@ -178,101 +226,189 @@ module Configuration =
                         configuration.Certificate.Dispose()
         }
 
-    let private binding () =
-        let configuredOrigin = origin ()
-
-        WebBindings.create
-            configuredOrigin
-            (environment (WebSettings.token WebSetting.ListenAddress)
-             |> Option.defaultValue "127.0.0.1")
-            (boundedInt WebSetting.ListenPort configuredOrigin.Port 65535)
-
-    let private sessionLifetimes () =
-        let sessionIdle = minutes WebSetting.SessionIdle 30 30
-        let sessionAbsolute = minutes WebSetting.SessionAbsolute 480 480
-
-        if sessionAbsolute < sessionIdle then
-            WebStartupDiagnostics.refuse WebStartupProblem.SessionLifetimeInvalid
-
-        sessionIdle, sessionAbsolute
-
     let load () =
-        let sessionIdle, sessionAbsolute = sessionLifetimes ()
-        let configuredEndpoint = binding ()
-        let keyRingDirectory = required WebSetting.KeyRingDirectory |> SessionKeys.admit
+        let values =
+            WebSettings.all
+            |> List.map (fun setting -> setting, WebSettings.read setting)
+            |> Map.ofList
+
+        let read setting = values[setting]
+        let normal = optionalText read
+        let validation = StartupValidation()
+
+        let check setting parse =
+            validation.Check(fun () -> required read setting |> parse)
 
         let configuredConnection =
-            privateConnection
-                WebSetting.ConnectionFile
-                WebStartupProblem.ConnectionFileRefused
-                WebStartupProblem.ConnectionFileEmpty
+            check WebSetting.ConnectionFile (fun path -> connection path WebSetting.ConnectionFile)
 
         let witnessConnection =
-            privateConnection
-                WebSetting.WitnessConnectionFile
-                (WebStartupProblem.InvalidSetting WebSetting.WitnessConnectionFile)
-                (WebStartupProblem.InvalidSetting WebSetting.WitnessConnectionFile)
+            check WebSetting.WitnessConnectionFile (fun path ->
+                connection path WebSetting.WitnessConnectionFile)
 
-        let dataKeyFile = required WebSetting.DataKeyFile
-        let configuredLimits = requestLimits ()
+        let certificatePath = check WebSetting.CertificatePath id
+        let keyRingDirectory = check WebSetting.KeyRingDirectory SessionKeys.admit
 
-        let sufficientPool =
+        let dataKey =
+            check WebSetting.DataKeyFile (fun path ->
+                MasterKeyFile.read path
+                |> Option.defaultWith (fun () ->
+                    WebStartupDiagnostics.refuse WebStartupProblem.DataKeyFileInvalid))
+
+        let binding = validateBinding validation read
+
+        trustPath validation normal WebSetting.ProbeCaCertFile (Option.map _.Origin binding)
+        |> ignore
+
+        let permits =
+            validation.Check(fun () ->
+                number
+                    normal
+                    WebSetting.CorePermits
+                    AdmissionPolicy.maximumCorePermits
+                    AdmissionPolicy.maximumCorePermits)
+
+        let queue =
+            validation.Check(fun () ->
+                number
+                    normal
+                    WebSetting.CoreQueue
+                    AdmissionPolicy.maximumQueuedWriters
+                    AdmissionPolicy.maximumQueuedWriters)
+
+        let login = validation.Check(fun () -> number normal WebSetting.LoginPermits 60 600)
+        let idle = validation.Check(fun () -> number normal WebSetting.SessionIdle 30 30)
+
+        let absolute =
+            validation.Check(fun () -> number normal WebSetting.SessionAbsolute 480 480)
+
+        match idle, absolute with
+        | Some idle, Some absolute when absolute < idle ->
+            validation.Add WebStartupProblem.SessionLifetimeInvalid
+        | _ -> ()
+
+        let configuredOidc, oidcRoot = oidc validation read
+        let digest = DigestConfiguration.read validation read
+
+        let hasDigest = WebSettings.digest |> List.exists (read >> Option.isSome)
+
+        let pool setting work =
             try
-                ClaimGrind.Application.Runtime.supportsCapacity
-                    (AdmissionPolicy.minimumPoolCapacity configuredLimits.CorePermitLimit)
-                    configuredConnection
-                && ClaimGrind.Application.Runtime.supportsWitnessCapacity witnessConnection
+                if not (work ()) then
+                    validation.Add(WebStartupProblem.PoolCapacityInsufficient setting)
             with :? ArgumentException ->
-                false
+                validation.Add(WebStartupProblem.ConnectionFileInvalid setting)
 
-        if not sufficientPool then
-            WebStartupDiagnostics.refuse WebStartupProblem.PoolCapacityInsufficient
+        match configuredConnection, permits with
+        | Some connection, Some permits ->
+            let minimum =
+                AdmissionPolicy.minimumPoolCapacity permits
+                + (if hasDigest then AdmissionPolicy.digest else 0)
 
-        let configuredOidc = oidc ()
+            pool WebSetting.ConnectionFile (fun () -> Runtime.supportsCapacity minimum connection)
+        | _ -> ()
 
-        try
-            let configuredCertificate =
-                TlsCertificate.load
-                    configuredEndpoint.Origin.IdnHost
-                    (required WebSetting.CertificatePath)
+        witnessConnection
+        |> Option.iter (fun connection ->
+            pool WebSetting.WitnessConnectionFile (fun () ->
+                Runtime.supportsWitnessCapacity connection))
 
-            let configuredDigest =
-                try
-                    let digest = DigestConfiguration.load ()
+        let metrics =
+            read WebSetting.MetricsStatsdHost
+            |> Option.bind (fun host ->
+                validation.Check(fun () ->
+                    if Uri.CheckHostName host = UriHostNameType.Unknown then
+                        invalid WebSetting.MetricsStatsdHost
 
-                    if digest.IsSome then
-                        let minimum =
-                            AdmissionPolicy.minimumPoolCapacity configuredLimits.CorePermitLimit
-                            + AdmissionPolicy.digest
+                    host))
+
+        let edge =
+            read WebSetting.EdgeCorrelationFile
+            |> Option.bind (fun path ->
+                validation.Check(fun () ->
+                    match PrivateInputs.text 128 path with
+                    | Ok secret ->
+                        let value = secret.Trim()
 
                         if
-                            not (
-                                ClaimGrind.Application.Runtime.supportsCapacity
-                                    minimum
-                                    configuredConnection
+                            value.Length <> 64
+                            || not (
+                                Seq.forall
+                                    (fun ch ->
+                                        (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'))
+                                    value
                             )
                         then
-                            digest |> Option.iter DigestConfiguration.dispose
-                            WebStartupDiagnostics.refuse WebStartupProblem.PoolCapacityInsufficient
+                            invalid WebSetting.EdgeCorrelationFile
 
-                    digest
+                        Convert.FromHexString value
+                    | Error _ -> invalid WebSetting.EdgeCorrelationFile))
+
+        let smtpRoot =
+            read WebSetting.DigestSmtpCaCertFile
+            |> Option.bind (fun path ->
+                validation.Check(fun () ->
+                    if not (Path.IsPathFullyQualified path) then
+                        invalid WebSetting.DigestSmtpCaCertFile
+
+                    path))
+
+        let cleanPrivateInputs () =
+            dataKey |> Option.iter (fun key -> (key :> IDisposable).Dispose())
+            edge |> Option.iter (fun value -> CryptographicOperations.ZeroMemory value)
+
+        match validation.Problems with
+        | problems when not (List.isEmpty problems) ->
+            cleanPrivateInputs ()
+            raise (WebConfigurationException problems)
+        | _ ->
+            let binding = Option.get binding
+            let oidc = Option.get configuredOidc
+
+            try
+                // Certificate parsing and chain validation allocate resources. Open them in sequence.
+                let certificate =
+                    TlsCertificate.load binding.Origin.IdnHost (Option.get certificatePath)
+
+                try
+                    let root =
+                        oidcRoot
+                        |> Option.map (
+                            PrivateTrustRoot.load (
+                                WebStartupProblem.InvalidSetting WebSetting.OidcCaCertFile
+                            )
+                        )
+
+                    try
+                        let digest =
+                            digest |> Option.map (DigestConfiguration.loadTrustRoot smtpRoot)
+
+                        {
+                            KeyRingDirectory = Option.get keyRingDirectory
+                            Binding = binding
+                            ConnectionString = Option.get configuredConnection
+                            WitnessConnectionString = Option.get witnessConnection
+                            Certificate = certificate
+                            SessionIdle = TimeSpan.FromMinutes(float (Option.get idle))
+                            SessionAbsolute = TimeSpan.FromMinutes(float (Option.get absolute))
+                            RequestGate =
+                                {
+                                    CorePermitLimit = Option.get permits
+                                    CoreQueueLimit = Option.get queue
+                                    LoginPermitLimit = Option.get login
+                                }
+                            Oidc = Some { oidc with TrustRoot = root }
+                            Digest = digest
+                            MetricsHost = metrics
+                            EdgeCredential = edge
+                        },
+                        Option.get dataKey
+                    with _ ->
+                        root |> Option.iter _.Dispose()
+                        reraise ()
                 with _ ->
-                    configuredCertificate.Dispose()
+                    certificate.Dispose()
                     reraise ()
-
-            {
-                KeyRingDirectory = keyRingDirectory
-                Binding = configuredEndpoint
-                ConnectionString = configuredConnection
-                WitnessConnectionString = witnessConnection
-                DataKeyFile = dataKeyFile
-                Certificate = configuredCertificate
-                SessionIdle = sessionIdle
-                SessionAbsolute = sessionAbsolute
-                RequestGate = configuredLimits
-                Oidc = configuredOidc
-                Digest = configuredDigest
-            }
-        with _ ->
-            configuredOidc |> Option.bind _.TrustRoot |> Option.iter _.Dispose()
-            reraise ()
+            with _ ->
+                cleanPrivateInputs ()
+                reraise ()

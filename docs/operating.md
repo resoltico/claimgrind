@@ -6,7 +6,8 @@ For a separate synthetic installation, see [Getting started](getting-started.md)
 
 `claimgrind-server serve` starts the HTTPS host. The same program supplies owner administration
 subcommands; it requires a subcommand and returns usage status 64 when none is supplied. Use
-`claimgrind-server help` for administration and `claimgrind-server serve --help` for host settings.
+`claimgrind-server help` lists the commands, probes, settings, and exit codes. Use `help --json` for
+structured help or `help exit-codes` for exit meanings. `serve --help` shows the same command help.
 Owner credentials belong only in the administration environment. The runtime image contains the
 server and its assets on an [Alpine ASP.NET base](../deployment/Dockerfile) with full ICU data,
 time-zone data and CA certificates. It runs as a non-root user and starts `dotnet claimgrind-server.dll`;
@@ -240,9 +241,10 @@ unchanged and the ledger does not advance. The installation must already have a 
 works during maintenance. Initialization and recovery are recorded as by the
 installation operator.
 
-Help/version are offline. Owner failures use a separate bounded envelope,
-`{"kind":"OPERATOR_FAULT","fault":"CONNECTION_FILE_REQUIRED"}`. They contain no submitted values,
-paths, connection strings or provider messages. Syntax omissions still return structured usage. An
+Help and version are offline. Use `claimgrind-server version --json` for compiled release identity. Owner failures use a separate bounded envelope,
+with `kind: "OPERATOR_FAULT"` and a `fault` code. Local configuration faults also identify the
+setting and give guidance in `configuration`. The output contains no submitted values, paths,
+connection strings or provider messages. Syntax omissions still return structured usage. An
 application Owner alone grants no case access.
 
 Administration registers SIGINT/SIGTERM handling before database I/O on Unix and console cancellation
@@ -270,7 +272,8 @@ an output reply. Stdout remains one JSON reply; storage diagnostics use stderr.
 
 Unknown commit remains `OUTCOME_UNKNOWN` with exit 4. Failed output after confirmed mutation also
 returns exit 4; inspect state before retrying. Cleanup failures are captured separately and cannot
-replace a confirmed result or the primary failure. See `claimgrind help exit-codes` for exit meanings.
+replace a confirmed result or the primary failure. Run `claimgrind-server help exit-codes` for exit meanings. Missing or refused administration
+connection files and missing or invalid data key files exit 78.
 
 ## Register-write maintenance
 
@@ -713,11 +716,26 @@ The procedure relies on independent, authenticated witness storage, trusted oper
 preserved recovery evidence. Restoring the witness along with the register defeats that
 independence. Protect witness backups separately and reconcile their coverage before resuming.
 
+### Startup and health
+
+The host validates its declared configuration before opening the databases or starting the listener.
+On a configuration failure, it exits 78 and writes one `STARTUP_FAILURE` JSON record to stderr.
+Each element of `problems` contains a `code` and a `setting`, which is null when no setting applies.
+For example, `SETTING_REQUIRED` names a missing setting, `OIDC_IDENTIFIERS_OVERLAP` names an OIDC
+setting that shares an identifier, and `ASSETS_MISSING` calls for installing the complete published
+distribution. When stderr is a terminal, the record is followed by repair guidance. Use
+`claimgrind-server serve --help` to identify the required settings. Certificate and runtime-open
+failures are reported as they occur after independent settings have been validated.
+
 Startup verifies the configured witness before opening admission. During service operation,
 `/health/live` reports process liveness. `/health/ready` requires open admission and fresh successful
 observations of both the primary register and independent witness. Diagnose them separately with
 `/health/primary` and `/health/recovery`. `/health/identity` observes a network fetch of issuer
 discovery and signing keys. It does not exercise sign-in, pushed authorization, or token issuance.
+Run `claimgrind-server probe` with `live`, `ready`, `primary`, `recovery`, or `identity`. The recovery
+probe observes the witness and reports its observation under the `recovery` dependency name.
+Request outcome logs cover these health routes, the sign-in and sign-out routes, and API requests.
+Static files and browser workspace documents are outside that request log.
 
 Each component has one in-flight observation, a two-second observation budget and six-second
 success freshness. HTTP probes read the snapshots only. Expired work retains its slot through

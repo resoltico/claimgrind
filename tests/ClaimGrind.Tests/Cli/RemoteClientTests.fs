@@ -23,14 +23,21 @@ open ClaimGrind.Application.Reads
 open ClaimGrind.Application.Execution
 open ClaimGrind.Application.Verification
 
+let private create service issuer clientId mode =
+    RemoteConfiguration.fromSettings (function
+        | CliSetting.ServiceUrl -> Some service
+        | CliSetting.Issuer -> Some issuer
+        | CliSetting.ClientId -> Some clientId
+        | CliSetting.AuthMode -> Some mode
+        | _ -> None)
+
 let private validConfiguration () =
     match
-        RemoteConfiguration.create
+        create
             "https://claims.example.test/"
             "https://identity.example.test/realms/synthetic"
             "claimgrind-cli"
-            RemoteClientMode.Interactive
-            None
+            "interactive"
     with
     | Ok value ->
         Expect.equal value.Service.Host "claims.example.test" "Exact HTTPS service"
@@ -38,36 +45,39 @@ let private validConfiguration () =
     | Error _ -> failtest "Expected valid client configuration"
 
 let private failClosedConfiguration () =
-    for service in
+    for service, issue in
         [
-            "http://claims.example.test/"
-            "https://user:password@claims.example.test/"
-            "https://claims.example.test/?token=private"
-            "https://claims.example.test/#fragment"
-            "https://claims.example.test/api/"
+            "http://claims.example.test/", ConfigurationIssue.HttpsRequired
+            "https://user:password@claims.example.test/", ConfigurationIssue.UrlComponentsRefused
+            "https://@claims.example.test/", ConfigurationIssue.UrlComponentsRefused
+            "https://claims.example.test/?token=private", ConfigurationIssue.UrlComponentsRefused
+            "https://claims.example.test/#fragment", ConfigurationIssue.UrlComponentsRefused
+            "https://claims.example.test/api/", ConfigurationIssue.OriginRequired
+            "https://claims.example.test/../", ConfigurationIssue.OriginRequired
         ] do
-        let result =
-            RemoteConfiguration.create
+        let actual =
+            create
                 service
                 "https://identity.example.test/realms/synthetic"
                 "claimgrind-cli"
-                RemoteClientMode.Interactive
-                None
+                "interactive"
 
-        Expect.equal result (Error ClientFailure.Configuration) "Unsafe service origin refused"
+        Expect.equal
+            actual
+            (Error(ClientFailure.ConfigurationIssue(CliSetting.ServiceUrl, issue)))
+            "Specific origin rule"
 
-    let result =
-        RemoteConfiguration.create
+    let missingSecret =
+        create
             "https://claims.example.test/"
             "https://identity.example.test/realms/synthetic"
             "claimgrind-automation"
-            RemoteClientMode.Automation
-            None
+            "automation"
 
     Expect.equal
-        result
-        (Error ClientFailure.Configuration)
-        "Automation cannot proceed without private secret file"
+        missingSecret
+        (Error(ClientFailure.ConfigurationIssue(CliSetting.SecretFile, ConfigurationIssue.Missing)))
+        "Automation needs a secret path"
 
 let private issuer = Uri "https://identity.example.test/realms/synthetic"
 
@@ -126,11 +136,39 @@ let private discovery () =
             OidcClient.discover client issuer CancellationToken.None
             |> _.GetAwaiter().GetResult()
 
-        Expect.equal (Result.isOk result) valid "Default maintained discovery policy"
+        Expect.equal
+            (Result.isOk result)
+            valid
+            ("Discovery retains endpoint and HTTPS policy for " + document)
+
+    for changedIssuer in
+        [
+            "https://identity.example.test/realms/synthetic/"
+            "https://Identity.example.test/realms/synthetic"
+        ] do
+        let altered =
+            metadata.Replace(
+                "\"issuer\":\"https://identity.example.test/realms/synthetic\"",
+                "\"issuer\":\"" + changedIssuer + "\""
+            )
+
+        use handler = provider altered
+        use client = new HttpClient(handler, false)
+
+        match
+            OidcClient.discover client issuer CancellationToken.None
+            |> _.GetAwaiter().GetResult()
+        with
+        | Error AccessFailure.OidcIssuerMismatch -> ()
+        | _ -> failtest "Changed issuer identifier must be rejected"
+
 
 let private libraryConfiguration () =
     use browser = new LoopbackBrowser()
-    let options = InteractiveAuthorization.configuration issuer "claimgrind-cli" browser
+
+    let options, _ =
+        InteractiveAuthorization.configuration issuer "claimgrind-cli" browser
+
     Expect.isFalse options.LoadProfile "No userinfo request"
     Expect.isTrue (isNull options.IdentityTokenValidator) "No identity-token validator is installed"
     Expect.equal options.Scope "openid" "Only the protocol scope"
@@ -146,7 +184,10 @@ let private libraryPkce () =
     use browser = new LoopbackBrowser()
     use handler = provider metadata
     use client = new HttpClient(handler, false)
-    let options = InteractiveAuthorization.configuration issuer "claimgrind-cli" browser
+
+    let options, _ =
+        InteractiveAuthorization.configuration issuer "claimgrind-cli" browser
+
     options.BackchannelHandler <- handler
     options.HttpClientFactory <- Func<OidcClientOptions, HttpClient>(fun _ -> client)
     let oidc = Duende.IdentityModel.OidcClient.OidcClient options

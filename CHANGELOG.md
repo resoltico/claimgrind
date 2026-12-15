@@ -9,6 +9,13 @@
 
 - Treat `RECEIPT_UNAVAILABLE` as recorded in recovery integrations. Retire the recovery record and use the original operation ID to look up the receipt.
 
+- Handle CLI and server configuration failures as exit 78. Handle invalid CLI service replies and local contract mismatches as exit 3 when delivery is definite.
+- Read CLI text failures from stderr. Use `configure --format json` for structured output and handle specific `CONFIGURATION_INVALID` issue tokens.
+- Read the `configuration` object on administration setup faults for the affected setting and repair guidance.
+- Read startup diagnostics from the `problems` list in the server's `STARTUP_FAILURE` response and use underscore-separated codes such as `ASSETS_MISSING`.
+- Request machine-readable server help with `help --json` and release identity with `version --json`.
+- Use `recovery` as the recovery dependency name in server metrics.
+
 ### Changes
 
 - Releases publish a CLI for Linux ARM64 on musl, `claimgrind-cli-linux-musl-arm64.tar.gz`, beside the Linux x64 musl and macOS ARM64 archives.
@@ -19,6 +26,9 @@
 - The server image carries one corresponding-source archive, served at `/SOURCE.tar.gz`.
 
 ### Fixed
+
+- CLI configuration names the failed rule and a repair command. Service origins accept a missing slash and mixed case.
+- Server startup reports independent configuration problems together and names the affected OIDC settings.
 
 - A recorded inline note clears its captured draft and refreshes the case even when the receipt is withheld.
 - A recorded change with a withheld receipt shows its copyable operation ID. Unconfirmed attachment uploads direct users to check the original operation.

@@ -123,14 +123,14 @@ module CliCommands =
             ]
         | CliCommand.Configure ->
             [
-                "configure --show"
-                "configure --language " + languageChoices
-                "configure --display-locale " + displayChoices
+                "configure --show [--format text|json]"
+                "configure --language " + languageChoices + " [--format text|json]"
+                "configure --display-locale " + displayChoices + " [--format text|json]"
                 "configure --service-url URL --issuer URL --client-id ID --auth-mode interactive|automation [--service-trust-root-file PATH] [--oidc-trust-root-file PATH] [--language "
                 + languageChoices
                 + "] [--display-locale "
                 + displayChoices
-                + "]"
+                + "] [--format text|json]"
             ]
 
     let private protocolSynopses =

@@ -19,6 +19,7 @@ type CollectionProblem =
 type UsageError =
     | UnknownCommand of command: string * suggestions: string list
     | UnknownOption of flag: string * suggestion: string option
+    | SettingRequired
     | MissingOption of flag: string
     | MissingOperand of operand: string
     | ExtraOperand of operand: string
@@ -63,6 +64,13 @@ module UsageError =
                 (record (fun flag suggestion -> flag, suggestion)
                  |> field "flag" fst text
                  |> field "suggestion" snd (nullable text))
+            variant
+                "SETTING_REQUIRED"
+                (fun () -> UsageError.SettingRequired)
+                (function
+                | UsageError.SettingRequired -> Some()
+                | _ -> None)
+                (record ())
             variant
                 "MISSING_OPTION"
                 UsageError.MissingOption

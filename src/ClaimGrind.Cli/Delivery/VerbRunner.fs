@@ -71,7 +71,7 @@ module internal VerbRunner =
             let reply =
                 CliReply.prepareLocal frame PreparationStep.Confirmation ClientFailure.Cancelled
 
-            processor.Deliver(render prepared frame, reply)
+            processor.Deliver((prepared.Format = VerbFormat.Text), render prepared frame, reply)
 
         CliDiscovery.writeText
             io.Errors
@@ -83,11 +83,22 @@ module internal VerbRunner =
         CliDiscovery.writeText io.Errors (UsageText.render prepared.Language arguments [ issue ])
         ExitCode.value ExitCode.Usage
 
-    let private readOutput (io: VerbConsole) (processor: RemoteFrameProcessor) prepared token =
+    let private readOutput
+        (io: VerbConsole)
+        (processor: RemoteFrameProcessor)
+        (prepared: PreparedVerb)
+        token
+        =
         let pageIO =
             {
                 Exchange = fun frame token -> processor.Exchange(frame, token)
-                Deliver = fun frame reply -> processor.Deliver(render prepared frame, reply)
+                Deliver =
+                    fun frame reply ->
+                        processor.Deliver(
+                            (prepared.Format = VerbFormat.Text),
+                            render prepared frame,
+                            reply
+                        )
                 Output =
                     fun bytes ->
                         CliDiscovery.withOutput (fun () ->
@@ -308,7 +319,11 @@ module internal VerbRunner =
         CliReply.preparation invocation step cause
         |> CliReply.withHostContractIdentity response.HostContractIdentity
 
-    let private confirmationReference (processor: RemoteFrameProcessor) prepared token =
+    let private confirmationReference
+        (processor: RemoteFrameProcessor)
+        (prepared: PreparedVerb)
+        token
+        =
         task {
             let input = Frames.value Api.operationExecute prepared.Invocation |> Option.get
 
@@ -327,14 +342,22 @@ module internal VerbRunner =
             let! dispatched, reply = processor.ExchangePrepared(preview, token)
 
             let deliver () =
-                processor.Deliver(render prepared dispatched, reply)
+                processor.Deliver(
+                    (prepared.Format = VerbFormat.Text),
+                    render prepared dispatched,
+                    reply
+                )
 
             if prepared.Format = VerbFormat.Text then
                 deliver ()
 
             let refusal failure =
                 if machine then
-                    processor.Deliver(render prepared prepared.Invocation, failure)
+                    processor.Deliver(
+                        (prepared.Format = VerbFormat.Text),
+                        render prepared prepared.Invocation,
+                        failure
+                    )
 
                 Error failure.ExitCode
 
@@ -459,7 +482,11 @@ module internal VerbRunner =
             let! dispatched, reply = processor.ExchangePrepared(preview, token)
 
             if not machine then
-                processor.Deliver(render prepared dispatched, reply)
+                processor.Deliver(
+                    (prepared.Format = VerbFormat.Text),
+                    render prepared dispatched,
+                    reply
+                )
 
             let result =
                 match reply.Frame.Result with
@@ -489,7 +516,13 @@ module internal VerbRunner =
             if not reviewed then
                 if machine then
                     let terminal = attachmentPreflightReply prepared.Invocation reply
-                    processor.Deliver(render prepared prepared.Invocation, terminal)
+
+                    processor.Deliver(
+                        (prepared.Format = VerbFormat.Text),
+                        render prepared prepared.Invocation,
+                        terminal
+                    )
+
                     return Error terminal.ExitCode
                 else
                     return
@@ -554,7 +587,7 @@ module internal VerbRunner =
                         prepared.Invocation
 
                 let reply = syntaxReply frame issues
-                processor.Deliver(render prepared frame, reply)
+                processor.Deliver((prepared.Format = VerbFormat.Text), render prepared frame, reply)
                 return reply.ExitCode
             | Ok(prepared, None) when prepared.DryRun ->
                 CliDiscovery.writeOutputBytes io.Output prepared.Bytes
@@ -639,13 +672,18 @@ module internal VerbRunner =
                     frame
 
             let! reply = processor.Exchange(frame, token)
-            processor.Deliver(render prepared frame, reply)
+            processor.Deliver((prepared.Format = VerbFormat.Text), render prepared frame, reply)
 
             if prepared.Format = VerbFormat.Text && prepared.Details then
                 do!
                     WorkRefresh.run
                         (fun frame token -> processor.Exchange(frame, token))
-                        (fun frame reply -> processor.Deliver(render prepared frame, reply))
+                        (fun frame reply ->
+                            processor.Deliver(
+                                (prepared.Format = VerbFormat.Text),
+                                render prepared frame,
+                                reply
+                            ))
                         reply
                         token
 
@@ -711,6 +749,7 @@ module internal VerbRunner =
                         Deliver =
                             fun frame reply ->
                                 processor.Deliver(
+                                    true,
                                     (fun response ->
                                         ReplyText.bytesWithHostIdentity
                                             draft.Details
@@ -810,7 +849,13 @@ module internal VerbRunner =
                         return VerbCompletion.Completed(ExitCode.value ExitCode.Failed)
         }
 
-    let runWithCompletion saveAttachment io processor arguments token =
+    let runWithCompletion saveAttachment io (processor: RemoteFrameProcessor) arguments token =
+        if VerbOptions.requestedFormats arguments <> [ "json" ] then
+            let rendering =
+                CliInvocations.usageLanguage arguments |> RenderingContext.forLanguage
+
+            processor.TextFailures(ReplyText.bytesForReply false rendering None)
+
         match CommandGrammar.tryBinaryRead arguments with
         | Some operation -> download saveAttachment io processor operation arguments token
         | None ->

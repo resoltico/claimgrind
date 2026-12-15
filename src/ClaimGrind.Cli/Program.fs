@@ -112,10 +112,10 @@ let private verb (output: System.IO.Stream) (errors: System.IO.Stream) arguments
             VerbRunner.run io processor arguments CancellationToken.None
             |> _.GetAwaiter().GetResult())
 
-let private configure output updates =
+let private configure output errors updates json (rendering: RenderingContext) =
     let result =
         match updates with
-        | None -> CliConfigure.show ()
+        | None -> CliConfigure.show json
         | Some values -> CliConfigure.save values |> Result.map (fun () -> [||])
 
     match result with
@@ -125,9 +125,7 @@ let private configure output updates =
 
         ExitCode.value ExitCode.Success
     | Error reason ->
-        let reply = CliReply.local reason
-        writeBytes output reply.Bytes
-        reply.ExitCode
+        ReplyText.writeConfigurationFailure output errors json rendering.Language true reason
 
 let internal run output errors openInput argv =
     try
@@ -174,15 +172,24 @@ let internal run output errors openInput argv =
                 |> _.GetAwaiter().GetResult()
 
             try
-                output.Write result.Bytes
-                output.Flush()
+                let destination =
+                    if selected.Text && result.ExitCode <> ExitCode.value ExitCode.Success then
+                        errors
+                    else
+                        output
+
+                destination.Write result.Bytes
+                destination.Flush()
                 result.ExitCode
             with _ ->
                 if result.MayChange then
                     ExitCode.value ExitCode.OutcomeUnknown
                 else
                     ExitCode.value ExitCode.Failed
-        | Ok(CliInvocation.Configure updates) -> configure output updates
+        | Ok(CliInvocation.Configure(updates, json, rendering)) ->
+            configure output errors updates json rendering
+        | Ok(CliInvocation.ConfigurationFailure(reason, json, language)) ->
+            ReplyText.writeConfigurationFailure output errors json language false reason
         | Ok(CliInvocation.Verb arguments) -> verb output errors arguments
         | Ok invocation ->
             discovery

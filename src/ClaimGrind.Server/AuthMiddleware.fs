@@ -26,18 +26,13 @@ module AuthMiddleware =
     [<Literal>]
     let BearerScheme = "ClaimGrind.Bearer"
 
-    let private callbackPath = PathString "/signin-oidc"
-    let private signedOutCallbackPath = PathString "/signout-callback-oidc"
-    let private remoteSignOutPath = PathString "/signout-oidc"
-
-    let internal loginPath = "/auth/login"
-
-    let internal loginRequest (path: PathString) = path.Equals(PathString loginPath)
+    let internal loginRequest (path: PathString) =
+        path.Equals(PathString HostPaths.login.Path)
 
     let internal interactiveRequest (path: PathString) =
-        [ callbackPath; signedOutCallbackPath; remoteSignOutPath; PathString loginPath ]
+        HostPaths.authentication
         |> List.exists (fun candidate ->
-            String.Equals(candidate.Value, path.Value, StringComparison.OrdinalIgnoreCase))
+            String.Equals(candidate.Path, path.Value, StringComparison.OrdinalIgnoreCase))
 
     let internal writeRecovery (context: HttpContext) (document: byte array) =
         context.Response.ContentType <- "text/html; charset=utf-8"
@@ -125,7 +120,7 @@ module AuthMiddleware =
         options.CookieManager <-
             { new Microsoft.AspNetCore.Authentication.Cookies.ICookieManager with
                 member _.GetRequestCookie(context, key) =
-                    if context.Request.Path = callbackPath then
+                    if context.Request.Path = PathString HostPaths.signInCallback.Path then
                         null
                     else
                         cookies.GetRequestCookie(context, key)
@@ -149,9 +144,9 @@ module AuthMiddleware =
         (configuration: OidcConfiguration)
         (options: OpenIdConnectOptions)
         =
-        options.CallbackPath <- callbackPath
-        options.SignedOutCallbackPath <- signedOutCallbackPath
-        options.RemoteSignOutPath <- remoteSignOutPath
+        options.CallbackPath <- PathString HostPaths.signInCallback.Path
+        options.SignedOutCallbackPath <- PathString HostPaths.signOutCallback.Path
+        options.RemoteSignOutPath <- PathString HostPaths.remoteSignOut.Path
         options.Authority <- configuration.Issuer.AbsoluteUri
         options.RequireHttpsMetadata <- true
         options.ClientId <- configuration.ClientId

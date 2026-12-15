@@ -54,9 +54,104 @@
     "source": "b52b0a24f7df",
     "machineMade": true
   },
-  "cli.configurationIssue": {
-    "text": "{setting}: {issue}.",
-    "source": "400400a0cc9b",
+  "cli.configuration.missing": {
+    "text": "يجب ضبط {setting}.",
+    "source": "28d5703de7bf",
+    "machineMade": true
+  },
+  "cli.configuration.httpsRequired": {
+    "text": "يجب أن يكون {setting} عنوان HTTPS مطلقًا.",
+    "source": "9ad0491c3fd0",
+    "machineMade": true
+  },
+  "cli.configuration.urlComponentsRefused": {
+    "text": "يجب ألا يتضمن {setting} معلومات مستخدم أو استعلامًا أو جزءًا.",
+    "source": "a75d593b3926",
+    "machineMade": true
+  },
+  "cli.configuration.originRequired": {
+    "text": "يجب أن يكون {setting} أصل HTTPS بلا مسار.",
+    "source": "8b9763702222",
+    "machineMade": true
+  },
+  "cli.configuration.issuerExactMatch": {
+    "text": "يجب أن يطابق {setting} معرّف جهة الإصدار لدى المزوّد تمامًا، بما في ذلك حالة الأحرف والشرطة المائلة الأخيرة.",
+    "source": "7109f8d45952",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdBlank": {
+    "text": "يجب أن يتضمن {setting} معرّف عميل.",
+    "source": "3fe73e047b1f",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdPadded": {
+    "text": "يجب ألا يبدأ {setting} أو ينتهي بمسافة بيضاء.",
+    "source": "7e5eb936dc5b",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdTooLong": {
+    "text": "يجب ألا يتجاوز طول {setting} {limit} وحدة ترميز UTF-16.",
+    "source": "6650831355ec",
+    "machineMade": true
+  },
+  "cli.configuration.authModeUnknown": {
+    "text": "يجب أن يكون {setting} إحدى القيم التالية: {allowed}.",
+    "source": "df3680d73c1c",
+    "machineMade": true
+  },
+  "cli.configuration.absolutePathRequired": {
+    "text": "يجب أن يكون {setting} مسار ملف مطلقًا.",
+    "source": "5f253603bff5",
+    "machineMade": true
+  },
+  "cli.configuration.privateInputRefused": {
+    "text": "تعذّر على ClaimGrind قراءة الملف الذي يحدده {setting} كملف إدخال خاص.",
+    "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootInvalid": {
+    "text": "يجب أن يشير {setting} إلى شهادة صالحة لسلطة تصديق بصيغة PEM.",
+    "source": "cfbf98c532e4",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootRequiresLocalEndpoint": {
+    "text": "يُسمح بـ {setting} لنقطة نهاية HTTPS محلية فقط.",
+    "source": "267c89231790",
+    "machineMade": true
+  },
+  "cli.configuration.languageUnknown": {
+    "text": "يجب أن يحدد {setting} إحدى اللغات المدعومة: {allowed}.",
+    "source": "2737974fc1b6",
+    "machineMade": true
+  },
+  "cli.configuration.displayLocaleUnknown": {
+    "text": "يجب أن يحدد {setting} أحد الإعدادات المحلية المدعومة للعرض: {allowed}.",
+    "source": "c5745a8a5d46",
+    "machineMade": true
+  },
+  "cli.configuration.profileInvalid": {
+    "text": "تعذّرت على ClaimGrind قراءة ملف {setting} خاص صالح أو كتابته.",
+    "source": "ecba0e99ac81",
+    "machineMade": true
+  },
+  "cli.configuration.profileLocationInvalid": {
+    "text": "تحتاج ClaimGrind إلى دليل إعدادات بمسار مطلق للعثور على {setting}.",
+    "source": "7de8d19b9247",
+    "machineMade": true
+  },
+  "cli.configuration.platformUnsupported": {
+    "text": "تحتاج ClaimGrind إلى macOS أو Linux لاستخدام {setting} للأوامر البعيدة.",
+    "source": "dfb0b53c9e56",
+    "machineMade": true
+  },
+  "cli.configuration.runConfigurationCommand": {
+    "text": "شغّل `{command}`.",
+    "source": "7260e31938e2",
+    "machineMade": true
+  },
+  "cli.configuration.configureSettingRequired": {
+    "text": "حدّد إعدادًا واحدًا على الأقل.",
+    "source": "9e75ff3f7110",
     "machineMade": true
   },
   "cli.delivery.unresolved": {
@@ -72,11 +167,6 @@
   "cli.failure.CANCELLED": {
     "text": "أُلغي الطلب.",
     "source": "cef7146670a6",
-    "machineMade": true
-  },
-  "cli.failure.CONFIGURATION_INVALID": {
-    "text": "تهيئة CLI غير صالحة.",
-    "source": "cbc456852dbe",
     "machineMade": true
   },
   "cli.failure.CONTRACT_MISMATCH": {
@@ -510,8 +600,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} نجاح.\n{rejected} رُفض الطلب.\n{failed} فشل؛ افحص حالة التسليم قبل المحاولة مجددًا.\n{unknown} النتيجة غير معروفة؛ تحقق من العملية الأصلية.\n{usage} خطأ في استخدام الأمر.\n{internalError} خطأ محلي في CLI.\n{cancelled} أُلغي.",
-    "source": "26e472e5465d",
+    "text": "{success} نجاح.\n{rejected} رُفض الطلب.\n{failed} فشل؛ افحص حالة التسليم قبل المحاولة مجددًا.\n{unknown} النتيجة غير معروفة؛ تحقق من العملية الأصلية.\n{usage} خطأ في استخدام الأمر.\n{internalError} خطأ محلي في CLI.\n{configuration} صحّح الإعداد المحلي قبل إعادة المحاولة.\n{cancelled} أُلغي.",
+    "source": "783e48fa9ebd",
     "machineMade": true
   },
   "cli.family.payment": {

@@ -276,7 +276,13 @@ module private FrameInvocation =
             if cancelled.IsCancellationRequested then
                 return reject ClientFailure.Cancelled
             elif not CliIdentity.supportsRemote then
-                return reject ClientFailure.Configuration
+                return
+                    reject (
+                        ClientFailure.ConfigurationIssue(
+                            CliSetting.Profile,
+                            ConfigurationIssue.PlatformUnsupported
+                        )
+                    )
             else
                 match holder.Acquire() with
                 | Error failure -> return reject failure
@@ -294,6 +300,14 @@ module private FrameInvocation =
                             )
                     | Error AccessFailure.OidcInteractionTimeout ->
                         return reject ClientFailure.AuthenticationTimeout
+                    | Error AccessFailure.OidcIssuerMismatch ->
+                        return
+                            reject (
+                                ClientFailure.ConfigurationIssue(
+                                    CliSetting.Issuer,
+                                    ConfigurationIssue.IssuerExactMatch
+                                )
+                            )
                     | Error AccessFailure.OidcMetadataUnavailable ->
                         return reject ClientFailure.IdentityProviderUnavailable
                     | Error _ -> return reject ClientFailure.Authentication
@@ -681,19 +695,17 @@ type RemoteFrameProcessor
                         | None -> invoke frame (fun () -> beforeSend frame) token
                         | Some _ ->
                             Task.FromResult(
-                                CliReply.local ClientFailure.Configuration
+                                CliReply.local ClientFailure.Unexpected
                                 |> CliReply.forAttempt frame DeliveryState.NotSent
                             )
                 Download =
                     defaultArg download (fun _ _ ->
                         Task.FromResult(
-                            Error(AttachmentDownloadFailure.Local ClientFailure.Configuration)
+                            Error(AttachmentDownloadFailure.Local ClientFailure.Unexpected)
                         ))
                 Export =
                     fun _ _ _ _ _ ->
-                        Task.FromResult(
-                            Error(ExportDownloadFailure.Local ClientFailure.Configuration)
-                        )
+                        Task.FromResult(Error(ExportDownloadFailure.Local ClientFailure.Unexpected))
                 Discard = discard
                 Owned =
                     { new IDisposable with
@@ -723,13 +735,11 @@ type RemoteFrameProcessor
                 Download =
                     fun _ _ ->
                         Task.FromResult(
-                            Error(AttachmentDownloadFailure.Local ClientFailure.Configuration)
+                            Error(AttachmentDownloadFailure.Local ClientFailure.Unexpected)
                         )
                 Export =
                     fun _ _ _ _ _ ->
-                        Task.FromResult(
-                            Error(ExportDownloadFailure.Local ClientFailure.Configuration)
-                        )
+                        Task.FromResult(Error(ExportDownloadFailure.Local ClientFailure.Unexpected))
                 Discard = fun _ -> Task.FromResult()
                 Owned =
                     { new IDisposable with
@@ -755,7 +765,10 @@ type RemoteFrameProcessor
     member internal _.Export(frame, selection, window, publish, cancelled) =
         transport.Export frame selection window publish cancelled
 
-    member internal _.Deliver(renderReply, reply) = delivery.WriteWith(renderReply, reply)
+    member internal _.Deliver(text, renderReply, reply) =
+        delivery.WriteWith(text, renderReply, reply)
+
+    member internal _.TextFailures(renderer) = delivery.TextFailures renderer
     member internal _.Failure(error) = delivery.Failure error
 
     member internal _.Confirm(readLine, ask) = delivery.Confirm(readLine, ask)
@@ -781,6 +794,8 @@ type RemoteFrameProcessor
             match prior, current with
             | ExitCode.OutcomeUnknown, _
             | _, ExitCode.OutcomeUnknown -> ExitCode.OutcomeUnknown
+            | ExitCode.Configuration, _
+            | _, ExitCode.Configuration -> ExitCode.Configuration
             | ExitCode.Failed, _
             | _, ExitCode.Failed -> ExitCode.Failed
             | ExitCode.Rejected, _

@@ -25,7 +25,10 @@ module internal CliProfile =
             CliSetting.OidcTrustRoot, "oidcTrustRootFile"
         ]
 
-    let private invalid () = Error ClientFailure.Configuration
+    let private invalid () =
+        Error(
+            ClientFailure.ConfigurationIssue(CliSetting.Profile, ConfigurationIssue.ProfileInvalid)
+        )
 
     let location read =
         let root =
@@ -36,8 +39,20 @@ module internal CliProfile =
                 | Some home when not (String.IsNullOrEmpty home) -> Path.Combine(home, ".config")
                 | _ -> ""
 
-        if OperatingSystem.IsWindows() || not (Path.IsPathFullyQualified root) then
-            invalid ()
+        if OperatingSystem.IsWindows() then
+            Error(
+                ClientFailure.ConfigurationIssue(
+                    CliSetting.Profile,
+                    ConfigurationIssue.PlatformUnsupported
+                )
+            )
+        elif not (Path.IsPathFullyQualified root) then
+            Error(
+                ClientFailure.ConfigurationIssue(
+                    CliSetting.Profile,
+                    ConfigurationIssue.ProfileLocationInvalid
+                )
+            )
         else
             Ok(Path.Combine(root, "claimgrind", "profile.json"))
 
@@ -50,6 +65,24 @@ module internal CliProfile =
 
     let private field (name, value) =
         match fields |> List.tryFind (fun (_, memberName) -> memberName = name), value with
+        | Some(CliSetting.Language, _), JsonValue.String value when
+            not (List.contains value LocalizationPolicy.languages)
+            ->
+            Error(
+                ClientFailure.ConfigurationIssue(
+                    CliSetting.Language,
+                    ConfigurationIssue.LanguageUnknown
+                )
+            )
+        | Some(CliSetting.DisplayLocale, _), JsonValue.String value when
+            not (List.contains value LocalizationPolicy.displayLocales)
+            ->
+            Error(
+                ClientFailure.ConfigurationIssue(
+                    CliSetting.DisplayLocale,
+                    ConfigurationIssue.DisplayLocaleUnknown
+                )
+            )
         | Some(setting, _), JsonValue.String value when admitted setting value -> Ok(setting, value)
         | _ -> invalid ()
 

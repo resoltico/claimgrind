@@ -137,7 +137,6 @@ let private frameRoundTrip frame =
 let private results () =
     for failure in
         [
-            CliFailure.ConfigurationInvalid
             CliFailure.AuthenticationFailed
             CliFailure.ServiceUnavailable
             CliFailure.Cancelled
@@ -148,7 +147,7 @@ let private results () =
         ] do
         frameRoundTrip (reply (FrameResult.LocalFailure failure) DeliveryState.NotSent)
 
-    for setting, _ in InputDiagnostics.settings do
+    for setting, _ in InputDiagnostics.configurationSettings do
         for issue, _ in ConfigurationIssue.all do
             frameRoundTrip (
                 reply
@@ -206,6 +205,28 @@ let private exits () =
         (local (CliFailure.InvalidFrame InvalidFrameReason.Schema) DeliveryState.NotSent)
         2
         "Protocol refusal retains its exit."
+
+    for failure, expected in
+        [
+            CliFailure.ConfigurationIssue(CliSetting.ServiceUrl, ConfigurationIssue.Missing), 78
+            CliFailure.InvalidResponse, 3
+            CliFailure.ContractMismatch, 3
+        ] do
+        Expect.equal (local failure DeliveryState.NotSent) expected "Local failure exit"
+
+        let preparation = PreparationCause.LocalFailure failure
+
+        let result =
+            FrameResult.PreparationFailure
+                {
+                    Step = PreparationStep.Authentication
+                    Cause = preparation
+                }
+
+        Expect.equal
+            (reply result DeliveryState.NotSent |> Frames.exitCode)
+            expected
+            "Preparation failure exit"
 
     let output =
         ClaimGrind.Tests.CliReplies.ofData

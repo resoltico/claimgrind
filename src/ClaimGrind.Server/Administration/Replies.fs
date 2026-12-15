@@ -33,9 +33,8 @@ type Reply =
     | OutcomeUnknown of OperationId option
     | Diverged of VerificationDivergence * elapsedMilliseconds: int64
     | Usage of UsageFrame
-    | Help of HelpFrame
     | Version of VersionFrame
-    | Fault of OperatorFault
+    | Fault of OperatorFault * configuration: (string * string) option
 
 /// Administrative successes share failures with other public outcomes; uncertainty remains distinct.
 module Replies =
@@ -333,9 +332,17 @@ module Replies =
                 "OPERATOR_FAULT"
                 Reply.Fault
                 (function
-                | Reply.Fault fault -> Some fault
+                | Reply.Fault(fault, configuration) -> Some(fault, configuration)
                 | _ -> None)
-                (record id |> field "fault" id (enumeration OperatorFault.all))
+                (record (fun fault configuration -> fault, configuration)
+                 |> field "fault" fst (enumeration OperatorFault.all)
+                 |> optionalField
+                     "configuration"
+                     snd
+                     (record (fun setting guidance -> setting, guidance)
+                      |> field "setting" fst text
+                      |> field "guidance" snd text
+                      |> build))
             variant
                 "OUTCOME_UNKNOWN"
                 Reply.OutcomeUnknown
@@ -379,13 +386,6 @@ module Replies =
                 | _ -> None)
                 UsageFrame.fields
             variant
-                "HELP"
-                Reply.Help
-                (function
-                | Reply.Help help -> Some help
-                | _ -> None)
-                HelpFrame.fields
-            variant
                 "VERSION"
                 Reply.Version
                 (function
@@ -400,13 +400,13 @@ module Replies =
     let exitCode =
         function
         | Reply.Succeeded _ -> ExitCode.Success
-        | Reply.Fault(OperatorFault.Unavailable | OperatorFault.IntegrityFailure | OperatorFault.InternalFailure | OperatorFault.Cancelled) ->
-            ExitCode.Failed
+        | Reply.Fault(_, Some _) -> ExitCode.Configuration
+        | Reply.Fault((OperatorFault.Unavailable | OperatorFault.IntegrityFailure | OperatorFault.InternalFailure | OperatorFault.Cancelled),
+                      None) -> ExitCode.Failed
         | Reply.Fault _ -> ExitCode.Rejected
         | Reply.Usage _ -> ExitCode.Usage
         | Reply.OutcomeUnknown _ -> ExitCode.OutcomeUnknown
         | Reply.Diverged _ -> ExitCode.Diverged
-        | Reply.Help _
         | Reply.Version _ -> ExitCode.Success
 
     let encode reply =
@@ -440,7 +440,10 @@ module Replies =
     let maintenance value =
         Reply.Succeeded(DatabaseSuccess.Maintenance value) |> encode
 
-    let operatorFault fault = encode (Reply.Fault fault)
+    let operatorFault fault = encode (Reply.Fault(fault, None))
+
+    let configurationFault (fault, diagnosis) =
+        encode (Reply.Fault(fault, Some diagnosis))
 
     let unknown operation =
         Reply.OutcomeUnknown operation |> encode
@@ -466,16 +469,6 @@ module Replies =
         | Error finding -> encode (Reply.Diverged(finding, 0L))
 
     let usage error = encode (Reply.Usage error)
-
-    let help () =
-        Reply.Help
-            {
-                Acts = "serve" :: (CommandName.all |> List.map CommandName.token)
-                ExitCodes =
-                    Command.supportedExitCodes
-                    |> List.map (fun code -> ExitCode.token code, ExitCode.value code)
-            }
-        |> encode
 
     let version () =
         let identity = BuildIdentity.current

@@ -88,6 +88,35 @@ module internal ReplyText =
     let private replyLines details (rendering: RenderingContext) request (reply: ServiceReply) =
         presenterFor reply.Route.Id details rendering request reply
 
+    let configurationLines language configure setting issue =
+        let name =
+            if configure then
+                CliConfigure.settingName setting
+            else
+                InputDiagnostics.settingName setting
+
+        [
+            CliMessages.configurationIssue name issue |> MessageCatalogs.renderCli language
+            CliMessage.RunConfigurationCommand(CliConfigure.fixCommand setting issue)
+            |> MessageCatalogs.renderCli language
+        ]
+
+    let writeConfigurationFailure output errors json language configure reason =
+        let reply = CliReply.local reason
+
+        if json then
+            CliDiscovery.writeBytes output reply.Bytes
+        else
+            let lines =
+                match reason with
+                | ClientFailure.ConfigurationIssue(setting, issue) ->
+                    configurationLines language configure setting issue
+                | _ -> [ MessageCatalogs.renderCli language (CliMessage.Failure reason) ]
+
+            CliDiscovery.writeText errors (String.concat "\n" lines + "\n")
+
+        reply.ExitCode
+
     let rec resultLinesWithDetails details (rendering: RenderingContext) request =
         function
         | FrameResult.Reply reply -> replyLines details rendering request reply
@@ -129,14 +158,19 @@ module internal ReplyText =
                     MessageCatalogs.renderCli rendering.Language CliMessage.RateLimitedNotSent
             ]
         | FrameResult.LocalFailure(CliFailure.ConfigurationIssue(setting, issue)) ->
-            let setting = InputDiagnostics.settingName setting
-
-            let issue = ConfigurationIssue.token issue
+            configurationLines rendering.Language false setting issue
+        | FrameResult.LocalFailure(CliFailure.RecoveryRootNotAbsolute setting) ->
+            let name = RecoveryRootSetting.token setting
 
             [
                 MessageCatalogs.renderCli
                     rendering.Language
-                    (CliMessage.ConfigurationIssue(setting, issue))
+                    (CliMessage.RecoveryRootNotAbsolute name)
+                MessageCatalogs.renderCli
+                    rendering.Language
+                    (CliMessage.RunConfigurationCommand(
+                        name + "=/ABSOLUTE/DIRECTORY claimgrind recovery list"
+                    ))
             ]
         | FrameResult.LocalFailure failure ->
             let code = Frames.failureCode failure

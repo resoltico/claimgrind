@@ -106,7 +106,7 @@ module internal ExportBinaryCall =
         =
         task {
             match access.InstallationId with
-            | None -> return Error(ExportDownloadFailure.Local ClientFailure.Configuration)
+            | None -> return Error(ExportDownloadFailure.Local ClientFailure.Unexpected)
             | Some installation ->
                 use deadline = HttpRequestDeadline.link client cancelled
 

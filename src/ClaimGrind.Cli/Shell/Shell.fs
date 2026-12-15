@@ -176,10 +176,20 @@ type internal ShellSession
                         processor
                         arguments
                         token
-            | Ok(CliInvocation.Configure None) ->
+            | Ok(CliInvocation.Configure(None, _, _)) ->
                 return unsupported (UsageError.NotApplicable("--show", "shell"))
             | Ok(CliInvocation.Call | CliInvocation.Batch | CliInvocation.Shell | CliInvocation.Recovery _ | CliInvocation.Configure _) ->
                 return unsupported (UsageError.NotApplicable("command", "shell"))
+            | Ok(CliInvocation.ConfigurationFailure(reason, json, language)) ->
+                return
+                    ReplyText.writeConfigurationFailure
+                        console.Output
+                        console.Errors
+                        json
+                        language
+                        false
+                        reason
+                    |> VerbCompletion.Completed
             | Ok invocation ->
                 return
                     CliDiscovery.discovery

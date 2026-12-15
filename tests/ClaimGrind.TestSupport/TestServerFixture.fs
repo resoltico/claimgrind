@@ -59,7 +59,8 @@ let configuration certificate =
         Binding = WebBindings.create origin "127.0.0.1" 5443
         ConnectionString = "synthetic-not-opened"
         WitnessConnectionString = "synthetic-not-opened"
-        DataKeyFile = "synthetic-not-opened"
+        MetricsHost = None
+        EdgeCredential = None
         Certificate =
             {
                 Leaf = certificate
@@ -147,10 +148,18 @@ let private pipeline files (application: WebApplication) sink readiness =
     )
     |> ignore
 
-    application.Use(
-        Func<HttpContext, RequestDelegate, Task>(HostRoutes.health (fun () -> readiness ()))
-    )
-    |> ignore
+    for route in HostPaths.health do
+        match route.Target with
+        | HealthTarget.Live
+        | HealthTarget.Ready ->
+            application.Use(
+                Func<HttpContext, RequestDelegate, Task>(
+                    HostRoutes.health route.Route.Path (route.Target = HealthTarget.Live) (fun () ->
+                        route.Target = HealthTarget.Live || readiness ())
+                )
+            )
+            |> ignore
+        | _ -> ()
 
     HostRoutes.publicAssets files application |> ignore
 

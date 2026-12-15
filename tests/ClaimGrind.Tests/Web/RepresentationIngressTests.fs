@@ -53,7 +53,8 @@ let tests =
                         Binding = WebBindings.create origin "127.0.0.1" origin.Port
                         ConnectionString = "Host=localhost;Database=synthetic;Username=synthetic"
                         WitnessConnectionString = "synthetic-not-opened"
-                        DataKeyFile = "synthetic-not-opened"
+                        MetricsHost = None
+                        EdgeCredential = None
                         Certificate =
                             {
                                 Leaf = certificate

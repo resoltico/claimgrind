@@ -14,27 +14,35 @@ module internal CliConfigure =
         |> List.map (fun (setting, name) -> "--" + CommandGrammar.kebab name, setting)
         |> Map.ofList
 
-    let private value flag text =
-        Map.tryFind flag names
-        |> Option.map (fun setting -> Ok(setting, text))
-        |> Option.defaultValue (Error(UsageError.UnknownOption(flag, None)))
+    let private flagBySetting =
+        names
+        |> Map.toList
+        |> List.map (fun (flag, setting) -> setting, flag)
+        |> Map.ofList
 
-    let private collect arguments =
-        let rec loop values =
-            function
-            | [] -> Ok values
-            | flag :: text :: tail ->
-                value flag text
-                |> Result.bind (fun (setting, text) ->
-                    if Map.containsKey setting values then
-                        Error(UsageError.DuplicateOption flag)
-                    else
-                        loop (Map.add setting text values) tail)
-            | [ flag ] -> Error(UsageError.MissingValue flag)
+    let settingName setting =
+        Map.tryFind setting flagBySetting
+        |> Option.defaultWith (fun () -> InputDiagnostics.settingName setting)
 
-        loop Map.empty arguments
+    let fixCommand setting issue =
+        let command = "claimgrind configure"
 
-    let private shown effective display path (values: Map<CliSetting, string option * string>) =
+        match setting, issue with
+        | CliSetting.Profile, _ -> "claimgrind help configuration"
+        | CliSetting.SecretFile, _
+        | _, ConfigurationIssue.TrustRootRequiresLocalEndpoint
+        | _, ConfigurationIssue.PrivateInputRefused -> command + " --show"
+        | (CliSetting.Language | CliSetting.DisplayLocale | CliSetting.OidcTrustRoot | CliSetting.ServiceTrustRoot),
+          _ -> command + " " + settingName setting + " VALUE"
+        | _ -> command + " --service-url URL --issuer ISSUER --client-id ID --auth-mode MODE"
+
+    let private shown
+        json
+        effective
+        display
+        path
+        (values: Map<CliSetting, string option * string>)
+        =
         let fields =
             InputDiagnostics.settings
             |> List.map (fun (setting, name) ->
@@ -49,26 +57,54 @@ module internal CliConfigure =
 
                 name, JsonValue.Object [ settingValue; "source", JsonValue.String source ])
 
-        JsonValue.Object
-            [
-                "profileFile", JsonValue.String path
-                "effectiveLanguage",
-                JsonValue.Object
-                    [
-                        "value", JsonValue.String(fst effective)
-                        "source", JsonValue.String(snd effective)
-                    ]
-                "effectiveDisplayLocale",
-                JsonValue.Object
-                    [
-                        "value", JsonValue.String(fst display)
-                        "source", JsonValue.String(snd display)
-                    ]
-                "settings", JsonValue.Object fields
-            ]
-        |> WireWriter.indentedBytes
+        if not json then
+            let row label value source =
+                label
+                + "\t"
+                + (value
+                   |> Option.map (
+                       JsonValue.String >> WireWriter.bytes >> System.Text.Encoding.UTF8.GetString
+                   )
+                   |> Option.defaultValue "—")
+                + "\t"
+                + source
 
-    let showWith environment =
+            [
+                row "profile.json" (Some path) ""
+                row "CLAIMGRIND_LANGUAGE" (Some(fst effective)) (snd effective)
+                row "CLAIMGRIND_DISPLAY_LOCALE" (Some(fst display)) (snd display)
+                for setting, name in InputDiagnostics.settings do
+                    let value, source = values[setting]
+
+                    if setting <> CliSetting.Language && setting <> CliSetting.DisplayLocale then
+                        if setting = CliSetting.SecretFile then
+                            row name None source
+                        else
+                            row name value source
+            ]
+            |> String.concat "\n"
+            |> fun table -> System.Text.Encoding.UTF8.GetBytes(table + "\n")
+        else
+            JsonValue.Object
+                [
+                    "profileFile", JsonValue.String path
+                    "effectiveLanguage",
+                    JsonValue.Object
+                        [
+                            "value", JsonValue.String(fst effective)
+                            "source", JsonValue.String(snd effective)
+                        ]
+                    "effectiveDisplayLocale",
+                    JsonValue.Object
+                        [
+                            "value", JsonValue.String(fst display)
+                            "source", JsonValue.String(snd display)
+                        ]
+                    "settings", JsonValue.Object fields
+                ]
+            |> WireWriter.indentedBytes
+
+    let showWith json environment =
         RemoteConfiguration.sources environment
         |> Result.bind (fun (path, values) ->
             let profile =
@@ -84,12 +120,16 @@ module internal CliConfigure =
             let language = CliLanguage.choose environment profile
 
             CliLanguage.displayLocale environment profile (fst language) None
-            |> Result.mapError (fun _ -> ClientFailure.Configuration)
+            |> Result.mapError (fun _ ->
+                ClientFailure.ConfigurationIssue(
+                    CliSetting.DisplayLocale,
+                    ConfigurationIssue.DisplayLocaleUnknown
+                ))
             |> Result.map (fun (context, source) ->
-                shown language (context.DisplayLocale, source) path values))
+                shown json language (context.DisplayLocale, source) path values))
 
-    let show () =
-        showWith RemoteConfiguration.environment
+    let show json =
+        showWith json RemoteConfiguration.environment
 
     let save updates =
         CliProfile.location RemoteConfiguration.environment
@@ -99,11 +139,48 @@ module internal CliConfigure =
                 let values =
                     Map.fold (fun values key value -> Map.add key value values) existing updates
 
-                RemoteConfiguration.validatePublic values
-                |> Result.bind (fun () -> CliProfile.write path values)))
+                RemoteConfiguration.validatePublic values |> Result.bind (CliProfile.write path)))
 
     let admit arguments =
-        match arguments with
-        | [ "--show" ] -> Ok None
-        | [] -> Error(UsageError.MissingOption "--service-url")
-        | _ -> collect arguments |> Result.map Some
+        let argumentValue flag =
+            function
+            | VerbOptions.OptionValue.Assigned value
+            | VerbOptions.OptionValue.Supplied value -> Ok value
+            | _ -> Error(UsageError.MissingValue flag)
+
+        let rec collect show (format: string option) values =
+            function
+            | [] when show && Map.isEmpty values -> Ok(None, (format = Some "json"))
+            | [] when show -> Error(UsageError.NotApplicable("--show", "configuration updates"))
+            | [] when Map.isEmpty values -> Error UsageError.SettingRequired
+            | [] -> Ok(Some values, (format = Some "json"))
+            | VerbOptions.Argument.Option("--show", VerbOptions.OptionValue.Switch) :: rest ->
+                if show then
+                    Error(UsageError.DuplicateOption "--show")
+                else
+                    collect true format values rest
+            | VerbOptions.Argument.Option("--show", _) :: _ ->
+                Error(UsageError.NotApplicable("value", "--show"))
+            | VerbOptions.Argument.Option("--format", value) :: rest ->
+                if format.IsSome then
+                    Error(UsageError.DuplicateOption "--format")
+                else
+                    argumentValue "--format" value
+                    |> Result.bind (fun value ->
+                        if value = "text" || value = "json" then
+                            collect show (Some value) values rest
+                        else
+                            Error(UsageError.InvalidChoice("--format", value, [ "text"; "json" ])))
+            | VerbOptions.Argument.Option(flag, value) :: rest ->
+                match Map.tryFind flag names with
+                | None -> Error(UsageError.UnknownOption(flag, None))
+                | Some setting when Map.containsKey setting values ->
+                    Error(UsageError.DuplicateOption flag)
+                | Some setting ->
+                    argumentValue flag value
+                    |> Result.bind (fun value ->
+                        collect show format (Map.add setting value values) rest)
+            | VerbOptions.Argument.Operand _ :: _ ->
+                Error(UsageError.NotApplicable("operand", "configure"))
+
+        VerbOptions.classify [ "--show" ] arguments |> collect false None Map.empty

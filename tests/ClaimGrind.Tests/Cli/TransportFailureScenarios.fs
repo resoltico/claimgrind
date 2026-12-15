@@ -170,7 +170,7 @@ let internal invalidReplies () =
                 if (frameEndpoint invocation |> Api.executesLedger) then
                     4
                 else
-                    2
+                    3
 
             Expect.equal
                 (send handler invocation).ExitCode
@@ -188,20 +188,25 @@ let internal invalidReplies () =
             (if (frame endpoint |> frameEndpoint |> Api.executesLedger) then
                  4
              else
-                 2)
+                 3)
             "HTTP status is bound to failure body"
 
 let internal localExits () =
     for failure, expected in
         [
-            ClientFailure.Configuration, 3
+            ClientFailure.ConfigurationIssue(CliSetting.ServiceUrl, ConfigurationIssue.Missing), 78
             ClientFailure.Authentication, 3
+            ClientFailure.AuthenticationTimeout, 3
+            ClientFailure.IdentityProviderUnavailable, 3
+            ClientFailure.InstallationMismatch, 3
+            ClientFailure.RecoveryUnavailable, 3
+            ClientFailure.RecoveryRootNotAbsolute RecoveryRootSetting.Home, 78
             ClientFailure.Unavailable, 3
             ClientFailure.Cancelled, 130
             ClientFailure.Unexpected, 70
             ClientFailure.InvalidFrame, 2
-            ClientFailure.InvalidResponse, 2
-            ClientFailure.ContractMismatch, 2
+            ClientFailure.InvalidResponse, 3
+            ClientFailure.ContractMismatch, 3
         ] do
         let code, output, _ =
             call (frameBytes (frame "case.get")) (fun _ _ _ ->
@@ -215,7 +220,7 @@ let internal localExits () =
             raise (InvalidOperationException "synthetic-secret"))
 
     Expect.equal code 70 "Unexpected failure before dispatch"
-    Expect.isEmpty output "No success output"
+    Expect.isOk (Frames.decode output) "Unexpected machine reply uses stdout"
 
     Expect.isFalse
         ((Encoding.UTF8.GetString errors).Contains "synthetic-secret")

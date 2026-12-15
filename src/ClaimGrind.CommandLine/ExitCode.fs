@@ -11,6 +11,7 @@ type ExitCode =
     | Diverged
     | Usage
     | InternalError
+    | Configuration
     | Cancelled
 
 /// The numeric exit-code contract; each executable owns its supported subset.
@@ -29,6 +30,7 @@ module ExitCode =
         | ExitCode.Diverged -> 5
         | ExitCode.Usage -> 64
         | ExitCode.InternalError -> 70
+        | ExitCode.Configuration -> 78
         | ExitCode.Cancelled -> 130
 
     let entries = all |> List.map (fun code -> token code, value code)

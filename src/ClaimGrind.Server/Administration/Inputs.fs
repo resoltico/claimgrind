@@ -34,8 +34,6 @@ type Command =
     | Head
     | Status
     | Maintenance of MaintenanceChange
-    | Help
-    | Version
 
 [<RequireQualifiedAccess>]
 type CommandName =
@@ -50,38 +48,10 @@ type CommandName =
     | Head
     | Status
     | Maintenance
-    | Help
-    | Version
 
 module Command =
     [<Literal>]
     let ProgramName = "claimgrind-server"
-
-    let supportedExitCodes =
-        [
-            ExitCode.Success
-            ExitCode.Rejected
-            ExitCode.Failed
-            ExitCode.OutcomeUnknown
-            ExitCode.Diverged
-            ExitCode.Usage
-        ]
-
-    let name =
-        function
-        | Initialize _ -> CommandName.Initialize
-        | RecoverOwner _ -> CommandName.RecoverOwner
-        | RotateMasterKey _ -> CommandName.RotateMasterKey
-        | RotateEncryptionGeneration _ -> CommandName.RotateEncryptionGeneration
-        | Verify _ -> CommandName.Verify
-        | Rebuild _ -> CommandName.Rebuild
-        | RepairAttachment _ -> CommandName.RepairAttachment
-        | AdmitRestoredInstallation _ -> CommandName.AdmitRestoredInstallation
-        | Head -> CommandName.Head
-        | Status -> CommandName.Status
-        | Maintenance _ -> CommandName.Maintenance
-        | Help -> CommandName.Help
-        | Version -> CommandName.Version
 
 [<RequireQualifiedAccess>]
 type CommandArgument =
@@ -100,9 +70,6 @@ module CommandName =
         Vocabulary.token vocabulary name
         |> _.ToLowerInvariant()
         |> fun value -> value.Replace('_', '-')
-
-    let parse value =
-        all |> List.tryFind (fun name -> token name = value)
 
     let arguments =
         function
@@ -148,9 +115,7 @@ module CommandName =
                     "--checkpoint FILE --pause-generation GENERATION --pause-id PAUSE_ID"
             ]
         | CommandName.Head
-        | CommandName.Status
-        | CommandName.Help -> []
-        | CommandName.Version -> [ CommandArgument.Switch "--json" ]
+        | CommandName.Status -> []
 
     let synopsis name =
         let argument =
@@ -171,6 +136,46 @@ type CommandInputFailure =
 type private CommandParseFailure =
     | UsageProblem of UsageError
     | OperatorProblem of OperatorFault
+
+[<RequireQualifiedAccess>]
+type AdministrationSetting =
+    | ConnectionFile
+    | DataKeyFile
+    | WitnessConnectionFile
+    | RestoreTransition
+    | RestoreHistoryFile
+
+module AdministrationSettings =
+    let entries =
+        [
+            AdministrationSetting.ConnectionFile,
+            "CLAIMGRIND_ADMIN_CONNECTION_FILE",
+            "Provide a private administration connection file."
+            AdministrationSetting.DataKeyFile,
+            ClaimGrind.Server.MasterKeyFile.setting,
+            "Provide the private installation data key file."
+            AdministrationSetting.WitnessConnectionFile,
+            "CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE",
+            "Provide a private recovery witness connection file for witness operations."
+            AdministrationSetting.RestoreTransition,
+            "CLAIMGRIND_RESTORE_TRANSITION",
+            "Provide the restore transition UUID when admitting a restored installation."
+            AdministrationSetting.RestoreHistoryFile,
+            "CLAIMGRIND_RESTORE_HISTORY_FILE",
+            "Provide the history file when the restore changes the recovery history."
+        ]
+
+    let private entry setting =
+        entries |> List.find (fun (item, _, _) -> item = setting)
+
+    let read setting =
+        let _, token, _ = entry setting
+        Environment.GetEnvironmentVariable(token) |> Option.ofObj
+
+    let diagnosis setting =
+        let _, token, guidance = entry setting
+        token, guidance
+
 
 module Inputs =
     let private checkpoint path =
@@ -423,9 +428,6 @@ module Inputs =
         let usage result = Result.mapError UsageProblem result
 
         match name with
-        | CommandName.Help -> noArguments Help arguments |> usage
-        | CommandName.Version when arguments = [ "--json" ] -> Ok Version
-        | CommandName.Version -> noArguments Version arguments |> usage
         | CommandName.Initialize -> initialize arguments
         | CommandName.RecoverOwner -> recoverOwner arguments
         | CommandName.RotateMasterKey ->
@@ -458,47 +460,21 @@ module Inputs =
         | CommandName.AdmitRestoredInstallation ->
             checkpointCommand AdmitRestoredInstallation arguments
 
-    let command arguments =
-        match arguments with
-        | [] ->
-            Error(
-                CommandInputFailure.Usage
-                    {
-                        Issue = UsageError.MissingOperand "COMMAND"
-                        Usage =
-                            "claimgrind-server serve"
-                            :: (CommandName.all |> List.map CommandName.synopsis)
-                    }
-            )
-        | first :: rest ->
-            match CommandName.parse first with
-            | None ->
-                Error(
-                    CommandInputFailure.Usage
-                        {
-                            Issue = UsageError.UnknownCommand(first, [])
-                            Usage = [ "claimgrind-server help" ]
-                        }
-                )
-            | Some name ->
-                parse name rest
-                |> Result.mapError (function
-                    | OperatorProblem fault -> CommandInputFailure.Operator fault
-                    | UsageProblem(UsageError.InvalidValue _ | UsageError.InvalidChoice _) when
-                        name = CommandName.Initialize
-                        ->
-                        CommandInputFailure.Operator OperatorFault.InitialOwnerInvalid
-                    | UsageProblem(UsageError.UnknownOption _ | UsageError.ExtraOperand _ | UsageError.UnknownTopic _) ->
-                        CommandInputFailure.Operator OperatorFault.InvocationInvalid
-                    | UsageProblem issue ->
-                        CommandInputFailure.Usage
-                            {
-                                Issue = issue
-                                Usage = [ CommandName.synopsis name ]
-                            })
+    let command name synopsis arguments =
+        parse name arguments
+        |> Result.mapError (function
+            | OperatorProblem fault -> CommandInputFailure.Operator fault
+            | UsageProblem(UsageError.InvalidValue _ | UsageError.InvalidChoice _) when
+                name = CommandName.Initialize
+                ->
+                CommandInputFailure.Operator OperatorFault.InitialOwnerInvalid
+            | UsageProblem(UsageError.UnknownOption _ | UsageError.ExtraOperand _ | UsageError.UnknownTopic _) ->
+                CommandInputFailure.Operator OperatorFault.InvocationInvalid
+            | UsageProblem issue ->
+                CommandInputFailure.Usage { Issue = issue; Usage = [ synopsis ] })
 
     let private connectionAt setting =
-        match Environment.GetEnvironmentVariable setting |> Option.ofObj with
+        match AdministrationSettings.read setting with
         | None -> Error OperatorFault.ConnectionFileRequired
         | Some path when String.IsNullOrWhiteSpace path ->
             Error OperatorFault.ConnectionFileRequired
@@ -519,60 +495,81 @@ module Inputs =
                 finally
                     CryptographicOperations.ZeroMemory bytes
 
+    let private configured setting fault =
+        fault, AdministrationSettings.diagnosis setting
+
     let connection () =
-        connectionAt "CLAIMGRIND_ADMIN_CONNECTION_FILE"
+        let setting = AdministrationSetting.ConnectionFile
+        connectionAt setting |> Result.mapError (configured setting)
 
     let witnessConnection () =
-        let setting = "CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE"
+        let setting = AdministrationSetting.WitnessConnectionFile
 
-        if String.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable setting) then
-            Ok None
-        else
-            connectionAt setting |> Result.map Some
+        match AdministrationSettings.read setting with
+        | None -> Ok None
+        | Some path when String.IsNullOrWhiteSpace(path) -> Ok None
+        | Some _ -> connectionAt setting |> Result.map Some |> Result.mapError (configured setting)
 
     let restoreWitness () =
+        let transitionSetting = AdministrationSetting.RestoreTransition
+
         let transition =
-            Environment.GetEnvironmentVariable "CLAIMGRIND_RESTORE_TRANSITION"
-            |> Option.ofObj
-            |> Option.bind (fun text ->
+            match AdministrationSettings.read transitionSetting with
+            | None -> Error(configured transitionSetting OperatorFault.InvocationInvalid)
+            | Some text ->
                 match Guid.TryParseExact(text, "D") with
-                | true, id when id <> Guid.Empty && id.ToString("D") = text -> Some id
-                | _ -> None)
+                | true, id when id <> Guid.Empty && id.ToString("D") = text -> Ok id
+                | _ -> Error(configured transitionSetting OperatorFault.InvocationInvalid)
+
+        let historySetting = AdministrationSetting.RestoreHistoryFile
 
         let history =
-            match
-                Environment.GetEnvironmentVariable "CLAIMGRIND_RESTORE_HISTORY_FILE"
-                |> Option.ofObj
-            with
+            match AdministrationSettings.read historySetting with
             | None -> Ok None
             | Some path ->
                 match PrivateFile.read 65536 path with
-                | Error _ -> Error OperatorFault.ConnectionFileRefused
+                | Error _ -> Error(configured historySetting OperatorFault.ConnectionFileRefused)
                 | Ok bytes ->
                     try
-                        Ok(
-                            Some(
-                                System.IO.Path.GetFileName path,
-                                UTF8Encoding(false, true).GetString bytes
+                        try
+                            Ok(
+                                Some(
+                                    System.IO.Path.GetFileName path,
+                                    UTF8Encoding(false, true).GetString bytes
+                                )
                             )
-                        )
-                    with :? DecoderFallbackException ->
-                        Error OperatorFault.ConnectionFileInvalid
+                        with :? DecoderFallbackException ->
+                            Error(configured historySetting OperatorFault.ConnectionFileInvalid)
+                    finally
+                        CryptographicOperations.ZeroMemory bytes
 
         match witnessConnection (), transition, history with
-        | Ok(Some connection), Some transition, Ok history -> Ok(connection, transition, history)
+        | Ok(Some connection), Ok transition, Ok history -> Ok(connection, transition, history)
         | Error fault, _, _
+        | _, Error fault, _
         | _, _, Error fault -> Error fault
-        | _ -> Error OperatorFault.ConnectionFileRequired
+        | Ok None, _, _ ->
+            Error(
+                configured
+                    AdministrationSetting.WitnessConnectionFile
+                    OperatorFault.ConnectionFileRequired
+            )
 
-    let keyFile path =
+    let private keyFile path =
         ClaimGrind.Server.MasterKeyFile.read path
         |> Option.map Ok
         |> Option.defaultValue (Error OperatorFault.DataKeyFileInvalid)
 
+    let replacementKey path =
+        keyFile path
+        |> Result.mapError (fun fault ->
+            fault,
+            ("--new-key-file", "Provide a private file containing the replacement data key."))
+
     let masterKey () =
-        Environment.GetEnvironmentVariable ClaimGrind.Server.MasterKeyFile.setting
-        |> Option.ofObj
-        |> Option.filter (String.IsNullOrWhiteSpace >> not)
-        |> Option.map keyFile
-        |> Option.defaultValue (Error OperatorFault.DataKeyFileRequired)
+        let setting = AdministrationSetting.DataKeyFile
+
+        match AdministrationSettings.read setting with
+        | Some path when not (String.IsNullOrWhiteSpace path) ->
+            keyFile path |> Result.mapError (configured setting)
+        | _ -> Error(configured setting OperatorFault.DataKeyFileRequired)

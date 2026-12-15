@@ -22,7 +22,6 @@
     <Compile Include="Authentication/CliProfile.fs" />
     <Compile Include="Authentication/CliLanguage.fs" />
     <Compile Include="Authentication/RemoteConfiguration.fs" />
-    <Compile Include="Authentication/CliConfigure.fs" />
     <Compile Include="Delivery/ServiceReply.fs" />
     <Compile Include="Delivery/AttachmentFiles.fs" />
     <Compile Include="Delivery/FrameReader.fs" />
@@ -33,6 +32,7 @@
     <Compile Include="Grammar/TaskArguments.fs" />
     <Compile Include="Grammar/QueryArguments.fs" />
     <Compile Include="Grammar/Grammar.fs" />
+    <Compile Include="Authentication/CliConfigure.fs" />
     <Compile Include="Grammar/CliInvocation.fs" />
     <Compile Include="Delivery/ClientFailures.fs" />
     <Compile Include="Authentication/PrivateInputs.fs" />

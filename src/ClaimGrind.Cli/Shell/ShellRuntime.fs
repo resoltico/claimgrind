@@ -15,11 +15,6 @@ module internal ShellRuntime =
         | InteractiveRequired
         | ConfigurationFailure of ClientFailure
 
-    let private refused output failure =
-        let reply = CliReply.local failure
-        CliDiscovery.writeBytes output reply.Bytes
-        reply.ExitCode
-
     let private configured () =
         if Console.IsInputRedirected then
             Error InteractiveRequired
@@ -73,7 +68,14 @@ module internal ShellRuntime =
                  + Environment.NewLine)
 
             ExitCode.value ExitCode.Usage
-        | Error(ConfigurationFailure failure) -> refused output failure
+        | Error(ConfigurationFailure failure) ->
+            ReplyText.writeConfigurationFailure
+                output
+                errors
+                false
+                (CliLanguage.effective ())
+                false
+                failure
         | Ok configuration ->
             let streams =
                 {

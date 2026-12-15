@@ -62,14 +62,14 @@ let private profile directory cli =
     let invalid =
         invoke cli environment [ "configure"; "--service-url"; "http://claims.example.test/" ]
 
-    Expect.equal invalid.ExitCode 3 "Insecure URL is refused"
+    Expect.equal invalid.ExitCode 78 "Insecure URL is refused"
     Expect.sequenceEqual (File.ReadAllBytes path) original "Refused write preserves prior profile"
     let secret = Path.Combine(directory, "secret")
     File.WriteAllText(secret, "SECRET-CONTENT-MUST-NOT-APPEAR")
     File.SetUnixFileMode(secret, UnixFileMode.None)
     environment["CLAIMGRIND_OIDC_CLIENT_SECRET_FILE"] <- secret
     environment["CLAIMGRIND_SERVICE_URL"] <- "https://override.example.test/"
-    let shown = invoke cli environment [ "configure"; "--show" ]
+    let shown = invoke cli environment [ "configure"; "--show"; "--format"; "json" ]
     Expect.equal shown.ExitCode 0 "Published show needs neither network nor secret-file read"
     let source = Encoding.UTF8.GetString shown.StandardOutput
     Expect.isFalse (source.Contains "SECRET-CONTENT-MUST-NOT-APPEAR") "No secret content in show"
@@ -98,8 +98,8 @@ let private profile directory cli =
             privateMode ||| UnixFileMode.OtherWrite
         ] do
         File.SetUnixFileMode(path, mode)
-        let result = invoke cli environment [ "configure"; "--show" ]
-        Expect.equal result.ExitCode 3 "Writable profile is refused by published reader"
+        let result = invoke cli environment [ "configure"; "--show"; "--format"; "json" ]
+        Expect.equal result.ExitCode 78 "Writable profile is refused by published reader"
         Expect.isOk (Frames.decode result.StandardOutput) "Closed safe configuration failure"
 
     File.SetUnixFileMode(path, privateMode)
@@ -107,12 +107,22 @@ let private profile directory cli =
     environment["CLAIMGRIND_OIDC_ISSUER"] <- "https://identity.example.test/realm"
     environment["CLAIMGRIND_OIDC_CLIENT_ID"] <- "synthetic-cli"
     environment["CLAIMGRIND_CLI_AUTH_MODE"] <- "interactive"
-    let rejected = invoke cli environment [ "configure"; "--show" ]
-    Expect.equal rejected.ExitCode 3 "Complete environment cannot bypass refused profile members"
+    let rejected = invoke cli environment [ "configure"; "--show"; "--format"; "json" ]
+    Expect.equal rejected.ExitCode 78 "Complete environment cannot bypass refused profile members"
 
     Expect.isFalse
         (Encoding.UTF8.GetString(rejected.StandardOutput).Contains "FORBIDDEN-PROFILE-CONTENT")
         "Refusal never echoes profile content"
+
+    let help = invoke cli environment [ "help"; "configuration" ]
+    Expect.equal help.ExitCode 0 "The repair help is available when the profile is unreadable"
+    Expect.isEmpty help.StandardError "Offline repair help does not read remote configuration"
+    let helpText = Encoding.UTF8.GetString help.StandardOutput
+    Expect.stringContains helpText path "Repair help shows the effective profile location"
+
+    Expect.isFalse
+        (helpText.Contains "FORBIDDEN-PROFILE-CONTENT")
+        "Repair help shows no file contents"
 
     let syntax =
         invoke cli environment [ "configure"; "--client-secret"; "SECRET-ARGV-CANARY" ]
@@ -188,6 +198,101 @@ let private terminal root directory cli =
         "Use batch for piped requests."
         "The usage error offers the piped interface"
 
+let private streams directory cli =
+    let home = Directory.CreateDirectory(Path.Combine(directory, "empty-home")).FullName
+    let environment = Dictionary<string, string>()
+    environment["HOME"] <- home
+    environment["XDG_CONFIG_HOME"] <- home
+    let run arguments = invoke cli environment arguments
+
+    for format in [ "text"; "json"; "csv" ] do
+        let formatted command = command @ [ "--format"; format ]
+        let configuration = run (formatted [ "case"; "list" ])
+        Expect.equal configuration.ExitCode 78 $"Configuration exit in {format}"
+
+        if format = "json" then
+            Expect.isEmpty configuration.StandardError "JSON frames use stdout"
+            let frame = Frames.decode configuration.StandardOutput
+            Expect.isOk frame "JSON failure is a valid reply frame"
+        else
+            Expect.isEmpty
+                configuration.StandardOutput
+                "Text and CSV failures must leave stdout empty"
+
+            Expect.stringContains
+                (Encoding.UTF8.GetString configuration.StandardError)
+                "CLAIMGRIND_SERVICE_URL is required."
+                "Failure sentence uses stderr"
+
+            Expect.stringContains
+                (Encoding.UTF8.GetString configuration.StandardError)
+                "claimgrind configure"
+                "Repair command uses stderr"
+
+        let usage = run (formatted [ "case"; "list"; "--limit"; "invalid" ])
+        Expect.equal usage.ExitCode 64 $"Usage exit in {format}"
+        Expect.isEmpty usage.StandardOutput "Usage never writes data"
+        Expect.isNonEmpty usage.StandardError "Usage goes to stderr"
+
+        let offline =
+            if format = "csv" then
+                run (formatted [ "case"; "list"; "--dry-run" ])
+            else
+                run (formatted [ "help"; "exit-codes" ])
+
+        Expect.equal offline.ExitCode 0 $"Offline success in {format}"
+        Expect.isNonEmpty offline.StandardOutput "Offline output goes to stdout"
+        Expect.isEmpty offline.StandardError "Offline success needs no diagnostic"
+
+    for language, sentence in
+        [
+            "de", "CLAIMGRIND_SERVICE_URL muss gesetzt sein."
+            "ja", "CLAIMGRIND_SERVICE_URL は必須です。"
+        ] do
+        let response = run [ "case"; "list"; "--language"; language ]
+        Expect.equal response.ExitCode 78 "Localized configuration exit"
+        Expect.isEmpty response.StandardOutput "Localized failure uses stderr"
+
+        Expect.stringContains
+            (Encoding.UTF8.GetString response.StandardError)
+            sentence
+            "Translated sentence"
+
+    let saved =
+        run (
+            configurationArguments
+            |> List.map (function
+                | "https://claims.example.test/" -> "HTTPS://Claims.Example.Test"
+                | value -> value)
+        )
+
+    Expect.equal saved.ExitCode 0 "Mixed case origin without a slash is accepted"
+    let text = run [ "configure"; "--show"; "--format"; "text" ]
+    Expect.equal text.ExitCode 0 "Explicit text listing"
+
+    Expect.stringContains
+        (Encoding.UTF8.GetString text.StandardOutput)
+        "https://claims.example.test/"
+        "Canonical origin is displayed"
+
+    let invalid =
+        run
+            [
+                "configure"
+                "--service-url"
+                "https://claims.example.test/x"
+                "--format"
+                "text"
+            ]
+
+    Expect.equal invalid.ExitCode 78 "Path is refused"
+    Expect.isEmpty invalid.StandardOutput "Refused text save leaves stdout empty"
+
+    Expect.stringContains
+        (Encoding.UTF8.GetString invalid.StandardError)
+        "--service-url must be an HTTPS origin with no path."
+        "Names the authored flag and rule"
+
 [<Tests>]
 let tests =
     testList
@@ -196,6 +301,9 @@ let tests =
             testCase
                 "profile permissions sources and secret refusals"
                 (withCli (fun _ directory cli -> profile directory cli))
+            testCase
+                "redirected streams follow the selected format"
+                (withCli (fun _ directory cli -> streams directory cli))
             testCase "native terminal history signals EOF and automation refusal" (withCli terminal)
         ]
     |> testSequenced

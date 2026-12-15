@@ -17,6 +17,7 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
     =
     let gate = obj ()
     let mutable currentLanguage = language
+    let mutable textFailure = None
     let mutable interrupted = false
     let mutable potentiallyChanged = false
     let mutable recordedOperation: Guid option = None
@@ -81,7 +82,13 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
 
                 errors.Flush())
 
-    let writeWith (renderReply: CliReply -> byte array) (reply: CliReply) =
+    let writeWith text (renderReply: CliReply -> byte array) (reply: CliReply) =
+        let destination =
+            if text && reply.ExitCode <> ExitCode.value ExitCode.Success then
+                errors
+            else
+                output
+
         let consequence = Frames.changeConsequence reply.Frame
         let uncertainChange = consequence.MayHaveRecorded && Frames.mayChange reply.Frame
 
@@ -99,9 +106,9 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
                     None)
 
         CliDiscovery.withOutput (fun () ->
-            output.Write(renderReply reply)
-            output.WriteByte(byte '\n')
-            output.Flush())
+            destination.Write(renderReply reply)
+            destination.WriteByte(byte '\n')
+            destination.Flush())
 
         lock gate (fun () ->
             potentiallyChanged <- uncertainChange
@@ -126,7 +133,11 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
             dispatched <- false
             pending <- None
             confirmation <- None
-            currentLanguage <- language)
+            currentLanguage <- language
+            textFailure <- None)
+
+    member internal _.TextFailures(renderer: CliReply -> byte array) =
+        lock gate (fun () -> textFailure <- Some renderer)
 
     member _.BeginFrame() =
         advance (fun () ->
@@ -193,8 +204,8 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
         lock gate (fun () ->
             confirmation |> Option.map (fun cancelled -> cancelled.TrySetResult None))
 
-    member _.Write(reply: CliReply) = writeWith render reply
-    member internal _.WriteWith(renderReply, reply) = writeWith renderReply reply
+    member _.Write(reply: CliReply) = writeWith false render reply
+    member internal _.WriteWith(text, renderReply, reply) = writeWith text renderReply reply
 
     member _.Interrupt() =
         lock gate (fun () ->
@@ -215,7 +226,15 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
             lock gate (fun () -> potentiallyChanged, dispatched, pending, recordedOperation)
 
         match error with
-        | CliDiscovery.OutputFailed _ when not uncertain ->
+        | CliDiscovery.OutputFailed _ when uncertain ->
+            // A partial frame cannot be repaired by appending to the failed sink.
+            try
+                retryFrame ()
+            with _ ->
+                ()
+
+            ExitCode.value ExitCode.OutcomeUnknown
+        | CliDiscovery.OutputFailed _ ->
             try
                 recorded
                 |> Option.iter (fun id ->
@@ -254,8 +273,14 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
 
             try
                 lock gate (fun () ->
-                    errors.Write reply.Bytes
-                    errors.WriteByte(byte '\n')
+                    let destination, bytes =
+                        match textFailure with
+                        | Some renderer -> errors, renderer reply
+                        | None -> output, reply.Bytes
+
+                    destination.Write bytes
+                    destination.WriteByte(byte '\n')
+                    destination.Flush()
 
                     if uncertain then
                         retryFrame ()

@@ -26,15 +26,20 @@ module InteractiveAuthorization =
             | _ -> None
 
     let internal configuration (issuer: Uri) clientId (browser: LoopbackBrowser) =
-        OidcClientOptions(
-            Authority = issuer.AbsoluteUri,
-            ClientId = clientId,
-            Scope = "openid",
-            RedirectUri = browser.RedirectUri,
-            Browser = browser,
-            LoadProfile = false,
-            BackchannelTimeout = TimeSpan.FromSeconds 20.
-        )
+        let options =
+            OidcClientOptions(
+                Authority = issuer.OriginalString,
+                ClientId = clientId,
+                Scope = "openid",
+                RedirectUri = browser.RedirectUri,
+                Browser = browser,
+                LoadProfile = false,
+                BackchannelTimeout = TimeSpan.FromSeconds 20.
+            )
+
+        let exact = ExactIssuer(issuer, options.Policy.Discovery)
+        options.Policy.Discovery.AuthorityValidationStrategy <- exact
+        options, exact
 
     let private received
         clock
@@ -82,7 +87,7 @@ module InteractiveAuthorization =
                     interaction.ShowAddress
                 )
 
-            let options = configuration issuer clientId browser
+            let options, exact = configuration issuer clientId browser
             let clock = interaction.Clock
             use transport = new OidcBackchannel(handler, tokenEndpoint options, clock)
             use client = new HttpClient(transport, false)
@@ -118,7 +123,9 @@ module InteractiveAuthorization =
             do! browser.Complete(Result.isOk result)
 
             return
-                if Result.isError result && transport.MetadataUnavailable then
+                if exact.Mismatch then
+                    Error AccessFailure.OidcIssuerMismatch
+                elif Result.isError result && transport.MetadataUnavailable then
                     Error AccessFailure.OidcMetadataUnavailable
                 else
                     result

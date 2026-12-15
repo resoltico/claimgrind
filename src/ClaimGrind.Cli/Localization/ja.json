@@ -24,9 +24,104 @@
     "source": "b52b0a24f7df",
     "machineMade": true
   },
-  "cli.configurationIssue": {
-    "text": "{setting}：{issue}。",
-    "source": "400400a0cc9b",
+  "cli.configuration.missing": {
+    "text": "{setting} は必須です。",
+    "source": "28d5703de7bf",
+    "machineMade": true
+  },
+  "cli.configuration.httpsRequired": {
+    "text": "{setting} は絶対 HTTPS URL で指定してください。",
+    "source": "9ad0491c3fd0",
+    "machineMade": true
+  },
+  "cli.configuration.urlComponentsRefused": {
+    "text": "{setting} にユーザー情報、クエリ、フラグメントを含めないでください。",
+    "source": "a75d593b3926",
+    "machineMade": true
+  },
+  "cli.configuration.originRequired": {
+    "text": "{setting} はパスのない HTTPS オリジンで指定してください。",
+    "source": "8b9763702222",
+    "machineMade": true
+  },
+  "cli.configuration.issuerExactMatch": {
+    "text": "{setting} は、大文字と小文字や末尾のスラッシュも含めて、プロバイダーの発行者識別子と完全に一致する必要があります。",
+    "source": "7109f8d45952",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdBlank": {
+    "text": "{setting} にクライアント識別子を指定してください。",
+    "source": "3fe73e047b1f",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdPadded": {
+    "text": "{setting} の先頭と末尾に空白を含めないでください。",
+    "source": "7e5eb936dc5b",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdTooLong": {
+    "text": "{setting} は UTF-16 コード単位で {limit} 以下にしてください。",
+    "source": "6650831355ec",
+    "machineMade": true
+  },
+  "cli.configuration.authModeUnknown": {
+    "text": "{setting} には次のいずれかを指定してください: {allowed}。",
+    "source": "df3680d73c1c",
+    "machineMade": true
+  },
+  "cli.configuration.absolutePathRequired": {
+    "text": "{setting} はファイルの絶対パスで指定してください。",
+    "source": "5f253603bff5",
+    "machineMade": true
+  },
+  "cli.configuration.privateInputRefused": {
+    "text": "ClaimGrind は {setting} で指定されたファイルを非公開入力ファイルとして読み取れませんでした。",
+    "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootInvalid": {
+    "text": "{setting} に有効な PEM 形式の認証局証明書を指定してください。",
+    "source": "cfbf98c532e4",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootRequiresLocalEndpoint": {
+    "text": "{setting} はローカル HTTPS エンドポイントでのみ使用できます。",
+    "source": "267c89231790",
+    "machineMade": true
+  },
+  "cli.configuration.languageUnknown": {
+    "text": "{setting} には対応言語のいずれかを指定してください: {allowed}。",
+    "source": "2737974fc1b6",
+    "machineMade": true
+  },
+  "cli.configuration.displayLocaleUnknown": {
+    "text": "{setting} には対応する表示ロケールのいずれかを指定してください: {allowed}。",
+    "source": "c5745a8a5d46",
+    "machineMade": true
+  },
+  "cli.configuration.profileInvalid": {
+    "text": "ClaimGrind は有効な非公開ファイル {setting} を読み書きできませんでした。",
+    "source": "ecba0e99ac81",
+    "machineMade": true
+  },
+  "cli.configuration.profileLocationInvalid": {
+    "text": "ClaimGrind が {setting} を見つけるには設定ディレクトリの絶対パスが必要です。",
+    "source": "7de8d19b9247",
+    "machineMade": true
+  },
+  "cli.configuration.platformUnsupported": {
+    "text": "リモートコマンドで {setting} を使用するには macOS または Linux が必要です。",
+    "source": "dfb0b53c9e56",
+    "machineMade": true
+  },
+  "cli.configuration.runConfigurationCommand": {
+    "text": "`{command}` を実行してください。",
+    "source": "7260e31938e2",
+    "machineMade": true
+  },
+  "cli.configuration.configureSettingRequired": {
+    "text": "設定項目を 1 つ以上指定してください。",
+    "source": "9e75ff3f7110",
     "machineMade": true
   },
   "cli.delivery.unresolved": {
@@ -42,11 +137,6 @@
   "cli.failure.CANCELLED": {
     "text": "リクエストが取消されました。",
     "source": "cef7146670a6",
-    "machineMade": true
-  },
-  "cli.failure.CONFIGURATION_INVALID": {
-    "text": "CLIの設定が不正です。",
-    "source": "cbc456852dbe",
     "machineMade": true
   },
   "cli.failure.CONTRACT_MISMATCH": {
@@ -480,8 +570,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} 成功。\n{rejected} リクエスト拒否。\n{failed} 失敗。再試行前に送信結果を確認してください。\n{unknown} 結果不明。元の操作を確認してください。\n{usage} 使用方法のエラー。\n{internalError} ローカルCLIエラー。\n{cancelled} 取消。",
-    "source": "26e472e5465d",
+    "text": "{success} 成功。\n{rejected} リクエスト拒否。\n{failed} 失敗。再試行前に送信結果を確認してください。\n{unknown} 結果不明。元の操作を確認してください。\n{usage} 使用方法のエラー。\n{internalError} ローカルCLIエラー。\n{configuration} 再試行する前に、ローカル設定を修正してください。\n{cancelled} 取消。",
+    "source": "783e48fa9ebd",
     "machineMade": true
   },
   "cli.family.payment": {

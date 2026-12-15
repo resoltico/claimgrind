@@ -1,6 +1,7 @@
 module ClaimGrind.Server.HostProgram
 
 open ClaimGrind.Server
+open ClaimGrind.CommandLine
 
 open ClaimGrind.Wire
 open ClaimGrind.Presentation
@@ -24,42 +25,6 @@ open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.Logging
 open Microsoft.Extensions.Hosting
 open ClaimGrind.Server.Composition
-
-let private output (bytes: byte array) =
-    try
-        use stream = StandardSinks.output ()
-        stream.Write bytes
-        stream.Flush()
-    with _ ->
-        WebStartupDiagnostics.refuse WebStartupProblem.OutputDeliveryFailed
-
-let private text value =
-    System.Text.Encoding.UTF8.GetBytes(value + Environment.NewLine) |> output
-
-let private help () =
-    [
-        "claimgrind-server serve "
-        + BuildIdentity.current.Version
-        + " — HTTPS human interface"
-        "  claimgrind-server serve           Start the configured HTTPS host"
-        "  claimgrind-server serve --help    Show this configuration-free help"
-        "  claimgrind-server serve --version  Show the compiled product version"
-        "  claimgrind-server version --json  Show compiled release identity as JSON"
-        "  claimgrind-server probe live      Probe this configured listener without opening a runtime"
-        "  claimgrind-server probe ready     Probe fresh primary and witness observations"
-        "  claimgrind-server probe recovery  Probe independent recovery admission"
-        "Required settings (credentials are private file paths):"
-        yield!
-            WebSettings.required
-            |> List.map (fun setting -> "  " + WebSettings.token setting)
-        $"HTTP JSON requests have a fixed {Limits.MaximumRequestBytes}-byte limit (including upload manifests)."
-        "Optional settings:"
-        yield!
-            WebSettings.optional
-            |> List.map (fun setting -> "  " + WebSettings.token setting)
-    ]
-    |> String.concat Environment.NewLine
-    |> text
 
 let private assetDirectory () =
     let published = Path.Combine(AppContext.BaseDirectory, "wwwroot")
@@ -120,13 +85,12 @@ let private requireTrustedConnection
     }
     :> Task)
 
-let private openRuntime (configuration: WebConfiguration) (ct: CancellationToken) =
+let private openRuntime
+    (configuration: WebConfiguration)
+    (masterKey: MasterKey)
+    (ct: CancellationToken)
+    =
     task {
-        use masterKey =
-            MasterKeyFile.read configuration.DataKeyFile
-            |> Option.defaultWith (fun () ->
-                WebStartupDiagnostics.refuse WebStartupProblem.DataKeyFileInvalid)
-
         let! opened =
             Runtime.openWitnessedConnection
                 configuration.ConnectionString
@@ -164,7 +128,7 @@ let internal configuredBuilder
     AuthMiddleware.configure oidc configuration.SessionAbsolute builder.Services
 
     RateLimits.configure configuration.RequestGate builder.Services
-    MetricExport.configure builder.Services
+    MetricExport.configure configuration.MetricsHost builder.Services
 
     builder.Services.AddHostedService<HousekeepingService>(fun _ ->
         new HousekeepingService(
@@ -202,11 +166,9 @@ let private configureRoutes
     )
     |> ignore
 
-    let edgeCredential = RequestLog.loadEdgeCredential ()
-
     application.Use(
         Func<HttpContext, RequestDelegate, Task>(
-            RequestLog.middlewareWithEdge edgeCredential Console.Error
+            RequestLog.middlewareWithEdge configuration.EdgeCredential Console.Error
         )
     )
     |> ignore
@@ -254,22 +216,19 @@ let private configureRoutes
         age |> Option.iter (WebMetrics.observationAge dependency)
         ready
 
-    application.Use(
-        Func<HttpContext, RequestDelegate, Task>(
-            HostRoutes.health (fun () -> runtime.Accepting && primary.IsReady && recovery.IsReady)
-        )
-    )
-    |> ignore
+    for probe in HostPaths.health do
+        let readiness =
+            match probe.Target with
+            | HealthTarget.Live -> fun () -> true
+            | HealthTarget.Ready ->
+                fun () -> runtime.Accepting && primary.IsReady && recovery.IsReady
+            | HealthTarget.Primary -> fun () -> snapshot probe.Name primary
+            | HealthTarget.Recovery -> fun () -> snapshot probe.Name recovery
+            | HealthTarget.Identity -> fun () -> snapshot probe.Name identity
 
-    for dependency, path, observation in
-        [
-            "primary", "/health/primary", primary
-            "witness", "/health/recovery", recovery
-            "identity", "/health/identity", identity
-        ] do
         application.Use(
             Func<HttpContext, RequestDelegate, Task>(
-                HostRoutes.componentHealth path (fun () -> snapshot dependency observation)
+                HostRoutes.health probe.Route.Path (probe.Target = HealthTarget.Live) readiness
             )
         )
         |> ignore
@@ -294,14 +253,25 @@ let private configureRoutes
         application
 
 
-let private report reason =
+let private reportProblems problems =
     try
         use stream = StandardSinks.errors ()
-        let line = Array.append (WebStartupDiagnostics.encode reason) [| 10uy |]
+        let line = Array.append (WebStartupDiagnostics.encode problems) [| 10uy |]
         stream.Write line
+
+        if not Console.IsErrorRedirected then
+            let guidance =
+                problems
+                |> List.map WebStartupDiagnostics.text
+                |> String.concat Environment.NewLine
+
+            stream.Write(System.Text.Encoding.UTF8.GetBytes(guidance + Environment.NewLine))
+
         stream.Flush()
     with _ ->
         ()
+
+let private report reason = reportProblems [ reason ]
 
 /// Preserve primary work failures and report bounded teardown independently.
 let internal withShutdown work shutdown reportShutdown =
@@ -341,19 +311,23 @@ let private shutdownBudget = TimeSpan.FromSeconds 30.
 
 let private runAsync (ct: CancellationToken) =
     task {
-        let configuration = Configuration.load ()
+        let configuration, key = Configuration.load ()
 
-        use _certificates = Configuration.ownCertificates configuration
+        use key = key
+        use _resources = Configuration.ownResources configuration
 
-        let oidc =
-            configuration.Oidc
-            |> Option.defaultWith (fun () ->
-                WebStartupDiagnostics.refuse WebStartupProblem.OidcConfigurationInvalid)
+        let oidc = Option.get configuration.Oidc
 
         let assets = assetDirectory ()
         let files = PublicAssets.Inventory assets
 
-        let! runtime = openRuntime configuration ct
+        let! runtime =
+            task {
+                try
+                    return! openRuntime configuration key ct
+                finally
+                    (key :> IDisposable).Dispose()
+            }
 
         let stopped =
             TaskCompletionSource<int64>(TaskCreationOptions.RunContinuationsAsynchronously)
@@ -434,7 +408,7 @@ let private runAsync (ct: CancellationToken) =
             return 3
     }
 
-let private run () =
+let serve () =
     use _diagnostics = StorageFailureLog.attach Console.Error
     use _correlation = ClaimGrind.Application.Runtime.correlate (Guid.NewGuid())
     use lifetime = new ProcessLifetime()
@@ -444,38 +418,18 @@ let private run () =
     with :? OperationCanceledException when lifetime.Token.IsCancellationRequested ->
         0
 
-let private dispatch arguments =
-    match arguments |> Array.toList with
-    | [] -> run ()
-    | [ "validate-browser-assets"; directory ] ->
-        PublicAssets.Inventory directory |> ignore
-        0
-    | [ "probe"; "live" ] -> WebProbe.run "/health/live" |> _.GetAwaiter().GetResult()
-    | [ "probe"; "ready" ] -> WebProbe.run "/health/ready" |> _.GetAwaiter().GetResult()
-    | [ "probe"; "recovery" ] -> WebProbe.run "/health/recovery" |> _.GetAwaiter().GetResult()
-    | [ "probe"; "primary" ] -> WebProbe.run "/health/primary" |> _.GetAwaiter().GetResult()
-    | [ "probe"; "identity" ] -> WebProbe.run "/health/identity" |> _.GetAwaiter().GetResult()
-    | [ "help" ]
-    | [ "--help" ] ->
-        help ()
-        0
-    | [ "version" ]
-    | [ "--version" ] ->
-        text BuildIdentity.current.Version
-        0
-    | _ -> WebStartupDiagnostics.refuse WebStartupProblem.UnsupportedInvocation
-
-let main arguments =
+let runCommand action =
     try
-        dispatch arguments
+        action ()
     with
+    | WebConfigurationException problems ->
+        reportProblems problems
+        ExitCode.value ExitCode.Configuration
     | WebStartupException reason ->
         report reason
 
-        match reason with
-        | WebStartupProblem.UnsupportedInvocation -> 64
-        | _ -> 3
+        WebStartupDiagnostics.exitCode reason |> ExitCode.value
     | error ->
         RequestLog.reportException Console.Error error
         report WebStartupProblem.UnexpectedFailure
-        70
+        ExitCode.value (WebStartupDiagnostics.exitCode WebStartupProblem.UnexpectedFailure)

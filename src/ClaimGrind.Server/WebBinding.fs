@@ -37,24 +37,24 @@ module WebBindings =
         with :? UriFormatException ->
             WebStartupDiagnostics.refuse WebStartupProblem.OriginInvalid
 
-    let create (origin: Uri) (address: string) port =
+    let address (address: string) =
         let parsed =
             match IPAddress.TryParse(address) with
             | true, value -> Option.ofObj value
             | _ -> None
 
-        let ip =
-            match parsed with
-            | Some value when
-                (value.AddressFamily = AddressFamily.InterNetwork
-                 || value.AddressFamily = AddressFamily.InterNetworkV6)
-                && value <> IPAddress.Broadcast
-                ->
-                value
-            | _ ->
-                WebStartupDiagnostics.refuse (
-                    WebStartupProblem.InvalidSetting WebSetting.ListenAddress
-                )
+        match parsed with
+        | Some value when
+            (value.AddressFamily = AddressFamily.InterNetwork
+             || value.AddressFamily = AddressFamily.InterNetworkV6)
+            && value <> IPAddress.Broadcast
+            ->
+            value
+        | _ ->
+            WebStartupDiagnostics.refuse (WebStartupProblem.InvalidSetting WebSetting.ListenAddress)
+
+    let create (origin: Uri) addressText port =
+        let ip = address addressText
 
         if port < 1 || port > 65535 then
             WebStartupDiagnostics.refuse (WebStartupProblem.InvalidSetting WebSetting.ListenPort)

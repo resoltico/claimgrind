@@ -77,7 +77,7 @@ let internal mixedMediaRefusals () =
             if (frameEndpoint invocation |> Api.executesLedger) then
                 4
             else
-                2
+                3
 
         for media in [ Some "Application/JSON"; Some "text/plain"; None ] do
             for status, body in
@@ -100,7 +100,7 @@ let internal mixedMediaRefusals () =
                 Expect.equal
                     (send handler invocation).ExitCode
                     expected
-                    "Invalid replies stay refused"
+                    "Invalid replies fail without a conclusive business reply"
 
 let internal absentJsonMedia () =
     for endpoint in [ "case.get"; "operation.execute" ] do
@@ -111,7 +111,7 @@ let internal absentJsonMedia () =
             if (frameEndpoint invocation |> Api.executesLedger) then
                 4
             else
-                2
+                3
 
         for media in [ Some "text/plain"; None ] do
             use handler =
@@ -175,7 +175,7 @@ let internal responseBounds () =
 
         Expect.equal
             (send media invocation).ExitCode
-            (if executesLedger then 4 else 2)
+            (if executesLedger then 4 else 3)
             "Wrong media type cannot settle a mutation"
 
 let internal nearFrameLimitBody endpoint failure =
@@ -236,7 +236,7 @@ let internal frameResponseBounds () =
 
             Expect.equal
                 reply.ExitCode
-                (if Api.executesLedger selected then 4 else 2)
+                (if Api.executesLedger selected then 4 else 3)
                 "An unencodable response cannot settle a mutation."
 
             Expect.isLessThanOrEqual

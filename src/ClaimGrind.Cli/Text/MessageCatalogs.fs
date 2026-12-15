@@ -193,6 +193,7 @@ module internal MessageCatalogs =
                     value ExitCode.OutcomeUnknown,
                     value ExitCode.Usage,
                     value ExitCode.InternalError,
+                    value ExitCode.Configuration,
                     value ExitCode.Cancelled
                 ))
         | HelpTopic.Verbs ->
@@ -202,15 +203,16 @@ module internal MessageCatalogs =
             |> String.concat "\n"
             |> fun value -> value + "\n\n" + renderCli language CliMessage.LiveTraversalHelp + "\n"
 
-    let private guidanceBody formatNumber language =
+    let private guidanceBody language =
         function
         | CliGuidance.ProtocolGuidance -> renderCli language (CliMessage.HelpCall documentation)
-        | CliGuidance.ConfigurationIssue -> helpBody formatNumber language HelpTopic.Configuration
+        | CliGuidance.ConfigurationIssue ->
+            renderCli language (CliMessage.RunConfigurationCommand "claimgrind configure --show")
 
     let helpWithNumber formatNumber language topic =
         match topic with
         | CliTopic.Help help -> helpBody formatNumber language help
-        | CliTopic.Diagnostic guidance -> guidanceBody formatNumber language guidance
+        | CliTopic.Diagnostic guidance -> guidanceBody language guidance
 
     let help language topic =
         helpWithNumber

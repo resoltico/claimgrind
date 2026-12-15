@@ -25,12 +25,28 @@ type CliSetting =
     | ServiceTrustRoot
     | Language
     | DisplayLocale
+    | Profile
 
 [<RequireQualifiedAccess>]
 type ConfigurationIssue =
     | Missing
-    | Invalid
+    | HttpsRequired
+    | UrlComponentsRefused
+    | OriginRequired
+    | IssuerExactMatch
+    | ClientIdBlank
+    | ClientIdPadded
+    | ClientIdTooLong
+    | AuthModeUnknown
+    | AbsolutePathRequired
     | PrivateInputRefused
+    | TrustRootInvalid
+    | TrustRootRequiresLocalEndpoint
+    | LanguageUnknown
+    | DisplayLocaleUnknown
+    | ProfileInvalid
+    | ProfileLocationInvalid
+    | PlatformUnsupported
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module CliSetting =
@@ -61,13 +77,23 @@ module InputDiagnostics =
         | CliSetting.ServiceTrustRoot -> "CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE"
         | CliSetting.Language -> "CLAIMGRIND_LANGUAGE"
         | CliSetting.DisplayLocale -> "CLAIMGRIND_DISPLAY_LOCALE"
+        | CliSetting.Profile -> "profile.json"
 
-    let settings =
+    let configurationSettings =
         Vocabulary.all CliSetting.vocabulary
         |> List.map (fun setting -> setting, settingName setting)
 
+    let settings = configurationSettings |> List.filter (fst >> (<>) CliSetting.Profile)
+
 /// Existing CLI admission/read bounds; help and boundary consumers share these exact values.
 module CliConfigurationLimits =
+    [<Literal>]
+    let Interactive = "interactive"
+
+    [<Literal>]
+    let Automation = "automation"
+
+    let authModes = [ Interactive; Automation ]
     let MaximumClientIdCodeUnits = 256
     let MaximumSecretBytes = 4096
     let MaximumTrustRootBytes = 16384

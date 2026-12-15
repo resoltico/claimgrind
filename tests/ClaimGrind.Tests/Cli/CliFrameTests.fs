@@ -113,12 +113,10 @@ let private partialOutputKnowledge () =
         Expect.isFalse published "Recovery cleanup waits for a complete published result"
 
         if code = 4 then
-            let failure = replyJson (errors.ToArray())
-
-            Expect.equal
-                (failure.GetProperty("delivery").GetString())
-                "UNCERTAIN"
-                "Safe fallback reports the write"
+            Expect.stringContains
+                (System.Text.Encoding.UTF8.GetString(errors.ToArray()))
+                "operation get"
+                "A failed stdout frame leaves actionable recovery guidance on stderr"
 
         use brokenErrors = new PartialOutput()
         let both = FrameDelivery(output, brokenErrors, "en")

@@ -112,7 +112,7 @@ let private qualify
 let private failureCategory (error: exn) =
     match error with
     | WebStartupException problem ->
-        System.Text.Encoding.UTF8.GetString(WebStartupDiagnostics.encode problem)
+        System.Text.Encoding.UTF8.GetString(WebStartupDiagnostics.encode [ problem ])
     | :? HttpRequestException as failure -> "HTTP_" + string failure.HttpRequestError
     | :? OperationCanceledException -> "CANCELLATION"
     | :? AssertException -> "ASSERTION"

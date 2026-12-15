@@ -24,9 +24,104 @@
     "source": "b52b0a24f7df",
     "machineMade": true
   },
-  "cli.configurationIssue": {
-    "text": "{setting}：{issue}。",
-    "source": "400400a0cc9b",
+  "cli.configuration.missing": {
+    "text": "必須設定 {setting}。",
+    "source": "28d5703de7bf",
+    "machineMade": true
+  },
+  "cli.configuration.httpsRequired": {
+    "text": "{setting} 必須是絕對 HTTPS 網址。",
+    "source": "9ad0491c3fd0",
+    "machineMade": true
+  },
+  "cli.configuration.urlComponentsRefused": {
+    "text": "{setting} 不得包含使用者資訊、查詢或片段。",
+    "source": "a75d593b3926",
+    "machineMade": true
+  },
+  "cli.configuration.originRequired": {
+    "text": "{setting} 必須是不含路徑的 HTTPS 來源。",
+    "source": "8b9763702222",
+    "machineMade": true
+  },
+  "cli.configuration.issuerExactMatch": {
+    "text": "{setting} 必須與提供者的簽發者識別碼完全相符，包括大小寫及結尾斜線。",
+    "source": "7109f8d45952",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdBlank": {
+    "text": "{setting} 必須包含用戶端識別碼。",
+    "source": "3fe73e047b1f",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdPadded": {
+    "text": "{setting} 開頭和結尾不得有空白字元。",
+    "source": "7e5eb936dc5b",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdTooLong": {
+    "text": "{setting} 長度不得超過 {limit} 個 UTF-16 編碼單元。",
+    "source": "6650831355ec",
+    "machineMade": true
+  },
+  "cli.configuration.authModeUnknown": {
+    "text": "{setting} 必須使用下列其中一個值：{allowed}。",
+    "source": "df3680d73c1c",
+    "machineMade": true
+  },
+  "cli.configuration.absolutePathRequired": {
+    "text": "{setting} 必須是絕對檔案路徑。",
+    "source": "5f253603bff5",
+    "machineMade": true
+  },
+  "cli.configuration.privateInputRefused": {
+    "text": "ClaimGrind 無法將 {setting} 指定的檔案當作私密輸入檔讀取。",
+    "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootInvalid": {
+    "text": "{setting} 必須指向有效的 PEM 憑證授權單位憑證。",
+    "source": "cfbf98c532e4",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootRequiresLocalEndpoint": {
+    "text": "{setting} 僅可用於本機 HTTPS 端點。",
+    "source": "267c89231790",
+    "machineMade": true
+  },
+  "cli.configuration.languageUnknown": {
+    "text": "{setting} 必須指定一種受支援的語言：{allowed}。",
+    "source": "2737974fc1b6",
+    "machineMade": true
+  },
+  "cli.configuration.displayLocaleUnknown": {
+    "text": "{setting} 必須指定一種受支援的顯示地區設定：{allowed}。",
+    "source": "c5745a8a5d46",
+    "machineMade": true
+  },
+  "cli.configuration.profileInvalid": {
+    "text": "ClaimGrind 無法讀取或寫入有效的私密 {setting} 檔案。",
+    "source": "ecba0e99ac81",
+    "machineMade": true
+  },
+  "cli.configuration.profileLocationInvalid": {
+    "text": "ClaimGrind 需要絕對設定目錄才能找到 {setting}。",
+    "source": "7de8d19b9247",
+    "machineMade": true
+  },
+  "cli.configuration.platformUnsupported": {
+    "text": "ClaimGrind 需要 macOS 或 Linux 才能在遠端命令中使用 {setting}。",
+    "source": "dfb0b53c9e56",
+    "machineMade": true
+  },
+  "cli.configuration.runConfigurationCommand": {
+    "text": "請執行 `{command}`。",
+    "source": "7260e31938e2",
+    "machineMade": true
+  },
+  "cli.configuration.configureSettingRequired": {
+    "text": "請至少提供一項設定。",
+    "source": "9e75ff3f7110",
     "machineMade": true
   },
   "cli.delivery.unresolved": {
@@ -42,11 +137,6 @@
   "cli.failure.CANCELLED": {
     "text": "請求已取消。",
     "source": "cef7146670a6",
-    "machineMade": true
-  },
-  "cli.failure.CONFIGURATION_INVALID": {
-    "text": "CLI 設定無效。",
-    "source": "cbc456852dbe",
     "machineMade": true
   },
   "cli.failure.CONTRACT_MISMATCH": {
@@ -480,8 +570,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} 成功。\n{rejected} 請求遭拒。\n{failed} 失敗；重試前請檢查送達狀態。\n{unknown} 結果未知；請檢查原始操作。\n{usage} 用法錯誤。\n{internalError} 本機 CLI 錯誤。\n{cancelled} 已取消。",
-    "source": "26e472e5465d",
+    "text": "{success} 成功。\n{rejected} 請求遭拒。\n{failed} 失敗；重試前請檢查送達狀態。\n{unknown} 結果未知；請檢查原始操作。\n{usage} 用法錯誤。\n{internalError} 本機 CLI 錯誤。\n{configuration} 請先修正本機設定，再重試。\n{cancelled} 已取消。",
+    "source": "783e48fa9ebd",
     "machineMade": true
   },
   "cli.family.payment": {
