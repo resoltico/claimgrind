@@ -225,6 +225,17 @@ let private sourceAttribution () =
             |> snd
             |> accepted
 
+        let text =
+            CliConfigure.runWith read CliPresentationOptions.empty ConfigureAction.Show false
+            |> snd
+            |> accepted
+            |> Encoding.UTF8.GetString
+
+        Expect.stringContains
+            text
+            "CLAIMGRIND_OIDC_CLIENT_SECRET_FILE\tpresent\tenvironment"
+            "Text reports credential presence without opening the file"
+
         let source = Encoding.UTF8.GetString bytes
 
         Expect.isFalse

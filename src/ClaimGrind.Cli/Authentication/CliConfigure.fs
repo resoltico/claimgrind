@@ -169,7 +169,7 @@ module internal CliConfigure =
 
                     if setting <> CliSetting.Language && setting <> CliSetting.DisplayLocale then
                         if setting = CliSetting.SecretFile then
-                            row name None source
+                            row name (value |> Option.map (fun _ -> "present")) source
                         else
                             row name value source
             ]

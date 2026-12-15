@@ -104,6 +104,7 @@ done
 
 # MTP rejects empty discovery. Check the fresh report for partial completion.
 tests() ( # <project> [configuration] [timeout] [settings] [filter]
+  set -e
   umask 077
   local report_root="${PWD}/artifacts/verification"
   mkdir -p "${report_root}"
@@ -132,6 +133,7 @@ tests() ( # <project> [configuration] [timeout] [settings] [filter]
       if [[ -f "${report}" ]]; then
         python3 eng/native_test_report.py "${report}" --timings
       fi ;;
+    *) : ;;
   esac
   if [[ "${result}" -ne 0 ]]; then return "${result}"; fi
   local -a require_arguments=()
@@ -350,9 +352,14 @@ acceptance-native() {
     acceptance_scope="${shard}"
     local required_tests=()
     local name
-    while IFS= read -r name; do required_tests+=("${name#FullyQualifiedName=}"); done < <(tr '|' '\n' <<<"${filter}")
-    shard_result=0
-    tests "${project}" Release "${session}" eng/expecto.acceptance.runsettings "${filter}" || shard_result=$?
+    while IFS= read -r name; do
+      required_tests+=("${name#FullyQualifiedName=}")
+    done <<<"${filter//|/$'\n'}"
+    # Run every selected shard. The tests subshell keeps its own fail-fast behavior.
+    set +e
+    tests "${project}" Release "${session}" eng/expecto.acceptance.runsettings "${filter}"
+    shard_result=$?
+    set -e
     if [[ "${shard_result}" -ne 0 ]]; then result="${shard_result}"; fi
   done <<<"${plan}"
   return "${result}"
