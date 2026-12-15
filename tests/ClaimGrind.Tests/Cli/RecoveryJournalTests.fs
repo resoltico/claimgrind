@@ -243,35 +243,64 @@ let localListing =
         finally
             root.Delete true)
 
-let private publishedAttempt mask precreate =
-    let owned = Directory.CreateTempSubdirectory "claimgrind-journal-process-"
+let private journalDirectoryMode =
+    UnixFileMode.UserRead ||| UnixFileMode.UserWrite ||| UnixFileMode.UserExecute
 
-    try
-        let directory = Path.Combine(owned.FullName, "state", "claimgrind")
+let private publishAndList scratch stateHome mask =
+    let directory = Path.Combine(stateHome, "claimgrind")
+    let script = Path.Combine(scratch, "publisher.fsx")
+    let binary = typeof<RecoveryIdentity>.Assembly.Location
+    let testBinary = System.Reflection.Assembly.GetExecutingAssembly().Location
+    let quote (text: string) = JsonSerializer.Serialize text
 
-        let directoryMode =
-            UnixFileMode.UserRead ||| UnixFileMode.UserWrite ||| UnixFileMode.UserExecute
+    File.WriteAllText(
+        script,
+        "#I "
+        + quote (Path.GetDirectoryName binary |> nonNull)
+        + "\n#I "
+        + quote (Path.GetDirectoryName testBinary |> nonNull)
+        + "\n#r "
+        + quote testBinary
+        + "\nClaimGrind.Tests.RecoveryJournalProcess.publish fsi.CommandLineArgs[1] (System.UInt32.Parse fsi.CommandLineArgs[2])\n"
+    )
 
-        if precreate then
-            Directory.CreateDirectory(directory, directoryMode) |> ignore
-
-        let script = Path.Combine(owned.FullName, "publisher.fsx")
-        let binary = typeof<RecoveryIdentity>.Assembly.Location
-        let testBinary = System.Reflection.Assembly.GetExecutingAssembly().Location
-        let quote (text: string) = JsonSerializer.Serialize text
-
-        File.WriteAllText(
-            script,
-            "#I "
-            + quote (Path.GetDirectoryName binary |> nonNull)
-            + "\n#I "
-            + quote (Path.GetDirectoryName testBinary |> nonNull)
-            + "\n#r "
-            + quote testBinary
-            + "\nClaimGrind.Tests.RecoveryJournalProcess.publish fsi.CommandLineArgs[1] (System.UInt32.Parse fsi.CommandLineArgs[2])\n"
+    let start =
+        ProcessStartInfo(
+            "dotnet",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
         )
 
-        let start =
+    for argument in [ "fsi"; "--nologo"; "--exec"; script; directory; string mask ] do
+        start.ArgumentList.Add argument
+
+    use child = Process.Start(start) |> nonNull
+    let errors = child.StandardError.ReadToEndAsync()
+
+    try
+        let line =
+            child.StandardOutput
+                .ReadLineAsync()
+                .WaitAsync(TimeSpan.FromSeconds 30.)
+                .GetAwaiter()
+                .GetResult()
+
+        if line <> "published" then
+            child.WaitForExit(5000) |> ignore
+            failtest ("Publisher setup failed: " + errors.GetAwaiter().GetResult())
+
+        child.Kill true
+        Expect.isTrue (child.WaitForExit 5000) "The owned process was terminated"
+
+        let expected = record "10000000-0000-7000-8000-000000000004"
+
+        Expect.equal
+            (File.GetUnixFileMode directory)
+            journalDirectoryMode
+            "The journal directory is private"
+
+        let listing =
             ProcessStartInfo(
                 "dotnet",
                 UseShellExecute = false,
@@ -279,65 +308,105 @@ let private publishedAttempt mask precreate =
                 RedirectStandardError = true
             )
 
-        for argument in [ "fsi"; "--nologo"; "--exec"; script; directory; string mask ] do
-            start.ArgumentList.Add argument
+        CliProcessEnvironment.clearInherited listing
+        listing.Environment["XDG_STATE_HOME"] <- stateHome
 
-        use child = Process.Start(start) |> nonNull
-        let errors = child.StandardError.ReadToEndAsync()
+        for argument in [ binary; "recovery"; "list"; "--format"; "json" ] do
+            listing.ArgumentList.Add argument
 
-        try
-            let line =
-                child.StandardOutput
-                    .ReadLineAsync()
-                    .WaitAsync(TimeSpan.FromSeconds 30.)
-                    .GetAwaiter()
-                    .GetResult()
+        let read = BoundedProcess.run listing None 1048576 8000
+        Expect.equal read.ExitCode 0 "The public CLI reads the journal after abrupt termination"
+        Expect.isEmpty read.StandardError "Recovery listing emits no error"
 
-            if line <> "published" then
-                child.WaitForExit(5000) |> ignore
-                failtest ("Publisher setup failed: " + errors.GetAwaiter().GetResult())
+        Expect.equal
+            (Codec.decode 1048576 CliSchemas.recoveryList read.StandardOutput)
+            (Ok { Records = [ expected ]; Damaged = 0 })
+            "The acknowledged attempt is complete and readable to the public CLI"
 
+        Expect.isEmpty
+            (Directory.GetFiles(directory, ".attempt-*"))
+            "Publication leaves no temporary write"
+    finally
+        if not child.HasExited then
             child.Kill true
-            Expect.isTrue (child.WaitForExit 5000) "The owned process was terminated"
 
-            let expected = record "10000000-0000-7000-8000-000000000004"
+        child.WaitForExit(5000) |> ignore
 
-            Expect.equal
-                (File.GetUnixFileMode directory)
-                directoryMode
-                "The journal directory is private"
+let private publishedAttempt mask precreate =
+    let owned = Directory.CreateTempSubdirectory "claimgrind-journal-process-"
 
-            let listing =
-                ProcessStartInfo(
-                    "dotnet",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true
-                )
+    try
+        let stateHome = Path.Combine(owned.FullName, "state")
 
-            CliProcessEnvironment.clearInherited listing
-            listing.Environment["XDG_STATE_HOME"] <- Path.GetDirectoryName directory |> nonNull
+        if precreate then
+            Directory.CreateDirectory(Path.Combine(stateHome, "claimgrind"), journalDirectoryMode)
+            |> ignore
 
-            for argument in [ binary; "recovery"; "list"; "--format"; "json" ] do
-                listing.ArgumentList.Add argument
+        publishAndList owned.FullName stateHome mask
+    finally
+        owned.Delete true
 
-            let read = BoundedProcess.run listing None 1048576 8000
-            Expect.equal read.ExitCode 0 "The public CLI reads the journal after abrupt termination"
-            Expect.isEmpty read.StandardError "Recovery listing emits no error"
+let private publishedThroughAlias withDecoy =
+    let owned = Directory.CreateTempSubdirectory "claimgrind-journal-alias-"
 
-            Expect.equal
-                (Codec.decode 1048576 CliSchemas.recoveryList read.StandardOutput)
-                (Ok { Records = [ expected ]; Damaged = 0 })
-                "The acknowledged attempt is complete and readable to the public CLI"
+    try
+        let left = Directory.CreateDirectory(Path.Combine(owned.FullName, "left")).FullName
 
-            Expect.isEmpty
-                (Directory.GetFiles(directory, ".attempt-*"))
-                "Publication leaves no temporary write"
-        finally
-            if not child.HasExited then
-                child.Kill true
+        let right =
+            Directory.CreateDirectory(Path.Combine(owned.FullName, "right")).FullName
 
-            child.WaitForExit(5000) |> ignore
+        let child = Directory.CreateDirectory(Path.Combine(right, "child")).FullName
+        let redirect = Path.Combine(left, "redirect")
+        Directory.CreateSymbolicLink(redirect, child) |> ignore
+
+        let stateHome = Path.Combine(redirect, "..")
+        let spelled = Path.Combine(stateHome, "claimgrind")
+        let actual = Path.Combine(left, "claimgrind")
+        let decoy = Path.Combine(right, "claimgrind")
+
+        if withDecoy then
+            Directory.CreateDirectory(decoy, journalDirectoryMode) |> ignore
+
+        let assertDecoyUnchanged () =
+            Expect.isEmpty (Directory.GetFileSystemEntries child) "No writes on the symlink side"
+
+            if withDecoy then
+                Expect.isEmpty (Directory.GetFileSystemEntries decoy) "The decoy remains empty"
+
+                Expect.equal
+                    (File.GetUnixFileMode decoy)
+                    journalDirectoryMode
+                    "The decoy mode is unchanged"
+            else
+                Expect.isFalse
+                    (Directory.Exists decoy)
+                    "Publication does not create a decoy directory"
+
+        publishAndList owned.FullName stateHome 0o077u
+
+        Expect.hasLength
+            (Directory.GetFileSystemEntries actual)
+            1
+            "Only the published attempt is present"
+
+        assertDecoyUnchanged ()
+
+        let expected = record "10000000-0000-7000-8000-000000000004"
+
+        Expect.equal
+            (RecoveryJournal.find spelled expected.Scope expected.AttemptId)
+            (Ok(Some expected))
+            "Scoped lookup uses the same accepted spelling"
+
+        Expect.isOk
+            (RecoveryJournal.remove spelled expected)
+            "Removal syncs the actual journal directory"
+
+        Expect.isEmpty
+            (Directory.GetFileSystemEntries actual)
+            "Removal cleans up the actual attempt"
+
+        assertDecoyUnchanged ()
     finally
         owned.Delete true
 
@@ -354,6 +423,12 @@ let processTermination =
             testCase
                 "an owner-masking umask still publishes a readable file in an existing journal"
                 (fun () -> publishedAttempt 0o777u true)
+            testCase
+                "a symlink followed by a parent segment uses one journal path with no decoy"
+                (fun () -> publishedThroughAlias false)
+            testCase
+                "a symlink followed by a parent segment leaves the decoy journal untouched"
+                (fun () -> publishedThroughAlias true)
         ]
 
 [<Tests>]

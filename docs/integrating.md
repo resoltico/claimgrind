@@ -620,7 +620,8 @@ Keep any unreadable attempt as evidence and resolve its outcome before attemptin
 If the state directory itself is unusable, preserve it and select a fresh private
 `XDG_STATE_HOME` before sending new mutations. The CLI journal requires a filesystem
 that supports hard links. The CLI uses the system `/bin/sh` and `/bin/mkdir` to create
-missing journal directories.
+missing journal directories. It resolves dot segments in the absolute state path
+before using it for journal reads, writes or directory sync.
 
 See `claimgrind help recovery`, `claimgrind help delivery` and [Operating](operating.md) for local journal,
 checkpoint and restored-installation procedures. Restore admission changes session validity; clients

@@ -184,12 +184,7 @@ module internal RecoveryJournal =
                 start.Environment.Clear()
 
                 for argument in
-                    [
-                        "-c"
-                        "umask 077 && exec /bin/mkdir \"$1\""
-                        "claimgrind"
-                        Path.GetFullPath directory
-                    ] do
+                    [ "-c"; "umask 077 && exec /bin/mkdir \"$1\""; "claimgrind"; directory ] do
                     start.ArgumentList.Add argument
 
                 use child = Process.Start(start) |> nonNull
@@ -218,9 +213,11 @@ module internal RecoveryJournal =
                     CryptographicOperations.ZeroMemory(Span<byte> bytes)
 
     let save directory record =
-        let temporary = Path.Combine(directory, ".attempt-" + Guid.NewGuid().ToString("N"))
-
         try
+            // Keep lexical resolution identical for managed IO and native directory sync.
+            let directory = Path.GetFullPath directory
+            let temporary = Path.Combine(directory, ".attempt-" + Guid.NewGuid().ToString("N"))
+
             try
                 if not (valid record) || not (ensurePrivateDirectory directory) then
                     Error()
@@ -261,21 +258,23 @@ module internal RecoveryJournal =
                         Ok()
                     else
                         Error()
-            with
-            | :? IOException
-            | :? Win32Exception
-            | :? UnauthorizedAccessException
-            | :? ArgumentException
-            | :? NotSupportedException -> Error()
-        finally
-            if File.Exists temporary then
-                try
-                    File.Delete temporary
-                with _ ->
-                    ()
+            finally
+                if File.Exists temporary then
+                    try
+                        File.Delete temporary
+                    with _ ->
+                        ()
+        with
+        | :? IOException
+        | :? Win32Exception
+        | :? UnauthorizedAccessException
+        | :? ArgumentException
+        | :? NotSupportedException -> Error()
 
     let remove directory record =
         try
+            let directory = Path.GetFullPath directory
+
             if
                 not (Directory.Exists directory)
                 && not (File.Exists directory)
@@ -311,6 +310,8 @@ module internal RecoveryJournal =
 
     let find directory scope attempt =
         try
+            let directory = Path.GetFullPath directory
+
             let target = attemptPath directory scope attempt
 
             if not (File.Exists target) && isNull ((FileInfo target).LinkTarget) then
@@ -329,6 +330,8 @@ module internal RecoveryJournal =
         let empty = { Records = []; Damaged = 0 }
 
         try
+            let directory = Path.GetFullPath directory
+
             if not (Directory.Exists directory) then
                 Ok empty
             elif not (privateDirectory directory) then
