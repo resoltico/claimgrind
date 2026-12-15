@@ -41,6 +41,7 @@
     <Compile Include="HttpBody.fs" />
     <Compile Include="Headers.fs" />
     <Compile Include="PublicAssets.fs" />
+    <Compile Include="HostPaths.fs" />
     <Compile Include="RequestLog.fs" />
     <Compile Include="AuthMiddleware.fs" />
     <Compile Include="NativeCatalog.fs" />
@@ -73,6 +74,7 @@
     <ProjectReference Include="../ClaimGrind.Application/ClaimGrind.Application.fsproj" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../deployment/host-auth-routes.json" LogicalName="ClaimGrind.HostAuthRoutes.json" />
     <EmbeddedResource Include="../ClaimGrind.Presentation/Messages/Localization/*.json" LogicalName="ClaimGrind.Localization.%(Filename).core%(Extension)" />
     <PackageReference Include="Acornima" />
     <PackageReference Include="MailKit" />

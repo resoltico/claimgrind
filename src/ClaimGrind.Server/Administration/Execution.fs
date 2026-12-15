@@ -15,7 +15,7 @@ module Execution =
             match command with
             | Initialize(zone, owner, ifMissing) ->
                 match Inputs.witnessConnection () with
-                | Error fault -> return Replies.operatorFault fault
+                | Error fault -> return Replies.configurationFault fault
                 | Ok witness ->
                     match witness with
                     | Some connection -> do! administration.CheckWitness(connection, token)
@@ -46,8 +46,8 @@ module Execution =
                 let! result = administration.RecoverOwner(input, token)
                 return Replies.ownerRecovery result
             | RotateMasterKey keyFile ->
-                match Inputs.keyFile keyFile with
-                | Error fault -> return Replies.operatorFault fault
+                match Inputs.replacementKey keyFile with
+                | Error fault -> return Replies.configurationFault fault
                 | Ok replacement ->
                     use replacement = replacement
                     let! installation = administration.RotateMasterKey(replacement, token)
@@ -88,7 +88,7 @@ module Execution =
                         System.Security.Cryptography.CryptographicOperations.ZeroMemory(Span bytes)
             | AdmitRestoredInstallation(checkpoint, handle) ->
                 match Inputs.restoreWitness () with
-                | Error fault -> return Replies.operatorFault fault
+                | Error fault -> return Replies.configurationFault fault
                 | Ok(connection, transition, history) ->
                     let! result =
                         administration.AdmitWitnessedRestore(
@@ -106,7 +106,7 @@ module Execution =
                 return Replies.status status
             | Maintenance(MaintenanceChange.Resume handle as change) ->
                 match Inputs.witnessConnection () with
-                | Error fault -> return Replies.operatorFault fault
+                | Error fault -> return Replies.configurationFault fault
                 | Ok connection ->
                     let! result =
                         match connection with
@@ -121,37 +121,31 @@ module Execution =
                 let! head = administration.Head(token)
 
                 return Replies.head head
-            | Help
-            | Version -> return invalidOp "Discovery does not open administration."
         }
 
     let run token command =
         task {
-            match command with
-            | Help -> return Replies.help ()
-            | Version -> return Replies.version ()
-            | _ ->
-                let inputs =
-                    Inputs.connection ()
-                    |> Result.bind (fun connection ->
-                        Inputs.masterKey () |> Result.map (fun masterKey -> connection, masterKey))
+            let inputs =
+                Inputs.connection ()
+                |> Result.bind (fun connection ->
+                    Inputs.masterKey () |> Result.map (fun masterKey -> connection, masterKey))
 
-                match inputs with
-                | Error fault -> return Replies.operatorFault fault
-                | Ok(connection, masterKey) ->
-                    use masterKey = masterKey
+            match inputs with
+            | Error fault -> return Replies.configurationFault fault
+            | Ok(connection, masterKey) ->
+                use masterKey = masterKey
 
-                    try
-                        use administration =
-                            new Administration(connection, BuildIdentity.current.Version, masterKey)
+                try
+                    use administration =
+                        new Administration(connection, BuildIdentity.current.Version, masterKey)
 
-                        return! perform administration token command
-                    with error ->
-                        return
-                            match
-                                ClaimGrind.Application.Administration.Administration.ClassifyFailure
-                                    error
-                            with
-                            | AdministrationFailure.OutcomeUnknown -> Replies.unknown None
-                            | AdministrationFailure.Fault fault -> Replies.operatorFault fault
+                    return! perform administration token command
+                with error ->
+                    return
+                        match
+                            ClaimGrind.Application.Administration.Administration.ClassifyFailure
+                                error
+                        with
+                        | AdministrationFailure.OutcomeUnknown -> Replies.unknown None
+                        | AdministrationFailure.Fault fault -> Replies.operatorFault fault
         }

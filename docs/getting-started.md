@@ -215,7 +215,7 @@ revision and show an interactive review in a terminal; automation supplies `--ex
 
 The evaluation realm creates the service client `claimgrind-service`. The client credential is in
 `$claimgrind_config/service-client.secret` with mode 0600. Create an isolated automation profile using
-the same public CA and the service and issuer addresses for your configuration.
+the same public CA, the service origin and the exact issuer identifier published by the provider.
 
 ```sh
 claimgrind_automation() {
@@ -223,12 +223,12 @@ claimgrind_automation() {
     XDG_STATE_HOME="$claimgrind_config/automation-state" \
     CLAIMGRIND_OIDC_CLIENT_SECRET_FILE="$claimgrind_config/service-client.secret" command claimgrind "$@"
 }
-claimgrind_automation configure --service-url https://localhost:7443/ \
+claimgrind_automation configure --service-url https://localhost:7443 \
   --issuer https://identity.localhost:7444/realms/claimgrind \
   --client-id claimgrind-service --auth-mode automation \
   --service-trust-root-file "$claimgrind_config/ca.pem" \
   --oidc-trust-root-file "$claimgrind_config/ca.pem"
-claimgrind_automation configure --show
+claimgrind_automation configure --show --format json
 claimgrind_automation people requests submit
 ```
 

@@ -13,43 +13,17 @@ open ClaimGrind.Server.Composition
 
 /// A probe has no runtime factory, database credential reader or schema/people mutation.
 module internal WebProbe =
-    let private value name fallback =
-        Environment.GetEnvironmentVariable(name)
-        |> Option.ofObj
-        |> Option.filter (String.IsNullOrWhiteSpace >> not)
-        |> Option.defaultValue fallback
-
-    let private binding () =
-        let origin =
-            value "CLAIMGRIND_WEB_ORIGIN" "https://localhost:5443"
-            |> WebBindings.parseOrigin
-
-        let port = value "CLAIMGRIND_WEB_LISTEN_PORT" (string origin.Port)
-
-        let parsed =
-            match Int32.TryParse(port) with
-            | true, number -> number
-            | _ ->
-                WebStartupDiagnostics.refuse (
-                    WebStartupProblem.InvalidSetting WebSetting.ListenPort
-                )
-
-        WebBindings.create origin (value "CLAIMGRIND_WEB_LISTEN_ADDRESS" "127.0.0.1") parsed
-
     let run (path: string) =
         task {
-            let target = binding ()
-            let rootPath = value "CLAIMGRIND_WEB_PROBE_CA_CERT_FILE" ""
+            let target, rootPath = Configuration.probeConfiguration ()
 
             let trusted =
-                if rootPath = "" then
-                    None
-                elif HttpsOrigins.isLocal target.Origin then
-                    Some(PrivateTrustRoot.load WebStartupProblem.OidcConfigurationInvalid rootPath)
-                else
-                    WebStartupDiagnostics.refuse (
+                rootPath
+                |> Option.map (
+                    PrivateTrustRoot.load (
                         WebStartupProblem.InvalidSetting WebSetting.ProbeCaCertFile
                     )
+                )
 
             try
                 try

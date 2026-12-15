@@ -178,20 +178,9 @@ module HostRoutes =
                 | _ -> return RouteSupport.hostFailure context HostFailureReason.SessionRejected
         }
 
-    let health (readiness: unit -> bool) (context: HttpContext) (next: RequestDelegate) : Task =
-        task {
-            match context.Request.Method, context.Request.Path.Value with
-            | "GET", "/health/live" -> context.Response.StatusCode <- 200
-            | "GET", "/health/ready" ->
-                HttpHeaders.noStore context
-                context.Response.StatusCode <- if readiness () then 200 else 503
-            | _, ("/health/live" | "/health/ready") ->
-                do! (RouteSupport.methodRejected context "GET" []).ExecuteAsync context
-            | _ -> do! next.Invoke context
-        }
-
-    let componentHealth
+    let health
         path
+        cacheable
         (readiness: unit -> bool)
         (context: HttpContext)
         (next: RequestDelegate)
@@ -200,7 +189,9 @@ module HostRoutes =
             if context.Request.Path.Value <> path then
                 do! next.Invoke context
             elif HttpMethods.IsGet context.Request.Method then
-                HttpHeaders.noStore context
+                if not cacheable then
+                    HttpHeaders.noStore context
+
                 context.Response.StatusCode <- if readiness () then 200 else 503
             else
                 do! (RouteSupport.methodRejected context "GET" []).ExecuteAsync context
@@ -331,7 +322,7 @@ module HostRoutes =
 
         application
             .MapGet(
-                AuthMiddleware.loginPath,
+                HostPaths.login.Path,
                 Func<HttpContext, Task>(fun context ->
                     task {
                         HttpHeaders.noStore context

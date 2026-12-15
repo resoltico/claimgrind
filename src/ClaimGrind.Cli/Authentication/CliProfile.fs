@@ -2,6 +2,7 @@ namespace ClaimGrind.Cli
 
 open System
 open System.IO
+open System.Runtime.InteropServices
 open System.Security.Cryptography
 open ClaimGrind.Domain
 open ClaimGrind.Json
@@ -25,7 +26,10 @@ module internal CliProfile =
             CliSetting.OidcTrustRoot, "oidcTrustRootFile"
         ]
 
-    let private invalid () = Error ClientFailure.Configuration
+    let private invalid () =
+        Error(
+            ClientFailure.ConfigurationIssue(CliSetting.Profile, ConfigurationIssue.ProfileInvalid)
+        )
 
     let location read =
         let root =
@@ -36,8 +40,20 @@ module internal CliProfile =
                 | Some home when not (String.IsNullOrEmpty home) -> Path.Combine(home, ".config")
                 | _ -> ""
 
-        if OperatingSystem.IsWindows() || not (Path.IsPathFullyQualified root) then
-            invalid ()
+        if OperatingSystem.IsWindows() then
+            Error(
+                ClientFailure.ConfigurationIssue(
+                    CliSetting.Profile,
+                    ConfigurationIssue.PlatformUnsupported
+                )
+            )
+        elif not (Path.IsPathFullyQualified root) then
+            Error(
+                ClientFailure.ConfigurationIssue(
+                    CliSetting.Profile,
+                    ConfigurationIssue.ProfileLocationInvalid
+                )
+            )
         else
             Ok(Path.Combine(root, "claimgrind", "profile.json"))
 
@@ -50,6 +66,24 @@ module internal CliProfile =
 
     let private field (name, value) =
         match fields |> List.tryFind (fun (_, memberName) -> memberName = name), value with
+        | Some(CliSetting.Language, _), JsonValue.String value when
+            not (List.contains value LocalizationPolicy.languages)
+            ->
+            Error(
+                ClientFailure.ConfigurationIssue(
+                    CliSetting.ProfileLanguage,
+                    ConfigurationIssue.LanguageUnknown
+                )
+            )
+        | Some(CliSetting.DisplayLocale, _), JsonValue.String value when
+            not (List.contains value LocalizationPolicy.displayLocales)
+            ->
+            Error(
+                ClientFailure.ConfigurationIssue(
+                    CliSetting.ProfileDisplayLocale,
+                    ConfigurationIssue.DisplayLocaleUnknown
+                )
+            )
         | Some(setting, _), JsonValue.String value when admitted setting value -> Ok(setting, value)
         | _ -> invalid ()
 
@@ -85,23 +119,21 @@ module internal CliProfile =
 
     let private fileMode = UnixFileMode.UserRead ||| UnixFileMode.UserWrite
 
+    [<DllImport("libc", EntryPoint = "umask")>]
+    extern void private setCreationMask(uint32 mode)
+
+    /// Only the dedicated executable invocation sets this process-wide mask.
+    let usePrivateCreationMask () =
+        if not (OperatingSystem.IsWindows()) then
+            setCreationMask 0o077u
+
     let private directory path =
-        if Directory.Exists path then
-            let info = DirectoryInfo path
+        let info = Directory.CreateDirectory(path, directoryMode)
 
-            if info.LinkTarget <> null || File.GetUnixFileMode path <> directoryMode then
-                invalid ()
-            else
-                Ok()
-        elif File.Exists path then
-            invalid ()
+        if info.LinkTarget = null && File.GetUnixFileMode path = directoryMode then
+            Ok()
         else
-            Directory.CreateDirectory(path, directoryMode) |> ignore
-
-            if File.GetUnixFileMode path = directoryMode then
-                Ok()
-            else
-                invalid ()
+            invalid ()
 
     let private encoded values =
         fields
@@ -112,8 +144,11 @@ module internal CliProfile =
         |> JsonValue.Object
         |> WireWriter.indentedBytes
 
+    let private refuseCopy issue =
+        Error(ClientFailure.ConfigurationIssue(CliSetting.CopyDestination, issue))
+
     /// The caller validates public values first. No environment-derived value is written implicitly.
-    let write path (values: Map<CliSetting, string>) =
+    let private writeTo replace path (values: Map<CliSetting, string>) =
         let targetDirectory = Path.GetDirectoryName(path: string) |> nonNull
 
         let temporary =
@@ -135,9 +170,9 @@ module internal CliProfile =
                  else
                      invalid ())
                 |> Result.bind (fun () ->
-                    match read path with
+                    match (if replace then read path |> Result.map ignore else Ok()) with
                     | Error reason -> Error reason
-                    | Ok _ ->
+                    | Ok() ->
                         let options =
                             FileStreamOptions(
                                 Mode = FileMode.CreateNew,
@@ -151,13 +186,53 @@ module internal CliProfile =
                             stream.Write bytes
                             stream.Flush(true)
 
-                        File.Move(temporary, path, true)
-                        Ok())
+                        if replace then
+                            File.Move(temporary, path, overwrite = true)
+                            Ok()
+                        else
+                            match ExclusiveFilePublication.publish temporary path with
+                            | Ok() -> Ok()
+                            | Error ExclusiveFilePublication.Refusal.Occupied ->
+                                refuseCopy ConfigurationIssue.CopyDestinationExists
+                            | Error(ExclusiveFilePublication.Refusal.Io _) ->
+                                refuseCopy ConfigurationIssue.CopyDestinationRefused)
             with
             | :? IOException
             | :? UnauthorizedAccessException
             | :? ArgumentException
             | :? NotSupportedException -> invalid ()
         finally
-            if File.Exists temporary then
-                File.Delete temporary
+            // A cleanup error cannot retract a completed publication.
+            try
+                if File.Exists temporary then
+                    File.Delete temporary
+            with
+            | :? IOException
+            | :? UnauthorizedAccessException -> ()
+
+    let write path values = writeTo true path values
+
+    let writeFresh (configHome: string) values =
+        let occupied path =
+            try
+                File.Exists path || Directory.Exists path || (FileInfo path).LinkTarget <> null
+            with
+            | :? IOException
+            | :? UnauthorizedAccessException
+            | :? ArgumentException
+            | :? NotSupportedException -> false
+
+        if OperatingSystem.IsWindows() then
+            refuseCopy ConfigurationIssue.PlatformUnsupported
+        elif not (Path.IsPathFullyQualified configHome) then
+            refuseCopy ConfigurationIssue.CopyDestinationNotAbsolute
+        else
+            let path = Path.Combine(configHome, "claimgrind", "profile.json")
+
+            if occupied path then
+                refuseCopy ConfigurationIssue.CopyDestinationExists
+            else
+                match writeTo false path values with
+                | Error(ClientFailure.ConfigurationIssue(CliSetting.Profile, _)) ->
+                    refuseCopy ConfigurationIssue.CopyDestinationRefused
+                | outcome -> outcome

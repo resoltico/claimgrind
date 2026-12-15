@@ -11,13 +11,19 @@ open ClaimGrind.HostSecurity
 open ClaimGrind.CommandLine
 
 let private create service issuer clientId =
-    RemoteConfiguration.create service issuer clientId RemoteClientMode.Interactive None
+    RemoteConfiguration.fromSettings (function
+        | CliSetting.ServiceUrl -> Some service
+        | CliSetting.Issuer -> Some issuer
+        | CliSetting.ClientId -> Some clientId
+        | CliSetting.AuthMode -> Some "interactive"
+        | _ -> None)
 
 let private literalForms () =
     for service, valid in
         [
             "https://localhost/", true
-            "https://localhost", false
+            "https://localhost", true
+            "HTTPS://Localhost", true
             "https://localhost/path", false
         ] do
         Expect.equal
@@ -94,10 +100,10 @@ let private helpAlias () =
 
         let content = rendered (CliTopic.Help HelpTopic.Configuration)
 
-        Expect.equal
+        Expect.stringContains
             (rendered (CliTopic.Diagnostic CliGuidance.ConfigurationIssue))
-            content
-            "Returned configuration ID maps to the existing topic"
+            "claimgrind configure --show"
+            "Configuration guidance provides a short command"
 
         Expect.stringContains
             content
@@ -143,7 +149,10 @@ let private configureLines () =
         let rendered = ContractDiscovery.helpTopic rendering topic
 
         let firstCommand =
-            rendered.IndexOf("\nclaimgrind configure --show\n", StringComparison.Ordinal)
+            rendered.IndexOf(
+                "\nclaimgrind configure --show [--format text|json]\n",
+                StringComparison.Ordinal
+            )
 
         Expect.isGreaterThan firstCommand 0 "The configure synopsis follows its explanatory body"
         let body = rendered[.. firstCommand - 1]

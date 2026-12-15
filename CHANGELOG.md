@@ -9,6 +9,14 @@
 
 - Treat `RECEIPT_UNAVAILABLE` as recorded in recovery integrations. Retire the recovery record and use the original operation ID to look up the receipt.
 
+- Handle CLI and server configuration failures as exit 78. Handle invalid CLI service replies and local contract mismatches as exit 3 when delivery is definite.
+- Read CLI text failures from stderr. Use `configure --format json` for structured output and handle specific `CONFIGURATION_INVALID` issue tokens.
+- Read the `configuration` object on administration setup faults for the affected setting and repair guidance.
+- Read startup diagnostics from the `problems` list in the server's `STARTUP_FAILURE` response and use underscore-separated codes such as `ASSETS_MISSING`.
+- Request machine-readable server help with `help --json` and release identity with `version --json`.
+- Use `recovery` as the recovery dependency name in server metrics.
+- Grant read and search access along the physical CLI recovery journal path so the CLI can sync directory entries before sending a mutation.
+
 ### Changes
 
 - Releases publish a CLI for Linux ARM64 on musl, `claimgrind-cli-linux-musl-arm64.tar.gz`, beside the Linux x64 musl and macOS ARM64 archives.
@@ -19,6 +27,17 @@
 - The server image carries one corresponding-source archive, served at `/SOURCE.tar.gz`.
 
 ### Fixed
+
+- Reject invalid selected language and display locale settings before dispatch. Copy a CLI profile without either or both private trust roots.
+
+- CLI configuration names the failed rule and provides a repair command for the effective source. Service origins accept a missing slash and mixed case.
+- CLI accepts the issuer identifier exactly as published by discovery. Presentation flags override environment preferences for live commands and configuration inspection.
+- CLI configuration creates readable owner-private profiles and directories under restrictive inherited file-creation masks, and preserves profile selection when a repair cannot create a directory.
+- The CLI recovery journal publishes owner-readable attempts under restrictive inherited file-creation masks.
+- The CLI reads, writes and syncs the same recovery directory when the absolute state path contains dot segments.
+- CLI recovery listing reports invalid journal paths as unavailable.
+- When profile copies compete for one destination, only the copy that publishes the complete private profile reports success.
+- Server startup reports independent configuration problems together and names the affected OIDC settings.
 
 - A recorded inline note clears its captured draft and refreshes the case even when the receipt is withheld.
 - A recorded change with a withheld receipt shows its copyable operation ID. Unconfirmed attachment uploads direct users to check the original operation.

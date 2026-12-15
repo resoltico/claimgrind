@@ -15,11 +15,8 @@ open System.Runtime.InteropServices
 
 open CliDiscovery
 
-let private withRemote (streams: RemoteStreams) language render action =
-    let input = streams.Input
-    let output = streams.Output
-    let errors = streams.Errors
-    use processor = new RemoteFrameProcessor(input, output, errors, language, render)
+let private withRemote (processor: RemoteFrameProcessor) action =
+    use processor = processor
     let cancelled = ExitCode.value ExitCode.Cancelled
 
     // A cancelled confirmation gets a deadline even if its output sink stalls.
@@ -69,12 +66,14 @@ let private withRemote (streams: RemoteStreams) language render action =
         Console.CancelKeyPress.RemoveHandler interrupt
         registrations |> List.iter _.Dispose()
 
-let private remote streams session language render =
-    withRemote streams language render (fun processor ->
-        if session then
-            processor.Session CancellationToken.None
-        else
-            processor.Call CancellationToken.None)
+let private remote streams session language render preferences =
+    withRemote
+        (RemoteFrameProcessor.ForStructured(streams, language, render, preferences))
+        (fun processor ->
+            if session then
+                processor.Session CancellationToken.None
+            else
+                processor.Call CancellationToken.None)
 
 let private verb (output: System.IO.Stream) (errors: System.IO.Stream) arguments =
     let console =
@@ -100,23 +99,21 @@ let private verb (output: System.IO.Stream) (errors: System.IO.Stream) arguments
 
         }
 
-    withRemote
-        {
-            Input = System.IO.Stream.Null
-            Output = output
-            Errors = errors
-        }
-        (CliInvocations.usageLanguage arguments)
-        (fun reply -> reply.Bytes)
-        (fun processor ->
-            VerbRunner.run io processor arguments CancellationToken.None
-            |> _.GetAwaiter().GetResult())
+    let processor =
+        new RemoteFrameProcessor(
+            System.IO.Stream.Null,
+            output,
+            errors,
+            CliInvocations.usageLanguage arguments
+        )
 
-let private configure output updates =
-    let result =
-        match updates with
-        | None -> CliConfigure.show ()
-        | Some values -> CliConfigure.save values |> Result.map (fun () -> [||])
+    withRemote processor (fun processor ->
+        VerbRunner.run io processor arguments CancellationToken.None
+        |> _.GetAwaiter().GetResult())
+
+let private configure output errors action json preferences =
+    let language, result =
+        CliConfigure.runWith RemoteConfiguration.environment preferences action json
 
     match result with
     | Ok bytes ->
@@ -125,14 +122,12 @@ let private configure output updates =
 
         ExitCode.value ExitCode.Success
     | Error reason ->
-        let reply = CliReply.local reason
-        writeBytes output reply.Bytes
-        reply.ExitCode
+        ReplyText.writeConfigurationFailure output errors json language (Some action) reason
 
-let internal run output errors openInput argv =
+let internal run output errors openInput prepareProfileWrite argv =
     try
         match CliInvocations.admitConfigured (Array.toList argv) with
-        | Ok CliInvocation.Call ->
+        | Ok(CliInvocation.Call preferences) ->
             use input = openInput ()
 
             remote
@@ -144,7 +139,8 @@ let internal run output errors openInput argv =
                 false
                 "en"
                 (fun reply -> reply.Bytes)
-        | Ok CliInvocation.Batch ->
+                preferences
+        | Ok(CliInvocation.Batch preferences) ->
             use input = openInput ()
 
             remote
@@ -156,7 +152,8 @@ let internal run output errors openInput argv =
                 true
                 "en"
                 (fun reply -> reply.Bytes)
-        | Ok CliInvocation.Shell -> ShellRuntime.run output errors
+                preferences
+        | Ok(CliInvocation.Shell preferences) -> ShellRuntime.run output errors preferences
         | Ok(CliInvocation.Recovery selected) ->
             let result =
                 let console =
@@ -174,15 +171,29 @@ let internal run output errors openInput argv =
                 |> _.GetAwaiter().GetResult()
 
             try
-                output.Write result.Bytes
-                output.Flush()
+                let destination =
+                    if selected.Text && result.ExitCode <> ExitCode.value ExitCode.Success then
+                        errors
+                    else
+                        output
+
+                destination.Write result.Bytes
+                destination.Flush()
                 result.ExitCode
             with _ ->
                 if result.MayChange then
                     ExitCode.value ExitCode.OutcomeUnknown
                 else
                     ExitCode.value ExitCode.Failed
-        | Ok(CliInvocation.Configure updates) -> configure output updates
+        | Ok(CliInvocation.Configure(action, json, rendering)) ->
+            match action with
+            | ConfigureAction.Show -> ()
+            | ConfigureAction.Save _
+            | ConfigureAction.CopyWithSystemTrust _ -> prepareProfileWrite ()
+
+            configure output errors action json rendering
+        | Ok(CliInvocation.ConfigurationFailure(reason, json, language)) ->
+            ReplyText.writeConfigurationFailure output errors json language None reason
         | Ok(CliInvocation.Verb arguments) -> verb output errors arguments
         | Ok invocation ->
             discovery
@@ -214,6 +225,6 @@ let main argv =
     try
         use output = StandardSinks.output ()
         use errors = StandardSinks.errors ()
-        run output errors Console.OpenStandardInput argv
+        run output errors Console.OpenStandardInput CliProfile.usePrivateCreationMask argv
     with _ ->
         ExitCode.value ExitCode.InternalError

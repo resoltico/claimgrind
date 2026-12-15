@@ -1,6 +1,8 @@
 namespace ClaimGrind.Cli
 
 open System
+open System.Diagnostics
+open System.ComponentModel
 open System.IO
 open System.Security.Cryptography
 open System.Runtime.InteropServices
@@ -53,6 +55,12 @@ module private RecoveryFileSync =
     [<DllImport("libc")>]
     extern int close(int descriptor)
 
+    [<DllImport("libc", SetLastError = true)>]
+    extern nativeint private realpath(string path, nativeint resolved)
+
+    [<DllImport("libc")>]
+    extern void private free(nativeint pointer)
+
     let directory path =
         let descriptor = openDirectory (path, 0)
 
@@ -64,6 +72,30 @@ module private RecoveryFileSync =
                 raise (IOException("Cannot sync the recovery directory."))
         finally
             close descriptor |> ignore
+
+    let ancestors path =
+        // Resolve after creation: a lexical parent can skip the directory that owns
+        // the new entry when the configured path traverses a symlink.
+        let resolved = realpath (path, nativeint 0)
+
+        if resolved = nativeint 0 then
+            raise (IOException("Cannot resolve the recovery directory for durable publication."))
+
+        let physical =
+            try
+                Marshal.PtrToStringUTF8 resolved |> nonNull
+            finally
+                free resolved
+
+        let rec syncParents path =
+            match Directory.GetParent path with
+            | null -> ()
+            | parent ->
+                directory parent.FullName
+                syncParents parent.FullName
+
+        syncParents physical
+        physical
 
 /// Private attempt identities. Each attempt publishes independently and unresolved files never expire.
 module internal RecoveryJournal =
@@ -154,23 +186,64 @@ module internal RecoveryJournal =
     let private path directory (record: RecoveryIdentity) =
         attemptPath directory record.Scope record.AttemptId
 
-    let private privateDirectory directory =
-        let rec create (path: string) =
-            if not (Directory.Exists path) then
-                let parent = (Directory.GetParent(path) |> nonNull).FullName
-                create parent
-                Directory.CreateDirectory(path, directoryMode) |> ignore
-                RecoveryFileSync.directory parent
+    let rec private isAbsent (path: string) =
+        try
+            File.GetAttributes path |> ignore
+            false
+        with
+        | :? FileNotFoundException
+        | :? DirectoryNotFoundException ->
+            // A missing component is harmless only under a usable or genuinely absent parent.
+            match Path.GetDirectoryName path with
+            | null -> false
+            | parent -> Directory.Exists parent || isAbsent parent
 
-        if File.Exists directory then
+    let private privateDirectory directory =
+        Directory.Exists directory
+        && isNull ((DirectoryInfo directory).LinkTarget)
+        && File.GetUnixFileMode directory = directoryMode
+
+    let rec private ensurePrivateDirectory directory =
+        if Directory.Exists directory then
+            privateDirectory directory
+        elif not (isAbsent directory) then
             false
         else
-            create directory
-            let info = DirectoryInfo directory
-            info.LinkTarget = null && File.GetUnixFileMode directory = directoryMode
+            let parent = (Directory.GetParent(directory) |> nonNull).FullName
+
+            // Existing ancestors are operator-selected. Only newly created components need our mode.
+            if not (Directory.Exists parent) && not (ensurePrivateDirectory parent) then
+                false
+            else
+                // The mask belongs to a child process. Remote commands and the shell may have other writers.
+                let start =
+                    ProcessStartInfo(
+                        "/bin/sh",
+                        UseShellExecute = false,
+                        RedirectStandardError = true
+                    )
+
+                start.Environment.Clear()
+
+                for argument in
+                    [ "-c"; "umask 077 && exec /bin/mkdir \"$1\""; "claimgrind"; directory ] do
+                    start.ArgumentList.Add argument
+
+                use child = Process.Start(start) |> nonNull
+                child.StandardError.ReadToEnd() |> ignore
+                child.WaitForExit()
+
+                // A concurrent creator may have won. Admit it only under the same policy.
+                privateDirectory directory
 
     let private readRecord file =
-        if (FileInfo file).LinkTarget <> null || File.GetUnixFileMode file <> fileMode then
+        let attributes = File.GetAttributes(file: string)
+        let invalidType = FileAttributes.Directory ||| FileAttributes.ReparsePoint
+
+        if
+            attributes &&& invalidType <> enum<FileAttributes> 0
+            || File.GetUnixFileMode file <> fileMode
+        then
             Error()
         else
             match PrivateFile.read maximumBytes file with
@@ -184,13 +257,19 @@ module internal RecoveryJournal =
                     CryptographicOperations.ZeroMemory(Span<byte> bytes)
 
     let save directory record =
-        let temporary = Path.Combine(directory, ".attempt-" + Guid.NewGuid().ToString("N"))
-
         try
+            // Normalize dot segments before creation and physical path resolution.
+            let directory = Path.GetFullPath directory
+            let temporaryName = ".attempt-" + Guid.NewGuid().ToString("N")
+            let mutable temporary = Path.Combine(directory, temporaryName)
+
             try
-                if not (valid record) || not (privateDirectory directory) then
+                if not (valid record) || not (ensurePrivateDirectory directory) then
                     Error()
                 else
+                    // A previous or concurrent creator may have left any ancestor unsynced.
+                    let directory = RecoveryFileSync.ancestors directory
+                    temporary <- Path.Combine(directory, temporaryName)
                     let destination = path directory record
                     let bytes = Codec.encode identityCodec record
 
@@ -205,45 +284,53 @@ module internal RecoveryJournal =
                             )
                         )
 
+                    File.SetUnixFileMode(stream.SafeFileHandle, fileMode)
+
+                    if File.GetUnixFileMode(stream.SafeFileHandle) <> fileMode then
+                        raise (IOException("Cannot establish recovery attempt permissions."))
+
                     stream.Write bytes
                     stream.Flush(true)
                     stream.Dispose()
 
-                    let mutable published = false
-
-                    try
-                        File.Move(temporary, destination, false)
-                        published <- true
-                    with :? IOException when File.Exists destination ->
-                        match readRecord destination with
-                        | Ok current when current = record -> published <- true
-                        | _ -> ()
+                    let published =
+                        match ExclusiveFilePublication.publish temporary destination with
+                        | Ok() -> true
+                        | Error ExclusiveFilePublication.Refusal.Occupied ->
+                            readRecord destination = Ok record
+                        | Error(ExclusiveFilePublication.Refusal.Io _) -> false
 
                     if published then
+                        File.Delete temporary
                         RecoveryFileSync.directory directory
                         Ok()
                     else
                         Error()
-            with
-            | :? IOException
-            | :? UnauthorizedAccessException
-            | :? ArgumentException
-            | :? NotSupportedException -> Error()
-        finally
-            if File.Exists temporary then
-                try
-                    File.Delete temporary
-                with _ ->
-                    ()
+            finally
+                if File.Exists temporary then
+                    try
+                        File.Delete temporary
+                    with _ ->
+                        ()
+        with
+        | :? IOException
+        | :? Win32Exception
+        | :? UnauthorizedAccessException
+        | :? ArgumentException
+        | :? NotSupportedException -> Error()
 
     let remove directory record =
         try
-            if not (privateDirectory directory) then
+            let directory = Path.GetFullPath directory
+
+            if isAbsent directory then
+                Ok()
+            elif not (privateDirectory directory) then
                 Error()
             else
                 let target = path directory record
 
-                if not (File.Exists target) then
+                if isAbsent target then
                     Ok()
                 elif readRecord target = Ok record then
                     File.Delete target
@@ -267,14 +354,19 @@ module internal RecoveryJournal =
 
     let find directory scope attempt =
         try
-            let target = attemptPath directory scope attempt
+            let directory = Path.GetFullPath directory
 
-            if not (File.Exists target) && isNull ((FileInfo target).LinkTarget) then
+            if isAbsent directory then
                 Ok None
             elif not (privateDirectory directory) then
                 Error()
             else
-                readOwned directory (Some scope) target |> Result.map Some
+                let target = attemptPath directory scope attempt
+
+                if isAbsent target then
+                    Ok None
+                else
+                    readOwned directory (Some scope) target |> Result.map Some
         with
         | :? IOException
         | :? UnauthorizedAccessException
@@ -285,12 +377,14 @@ module internal RecoveryJournal =
         let empty = { Records = []; Damaged = 0 }
 
         try
-            if not (Directory.Exists directory) then
+            let directory = Path.GetFullPath directory
+
+            if isAbsent directory then
                 Ok empty
             elif not (privateDirectory directory) then
                 Error()
             else
-                Directory.EnumerateFiles(
+                Directory.EnumerateFileSystemEntries(
                     directory,
                     (scope |> Option.map prefix |> Option.defaultValue "") + "*.json"
                 )

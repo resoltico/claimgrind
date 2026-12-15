@@ -62,7 +62,7 @@ let private aliases () =
 let private options () =
     Expect.equal
         (CliInvocations.admit [ "batch" ])
-        (Ok CliInvocation.Batch)
+        (Ok(CliInvocation.Batch CliPresentationOptions.empty))
         "Batch admits structured requests"
 
     Expect.equal
@@ -77,7 +77,7 @@ let private options () =
 
     Expect.equal
         (CliInvocations.admit [ "call" ])
-        (Ok(CliInvocation.Call))
+        (Ok(CliInvocation.Call CliPresentationOptions.empty))
         "An ordinary call starts a fresh attempt."
 
     for args in
@@ -171,10 +171,33 @@ let tests =
 
                 for words, invocation in
                     [
-                        [ "call" ], CliInvocation.Call
-                        [ "batch" ], CliInvocation.Batch
-                        [ "shell" ], CliInvocation.Shell
-                        [ "configure"; "--show" ], CliInvocation.Configure None
+                        [ "call" ],
+                        CliInvocation.Call
+                            {
+                                Language = Some "lv"
+                                DisplayLocale = Some "de-DE"
+                            }
+                        [ "batch" ],
+                        CliInvocation.Batch
+                            {
+                                Language = Some "lv"
+                                DisplayLocale = Some "de-DE"
+                            }
+                        [ "shell" ],
+                        CliInvocation.Shell
+                            {
+                                Language = Some "lv"
+                                DisplayLocale = Some "de-DE"
+                            }
+                        [ "configure"; "--show" ],
+                        CliInvocation.Configure(
+                            ConfigureAction.Show,
+                            false,
+                            {
+                                Language = Some "lv"
+                                DisplayLocale = Some "de-DE"
+                            }
+                        )
                         [ "recovery"; "list" ],
                         CliInvocation.Recovery
                             {

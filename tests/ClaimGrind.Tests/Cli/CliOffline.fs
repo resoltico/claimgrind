@@ -32,7 +32,7 @@ let invoke arguments (environment: IReadOnlyDictionary<string, string>) input =
             | Some bytes -> new MemoryStream(bytes: byte array)
             | None -> failwith "Offline command unexpectedly opened stdin"
 
-        let code = Program.run output errors openInput (List.toArray arguments)
+        let code = Program.run output errors openInput ignore (List.toArray arguments)
 
         {
             ExitCode = code

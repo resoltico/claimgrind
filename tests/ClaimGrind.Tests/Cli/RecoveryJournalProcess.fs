@@ -1,12 +1,18 @@
 module ClaimGrind.Tests.RecoveryJournalProcess
 
 open System
+open System.Runtime.InteropServices
 open ClaimGrind.Cli
 open ClaimGrind.Domain
 open ClaimGrind.Application.Contracts
 
+[<DllImport("libc", EntryPoint = "umask")>]
+extern void private setMask(uint32 mode)
+
 /// Child-process probe uses the actual journal adapter and stops immediately after atomic publication.
-let publish directory =
+let publish directory mask =
+    setMask mask
+
     let identity: RecoveryIdentity =
         {
             ServiceOrigin = "https://service.example"

@@ -37,11 +37,12 @@ type CliInvocation =
     | CommandHelp of words: string list * rendering: RenderingContext * json: bool
     | Version of json: bool
     | Schema of selection: CliSchema
-    | Call
-    | Batch
-    | Shell
+    | Call of CliPresentationOptions
+    | Batch of CliPresentationOptions
+    | Shell of CliPresentationOptions
     | Recovery of RecoveryInvocation
-    | Configure of Map<CliSetting, string> option
+    | Configure of action: ConfigureAction * json: bool * preferences: CliPresentationOptions
+    | ConfigurationFailure of ClientFailure * json: bool * language: string
     | Verb of string list
 
 module CliInvocations =
@@ -76,8 +77,24 @@ module CliInvocations =
         | VerbOptions.OptionValue.Missing
         | VerbOptions.OptionValue.Switch -> None
 
+    let private inspectsOrCopiesSettings words =
+        words
+        |> List.exists (fun word ->
+            word = "--show"
+            || word = CliCommands.copyWithSystemTrust
+            || word.StartsWith(
+                CliCommands.copyWithSystemTrust + "=",
+                System.StringComparison.Ordinal
+            )
+            || List.contains word CliCommands.aliases)
+
     let private renderOptions arguments =
         let command, rendering = renderingArguments arguments
+
+        let savingSettings =
+            match command with
+            | "configure" :: tail -> not (inspectsOrCopiesSettings tail)
+            | _ -> false
 
         let admit values (name, token) =
             values
@@ -88,7 +105,8 @@ module CliInvocations =
                     Error(UsageError.DuplicateOption name)
                 else
                     match suppliedValue token with
-                    | Some value when List.contains value choices -> Ok(Map.add name value values)
+                    | Some value when savingSettings || List.contains value choices ->
+                        Ok(Map.add name value values)
                     | Some value -> Error(UsageError.InvalidChoice(name, value, choices))
                     | None -> Error(UsageError.MissingValue name))
 
@@ -232,11 +250,16 @@ module CliInvocations =
             | CliCommand.Help -> admitHelp tail
             | CliCommand.Version -> admitVersion tail
             | CliCommand.Schema -> admitSchema tail
-            | CliCommand.Call -> noArguments CliInvocation.Call tail
+            | CliCommand.Call -> noArguments (CliInvocation.Call CliPresentationOptions.empty) tail
             | CliCommand.Recovery -> admitRecovery tail
-            | CliCommand.Configure -> CliConfigure.admit tail |> Result.map CliInvocation.Configure
-            | CliCommand.Shell -> noArguments CliInvocation.Shell tail
-            | CliCommand.Batch -> noArguments CliInvocation.Batch tail
+            | CliCommand.Configure ->
+                CliConfigure.admit tail
+                |> Result.map (fun (updates, json) ->
+                    CliInvocation.Configure(updates, json, CliPresentationOptions.empty))
+            | CliCommand.Shell ->
+                noArguments (CliInvocation.Shell CliPresentationOptions.empty) tail
+            | CliCommand.Batch ->
+                noArguments (CliInvocation.Batch CliPresentationOptions.empty) tail
 
     let private wantsCommandHelp (arguments: string list) =
         let switches =
@@ -328,26 +351,39 @@ module CliInvocations =
 
             let command =
                 match command with
-                | "configure" :: [ flag ] when
-                    flag = "--show" || List.contains flag CliCommands.aliases
-                    ->
-                    command
+                | "configure" :: tail when inspectsOrCopiesSettings tail -> command
                 | "configure" :: _ -> VerbOptions.insertOptions flags command
                 | _ -> command
 
-            let language = Map.tryFind "--language" rendering |> Option.defaultValue "en"
+            let language =
+                Map.tryFind "--language" rendering
+                |> Option.filter (fun value -> List.contains value LocalizationPolicy.languages)
+                |> Option.defaultValue "en"
 
             let displayLocale =
                 Map.tryFind "--display-locale" rendering
+                |> Option.filter (fun value ->
+                    List.contains value LocalizationPolicy.displayLocales)
                 |> Option.defaultWith (fun () ->
                     (LocalizationPolicy.languageOption language).displayLocale)
 
             let context = RenderingContext.create language displayLocale |> Option.get
 
+            let preferences =
+                {
+                    Language = Map.tryFind "--language" rendering
+                    DisplayLocale = Map.tryFind "--display-locale" rendering
+                }
+
             admitCommandLine command
             |> Result.map (function
                 | CliInvocation.Verb words ->
                     rendering, CliInvocation.Verb(VerbOptions.insertOptions flags words)
+                | CliInvocation.Configure(action, json, _) ->
+                    rendering, CliInvocation.Configure(action, json, preferences)
+                | CliInvocation.Call _ -> rendering, CliInvocation.Call preferences
+                | CliInvocation.Batch _ -> rendering, CliInvocation.Batch preferences
+                | CliInvocation.Shell _ -> rendering, CliInvocation.Shell preferences
                 | invocation -> rendering, applyRendering context invocation))
 
     let admit arguments =
@@ -388,57 +424,94 @@ module CliInvocations =
             || (CommandGrammar.tryOperation words |> Option.isSome)
         | CliInvocation.Version _
         | CliInvocation.Schema _
-        | CliInvocation.Call
-        | CliInvocation.Batch
-        | CliInvocation.Shell
-        | CliInvocation.Configure _ -> false
+        | CliInvocation.Call _
+        | CliInvocation.Batch _
+        | CliInvocation.Shell _
+        | CliInvocation.Configure _
+        | CliInvocation.ConfigurationFailure _ -> false
 
     /// Resolve public preferences once at each executable or shell command boundary.
-    let admitConfiguredWith environment arguments =
+    let private admitConfiguredWithDefaults environment defaults arguments =
         admitRendering arguments
         |> Result.bind (fun (rendering, invocation) ->
             if not (rendersPreferences invocation) then
-                Ok invocation
+                match invocation, defaults.Language with
+                | CliInvocation.Verb words, Some language when
+                    not (Map.containsKey "--language" rendering)
+                    ->
+                    Ok(
+                        CliInvocation.Verb(
+                            VerbOptions.insertOptions [ "--language"; language ] words
+                        )
+                    )
+                | _ -> Ok invocation
             else
-                CliProfile.location environment
-                |> Result.bind CliProfile.read
-                |> Result.mapError (fun _ -> UsageError.InvalidValue("profile", "configuration"))
-                |> Result.bind (fun profile ->
-                    let language =
-                        Map.tryFind "--language" rendering
-                        |> Option.defaultWith (fun () ->
-                            CliLanguage.choose environment profile |> fst)
+                let profileResult = CliProfile.location environment |> Result.bind CliProfile.read
+                let profile = profileResult |> Result.defaultValue Map.empty
 
-                    let suppliedLocale = Map.tryFind "--display-locale" rendering
+                let preferences =
+                    {
+                        Language =
+                            Map.tryFind "--language" rendering |> Option.orElse defaults.Language
+                        DisplayLocale =
+                            Map.tryFind "--display-locale" rendering
+                            |> Option.orElse defaults.DisplayLocale
+                    }
 
-                    CliLanguage.displayLocale environment profile language suppliedLocale
-                    |> Result.mapError (fun value ->
-                        UsageError.InvalidChoice(
-                            "--display-locale",
-                            value,
-                            LocalizationPolicy.displayLocales
-                        ))
-                    |> Result.map (fun (context, _) ->
-                        let configured =
-                            match invocation with
-                            | CliInvocation.Verb words ->
-                                let defaults =
-                                    [
-                                        if not (Map.containsKey "--language" rendering) then
-                                            yield! [ "--language"; context.Language ]
-                                        if suppliedLocale.IsNone then
-                                            yield! [ "--display-locale"; context.DisplayLocale ]
-                                    ]
+                let (language, _), display = CliLanguage.resolve environment profile preferences
 
-                                CliInvocation.Verb(VerbOptions.insertOptions defaults words)
-                            | other -> applyRendering context other
+                let json =
+                    match invocation with
+                    | CliInvocation.Verb words -> VerbOptions.requestedFormats words = [ "json" ]
+                    | CliInvocation.Help(_, _, json)
+                    | CliInvocation.CommandHelp(_, _, json) -> json
+                    | CliInvocation.Recovery selected -> not selected.Text
+                    | _ -> false
 
-                        principalIssuer profile configured)))
+                let failure reason =
+                    Ok(CliInvocation.ConfigurationFailure(reason, json, language))
+
+                let suppliedLocale = Map.tryFind "--display-locale" rendering
+
+                let help =
+                    match invocation with
+                    | CliInvocation.Help _
+                    | CliInvocation.CommandHelp _ -> true
+                    | _ -> false
+
+                match profileResult, display with
+                | Error _, Ok(context, _) when help -> Ok(applyRendering context invocation)
+                | _, Error _ when help ->
+                    Ok(applyRendering (RenderingContext.forLanguage language) invocation)
+                | Error reason, _ -> failure reason
+                | _, Error reason -> failure reason
+                | Ok profile, Ok(context, _) ->
+                    let configured =
+                        match invocation with
+                        | CliInvocation.Verb words ->
+                            let defaults =
+                                [
+                                    if not (Map.containsKey "--language" rendering) then
+                                        yield! [ "--language"; context.Language ]
+                                    if suppliedLocale.IsNone then
+                                        yield! [ "--display-locale"; context.DisplayLocale ]
+                                ]
+
+                            CliInvocation.Verb(VerbOptions.insertOptions defaults words)
+                        | other -> applyRendering context other
+
+                    Ok(principalIssuer profile configured))
+
+    let admitConfiguredWith environment arguments =
+        admitConfiguredWithDefaults environment CliPresentationOptions.empty arguments
 
     let admitConfigured arguments =
         admitConfiguredWith CliLanguage.environment arguments
 
-    let usageLanguage arguments =
+    let internal admitWithPresentation preferences arguments =
+        admitConfiguredWithDefaults CliLanguage.environment preferences arguments
+
+    let internal usageLanguageWith (preferences: CliPresentationOptions) arguments =
         let _, rendering = renderingArguments arguments
 
         match
@@ -452,4 +525,7 @@ module CliInvocations =
                     None)
         with
         | [ language ] -> language
-        | _ -> CliLanguage.effective ()
+        | _ -> preferences.Language |> Option.defaultWith CliLanguage.effective
+
+    let usageLanguage arguments =
+        usageLanguageWith CliPresentationOptions.empty arguments

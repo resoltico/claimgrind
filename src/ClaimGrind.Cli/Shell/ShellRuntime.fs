@@ -15,16 +15,11 @@ module internal ShellRuntime =
         | InteractiveRequired
         | ConfigurationFailure of ClientFailure
 
-    let private refused output failure =
-        let reply = CliReply.local failure
-        CliDiscovery.writeBytes output reply.Bytes
-        reply.ExitCode
-
-    let private configured () =
+    let private configured preferences =
         if Console.IsInputRedirected then
             Error InteractiveRequired
         else
-            RemoteConfiguration.load ()
+            RemoteConfiguration.loadWithPreferences preferences
             |> Result.mapError ConfigurationFailure
             |> Result.bind (fun configuration ->
                 match configuration.Mode with
@@ -58,22 +53,23 @@ module internal ShellRuntime =
             Console.CancelKeyPress.RemoveHandler interrupt
             termination |> Option.iter _.Dispose()
 
-    let run (output: Stream) (errors: Stream) =
+    let run (output: Stream) (errors: Stream) preferences =
         let notice = System.Text.Encoding.UTF8.GetBytes ClaimGrind.Wire.LegalNotice.summary
         errors.Write(notice, 0, notice.Length)
         errors.Flush()
 
-        match configured () with
+        let language = CliInvocations.usageLanguageWith preferences []
+
+        match configured preferences with
         | Error InteractiveRequired ->
             CliDiscovery.writeText
                 errors
-                (MessageCatalogs.renderCli
-                    (CliLanguage.effective ())
-                    CliMessage.ShellInteractiveRequired
+                (MessageCatalogs.renderCli language CliMessage.ShellInteractiveRequired
                  + Environment.NewLine)
 
             ExitCode.value ExitCode.Usage
-        | Error(ConfigurationFailure failure) -> refused output failure
+        | Error(ConfigurationFailure failure) ->
+            ReplyText.writeConfigurationFailure output errors false language None failure
         | Ok configuration ->
             let streams =
                 {
@@ -105,6 +101,7 @@ module internal ShellRuntime =
                     TimeProvider.System,
                     console,
                     processor,
+                    presentation = preferences,
                     confirmationStalled =
                         (fun () -> Environment.Exit(ExitCode.value ExitCode.Cancelled))
                 )

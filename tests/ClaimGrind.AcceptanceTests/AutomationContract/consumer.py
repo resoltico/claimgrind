@@ -146,11 +146,16 @@ def wait_for_prompt(child):
     return bytes(guidance)
 
 
+def terminal_command(*args):
+    launcher = Path(__file__).resolve().parent.parent / "PtyChild.py"
+    return [sys.executable, "-I", str(launcher), "dotnet", fixture["cli"], *args]
+
+
 def terminal_cli(args, answer, environment=env, *, interrupt=None, before_signal=wait_for_prompt):
     master, slave = pty.openpty()
     try:
         with subprocess.Popen(
-            ["dotnet", fixture["cli"], *args],
+            terminal_command(*args),
             cwd=fixture["directory"], env=environment, stdin=slave,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         ) as child:
@@ -569,7 +574,7 @@ def shell_decline(interrupt):
 
     try:
         with subprocess.Popen(
-            ["dotnet", fixture["cli"], "shell"],
+            terminal_command("shell"),
             cwd=fixture["directory"], env={**editor, "TERM": "xterm-256color"},
             stdin=input_slave, stdout=output_slave, stderr=input_slave,
             # Deliver signals directly. Two terminal streams need no controlling terminal.

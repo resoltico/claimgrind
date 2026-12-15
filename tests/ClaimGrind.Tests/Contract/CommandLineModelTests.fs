@@ -18,6 +18,24 @@ let tests =
     testList
         "shared command-line models"
         [
+            testCase "shared exit-code vocabulary uses its declared numeric statuses" (fun () ->
+                let expected =
+                    [
+                        ExitCode.Success, 0
+                        ExitCode.Rejected, 2
+                        ExitCode.Failed, 3
+                        ExitCode.OutcomeUnknown, 4
+                        ExitCode.Diverged, 5
+                        ExitCode.Usage, 64
+                        ExitCode.InternalError, 70
+                        ExitCode.Configuration, 78
+                        ExitCode.Cancelled, 130
+                    ]
+
+                Expect.equal
+                    (ExitCode.all |> List.map (fun code -> code, ExitCode.value code))
+                    expected
+                    "Each status has its documented value")
             testCase "CLI mapped result exits stay in its supported subset" (fun () ->
                 let outcomes =
                     [
@@ -41,7 +59,13 @@ let tests =
                      |> ReplyExitCode.ofKind)
                     "Unknown delivery is supported"
 
-                for code in [ ExitCode.Usage; ExitCode.InternalError; ExitCode.Cancelled ] do
+                for code in
+                    [
+                        ExitCode.Usage
+                        ExitCode.InternalError
+                        ExitCode.Configuration
+                        ExitCode.Cancelled
+                    ] do
                     Expect.contains CliIdentity.supportedExitCodes code "Local exits are declared")
             testCase "database mapped result exits stay in its supported subset" (fun () ->
                 let position = LedgerPosition.genesis
@@ -77,7 +101,16 @@ let tests =
                 let replies =
                     (successes |> List.map Reply.Succeeded)
                     @ [
-                        yield! OperatorFault.all |> List.map (fst >> Reply.Fault)
+                        yield!
+                            OperatorFault.all
+                            |> List.map (fun (fault, _) -> Reply.Fault(fault, None))
+                        Reply.Fault(
+                            OperatorFault.ConnectionFileRequired,
+                            Some(
+                                "CLAIMGRIND_ADMIN_CONNECTION_FILE",
+                                "Provide a private connection file."
+                            )
+                        )
                         Reply.OutcomeUnknown None
                         Reply.Diverged(
                             {
@@ -92,7 +125,6 @@ let tests =
                                 Issue = UsageError.MissingOperand "TIME_ZONE"
                                 Usage = []
                             }
-                        Reply.Help { Acts = []; ExitCodes = [] }
                         Reply.Version
                             {
                                 Product = "ClaimGrind"
@@ -104,7 +136,9 @@ let tests =
 
                 for reply in replies do
                     Expect.contains
-                        Command.supportedExitCodes
+                        (ClaimGrind.Server.Program.commands
+                         |> List.collect _.ExitCodes
+                         |> List.distinct)
                         (Replies.exitCode reply)
                         "Every mapped database result has a local declaration"
 

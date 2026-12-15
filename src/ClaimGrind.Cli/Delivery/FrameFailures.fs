@@ -39,7 +39,6 @@ type ClientFailure =
     | InstallationMismatch
     | RecoveryUnavailable
     | RecoveryRootNotAbsolute of RecoveryRootSetting
-    | Configuration
     | ConfigurationIssue of CliSetting * ConfigurationIssue
     | Authentication
     | AuthenticationTimeout
@@ -56,7 +55,6 @@ type CliFailure =
     | InstallationMismatch
     | RecoveryUnavailable
     | RecoveryRootNotAbsolute of RecoveryRootSetting
-    | ConfigurationInvalid
     | ConfigurationIssue of CliSetting * ConfigurationIssue
     | AuthenticationFailed
     | AuthenticationTimeout
@@ -97,7 +95,6 @@ module CliFailureCode =
         | CliFailure.InstallationMismatch -> CliFailureCode.InstallationMismatch
         | CliFailure.RecoveryUnavailable -> CliFailureCode.RecoveryUnavailable
         | CliFailure.RecoveryRootNotAbsolute _ -> CliFailureCode.RecoveryRootNotAbsolute
-        | CliFailure.ConfigurationInvalid
         | CliFailure.ConfigurationIssue _ -> CliFailureCode.ConfigurationInvalid
         | CliFailure.AuthenticationTimeout -> CliFailureCode.AuthenticationTimeout
         | CliFailure.IdentityProviderUnavailable -> CliFailureCode.IdentityProviderUnavailable
@@ -113,7 +110,6 @@ module CliFailureCode =
         [
             CliFailure.InstallationMismatch
             CliFailure.RecoveryUnavailable
-            CliFailure.ConfigurationInvalid
             CliFailure.AuthenticationFailed
             CliFailure.AuthenticationTimeout
             CliFailure.IdentityProviderUnavailable
@@ -132,7 +128,6 @@ module ClientFailure =
         | CliFailure.RecoveryUnavailable -> ClientFailure.RecoveryUnavailable
         | CliFailure.RecoveryRootNotAbsolute setting ->
             ClientFailure.RecoveryRootNotAbsolute setting
-        | CliFailure.ConfigurationInvalid -> ClientFailure.Configuration
         | CliFailure.ConfigurationIssue(setting, issue) ->
             ClientFailure.ConfigurationIssue(setting, issue)
         | CliFailure.AuthenticationTimeout -> ClientFailure.AuthenticationTimeout

@@ -559,7 +559,7 @@ if docker run --rm --network none --entrypoint dotnet \
   echo "The packaged server admitted a wholly omitted lazy module." >&2
   exit 1
 fi
-grep -Fq '"code":"ASSETSMISSING"' "${work}/missing-lazy.json"
+grep -Fq '"code":"ASSETS_MISSING"' "${work}/missing-lazy.json"
 echo "The packaged server refused a wholly omitted lazy module."
 (cd "${build_source}/web" && npm ci && npm exec -- playwright install chromium)
 node "${build_source}/web/e2e/production-image-smoke.mjs" \

@@ -127,16 +127,28 @@ type private RuntimeResource
                 finally
                     witness |> Option.iter (fun (store, _) -> (store :> IDisposable).Dispose())
 
+[<RequireQualifiedAccess>]
+type RuntimePoolRefusal =
+    | InvalidConnectionString
+    | PoolingDisabled
+
 module Runtime =
     let correlate correlation =
         StorageDiagnostics.correlate correlation
 
     let subscribeFailures observer = StorageDiagnostics.subscribe observer
 
-    /// Hosts compare their bounded concurrent storage users with the configured provider pool.
-    let supportsCapacity required (connectionString: string) =
-        let settings = NpgsqlConnectionStringBuilder connectionString
-        settings.Pooling && settings.MaxPoolSize >= required
+    /// Read the configured pool without opening a connection or choosing a workload size.
+    let connectionPoolCapacity (connectionString: string) =
+        try
+            let settings = NpgsqlConnectionStringBuilder connectionString
+
+            if settings.Pooling then
+                Ok settings.MaxPoolSize
+            else
+                Error RuntimePoolRefusal.PoolingDisabled
+        with :? ArgumentException ->
+            Error RuntimePoolRefusal.InvalidConnectionString
 
     let sessionDiagnostics () =
         FailureDiagnostics.within StorageDependency.Sessions
@@ -153,8 +165,7 @@ module Runtime =
         | :? IO.IOException -> true
         | _ -> false
 
-    let supportsWitnessCapacity connectionString =
-        supportsCapacity (RecoveryWitness.WorkloadCapacity + 1) connectionString
+    let minimumWitnessPoolCapacity = RecoveryWitness.WorkloadCapacity + 1
 
     let internal store (runtime: IRuntime) = (runtime :?> RuntimeResource).Store
 

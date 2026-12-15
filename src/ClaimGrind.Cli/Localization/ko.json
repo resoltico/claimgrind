@@ -24,9 +24,119 @@
     "source": "b52b0a24f7df",
     "machineMade": true
   },
-  "cli.configurationIssue": {
-    "text": "{setting}: {issue}.",
-    "source": "400400a0cc9b",
+  "cli.configuration.missing": {
+    "text": "{setting}을(를) 설정해야 합니다.",
+    "source": "28d5703de7bf",
+    "machineMade": true
+  },
+  "cli.configuration.httpsRequired": {
+    "text": "{setting}은(는) 절대 HTTPS URL이어야 합니다.",
+    "source": "9ad0491c3fd0",
+    "machineMade": true
+  },
+  "cli.configuration.urlComponentsRefused": {
+    "text": "{setting}에는 사용자 정보, 쿼리 또는 프래그먼트를 넣을 수 없습니다.",
+    "source": "a75d593b3926",
+    "machineMade": true
+  },
+  "cli.configuration.originRequired": {
+    "text": "{setting}은(는) 경로가 없는 HTTPS 출처여야 합니다.",
+    "source": "8b9763702222",
+    "machineMade": true
+  },
+  "cli.configuration.issuerExactMatch": {
+    "text": "{setting}은(는) 대소문자와 끝 슬래시까지 공급자의 발급자 식별자와 정확히 일치해야 합니다.",
+    "source": "7109f8d45952",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdBlank": {
+    "text": "{setting}에 클라이언트 식별자를 지정해야 합니다.",
+    "source": "3fe73e047b1f",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdPadded": {
+    "text": "{setting}의 앞뒤에 공백을 넣을 수 없습니다.",
+    "source": "7e5eb936dc5b",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdTooLong": {
+    "text": "{setting}은(는) UTF-16 코드 단위 {limit}개 이하여야 합니다.",
+    "source": "6650831355ec",
+    "machineMade": true
+  },
+  "cli.configuration.authModeUnknown": {
+    "text": "{setting}에는 다음 중 하나를 지정해야 합니다. {allowed}.",
+    "source": "df3680d73c1c",
+    "machineMade": true
+  },
+  "cli.configuration.absolutePathRequired": {
+    "text": "{setting}은(는) 절대 파일 경로여야 합니다.",
+    "source": "5f253603bff5",
+    "machineMade": true
+  },
+  "cli.configuration.privateInputRefused": {
+    "text": "ClaimGrind에서 {setting}의 파일을 비공개 입력 파일로 읽지 못했습니다.",
+    "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootInvalid": {
+    "text": "{setting}은(는) 유효한 PEM 형식의 인증 기관 인증서를 가리켜야 합니다.",
+    "source": "cfbf98c532e4",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootRequiresLocalEndpoint": {
+    "text": "{setting}은(는) 로컬 HTTPS 엔드포인트에만 허용됩니다.",
+    "source": "267c89231790",
+    "machineMade": true
+  },
+  "cli.configuration.languageUnknown": {
+    "text": "{setting}에는 지원 언어 중 하나를 지정해야 합니다. {allowed}.",
+    "source": "2737974fc1b6",
+    "machineMade": true
+  },
+  "cli.configuration.displayLocaleUnknown": {
+    "text": "{setting}에는 지원되는 표시 로캘 중 하나를 지정해야 합니다. {allowed}.",
+    "source": "c5745a8a5d46",
+    "machineMade": true
+  },
+  "cli.configuration.profileInvalid": {
+    "text": "ClaimGrind에서 유효한 비공개 {setting} 파일을 읽거나 쓸 수 없었습니다.",
+    "source": "ecba0e99ac81",
+    "machineMade": true
+  },
+  "cli.configuration.profileLocationInvalid": {
+    "text": "ClaimGrind에서 {setting}을(를) 찾으려면 절대 구성 디렉터리가 필요합니다.",
+    "source": "7de8d19b9247",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "{setting}에 대상 디렉터리의 절대 경로를 지정하세요.",
+    "source": "650e518de3ce",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "{setting}의 대상에 이미 프로필이 있습니다.",
+    "source": "f3f337b0e4c5",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "ClaimGrind가 {setting}의 대상에 비공개 프로필을 쓸 수 없습니다.",
+    "source": "d00917483c28",
+    "machineMade": true
+  },
+  "cli.configuration.platformUnsupported": {
+    "text": "원격 명령에 {setting}을(를) 사용하려면 macOS 또는 Linux가 필요합니다.",
+    "source": "dfb0b53c9e56",
+    "machineMade": true
+  },
+  "cli.configuration.runConfigurationCommand": {
+    "text": "`{command}`을(를) 실행하세요.",
+    "source": "7260e31938e2",
+    "machineMade": true
+  },
+  "cli.configuration.configureSettingRequired": {
+    "text": "설정할 항목을 하나 이상 지정하세요.",
+    "source": "9e75ff3f7110",
     "machineMade": true
   },
   "cli.delivery.unresolved": {
@@ -42,11 +152,6 @@
   "cli.failure.CANCELLED": {
     "text": "요청이 취소되었습니다.",
     "source": "cef7146670a6",
-    "machineMade": true
-  },
-  "cli.failure.CONFIGURATION_INVALID": {
-    "text": "CLI 설정이 올바르지 않습니다.",
-    "source": "cbc456852dbe",
     "machineMade": true
   },
   "cli.failure.CONTRACT_MISMATCH": {
@@ -480,8 +585,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} 성공.\n{rejected} 요청 거부.\n{failed} 실패. 다시 시도하기 전에 전달 상태를 확인하세요.\n{unknown} 결과 알 수 없음. 원래 작업을 확인하세요.\n{usage} 사용법 오류.\n{internalError} 로컬 CLI 오류.\n{cancelled} 취소됨.",
-    "source": "26e472e5465d",
+    "text": "{success} 성공.\n{rejected} 요청 거부.\n{failed} 실패. 다시 시도하기 전에 전달 상태를 확인하세요.\n{unknown} 결과 알 수 없음. 원래 작업을 확인하세요.\n{usage} 사용법 오류.\n{internalError} 로컬 CLI 오류.\n{configuration} 다시 시도하기 전에 로컬 구성을 수정하세요.\n{cancelled} 취소됨.",
+    "source": "783e48fa9ebd",
     "machineMade": true
   },
   "cli.family.payment": {

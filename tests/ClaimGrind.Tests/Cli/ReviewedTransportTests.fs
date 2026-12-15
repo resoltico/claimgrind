@@ -44,12 +44,12 @@ let private token (clock: Clock) =
     |> required
 
 let private configuration =
-    RemoteConfiguration.create
-        "https://service.example/"
-        "https://issuer.example/"
-        "synthetic-client"
-        RemoteClientMode.Interactive
-        None
+    RemoteConfiguration.fromSettings (function
+        | CliSetting.ServiceUrl -> Some "https://service.example/"
+        | CliSetting.Issuer -> Some "https://issuer.example/"
+        | CliSetting.ClientId -> Some "synthetic-client"
+        | CliSetting.AuthMode -> Some "interactive"
+        | _ -> None)
     |> required
 
 let private contextReply representation installation =
@@ -650,7 +650,7 @@ let tests =
                             |> required
 
                         let response = processor.Exchange(frame, CancellationToken.None) |> sync
-                        processor.Deliver((fun reply -> reply.Bytes), response)
+                        processor.Deliver(false, (fun reply -> reply.Bytes), response)
                         Expect.equal calls 1 "No retry or context/journal detour"
                         Expect.equal journals 0 "Ephemeral command never opens ledger recovery"
 
@@ -767,7 +767,7 @@ let tests =
                             (File.Exists first)
                             "Recovery survives until delivery is published"
 
-                        processor.Deliver((fun reply -> reply.Bytes), withheld)
+                        processor.Deliver(false, (fun reply -> reply.Bytes), withheld)
                         Expect.isFalse (File.Exists first) "Recording settles the existing attempt"
                         Expect.equal errors.Length 0L "No retry frame follows a withheld receipt"
                     finally
@@ -888,7 +888,11 @@ let tests =
                                     (fun frame cancelled -> processor.Exchange(frame, cancelled))
                                 Deliver =
                                     fun _ response ->
-                                        processor.Deliver((fun value -> value.Bytes), response)
+                                        processor.Deliver(
+                                            false,
+                                            (fun value -> value.Bytes),
+                                            response
+                                        )
                             }
 
                         let allocated = Guid.CreateVersion7(clock.GetUtcNow())

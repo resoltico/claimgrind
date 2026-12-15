@@ -89,7 +89,10 @@ let private publishedFaults () =
 
                     Expect.equal
                         (reply.EnumerateObject() |> Seq.map _.Name |> Set.ofSeq)
-                        (set [ "kind"; "fault" ])
+                        (if exit = ExitCode.Configuration then
+                             set [ "kind"; "fault"; "configuration" ]
+                         else
+                             set [ "kind"; "fault" ])
                         "No raw arguments, exceptions or provider details"
 
                     let body = reply.GetRawText()
@@ -108,7 +111,7 @@ let private publishedFaults () =
 
                     Expect.equal
                         exit
-                        (ExitCode.value ExitCode.Rejected)
+                        (ExitCode.value ExitCode.Configuration)
                         "Missing configuration is refused"
 
                     Expect.equal errors "" "No private stderr detail"
@@ -118,6 +121,18 @@ let private publishedFaults () =
                         (reply.RootElement.GetProperty("fault").GetString())
                         "CONNECTION_FILE_REQUIRED"
                         "Missing file is distinct from bad database"
+
+                    let diagnosis = reply.RootElement.GetProperty("configuration")
+
+                    Expect.equal
+                        (diagnosis.GetProperty("setting").GetString())
+                        "CLAIMGRIND_ADMIN_CONNECTION_FILE"
+                        "The configuration fault names the setting"
+
+                    Expect.stringContains
+                        (diagnosis.GetProperty("guidance").GetString() |> nonNull)
+                        "private administration connection file"
+                        "The reply says what to supply"
                 }
 
             let emptyInvocation = AdministrationProcess.start [ binary ]
@@ -156,10 +171,10 @@ let private publishedFaults () =
                     (Path.Combine(directory, "private-secret-sentinel"))
                     [ "status" ]
                     "CONNECTION_FILE_REFUSED"
-                    ExitCode.Rejected
+                    ExitCode.Configuration
 
             let empty = privateText "empty" "  "
-            do! fault empty [ "status" ] "CONNECTION_FILE_INVALID" ExitCode.Rejected
+            do! fault empty [ "status" ] "CONNECTION_FILE_INVALID" ExitCode.Configuration
 
             let malformed =
                 privateText
@@ -176,7 +191,7 @@ let private publishedFaults () =
             do! fault remote [ "status" ] "UNSAFE_TRANSPORT" ExitCode.Rejected
             let utf8 = privateText "invalid-utf8" "placeholder"
             File.WriteAllBytes(utf8, [| 0xffuy; 0xfeuy |])
-            do! fault utf8 [ "status" ] "CONNECTION_FILE_INVALID" ExitCode.Rejected
+            do! fault utf8 [ "status" ] "CONNECTION_FILE_INVALID" ExitCode.Configuration
 
             let owner =
                 [

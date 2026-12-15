@@ -24,211 +24,180 @@ type RemoteConfiguration =
     }
 
 module RemoteConfiguration =
-    let private absoluteHttpsRoot (value: string) =
-        let mutable uri = Unchecked.defaultof<Uri>
-
-        if
-            Uri.TryCreate(value, UriKind.Absolute, &uri)
-            && uri.Scheme = Uri.UriSchemeHttps
-            && not (String.IsNullOrWhiteSpace(uri.Host))
-            && String.IsNullOrEmpty(uri.UserInfo)
-            && String.IsNullOrEmpty(uri.Query)
-            && String.IsNullOrEmpty(uri.Fragment)
-            && value = uri.AbsoluteUri
-        then
-            Some uri
-        else
-            None
-
-    let create service issuer clientId mode secretFile =
-        match absoluteHttpsRoot service, absoluteHttpsRoot issuer with
-        | Some serviceUri, Some issuerUri when
-            serviceUri.AbsolutePath = "/"
-            && not (String.IsNullOrWhiteSpace(clientId))
-            && clientId = clientId.Trim()
-            && clientId.Length <= CliConfigurationLimits.MaximumClientIdCodeUnits
-            ->
-            match mode, secretFile with
-            | RemoteClientMode.Interactive, None ->
-                Ok
-                    {
-                        Service = serviceUri
-                        Issuer = issuerUri
-                        ClientId = clientId
-                        Mode = mode
-                        SecretFile = None
-                        OidcTrustRootFile = None
-                        ServiceTrustRootFile = None
-                    }
-            | RemoteClientMode.Automation, Some path when
-                not (String.IsNullOrWhiteSpace(path)) && IO.Path.IsPathFullyQualified(path)
-                ->
-                Ok
-                    {
-                        Service = serviceUri
-                        Issuer = issuerUri
-                        ClientId = clientId
-                        Mode = mode
-                        SecretFile = Some path
-                        OidcTrustRootFile = None
-                        ServiceTrustRootFile = None
-                    }
-            | _ -> Error ClientFailure.Configuration
-        | _ -> Error ClientFailure.Configuration
-
-    let private invalid setting =
-        Error(ClientFailure.ConfigurationIssue(setting, ConfigurationIssue.Invalid))
+    let private refuse setting issue =
+        Error(ClientFailure.ConfigurationIssue(setting, issue))
 
     let private required read setting =
         match read setting with
-        | None -> Error(ClientFailure.ConfigurationIssue(setting, ConfigurationIssue.Missing))
+        | None -> refuse setting ConfigurationIssue.Missing
         | Some value -> Ok value
 
-    let private root read setting =
+    let private url read setting =
         required read setting
         |> Result.bind (fun value ->
-            match absoluteHttpsRoot value with
-            | Some uri -> Ok uri
-            | None -> invalid setting)
+            match Uri.TryCreate(value, UriKind.Absolute) with
+            | true, (NonNull uri) when
+                value.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                && uri.Scheme = Uri.UriSchemeHttps
+                && uri.Host <> ""
+                && not (
+                    value
+                    |> Seq.exists (fun ch ->
+                        Char.IsWhiteSpace ch || Char.IsControl ch || ch = '\\')
+                )
+                ->
+                let pathStart = value.IndexOfAny([| '/'; '\\'; '?'; '#' |], "https://".Length)
+                let authority = if pathStart < 0 then value else value[.. pathStart - 1]
 
-    let private privateRoot (read: CliSetting -> string option) setting =
+                if authority.Contains '@' || uri.Query <> "" || uri.Fragment <> "" then
+                    refuse setting ConfigurationIssue.UrlComponentsRefused
+                elif
+                    setting = CliSetting.ServiceUrl
+                    && (uri.AbsolutePath <> "/" || (pathStart >= 0 && value[pathStart..] <> "/"))
+                then
+                    refuse setting ConfigurationIssue.OriginRequired
+                else
+                    Ok uri
+            | _ -> refuse setting ConfigurationIssue.HttpsRequired)
+
+    let private absolutePath setting (path: string) =
+        if IO.Path.IsPathFullyQualified path then
+            Ok path
+        else
+            refuse setting ConfigurationIssue.AbsolutePathRequired
+
+    let private optionalPath read setting =
         match read setting with
+        | Some path -> absolutePath setting path |> Result.map Some
         | None -> Ok None
-        | Some path when IO.Path.IsPathFullyQualified path -> Ok(Some path)
-        | _ -> invalid setting
 
-    let private configureMode read (service: Uri) (issuer: Uri) clientId =
+    let private clientId read =
+        required read CliSetting.ClientId
+        |> Result.bind (fun value ->
+            if String.IsNullOrWhiteSpace value then
+                refuse CliSetting.ClientId ConfigurationIssue.ClientIdBlank
+            elif value <> value.Trim() then
+                refuse CliSetting.ClientId ConfigurationIssue.ClientIdPadded
+            elif value.Length > CliConfigurationLimits.MaximumClientIdCodeUnits then
+                refuse CliSetting.ClientId ConfigurationIssue.ClientIdTooLong
+            else
+                Ok value)
+
+    let private mode read =
         required read CliSetting.AuthMode
-        |> Result.bind (fun mode ->
-            match mode with
-            | "interactive" ->
-                create
-                    service.AbsoluteUri
-                    issuer.AbsoluteUri
-                    clientId
-                    RemoteClientMode.Interactive
-                    None
-            | "automation" ->
-                required read CliSetting.SecretFile
-                |> Result.bind (fun path ->
-                    if not (IO.Path.IsPathFullyQualified path) then
-                        invalid CliSetting.SecretFile
-                    else
-                        create
-                            service.AbsoluteUri
-                            issuer.AbsoluteUri
-                            clientId
-                            RemoteClientMode.Automation
-                            (Some path))
-            | _ -> invalid CliSetting.AuthMode)
-
-    let private trust read value =
-        privateRoot read CliSetting.OidcTrustRoot
-        |> Result.bind (fun oidc ->
-            privateRoot read CliSetting.ServiceTrustRoot
-            |> Result.map (fun service ->
-                { value with
-                    OidcTrustRootFile = oidc
-                    ServiceTrustRootFile = service
-                }))
+        |> Result.bind (function
+            | CliConfigurationLimits.Interactive -> Ok RemoteClientMode.Interactive
+            | CliConfigurationLimits.Automation -> Ok RemoteClientMode.Automation
+            | _ -> refuse CliSetting.AuthMode ConfigurationIssue.AuthModeUnknown)
 
     let private connection read =
-        root read CliSetting.ServiceUrl
+        url read CliSetting.ServiceUrl
         |> Result.bind (fun service ->
-            if service.AbsolutePath <> "/" then
-                invalid CliSetting.ServiceUrl
-            else
-                root read CliSetting.Issuer
-                |> Result.bind (fun issuer ->
-                    required read CliSetting.ClientId
-                    |> Result.bind (fun clientId ->
-                        if
-                            String.IsNullOrWhiteSpace clientId
-                            || clientId <> clientId.Trim()
-                            || clientId.Length > CliConfigurationLimits.MaximumClientIdCodeUnits
-                        then
-                            invalid CliSetting.ClientId
-                        else
-                            Ok(service, issuer, clientId))))
+            url read CliSetting.Issuer
+            |> Result.bind (fun issuer ->
+                clientId read
+                |> Result.bind (fun id ->
+                    mode read |> Result.map (fun mode -> service, issuer, id, mode))))
 
     let private presentation read =
-        match read CliSetting.Language with
-        | Some value when not (List.contains value LocalizationPolicy.languages) ->
-            invalid CliSetting.Language
-        | _ ->
-            match read CliSetting.DisplayLocale with
-            | Some value when not (List.contains value LocalizationPolicy.displayLocales) ->
-                invalid CliSetting.DisplayLocale
-            | _ -> Ok()
+        CliLanguage.resolve
+            (fun _ -> None)
+            Map.empty
+            {
+                Language = read CliSetting.Language
+                DisplayLocale = read CliSetting.DisplayLocale
+            }
+        |> snd
+        |> Result.map ignore
+
+    let private trustPaths read =
+        optionalPath read CliSetting.OidcTrustRoot
+        |> Result.bind (fun oidc ->
+            optionalPath read CliSetting.ServiceTrustRoot
+            |> Result.map (fun service -> oidc, service))
 
     let internal fromSettings read =
-        presentation read
-        |> Result.bind (fun () -> connection read)
-        |> Result.bind (fun (service, issuer, clientId) ->
-            configureMode read service issuer clientId |> Result.bind (trust read))
+        connection read
+        |> Result.bind (fun (service, issuer, id, mode) ->
+            let secret =
+                match mode with
+                | RemoteClientMode.Interactive -> Ok None
+                | RemoteClientMode.Automation ->
+                    required read CliSetting.SecretFile
+                    |> Result.bind (absolutePath CliSetting.SecretFile)
+                    |> Result.map Some
+
+            secret
+            |> Result.bind (fun secret ->
+                trustPaths read
+                |> Result.map (fun (oidcRoot, serviceRoot) ->
+                    {
+                        Service = service
+                        Issuer = issuer
+                        ClientId = id
+                        Mode = mode
+                        SecretFile = secret
+                        OidcTrustRootFile = oidcRoot
+                        ServiceTrustRootFile = serviceRoot
+                    })))
 
     let internal validatePublic values =
         let read setting = Map.tryFind setting values
 
-        let connectionPresent =
-            [
-                CliSetting.ServiceUrl
-                CliSetting.Issuer
-                CliSetting.ClientId
-                CliSetting.AuthMode
-            ]
-            |> List.exists (fun setting -> Map.containsKey setting values)
-
-        let admittedConnection =
+        let admittedConnection () =
             if
-                not connectionPresent
-                && (Map.containsKey CliSetting.Language values
-                    || Map.containsKey CliSetting.DisplayLocale values)
+                [
+                    CliSetting.ServiceUrl
+                    CliSetting.Issuer
+                    CliSetting.ClientId
+                    CliSetting.AuthMode
+                ]
+                |> List.exists (fun setting -> Map.containsKey setting values)
             then
-                Ok()
+                connection read
+                |> Result.map (fun (service, _, _, _) ->
+                    Map.add CliSetting.ServiceUrl service.AbsoluteUri values)
             else
-                connection read |> Result.map ignore
+                Ok values
 
         presentation read
-        |> Result.bind (fun () -> admittedConnection)
-        |> Result.bind (fun () ->
-            (if connectionPresent then
-                 required read CliSetting.AuthMode
-             else
-                 Ok "interactive")
-            |> Result.bind (fun mode ->
-                if mode = "interactive" || mode = "automation" then
-                    Ok()
-                else
-                    invalid CliSetting.AuthMode))
-        |> Result.bind (fun () -> privateRoot read CliSetting.ServiceTrustRoot)
-        |> Result.bind (fun _ -> privateRoot read CliSetting.OidcTrustRoot)
-        |> Result.map ignore
+        |> Result.bind (fun () -> admittedConnection ())
+        |> Result.bind (fun values -> trustPaths read |> Result.map (fun _ -> values))
+
+    let internal settingSources environment profile =
+        InputDiagnostics.settings
+        |> List.map (fun (setting, name) ->
+            let valueSource =
+                match environment name with
+                | Some value -> Some value, "environment"
+                | None ->
+                    match Map.tryFind setting profile with
+                    | Some value -> Some value, "profile"
+                    | None -> None, "missing"
+
+            setting, valueSource)
+        |> Map.ofList
 
     let internal sources readEnvironment =
         CliProfile.location readEnvironment
         |> Result.bind (fun path ->
             CliProfile.read path
-            |> Result.map (fun profile ->
-                let values =
-                    InputDiagnostics.settings
-                    |> List.map (fun (setting, name) ->
-                        let value, source =
-                            match readEnvironment name with
-                            | Some value -> Some value, "environment"
-                            | None ->
-                                match Map.tryFind setting profile with
-                                | Some value -> Some value, "profile"
-                                | None -> None, "missing"
-
-                        setting, (value, source))
-                    |> Map.ofList
-
-                path, values))
+            |> Result.map (fun profile -> path, settingSources readEnvironment profile))
 
     let internal environment name =
         Environment.GetEnvironmentVariable name |> Option.ofObj
 
-    let load () =
-        sources environment
-        |> Result.bind (fun (_, values) -> fromSettings (fun setting -> fst values[setting]))
+    let private loadWith checkPreferences =
+        CliProfile.location environment
+        |> Result.bind CliProfile.read
+        |> Result.bind (fun profile ->
+            checkPreferences profile
+            |> Result.bind (fun () ->
+                let values = settingSources environment profile
+                fromSettings (fun setting -> fst values[setting])))
+
+    let load () = loadWith (fun _ -> Ok())
+
+    let loadWithPreferences preferences =
+        loadWith (fun profile ->
+            CliLanguage.resolve environment profile preferences |> snd |> Result.map ignore)

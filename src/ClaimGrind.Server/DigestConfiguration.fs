@@ -73,97 +73,101 @@ module internal DigestConfiguration =
 
         user, password
 
-    let load () =
-        let settings =
-            WebSettings.digest
-            |> List.map (fun setting ->
-                setting,
-                Environment.GetEnvironmentVariable(WebSettings.token setting) |> Option.ofObj)
-            |> Map.ofList
-
-        let required setting =
-            settings[setting]
-            |> Option.defaultWith (fun () ->
-                WebStartupDiagnostics.refuse (WebStartupProblem.MissingSetting setting))
-
-        if settings |> Map.forall (fun _ value -> value.IsNone) then
+    let read (validation: StartupValidation) read =
+        if WebSettings.digest |> List.forall (read >> Option.isNone) then
             None
         else
-            let host = required WebSetting.DigestSmtpHost
+            let check setting parse =
+                validation.Check(fun () ->
+                    match read setting with
+                    | Some value -> parse value
+                    | None ->
+                        WebStartupDiagnostics.refuse (WebStartupProblem.MissingSetting setting))
 
-            if Uri.CheckHostName host = UriHostNameType.Unknown then
-                invalid WebSetting.DigestSmtpHost
+            let host =
+                check WebSetting.DigestSmtpHost (fun host ->
+                    if Uri.CheckHostName host = UriHostNameType.Unknown then
+                        invalid WebSetting.DigestSmtpHost
+
+                    host)
 
             let port =
-                match
-                    Int32.TryParse(
-                        required WebSetting.DigestSmtpPort,
-                        NumberStyles.None,
-                        CultureInfo.InvariantCulture
-                    )
-                with
-                | true, value when 1 <= value && value <= 65535 -> value
-                | _ -> invalid WebSetting.DigestSmtpPort
+                check WebSetting.DigestSmtpPort (fun value ->
+                    match
+                        Int32.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture)
+                    with
+                    | true, port when 1 <= port && port <= 65535 -> port
+                    | _ -> invalid WebSetting.DigestSmtpPort)
 
             let tls =
-                match required WebSetting.DigestSmtpTls with
-                | "IMPLICIT" -> DigestSmtpTls.Implicit
-                | "STARTTLS" -> DigestSmtpTls.StartTls
-                | _ -> invalid WebSetting.DigestSmtpTls
+                check WebSetting.DigestSmtpTls (function
+                    | "IMPLICIT" -> DigestSmtpTls.Implicit
+                    | "STARTTLS" -> DigestSmtpTls.StartTls
+                    | _ -> invalid WebSetting.DigestSmtpTls)
 
             let sender =
-                required WebSetting.DigestFrom
-                |> DigestMailbox.parse
-                |> Option.defaultWith (fun () -> invalid WebSetting.DigestFrom)
-
-            let timeSource = required WebSetting.DigestTime
-            let timeFormat = "HH:mm"
+                check WebSetting.DigestFrom (fun value ->
+                    DigestMailbox.parse value
+                    |> Option.defaultWith (fun () -> invalid WebSetting.DigestFrom))
 
             let time =
-                match
-                    TimeOnly.TryParseExact(
-                        timeSource,
-                        timeFormat,
-                        CultureInfo.InvariantCulture,
-                        DateTimeStyles.None
-                    )
-                with
-                | true, value when
-                    value.ToString(timeFormat, CultureInfo.InvariantCulture) = timeSource
-                    ->
-                    value
-                | _ -> invalid WebSetting.DigestTime
+                check WebSetting.DigestTime (fun (value: string) ->
+                    let format = "HH:mm"
 
-            let language = settings[WebSetting.DigestLanguage] |> Option.defaultValue "en"
+                    match
+                        TimeOnly.TryParseExact(
+                            value,
+                            format,
+                            CultureInfo.InvariantCulture,
+                            DateTimeStyles.None
+                        )
+                    with
+                    | true, time when time.ToString(format, CultureInfo.InvariantCulture) = value ->
+                        time
+                    | _ -> invalid WebSetting.DigestTime)
+
+            let language = read WebSetting.DigestLanguage |> Option.defaultValue "en"
 
             if not (List.contains language LocalizationPolicy.languages) then
-                invalid WebSetting.DigestLanguage
+                validation.Add(WebStartupProblem.InvalidSetting WebSetting.DigestLanguage)
 
             let smtpCredentials =
-                settings[WebSetting.DigestSmtpCredentialsFile] |> Option.map credentials
+                read WebSetting.DigestSmtpCredentialsFile
+                |> Option.bind (fun path -> validation.Check(fun () -> credentials path))
 
-            let trustRoot =
-                settings[WebSetting.DigestSmtpCaCertFile]
-                |> Option.map (
-                    PrivateTrustRoot.load (
-                        WebStartupProblem.InvalidSetting WebSetting.DigestSmtpCaCertFile
-                    )
+            match host, port, tls, sender, time with
+            | Some host, Some port, Some tls, Some sender, Some time ->
+                Some
+                    {
+                        Smtp =
+                            {
+                                Host = host
+                                Port = port
+                                Tls = tls
+                                Credentials = smtpCredentials
+                                TrustRoot = None
+                                From = sender
+                            }
+                        Time = time
+                        Language = language
+                    }
+            | _ -> None
+
+    let loadTrustRoot path configuration =
+        let trustRoot =
+            path
+            |> Option.map (
+                PrivateTrustRoot.load (
+                    WebStartupProblem.InvalidSetting WebSetting.DigestSmtpCaCertFile
                 )
+            )
 
-            Some
-                {
-                    Smtp =
-                        {
-                            Host = host
-                            Port = port
-                            Tls = tls
-                            Credentials = smtpCredentials
-                            TrustRoot = trustRoot
-                            From = sender
-                        }
-                    Time = time
-                    Language = language
+        { configuration with
+            Smtp =
+                { configuration.Smtp with
+                    TrustRoot = trustRoot
                 }
+        }
 
     let dispose (configuration: DigestConfiguration) =
         configuration.Smtp.TrustRoot |> Option.iter _.Dispose()

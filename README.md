@@ -35,7 +35,7 @@ run `claimgrind work views` to inspect work queues or `claimgrind operation get 
 | Host, administer, back up or restore | [Operating](docs/operating.md) |
 | Integrate a client or automate work | [Integrating](docs/integrating.md) |
 | Find verbs and flags | `claimgrind help` |
-| Find exit codes | `claimgrind help exit-codes` |
+| Find exit codes | `claimgrind help exit-codes` or `claimgrind-server help exit-codes` |
 | Build, change and verify source | [Contributing](docs/contributing.md) |
 | Trace a behavior to its source and checks | [Source guide](docs/source-guide.md) |
 | Understand project terms | [Glossary](docs/glossary.md) |

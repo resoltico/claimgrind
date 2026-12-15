@@ -24,9 +24,119 @@
     "source": "b52b0a24f7df",
     "machineMade": true
   },
-  "cli.configurationIssue": {
-    "text": "{setting}：{issue}。",
-    "source": "400400a0cc9b",
+  "cli.configuration.missing": {
+    "text": "必须设置 {setting}。",
+    "source": "28d5703de7bf",
+    "machineMade": true
+  },
+  "cli.configuration.httpsRequired": {
+    "text": "{setting} 必须是绝对 HTTPS 网址。",
+    "source": "9ad0491c3fd0",
+    "machineMade": true
+  },
+  "cli.configuration.urlComponentsRefused": {
+    "text": "{setting} 不得包含用户信息、查询或片段。",
+    "source": "a75d593b3926",
+    "machineMade": true
+  },
+  "cli.configuration.originRequired": {
+    "text": "{setting} 必须是不含路径的 HTTPS 源。",
+    "source": "8b9763702222",
+    "machineMade": true
+  },
+  "cli.configuration.issuerExactMatch": {
+    "text": "{setting} 必须与提供方的签发者标识符完全一致，包括大小写和末尾斜杠。",
+    "source": "7109f8d45952",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdBlank": {
+    "text": "{setting} 必须包含客户端标识符。",
+    "source": "3fe73e047b1f",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdPadded": {
+    "text": "{setting} 首尾不得有空白字符。",
+    "source": "7e5eb936dc5b",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdTooLong": {
+    "text": "{setting} 的长度不得超过 {limit} 个 UTF-16 代码单元。",
+    "source": "6650831355ec",
+    "machineMade": true
+  },
+  "cli.configuration.authModeUnknown": {
+    "text": "{setting} 必须使用以下值之一：{allowed}。",
+    "source": "df3680d73c1c",
+    "machineMade": true
+  },
+  "cli.configuration.absolutePathRequired": {
+    "text": "{setting} 必须是绝对文件路径。",
+    "source": "5f253603bff5",
+    "machineMade": true
+  },
+  "cli.configuration.privateInputRefused": {
+    "text": "ClaimGrind 无法将 {setting} 指定的文件作为私有输入文件读取。",
+    "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootInvalid": {
+    "text": "{setting} 必须指向有效的 PEM 证书颁发机构证书。",
+    "source": "cfbf98c532e4",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootRequiresLocalEndpoint": {
+    "text": "{setting} 只允许用于本地 HTTPS 端点。",
+    "source": "267c89231790",
+    "machineMade": true
+  },
+  "cli.configuration.languageUnknown": {
+    "text": "{setting} 必须指定一种受支持的语言：{allowed}。",
+    "source": "2737974fc1b6",
+    "machineMade": true
+  },
+  "cli.configuration.displayLocaleUnknown": {
+    "text": "{setting} 必须指定一种受支持的显示区域设置：{allowed}。",
+    "source": "c5745a8a5d46",
+    "machineMade": true
+  },
+  "cli.configuration.profileInvalid": {
+    "text": "ClaimGrind 无法读取或写入有效的私有 {setting} 文件。",
+    "source": "ecba0e99ac81",
+    "machineMade": true
+  },
+  "cli.configuration.profileLocationInvalid": {
+    "text": "ClaimGrind 需要绝对配置目录才能找到 {setting}。",
+    "source": "7de8d19b9247",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "请为 {setting} 指定目标目录的绝对路径。",
+    "source": "650e518de3ce",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "{setting} 的目标目录已有配置文件。",
+    "source": "f3f337b0e4c5",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "ClaimGrind 无法在 {setting} 的目标目录写入私有配置文件。",
+    "source": "d00917483c28",
+    "machineMade": true
+  },
+  "cli.configuration.platformUnsupported": {
+    "text": "ClaimGrind 需要 macOS 或 Linux 才能在远程命令中使用 {setting}。",
+    "source": "dfb0b53c9e56",
+    "machineMade": true
+  },
+  "cli.configuration.runConfigurationCommand": {
+    "text": "请运行 `{command}`。",
+    "source": "7260e31938e2",
+    "machineMade": true
+  },
+  "cli.configuration.configureSettingRequired": {
+    "text": "请至少提供一项设置。",
+    "source": "9e75ff3f7110",
     "machineMade": true
   },
   "cli.delivery.unresolved": {
@@ -42,11 +152,6 @@
   "cli.failure.CANCELLED": {
     "text": "请求已取消。",
     "source": "cef7146670a6",
-    "machineMade": true
-  },
-  "cli.failure.CONFIGURATION_INVALID": {
-    "text": "CLI 配置无效。",
-    "source": "cbc456852dbe",
     "machineMade": true
   },
   "cli.failure.CONTRACT_MISMATCH": {
@@ -480,8 +585,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} 成功。\n{rejected} 请求被拒绝。\n{failed} 失败；重试前请检查送达状态。\n{unknown} 结果未知；请检查原始操作。\n{usage} 用法错误。\n{internalError} 本地 CLI 错误。\n{cancelled} 已取消。",
-    "source": "26e472e5465d",
+    "text": "{success} 成功。\n{rejected} 请求被拒绝。\n{failed} 失败；重试前请检查送达状态。\n{unknown} 结果未知；请检查原始操作。\n{usage} 用法错误。\n{internalError} 本地 CLI 错误。\n{configuration} 请先修正本地配置，再重试。\n{cancelled} 已取消。",
+    "source": "783e48fa9ebd",
     "machineMade": true
   },
   "cli.family.payment": {

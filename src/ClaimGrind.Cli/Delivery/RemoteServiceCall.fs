@@ -228,8 +228,7 @@ module RemoteServiceCall =
     let send (client: HttpClient) (access: Access) frame beforeSend (cancelled: CancellationToken) =
         if Api.requiresInstallation (Frames.endpoint frame) && access.InstallationId.IsNone then
             System.Threading.Tasks.Task.FromResult(
-                CliReply.local ClientFailure.Configuration
-                |> CliReply.transportFailure frame false
+                CliReply.local ClientFailure.Unexpected |> CliReply.transportFailure frame false
             )
         elif
             Api.terminatesSessions (Frames.endpoint frame)
