@@ -551,8 +551,12 @@ let private physicalAncestorThroughAlias () =
     let owned = Directory.CreateTempSubdirectory "claimgrind-journal-physical-"
 
     try
-        let physical = Directory.CreateDirectory(Path.Combine(owned.FullName, "physical")).FullName
-        let aliases = Directory.CreateDirectory(Path.Combine(owned.FullName, "aliases")).FullName
+        let physical =
+            Directory.CreateDirectory(Path.Combine(owned.FullName, "physical")).FullName
+
+        let aliases =
+            Directory.CreateDirectory(Path.Combine(owned.FullName, "aliases")).FullName
+
         let stateHome = Path.Combine(physical, "unpublished-state")
         let alias = Path.Combine(aliases, "state")
         Directory.CreateSymbolicLink(alias, stateHome) |> ignore
