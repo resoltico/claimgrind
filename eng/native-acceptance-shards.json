@@ -43,6 +43,7 @@
     "fresh Compose qualification.deployment failure stages are bounded and closed",
     "fresh Compose qualification.fresh Compose owner login and session restart use generated private inputs",
     "Playwright report rejects expected failures and incomplete results",
+    "published readiness retries a canceled individual health probe",
     "initializer diagnostics retain only admitted fault tokens",
     "published CLI browser ownership.driver cleanup completes before another invocation",
     "published CLI browser ownership.successful authentication requires bounded closed cleanup evidence",

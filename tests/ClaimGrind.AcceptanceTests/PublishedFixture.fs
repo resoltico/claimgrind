@@ -62,13 +62,13 @@ let private controlClient certificate observe =
 let browserRelay origin backend certificate directory =
     new HttpsProxy.Proxy(origin, backend, certificate, pinnedHandler certificate ignore, directory)
 
-let private awaitReady (http: HttpClient) (origin: string) (web: PublishedProcesses.Web) =
+let internal awaitReady (http: HttpClient) (origin: string) hasExited =
     task {
         use deadline = new CancellationTokenSource(TimeSpan.FromSeconds(90.))
         let mutable ready = false
 
         while not ready do
-            if web.HasExited then
+            if hasExited () then
                 failtest "Published Web exited before readiness; see private fixture logs."
 
             deadline.Token.ThrowIfCancellationRequested()
@@ -76,8 +76,9 @@ let private awaitReady (http: HttpClient) (origin: string) (web: PublishedProces
             try
                 use! response = http.GetAsync(origin + "/health/ready", deadline.Token)
                 ready <- response.IsSuccessStatusCode
-            with :? HttpRequestException ->
-                ()
+            with
+            | :? HttpRequestException -> ()
+            | :? OperationCanceledException when not deadline.IsCancellationRequested -> ()
 
             if not ready then
                 do! Task.Delay(250, deadline.Token)
@@ -499,7 +500,7 @@ type Fixture(?corePermits: int) =
                 )
 
             web <- Some replacement
-            do! awaitReady http origin replacement
+            do! awaitReady http origin (fun () -> replacement.HasExited)
         }
 
     member this.ReplaceWebCertificate() =
@@ -570,7 +571,7 @@ type Fixture(?corePermits: int) =
                 task {
                     try
                         secondary ()
-                        do! awaitReady http origin additional
+                        do! awaitReady http origin (fun () -> additional.HasExited)
                         let! result = action (primary, secondary)
                         return Ok result
                     with error ->
@@ -750,7 +751,7 @@ type Fixture(?corePermits: int) =
             let host = new PublishedProcesses.Web(webBinary, values, directory)
             web <- Some host
             do! proxy.Start()
-            do! awaitReady http origin host
+            do! awaitReady http origin (fun () -> host.HasExited)
             serviceEnvironment["CLAIMGRIND_SERVICE_URL"] <- origin + "/"
             serviceEnvironment["CLAIMGRIND_OIDC_ISSUER"] <- identity.Issuer
             serviceEnvironment["CLAIMGRIND_OIDC_CLIENT_ID"] <- "service"

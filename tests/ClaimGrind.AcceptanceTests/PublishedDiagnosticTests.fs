@@ -197,3 +197,32 @@ let tests =
     testCaseAsync
         "published production storage diagnostics are correlated bounded and secret-free"
         (async { do! qualify () |> Async.AwaitTask })
+
+[<Tests>]
+let readiness =
+    testCaseAsync
+        "published readiness retries a canceled individual health probe"
+        (async {
+            let mutable calls = 0
+
+            use transport =
+                { new HttpMessageHandler() with
+                    override _.SendAsync(_, _) =
+                        calls <- calls + 1
+
+                        if calls = 1 then
+                            Task.FromCanceled<HttpResponseMessage>(
+                                System.Threading.CancellationToken(true)
+                            )
+                        else
+                            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK))
+                }
+
+            use client = new HttpClient(transport, false)
+
+            do!
+                PublishedFixture.awaitReady client "https://synthetic.example" (fun () -> false)
+                |> Async.AwaitTask
+
+            Expect.equal calls 2 "A failed probe does not consume the whole readiness deadline"
+        })
