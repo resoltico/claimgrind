@@ -70,6 +70,115 @@ let private invokeWith environment arguments =
 let private invoke =
     invokeWith [ "CLAIMGRIND_CONNECTION_FILE", "/private/missing-configuration-free-witness" ]
 
+let private startupProblems settings args =
+    async {
+        let! exit, stdout, stderr = invokeWith settings args |> Async.AwaitTask
+
+        Expect.equal
+            (exit, stdout)
+            (78, "")
+            "Startup validation uses only stderr and exits before runtime"
+
+        Expect.hasLength
+            (stderr.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            1
+            "One stderr record"
+
+        use record = JsonDocument.Parse stderr
+
+        Expect.equal
+            (record.RootElement.GetProperty("kind").GetString())
+            "STARTUP_FAILURE"
+            "Startup fault envelope"
+
+        return
+            record.RootElement.GetProperty("problems").EnumerateArray()
+            |> Seq.map (fun issue ->
+                issue.GetProperty("setting").GetString() |> nonNull,
+                issue.GetProperty("code").GetString() |> nonNull)
+            |> List.ofSeq
+    }
+
+let private connectionAndPermitProblems () =
+    async {
+        let directory =
+            ClaimGrind.TestSupport.PrivateTestPaths.newPrivateDirectory "claimgrind-pool-preflight-"
+
+        try
+            let connection = Path.Combine(directory, "connection")
+            let connectionSetting = "CLAIMGRIND_CONNECTION_FILE"
+            let permits = "CLAIMGRIND_WEB_CORE_PERMITS"
+            let invalidPermit = permits, "SETTING_INVALID"
+            let insufficient = connectionSetting, "POOL_CAPACITY_INSUFFICIENT"
+            let invalidConnection = connectionSetting, "CONNECTION_FILE_INVALID"
+
+            for contents, withValidPermits, withoutValidPermits in
+                [
+                    "broken connection settings", [ invalidConnection ], [ invalidConnection ]
+                    "Host=localhost;Pooling=false", [ insufficient ], [ insufficient ]
+                    "Host=localhost;Maximum Pool Size=1", [ insufficient ], []
+                    "Host=localhost;Maximum Pool Size=15", [], []
+                ] do
+                File.WriteAllText(connection, contents)
+                File.SetUnixFileMode(connection, UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
+
+                for settings, expected in
+                    [
+                        [ connectionSetting, connection ], withValidPermits
+                        [ connectionSetting, connection; permits, "bad" ],
+                        invalidPermit :: withoutValidPermits
+                    ] do
+                    let! all = startupProblems settings [ "serve" ]
+
+                    let selected =
+                        all
+                        |> List.filter (fun (setting, _) ->
+                            setting = connectionSetting || setting = permits)
+
+                    Expect.equal
+                        (List.sort selected)
+                        (List.sort expected)
+                        $"Pool admission for {contents}"
+        finally
+            Directory.Delete(directory, true)
+    }
+
+let private probeTrustAndBindingProblems () =
+    async {
+        let origin = "CLAIMGRIND_WEB_ORIGIN"
+        let address = "CLAIMGRIND_WEB_LISTEN_ADDRESS"
+        let ca = "CLAIMGRIND_WEB_PROBE_CA_CERT_FILE"
+
+        let unusedFile =
+            Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pem")
+
+        let invalidAddress = address, "SETTING_INVALID"
+        let localOnly = ca, "LOCAL_ENDPOINT_REQUIRED"
+        let publicOrigin = origin, "https://claims.example.invalid/"
+
+        for args in [ [ "serve" ]; [ "probe"; "ready" ] ] do
+            for settings, expected in
+                [
+                    [ publicOrigin; ca, unusedFile ], [ localOnly ]
+                    [ publicOrigin; address, "bad"; ca, unusedFile ], [ invalidAddress; localOnly ]
+                    [ origin, "https://localhost/"; address, "bad"; ca, unusedFile ],
+                    [ invalidAddress ]
+                    [ origin, "bad"; address, "bad"; ca, unusedFile ],
+                    [ origin, "ORIGIN_INVALID"; invalidAddress ]
+                ] do
+                let! all = startupProblems settings args
+
+                let selected =
+                    all
+                    |> List.filter (fun (setting, _) ->
+                        setting = origin || setting = address || setting = ca)
+
+                Expect.equal
+                    (List.sort selected)
+                    (List.sort expected)
+                    "Probe trust scope depends on the admitted origin"
+    }
+
 [<Tests>]
 let tests =
     testList
@@ -225,6 +334,12 @@ let tests =
                             problem
                             "Independent path and binding errors are accumulated"
                 })
+            testCaseAsync
+                "connection admission still reports independent faults with invalid permits"
+                (connectionAndPermitProblems ())
+            testCaseAsync
+                "probe CA scope still uses the admitted origin with an invalid listen address"
+                (probeTrustAndBindingProblems ())
             testCase "every host path has exactly one route and a nonempty log name" (fun () ->
                 let paths = HostPaths.all |> List.map _.Path
                 Expect.equal (Set.ofList paths |> Set.count) paths.Length "Route paths are unique"

@@ -145,6 +145,9 @@ module internal CliProfile =
         |> JsonValue.Object
         |> WireWriter.indentedBytes
 
+    let private refuseCopy issue =
+        Error(ClientFailure.ConfigurationIssue(CliSetting.CopyDestination, issue))
+
     /// The caller validates public values first. No environment-derived value is written implicitly.
     let private writeTo replace path (values: Map<CliSetting, string>) =
         let targetDirectory = Path.GetDirectoryName(path: string) |> nonNull
@@ -184,23 +187,33 @@ module internal CliProfile =
                             stream.Write bytes
                             stream.Flush(true)
 
-                        File.Move(temporary, path, replace)
-                        Ok())
+                        if replace then
+                            File.Move(temporary, path, overwrite = true)
+                            Ok()
+                        else
+                            match ExclusiveFilePublication.publish temporary path with
+                            | Ok() -> Ok()
+                            | Error ExclusiveFilePublication.Refusal.Occupied ->
+                                refuseCopy ConfigurationIssue.CopyDestinationExists
+                            | Error(ExclusiveFilePublication.Refusal.Io _) ->
+                                refuseCopy ConfigurationIssue.CopyDestinationRefused)
             with
             | :? IOException
             | :? UnauthorizedAccessException
             | :? ArgumentException
             | :? NotSupportedException -> invalid ()
         finally
-            if File.Exists temporary then
-                File.Delete temporary
+            // A cleanup error cannot retract a completed publication.
+            try
+                if File.Exists temporary then
+                    File.Delete temporary
+            with
+            | :? IOException
+            | :? UnauthorizedAccessException -> ()
 
     let write path values = writeTo true path values
 
     let writeFresh (configHome: string) values =
-        let refuse issue =
-            Error(ClientFailure.ConfigurationIssue(CliSetting.CopyDestination, issue))
-
         let occupied path =
             try
                 File.Exists path || Directory.Exists path || (FileInfo path).LinkTarget <> null
@@ -211,17 +224,16 @@ module internal CliProfile =
             | :? NotSupportedException -> false
 
         if OperatingSystem.IsWindows() then
-            refuse ConfigurationIssue.PlatformUnsupported
+            refuseCopy ConfigurationIssue.PlatformUnsupported
         elif not (Path.IsPathFullyQualified configHome) then
-            refuse ConfigurationIssue.CopyDestinationNotAbsolute
+            refuseCopy ConfigurationIssue.CopyDestinationNotAbsolute
         else
             let path = Path.Combine(configHome, "claimgrind", "profile.json")
 
             if occupied path then
-                refuse ConfigurationIssue.CopyDestinationExists
+                refuseCopy ConfigurationIssue.CopyDestinationExists
             else
-                // The no-replace move also rejects a destination created during this copy.
                 match writeTo false path values with
-                | Ok() -> Ok()
-                | Error _ when occupied path -> refuse ConfigurationIssue.CopyDestinationExists
-                | Error _ -> refuse ConfigurationIssue.CopyDestinationRefused
+                | Error(ClientFailure.ConfigurationIssue(CliSetting.Profile, _)) ->
+                    refuseCopy ConfigurationIssue.CopyDestinationRefused
+                | outcome -> outcome

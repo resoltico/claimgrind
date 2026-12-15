@@ -6,6 +6,8 @@ open System.Diagnostics
 open System.IO
 open System.Text
 open System.Text.Json
+open System.Threading
+open System.Threading.Tasks
 open ClaimGrind.Cli
 open ClaimGrind.Domain
 open ClaimGrind.TestSupport
@@ -1138,11 +1140,134 @@ let private copyDestination directory cli =
             issue
             "Names the copy destination problem"
 
+    let elsewhere = Path.Combine(directory, "elsewhere")
+    let nested = Directory.CreateDirectory(Path.Combine(elsewhere, "nested")).FullName
+    let alias = Path.Combine(directory, "alias")
+    Directory.CreateSymbolicLink(alias, nested) |> ignore
+    let requested = Path.Combine(alias, "..", "normalized-destination")
+
+    let admitted =
+        Path.Combine(directory, "normalized-destination", "claimgrind", "profile.json")
+
+    let shadow = Path.Combine(elsewhere, "normalized-destination")
+
+    let copy =
+        invoke cli environment [ "configure"; "--copy-with-system-trust"; requested ]
+
+    Expect.equal copy.ExitCode 0 "Publication uses the managed path that staged the profile"
+
+    Expect.sequenceEqual
+        (File.ReadAllBytes admitted)
+        (snd snapshots.Head)
+        "The normalized path receives the complete source"
+
+    Expect.isFalse (Directory.Exists shadow) "The symbolic-link parent leads to no writes"
+
     for path, bytes in snapshots do
         Expect.sequenceEqual
             (File.ReadAllBytes path)
             bytes
             "Both original profiles retain their bytes"
+
+let private concurrentCopies directory cli =
+    let profilePath home =
+        Path.Combine(home, "claimgrind", "profile.json")
+
+    let sources =
+        [| "en"; "de"; "ja"; "lv"; "es"; "ar"; "ko"; "zh-Hans" |]
+        |> Array.map (fun language ->
+            let home = Path.Combine(directory, language)
+            let environment = Dictionary<string, string>()
+            environment["HOME"] <- directory
+            environment["XDG_CONFIG_HOME"] <- home
+            let seeded = invoke cli environment [ "configure"; "--language"; language ]
+            Expect.equal seeded.ExitCode 0 "Each writer starts with a distinct private profile"
+            environment, profilePath home, File.ReadAllBytes(profilePath home))
+
+    for round in 1..8 do
+        let home = Path.Combine(directory, string round)
+        let path = profilePath home
+
+        let mode =
+            UnixFileMode.UserRead ||| UnixFileMode.UserWrite ||| UnixFileMode.UserExecute
+
+        Directory.CreateDirectory((Path.GetDirectoryName path |> nonNull), mode)
+        |> ignore
+
+        use start = new Barrier(sources.Length)
+
+        let writers =
+            sources
+            |> Array.map (fun (environment, _, bytes) ->
+                Task.Factory.StartNew(
+                    (fun () ->
+                        Expect.isTrue
+                            (start.SignalAndWait(TimeSpan.FromSeconds 10.))
+                            "Writers start together"
+
+                        let copied =
+                            invoke
+                                cli
+                                environment
+                                [
+                                    "configure"
+                                    "--copy-with-system-trust"
+                                    home
+                                    "--format"
+                                    "json"
+                                ]
+
+                        Expect.isEmpty copied.StandardError "JSON copy outcomes use stdout"
+
+                        if copied.ExitCode <> 0 then
+                            Expect.equal
+                                copied.ExitCode
+                                78
+                                "A competing copy is a configuration refusal"
+
+                            use frame = JsonDocument.Parse copied.StandardOutput
+
+                            let failure =
+                                frame.RootElement
+                                    .GetProperty("result")
+                                    .GetProperty("localFailure")
+
+                            Expect.equal
+                                (failure.GetProperty("issue").GetString())
+                                "COPY_DESTINATION_EXISTS"
+                                "A competing copy reports the occupied destination"
+
+                        copied.ExitCode, bytes),
+                    CancellationToken.None,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default
+                ))
+
+        let outcomes = Task.WhenAll(writers).GetAwaiter().GetResult()
+
+        let winners =
+            outcomes
+            |> Array.choose (fun (code, bytes) -> if code = 0 then Some bytes else None)
+
+        Expect.hasLength winners 1 "Exactly one concurrent writer acknowledges publication"
+
+        Expect.sequenceEqual
+            (File.ReadAllBytes path)
+            winners[0]
+            "The acknowledged writer supplied the complete profile"
+
+        Expect.equal (File.GetUnixFileMode path) privateMode "The published profile is private"
+
+        Expect.sequenceEqual
+            (Directory.GetFileSystemEntries((Path.GetDirectoryName path |> nonNull)))
+            [ path ]
+            "Copies remove staging entries"
+
+    for _, path, original in sources do
+        Expect.sequenceEqual
+            (File.ReadAllBytes path)
+            original
+            "Competing copy sources retain their original bytes"
 
 [<Tests>]
 let tests =
@@ -1168,6 +1293,9 @@ let tests =
             testCase
                 "copy faults identify the destination and preserve both profiles"
                 (withCli (fun _ directory cli -> copyDestination directory cli))
+            testCase
+                "concurrent profile copies acknowledge only the writer whose private bytes survive"
+                (withCli (fun _ directory cli -> concurrentCopies directory cli))
             testCase
                 "native terminal history, inherited signals, EOF and automation refusal"
                 (withCli terminal)

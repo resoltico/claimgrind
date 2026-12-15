@@ -75,7 +75,20 @@ module Configuration =
         |> Option.map (boundedInt setting maximum)
         |> Option.defaultValue fallback
 
-    let private validateBinding (validation: StartupValidation) read =
+    let private trustPath (validation: StartupValidation) read setting origin =
+        match read setting with
+        | Some(_: string) when origin |> Option.exists (HttpsOrigins.isLocal >> not) ->
+            validation.Add(WebStartupProblem.LocalEndpointRequired setting)
+            None
+        | Some path ->
+            validation.Check(fun () ->
+                if not (Path.IsPathFullyQualified path) then
+                    invalid setting
+
+                path)
+        | None -> None
+
+    let private bindingAndProbeTrust (validation: StartupValidation) read =
         let origin =
             validation.Check(fun () ->
                 optionalText read WebSetting.Origin
@@ -93,39 +106,25 @@ module Configuration =
             |> Option.bind (fun value ->
                 validation.Check(fun () -> boundedInt WebSetting.ListenPort 65535 value))
 
-        match origin, address with
-        | Some origin, Some address ->
-            Some
-                {
-                    Origin = origin
-                    ListenAddress = address
-                    ListenPort = defaultArg port origin.Port
-                }
-        | _ -> None
+        let binding =
+            match origin, address with
+            | Some origin, Some address ->
+                Some
+                    {
+                        Origin = origin
+                        ListenAddress = address
+                        ListenPort = defaultArg port origin.Port
+                    }
+            | _ -> None
 
-    let private trustPath (validation: StartupValidation) read setting origin =
-        match read setting with
-        | Some(_: string) when origin |> Option.exists (HttpsOrigins.isLocal >> not) ->
-            validation.Add(WebStartupProblem.LocalEndpointRequired setting)
-            None
-        | Some path ->
-            validation.Check(fun () ->
-                if not (Path.IsPathFullyQualified path) then
-                    invalid setting
+        let root =
+            trustPath validation (optionalText read) WebSetting.ProbeCaCertFile origin
 
-                path)
-        | None -> None
+        binding, root
 
     let internal probeConfiguration () =
         let validation = StartupValidation()
-        let binding = validateBinding validation WebSettings.read
-
-        let root =
-            trustPath
-                validation
-                (optionalText WebSettings.read)
-                WebSetting.ProbeCaCertFile
-                (Option.map _.Origin binding)
+        let binding, root = bindingAndProbeTrust validation WebSettings.read
 
         match validation.Problems with
         | [] -> Option.get binding, root
@@ -261,10 +260,7 @@ module Configuration =
                 |> Option.defaultWith (fun () ->
                     WebStartupDiagnostics.refuse WebStartupProblem.DataKeyFileInvalid))
 
-        let binding = validateBinding validation read
-
-        trustPath validation normal WebSetting.ProbeCaCertFile (Option.map _.Origin binding)
-        |> ignore
+        let binding, _ = bindingAndProbeTrust validation read
 
         let permits =
             validation.Check(fun () ->
@@ -298,26 +294,31 @@ module Configuration =
 
         let hasDigest = WebSettings.digest |> List.exists (read >> Option.isSome)
 
-        let pool setting work =
-            try
-                if not (work ()) then
-                    validation.Add(WebStartupProblem.PoolCapacityInsufficient setting)
-            with :? ArgumentException ->
+        let checkPool setting minimum connection =
+            match Runtime.connectionPoolCapacity connection with
+            | Error RuntimePoolRefusal.InvalidConnectionString ->
                 validation.Add(WebStartupProblem.ConnectionFileInvalid setting)
+            | Error RuntimePoolRefusal.PoolingDisabled ->
+                validation.Add(WebStartupProblem.PoolCapacityInsufficient setting)
+            | Ok capacity ->
+                minimum
+                |> Option.iter (fun needed ->
+                    if capacity < needed then
+                        validation.Add(WebStartupProblem.PoolCapacityInsufficient setting))
 
-        match configuredConnection, permits with
-        | Some connection, Some permits ->
-            let minimum =
-                AdmissionPolicy.minimumPoolCapacity permits
-                + (if hasDigest then AdmissionPolicy.digest else 0)
+        let primaryMinimum =
+            permits
+            |> Option.map (fun count ->
+                AdmissionPolicy.minimumPoolCapacity count
+                + (if hasDigest then AdmissionPolicy.digest else 0))
 
-            pool WebSetting.ConnectionFile (fun () -> Runtime.supportsCapacity minimum connection)
-        | _ -> ()
+        configuredConnection
+        |> Option.iter (checkPool WebSetting.ConnectionFile primaryMinimum)
 
         witnessConnection
-        |> Option.iter (fun connection ->
-            pool WebSetting.WitnessConnectionFile (fun () ->
-                Runtime.supportsWitnessCapacity connection))
+        |> Option.iter (
+            checkPool WebSetting.WitnessConnectionFile (Some Runtime.minimumWitnessPoolCapacity)
+        )
 
         let metrics =
             read WebSetting.MetricsStatsdHost

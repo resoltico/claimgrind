@@ -878,8 +878,10 @@ claimgrind_copy_home="$(mktemp -d)" &&
 
 Use `--trust-endpoint oidc` for the issuer. Omitting `--trust-endpoint` removes both
 roots from the copy. The copy requires an absolute destination directory, keeps the
-original profile, and refuses to overwrite an existing destination profile. Other
-environment overrides retain their precedence.
+original profile, and refuses to overwrite an existing destination profile. If
+several copies compete for one destination, only the one that publishes the profile
+succeeds. The destination filesystem must support hard links. Other environment
+overrides retain their precedence.
 
 ### CLI language and display locale
 

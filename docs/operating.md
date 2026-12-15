@@ -729,7 +729,10 @@ For example, `SETTING_REQUIRED` names a missing setting, `OIDC_IDENTIFIERS_OVERL
 setting that shares an identifier, and `ASSETS_MISSING` calls for installing the complete published
 distribution. When stderr is a terminal, the record is followed by repair guidance. Use
 `claimgrind-server serve --help` to identify the required settings. Certificate and runtime-open
-failures are reported as they occur after independent settings have been validated.
+failures are reported as they occur after independent settings have been validated. Connection file
+syntax and disabled pooling can be reported even when the core permit count is invalid. The host checks the
+primary pool's numeric minimum once the permit count is valid. The probe CA scope uses the validated
+public origin even when a listener setting is invalid.
 
 Startup verifies the configured witness before opening admission. During service operation,
 `/health/live` reports process liveness. `/health/ready` requires open admission and fresh successful

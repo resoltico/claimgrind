@@ -19,6 +19,7 @@
     <Compile Include="Grammar/CliCommands.fs" />
     <Compile Include="Grammar/TaskRouting.fs" />
     <Compile Include="Grammar/CommandGrammar.fs" />
+    <Compile Include="Delivery/ExclusiveFilePublication.fs" />
     <Compile Include="Authentication/CliProfile.fs" />
     <Compile Include="Authentication/CliLanguage.fs" />
     <Compile Include="Authentication/RemoteConfiguration.fs" />
