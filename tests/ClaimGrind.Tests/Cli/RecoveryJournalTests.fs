@@ -1,6 +1,7 @@
 module ClaimGrind.Tests.RecoveryJournalTests
 
 open System
+open System.Diagnostics
 open System.IO
 open System.Text.Json
 open Expecto
@@ -9,6 +10,7 @@ open ClaimGrind.Domain
 open ClaimGrind.Application.Contracts
 open ClaimGrind.Json
 open ClaimGrind.Wire
+open ClaimGrind.TestSupport
 
 let private record (attempt: string) : RecoveryIdentity =
     {
@@ -241,74 +243,118 @@ let localListing =
         finally
             root.Delete true)
 
-[<Tests>]
-let processTermination =
-    testCase "an abruptly terminated publisher leaves a complete recoverable attempt" (fun () ->
-        let owned = Directory.CreateTempSubdirectory "claimgrind-journal-process-"
+let private publishedAttempt mask precreate =
+    let owned = Directory.CreateTempSubdirectory "claimgrind-journal-process-"
 
-        try
-            let directory = Path.Combine(owned.FullName, "state")
-            let script = Path.Combine(owned.FullName, "publisher.fsx")
-            let binary = typeof<RecoveryIdentity>.Assembly.Location
-            let testBinary = System.Reflection.Assembly.GetExecutingAssembly().Location
-            let quote (text: string) = JsonSerializer.Serialize text
+    try
+        let directory = Path.Combine(owned.FullName, "state", "claimgrind")
 
-            File.WriteAllText(
-                script,
-                "#I "
-                + quote (Path.GetDirectoryName binary |> nonNull)
-                + "\n#I "
-                + quote (Path.GetDirectoryName testBinary |> nonNull)
-                + "\n#r "
-                + quote testBinary
-                + "\nClaimGrind.Tests.RecoveryJournalProcess.publish fsi.CommandLineArgs[1]\n"
+        let directoryMode =
+            UnixFileMode.UserRead ||| UnixFileMode.UserWrite ||| UnixFileMode.UserExecute
+
+        if precreate then
+            Directory.CreateDirectory(directory, directoryMode) |> ignore
+
+        let script = Path.Combine(owned.FullName, "publisher.fsx")
+        let binary = typeof<RecoveryIdentity>.Assembly.Location
+        let testBinary = System.Reflection.Assembly.GetExecutingAssembly().Location
+        let quote (text: string) = JsonSerializer.Serialize text
+
+        File.WriteAllText(
+            script,
+            "#I "
+            + quote (Path.GetDirectoryName binary |> nonNull)
+            + "\n#I "
+            + quote (Path.GetDirectoryName testBinary |> nonNull)
+            + "\n#r "
+            + quote testBinary
+            + "\nClaimGrind.Tests.RecoveryJournalProcess.publish fsi.CommandLineArgs[1] (System.UInt32.Parse fsi.CommandLineArgs[2])\n"
+        )
+
+        let start =
+            ProcessStartInfo(
+                "dotnet",
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
             )
 
-            let start =
-                System.Diagnostics.ProcessStartInfo(
+        for argument in [ "fsi"; "--nologo"; "--exec"; script; directory; string mask ] do
+            start.ArgumentList.Add argument
+
+        use child = Process.Start(start) |> nonNull
+        let errors = child.StandardError.ReadToEndAsync()
+
+        try
+            let line =
+                child.StandardOutput
+                    .ReadLineAsync()
+                    .WaitAsync(TimeSpan.FromSeconds 30.)
+                    .GetAwaiter()
+                    .GetResult()
+
+            if line <> "published" then
+                child.WaitForExit(5000) |> ignore
+                failtest ("Publisher setup failed: " + errors.GetAwaiter().GetResult())
+
+            child.Kill true
+            Expect.isTrue (child.WaitForExit 5000) "The owned process was terminated"
+
+            let expected = record "10000000-0000-7000-8000-000000000004"
+
+            Expect.equal
+                (File.GetUnixFileMode directory)
+                directoryMode
+                "The journal directory is private"
+
+            let listing =
+                ProcessStartInfo(
                     "dotnet",
                     UseShellExecute = false,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true
                 )
 
-            for argument in [ "fsi"; "--nologo"; "--exec"; script; directory ] do
-                start.ArgumentList.Add argument
+            CliProcessEnvironment.clearInherited listing
+            listing.Environment["XDG_STATE_HOME"] <- Path.GetDirectoryName directory |> nonNull
 
-            use child = System.Diagnostics.Process.Start(start) |> nonNull
-            let errors = child.StandardError.ReadToEndAsync()
+            for argument in [ binary; "recovery"; "list"; "--format"; "json" ] do
+                listing.ArgumentList.Add argument
 
-            try
-                let line =
-                    child.StandardOutput
-                        .ReadLineAsync()
-                        .WaitAsync(TimeSpan.FromSeconds 30.)
-                        .GetAwaiter()
-                        .GetResult()
+            let read = BoundedProcess.run listing None 1048576 8000
+            Expect.equal read.ExitCode 0 "The public CLI reads the journal after abrupt termination"
+            Expect.isEmpty read.StandardError "Recovery listing emits no error"
 
-                if line <> "published" then
-                    child.WaitForExit(5000) |> ignore
-                    failtest ("Publisher setup failed: " + errors.GetAwaiter().GetResult())
+            Expect.equal
+                (Codec.decode 1048576 CliSchemas.recoveryList read.StandardOutput)
+                (Ok { Records = [ expected ]; Damaged = 0 })
+                "The acknowledged attempt is complete and readable to the public CLI"
 
-                child.Kill true
-                Expect.isTrue (child.WaitForExit 5000) "The owned process was terminated"
-                let expected = record "10000000-0000-7000-8000-000000000004"
-
-                Expect.equal
-                    (RecoveryJournal.list directory (Some expected.Scope))
-                    (Ok { Records = [ expected ]; Damaged = 0 })
-                    "The replacement process reads complete identity after abrupt termination"
-
-                Expect.isEmpty
-                    (Directory.GetFiles(directory, ".attempt-*"))
-                    "Atomic publication leaves no temporary write"
-            finally
-                if not child.HasExited then
-                    child.Kill true
-
-                child.WaitForExit(5000) |> ignore
+            Expect.isEmpty
+                (Directory.GetFiles(directory, ".attempt-*"))
+                "Publication leaves no temporary write"
         finally
-            owned.Delete true)
+            if not child.HasExited then
+                child.Kill true
+
+            child.WaitForExit(5000) |> ignore
+    finally
+        owned.Delete true
+
+[<Tests>]
+let processTermination =
+    testList
+        "recovery journal process durability"
+        [
+            testCase
+                "abrupt termination preserves a readable attempt in a new private directory"
+                (fun () -> publishedAttempt 0o077u false)
+            testCase "an owner-masking umask still creates a readable recovery directory" (fun () ->
+                publishedAttempt 0o177u false)
+            testCase
+                "an owner-masking umask still publishes a readable file in an existing journal"
+                (fun () -> publishedAttempt 0o777u true)
+        ]
 
 [<Tests>]
 let strictFamilies =

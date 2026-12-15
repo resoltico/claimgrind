@@ -109,7 +109,10 @@ module internal CliConfigure =
         | (CliSetting.Profile | CliSetting.ProfileLanguage | CliSetting.ProfileDisplayLocale),
           ConfigurationIssue.PlatformUnsupported -> name, "claimgrind help configuration"
         | (CliSetting.Profile | CliSetting.ProfileLanguage | CliSetting.ProfileDisplayLocale), _ ->
-            name, "XDG_CONFIG_HOME=" + freshProfileHome + " && export XDG_CONFIG_HOME"
+            name,
+            "claimgrind_profile_home="
+            + freshProfileHome
+            + " && export XDG_CONFIG_HOME=\"$claimgrind_profile_home\""
         | CliSetting.SecretFile, _ -> name, "export " + name + "=/ABSOLUTE/CLIENT-SECRET"
         | _, _ when updates |> Option.exists (fun values -> Map.containsKey setting values) ->
             let fix =

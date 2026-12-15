@@ -616,6 +616,11 @@ A damaged record cannot block publication of an unrelated attempt. A conflicting
 or an unavailable journal prevents that attempt from being sent. Use the authorized Operation ID
 lookup when a saved attempt is unreadable. CLI JSON recovery listings include a `damaged` count
 alongside healthy records. The CLI text listing reports when some entries could not be read.
+Keep any unreadable attempt as evidence and resolve its outcome before attempting the change again.
+If the state directory itself is unusable, preserve it and select a fresh private
+`XDG_STATE_HOME` before sending new mutations. The CLI journal requires a filesystem
+that supports hard links. The CLI uses the system `/bin/sh` and `/bin/mkdir` to create
+missing journal directories.
 
 See `claimgrind help recovery`, `claimgrind help delivery` and [Operating](operating.md) for local journal,
 checkpoint and restored-installation procedures. Restore admission changes session validity; clients
@@ -861,8 +866,13 @@ configured identifier verbatim with discovery. Keep client secrets outside the p
 `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` to its absolute path for automation.
 
 Remove a bad environment override to use the profile setting again. If ClaimGrind refuses the
-profile file, run `XDG_CONFIG_HOME="$(umask 077 && mktemp -d)" && export XDG_CONFIG_HOME` and
-configure the new profile. This keeps the original profile available for inspection or restoration.
+profile file, create and select a fresh private directory before configuring the new profile.
+The original profile remains available for inspection or restoration.
+
+```sh
+claimgrind_profile_home="$(umask 077 && mktemp -d)" &&
+  export XDG_CONFIG_HOME="$claimgrind_profile_home"
+```
 
 A custom CLI trust root applies only to a local HTTPS origin. A trust-scope
 failure gives a command that copies the saved profile to a fresh directory, removes

@@ -315,6 +315,11 @@ let private streams directory cli =
         "--service-url must be an HTTPS origin with no path."
         "Names the authored flag and rule"
 
+let private commandFromDiagnostic (text: string) =
+    text.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+    |> Array.find (fun line -> line.StartsWith("Run `", StringComparison.Ordinal))
+    |> fun line -> line[5 .. line.LastIndexOf('`') - 1]
+
 let private repairSources directory cli =
     let home =
         Directory.CreateDirectory(Path.Combine(directory, "repair-home")).FullName
@@ -421,21 +426,75 @@ let private repairSources directory cli =
         "profile.json displayLocale"
         "The stored field is distinguished from the environment variable"
 
-    Expect.stringContains
-        refused
-        "XDG_CONFIG_HOME=\"$(umask 077 && mktemp -d)\" && export XDG_CONFIG_HOME"
-        "The repair can start with an isolated directory offline"
+    let advice = commandFromDiagnostic refused
 
-    Expect.sequenceEqual
-        (File.ReadAllBytes profile)
-        original
-        "Refusing the profile leaves its bytes intact"
+    for failCreation in [ false; true ] do
+        let start =
+            ProcessStartInfo(
+                "bash",
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            )
+
+        CliProcessEnvironment.clearInherited start
+
+        for pair in environment do
+            start.Environment[pair.Key] <- pair.Value
+
+        start.Environment["TMPDIR"] <- home
+        let inject = if failCreation then "mktemp() { return 17; }; " else ""
+
+        let shell =
+            "umask 777; "
+            + inject
+            + advice
+            + "; result=$?; printf '%s\\n' \"$result\" \"$XDG_CONFIG_HOME\" \"$(umask)\"; exit \"$result\""
+
+        for arg in [ "-c"; shell ] do
+            start.ArgumentList.Add arg
+
+        let result = BoundedProcess.run start None 1048576 8000
+        Expect.isEmpty result.StandardError "The repair recipe leaves stderr empty"
+
+        let lines =
+            (Encoding.UTF8.GetString result.StandardOutput)
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+
+        Expect.equal lines[2] "0777" "The recipe preserves the caller's creation mask"
+
+        if failCreation then
+            Expect.equal
+                result.ExitCode
+                17
+                "The recipe propagates temporary directory creation failure"
+
+            Expect.equal
+                lines[1]
+                home
+                "A failed repair leaves the original config directory selected"
+        else
+            Expect.equal
+                result.ExitCode
+                0
+                "The printed recipe creates a private directory under the restrictive mask"
+
+            Expect.notEqual lines[1] home "The successful recipe selects the fresh directory"
+
+            let fresh = Dictionary<string, string>(environment)
+            fresh["XDG_CONFIG_HOME"] <- lines[1]
+            let written = invoke cli fresh [ "configure"; "--language"; "en" ]
+            Expect.equal written.ExitCode 0 "The new profile can be configured"
+            let shown = invoke cli fresh [ "configure"; "--show"; "--format"; "json" ]
+            Expect.equal shown.ExitCode 0 "A second invocation can read the fresh profile"
+
+        Expect.sequenceEqual
+            (File.ReadAllBytes profile)
+            original
+            "Repair leaves the refused profile bytes intact"
 
 let private executeTrustRepair cli home (env: Dictionary<string, string>) showPath (text: string) =
-    let command =
-        text.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-        |> Array.find (fun line -> line.StartsWith("Run `", StringComparison.Ordinal))
-        |> fun line -> line[5 .. line.LastIndexOf('`') - 1]
+    let command = commandFromDiagnostic text
 
     let start =
         new ProcessStartInfo(
