@@ -24,14 +24,14 @@ let private setMember name value =
 [<Tests>]
 let tests =
     testList
-        "format 1 operation roots"
+        "format 2 operation roots"
         [
             testCase
-                "independently framed public metadata derives the literal format 1 digest"
+                "independently framed public metadata derives the literal format 2 digest"
                 (fun () ->
                     let record = publicRecord ()
                     let root = record.Root
-                    // Independent Python struct/uuid/hashlib calculation: 588 bytes, .NET UTC ticks below.
+                    // Independent Python struct/uuid/hashlib calculation: 587 bytes, .NET UTC ticks below.
                     Expect.equal
                         root.Header.RecordedAt.UtcTicks
                         639297792000000000L
@@ -39,7 +39,7 @@ let tests =
 
                     Expect.equal
                         (EntryHash.toBytes root.Hash |> Convert.ToHexStringLower)
-                        "c2d1eaa8703d81fb95baa75aa4c81b1cc4dfad254b70798434a362ca646a0242"
+                        "9c079dfe13273cc0081e3fd840dae1b886309d7584e6e374874e37c23ff8601e"
                         "Literal SHA-256 vector"
 
                     Expect.equal
@@ -56,6 +56,23 @@ let tests =
                         "Hand-authored canonical effect"
 
                     Expect.equal (restore root) (Ok root) "Public-only root restores"
+
+                    let publishedFormat1 =
+                        EntryHash.ofBytes (
+                            Convert.FromHexString
+                                "c2d1eaa8703d81fb95baa75aa4c81b1cc4dfad254b70798434a362ca646a0242"
+                        )
+                        |> Option.get
+
+                    Expect.isError
+                        (restoreWith
+                            root.Header
+                            (TaskId.token root.Structure.Task)
+                            (OperationRoot.structureBytes root)
+                            (OperationRoot.effectBytes root)
+                            []
+                            publishedFormat1)
+                        "A published format-1 root cannot restore under format 2"
 
                     let earlierFormat13 =
                         EntryHash.ofBytes (

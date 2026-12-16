@@ -2728,7 +2728,7 @@
               "timeZone": "Etc/UTC"
             },
             "caseId": "10000000-0000-7000-8000-000000000001",
-            "reference": "CC-55KW-SSJ4-8HMS-G1BH-73",
+            "caseReference": "CC-55KW-SSJ4-8HMS-G1BH-73",
             "disclosure": 1,
             "items": [],
             "canAdd": false

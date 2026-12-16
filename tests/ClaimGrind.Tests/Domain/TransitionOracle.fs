@@ -251,8 +251,18 @@ let private changed (fields: CaseFields) witness =
     | "case.reopen" -> { fields with Handling = Handling.Open }
     | _ -> fields
 
+let private checksCaseRevision witness =
+    match witness.Task with
+    | "case.recordPayment"
+    | "case.correctPayment"
+    | "case.removePayment" -> false
+    | _ -> true
+
 let advance (before: Model) stale witness operation sequence =
-    if stale || not (allows before.Snapshot.State witness) then
+    if
+        (stale && checksCaseRevision witness)
+        || not (allows before.Snapshot.State witness)
+    then
         None
     else
         let state =

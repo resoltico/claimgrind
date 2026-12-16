@@ -108,7 +108,7 @@ let paid () =
             context
             TaskBuilders.environment
             (Some(DecisionFacts.fromReplay family))
-            (Binding.Case(CaseSelector.Id family.Id, family.Case.Revision))
+            (Binding.PaymentNew(CaseSelector.Id family.Id))
             inputs
         |> accepted
         |> TaskBuilders.apply family

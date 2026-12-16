@@ -75,6 +75,7 @@ let private binding (model: Oracle.Model) stale witness =
     match TaskDeclaration.bindingShape (Task.declaration (selected witness)) with
     | BindingShape.CaseNew -> Binding.CaseNew Revision.zero
     | BindingShape.Case -> Binding.Case(target, expected)
+    | BindingShape.PaymentNew -> Binding.PaymentNew target
     | BindingShape.CasePayment ->
         Binding.CasePayment(
             target,
@@ -191,23 +192,25 @@ let private sample task =
 
 let private acceptingPath =
     [
-        "case.decide"
-        "case.recordPayment"
-        "case.close"
-        "case.reopen"
-        "case.removePayment"
-        "case.withdrawDecision"
-        "case.amendRegistration"
-        "case.close"
-        "case.close"
-        "case.reopen"
-        "case.void"
-        "case.close"
-        "case.reinstate"
-        "case.erase"
-        "case.open"
+        "case.decide", false
+        "case.recordPayment", true
+        "case.correctPayment", true
+        "case.close", true
+        "case.close", false
+        "case.reopen", false
+        "case.removePayment", true
+        "case.withdrawDecision", false
+        "case.amendRegistration", false
+        "case.close", false
+        "case.close", false
+        "case.reopen", false
+        "case.void", false
+        "case.close", false
+        "case.reinstate", false
+        "case.erase", false
+        "case.open", false
     ]
-    |> List.map (fun task -> { Witness = sample task; Stale = false })
+    |> List.map (fun (task, stale) -> { Witness = sample task; Stale = stale })
 
 let private sequenceProperty =
     property {
@@ -313,16 +316,8 @@ let private availabilityProperty =
                     task.Declaration.Target = ActSubject.Case
                     && task.Declaration.Exposure = TaskExposure.Client
                     ->
-                    let binding =
-                        match TaskDeclaration.bindingShape task.Declaration with
-                        | BindingShape.CaseNew -> Binding.CaseNew Revision.zero
-                        | BindingShape.CaseErase ->
-                            Binding.CaseErase(
-                                CaseSelector.Id actual.Id,
-                                actual.Case.Revision,
-                                ErasureReview.Accepted(actual.Sequence, String.replicate 64 "0")
-                            )
-                        | _ -> Binding.Case(CaseSelector.Id actual.Id, actual.Case.Revision)
+                    let witness = sample (TaskId.token task.Declaration.Id)
+                    let binding = binding model false witness
 
                     if
                         (task.Availability

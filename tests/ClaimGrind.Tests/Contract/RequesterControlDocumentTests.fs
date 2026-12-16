@@ -132,8 +132,8 @@ let tests =
 
                 Expect.equal
                     notice.Reason
-                    (Some(PresentedValue.Text "2026-12-02T09:00:05Z"))
-                    "The retry second is visible, including in the minute it started")
+                    (Some(PresentedValue.PreciseInstant instant))
+                    "The notice supplies a typed instant with seconds for local rendering")
             testCase
                 "case creation advice matches the owning decision across scope and maintenance"
                 (fun () ->

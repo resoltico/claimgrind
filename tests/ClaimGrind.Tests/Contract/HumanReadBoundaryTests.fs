@@ -73,7 +73,7 @@ let tests =
                                 TaskOffer.Available(decide, binding, available [])
                                 TaskOffer.Available(
                                     payment,
-                                    binding,
+                                    Binding.PaymentNew(CaseSelector.Id original.Snapshot.CaseId),
                                     available
                                         [
                                             date

@@ -317,7 +317,7 @@ let tests =
     testList
         "interactive people and offline intent"
         [
-            testCase "explicit revision flags bypass interactive acquisition" (fun () ->
+            testCase "explicit automation preconditions bypass interactive acquisition" (fun () ->
                 let console =
                     {
                         IsInteractive = true
@@ -336,6 +336,8 @@ let tests =
                             "1"
                             "--erasure-review-token"
                             "synthetic-review"
+                            "--confirm"
+                            "CC-55KW-SSJ4-8HMS-G1BH-73"
                         ]
                     ] do
                     Expect.isNone

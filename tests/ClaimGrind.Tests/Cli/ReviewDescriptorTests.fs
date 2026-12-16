@@ -63,6 +63,17 @@ let kindGoldens =
                             "04\u200f/11\u200f/2026 12:00 م +00:00"
                         ]
                     ]
+                    PresentedValue.PreciseInstant(
+                        DateTimeOffset(2026, 11, 4, 12, 0, 5, TimeSpan.Zero)
+                    ),
+                    [
+                        [ "4 Nov 2026 12:00:05 +00:00" ]
+                        [ "2026. gada 4. nov. 12:00:05 +00:00" ]
+                        [
+                            "04\u200f/11\u200f/2026 12:00:05\u00a0م +00:00"
+                            "04\u200f/11\u200f/2026 12:00:05 م +00:00"
+                        ]
+                    ]
                     PresentedValue.Party(DomainInputs.name "Tess"), List.replicate 3 [ "Tess" ]
                     PresentedValue.partyNames
                         [ DomainInputs.name "Tess"; DomainInputs.name "山田 太郎" ],
