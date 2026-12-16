@@ -383,7 +383,7 @@ test("rejects ambiguous payment links and keeps the chosen removal across reload
     target.caseId,
     ambiguousRowLinks(
       removal,
-      "CASE",
+      "PAYMENT",
       "paymentId",
       payments[0]!.operationId,
       payments[1]!.operationId,
