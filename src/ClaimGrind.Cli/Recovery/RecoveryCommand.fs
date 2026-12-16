@@ -68,7 +68,7 @@ module internal RecoveryCommand =
                         @ [
                             MessageCatalogs.renderCli
                                 options.Language
-                                (CliMessage.Failure ClientFailure.RecoveryUnavailable)
+                                (CliMessage.Failure CliFailure.RecoveryUnavailable)
                         ]
 
                 Encoding.UTF8.GetBytes(String.concat "\n" rows + "\n")
@@ -113,8 +113,9 @@ module internal RecoveryCommand =
                 | Error problem -> return failure options problem
                 | Ok directory ->
                     match RecoveryJournal.find directory scope attempt with
-                    | Error() -> return failure options ClientFailure.RecoveryUnavailable
-                    | Ok None -> return failure options ClientFailure.InvalidFrame
+                    | Error() -> return failure options CliFailure.RecoveryUnavailable
+                    | Ok None ->
+                        return failure options (CliFailure.InvalidFrame InvalidFrameReason.Schema)
                     | Ok(Some record) ->
                         let frame =
                             Frames.create
@@ -124,7 +125,9 @@ module internal RecoveryCommand =
                                 }
 
                         match frame with
-                        | Error _ -> return failure options ClientFailure.InvalidFrame
+                        | Error _ ->
+                            return
+                                failure options (CliFailure.InvalidFrame InvalidFrameReason.Schema)
                         | Ok frame ->
                             let frame =
                                 if options.Text then
@@ -190,7 +193,7 @@ module internal RecoveryCommand =
                     | Ok directory ->
                         match RecoveryJournal.list directory None with
                         | Ok records -> return listing options records
-                        | Error() -> return failure options ClientFailure.RecoveryUnavailable
+                        | Error() -> return failure options CliFailure.RecoveryUnavailable
                 | RecoveryAction.Attempt(RecoveryAttemptAction.Check, attempt) ->
                     match RemoteConfiguration.load () with
                     | Error reason -> return failure options reason
@@ -202,10 +205,10 @@ module internal RecoveryCommand =
 
                             match! access.Token cancelled with
                             | Error AccessFailure.OidcMetadataUnavailable ->
-                                return failure options ClientFailure.IdentityProviderUnavailable
-                            | Error _ -> return failure options ClientFailure.Authentication
+                                return failure options CliFailure.IdentityProviderUnavailable
+                            | Error _ -> return failure options CliFailure.AuthenticationFailed
                             | Ok token ->
                                 return! perform access token options attempt console cancelled
             with :? OperationCanceledException ->
-                return failure options ClientFailure.Cancelled
+                return failure options CliFailure.Cancelled
         }

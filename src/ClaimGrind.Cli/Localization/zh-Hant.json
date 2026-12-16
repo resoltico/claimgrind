@@ -69,6 +69,16 @@
     "source": "3b27d46b26e6",
     "machineMade": true
   },
+  "cli.failure.INVALID_OUTPUT": {
+    "text": "請使用檔案路徑。標準輸出不受支援。",
+    "source": "c0bac44b497a",
+    "machineMade": true
+  },
+  "cli.failure.OUTPUT_FAILED": {
+    "text": "命令列工具無法寫入輸出。",
+    "source": "d3613063d84a",
+    "machineMade": true
+  },
   "cli.failure.INVALID_RESPONSE": {
     "text": "服務響應無效。",
     "source": "459d594c59b3",
@@ -160,8 +170,8 @@
     "machineMade": true
   },
   "cli.help.call": {
-    "text": "`call` 從標準輸入讀取一個 JSON 請求；`batch` 每行讀取一個請求。\n如果更改請求沒有操作 ID，CLI 會創建並輸出 ID。\n準確格式和限制見 {documentation}。\n請從 stdout 的各個訊框讀取相應請求的結果，並用 batch 的結束代碼判斷整次執行。輸入結束時，待定結果 (4) 優先於故障 (3)、拒絕 (2) 和成功 (0)。寫入無法確認、操作取消、無法確定安全的訊框邊界或輸出失敗時，批次處理會停止。機器可讀輸出失敗時結束代碼為 3，仍有寫入未確認時為 4。",
-    "source": "22c4a2f45059",
+    "text": "`call` 從標準輸入讀取一個 JSON 請求；`batch` 每行讀取一個請求。\n如果更改請求沒有操作 ID，CLI 會創建並輸出 ID。\n準確格式和限制見 {documentation}。\n請從 stdout 的各個訊框讀取相應請求的結果，並用 batch 的結束代碼判斷整次執行。輸入結束時，優先順序為待定結果 (4)、本機前置條件失敗 (64)、確定失敗 (3)、拒絕 (2) 和成功 (0)。寫入無法確認、操作取消、無法確定安全的訊框邊界或輸出失敗時，批次處理會停止。機器可讀輸出失敗時結束代碼為 3，仍有寫入未確認時為 4。",
+    "source": "a9f3d0bc8fd5",
     "machineMade": true
   },
   "cli.help.commands": {
@@ -520,8 +530,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} 成功。\n{rejected} 請求遭拒。\n{failed} 失敗；重試前請檢查送達狀態。\n{unknown} 結果未知；請檢查原始操作。\n{usage} 用法錯誤。\n{internalError} 本機 CLI 錯誤。\n{cancelled} 已取消。",
-    "source": "26e472e5465d",
+    "text": "{success} 成功。\n{rejected} 請求遭拒。\n{failed} 已確認失敗。請查看回覆中是否有已記錄的變更。\n{unknown} 結果未知；請檢查原始操作。\n{usage} 用法錯誤。\n{internalError} 本機 CLI 錯誤。\n{cancelled} 已取消。",
+    "source": "a7d0d03b4c5f",
     "machineMade": true
   },
   "cli.family.payment": {

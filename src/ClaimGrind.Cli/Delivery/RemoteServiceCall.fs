@@ -27,7 +27,7 @@ module RemoteServiceCall =
     let MaximumResponseBytes = Limits.MaximumResponseBytes
 
     let private invalid frame =
-        CliReply.protocol CliFailure.InvalidResponse
+        CliReply.local CliFailure.InvalidResponse
         |> CliReply.forAttempt frame DeliveryState.Uncertain
 
     let private encode frame make =
@@ -192,7 +192,7 @@ module RemoteServiceCall =
             with
             | :? OperationCanceledException when cancelled.IsCancellationRequested ->
                 return
-                    (CliReply.local ClientFailure.Cancelled
+                    (CliReply.local CliFailure.Cancelled
                      |> CliReply.forAttempt frame DeliveryState.Uncertain),
                     None
             | :? HttpRequestException
@@ -200,7 +200,7 @@ module RemoteServiceCall =
             | :? IO.IOException
             | :? InvalidOperationException ->
                 return
-                    (CliReply.local ClientFailure.Unavailable
+                    (CliReply.local CliFailure.ServiceUnavailable
                      |> CliReply.forAttempt frame DeliveryState.Uncertain),
                     None
         }
@@ -228,7 +228,7 @@ module RemoteServiceCall =
     let send (client: HttpClient) (access: Access) frame beforeSend (cancelled: CancellationToken) =
         if Api.requiresInstallation (Frames.endpoint frame) && access.InstallationId.IsNone then
             System.Threading.Tasks.Task.FromResult(
-                CliReply.local ClientFailure.Configuration
+                CliReply.local CliFailure.ConfigurationInvalid
                 |> CliReply.forAttempt frame DeliveryState.NotSent
             )
         elif
@@ -236,7 +236,7 @@ module RemoteServiceCall =
             && Frames.installationId frame <> access.InstallationId
         then
             System.Threading.Tasks.Task.FromResult(
-                CliReply.local ClientFailure.InstallationMismatch
+                CliReply.local CliFailure.InstallationMismatch
                 |> CliReply.forAttempt frame DeliveryState.NotSent
             )
         else

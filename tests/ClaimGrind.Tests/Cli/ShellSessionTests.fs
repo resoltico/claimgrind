@@ -110,7 +110,7 @@ let private uncertainContinues () =
 
             Task.FromResult(
                 if requests.Count = 1 then
-                    CliReply.unknown (CliReply.local ClientFailure.Unavailable)
+                    CliReply.unknown (CliReply.local CliFailure.ServiceUnavailable)
                 else
                     positive frame
             )
@@ -155,7 +155,7 @@ let private interruptCommand () =
                 beforeSend ()
                 dispatched.TrySetResult() |> ignore
                 do! Task.Delay(Timeout.Infinite, cancelled)
-                return CliReply.local ClientFailure.Unavailable
+                return CliReply.local CliFailure.ServiceUnavailable
             }
 
         use processor =
@@ -268,7 +268,7 @@ let private interruptAroundPublication () =
                     beforeSend ()
                     laterRead.SetResult()
                     do! Task.Delay(Timeout.Infinite, cancelled)
-                    return CliReply.local ClientFailure.Unavailable
+                    return CliReply.local CliFailure.ServiceUnavailable
                 }
 
             use processor =
@@ -341,7 +341,7 @@ let private interruptPrompt () =
                 Stream.Null,
                 terminal.Output,
                 terminal.Errors,
-                (fun _ _ _ -> Task.FromResult(CliReply.local ClientFailure.Unavailable)),
+                (fun _ _ _ -> Task.FromResult(CliReply.local CliFailure.ServiceUnavailable)),
                 noDiscard
             )
 
@@ -367,7 +367,7 @@ let private consecutiveInterrupts () =
                 Stream.Null,
                 terminal.Output,
                 terminal.Errors,
-                (fun _ _ _ -> Task.FromResult(CliReply.local ClientFailure.Unavailable)),
+                (fun _ _ _ -> Task.FromResult(CliReply.local CliFailure.ServiceUnavailable)),
                 noDiscard
             )
 
@@ -407,7 +407,7 @@ let private failedStatusRetainsUncertainty () =
         let invoke frame dispatched _ =
             frozen <- Encoding.UTF8.GetString(Frames.encodeInvocation frame)
             dispatched ()
-            Task.FromResult(CliReply.unknown (CliReply.local ClientFailure.Unavailable))
+            Task.FromResult(CliReply.unknown (CliReply.local CliFailure.ServiceUnavailable))
 
         use processor =
             RemoteFrameProcessor.ForTest(Stream.Null, terminal.Output, errors, invoke, noDiscard)

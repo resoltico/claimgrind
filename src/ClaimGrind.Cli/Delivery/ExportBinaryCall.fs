@@ -12,13 +12,12 @@ open ClaimGrind.Wire
 
 [<RequireQualifiedAccess; NoEquality; NoComparison>]
 type internal ExportDownloadFailure =
-    | Local of ClientFailure
+    | Local of CliFailure
     | Service of CliReply
     | Export of ExportFailure
 
 module internal ExportBinaryCall =
-    let private invalid =
-        Error(ExportDownloadFailure.Local ClientFailure.InvalidResponse)
+    let private invalid = Error(ExportDownloadFailure.Local CliFailure.InvalidResponse)
 
     let read
         frame
@@ -106,7 +105,7 @@ module internal ExportBinaryCall =
         =
         task {
             match access.InstallationId with
-            | None -> return Error(ExportDownloadFailure.Local ClientFailure.Configuration)
+            | None -> return Error(ExportDownloadFailure.Local CliFailure.ConfigurationInvalid)
             | Some installation ->
                 use deadline = HttpRequestDeadline.link client cancelled
 
@@ -161,11 +160,11 @@ module internal ExportBinaryCall =
                     return! read frame selection window installation response deadline.Token
                 with
                 | :? OperationCanceledException when cancelled.IsCancellationRequested ->
-                    return Error(ExportDownloadFailure.Local ClientFailure.Cancelled)
+                    return Error(ExportDownloadFailure.Local CliFailure.Cancelled)
                 | :? IO.EndOfStreamException -> return invalid
                 | :? OperationCanceledException
                 | :? HttpRequestException
                 | :? IO.IOException
                 | :? InvalidOperationException ->
-                    return Error(ExportDownloadFailure.Local ClientFailure.Unavailable)
+                    return Error(ExportDownloadFailure.Local CliFailure.ServiceUnavailable)
         }

@@ -69,7 +69,7 @@ module internal VerbRunner =
         =
         if prepared.Format = VerbFormat.Json then
             let reply =
-                CliReply.prepareLocal frame PreparationStep.Confirmation ClientFailure.Cancelled
+                CliReply.prepareLocal frame PreparationStep.Confirmation CliFailure.Cancelled
 
             processor.Deliver(render prepared frame, reply)
 
@@ -342,7 +342,7 @@ module internal VerbRunner =
                 CliReply.prepareLocal
                     prepared.Invocation
                     PreparationStep.ConfirmationPreview
-                    ClientFailure.InvalidResponse
+                    CliFailure.InvalidResponse
                 |> refusal
 
             let outcome =
@@ -753,7 +753,7 @@ module internal VerbRunner =
                     |> String.concat "\n"
                     |> fun text -> CliDiscovery.writeText io.Errors (text + "\n")
 
-                let refuseDestination failure =
+                let refuseDestination cause failure =
                     let message =
                         match failure with
                         | AttachmentDestinationFailure.Occupied ->
@@ -765,12 +765,15 @@ module internal VerbRunner =
                             CliMessage.AttachmentPossiblePartialFile
 
                     write io.Errors message
-                    VerbCompletion.Completed(ExitCode.value ExitCode.Failed)
+
+                    VerbCompletion.Completed(
+                        CliFailure.exitCode CliFailurePhase.Direct cause |> ExitCode.value
+                    )
 
                 token.ThrowIfCancellationRequested()
 
                 match AttachmentFiles.checkDestination path with
-                | Error failure -> return refuseDestination failure
+                | Error failure -> return refuseDestination CliFailure.InvalidOutput failure
                 | Ok target ->
                     match! processor.Download(selection, token) with
                     | Ok bytes ->
@@ -778,7 +781,7 @@ module internal VerbRunner =
                         | Ok() ->
                             write io.Output CliMessage.AttachmentSaved
                             return VerbCompletion.OutputPublished
-                        | Error failure -> return refuseDestination failure
+                        | Error failure -> return refuseDestination CliFailure.OutputFailed failure
                     | Error(AttachmentDownloadFailure.Access reply) ->
                         errors (
                             ReplyText.resultLines rendering None reply.Frame.Result

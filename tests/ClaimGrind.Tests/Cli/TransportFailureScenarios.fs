@@ -194,14 +194,22 @@ let internal invalidReplies () =
 let internal localExits () =
     for failure, expected in
         [
-            ClientFailure.Configuration, 3
-            ClientFailure.Authentication, 3
-            ClientFailure.Unavailable, 3
-            ClientFailure.Cancelled, 130
-            ClientFailure.Unexpected, 70
-            ClientFailure.InvalidFrame, 2
-            ClientFailure.InvalidResponse, 2
-            ClientFailure.ContractMismatch, 2
+            CliFailure.InstallationMismatch, 64
+            CliFailure.RecoveryUnavailable, 64
+            CliFailure.RecoveryRootNotAbsolute RecoveryRootSetting.Home, 64
+            CliFailure.ConfigurationInvalid, 64
+            CliFailure.ConfigurationIssue(CliSetting.ServiceUrl, ConfigurationIssue.Invalid), 64
+            CliFailure.AuthenticationFailed, 3
+            CliFailure.AuthenticationTimeout, 3
+            CliFailure.IdentityProviderUnavailable, 3
+            CliFailure.ServiceUnavailable, 3
+            CliFailure.Cancelled, 130
+            CliFailure.Internal, 70
+            CliFailure.InvalidFrame InvalidFrameReason.Schema, 64
+            CliFailure.InvalidResponse, 2
+            CliFailure.ContractMismatch, 2
+            CliFailure.InvalidOutput, 64
+            CliFailure.OutputFailed, 3
         ] do
         let code, output, _ =
             call (frameBytes (frame "case.get")) (fun _ _ _ ->

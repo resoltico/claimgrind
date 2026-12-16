@@ -69,6 +69,16 @@
     "source": "3b27d46b26e6",
     "machineMade": true
   },
+  "cli.failure.INVALID_OUTPUT": {
+    "text": "Use una ruta de archivo. La salida estándar no está disponible.",
+    "source": "c0bac44b497a",
+    "machineMade": true
+  },
+  "cli.failure.OUTPUT_FAILED": {
+    "text": "La CLI no pudo escribir su salida.",
+    "source": "d3613063d84a",
+    "machineMade": true
+  },
   "cli.failure.INVALID_RESPONSE": {
     "text": "La respuesta del servicio no es válida.",
     "source": "459d594c59b3",
@@ -160,8 +170,8 @@
     "machineMade": true
   },
   "cli.help.call": {
-    "text": "`call` lee una solicitud JSON desde stdin; `batch` lee una solicitud por línea.\nSi una solicitud de cambio no tiene ID de operación, la CLI lo crea y lo imprime.\nConsulta el formato y los límites en {documentation}.\nConsulte el resultado de cada solicitud en su trama de stdout y el de toda la ejecución en el código de salida de batch. Al final de la entrada prevalecen los resultados pendientes (4), después los fallos (3), los rechazos (2) y el éxito (0). Una escritura sin confirmar, la cancelación, una trama sin un límite seguro o un fallo de salida detienen el lote. Un fallo de salida legible por máquina devuelve 3, o 4 si hay una escritura sin confirmar.",
-    "source": "22c4a2f45059",
+    "text": "`call` lee una solicitud JSON desde stdin; `batch` lee una solicitud por línea.\nSi una solicitud de cambio no tiene ID de operación, la CLI lo crea y lo imprime.\nConsulta el formato y los límites en {documentation}.\nConsulte el resultado de cada solicitud en su trama de stdout y el de toda la ejecución en el código de salida de batch. Al final de la entrada prevalecen los resultados pendientes (4), después los requisitos locales incumplidos (64), los fallos definitivos (3), los rechazos (2) y el éxito (0). Una escritura sin confirmar, la cancelación, una trama sin un límite seguro o un fallo de salida detienen el lote. Un fallo de salida legible por máquina devuelve 3, o 4 si hay una escritura sin confirmar.",
+    "source": "a9f3d0bc8fd5",
     "machineMade": true
   },
   "cli.help.commands": {
@@ -520,8 +530,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} Correcto.\n{rejected} Solicitud rechazada.\n{failed} Fallo; compruebe la entrega antes de reintentar.\n{unknown} Resultado desconocido; compruebe la operación original.\n{usage} Error de uso.\n{internalError} Error local de la CLI.\n{cancelled} Cancelado.",
-    "source": "26e472e5465d",
+    "text": "{success} Correcto.\n{rejected} Solicitud rechazada.\n{failed} Fallo definitivo. Revise la respuesta para saber si se registró algún cambio.\n{unknown} Resultado desconocido; compruebe la operación original.\n{usage} Error de uso.\n{internalError} Error local de la CLI.\n{cancelled} Cancelado.",
+    "source": "a7d0d03b4c5f",
     "machineMade": true
   },
   "cli.family.payment": {

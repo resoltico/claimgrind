@@ -94,6 +94,14 @@
     "text": "The input frame is invalid.",
     "terms": []
   },
+  "cli.failure.INVALID_OUTPUT": {
+    "text": "Use a file path; standard output is not supported.",
+    "terms": []
+  },
+  "cli.failure.OUTPUT_FAILED": {
+    "text": "The CLI could not write its output.",
+    "terms": []
+  },
   "cli.failure.INVALID_RESPONSE": {
     "text": "The service response is invalid.",
     "terms": []
@@ -189,7 +197,7 @@
     ]
   },
   "cli.help.call": {
-    "text": "`call` reads one JSON request from stdin; `batch` reads one request per line.\nIf a change request has no operation ID, the CLI creates one and prints it.\nSee {documentation} for the exact request format and limits.\nUse each stdout frame for its request verdict and the batch exit for the whole run. At EOF, pending work (4) takes precedence over faults (3), refusals (2), and success (0). An uncertain write, cancellation, invalid framing that cannot be resumed, or failed output stops the batch. Failed machine output exits 3, or 4 if a write is unconfirmed.",
+    "text": "`call` reads one JSON request from stdin; `batch` reads one request per line.\nIf a change request has no operation ID, the CLI creates one and prints it.\nSee {documentation} for the exact request format and limits.\nUse each stdout frame for its request verdict and the batch exit for the whole run. At EOF the order is pending work (4), local precondition failures (64), definite failures (3), refusals (2), and success (0). An uncertain write, cancellation, invalid framing that cannot be resumed, or failed output stops the batch. Failed machine output exits 3, or 4 if a write is unconfirmed.",
     "terms": [
       "cancel",
       "change",
@@ -526,7 +534,7 @@
     "context": "Command family for reads and changes to a case’s notes."
   },
   "cli.help.exitCodes": {
-    "text": "{success} Success.\n{rejected} Request refused.\n{failed} Failure; inspect delivery before retrying.\n{unknown} Outcome unknown; check the original operation.\n{usage} Usage error.\n{internalError} Local CLI error.\n{cancelled} Cancelled.",
+    "text": "{success} Success.\n{rejected} Request refused.\n{failed} Definite failure. Check the reply for any recorded change.\n{unknown} Outcome unknown; check the original operation.\n{usage} Usage error.\n{internalError} Local CLI error.\n{cancelled} Cancelled.",
     "terms": [
       "cancel"
     ]

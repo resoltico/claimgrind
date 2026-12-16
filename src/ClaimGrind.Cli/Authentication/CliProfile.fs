@@ -25,7 +25,7 @@ module internal CliProfile =
             CliSetting.OidcTrustRoot, "oidcTrustRootFile"
         ]
 
-    let private invalid () = Error ClientFailure.Configuration
+    let private invalid () = Error CliFailure.ConfigurationInvalid
 
     let location read =
         let root =

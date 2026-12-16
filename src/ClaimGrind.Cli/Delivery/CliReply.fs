@@ -50,30 +50,8 @@ module CliReply =
             Result = result
         }
 
-    let protocol code =
-        initial (FrameResult.LocalFailure code) |> encoded
-
     let local failure =
-        let code =
-            match failure with
-            | ClientFailure.InstallationMismatch -> CliFailure.InstallationMismatch
-            | ClientFailure.RecoveryUnavailable -> CliFailure.RecoveryUnavailable
-            | ClientFailure.RecoveryRootNotAbsolute setting ->
-                CliFailure.RecoveryRootNotAbsolute setting
-            | ClientFailure.Configuration -> CliFailure.ConfigurationInvalid
-            | ClientFailure.ConfigurationIssue(setting, issue) ->
-                CliFailure.ConfigurationIssue(setting, issue)
-            | ClientFailure.AuthenticationTimeout -> CliFailure.AuthenticationTimeout
-            | ClientFailure.IdentityProviderUnavailable -> CliFailure.IdentityProviderUnavailable
-            | ClientFailure.Authentication -> CliFailure.AuthenticationFailed
-            | ClientFailure.Unavailable -> CliFailure.ServiceUnavailable
-            | ClientFailure.Cancelled -> CliFailure.Cancelled
-            | ClientFailure.Unexpected -> CliFailure.Internal
-            | ClientFailure.InvalidFrame -> CliFailure.InvalidFrame InvalidFrameReason.Schema
-            | ClientFailure.InvalidResponse -> CliFailure.InvalidResponse
-            | ClientFailure.ContractMismatch -> CliFailure.ContractMismatch
-
-        initial (FrameResult.LocalFailure code) |> encoded
+        initial (FrameResult.LocalFailure failure) |> encoded
 
     let private frame invocation delivery result =
         {

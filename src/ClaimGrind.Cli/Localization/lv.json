@@ -99,6 +99,16 @@
     "source": "3b27d46b26e6",
     "machineMade": true
   },
+  "cli.failure.INVALID_OUTPUT": {
+    "text": "Norādiet faila ceļu. Standarta izvade netiek atbalstīta.",
+    "source": "c0bac44b497a",
+    "machineMade": true
+  },
+  "cli.failure.OUTPUT_FAILED": {
+    "text": "Komandrindas rīkam neizdevās rakstīt izvadi.",
+    "source": "d3613063d84a",
+    "machineMade": true
+  },
   "cli.failure.INVALID_RESPONSE": {
     "text": "Pakalpojuma atbilde nav derīga.",
     "source": "459d594c59b3",
@@ -190,8 +200,8 @@
     "machineMade": true
   },
   "cli.help.call": {
-    "text": "`call` nolasa vienu JSON pieprasījumu no standarta ievades; `batch` nolasa vienu pieprasījumu katrā rindā.\nJa izmaiņas pieprasījumam nav operācijas ID, CLI to izveido un izdrukā.\nPrecīzu formātu un ierobežojumus skatiet {documentation}.\nPieprasījuma rezultātu lasiet tā stdout kadrā, bet visas izpildes rezultātu nosakiet pēc batch izejas koda. Ievades beigās prioritāte ir neizlemtiem rezultātiem (4), tad kļūdām (3), atteikumiem (2) un panākumiem (0). Neapstiprināts ieraksts, atcelšana, ievade bez drošas kadra robežas vai izvades kļūme aptur batch. Mašīnlasāmas izvades kļūme dod kodu 3 vai 4, ja ieraksts nav apstiprināts.",
-    "source": "22c4a2f45059",
+    "text": "`call` nolasa vienu JSON pieprasījumu no standarta ievades; `batch` nolasa vienu pieprasījumu katrā rindā.\nJa izmaiņas pieprasījumam nav operācijas ID, CLI to izveido un izdrukā.\nPrecīzu formātu un ierobežojumus skatiet {documentation}.\nPieprasījuma rezultātu lasiet tā stdout kadrā, bet visas izpildes rezultātu nosakiet pēc batch izejas koda. Ievades beigās prioritāte ir neizlemtiem rezultātiem (4), neizpildītiem lokāliem priekšnoteikumiem (64), apstiprinātām kļūmēm (3), atteikumiem (2) un panākumiem (0). Neapstiprināts ieraksts, atcelšana, ievade bez drošas kadra robežas vai izvades kļūme aptur batch. Mašīnlasāmas izvades kļūme dod kodu 3 vai 4, ja ieraksts nav apstiprināts.",
+    "source": "a9f3d0bc8fd5",
     "machineMade": true
   },
   "cli.help.commands": {
@@ -550,8 +560,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} Veiksmīgi.\n{rejected} Pieprasījums atteikts.\n{failed} Kļūme; pirms atkārtošanas pārbaudiet piegādi.\n{unknown} Iznākums nav zināms; pārbaudiet sākotnējo operāciju.\n{usage} Komandas lietojuma kļūda.\n{internalError} Lokāla CLI kļūda.\n{cancelled} Atcelts.",
-    "source": "26e472e5465d",
+    "text": "{success} Veiksmīgi.\n{rejected} Pieprasījums atteikts.\n{failed} Apstiprināta kļūme. Pārbaudiet atbildē, vai izmaiņas ir reģistrētas.\n{unknown} Iznākums nav zināms; pārbaudiet sākotnējo operāciju.\n{usage} Komandas lietojuma kļūda.\n{internalError} Lokāla CLI kļūda.\n{cancelled} Atcelts.",
+    "source": "a7d0d03b4c5f",
     "machineMade": true
   },
   "cli.family.payment": {

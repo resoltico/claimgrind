@@ -84,7 +84,7 @@ module internal CliConfigure =
             let language = CliLanguage.choose environment profile
 
             CliLanguage.displayLocale environment profile (fst language) None
-            |> Result.mapError (fun _ -> ClientFailure.Configuration)
+            |> Result.mapError (fun _ -> CliFailure.ConfigurationInvalid)
             |> Result.map (fun (context, source) ->
                 shown language (context.DisplayLocale, source) path values))
 

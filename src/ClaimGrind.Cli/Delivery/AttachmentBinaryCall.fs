@@ -13,14 +13,14 @@ open ClaimGrind.Wire
 
 [<RequireQualifiedAccess; NoEquality; NoComparison>]
 type internal AttachmentDownloadFailure =
-    | Local of ClientFailure
+    | Local of CliFailure
     | Host of HostFailure * contractIdentity: string option
     | Refused of AttachmentTransferFailure
     | Access of CliReply
 
 module internal AttachmentBinaryCall =
     let private invalid =
-        Error(AttachmentDownloadFailure.Local ClientFailure.InvalidResponse)
+        Error(AttachmentDownloadFailure.Local CliFailure.InvalidResponse)
 
     let private length (header: string) =
         match Int32.TryParse(header, NumberStyles.None, CultureInfo.InvariantCulture) with
@@ -134,7 +134,7 @@ module internal AttachmentBinaryCall =
         =
         task {
             match access.InstallationId with
-            | None -> return Error(AttachmentDownloadFailure.Local ClientFailure.Configuration)
+            | None -> return Error(AttachmentDownloadFailure.Local CliFailure.ConfigurationInvalid)
             | Some installation ->
                 use deadline = HttpRequestDeadline.link client cancelled
 
@@ -173,11 +173,11 @@ module internal AttachmentBinaryCall =
                     return! receive installation selection delivery response deadline.Token
                 with
                 | :? OperationCanceledException when cancelled.IsCancellationRequested ->
-                    return Error(AttachmentDownloadFailure.Local ClientFailure.Cancelled)
+                    return Error(AttachmentDownloadFailure.Local CliFailure.Cancelled)
                 | :? IO.EndOfStreamException -> return invalid
                 | :? OperationCanceledException
                 | :? HttpRequestException
                 | :? IO.IOException
                 | :? InvalidOperationException ->
-                    return Error(AttachmentDownloadFailure.Local ClientFailure.Unavailable)
+                    return Error(AttachmentDownloadFailure.Local CliFailure.ServiceUnavailable)
         }

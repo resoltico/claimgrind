@@ -135,9 +135,9 @@ module Frames =
 
     let bindInstallation installation (invocation: Invocation) =
         if installation = Guid.Empty || not (acceptsInstallationBinding invocation.Target) then
-            Error ClientFailure.InvalidFrame
+            Error(CliFailure.InvalidFrame InvalidFrameReason.Schema)
         elif invocation.InstallationId |> Option.exists ((<>) installation) then
-            Error ClientFailure.InstallationMismatch
+            Error CliFailure.InstallationMismatch
         else
             Ok
                 { invocation with
@@ -431,32 +431,35 @@ module Frames =
     let private delivery =
         DeliveryState.vocabulary |> Vocabulary.entries |> Codec.enumeration
 
-    let failureCodes = CliFailureCode.codes
+    let failureCodes = CliFailure.codes
 
-    let failureCode failure =
-        failure |> CliFailureCode.ofFailure |> CliFailureCode.token
+    let failureCode failure = CliFailure.code failure
 
     let private simpleFailure =
         Codec.record id
-        |> Codec.field "code" id (Codec.enumeration CliFailureCode.simple)
+        |> Codec.field "code" id (Codec.enumeration CliFailure.simple)
         |> Codec.build
 
     let private configurationFailure =
         Codec.record (fun setting issue -> setting, issue)
-        |> Codec.fixedField "code" (CliFailureCode.token CliFailureCode.ConfigurationInvalid)
+        |> Codec.fixedField "code" (CliFailure.code CliFailure.ConfigurationInvalid)
         |> Codec.field "setting" fst (Codec.enumeration InputDiagnostics.settings)
         |> Codec.field "issue" snd (Codec.enumeration ConfigurationIssue.all)
         |> Codec.build
 
     let private recoveryRootFailure =
         Codec.record id
-        |> Codec.fixedField "code" (CliFailureCode.token CliFailureCode.RecoveryRootNotAbsolute)
+        |> Codec.fixedField
+            "code"
+            (CliFailure.code (CliFailure.RecoveryRootNotAbsolute RecoveryRootSetting.Home))
         |> Codec.field "setting" id (Codec.enumeration RecoveryRootSetting.tokens)
         |> Codec.build
 
     let private invalidFrameFailure =
         Codec.record id
-        |> Codec.fixedField "code" (CliFailureCode.token CliFailureCode.InvalidFrame)
+        |> Codec.fixedField
+            "code"
+            (CliFailure.code (CliFailure.InvalidFrame InvalidFrameReason.Schema))
         |> Codec.field
             "reason"
             id
@@ -729,16 +732,11 @@ module Frames =
                 match failure.Cause with
                 | PreparationCause.Requester _
                 | PreparationCause.CoreRefusal _ -> ExitCode.Rejected
-                | PreparationCause.LocalFailure CliFailure.Cancelled -> ExitCode.Cancelled
-                | PreparationCause.LocalFailure CliFailure.Internal -> ExitCode.InternalError
-                | PreparationCause.LocalFailure _
+                | PreparationCause.LocalFailure failure ->
+                    CliFailure.exitCode CliFailurePhase.Preparation failure
                 | PreparationCause.HostFailure _
                 | PreparationCause.CoreFault _ -> ExitCode.Failed
-            | FrameResult.LocalFailure CliFailure.Cancelled -> ExitCode.Cancelled
-            | FrameResult.LocalFailure CliFailure.Internal -> ExitCode.InternalError
-            | FrameResult.LocalFailure(CliFailure.InvalidFrame _ | CliFailure.InvalidResponse | CliFailure.ContractMismatch) ->
-                ExitCode.Rejected
-            | FrameResult.LocalFailure _
+            | FrameResult.LocalFailure failure -> CliFailure.exitCode CliFailurePhase.Direct failure
             | FrameResult.HostFailure _ -> ExitCode.Failed
             | FrameResult.Reply reply -> ServiceReply.exitCode reply
 

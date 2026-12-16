@@ -73,15 +73,15 @@ module RemoteConfiguration =
                         OidcTrustRootFile = None
                         ServiceTrustRootFile = None
                     }
-            | _ -> Error ClientFailure.Configuration
-        | _ -> Error ClientFailure.Configuration
+            | _ -> Error CliFailure.ConfigurationInvalid
+        | _ -> Error CliFailure.ConfigurationInvalid
 
     let private invalid setting =
-        Error(ClientFailure.ConfigurationIssue(setting, ConfigurationIssue.Invalid))
+        Error(CliFailure.ConfigurationIssue(setting, ConfigurationIssue.Invalid))
 
     let private required read setting =
         match read setting with
-        | None -> Error(ClientFailure.ConfigurationIssue(setting, ConfigurationIssue.Missing))
+        | None -> Error(CliFailure.ConfigurationIssue(setting, ConfigurationIssue.Missing))
         | Some value -> Ok value
 
     let private root read setting =

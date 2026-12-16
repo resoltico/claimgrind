@@ -625,7 +625,7 @@ let tests =
                                 JournalDirectory =
                                     fun () ->
                                         journals <- journals + 1
-                                        Error ClientFailure.RecoveryUnavailable
+                                        Error CliFailure.RecoveryUnavailable
                             }
 
                         use processor =
@@ -967,7 +967,7 @@ let tests =
                     Expect.equal contexts 2 "Fresh execution context is checked"
                     Expect.equal previews 1 "Reference comes from exactly one preview"
                     Expect.equal executions 0 "No retargeted execute HTTP"
-                    Expect.equal code 3 "Visible installation mismatch refusal")
+                    Expect.equal code 64 "Visible installation mismatch refusal")
             testCase
                 "ID erasure preserves the previewed selector and bytes through confirmation and final outcomes"
                 (fun () ->
@@ -1408,7 +1408,7 @@ let tests =
                             JournalDirectory =
                                 fun () ->
                                     journals <- journals + 1
-                                    Error ClientFailure.RecoveryUnavailable
+                                    Error CliFailure.RecoveryUnavailable
                         }
 
                     use processor =

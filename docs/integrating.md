@@ -786,13 +786,17 @@ In the shell, Ctrl-C returns to the command prompt after publishing the frame. S
 frame before exiting when stdout is available.
 
 Use individual frames for per-request outcomes. At clean EOF batch returns 4 for pending or
-unresolved results, 3 for a definite fault, 2 for a refusal, or 0 for completed success, in that
-order. An empty batch completes with 0. A pending operation lookup does not stop later frames.
+unresolved results, 64 for a local precondition failure, 3 for a definite failure, 2 for a refusal,
+or 0 for completed success, in that order. An empty batch completes with 0. A pending operation
+lookup does not stop later frames. Batch labels assigned operation IDs on stderr.
 An uncertain write, cancellation, unexpected internal failure, output failure, or an oversized
 line without a bounded delimiter stops processing. Earlier complete frames remain readable. A
 closed or incomplete stdout causes failure. If the CLI received an accepted reply, it exits 3 and
 reports the recorded operation ID on stderr. A write with no conclusive reply preserves exit 4 and
 recovery guidance. Pre-dispatch cancellation exits 130 and an unexpected internal failure exits 70.
+Authentication failure before dispatch exits 3 with its cause in a `NOT_SENT` frame. Supply an
+unused file path for attachment downloads. An occupied or invalid path, including `--output -`,
+is refused before authentication with exit 64.
 
 Third-party clients should validate their own inputs and admit complete replies against the current
 contracts. Preserve integer spelling/precision and the declared UTF-8 byte profile; the OpenAPI

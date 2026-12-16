@@ -101,7 +101,7 @@ let private interleaved failing =
             "Output loss stays uncertain."
     else
         delivery.Write(
-            CliReply.local ClientFailure.Unavailable
+            CliReply.local CliFailure.ServiceUnavailable
             |> CliReply.forAttempt original DeliveryState.Uncertain
         )
 
@@ -149,7 +149,7 @@ let private cancelledConfirmation () =
         let invocation = frame "operation.execute"
 
         let cancelled =
-            CliReply.prepareLocal invocation PreparationStep.Confirmation ClientFailure.Cancelled
+            CliReply.prepareLocal invocation PreparationStep.Confirmation CliFailure.Cancelled
 
         delivery.Write cancelled
 

@@ -104,7 +104,7 @@ let private localFailureCodes (source: byte array) =
                  Result = FrameResult.PreparationFailure {
                                                              Cause = PreparationCause.LocalFailure failure
                                                          }
-             } -> Some(CliFailureCode.ofFailure failure |> CliFailureCode.token)
+             } -> Some(CliFailure.code failure)
         | _ -> None)
     |> String.concat ","
 

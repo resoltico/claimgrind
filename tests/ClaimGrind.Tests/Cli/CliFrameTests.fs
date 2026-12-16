@@ -33,6 +33,28 @@ type private PartialOutput() =
         base.Write(value.Slice(0, min value.Length 5))
         raise (IOException "synthetic-partial-write")
 
+[<Tests>]
+let mintedIdentity =
+    testCase "CLI frame delivery labels a minted operation before dispatch" (fun () ->
+        let draft =
+            Grammar.prepareOffline [ "case"; "open"; "--dry-run" ]
+            |> CaseBuilders.accepted
+            |> Option.get
+
+        let invocation = Frames.admit draft.Bytes |> CaseBuilders.accepted
+        let operation = Frames.operationId invocation |> Option.get
+        use output = new MemoryStream()
+        use errors = new MemoryStream()
+        let delivery = FrameDelivery(output, errors, "en")
+        delivery.BeginFrame()
+        delivery.BeforeDispatch invocation
+        delivery.BeforeDispatch invocation
+
+        Expect.equal
+            (Encoding.UTF8.GetString(errors.ToArray()))
+            ("Operation ID: " + operation.ToString("D") + "\n")
+            "The assigned ID is named once without claiming acceptance")
+
 let private deliveryKnowledge () =
     use output = new MemoryStream()
     use errors = new MemoryStream()
@@ -46,7 +68,7 @@ let private deliveryKnowledge () =
     let completed = ClaimGrind.Cli.FrameDelivery(output, errors, "en")
     completed.BeginFrame()
     completed.BeforeDispatch(frame "operation.execute")
-    completed.Write(CliReply.protocol CliFailure.InvalidResponse)
+    completed.Write(CliReply.local CliFailure.InvalidResponse)
     completed.BeginFrame()
 
     Expect.equal
@@ -60,7 +82,7 @@ let private deliveryKnowledge () =
     lost.BeforeDispatch(frame "operation.execute")
 
     try
-        lost.Write(CliReply.local ClientFailure.Unavailable)
+        lost.Write(CliReply.local CliFailure.ServiceUnavailable)
         failtest "Expected broken output"
     with CliDiscovery.OutputFailed _ as error ->
         Expect.equal (lost.Failure error) 4 "Stdout loss retains uncertainty"
@@ -78,7 +100,7 @@ let private readOutputFailure () =
             delivery.BeforeDispatch invocation
 
         try
-            delivery.Write(CliReply.local ClientFailure.Unavailable)
+            delivery.Write(CliReply.local CliFailure.ServiceUnavailable)
             failtest "Expected output flush failure"
         with CliDiscovery.OutputFailed _ as error ->
             Expect.equal (delivery.Failure error) 3 "A failed read output is a definite failure"
@@ -96,7 +118,7 @@ let private partialOutputKnowledge () =
         delivery.BeforeDispatch invocation
 
         let reply =
-            { CliReply.local ClientFailure.Unavailable with
+            { CliReply.local CliFailure.ServiceUnavailable with
                 AfterPublication = Some(fun () -> published <- true)
             }
 
@@ -209,9 +231,9 @@ let private readerBounds () =
         let code, output, _ =
             call hostile (fun _ _ _ ->
                 called <- true
-                Task.FromResult(CliReply.local ClientFailure.Unavailable))
+                Task.FromResult(CliReply.local CliFailure.ServiceUnavailable))
 
-        Expect.equal code 2 "Invalid frame exits two"
+        Expect.equal code 64 "Invalid framing is a local precondition failure"
         Expect.isFalse called "Admission precedes authentication and transport"
         Expect.isOk (Frames.decode output) "One protocol failure reply"
 
@@ -229,14 +251,14 @@ let private sessionLines () =
             errors,
             (fun _ _ _ ->
                 invoked <- invoked + 1
-                Task.FromResult(CliReply.local ClientFailure.Unavailable)),
+                Task.FromResult(CliReply.local CliFailure.ServiceUnavailable)),
             (fun _ -> Task.FromResult())
         )
 
     Expect.equal
         (processor.Session CancellationToken.None)
-        3
-        "The aggregate keeps the definite failure"
+        64
+        "A local precondition failure takes precedence over a definite failure"
 
     Expect.equal invoked 2 "Bad middle frame is rejected independently"
 
@@ -264,7 +286,7 @@ let private uncertainSession () =
             (fun invocation dispatched _ ->
                 invoked <- invoked + 1
                 dispatched ()
-                let reply = CliReply.local ClientFailure.Unavailable
+                let reply = CliReply.local CliFailure.ServiceUnavailable
 
                 Task.FromResult(
                     if (frameEndpoint invocation |> Api.executesLedger) then

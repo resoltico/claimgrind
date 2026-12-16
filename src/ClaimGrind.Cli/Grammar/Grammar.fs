@@ -576,7 +576,18 @@ module Grammar =
                     problems.Add problem
                     None)
 
-        match selection, option "--output", rendering with
+        let destination = option "--output"
+
+        if destination = Some "-" then
+            problems.Add(
+                UsageError.InvalidValueWithReason(
+                    "--output",
+                    "-",
+                    CliMessages.key (CliMessage.Failure CliFailure.InvalidOutput)
+                )
+            )
+
+        match selection, destination, rendering with
         | Some selection, Some path, Some rendering when problems.Count = 0 ->
             Ok(selection, path, rendering)
         | _, destination, _ ->

@@ -160,14 +160,12 @@ let tests =
 
                     Expect.equal
                         (location (Some "relative") (Some "/absolute"))
-                        (Error(
-                            ClientFailure.RecoveryRootNotAbsolute RecoveryRootSetting.XdgStateHome
-                        ))
+                        (Error(CliFailure.RecoveryRootNotAbsolute RecoveryRootSetting.XdgStateHome))
                         "An explicit relative state root refuses even with an absolute HOME"
 
                     Expect.equal
                         (location (Some "") (Some "relative"))
-                        (Error(ClientFailure.RecoveryRootNotAbsolute RecoveryRootSetting.Home))
+                        (Error(CliFailure.RecoveryRootNotAbsolute RecoveryRootSetting.Home))
                         "The HOME fallback identifies its own setting"
 
                     Expect.equal

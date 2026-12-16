@@ -54,7 +54,7 @@ let private failClosedConfiguration () =
                 RemoteClientMode.Interactive
                 None
 
-        Expect.equal result (Error ClientFailure.Configuration) "Unsafe service origin refused"
+        Expect.equal result (Error CliFailure.ConfigurationInvalid) "Unsafe service origin refused"
 
     let result =
         RemoteConfiguration.create
@@ -66,7 +66,7 @@ let private failClosedConfiguration () =
 
     Expect.equal
         result
-        (Error ClientFailure.Configuration)
+        (Error CliFailure.ConfigurationInvalid)
         "Automation cannot proceed without private secret file"
 
 let private issuer = Uri "https://identity.example.test/realms/synthetic"

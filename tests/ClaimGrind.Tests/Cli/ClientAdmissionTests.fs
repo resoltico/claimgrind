@@ -159,7 +159,7 @@ let private reminderRevisionAdmission () =
 
     let zeroCode, zeroBytes, _ = CliTransportFixture.call (raw 0) invoke
     let zero = Frames.decode zeroBytes |> CaseBuilders.accepted
-    Expect.equal zeroCode 2 "An invalid raw reminder frame refuses cleanly"
+    Expect.equal zeroCode 64 "An invalid raw reminder frame refuses cleanly"
     Expect.equal zero.Delivery DeliveryState.NotSent "Invalid revision never dispatches"
 
     match zero.Result with

@@ -1,8 +1,7 @@
 namespace ClaimGrind.Cli
 
 open ClaimGrind.Domain
-open ClaimGrind.Wire
-open ClaimGrind.Presentation
+open ClaimGrind.CommandLine
 
 [<RequireQualifiedAccess>]
 type InvalidFrameReason =
@@ -35,22 +34,6 @@ module RecoveryRootSetting =
     let token setting =
         tokens |> List.find (fst >> (=) setting) |> snd
 
-type ClientFailure =
-    | InstallationMismatch
-    | RecoveryUnavailable
-    | RecoveryRootNotAbsolute of RecoveryRootSetting
-    | Configuration
-    | ConfigurationIssue of CliSetting * ConfigurationIssue
-    | Authentication
-    | AuthenticationTimeout
-    | IdentityProviderUnavailable
-    | Unavailable
-    | Cancelled
-    | Unexpected
-    | InvalidFrame
-    | InvalidResponse
-    | ContractMismatch
-
 [<RequireQualifiedAccess>]
 type CliFailure =
     | InstallationMismatch
@@ -67,52 +50,40 @@ type CliFailure =
     | InvalidFrame of InvalidFrameReason
     | InvalidResponse
     | ContractMismatch
+    | InvalidOutput
+    | OutputFailed
 
 [<RequireQualifiedAccess>]
-type CliFailureCode =
-    | InstallationMismatch
-    | RecoveryUnavailable
-    | RecoveryRootNotAbsolute
-    | ConfigurationInvalid
-    | AuthenticationFailed
-    | AuthenticationTimeout
-    | IdentityProviderUnavailable
-    | ServiceUnavailable
-    | Cancelled
-    | Internal
-    | InvalidFrame
-    | InvalidResponse
-    | ContractMismatch
+type internal CliFailurePhase =
+    | Direct
+    | Preparation
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
-module CliFailureCode =
-    let vocabulary =
-        Vocabulary.ofUnion<CliFailureCode> "cli-failure" TokenCasing.ScreamingSnake None
-
-    let token = Vocabulary.token vocabulary
-    let codes = Vocabulary.tokens vocabulary
-
-    let ofFailure =
+module CliFailure =
+    let code =
         function
-        | CliFailure.InstallationMismatch -> CliFailureCode.InstallationMismatch
-        | CliFailure.RecoveryUnavailable -> CliFailureCode.RecoveryUnavailable
-        | CliFailure.RecoveryRootNotAbsolute _ -> CliFailureCode.RecoveryRootNotAbsolute
+        | CliFailure.InstallationMismatch -> "INSTALLATION_MISMATCH"
+        | CliFailure.RecoveryUnavailable -> "RECOVERY_UNAVAILABLE"
+        | CliFailure.RecoveryRootNotAbsolute _ -> "RECOVERY_ROOT_NOT_ABSOLUTE"
         | CliFailure.ConfigurationInvalid
-        | CliFailure.ConfigurationIssue _ -> CliFailureCode.ConfigurationInvalid
-        | CliFailure.AuthenticationTimeout -> CliFailureCode.AuthenticationTimeout
-        | CliFailure.IdentityProviderUnavailable -> CliFailureCode.IdentityProviderUnavailable
-        | CliFailure.AuthenticationFailed -> CliFailureCode.AuthenticationFailed
-        | CliFailure.ServiceUnavailable -> CliFailureCode.ServiceUnavailable
-        | CliFailure.Cancelled -> CliFailureCode.Cancelled
-        | CliFailure.Internal -> CliFailureCode.Internal
-        | CliFailure.InvalidFrame _ -> CliFailureCode.InvalidFrame
-        | CliFailure.InvalidResponse -> CliFailureCode.InvalidResponse
-        | CliFailure.ContractMismatch -> CliFailureCode.ContractMismatch
+        | CliFailure.ConfigurationIssue _ -> "CONFIGURATION_INVALID"
+        | CliFailure.AuthenticationFailed -> "AUTHENTICATION_FAILED"
+        | CliFailure.AuthenticationTimeout -> "AUTHENTICATION_TIMEOUT"
+        | CliFailure.IdentityProviderUnavailable -> "IDENTITY_PROVIDER_UNAVAILABLE"
+        | CliFailure.ServiceUnavailable -> "SERVICE_UNAVAILABLE"
+        | CliFailure.Cancelled -> "CANCELLED"
+        | CliFailure.Internal -> "INTERNAL"
+        | CliFailure.InvalidFrame _ -> "INVALID_FRAME"
+        | CliFailure.InvalidResponse -> "INVALID_RESPONSE"
+        | CliFailure.ContractMismatch -> "CONTRACT_MISMATCH"
+        | CliFailure.InvalidOutput -> "INVALID_OUTPUT"
+        | CliFailure.OutputFailed -> "OUTPUT_FAILED"
 
-    let simple =
+    let private cases =
         [
             CliFailure.InstallationMismatch
             CliFailure.RecoveryUnavailable
+            CliFailure.RecoveryRootNotAbsolute RecoveryRootSetting.Home
             CliFailure.ConfigurationInvalid
             CliFailure.AuthenticationFailed
             CliFailure.AuthenticationTimeout
@@ -120,27 +91,40 @@ module CliFailureCode =
             CliFailure.ServiceUnavailable
             CliFailure.Cancelled
             CliFailure.Internal
+            CliFailure.InvalidFrame InvalidFrameReason.Schema
             CliFailure.InvalidResponse
             CliFailure.ContractMismatch
+            CliFailure.InvalidOutput
+            CliFailure.OutputFailed
         ]
-        |> List.map (fun failure -> failure, token (ofFailure failure))
 
-module ClientFailure =
-    let ofFrame =
+    let simple =
+        cases
+        |> List.choose (function
+            | CliFailure.RecoveryRootNotAbsolute _
+            | CliFailure.InvalidFrame _ -> None
+            | failure -> Some(failure, code failure))
+
+    let codes = cases |> List.map code
+
+    let internal exitCode phase =
         function
-        | CliFailure.InstallationMismatch -> ClientFailure.InstallationMismatch
-        | CliFailure.RecoveryUnavailable -> ClientFailure.RecoveryUnavailable
-        | CliFailure.RecoveryRootNotAbsolute setting ->
-            ClientFailure.RecoveryRootNotAbsolute setting
-        | CliFailure.ConfigurationInvalid -> ClientFailure.Configuration
-        | CliFailure.ConfigurationIssue(setting, issue) ->
-            ClientFailure.ConfigurationIssue(setting, issue)
-        | CliFailure.AuthenticationTimeout -> ClientFailure.AuthenticationTimeout
-        | CliFailure.IdentityProviderUnavailable -> ClientFailure.IdentityProviderUnavailable
-        | CliFailure.AuthenticationFailed -> ClientFailure.Authentication
-        | CliFailure.ServiceUnavailable -> ClientFailure.Unavailable
-        | CliFailure.Cancelled -> ClientFailure.Cancelled
-        | CliFailure.Internal -> ClientFailure.Unexpected
-        | CliFailure.InvalidFrame _ -> ClientFailure.InvalidFrame
-        | CliFailure.InvalidResponse -> ClientFailure.InvalidResponse
-        | CliFailure.ContractMismatch -> ClientFailure.ContractMismatch
+        | CliFailure.InstallationMismatch
+        | CliFailure.RecoveryUnavailable
+        | CliFailure.RecoveryRootNotAbsolute _
+        | CliFailure.ConfigurationInvalid
+        | CliFailure.ConfigurationIssue _
+        | CliFailure.InvalidFrame _
+        | CliFailure.InvalidOutput -> ExitCode.Usage
+        | CliFailure.AuthenticationFailed
+        | CliFailure.AuthenticationTimeout
+        | CliFailure.IdentityProviderUnavailable
+        | CliFailure.ServiceUnavailable
+        | CliFailure.OutputFailed -> ExitCode.Failed
+        | CliFailure.InvalidResponse
+        | CliFailure.ContractMismatch ->
+            match phase with
+            | CliFailurePhase.Direct -> ExitCode.Rejected
+            | CliFailurePhase.Preparation -> ExitCode.Failed
+        | CliFailure.Cancelled -> ExitCode.Cancelled
+        | CliFailure.Internal -> ExitCode.InternalError

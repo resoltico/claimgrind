@@ -204,8 +204,8 @@ let private exits () =
 
     Expect.equal
         (local (CliFailure.InvalidFrame InvalidFrameReason.Schema) DeliveryState.NotSent)
-        2
-        "Protocol refusal retains its exit."
+        64
+        "An invalid local frame is a usage failure."
 
     let output =
         ClaimGrind.Tests.CliReplies.ofData

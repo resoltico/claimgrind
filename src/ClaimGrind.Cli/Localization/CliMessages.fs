@@ -199,7 +199,7 @@ type CliMessage =
     | [<MessageKey("cli.attachment.destinationOccupied")>] AttachmentDestinationOccupied
     | [<MessageKey("cli.attachment.destinationInvalid")>] AttachmentDestinationInvalid
     | [<MessageKey("cli.attachment.possiblePartialFile")>] AttachmentPossiblePartialFile
-    | Failure of ClientFailure
+    | Failure of CliFailure
 
 /// Rendering and publication inspect the same closed producers; no separate argument-name list exists.
 module CliMessages =
@@ -219,28 +219,15 @@ module CliMessages =
 
     let private failureKey =
         function
-        | ClientFailure.InstallationMismatch -> "cli.failure.INSTALLATION_MISMATCH"
-        | ClientFailure.RecoveryUnavailable -> "cli.failure.RECOVERY_UNAVAILABLE"
-        | ClientFailure.RecoveryRootNotAbsolute _ -> "cli.failure.RECOVERY_ROOT_NOT_ABSOLUTE"
-        | ClientFailure.Configuration -> "cli.failure.CONFIGURATION_INVALID"
-        | ClientFailure.ConfigurationIssue _ -> "cli.configurationIssue"
-        | ClientFailure.AuthenticationTimeout -> "cli.failure.AUTHENTICATION_TIMEOUT"
-        | ClientFailure.IdentityProviderUnavailable -> "cli.failure.IDENTITY_PROVIDER_UNAVAILABLE"
-        | ClientFailure.Authentication -> "cli.failure.AUTHENTICATION_FAILED"
-        | ClientFailure.Unavailable -> "cli.failure.SERVICE_UNAVAILABLE"
-        | ClientFailure.Cancelled -> "cli.failure.CANCELLED"
-        | ClientFailure.Unexpected -> "cli.failure.INTERNAL"
-        | ClientFailure.InvalidFrame -> "cli.failure.INVALID_FRAME"
-        | ClientFailure.InvalidResponse -> "cli.failure.INVALID_RESPONSE"
-        | ClientFailure.ContractMismatch -> "cli.failure.CONTRACT_MISMATCH"
+        | CliFailure.ConfigurationIssue _ -> "cli.configurationIssue"
+        | failure -> "cli.failure." + CliFailure.code failure
 
     let private failureDefinitions =
-        FSharpType.GetUnionCases typeof<ClientFailure>
-        |> Array.filter (fun case -> case.GetFields().Length = 0)
-        |> Array.map (fun case ->
-            let failure = (FSharpValue.MakeUnion(case, [||]) |> nonNull) :?> ClientFailure
-            failure, failureKey failure)
-        |> Array.toList
+        [
+            yield! CliFailure.simple |> List.map fst
+            CliFailure.InvalidFrame InvalidFrameReason.Schema
+        ]
+        |> List.map (fun failure -> failure, failureKey failure)
 
     let pageCountKey = "cli.text.pageCount"
 
@@ -270,9 +257,9 @@ module CliMessages =
 
     let rec produce message =
         match message with
-        | CliMessage.Failure(ClientFailure.RecoveryRootNotAbsolute setting) ->
+        | CliMessage.Failure(CliFailure.RecoveryRootNotAbsolute setting) ->
             produce (CliMessage.RecoveryRootNotAbsolute(RecoveryRootSetting.token setting))
-        | CliMessage.Failure(ClientFailure.ConfigurationIssue(setting, issue)) ->
+        | CliMessage.Failure(CliFailure.ConfigurationIssue(setting, issue)) ->
             produce (
                 CliMessage.ConfigurationIssue(
                     InputDiagnostics.settingName setting,

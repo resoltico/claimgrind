@@ -119,7 +119,7 @@ let tests =
                                 supplied
                                 expected
                                 "Only an admitted typed mismatch may convey the host build"
-                        | Error(AttachmentDownloadFailure.Local ClientFailure.InvalidResponse) ->
+                        | Error(AttachmentDownloadFailure.Local CliFailure.InvalidResponse) ->
                             Expect.isTrue
                                 (status <> HttpStatusCode.Conflict || code = "UNKNOWN")
                                 "Only malformed failure responses fail transport admission"

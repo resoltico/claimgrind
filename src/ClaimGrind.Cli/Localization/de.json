@@ -69,6 +69,16 @@
     "source": "3b27d46b26e6",
     "machineMade": true
   },
+  "cli.failure.INVALID_OUTPUT": {
+    "text": "Verwenden Sie einen Dateipfad. Die Standardausgabe wird nicht unterstützt.",
+    "source": "c0bac44b497a",
+    "machineMade": true
+  },
+  "cli.failure.OUTPUT_FAILED": {
+    "text": "Die CLI konnte ihre Ausgabe nicht schreiben.",
+    "source": "d3613063d84a",
+    "machineMade": true
+  },
   "cli.failure.INVALID_RESPONSE": {
     "text": "Die Dienstantwort ist ungültig.",
     "source": "459d594c59b3",
@@ -160,8 +170,8 @@
     "machineMade": true
   },
   "cli.help.call": {
-    "text": "`call` liest eine JSON-Anfrage von stdin; `batch` liest eine Anfrage pro Zeile.\nFehlt einer Änderungsanfrage die Vorgangs-ID, erstellt die CLI eine und gibt sie aus.\nFormat und Grenzen: {documentation}.\nDen Ausgang einer Anfrage zeigt ihr stdout-Frame, den des gesamten Laufs der Exitcode von batch. Am Eingabeende haben ausstehende Ergebnisse (4) Vorrang vor Fehlern (3), Ablehnungen (2) und Erfolg (0). Ein unbestätigter Schreibvorgang, Abbruch, eine fehlende sichere Framegrenze oder ein Ausgabefehler beendet den Stapel. Bei fehlgeschlagener Maschinenausgabe gilt 3, bei unbestätigtem Schreibvorgang 4.",
-    "source": "22c4a2f45059",
+    "text": "`call` liest eine JSON-Anfrage von stdin; `batch` liest eine Anfrage pro Zeile.\nFehlt einer Änderungsanfrage die Vorgangs-ID, erstellt die CLI eine und gibt sie aus.\nFormat und Grenzen: {documentation}.\nDen Ausgang einer Anfrage zeigt ihr stdout-Frame, den des gesamten Laufs der Exitcode von batch. Am Eingabeende gilt die Reihenfolge ausstehendes Ergebnis (4), lokale Voraussetzung nicht erfüllt (64), eindeutiger Fehler (3), Ablehnung (2) und Erfolg (0). Ein unbestätigter Schreibvorgang, Abbruch, eine fehlende sichere Framegrenze oder ein Ausgabefehler beendet den Stapel. Bei fehlgeschlagener Maschinenausgabe gilt 3, bei unbestätigtem Schreibvorgang 4.",
+    "source": "a9f3d0bc8fd5",
     "machineMade": true
   },
   "cli.help.commands": {
@@ -520,8 +530,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} Erfolg.\n{rejected} Anfrage abgelehnt.\n{failed} Fehler; prüfen Sie den Zustellstatus vor einem erneuten Versuch.\n{unknown} Ergebnis unbekannt; prüfen Sie den ursprünglichen Vorgang.\n{usage} Aufruffehler.\n{internalError} Lokaler CLI-Fehler.\n{cancelled} Abgebrochen.",
-    "source": "26e472e5465d",
+    "text": "{success} Erfolg.\n{rejected} Anfrage abgelehnt.\n{failed} Eindeutiger Fehler. Prüfen Sie die Antwort auf erfasste Änderungen.\n{unknown} Ergebnis unbekannt; prüfen Sie den ursprünglichen Vorgang.\n{usage} Aufruffehler.\n{internalError} Lokaler CLI-Fehler.\n{cancelled} Abgebrochen.",
+    "source": "a7d0d03b4c5f",
     "machineMade": true
   },
   "cli.family.payment": {

@@ -13,7 +13,7 @@ open ClaimGrind.Presentation
 module internal ShellRuntime =
     type private AdmissionFailure =
         | InteractiveRequired
-        | ConfigurationFailure of ClientFailure
+        | ConfigurationFailure of CliFailure
 
     let private refused output failure =
         let reply = CliReply.local failure

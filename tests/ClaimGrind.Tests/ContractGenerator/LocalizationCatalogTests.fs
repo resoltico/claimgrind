@@ -113,25 +113,19 @@ let private actualProducers () =
 
     let failures =
         [
-            for failure, _ in CliFailureCode.simple do
-                yield CliMessage.Failure(ClientFailure.ofFrame failure)
+            for failure, _ in CliFailure.simple do
+                yield CliMessage.Failure(failure)
 
-            yield
-                CliMessage.Failure(
-                    ClientFailure.ofFrame (CliFailure.InvalidFrame InvalidFrameReason.Schema)
-                )
+            yield CliMessage.Failure((CliFailure.InvalidFrame InvalidFrameReason.Schema))
 
             yield
                 CliMessage.Failure(
                     CliFailure.RecoveryRootNotAbsolute RecoveryRootSetting.Home
-                    |> ClientFailure.ofFrame
+
                 )
             yield
                 CliMessage.Failure(
-                    ClientFailure.ConfigurationIssue(
-                        CliSetting.ServiceUrl,
-                        ConfigurationIssue.Missing
-                    )
+                    CliFailure.ConfigurationIssue(CliSetting.ServiceUrl, ConfigurationIssue.Missing)
                 )
         ]
 

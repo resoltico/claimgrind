@@ -69,6 +69,16 @@
     "source": "3b27d46b26e6",
     "machineMade": true
   },
+  "cli.failure.INVALID_OUTPUT": {
+    "text": "ファイルのパスを指定してください。標準出力は使用できません。",
+    "source": "c0bac44b497a",
+    "machineMade": true
+  },
+  "cli.failure.OUTPUT_FAILED": {
+    "text": "CLI が出力を書き込めませんでした。",
+    "source": "d3613063d84a",
+    "machineMade": true
+  },
   "cli.failure.INVALID_RESPONSE": {
     "text": "サービスの応答が不正です。",
     "source": "459d594c59b3",
@@ -160,8 +170,8 @@
     "machineMade": true
   },
   "cli.help.call": {
-    "text": "`call`は標準入力から1つのJSON要求を読み、`batch`は1行につき1つの要求を読みます。\n変更要求に操作IDがない場合、CLIが作成して出力します。\n正確な形式と制限は{documentation}を参照してください。\n個々の要求の結果は stdout の各フレームで、処理全体の結果は batch の終了コードで確認してください。入力の終端では、保留 (4)、障害 (3)、拒否 (2)、成功 (0) の順に優先されます。書き込みを確認できない場合、取消された場合、安全なフレーム境界を確定できない場合、または出力に失敗した場合は、バッチ処理を停止します。機械処理用の出力に失敗すると 3、確認できない書き込みがある場合は 4 で終了します。",
-    "source": "22c4a2f45059",
+    "text": "`call`は標準入力から1つのJSON要求を読み、`batch`は1行につき1つの要求を読みます。\n変更要求に操作IDがない場合、CLIが作成して出力します。\n正確な形式と制限は{documentation}を参照してください。\n個々の要求の結果は stdout の各フレームで、処理全体の結果は batch の終了コードで確認してください。入力の終端では、保留 (4)、ローカルの前提条件エラー (64)、確定した失敗 (3)、拒否 (2)、成功 (0) の順に優先されます。書き込みを確認できない場合、取消された場合、安全なフレーム境界を確定できない場合、または出力に失敗した場合は、バッチ処理を停止します。機械処理用の出力に失敗すると 3、確認できない書き込みがある場合は 4 で終了します。",
+    "source": "a9f3d0bc8fd5",
     "machineMade": true
   },
   "cli.help.commands": {
@@ -520,8 +530,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} 成功。\n{rejected} リクエスト拒否。\n{failed} 失敗。再試行前に送信結果を確認してください。\n{unknown} 結果不明。元の操作を確認してください。\n{usage} 使用方法のエラー。\n{internalError} ローカルCLIエラー。\n{cancelled} 取消。",
-    "source": "26e472e5465d",
+    "text": "{success} 成功。\n{rejected} リクエスト拒否。\n{failed} 処理失敗が確定しました。記録された変更があるか応答を確認してください。\n{unknown} 結果不明。元の操作を確認してください。\n{usage} 使用方法のエラー。\n{internalError} ローカルCLIエラー。\n{cancelled} 取消。",
+    "source": "a7d0d03b4c5f",
     "machineMade": true
   },
   "cli.family.payment": {

@@ -147,7 +147,14 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
             if Frames.reportsIdentity frame && not dispatched then
                 Frames.operationId frame
                 |> Option.iter (fun operation ->
-                    let bytes = System.Text.Encoding.UTF8.GetBytes(operation.ToString("D") + "\n")
+                    let label =
+                        MessageCatalogs.render currentLanguage "field.operationId.label" Map.empty
+
+                    let bytes =
+                        System.Text.Encoding.UTF8.GetBytes(
+                            label + ": " + operation.ToString("D") + "\n"
+                        )
+
                     errors.Write bytes
                     errors.Flush())
 
@@ -231,15 +238,16 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
             with _ ->
                 ()
 
-            ExitCode.value ExitCode.Failed
+            CliFailure.exitCode CliFailurePhase.Direct CliFailure.OutputFailed
+            |> ExitCode.value
         | _ ->
             let reply =
                 if uncertain then
-                    CliReply.unknown (CliReply.local ClientFailure.Unavailable)
+                    CliReply.unknown (CliReply.local CliFailure.ServiceUnavailable)
                 elif error :? OperationCanceledException then
-                    CliReply.local ClientFailure.Cancelled
+                    CliReply.local CliFailure.Cancelled
                 else
-                    CliReply.local ClientFailure.Unexpected
+                    CliReply.local CliFailure.Internal
 
             let reply =
                 match frame with

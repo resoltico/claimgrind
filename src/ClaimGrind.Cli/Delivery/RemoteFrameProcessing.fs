@@ -47,7 +47,7 @@ type internal AuthenticatedFrameAccess =
         Client: System.Net.Http.HttpClient
         IsCurrent: AccessToken -> bool
         Clock: TimeProvider
-        JournalDirectory: unit -> Result<string, ClientFailure>
+        JournalDirectory: unit -> Result<string, CliFailure>
     }
 
 module private FrameInvocation =
@@ -136,7 +136,7 @@ module private FrameInvocation =
                             CliReply.prepareLocal
                                 frame
                                 PreparationStep.Confirmation
-                                ClientFailure.Cancelled
+                                CliFailure.Cancelled
                     | Ok bound ->
                         let bound =
                             if
@@ -211,7 +211,7 @@ module private FrameInvocation =
 
             if not (current ()) then
                 return
-                    CliReply.local ClientFailure.Cancelled
+                    CliReply.local CliFailure.Cancelled
                     |> CliReply.forAttempt frame DeliveryState.NotSent
             else
                 match
@@ -219,13 +219,13 @@ module private FrameInvocation =
                     |> Result.bind (fun directory ->
                         RecoveryJournal.save directory identity
                         |> Result.map (fun () -> directory)
-                        |> Result.mapError (fun () -> ClientFailure.RecoveryUnavailable))
+                        |> Result.mapError (fun () -> CliFailure.RecoveryUnavailable))
                 with
                 | Error problem ->
                     return CliReply.prepareLocal frame PreparationStep.Recovery problem
                 | Ok _ when not (current ()) ->
                     return
-                        CliReply.local ClientFailure.Cancelled
+                        CliReply.local CliFailure.Cancelled
                         |> CliReply.forAttempt frame DeliveryState.NotSent
                 | Ok directory ->
                     let client =
@@ -287,29 +287,29 @@ module private FrameInvocation =
         =
         task {
             if cancelled.IsCancellationRequested then
-                return reject ClientFailure.Cancelled
+                return reject CliFailure.Cancelled
             elif not CliIdentity.supportsRemote then
-                return reject ClientFailure.Configuration
+                return reject CliFailure.ConfigurationInvalid
             else
                 match holder.Acquire() with
                 | Error failure -> return reject failure
                 | Ok access ->
                     match! access.Token cancelled with
                     | Error _ when cancelled.IsCancellationRequested ->
-                        return reject ClientFailure.Cancelled
+                        return reject CliFailure.Cancelled
                     | Error AccessFailure.OidcCredentialUnavailable ->
                         return
                             reject (
-                                ClientFailure.ConfigurationIssue(
+                                CliFailure.ConfigurationIssue(
                                     CliSetting.SecretFile,
                                     ConfigurationIssue.PrivateInputRefused
                                 )
                             )
                     | Error AccessFailure.OidcInteractionTimeout ->
-                        return reject ClientFailure.AuthenticationTimeout
+                        return reject CliFailure.AuthenticationTimeout
                     | Error AccessFailure.OidcMetadataUnavailable ->
-                        return reject ClientFailure.IdentityProviderUnavailable
-                    | Error _ -> return reject ClientFailure.Authentication
+                        return reject CliFailure.IdentityProviderUnavailable
+                    | Error _ -> return reject CliFailure.AuthenticationFailed
                     | Ok token -> return! run access token
         }
 
@@ -389,7 +389,7 @@ module private FrameInvocation =
                             CaseReference.identity selected = CaseReference.identity page.Reference)
 
                 if not caseMatches then
-                    Error(AttachmentDownloadFailure.Local ClientFailure.InvalidResponse)
+                    Error(AttachmentDownloadFailure.Local CliFailure.InvalidResponse)
                 else
                     match
                         page.Items
@@ -409,7 +409,7 @@ module private FrameInvocation =
                         |> AttachmentDownloadFailure.Refused
                         |> Error
             | Some(RepresentationReply.Data _) -> Error(AttachmentDownloadFailure.Access listed)
-            | _ -> Error(AttachmentDownloadFailure.Local ClientFailure.InvalidResponse)
+            | _ -> Error(AttachmentDownloadFailure.Local CliFailure.InvalidResponse)
         | _ -> Error(AttachmentDownloadFailure.Access listed)
 
     let download holder (selection: AttachmentReadRequest) (cancelled: CancellationToken) =
@@ -433,7 +433,7 @@ module private FrameInvocation =
                         do! access.DiscardTokens cancelled
 
                     return Error(AttachmentDownloadFailure.Access reply)
-                | Ok _ when not (current ()) -> return local ClientFailure.Cancelled
+                | Ok _ when not (current ()) -> return local CliFailure.Cancelled
                 | Ok context ->
                     let bound =
                         { target with
@@ -441,13 +441,13 @@ module private FrameInvocation =
                         }
 
                     match Frames.create Api.caseAttachments { Target = selection.Target } with
-                    | Error _ -> return local ClientFailure.InvalidFrame
+                    | Error _ -> return local (CliFailure.InvalidFrame InvalidFrameReason.Schema)
                     | Ok request ->
                         let! listed =
                             RemoteServiceCall.send access.Client bound request ignore cancelled
 
                         if not (current ()) then
-                            return local ClientFailure.Cancelled
+                            return local CliFailure.Cancelled
                         else
                             match expectedAttachment selection listed with
                             | Error refusal -> return Error refusal
@@ -460,7 +460,7 @@ module private FrameInvocation =
                                         name
                                         cancelled
 
-                                return if current () then result else local ClientFailure.Cancelled
+                                return if current () then result else local CliFailure.Cancelled
             })
 
     let export
@@ -496,11 +496,11 @@ module private FrameInvocation =
                                 CliReply.prepareFrom frame PreparationStep.Context reply
                             )
                         )
-                | Ok _ when not (current ()) -> return local ClientFailure.Cancelled
+                | Ok _ when not (current ()) -> return local CliFailure.Cancelled
                 | Ok context when
                     Frames.installationId frame |> Option.exists ((<>) context.InstallationId)
                     ->
-                    return local ClientFailure.InstallationMismatch
+                    return local CliFailure.InstallationMismatch
                 | Ok context ->
                     let target =
                         { target with
@@ -526,7 +526,7 @@ module private FrameInvocation =
                                 cancelled
                         with
                         | _ when not (current ()) ->
-                            result <- local ClientFailure.Cancelled
+                            result <- local CliFailure.Cancelled
                             complete <- true
                         | Error refusal ->
                             result <- Error refusal
@@ -540,7 +540,7 @@ module private FrameInvocation =
                                 publish bytes
                                 currentWindow <- Some { page with After = Some cursor }
                             | _ ->
-                                result <- local ClientFailure.InvalidResponse
+                                result <- local CliFailure.InvalidResponse
                                 complete <- true
 
                     return result
@@ -625,7 +625,7 @@ type RemoteFrameProcessor
                     CliReply.prepareLocal
                         dispatched
                         PreparationStep.Authentication
-                        ClientFailure.Cancelled
+                        CliFailure.Cancelled
         }
 
     let exchange frame consent stopped =
@@ -635,10 +635,10 @@ type RemoteFrameProcessor
         match frame with
         | InputFrame.EndOfInput -> None
         | InputFrame.TooLarge ->
-            Some(CliReply.protocol (CliFailure.InvalidFrame InvalidFrameReason.TooLarge))
+            Some(CliReply.local (CliFailure.InvalidFrame InvalidFrameReason.TooLarge))
         | InputFrame.Bytes bytes ->
             match Frames.admitWithReason bytes with
-            | Error reason -> Some(CliReply.protocol (CliFailure.InvalidFrame reason))
+            | Error reason -> Some(CliReply.local (CliFailure.InvalidFrame reason))
             | Ok frame ->
                 Some(exchange frame None stopped |> fun value -> value.GetAwaiter().GetResult())
 
@@ -694,18 +694,18 @@ type RemoteFrameProcessor
                         | None -> invoke frame (fun () -> beforeSend frame) token
                         | Some _ ->
                             Task.FromResult(
-                                CliReply.local ClientFailure.Configuration
+                                CliReply.local CliFailure.ConfigurationInvalid
                                 |> CliReply.forAttempt frame DeliveryState.NotSent
                             )
                 Download =
                     defaultArg download (fun _ _ ->
                         Task.FromResult(
-                            Error(AttachmentDownloadFailure.Local ClientFailure.Configuration)
+                            Error(AttachmentDownloadFailure.Local CliFailure.ConfigurationInvalid)
                         ))
                 Export =
                     fun _ _ _ _ _ ->
                         Task.FromResult(
-                            Error(ExportDownloadFailure.Local ClientFailure.Configuration)
+                            Error(ExportDownloadFailure.Local CliFailure.ConfigurationInvalid)
                         )
                 Discard = discard
                 Owned =
@@ -736,12 +736,12 @@ type RemoteFrameProcessor
                 Download =
                     fun _ _ ->
                         Task.FromResult(
-                            Error(AttachmentDownloadFailure.Local ClientFailure.Configuration)
+                            Error(AttachmentDownloadFailure.Local CliFailure.ConfigurationInvalid)
                         )
                 Export =
                     fun _ _ _ _ _ ->
                         Task.FromResult(
-                            Error(ExportDownloadFailure.Local ClientFailure.Configuration)
+                            Error(ExportDownloadFailure.Local CliFailure.ConfigurationInvalid)
                         )
                 Discard = fun _ -> Task.FromResult()
                 Owned =
@@ -794,6 +794,8 @@ type RemoteFrameProcessor
             match prior, current with
             | ExitCode.OutcomeUnknown, _
             | _, ExitCode.OutcomeUnknown -> ExitCode.OutcomeUnknown
+            | ExitCode.Usage, _
+            | _, ExitCode.Usage -> ExitCode.Usage
             | ExitCode.Failed, _
             | _, ExitCode.Failed -> ExitCode.Failed
             | ExitCode.Rejected, _

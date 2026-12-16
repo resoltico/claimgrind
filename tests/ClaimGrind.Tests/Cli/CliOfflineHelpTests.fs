@@ -126,7 +126,7 @@ let private commandExamples () =
 let private diagnosticRoute () =
     let result = invoke [ "call" ] (Some(Encoding.UTF8.GetBytes "{invalid-frame"))
 
-    Expect.equal result.ExitCode 2 "Malformed input preserves protocol refusal"
+    Expect.equal result.ExitCode 64 "Malformed input is a local precondition failure"
     Expect.equal result.StandardError.Length 0 "Exactly one machine frame, no prose"
     use frame = JsonDocument.Parse result.StandardOutput
     let root = frame.RootElement
@@ -197,3 +197,36 @@ let tests =
         selectedInputs ()
         commandExamples ()
         diagnosticRoute ())
+
+[<Tests>]
+let destinationPreflight =
+    testCase "CLI attachment output preconditions refuse before authentication" (fun () ->
+        let invokeDownload path =
+            invoke
+                [
+                    "attachment"
+                    "download"
+                    "CC-DZXV-W4P3-TR4W-QN99-83"
+                    "10000000-0000-7000-8000-000000000001"
+                    "--output"
+                    path
+                ]
+                None
+
+        let result = invokeDownload "-"
+        Expect.equal result.ExitCode 64 "Standard output is refused"
+
+        Expect.stringContains
+            (Encoding.UTF8.GetString result.StandardError)
+            "Use a file path; standard output is not supported."
+            "The refusal explains the supported destination"
+
+        let file = System.IO.Path.GetTempFileName()
+
+        try
+            let result = invokeDownload file
+            Expect.equal result.ExitCode 64 "An occupied output path is a usage failure"
+            Expect.isEmpty result.StandardOutput "No output is published"
+            Expect.isTrue (System.IO.File.Exists file) "The existing file is kept"
+        finally
+            System.IO.File.Delete file)

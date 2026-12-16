@@ -129,10 +129,10 @@ module internal RecoveryJournal =
                     setting, Path.Combine(home, ".local", "state")))
 
         match root with
-        | _ when OperatingSystem.IsWindows() -> Error ClientFailure.RecoveryUnavailable
-        | None -> Error ClientFailure.RecoveryUnavailable
+        | _ when OperatingSystem.IsWindows() -> Error CliFailure.RecoveryUnavailable
+        | None -> Error CliFailure.RecoveryUnavailable
         | Some(setting, path) when not (Path.IsPathFullyQualified path) ->
-            Error(ClientFailure.RecoveryRootNotAbsolute setting)
+            Error(CliFailure.RecoveryRootNotAbsolute setting)
         | Some(_, path) -> Ok(Path.Combine(path, "claimgrind"))
 
     let private originKey origin =

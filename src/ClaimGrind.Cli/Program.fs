@@ -181,7 +181,8 @@ let internal run output errors openInput argv =
                 if result.MayChange then
                     ExitCode.value ExitCode.OutcomeUnknown
                 else
-                    ExitCode.value ExitCode.Failed
+                    CliFailure.exitCode CliFailurePhase.Direct CliFailure.OutputFailed
+                    |> ExitCode.value
         | Ok(CliInvocation.Configure updates) -> configure output updates
         | Ok(CliInvocation.Verb arguments) -> verb output errors arguments
         | Ok invocation ->
@@ -197,7 +198,9 @@ let internal run output errors openInput argv =
                 (Array.toList argv)
                 issue
     with
-    | OutputFailed _ -> ExitCode.value ExitCode.Failed
+    | OutputFailed _ ->
+        CliFailure.exitCode CliFailurePhase.Direct CliFailure.OutputFailed
+        |> ExitCode.value
     | _ ->
         try
             writeText

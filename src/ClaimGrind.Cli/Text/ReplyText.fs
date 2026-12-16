@@ -109,11 +109,11 @@ module internal ReplyText =
                 | HostFailureCode.ContractMismatch ->
                     MessageCatalogs.renderCli
                         rendering.Language
-                        (CliMessage.Failure ClientFailure.ContractMismatch)
+                        (CliMessage.Failure CliFailure.ContractMismatch)
                 | HostFailureCode.InstallationMismatch ->
                     MessageCatalogs.renderCli
                         rendering.Language
-                        (CliMessage.Failure ClientFailure.InstallationMismatch)
+                        (CliMessage.Failure CliFailure.InstallationMismatch)
                 | code ->
                     label
                         rendering
@@ -142,9 +142,7 @@ module internal ReplyText =
             let code = Frames.failureCode failure
 
             [
-                MessageCatalogs.renderCli
-                    rendering.Language
-                    (CliMessage.Failure(ClientFailure.ofFrame failure))
+                MessageCatalogs.renderCli rendering.Language (CliMessage.Failure(failure))
                 line rendering (CliMessages.key CliMessage.CodeLabel) code
             ]
 

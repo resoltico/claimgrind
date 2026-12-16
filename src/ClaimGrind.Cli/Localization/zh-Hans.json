@@ -69,6 +69,16 @@
     "source": "3b27d46b26e6",
     "machineMade": true
   },
+  "cli.failure.INVALID_OUTPUT": {
+    "text": "请使用文件路径。标准输出不受支持。",
+    "source": "c0bac44b497a",
+    "machineMade": true
+  },
+  "cli.failure.OUTPUT_FAILED": {
+    "text": "命令行工具无法写入输出。",
+    "source": "d3613063d84a",
+    "machineMade": true
+  },
   "cli.failure.INVALID_RESPONSE": {
     "text": "服务响应无效。",
     "source": "459d594c59b3",
@@ -160,8 +170,8 @@
     "machineMade": true
   },
   "cli.help.call": {
-    "text": "`call` 从标准输入读取一个 JSON 请求；`batch` 每行读取一个请求。\n如果更改请求没有操作 ID，CLI 会创建并输出 ID。\n准确格式和限制见 {documentation}。\n请从 stdout 的各个帧读取相应请求的结果，并用 batch 的退出码判断整次运行。输入结束时，待定结果 (4) 优先于故障 (3)、拒绝 (2) 和成功 (0)。写入无法确认、操作取消、无法确定安全的帧边界或输出失败时，批处理停止。机器可读输出失败时退出码为 3，仍有写入未确认时为 4。",
-    "source": "22c4a2f45059",
+    "text": "`call` 从标准输入读取一个 JSON 请求；`batch` 每行读取一个请求。\n如果更改请求没有操作 ID，CLI 会创建并输出 ID。\n准确格式和限制见 {documentation}。\n请从 stdout 的各个帧读取相应请求的结果，并用 batch 的退出码判断整次运行。输入结束时，优先顺序为待定结果 (4)、本地前提条件失败 (64)、确定失败 (3)、拒绝 (2) 和成功 (0)。写入无法确认、操作取消、无法确定安全的帧边界或输出失败时，批处理停止。机器可读输出失败时退出码为 3，仍有写入未确认时为 4。",
+    "source": "a9f3d0bc8fd5",
     "machineMade": true
   },
   "cli.help.commands": {
@@ -520,8 +530,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} 成功。\n{rejected} 请求被拒绝。\n{failed} 失败；重试前请检查送达状态。\n{unknown} 结果未知；请检查原始操作。\n{usage} 用法错误。\n{internalError} 本地 CLI 错误。\n{cancelled} 已取消。",
-    "source": "26e472e5465d",
+    "text": "{success} 成功。\n{rejected} 请求被拒绝。\n{failed} 已确认失败。请查看回复中是否有已记录的变更。\n{unknown} 结果未知；请检查原始操作。\n{usage} 用法错误。\n{internalError} 本地 CLI 错误。\n{cancelled} 已取消。",
+    "source": "a7d0d03b4c5f",
     "machineMade": true
   },
   "cli.family.payment": {
