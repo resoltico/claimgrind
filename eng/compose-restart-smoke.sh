@@ -405,11 +405,14 @@ YAML
   echo 'PostgreSQL resumed an interrupted pristine bootstrap and preserved provisioned state on restart.'
 }
 
-# A copied locale retains its source mode before packaging. Stage a private-mode locale for the non-root start.
+# Exercise a source offer extracted under a private file-creation mask.
 bash "${root}/eng/source-archive.sh" "${work}/source.tar.gz"
 mkdir "${build_source}"
-tar -xzf "${work}/source.tar.gz" -C "${build_source}"
-chmod 0600 "${build_source}/web/locales/ar.json"
+(umask 077; tar -xzf "${work}/source.tar.gz" -C "${build_source}")
+if [[ -n "$(find "${build_source}/LICENSE-COMMERCIAL.md" -perm -004 -print)" ]]; then
+  printf 'The extracted license must exercise private source permissions.\n' >&2
+  exit 1
+fi
 bash "${build_source}/eng/source-archive.sh" "${build_source}/SOURCE.tar.gz"
 bash "${build_source}/deployment/configure-local.sh" "${config}" "Smoke owner" Etc/UTC "${web_port}" "${identity_port}"
 
