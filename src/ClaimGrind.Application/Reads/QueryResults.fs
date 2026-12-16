@@ -158,7 +158,7 @@ module internal ScopedTraversal =
         readPage
         proveFirst
         pinGeneration
-        reusePagedCaseWitness
+        caseSelection
         next
         after
         =
@@ -201,7 +201,7 @@ module internal ScopedTraversal =
             | Error refusal -> return Error refusal
             | Ok continuation ->
                 let! basis =
-                    if tx.PagedExport && reusePagedCaseWitness then
+                    if tx.PagedExport && Option.isSome caseSelection then
                         exportCaseBasis tx ()
                     elif tx.ExportSnapshot then
                         System.Threading.Tasks.Task.FromResult
@@ -230,13 +230,35 @@ module internal ScopedTraversal =
                         else
                             None)
 
+                let releaseWitness =
+                    match caseSelection, continuation, tx.PreparedCaseWitness with
+                    | Some selected, Some((_, _, _, digest), _), Some prepared ->
+                        let observedSelection =
+                            { prepared.Selection with
+                                DateBasis =
+                                    { prepared.Selection.DateBasis with
+                                        ObservedAt = tx.ObservedAt
+                                    }
+                            }
+
+                        if
+                            prepared.Generation = basis.Generation
+                            && prepared.Digest = digest
+                            && prepared.Selection.DateBasis.ObservedAt <= tx.ObservedAt
+                            && observedSelection = selected
+                        then
+                            Some prepared.Digest
+                        else
+                            None
+                    | _ -> None
+
                 let! witness =
                     task {
                         match continuation with
                         | _ when tx.PagedExport ->
                             let! current =
-                                match cachedWitness with
-                                | Some witness when reusePagedCaseWitness ->
+                                match cachedWitness |> Option.orElse releaseWitness with
+                                | Some witness when Option.isSome caseSelection ->
                                     System.Threading.Tasks.Task.FromResult witness
                                 | _ -> readWitness ()
 
@@ -259,6 +281,19 @@ module internal ScopedTraversal =
                 then
                     return Error Refusal.TraversalChanged
                 else
+                    match caseSelection, continuation, witness with
+                    | Some selected, Some _, Some digest when
+                        tx.PagedExport && cachedWitness.IsNone && releaseWitness.IsNone
+                        ->
+                        tx.ObservedCaseWitness <-
+                            Some
+                                {
+                                    Generation = basis.Generation
+                                    Selection = selected
+                                    Digest = digest
+                                }
+                    | _ -> ()
+
                     let! page = readPage witness (Option.map snd continuation)
 
                     match next page with
@@ -298,7 +333,7 @@ module internal ScopedTraversal =
 
     let pageByGeneration
         pin
-        reusePagedCaseWitness
+        caseSelection
         tx
         purpose
         requester
@@ -323,14 +358,14 @@ module internal ScopedTraversal =
             (fun _ -> readPage)
             false
             pin
-            reusePagedCaseWitness
+            caseSelection
             next
             after
 
     let page tx purpose requester date decode encode readWitness readPage next after =
         pageByGeneration
             false
-            false
+            None
             tx
             purpose
             requester
@@ -363,7 +398,7 @@ module internal ScopedTraversal =
                     readPage
                     true
                     false
-                    false
+                    None
                     next
                     after
         }

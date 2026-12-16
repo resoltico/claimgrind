@@ -852,10 +852,24 @@ let private caseExportWitnessWork (database: PostgresFixture.Database) =
         let mutable calls = 0
         let mutable currentWitness = "case-witness"
 
+        let selection: CaseSelection =
+            {
+                DateBasis =
+                    { DomainInputs.workBasis with
+                        ObservedAt = stamp
+                        BusinessDate = DateOnly(2026, 3, 8)
+                    }
+                Visibility = CaseVisibility.Every
+                ActorId = actor
+                ReadRoles = [ Role.CaseHandler ]
+                ForbiddenRoles = []
+                Filter = CaseListFilter.empty
+            }
+
         let nextPage after =
             ScopedTraversal.pageByGeneration
                 false
-                true
+                (Some selection)
                 export
                 "qualification-case-export"
                 actor
@@ -929,7 +943,7 @@ let private maximumEnvelope (database: PostgresFixture.Database) =
                 (fun _ _ -> System.Threading.Tasks.Task.FromResult(String('a', length)))
                 false
                 false
-                false
+                None
                 Some
                 None
 

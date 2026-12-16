@@ -746,8 +746,10 @@ expected media, filename, identity encoding and installation on every page befor
 Each page has its own authorized release cut and audit event. Cases validate selected IDs,
 sort keys and whether case contents remain present. A case continuation can reuse its
 selection witness while the build, business date, ledger prefix and recovery publication
-generation match. Both authorization and the page's release comparison run again. Reminders validate selected reminder IDs
-and due order. Case reports validate membership, facets, contributions, groups and responsible
+generation match. Release can also reuse the witness recomputed by the same continuation
+when it independently observes the same generation and authorized selection. Each release
+reauthorizes the requester, reads the current page and compares its manifest before recording
+the disclosure. Reminders validate selected reminder IDs and due order. Case reports validate membership, facets, contributions, groups and responsible
 account captions. The CSV group key for a responsible person is its stable Actor ID. An
 insertion before the cursor, a change in order, a report change or a change to the authorized
 selection can refuse even the final page with `TRAVERSAL_CHANGED`. Start a fresh traversal

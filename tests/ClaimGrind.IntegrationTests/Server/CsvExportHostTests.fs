@@ -1538,10 +1538,34 @@ let private caseExportWitnessCounts () =
 
             do! TestServerFixture.waitForFreshBrowserProof database principal
 
+            let mutable afterPreparation: (unit -> Task<unit>) option = None
+
+            let decorate (store: IStore) =
+                { new IStore with
+                    member _.RecordDisclosure(event, token) = store.RecordDisclosure(event, token)
+                    member _.KeyAttachment attachment = store.KeyAttachment attachment
+                    member _.Context query = store.Context query
+                    member _.Write operation = store.Write operation
+
+                    member _.Read operation =
+                        task {
+                            let! result = store.Read operation
+
+                            match afterPreparation with
+                            | Some write ->
+                                afterPreparation <- None
+                                do! write ()
+                            | None -> ()
+
+                            return result
+                        }
+                }
+
             use host =
                 new TestServerFixture.Host(
                     true,
-                    forActor = core fixture,
+                    forActor =
+                        (fun principal -> core fixture principal |> Service.mapStore decorate),
                     installationId = fixture.InstallationId,
                     sessions = TestServerFixture.sessionStore database
                 )
@@ -1601,12 +1625,125 @@ let private caseExportWitnessCounts () =
             let! changing = walkCsv interfering
             Expect.equal writes 3 "Every continuation follows an unrelated ledger write"
             Expect.equal changing stable "Unrelated writes preserve the selected CSV and its order"
-            let! calls, rows = counts ()
+
+            let workSince (calls, rows) =
+                task {
+                    let! currentCalls, currentRows = counts ()
+                    return currentCalls - calls, currentRows - rows
+                }
+
+            let! changingWork = workSince stableCounts
 
             Expect.equal
-                (calls - fst stableCounts, rows - snd stableCounts)
-                (8L, 32L)
-                "Changed generations re-observe the selection in both snapshots of every page"
+                changingWork
+                (5L, 20L)
+                "Only preparation rescans when an old cursor is observed on the same newer generation at release"
+
+            use! first = send None
+            let! _, cursor = readCsvPage first
+            Expect.isSome cursor "The first page supplies a continuation"
+            do! openCase 83000 "unrelated-before-preparation"
+
+            let continueAcrossWrite write =
+                task {
+                    let! start = counts ()
+
+                    afterPreparation <-
+                        Some(fun () ->
+                            task {
+                                let! preparedWork = workSince start
+
+                                Expect.equal
+                                    preparedWork
+                                    (1L, 4L)
+                                    "The write occurs after the stale continuation has prepared and recounted"
+
+                                do! write ()
+                            })
+
+                    return! send cursor
+                }
+
+            let! beforeUnrelated = counts ()
+
+            use! unrelated =
+                continueAcrossWrite (fun () -> openCase 83001 "unrelated-before-release")
+
+            let! page, _ = readCsvPage unrelated
+            Expect.equal page stable[1] "A second unrelated generation still releases the same page"
+            let! unrelatedWork = workSince beforeUnrelated
+
+            Expect.equal
+                unrelatedWork
+                (2L, 8L)
+                "A new generation at release forces a second full witness read"
+
+            let amendPage () =
+                task {
+                    let policy =
+                        [ 1..4 ]
+                        |> List.map (fun number -> $"witness-selection-{number}")
+                        |> List.find (fun policy -> stable[1].Contains policy)
+
+                    let! reply =
+                        Service.executeSubmission
+                            owner
+                            (request
+                                fixture
+                                83002
+                                policy
+                                1L
+                                "case.amendRegistration"
+                                (Map.ofList
+                                    [
+                                        Submissions.field BusinessField.PolicyNumber,
+                                        SubmissionValue.Text "witness-selection-amended"
+                                    ]))
+                            token
+
+                    accepted reply |> ignore
+                }
+
+            let! beforeAmendment = counts ()
+            use! amended = continueAcrossWrite amendPage
+            do! expectChanged amended
+            let! amendedWork = workSince beforeAmendment
+
+            Expect.equal
+                amendedWork
+                (2L, 8L)
+                "A fresh page manifest detects changed CSV with the same membership and order"
+
+            let! beforeSelected = counts ()
+
+            use! selected =
+                continueAcrossWrite (fun () -> openCase 83003 "witness-selection-before-release")
+
+            do! expectChanged selected
+            let! selectedWork = workSince beforeSelected
+
+            Expect.equal
+                selectedWork
+                (2L, 9L)
+                "The release witness includes the newly selected case"
+
+            let! trail =
+                DatabaseSession.rows
+                    observer
+                    "SELECT outcome,export_row_count FROM claimgrind.disclosure_trail WHERE kind='EXPORT' ORDER BY id DESC LIMIT 1"
+                    [||]
+                    token
+
+            let recorded = List.exactlyOne trail
+
+            Expect.equal
+                (DatabaseSession.value<string> 0 recorded)
+                "REFUSED"
+                "The denied page records a durable redacted export"
+
+            Expect.isNone
+                (DatabaseSession.optional<int> 1 recorded)
+                "The refusal records no successful export row count"
         finally
             fixture.Dispose()
     }

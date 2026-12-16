@@ -792,11 +792,11 @@ limit. For a full selection that exceeds that limit, run
 `claimgrind case list --all --format csv` for [paged traversal](integrating.md#csv-downloads).
 A paged case export computes a full-selection witness on its first page and reuses it
 while the build, business date, ledger prefix and recovery publication generation match.
-Each page still
-checks authorization and compares its prepared rows with a fresh observation before
-release. A generation change triggers a fresh selection-wide scan. Frequent writes
-during a traversal can increase export costs even when they leave its selected cases
-unchanged.
+If a continuation recomputes its witness during preparation, release can reuse that
+request's witness when it observes the same generation and authorized selection. Each
+page still checks authorization and compares its prepared rows with a fresh observation
+before release. A generation change can require another selection-wide scan. Frequent
+writes can increase export costs even when they leave the selected cases unchanged.
 
 Use the [scale stage](contributing.md#verification) to measure larger or different workloads on
 representative infrastructure.

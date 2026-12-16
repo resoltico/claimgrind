@@ -34,7 +34,7 @@
 
 ### Fixed
 
-- Paged case CSV avoids rescanning its selection while the register generation is stable.
+- Paged case CSV reuses selection checks across pages and between preparation and release while the observed register generation matches.
 - Ordered case continuations seek through separate index ranges at date ties and missing dates.
 - The server image keeps its public runtime files readable after source extraction under a restrictive file-creation mask.
 

@@ -51,7 +51,7 @@ module internal CaseSetQueries =
 
         ScopedTraversal.pageByGeneration
             pinned
-            true
+            (Some selected)
             tx
             (if pinned then "case-snapshot" else "case-traversal")
             selected.ActorId
