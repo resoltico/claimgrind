@@ -811,7 +811,7 @@ frame before exiting when stdout is available.
 Use individual frames for per-request outcomes. At clean EOF batch returns 4 for pending or
 unresolved results, 64 for a local precondition failure, 3 for a definite failure, 2 for a refusal,
 or 0 for completed success, in that order. An empty batch completes with 0. A pending operation
-lookup does not stop later frames. Batch labels assigned operation IDs on stderr.
+lookup does not stop later frames. Both `call` and `batch` label assigned operation IDs on stderr.
 An uncertain write, cancellation, unexpected internal failure, output failure, or an oversized
 line without a bounded delimiter stops processing. Earlier complete frames remain readable. A
 closed or incomplete stdout causes failure. If the CLI received an accepted reply, it exits 3 and

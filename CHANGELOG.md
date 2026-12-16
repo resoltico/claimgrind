@@ -28,7 +28,7 @@
 - Operation lookup returns `RESOURCE_UNAVAILABLE` for hidden recorded operations. Browser recovery pauses resend when lookup refuses access.
 - Offline CLI checks enforce current authoring limits. Online validation reports independent field problems together, including business-date problems.
 - CLI verbs accept global options before or after their command words, and `-h` or `--help` works beside operands.
-- Batch labels assigned operation IDs on stderr. CLI help describes exit 3 as a definite failure, including when a request could not be sent.
+- `call` and `batch` label assigned operation IDs on stderr. CLI help describes exit 3 as a definite failure, including when a request could not be sent.
 - Grant refusals name the role that requires a human account. Reviews and receipts show any capabilities the receiving account cannot use.
 - Actor API input failures identify the invalid header or body location and provide a coded reason without exposing submitted values.
 - CLI and Web diagnostics use localized role lists, date and currency guidance, and consistent account terms.

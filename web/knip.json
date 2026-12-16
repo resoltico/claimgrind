@@ -8,7 +8,6 @@
     "../contracts/*.ts"
   ],
   "entry": [
-    "index.html!",
     "src/features/case/pdf/viewer.ts!",
     "e2e/cli-pkce-driver.mjs",
     "e2e/deployment-qualification.mjs",

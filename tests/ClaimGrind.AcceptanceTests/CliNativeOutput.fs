@@ -342,9 +342,10 @@ let private humanActorData (fixture: PublishedFixture.Fixture) =
     let table = list "4096"
     let rows = table.Split '\n'
 
-    let nameFirst =
-        rows
-        |> Array.exists (fun line -> line.StartsWith("Safety  ", StringComparison.Ordinal))
+    let nameRow =
+        Array.tryFind (fun (line: string) -> line.StartsWith("Safety  ", StringComparison.Ordinal))
+
+    let wideRow = nameRow rows
 
     let identityFirst =
         rows
@@ -352,22 +353,23 @@ let private humanActorData (fixture: PublishedFixture.Fixture) =
             line.StartsWith("synthetic-", StringComparison.Ordinal)
             || line.StartsWith(actorId, StringComparison.Ordinal))
 
-    if not nameFirst || identityFirst then
+    if wideRow.IsNone || identityFirst then
         FixtureFiles.write
             fixture.Directory
             "account-primary-name.stdout"
             (Encoding.UTF8.GetBytes table)
         |> ignore
 
-    Expect.isTrue nameFirst "A wide table identifies the account by the exact authored name"
+    Expect.isSome wideRow "The redirected table identifies the account by the exact authored name"
     Expect.isFalse identityFirst "Technical principal and account IDs stay out of the table"
 
-    let recordText = list "40"
-    let records = recordText.Split '\n'
+    let narrowTable = list "40"
+    let narrowRow = narrowTable.Split '\n' |> nameRow
 
-    Expect.isTrue
-        (records |> Array.pairwise |> Array.exists ((=) ("Name", "  Safety")))
-        "A narrow record gives the exact authored name under its label"
+    Expect.equal
+        narrowRow
+        wideRow
+        "COLUMNS does not wrap or restyle an account row on redirected stdout"
 
     // Generic rendering consumes the supplied HUMAN screen, not principal facts from DATA.
     fixture.TransformNextReply(
@@ -433,7 +435,7 @@ let private humanActorData (fixture: PublishedFixture.Fixture) =
 
     for control in [ '\u001B'; '\r'; '\t'; '\b'; '\u0085'; '\u202E' ] do
         Expect.isFalse
-            (table.Contains control || recordText.Contains control || text.Contains control)
+            (table.Contains control || narrowTable.Contains control || text.Contains control)
             "Neither human table nor technical card emits untrusted terminal instructions"
 
     Expect.isTrue
@@ -550,68 +552,23 @@ let private tableLayout (fixture: PublishedFixture.Fixture) =
             "Next reminder"
         ]
 
-    // In this English ASCII fixture the first header line identifies where each column
-    // starts. A column extends to the next column's start, because a later header line
-    // can be wider than the first. Reconstruct the ordered labels independently of the
-    // table planner.
-    let displayedLabels (expected: string list) (firstRow: string) (text: string) =
+    // Redirected tables have one header line and one line per record, at every COLUMNS setting.
+    let tableContent (expected: string list) (firstRow: string) (text: string) =
         let lines = text.Split '\n' |> Array.map _.TrimEnd()
 
-        match
+        let header =
             lines
             |> Array.tryFindIndex (fun line ->
                 line.StartsWith(expected.Head, StringComparison.Ordinal))
-        with
-        | None -> false, []
-        | Some index when lines[index] = expected.Head ->
-            false, (lines |> Array.filter (fun line -> List.contains line expected) |> Array.toList)
-        | Some index ->
-            let header = lines[index]
-            let compact = header.Contains '|'
 
-            let boundaries =
-                Regex.Matches(header, if compact then @"\|" else @" {2,}(?=\S)") |> Seq.toList
-
-            let starts = 0 :: List.map (fun (gap: Match) -> gap.Index + gap.Length) boundaries
-
-            let ends =
-                (boundaries
-                 |> List.map (fun gap -> if compact then gap.Index else gap.Index + gap.Length))
-                @ [ Int32.MaxValue ]
-
-            let headingLines =
-                lines[index..]
-                |> Array.takeWhile (fun line ->
-                    not (line.StartsWith(firstRow, StringComparison.Ordinal)))
-
-            let columns =
-                List.map2
-                    (fun left right ->
-                        headingLines
-                        |> Array.choose (fun line ->
-                            if left >= line.Length then
-                                None
-                            else
-                                let part = line[left .. min line.Length right - 1].Trim()
-                                if part = "" then None else Some part)
-                        |> Array.toList)
-                    starts
-                    ends
-
-            true, List.map (String.concat " ") columns
-
-    let reminderIn text =
-        if absent text reminder then
-            // The compact grid can wrap the action across continuation lines of its column.
-            text.Split '\n'
-            |> Array.skipWhile (fun line ->
-                not (line.StartsWith(nonNull reference, StringComparison.Ordinal)))
-            |> Array.takeWhile (fun line -> line.Contains '|')
-            |> Array.map (fun line -> line.Split '|' |> Array.last |> _.Trim())
-            |> String.concat " "
-            |> fun cell -> not (absent cell reminder)
-        else
-            true
+        match header with
+        | Some index when
+            index + 1 < lines.Length
+            && lines[index + 1].StartsWith(firstRow, StringComparison.Ordinal)
+            ->
+            let labels = Regex.Split(lines[index], @" {2,}") |> Array.toList
+            labels, lines[index + 1]
+        | _ -> [], ""
 
     let issues =
         [
@@ -624,30 +581,27 @@ let private tableLayout (fixture: PublishedFixture.Fixture) =
                 let report = output "summary"
                 let cases = output "list"
 
-                let reportTable, labels = displayedLabels reportLabels "EUR" report
-
-                if (width = "20" && reportTable) || (width = "220" && not reportTable) then
-                    $"Summary at {width} uses the wrong layout."
+                let labels, reportRow = tableContent reportLabels "EUR" report
 
                 if labels <> reportLabels then
-                    $"Summary at {width} displays {labels} instead of the full set of labels."
+                    $"Summary at {width} displays {labels} instead of the full set of labels on one header line."
 
-                let caseTable, labels = displayedLabels caseLabels (nonNull reference) cases
+                if reportRow = "" then
+                    $"Summary at {width} has no complete record after its header."
 
-                if (width = "20" && caseTable) || (width = "220" && not caseTable) then
-                    $"Cases at {width} uses the wrong layout."
+                let labels, caseRow = tableContent caseLabels (nonNull reference) cases
 
                 if labels <> caseLabels then
-                    $"Cases at {width} displays {labels} instead of the full set of labels."
+                    $"Cases at {width} displays {labels} instead of the full set of labels on one header line."
 
                 if report.Contains '…' || cases.Contains '…' then
                     $"Output at {width} contains a clipping ellipsis."
 
-                if not (reminderIn cases) then
+                if absent caseRow reminder then
                     $"Cases at {width} omits {reminder}."
 
                 for value in [ policy; insurer; "19 Mar 2026" ] do
-                    if absent cases value then
+                    if absent caseRow value then
                         $"Cases at {width} omits {value}."
 
                 let lines = cases.Split('\n') |> Array.map _.Trim()
@@ -666,7 +620,7 @@ let private tableLayout (fixture: PublishedFixture.Fixture) =
     Expect.equal
         issues
         []
-        "Every published text layout keeps secondary measures, complete labels and joined values"
+        "Redirected tables keep complete labels and joined values on single lines regardless of COLUMNS"
 
 let publishedTableLayout =
     testCaseAsync
