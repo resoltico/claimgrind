@@ -409,7 +409,8 @@ YAML
 bash "${root}/eng/source-archive.sh" "${work}/source.tar.gz"
 mkdir "${build_source}"
 (umask 077; tar -xzf "${work}/source.tar.gz" -C "${build_source}")
-if [[ -n "$(find "${build_source}/LICENSE-COMMERCIAL.md" -perm -004 -print)" ]]; then
+public_license="$(find "${build_source}/LICENSE-COMMERCIAL.md" -perm -004 -print)"
+if [[ -n "${public_license}" ]]; then
   printf 'The extracted license must exercise private source permissions.\n' >&2
   exit 1
 fi
