@@ -33,7 +33,7 @@ type private Command =
         Grants: GrantInput list
     }
 
-let private parse inputs =
+let private parse retained inputs =
     Admission.map2
         (fun (principal, profile) grants ->
             {
@@ -44,10 +44,10 @@ let private parse inputs =
         (Admission.map2
             (fun principal profile -> principal, profile)
             (PersonInputs.principal inputs)
-            (PersonInputs.profile inputs))
+            (PersonInputs.profile retained inputs))
         (PersonInputs.grants declaration.Collections.Head.MinimumRows inputs)
 
-let check inputs = Parsing.check parse inputs
+let check inputs = Parsing.check (parse false) inputs
 
 let availability environment state binding =
     let allowed =
@@ -71,15 +71,13 @@ let decide context environment (state: Person option) binding inputs =
         environment
         (PersonRules.permission declaration environment)
         (fun () -> Ok())
-    |> Result.bind (fun () -> parse inputs)
+    |> Result.bind (fun () -> parse (context.Decision.Lifetime = DecisionLifetime.Recorded) inputs)
     |> Result.bind (fun command ->
-        PersonInputs.admitProfile context command.Profile
-        |> Result.bind (fun profile ->
-            PersonRules.registration environment state binding command.Principal false
-            |> Result.bind (fun () ->
-                PersonRules.admitGrants environment command.Principal command.Grants)
-            |> Result.map (fun grants ->
-                [ PersonRules.create context command.Principal profile grants ])))
+        PersonRules.registration environment state binding command.Principal false
+        |> Result.bind (fun () ->
+            PersonRules.admitGrants environment command.Principal command.Grants)
+        |> Result.map (fun grants ->
+            [ PersonRules.create context command.Principal command.Profile grants ]))
     |> Parsing.reject
     |> Result.map (TaskContext.changes context)
 

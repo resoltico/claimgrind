@@ -33,17 +33,9 @@ let private commandExamples () =
                 (arguments @ [ "--dry-run" ])
             |> CaseBuilders.accepted
 
-        if
-            row.StartsWith("people register ", StringComparison.Ordinal)
-            && row.Contains("--issuer https://id.example ", StringComparison.Ordinal)
-        then
-            Expect.isError
-                (Frames.admit actual.Bytes)
-                "The rejected issuer cannot become an executable frame"
-        else
-            Expect.isOk
-                (Frames.admit actual.Bytes)
-                ("Prepared request passes the actual endpoint codec: " + row)
+        Expect.isOk
+            (Frames.admit actual.Bytes)
+            ("Prepared request passes the actual endpoint codec: " + row)
 
 
 let private byteLimits () =

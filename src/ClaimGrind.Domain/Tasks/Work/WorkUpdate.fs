@@ -41,7 +41,7 @@ let private actor value =
         |> Option.defaultValue (Error Violation.ActorIdRequired)
     | _ -> Error Violation.ActorIdRequired
 
-let private parse inputs =
+let private parse admitSummary inputs =
     Admission.map2
         (fun responsible summary ->
             {
@@ -54,7 +54,7 @@ let private parse inputs =
         (Parsing.workValue (InputTarget.Field BusinessField.ResponsibleActor) actor inputs)
         (Parsing.workValue
             (InputTarget.Field BusinessField.HandlingSummary)
-            HandlingSummary.parse
+            (HandlingSummary.parse >> Result.bind admitSummary)
             inputs)
     |> Result.bind (fun command ->
         if
@@ -70,7 +70,8 @@ let private parse inputs =
         else
             Ok command)
 
-let check inputs = Parsing.check parse inputs
+let check inputs =
+    Parsing.check (parse HandlingSummary.admit) inputs
 
 let availability environment state binding =
     let offered =
@@ -117,14 +118,20 @@ let private decide context environment (state: DecisionFacts option) binding inp
             let revision =
                 state.Work |> Option.map _.Revision |> Option.defaultValue Revision.zero
 
-            FamilyRules.revision expected revision
-            |> Result.bind (fun () -> parse inputs)
-            |> Result.bind (fun command ->
-                let before =
-                    match state.Work with
-                    | None -> Some CaseWork.empty
-                    | Some part -> part.Value
+            let before =
+                match state.Work with
+                | None -> Some CaseWork.empty
+                | Some part -> part.Value
 
+            let admitSummary summary =
+                if before |> Option.exists (fun work -> work.Summary = Some summary) then
+                    Ok summary
+                else
+                    DecisionContext.admitNewValue context.Decision HandlingSummary.admit summary
+
+            FamilyRules.revision expected revision
+            |> Result.bind (fun () -> parse admitSummary inputs)
+            |> Result.bind (fun command ->
                 match before with
                 | None -> Error FamilyRules.unavailable
                 | Some before ->
@@ -142,19 +149,7 @@ let private decide context environment (state: DecisionFacts option) binding inp
                     then
                         Error(Refusal.Case CaseRefusal.AssigneeUnavailable)
                     else
-                        let admission =
-                            match command.Update.Summary, context.Decision.Lifetime with
-                            | WorkValue.Set summary, lifetime when
-                                lifetime <> DecisionLifetime.Recorded
-                                && Some summary <> before.Summary
-                                ->
-                                HandlingSummary.admit summary
-                                |> Result.map ignore
-                                |> Parsing.at (InputTarget.Field BusinessField.HandlingSummary)
-                            | _ -> Ok()
-
-                        admission
-                        |> Result.map (fun () ->
+                        Ok
                             [
                                 FamilyRules.change
                                     context
@@ -162,7 +157,7 @@ let private decide context environment (state: DecisionFacts option) binding inp
                                     (CaseId.value state.Id)
                                     (Revision.successor revision)
                                     (PartValue.Work(Some after))
-                            ])))
+                            ]))
         |> Parsing.reject
         |> Result.map (TaskContext.changes context)
     | _ -> Error(Rejection.Refused FamilyRules.unavailable)

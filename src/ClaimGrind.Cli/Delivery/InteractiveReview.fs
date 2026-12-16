@@ -465,7 +465,7 @@ module internal InteractiveReview =
 
     let run newId console transport (draft: InteractiveDraft) token =
         let issues =
-            match OperationSubmission.syntaxDraft draft.Input with
+            match OperationSubmission.draftFraming draft.Input with
             | Ok issues -> issues
             | Error(SubmissionProblem.Rejected(Refusal.InvalidInput issues)) -> Some issues
             | Error _ -> invalidOp "Declared argv must assemble a valid submission shape."

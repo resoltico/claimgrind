@@ -28,7 +28,7 @@ module internal CaseParsing =
         BusinessField.ofGroup group
         |> List.choose (fun field ->
             match Map.tryFind field values with
-            | None
+            | None when (BusinessField.describe field).AllowsAbsence -> None
             | Some(Ok None) when (BusinessField.describe field).AllowsAbsence -> None
             | Some(Ok(Some value)) -> Some(field, Ok value)
             | Some(Error issue) -> Some(field, Error issue)

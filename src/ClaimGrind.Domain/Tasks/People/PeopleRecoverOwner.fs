@@ -69,8 +69,7 @@ let private decide retained context (environment: PersonEnvironment) state bindi
                             [ ownerGrant ]
                     ]
             else
-                PersonInputs.profile inputs
-                |> Result.bind (PersonInputs.admitProfile context)
+                PersonInputs.profile (context.Decision.Lifetime = DecisionLifetime.Recorded) inputs
                 |> Result.map (fun profile ->
                     [ PersonRules.create context principal profile [ ownerGrant ] ])
         | Some person, Binding.People _ ->

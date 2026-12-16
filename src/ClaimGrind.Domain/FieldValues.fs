@@ -105,9 +105,8 @@ module FieldValue =
         | Admitted.Outcome value -> ClosureOutcome.token value
         | Admitted.Reason value -> Reason.format value
 
-    let admit today =
+    let admitWithoutBusinessDate =
         function
-        | Admitted.Date value -> CalendarDate.admit today value |> Result.map Admitted.Date
         | Admitted.Description value ->
             IncidentDescription.admit value |> Result.map Admitted.Description
         | Admitted.Name value -> PartyName.admit value |> Result.map Admitted.Name
@@ -117,7 +116,12 @@ module FieldValue =
         | Admitted.Currency value -> Currency.admit value |> Result.map Admitted.Currency
         | Admitted.Note value -> NoteText.admit value |> Result.map Admitted.Note
         | Admitted.Reason value -> Reason.admit value |> Result.map Admitted.Reason
-        | Admitted.Outcome value -> Ok(Admitted.Outcome value)
+        | (Admitted.Date _ | Admitted.Outcome _) as value -> Ok value
+
+    let admit today =
+        function
+        | Admitted.Date value -> CalendarDate.admit today value |> Result.map Admitted.Date
+        | value -> admitWithoutBusinessDate value
 
     let note =
         function

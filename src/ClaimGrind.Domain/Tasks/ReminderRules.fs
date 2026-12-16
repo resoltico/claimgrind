@@ -13,7 +13,7 @@ module internal ReminderRules =
             |> Option.forall (fun part -> part.Value.Plan.IsSome)
         | _ -> true
 
-    let plan defaultKind inputs =
+    let plan admitAction defaultKind inputs =
         let kind =
             Parsing.optionalText InputTarget.ReminderPlanKind inputs
             |> Result.bind (function
@@ -34,7 +34,10 @@ module internal ReminderRules =
                 })
             (Admission.map2
                 (fun action due -> action, due)
-                (Parsing.scalar InputTarget.ReminderAction ReminderAction.parse inputs)
+                (Parsing.scalar
+                    InputTarget.ReminderAction
+                    (ReminderAction.parse >> Result.bind admitAction)
+                    inputs)
                 (Parsing.scalar InputTarget.ReminderDueDate CalendarDate.parse inputs))
             kind
 
@@ -53,7 +56,7 @@ module internal ReminderRules =
             |> Option.defaultWith (fun () -> invalidOp "Completion requires a business date.")
 
         defaultArg selected (CalendarDate.ofDate today)
-        |> CalendarDate.admit today
+        |> DecisionContext.admitNewValue context.Decision (CalendarDate.admit today)
         |> Parsing.at InputTarget.ReminderDoneOn
 
     let doneOnInput =
@@ -134,14 +137,6 @@ module internal ReminderRules =
                     declared.Source = InputSource.Authored && declared.Input = input))
 
         { offered with Seeds = seeds }
-
-    let admitPlan (context: TaskContext) (plan: ReminderPlan) =
-        if context.Decision.Lifetime = DecisionLifetime.Recorded then
-            Ok plan
-        else
-            ReminderAction.admit plan.Action
-            |> Parsing.at InputTarget.ReminderAction
-            |> Result.map (fun _ -> plan)
 
     let change context (state: DecisionFacts) id revision value =
         FamilyRules.change

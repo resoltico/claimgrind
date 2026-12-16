@@ -92,6 +92,7 @@ module internal TaskArguments =
                     && input.Required
                     && input.Argument = CommandArgument.Named
                     && not clear
+                    && not (input.Declaration.PairedWith |> Option.exists (raw >> Option.isSome))
                     && not (
                         incomplete
                         && (input.Declaration.Source = InputSource.ExpectedRevision
@@ -135,15 +136,6 @@ module internal TaskArguments =
 
                         input.Name, scalar))
             |> Map.ofList
-
-        for input in declarations do
-            match input.Declaration.PairedWith with
-            | Some peer ->
-                match values.ContainsKey input.Name, values.ContainsKey peer with
-                | true, false -> problems.Add(UsageError.MissingOption(flag peer))
-                | false, true -> problems.Add(UsageError.MissingOption(flag input.Name))
-                | _ -> ()
-            | None -> ()
 
         remaining |> List.iter (UsageError.ExtraOperand >> problems.Add)
 

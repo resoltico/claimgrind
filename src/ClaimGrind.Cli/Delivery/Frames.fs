@@ -170,7 +170,7 @@ module Frames =
             let refusal =
                 EndpointValues.tryInput Api.operationExecute typed
                 |> Option.orElseWith (fun () -> EndpointValues.tryInput Api.operationPreview typed)
-                |> Option.bind OperationSubmission.syntax
+                |> Option.bind OperationSubmission.framing
 
             let value, bytes =
                 match refusal with

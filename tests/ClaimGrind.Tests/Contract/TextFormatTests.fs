@@ -46,9 +46,12 @@ let private authored name =
     InputMap.create values Map.empty |> Option.get
 
 let private format name =
-    match ClaimGrind.Domain.Tasks.Case.Open.check (authored name) with
-    | [] -> Ok()
-    | issues -> Error issues
+    let values =
+        [ BusinessField.PolicyNumber, name; BusinessField.InsurerClaimReference, name ]
+        |> RegistrationInput.create
+        |> accepted
+
+    Registration.parse values
 
 let private formatBoundaries () =
     for value in [ String('a', 320); String.replicate 80 "😀"; String('\u0001', 320) ] do
@@ -89,11 +92,13 @@ let private stewardshipBoundaries () =
                 Map.empty
             |> Option.get
 
-        Expect.isEmpty (check (proposed (String('a', 1024)))) "Reason format boundary admits"
+        Expect.isOk (Reason.parse (String('a', 1024))) "Retained reason format boundary admits"
+
+        Expect.isError (Reason.parse (String('a', 1025))) "Retained reason format boundary refuses"
 
         Expect.isFalse
-            (check (proposed (String('a', 1025))) |> List.isEmpty)
-            "Reason format boundary refuses"
+            (check (proposed (String('a', 1024))) |> List.isEmpty)
+            "Offline authoring enforces the smaller current limit"
 
 [<Tests>]
 let tests =

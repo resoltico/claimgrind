@@ -21,11 +21,12 @@ let private capability = List.exactlyOne declaration.Capabilities
 
 type private Command = { Plan: ReminderPlan }
 
-let private parse inputs =
-    ReminderRules.plan ReminderKind.defaultValue inputs
+let private parse admit inputs =
+    ReminderRules.plan admit ReminderKind.defaultValue inputs
     |> Result.map (fun plan -> { Plan = plan })
 
-let check inputs = Parsing.check parse inputs
+let check inputs =
+    Parsing.check (parse ReminderAction.admit) inputs
 
 let availability environment state binding =
     FamilyRules.availability
@@ -40,23 +41,23 @@ let decide context environment (state: DecisionFacts option) binding inputs =
     match state, binding with
     | Some state, Binding.ReminderNew _ ->
         FamilyRules.admit context environment state binding capability (FamilyRules.active true)
-        |> Result.bind (fun () -> parse inputs)
+        |> Result.bind (fun () ->
+            parse (DecisionContext.admitNewValue context.Decision ReminderAction.admit) inputs)
         |> Result.bind (fun command ->
             let id = ReminderId.ofOperationId context.Stamp.OperationId
 
             if Map.containsKey id state.Reminders then
                 Error Refusal.IdempotencyConflict
             else
-                ReminderRules.admitPlan context command.Plan
-                |> Result.map (fun plan ->
+                Ok
                     [
                         ReminderRules.change
                             context
                             state
                             id
                             Revision.first
-                            (ReminderValue.Available(plan, ReminderHandling.Pending))
-                    ]))
+                            (ReminderValue.Available(command.Plan, ReminderHandling.Pending))
+                    ])
         |> Parsing.reject
         |> Result.map (TaskContext.changes context)
     | _ -> Error(Rejection.Refused FamilyRules.unavailable)

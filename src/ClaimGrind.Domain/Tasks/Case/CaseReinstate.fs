@@ -22,11 +22,12 @@ let private capability = List.exactlyOne declaration.Capabilities
 
 type private Command = { Reason: Reason }
 
-let private parse inputs =
-    Parsing.scalar InputTarget.Reason Reason.parse inputs
+let private parse admit inputs =
+    Parsing.scalar InputTarget.Reason (Reason.parse >> Result.bind admit) inputs
     |> Result.map (fun reason -> { Reason = reason })
 
-let check inputs = Parsing.check parse inputs
+let check inputs =
+    Parsing.check (parse Reason.admit) inputs
 
 let private gate (state: DecisionFacts) =
     if state.Case.Value.Lifecycle = Lifecycle.Voided then
@@ -38,7 +39,8 @@ let availability environment state binding =
     CaseRules.availability declaration environment state binding capability gate
 
 let decide (context: TaskContext) environment (state: DecisionFacts option) binding inputs =
-    let parsed = parse inputs
+    let parsed =
+        parse (DecisionContext.admitNewValue context.Decision Reason.admit) inputs
 
     match state, binding with
     | Some state, Binding.Case _ ->
@@ -48,9 +50,6 @@ let decide (context: TaskContext) environment (state: DecisionFacts option) bind
                 |> Parsing.reject
 
             let! command = parsed |> Parsing.reject
-
-            let! reason =
-                Reason.admit command.Reason |> Parsing.at InputTarget.Reason |> Parsing.reject
 
             do! CaseRules.checkState gate state
 
@@ -62,7 +61,7 @@ let decide (context: TaskContext) environment (state: DecisionFacts option) bind
                         { state.Case.Value with
                             Lifecycle = Lifecycle.Active
                         }
-                        (Some(CaseDisposition.Reinstated reason))
+                        (Some(CaseDisposition.Reinstated command.Reason))
                 ]
         }
         |> Result.map (TaskContext.changes context)

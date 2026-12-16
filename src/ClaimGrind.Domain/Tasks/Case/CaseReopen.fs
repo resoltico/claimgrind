@@ -22,7 +22,8 @@ let private capability = List.exactlyOne declaration.Capabilities
 let private parse admit inputs =
     Parsing.scalar InputTarget.Reason (Reason.parse >> Result.bind admit) inputs
 
-let check inputs = Parsing.check (parse Ok) inputs
+let check inputs =
+    Parsing.check (parse Reason.admit) inputs
 
 let private gate =
     CaseRules.gate false (fun state -> state.Case.Value.Status = CaseStatus.Closed)
@@ -50,7 +51,13 @@ let private accept context environment (state: DecisionFacts option) binding rea
     | _ -> Error(Rejection.Refused FamilyRules.unavailable)
 
 let decide context environment state binding inputs =
-    accept context environment state binding (parse Reason.admit inputs |> Result.map Some)
+    accept
+        context
+        environment
+        state
+        binding
+        (parse (DecisionContext.admitNewValue context.Decision Reason.admit) inputs
+         |> Result.map Some)
 
 let decideRetained context environment state binding (_: InputMap) =
     accept context environment state binding (Ok None)

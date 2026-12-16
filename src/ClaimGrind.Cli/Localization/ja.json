@@ -735,8 +735,8 @@
     "machineMade": true
   },
   "cli.help.option.dryRun": {
-    "text": "台帳からコピーした情報を使い、オフラインでリクエストを準備します。",
-    "source": "630220dcf20e",
+    "text": "台帳からコピーした情報を使い、オフラインでリクエストを準備します。 業務日はサービスが確認します。",
+    "source": "64d7be5e452f",
     "machineMade": true
   },
   "cli.help.option.installationId": {

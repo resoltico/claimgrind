@@ -431,7 +431,7 @@ module internal OperationService =
         | _ -> Error(Refusal.Access AccessRefusal.ResourceUnavailable)
 
     let private admitted submission =
-        // Check syntax before time- and state-dependent decisions; RequestRefusals still loads the current caller.
+        // Check delivery framing here. The task admits authored values in the decision snapshot.
         match OperationSubmission.deliverySyntax submission with
         | Some issues -> Error(Refusal.InvalidInput issues)
         | None -> identified submission

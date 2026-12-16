@@ -287,25 +287,6 @@ let tests =
                                 "9007199254740992"
                             ]
                             [
-                                "case"
-                                "correct"
-                                "CC-WC4H-91H4-FRDA-133J-05"
-                                "--expected-revision"
-                                "1"
-
-                                "--payable-amount"
-                                "10"
-                            ]
-                            [
-                                "case"
-                                "amend-registration"
-                                "CC-WC4H-91H4-FRDA-133J-05"
-                                "--expected-revision"
-                                "1"
-                                "--claimed-amount"
-                                "10"
-                            ]
-                            [
                                 "reminder"
                                 "complete"
                                 "CC-WC4H-91H4-FRDA-133J-05"
@@ -313,14 +294,6 @@ let tests =
                                 "00000000-0000-4000-8000-000000000001"
                                 "--expected-reminder-revision"
                                 "0"
-                            ]
-                            [
-                                "case"
-                                "amend-registration"
-                                "CC-WC4H-91H4-FRDA-133J-05"
-                                "--expected-revision"
-                                "1"
-                                "--clear-claimed-amount"
                             ]
                         ] do
                         Expect.isError

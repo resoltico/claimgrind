@@ -39,7 +39,7 @@ module internal PersonInputs =
         | ActorProfileField.Contact -> InputTarget.ProfileContact
         | ActorProfileField.DigestEmail -> InputTarget.ProfileDigestEmail
 
-    let profile inputs =
+    let profile retained inputs =
         Admission.map2
             (fun (name, contact) email ->
                 {
@@ -53,7 +53,10 @@ module internal PersonInputs =
                 (Parsing.optionalText InputTarget.ProfileContact inputs))
             (Parsing.optionalText InputTarget.ProfileDigestEmail inputs)
         |> Result.bind (fun input ->
-            ActorProfile.restore input
+            (if retained then
+                 ActorProfile.restore input
+             else
+                 ActorProfile.parse input)
             |> Result.mapError (fun issues ->
                 issues
                 |> List.map (fun (field, violation) ->
@@ -65,23 +68,6 @@ module internal PersonInputs =
                 |> InputIssues.ofList
                 |> Option.get
                 |> Refusal.InvalidInput))
-
-    let admitProfile (context: TaskContext) profile =
-        if context.Decision.Lifetime = DecisionLifetime.Recorded then
-            Ok profile
-        else
-            ActorProfile.admit profile
-            |> Result.mapError (fun issues ->
-                issues
-                |> List.map (fun (field, violation) ->
-                    {
-                        InputIssue.Target = profileTarget field
-                        Violation = violation
-                        Row = None
-                    })
-                |> InputIssues.ofList
-                |> Option.get
-                |> Refusal.InvalidInput)
 
     let grant (inputs: InputMap) =
         let role =

@@ -389,11 +389,12 @@ let private retainedPages (database: PostgresFixture.Database) =
         return ()
     }
 
-let private invalidAcceptance (database: PostgresFixture.Database) =
+let private historicalAdmission (database: PostgresFixture.Database) =
     task {
         let! _ = caseWorker database.Fixture
         do! seed database (String.replicate 201 "A")
-        do! finding VerificationFinding.StateSequence database
+        let! _ = verified database
+        return ()
     }
 
 [<Tests>]
@@ -402,8 +403,8 @@ let tests =
         "accepted historical pages"
         [
             testCaseAsync
-                "replay refuses a fabricated acceptance outside current input policy"
-                (run invalidAcceptance)
+                "replay verifies accepted syntax outside current authoring policy"
+                (run historicalAdmission)
             testCaseAsync
                 "retained text timeline pages are bounded, traverse all revisions and recheck disclosure"
                 (run retainedPages)

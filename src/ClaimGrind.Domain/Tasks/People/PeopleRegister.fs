@@ -25,7 +25,7 @@ type private Command =
         Profile: ActorProfile
     }
 
-let private parse inputs =
+let private parse retained inputs =
     Admission.map2
         (fun principal profile ->
             {
@@ -33,9 +33,9 @@ let private parse inputs =
                 Profile = profile
             })
         (PersonInputs.principal inputs)
-        (PersonInputs.profile inputs)
+        (PersonInputs.profile retained inputs)
 
-let check inputs = Parsing.check parse inputs
+let check inputs = Parsing.check (parse false) inputs
 
 let availability environment state binding =
     let allowed =
@@ -59,12 +59,11 @@ let decide context environment (state: Person option) binding inputs =
         environment
         (PersonRules.permission declaration environment)
         (fun () -> Ok())
-    |> Result.bind (fun () -> parse inputs)
+    |> Result.bind (fun () -> parse (context.Decision.Lifetime = DecisionLifetime.Recorded) inputs)
     |> Result.bind (fun command ->
-        PersonInputs.admitProfile context command.Profile
-        |> Result.bind (fun profile ->
-            PersonRules.registration environment state binding command.Principal false
-            |> Result.map (fun () -> [ PersonRules.create context command.Principal profile [] ])))
+        PersonRules.registration environment state binding command.Principal false
+        |> Result.map (fun () ->
+            [ PersonRules.create context command.Principal command.Profile [] ]))
     |> Parsing.reject
     |> Result.map (TaskContext.changes context)
 

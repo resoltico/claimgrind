@@ -22,12 +22,12 @@ let private capability = List.exactlyOne declaration.Capabilities
 
 type private Command = { Plan: ReminderPlan }
 
-let private parse defaultKind inputs =
-    ReminderRules.plan defaultKind inputs
+let private parse admit defaultKind inputs =
+    ReminderRules.plan admit defaultKind inputs
     |> Result.map (fun plan -> { Plan = plan })
 
 let check inputs =
-    Parsing.check (parse ReminderKind.defaultValue) inputs
+    Parsing.check (parse ReminderAction.admit ReminderKind.defaultValue) inputs
 
 let private current = ReminderRules.current true [ ReminderState.Pending ]
 
@@ -46,27 +46,22 @@ let private decide context environment (state: DecisionFacts option) binding inp
                 |> Option.map _.Kind
                 |> Option.defaultValue ReminderKind.defaultValue
 
-            parse currentKind inputs
-            |> Result.bind (fun command ->
-                let admitted =
-                    if
-                        before.Value.Plan
-                        |> Option.exists (fun plan -> plan.Action = command.Plan.Action)
-                    then
-                        Ok command.Plan
-                    else
-                        ReminderRules.admitPlan context command.Plan
+            let admit action =
+                if before.Value.Plan |> Option.exists (fun plan -> plan.Action = action) then
+                    Ok action
+                else
+                    DecisionContext.admitNewValue context.Decision ReminderAction.admit action
 
-                admitted
-                |> Result.map (fun plan ->
-                    [
-                        ReminderRules.change
-                            context
-                            state
-                            id
-                            (Revision.successor before.Revision)
-                            (ReminderValue.Available(plan, ReminderHandling.Pending))
-                    ])))
+            parse admit currentKind inputs
+            |> Result.map (fun command ->
+                [
+                    ReminderRules.change
+                        context
+                        state
+                        id
+                        (Revision.successor before.Revision)
+                        (ReminderValue.Available(command.Plan, ReminderHandling.Pending))
+                ]))
         |> Parsing.reject
         |> Result.map (TaskContext.changes context)
 

@@ -29,10 +29,11 @@ let declaration =
 
 type private Command = { Profile: ActorProfile }
 
-let private parse inputs =
-    PersonInputs.profile inputs |> Result.map (fun profile -> { Profile = profile })
+let private parse retained inputs =
+    PersonInputs.profile retained inputs
+    |> Result.map (fun profile -> { Profile = profile })
 
-let check inputs = Parsing.check parse inputs
+let check inputs = Parsing.check (parse false) inputs
 
 let availability environment state binding =
     let offered = PersonRules.availability declaration environment state binding
@@ -65,8 +66,8 @@ let decide context environment (state: Person option) binding inputs =
         (fun () -> Ok())
     |> Result.bind (fun () -> PersonRules.existing environment state binding)
     |> Result.bind (fun state ->
-        parse inputs
-        |> Result.bind (fun command ->
+        parse (context.Decision.Lifetime = DecisionLifetime.Recorded) inputs
+        |> Result.map (fun command ->
             let profile =
                 if Map.containsKey (target InputTarget.ProfileDigestEmail) inputs.Values then
                     command.Profile
@@ -75,16 +76,14 @@ let decide context environment (state: Person option) binding inputs =
                         DigestEmail = state.Actor.Profile |> Option.bind _.DigestEmail
                     }
 
-            PersonInputs.admitProfile context profile
-            |> Result.map (fun profile ->
-                [
-                    PersonRules.change
-                        context
-                        state
-                        state.Actor.Enabled
-                        (ProfileValue.Present(Some profile))
-                        []
-                ])))
+            [
+                PersonRules.change
+                    context
+                    state
+                    state.Actor.Enabled
+                    (ProfileValue.Present(Some profile))
+                    []
+            ]))
     |> Parsing.reject
     |> Result.map (TaskContext.changes context)
 

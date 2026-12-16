@@ -196,6 +196,13 @@ module OperationSubmission =
         | TaskInputId.Target InputTarget.LinkTarget -> Violation.RelatedCaseRequired
         | _ -> Violation.TextRequired
 
+    let private requiredInTask =
+        function
+        | TaskInputId.Target(InputTarget.Field field) ->
+            let descriptor = BusinessField.describe field
+            descriptor.Group.IsSome && not descriptor.AllowsAbsence
+        | _ -> false
+
     let rec private validate
         (inputs: TaskInputDeclaration list)
         (declaredCollections: TaskCollectionDeclaration list)
@@ -218,7 +225,9 @@ module OperationSubmission =
                 allowed
                 |> List.map (fun input ->
                     match Map.tryFind input.Input values with
-                    | None when input.Mode = TaskInputMode.Required ->
+                    | None when
+                        input.Mode = TaskInputMode.Required && not (requiredInTask input.Input)
+                        ->
                         Error(issue input.Input (missingInput input.Input))
                     | Some SubmissionValue.Clear when
                         not input.Clearable || input.Mode = TaskInputMode.Required
@@ -681,7 +690,7 @@ module OperationSubmission =
         | Error problem -> Error problem
         | Ok() -> Ok None
 
-    let syntaxDraft (draft: SubmissionEnvelope<int64 option, Guid option>) =
+    let private checkDraft check (draft: SubmissionEnvelope<int64 option, Guid option>) =
         declared draft.Task
         |> bind (fun declaration ->
             let authored =
@@ -689,7 +698,7 @@ module OperationSubmission =
 
                 validate declaration.Inputs declaration.Collections values
                 |> bind (fun () -> mapInputs declaration.Collections values)
-                |> bind (checkInputs declaration)
+                |> bind (check declaration)
 
             collect
                 [
@@ -699,6 +708,12 @@ module OperationSubmission =
                     authored
                 ]
             |> syntaxResult)
+
+    let private framingOnly _ _ = Ok()
+
+    let syntaxDraft draft = checkDraft checkInputs draft
+
+    let draftFraming draft = checkDraft framingOnly draft
 
     let completeDraft (draft: SubmissionEnvelope<int64 option, Guid option>) =
         let binding =
@@ -750,11 +765,13 @@ module OperationSubmission =
 
     let syntax = submissionSyntax checkInputs
 
+    let framing = submissionSyntax framingOnly
+
     /// Transfer framing checks syntax; the authorized task decision checks the attachment type.
     let deliverySyntax =
         submissionSyntax (fun declaration inputs ->
             match declaration.Execution with
-            | TaskExecution.Structured -> checkInputs declaration inputs
+            | TaskExecution.Structured -> Ok()
             | TaskExecution.AttachmentUpload ->
                 ClaimGrind.Domain.Inputs.AttachmentInputs.intent inputs
                 |> Result.map ignore

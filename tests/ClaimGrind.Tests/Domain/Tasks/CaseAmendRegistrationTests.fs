@@ -68,10 +68,6 @@ let tests =
                                         (oldName + "x")
                                 ]
 
-                        Expect.isEmpty
-                            (Amend.check changed)
-                            "Permanent syntax does not preempt state-aware admission"
-
                         let issues =
                             Amend.decide
                                 (context 2)
@@ -81,7 +77,12 @@ let tests =
                                 changed
                             |> expectInputs
 
-                        Expect.isFalse issues.IsEmpty "Changed assertions follow current policy")
+                        Expect.isNonEmpty issues "Changed assertions follow current policy"
+
+                        Expect.equal
+                            (Amend.check changed)
+                            issues
+                            "Offline checks changed input without state")
             testCase
                 "partial updates preserve omission and permit clearing optional facts"
                 (fun () ->

@@ -46,8 +46,16 @@ module internal CaseRules =
             reviewed binding state gate)
 
     let admitInputsWithPermission syntax context environment state binding permitted =
+        let validForRevision =
+            match syntax with
+            | Ok _ -> true
+            | Error(Refusal.InvalidInput issues) ->
+                InputIssues.toList issues
+                |> List.forall (fun issue -> issue.Violation = Violation.FutureDate)
+            | Error _ -> false
+
         FamilyRules.admitPermission context environment state binding permitted (fun state ->
-            if Result.isError syntax || state.Case.Value.Lifecycle = Lifecycle.Erased then
+            if not validForRevision || state.Case.Value.Lifecycle = Lifecycle.Erased then
                 None
             else
                 revision binding state

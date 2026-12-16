@@ -490,6 +490,45 @@ let private profileReplayBeforeAdmission () =
     finally
         database.Fixture.Dispose()
 
+let private openingAdmission () =
+    let database = PostgresFixture.create () |> sync
+
+    try
+        let service = caseWorker database.Fixture |> sync
+
+        let submission =
+            StoreFixtures.request
+                database.Fixture
+                40
+                "TEST-ADMISSION"
+                0L
+                "case.open"
+                (Submissions.fields
+                    [
+                        BusinessField.ReceivedDate, "2099-01-01"
+                        BusinessField.IncidentDate, "2099-01-02"
+                        BusinessField.IncidentCountry, "QQ"
+                        BusinessField.ClaimedAmount, "100"
+                    ])
+
+        let reply = Service.executeSubmission service submission token |> sync
+
+        match reply.Outcome with
+        | ExecuteResult.Rejected(Refusal.InvalidInput issues) ->
+            Expect.equal
+                (issues |> InputIssues.toList |> List.map _.Target |> Set.ofList)
+                (set
+                    [
+                        InputTarget.Field BusinessField.ReceivedDate
+                        InputTarget.Field BusinessField.IncidentDate
+                        InputTarget.Field BusinessField.IncidentCountry
+                        InputTarget.Field BusinessField.ClaimedCurrency
+                    ])
+                "Delivery framing leaves contextual and independent field checks to one decision"
+        | other -> failtestf "Expected input refusal, got %A" other
+    finally
+        database.Fixture.Dispose()
+
 [<Tests>]
 let tests =
     testList
@@ -501,4 +540,5 @@ let tests =
             testCase
                 "accepted people replay precedes current profile admission"
                 profileReplayBeforeAdmission
+            testCase "operation admission collects syntax and business date issues" openingAdmission
         ]

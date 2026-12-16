@@ -735,8 +735,8 @@
     "machineMade": true
   },
   "cli.help.option.dryRun": {
-    "text": "복사한 장부 정보를 사용해 요청을 오프라인으로 준비합니다.",
-    "source": "630220dcf20e",
+    "text": "복사한 장부 정보를 사용해 요청을 오프라인으로 준비합니다. 업무 날짜는 서비스에서 확인합니다.",
+    "source": "64d7be5e452f",
     "machineMade": true
   },
   "cli.help.option.installationId": {

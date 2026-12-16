@@ -55,9 +55,12 @@ let private requiredUpdate input parse inputs =
         | WorkValue.Keep -> Ok None
         | WorkValue.Set value -> Ok(Some value))
 
-let private parse inputs =
+let private parse admitDate admitReference previousMoney inputs =
     let date =
-        requiredUpdate (InputTarget.Field BusinessField.PaymentDate) CalendarDate.parse inputs
+        requiredUpdate
+            (InputTarget.Field BusinessField.PaymentDate)
+            (CalendarDate.parse >> Result.bind admitDate)
+            inputs
 
     let amount =
         requiredUpdate
@@ -68,27 +71,43 @@ let private parse inputs =
     let currency =
         requiredUpdate (InputTarget.Field BusinessField.PaidCurrency) Currency.parse inputs
 
+    let money =
+        Admission.map2 (fun amount currency -> amount, currency) amount currency
+        |> Result.bind (fun (amount, currency) ->
+            let amount =
+                Option.orElseWith (fun () -> Option.map Money.amount previousMoney) amount
+
+            let currency =
+                Option.orElseWith (fun () -> Option.map Money.currencyValue previousMoney) currency
+
+            match amount, currency with
+            | Some amount, Some currency ->
+                Money.create amount currency
+                |> Parsing.at (InputTarget.Field BusinessField.PaidAmount)
+                |> Result.map Some
+            | _ -> Ok None)
+
     let direction =
         requiredUpdate InputTarget.PaymentDirection RecordPayment.parseDirection inputs
 
     let reference =
-        Parsing.workValue InputTarget.PaymentReference Identifier.parse inputs
+        Parsing.workValue
+            InputTarget.PaymentReference
+            (Identifier.parse >> Result.bind admitReference)
+            inputs
 
     let payee =
         Parsing.workValue InputTarget.PaymentPayee RecordPayment.parsePayee inputs
 
     Admission.map2
         (fun money details -> money, details)
-        (Admission.map2
-            (fun date (amount, currency) -> date, amount, currency)
-            date
-            (Admission.map2 (fun amount currency -> amount, currency) amount currency))
+        (Admission.map2 (fun date money -> date, money) date money)
         (Admission.map2
             (fun direction (reference, payee) -> direction, reference, payee)
             direction
             (Admission.map2 (fun reference payee -> reference, payee) reference payee))
 
-let check = Parsing.check parse
+let check = Parsing.check (parse Ok Identifier.admit None)
 
 let private apply update original =
     match update with
@@ -96,43 +115,15 @@ let private apply update original =
     | WorkValue.Clear -> None
     | WorkValue.Set value -> Some value
 
-let private replace today entry ((date, amount, currency), (direction, reference, payee)) =
-    result {
-        let previousDate = PaymentEntry.date entry
-
-        let! date =
-            match date with
-            | Some date when date <> previousDate ->
-                CalendarDate.admit today date
-                |> Parsing.at (InputTarget.Field BusinessField.PaymentDate)
-            | _ -> Ok previousDate
-
-        let! reference =
-            match reference with
-            | WorkValue.Set value ->
-                Identifier.admit value
-                |> Parsing.at InputTarget.PaymentReference
-                |> Result.map Some
-            | _ -> Ok(apply reference (PaymentEntry.reference entry))
-
-        let previousMoney = PaymentEntry.money entry
-
-        let! money =
-            Money.create
-                (defaultArg amount (Money.amount previousMoney))
-                (defaultArg currency (Money.currencyValue previousMoney))
-            |> Parsing.at (InputTarget.Field BusinessField.PaidAmount)
-
-        return
-            PaymentEntry.create
-                (PaymentEntry.id entry)
-                (defaultArg direction (PaymentEntry.direction entry))
-                money
-                date
-                reference
-                (apply payee (PaymentEntry.payee entry))
-            |> Result.defaultWith invalidOp
-    }
+let private replace entry ((date, money), (direction, reference, payee)) =
+    PaymentEntry.create
+        (PaymentEntry.id entry)
+        (defaultArg direction (PaymentEntry.direction entry))
+        (defaultArg money (PaymentEntry.money entry))
+        (defaultArg date (PaymentEntry.date entry))
+        (apply reference (PaymentEntry.reference entry))
+        (apply payee (PaymentEntry.payee entry))
+    |> Result.defaultWith invalidOp
 
 let private gate =
     CaseRules.gate false (fun state ->
@@ -153,16 +144,30 @@ let private selected (state: DecisionFacts) id =
 let decide context environment (state: DecisionFacts option) binding inputs =
     match state, binding, context.Decision.BusinessDate with
     | Some state, Binding.CasePayment(_, _, id), Some today ->
-        result {
-            let syntax = parse inputs
+        let part = selected state id
+        let prior = part |> Result.toOption |> Option.bind _.Value.Entry
 
+        let admitDate date =
+            if prior |> Option.exists (fun entry -> date = PaymentEntry.date entry) then
+                Ok date
+            else
+                DecisionContext.admitNewValue context.Decision (CalendarDate.admit today) date
+
+        let updates =
+            parse
+                admitDate
+                (DecisionContext.admitNewValue context.Decision Identifier.admit)
+                (Option.map PaymentEntry.money prior)
+                inputs
+
+        result {
             do!
-                CaseRules.admitInputs syntax context environment state binding capability
+                CaseRules.admitInputs updates context environment state binding capability
                 |> Parsing.reject
 
             let! before = CaseRules.acceptedContent gate state
 
-            let! part = selected state id
+            let! part = part
 
             let! entry =
                 part.Value.Entry
@@ -171,8 +176,8 @@ let decide context environment (state: DecisionFacts option) binding inputs =
                     Error(Rejection.InvalidState RecordViolation.InvalidPaymentState)
                 )
 
-            let! updates = syntax |> Parsing.reject
-            let! replacement = replace today entry updates |> Parsing.reject
+            let! updates = updates |> Parsing.reject
+            let replacement = replace entry updates
 
             // Replacing an identical payment would still remove one part and record a new ID.
             do!

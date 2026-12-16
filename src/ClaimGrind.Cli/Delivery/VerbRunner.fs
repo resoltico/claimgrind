@@ -226,7 +226,7 @@ module internal VerbRunner =
             Frames.value Api.operationPreview invocation
         ]
         |> List.tryPick id
-        |> Option.bind OperationSubmission.syntax
+        |> Option.bind OperationSubmission.framing
 
     let private syntaxReply invocation issues =
         let refusal = Refusal.InvalidInput issues

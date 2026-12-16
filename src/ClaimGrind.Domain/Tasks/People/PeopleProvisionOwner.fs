@@ -54,7 +54,7 @@ let private roles inputs =
         else
             validateRoles (grants |> List.map _.Role))
 
-let private parse inputs =
+let private parse retained inputs =
     Admission.map2
         (fun (principal, profile) roles ->
             {
@@ -65,10 +65,10 @@ let private parse inputs =
         (Admission.map2
             (fun principal profile -> principal, profile)
             (PersonInputs.principal inputs)
-            (PersonInputs.profile inputs))
+            (PersonInputs.profile retained inputs))
         (roles inputs)
 
-let check inputs = Parsing.check parse inputs
+let check inputs = Parsing.check (parse false) inputs
 
 let availability (environment: PersonEnvironment) (state: Person option) binding =
     let blocked =
@@ -87,21 +87,19 @@ let availability (environment: PersonEnvironment) (state: Person option) binding
 
 let decide context environment (state: Person option) binding inputs =
     PersonRules.admit context environment (Ok()) (fun () -> Ok())
-    |> Result.bind (fun () -> parse inputs)
+    |> Result.bind (fun () -> parse (context.Decision.Lifetime = DecisionLifetime.Recorded) inputs)
     |> Result.bind (fun command ->
-        PersonInputs.admitProfile context command.Profile
-        |> Result.bind (fun profile ->
-            PersonRules.registration environment state binding command.Principal true
-            |> Result.map (fun () ->
-                let grants =
-                    Role.Owner :: command.Roles
-                    |> List.map (fun role ->
-                        {
-                            ActorGrant.Role = role
-                            Scope = Scope.Installation
-                        })
+        PersonRules.registration environment state binding command.Principal true
+        |> Result.map (fun () ->
+            let grants =
+                Role.Owner :: command.Roles
+                |> List.map (fun role ->
+                    {
+                        ActorGrant.Role = role
+                        Scope = Scope.Installation
+                    })
 
-                [ PersonRules.create context command.Principal profile grants ])))
+            [ PersonRules.create context command.Principal command.Profile grants ]))
     |> Parsing.reject
     |> Result.map (TaskContext.changes context)
 

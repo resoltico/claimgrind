@@ -299,11 +299,43 @@ let private verbPreparation () =
             (Grammar.prepare (fun () -> Guid.NewGuid().ToString("D")) rejected)
             "Malformed verbs refuse atomically"
 
+let private offlineIssues arguments =
+    let draft =
+        Grammar.prepareOffline (arguments @ [ "--dry-run" ])
+        |> Result.defaultWith (fun error -> failtestf "Offline admission: %A" error)
+        |> Option.defaultWith (fun () -> failtest "An offline draft is required")
+
+    Expect.isEmpty draft.Bytes "A field refusal emits no request bytes"
+
+    draft.Issues
+    |> Option.defaultWith (fun () -> failtest "Expected a field refusal")
+    |> InputIssues.toList
+    |> List.map (fun issue -> issue.Target, issue.Violation)
+
 [<Tests>]
 let grammarTests =
     testList
         "derived CLI verbs"
-        [ testCase "preparation is exact and malformed flags fail" verbPreparation ]
+        [
+            testCase "preparation is exact and malformed flags fail" verbPreparation
+            testCase "offline notes enforce current scalar admission" (fun () ->
+                for text, expected in
+                    [
+                        "a\rb", Violation.ControlCharacters
+                        "a\u202Eb", Violation.FormattingCharacter
+                        String.replicate 2001 "💧", Violation.TooLong 2000
+                    ] do
+                    Expect.equal
+                        (offlineIssues
+                            [ "note"; "add"; "CC-DZXV-W4P3-TR4W-QN99-83"; "--text"; text ])
+                        [ InputTarget.NoteText, expected ]
+                        "The field issue retains the specific scalar rule")
+            testCase "offline amount pairing reports a field issue" (fun () ->
+                Expect.equal
+                    (offlineIssues [ "case"; "open"; "--claimed-amount"; "10" ])
+                    [ InputTarget.Field BusinessField.ClaimedCurrency, Violation.TextRequired ]
+                    "Grammar admits the option and the domain checks the pair")
+        ]
 
 let private nonLedgerVerbExamples =
     CommandGrammar.operations

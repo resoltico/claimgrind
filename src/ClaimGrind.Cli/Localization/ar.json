@@ -735,8 +735,8 @@
     "machineMade": true
   },
   "cli.help.option.dryRun": {
-    "text": "حضّر الطلب دون اتصال باستخدام نسخ من بيانات السجل.",
-    "source": "630220dcf20e",
+    "text": "حضّر الطلب دون اتصال باستخدام نسخ من بيانات السجل. تتحقق الخدمة من تاريخ العمل.",
+    "source": "64d7be5e452f",
     "machineMade": true
   },
   "cli.help.option.installationId": {

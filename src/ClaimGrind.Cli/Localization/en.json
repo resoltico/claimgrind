@@ -689,7 +689,7 @@
     ]
   },
   "cli.help.option.dryRun": {
-    "text": "Prepare the request offline with copied ledger hints.",
+    "text": "Prepare the request offline with copied ledger hints. The business date is checked by the service.",
     "terms": [
       "copy"
     ]

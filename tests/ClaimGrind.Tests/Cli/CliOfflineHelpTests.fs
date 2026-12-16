@@ -42,15 +42,6 @@ let private selectedInputs () =
                     (ClaimGrind.Cli.ContractDiscovery.localized "en" input.LabelId)
                     "Published input labels survive"
 
-// Creation captures principal syntax; existing-person verbs now bind an actor ID.
-let private noncanonicalPeopleExample arguments =
-    match arguments with
-    | "people" :: "register" :: _ ->
-        arguments
-        |> List.windowed 2
-        |> List.contains [ "--issuer"; "https://id.example" ]
-    | _ -> false
-
 let private principalRefusal arguments =
     let result = invoke (arguments @ [ "--dry-run"; "--format"; "json" ]) None
     Expect.equal result.ExitCode 2 "Noncanonical issuer is refused before dispatch"
@@ -108,27 +99,29 @@ let private commandExamples () =
         rows.Length
         "Captured invocation arguments are distinct"
 
-    let mutable localRefusals = 0
-
     for row in rows do
         let arguments = CliExamples.fromCapture row
+        let result = invoke (arguments @ [ "--dry-run" ]) None
+        Expect.equal result.ExitCode 0 row
+        Expect.equal result.StandardError.Length 0 "Offline preparation emits only the frame"
 
-        if noncanonicalPeopleExample arguments then
-            localRefusals <- localRefusals + 1
-            principalRefusal arguments
-        else
-            let result = invoke (arguments @ [ "--dry-run" ]) None
-            Expect.equal result.ExitCode 0 row
-            Expect.equal result.StandardError.Length 0 "Offline preparation emits only the frame"
+        Expect.isOk
+            (Frames.admit result.StandardOutput)
+            "Published dry-run output is an admissible frame"
 
-            Expect.isOk
-                (Frames.admit result.StandardOutput)
-                "Published dry-run output is an admissible frame"
-
-    Expect.equal
-        localRefusals
-        1
-        "Creation retains the issuer rejection; existing-person verbs use actor IDs"
+    principalRefusal
+        [
+            "people"
+            "register"
+            "--principal-kind"
+            "human"
+            "--issuer"
+            "https://id.example"
+            "--subject"
+            "synthetic"
+            "--name"
+            "Example"
+        ]
 
 let private diagnosticRoute () =
     let result = invoke [ "call" ] (Some(Encoding.UTF8.GetBytes "{invalid-frame"))

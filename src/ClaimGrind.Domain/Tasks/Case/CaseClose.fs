@@ -55,7 +55,8 @@ let private parse admit inputs =
         (outcome inputs)
         (note admit inputs)
 
-let check inputs = Parsing.check (parse Ok) inputs
+let check inputs =
+    Parsing.check (parse NoteText.admit) inputs
 
 let private gate =
     CaseRules.gate false (fun state -> state.Case.Value.Handling = Handling.Open)
@@ -114,7 +115,12 @@ let private accept context environment (state: DecisionFacts option) binding par
     | _ -> Error(Rejection.Refused FamilyRules.unavailable)
 
 let decide context environment state binding inputs =
-    accept context environment state binding (parse NoteText.admit inputs)
+    accept
+        context
+        environment
+        state
+        binding
+        (parse (DecisionContext.admitNewValue context.Decision NoteText.admit) inputs)
 
 let decideRetained context environment state binding inputs =
     accept

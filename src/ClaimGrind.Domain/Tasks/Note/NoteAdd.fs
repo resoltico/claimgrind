@@ -22,11 +22,12 @@ let private capability = List.exactlyOne declaration.Capabilities
 
 type private Command = { Text: NoteText }
 
-let private parse inputs =
-    Parsing.scalar InputTarget.NoteText NoteText.parse inputs
+let private parse admit inputs =
+    Parsing.scalar InputTarget.NoteText (NoteText.parse >> Result.bind admit) inputs
     |> Result.map (fun text -> { Text = text })
 
-let check inputs = Parsing.check parse inputs
+let check inputs =
+    Parsing.check (parse NoteText.admit) inputs
 
 let availability environment state binding =
     FamilyRules.availability
@@ -41,30 +42,27 @@ let decide context environment (state: DecisionFacts option) binding inputs =
     match state, binding with
     | Some state, Binding.NoteNew _ ->
         FamilyRules.admit context environment state binding capability (FamilyRules.active false)
-        |> Result.bind (fun () -> parse inputs)
+        |> Result.bind (fun () ->
+            parse (DecisionContext.admitNewValue context.Decision NoteText.admit) inputs)
         |> Result.bind (fun command ->
             let id = NoteId.ofOperationId context.Stamp.OperationId
 
             if Map.containsKey id state.Notes then
                 Error Refusal.IdempotencyConflict
             else
-                let admitted =
-                    if context.Decision.Lifetime = DecisionLifetime.Recorded then
-                        Ok command.Text
-                    else
-                        NoteText.admit command.Text
-
-                admitted
-                |> Parsing.at InputTarget.NoteText
-                |> Result.map (fun text ->
+                Ok
                     [
                         FamilyRules.change
                             context
                             state.Id
                             (NoteId.value id)
                             Revision.first
-                            (PartValue.Note { Removed = false; Text = Some text })
-                    ]))
+                            (PartValue.Note
+                                {
+                                    Removed = false
+                                    Text = Some command.Text
+                                })
+                    ])
         |> Parsing.reject
         |> Result.map (TaskContext.changes context)
     | _ -> Error(Rejection.Refused FamilyRules.unavailable)

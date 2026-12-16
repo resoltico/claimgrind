@@ -72,7 +72,7 @@ let internal parse admitReference admit inputs =
         (Admission.map2 (fun details payee -> details, payee) details payee)
 
 let check inputs =
-    Parsing.check (parse Ok (fun _ -> Ok)) inputs
+    Parsing.check (parse Identifier.admit CaseAdmission.offline) inputs
 
 let private gate = FamilyRules.active false
 
@@ -127,19 +127,18 @@ let internal failure =
     | _ -> Rejection.InvalidState RecordViolation.InvalidFinancialPosition
 
 let decide (context: TaskContext) environment (state: DecisionFacts option) binding inputs =
-    let syntax = parse Ok (fun _ -> Ok) inputs
-
     match state, binding, context.Decision.BusinessDate with
-    | Some state, Binding.Case _, Some today ->
+    | Some state, Binding.Case _, Some _ ->
+        let admission = CaseAdmission.fieldAdmission context.Decision None
+        let admitReference = DecisionContext.admitNewValue context.Decision Identifier.admit
+        let payment = parse admitReference admission inputs
+
         result {
             do!
-                CaseRules.admitInputs syntax context environment state binding capability
+                CaseRules.admitInputs payment context environment state binding capability
                 |> Parsing.reject
 
-
-            let admit = CaseAdmission.fieldAdmission today None
-
-            let! payment = parse Identifier.admit admit inputs |> Parsing.reject
+            let! payment = payment |> Parsing.reject
 
             let! content = CaseRules.acceptedContent gate state
             do! admitPayee state (Payment.payee payment)

@@ -735,8 +735,8 @@
     "machineMade": true
   },
   "cli.help.option.dryRun": {
-    "text": "使用複製的登記資訊離線準備請求。",
-    "source": "630220dcf20e",
+    "text": "使用複製的登記資訊離線準備請求。 業務日期由服務檢查。",
+    "source": "64d7be5e452f",
     "machineMade": true
   },
   "cli.help.option.installationId": {

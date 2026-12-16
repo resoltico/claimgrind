@@ -758,8 +758,10 @@ claimgrind schema response
 Human verbs, `call`, `batch`, `shell` and recovery commands are documented by their own help topics.
 Text reads show the data, any core recommendation and a command for the next page when available.
 Use `--actions` to print the available commands with a case reference or row number in a shell comment.
-Supply the requested values for placeholders. Use `--dry-run` to check the assembled command without
-sending a request. Erasure requires its normal review or a token obtained through a separate preview.
+Supply the requested values for placeholders. Use `--dry-run` to check authored values without
+sending a request. The service checks the installation business date and current state. An incomplete
+amount and currency pair is a field refusal with exit code 2. Erasure requires its normal review or a
+token obtained through a separate preview.
 For structured calls, inspect the invocation and response schemas before writing an adapter. Keep
 stdout machine frames separate from stderr guidance. Each machine reply ends with LF. Batch input
 has a 131,072-byte allocation per frame excluding LF. A preceding CR counts, and EOF may end the

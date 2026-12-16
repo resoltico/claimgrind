@@ -735,8 +735,8 @@
     "machineMade": true
   },
   "cli.help.option.dryRun": {
-    "text": "使用复制的登记信息离线准备请求。",
-    "source": "630220dcf20e",
+    "text": "使用复制的登记信息离线准备请求。 业务日期由服务检查。",
+    "source": "64d7be5e452f",
     "machineMade": true
   },
   "cli.help.option.installationId": {

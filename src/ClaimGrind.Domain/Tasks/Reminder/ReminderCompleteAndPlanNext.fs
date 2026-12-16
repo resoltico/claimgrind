@@ -21,13 +21,14 @@ let declaration =
 
 let private capability = List.exactlyOne declaration.Capabilities
 
-let private parse inputs =
+let private parse admitAction admitDoneOn inputs =
     Admission.map2
         (fun plan doneOn -> plan, doneOn)
-        (ReminderRules.plan ReminderKind.defaultValue inputs)
-        (ReminderRules.doneOn inputs)
+        (ReminderRules.plan admitAction ReminderKind.defaultValue inputs)
+        (ReminderRules.doneOn inputs |> Result.bind admitDoneOn)
 
-let check inputs = Parsing.check parse inputs
+let check inputs =
+    Parsing.check (parse ReminderAction.admit Ok) inputs
 
 let private current = ReminderRules.current true [ ReminderState.Pending ]
 
@@ -41,41 +42,39 @@ let decide context environment (state: DecisionFacts option) binding inputs =
         FamilyRules.admit context environment state binding capability (FamilyRules.active false)
         |> Result.bind (fun () -> current state binding)
         |> Result.bind (fun (id, before) ->
-            parse inputs
+            parse
+                (DecisionContext.admitNewValue context.Decision ReminderAction.admit)
+                (ReminderRules.admitDoneOn context)
+                inputs
             |> Result.bind (fun (plan, doneOn) ->
-                Admission.map2
-                    (fun plan doneOn -> plan, doneOn)
-                    (ReminderRules.admitPlan context plan)
-                    (ReminderRules.admitDoneOn context doneOn)
-                |> Result.bind (fun (plan, doneOn) ->
-                    let next = ReminderId.ofOperationId context.Stamp.OperationId
+                let next = ReminderId.ofOperationId context.Stamp.OperationId
 
-                    if Map.containsKey next state.Reminders then
-                        Error Refusal.IdempotencyConflict
-                    else
-                        Ok
-                            [
-                                ReminderRules.change
-                                    context
-                                    state
-                                    id
-                                    (Revision.successor before.Revision)
-                                    (before.Value.Plan
-                                     |> Option.map (fun previous ->
-                                         ReminderValue.Available(
-                                             previous,
-                                             ReminderHandling.Completed doneOn
-                                         ))
-                                     |> Option.defaultValue (
-                                         ReminderValue.Unavailable ReminderState.Completed
+                if Map.containsKey next state.Reminders then
+                    Error Refusal.IdempotencyConflict
+                else
+                    Ok
+                        [
+                            ReminderRules.change
+                                context
+                                state
+                                id
+                                (Revision.successor before.Revision)
+                                (before.Value.Plan
+                                 |> Option.map (fun previous ->
+                                     ReminderValue.Available(
+                                         previous,
+                                         ReminderHandling.Completed doneOn
                                      ))
-                                ReminderRules.change
-                                    context
-                                    state
-                                    next
-                                    Revision.first
-                                    (ReminderValue.Available(plan, ReminderHandling.Pending))
-                            ])))
+                                 |> Option.defaultValue (
+                                     ReminderValue.Unavailable ReminderState.Completed
+                                 ))
+                            ReminderRules.change
+                                context
+                                state
+                                next
+                                Revision.first
+                                (ReminderValue.Available(plan, ReminderHandling.Pending))
+                        ]))
         |> Parsing.reject
         |> Result.map (TaskContext.changes context)
 

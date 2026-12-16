@@ -421,38 +421,46 @@ let tests =
                         text
                         ("Type " + operation.ToString("D") + " to confirm:")
                         "Exact target prompt")
-            testCase "malformed case work reminder and people drafts make zero exchanges" (fun () ->
-                let invalid =
-                    [
+            testCase
+                "offline case work reminder and people drafts refuse malformed values"
+                (fun () ->
+                    let invalid =
                         [
-                            "case"
-                            "amend-registration"
-                            "CC-NVJN-9VCD-PZVY-CKAX-07"
-                            "--policy-number"
-                            ""
+                            [
+                                "case"
+                                "amend-registration"
+                                "CC-NVJN-9VCD-PZVY-CKAX-07"
+                                "--policy-number"
+                                ""
+                            ]
+                            [
+                                "work"
+                                "update"
+                                "CC-NVJN-9VCD-PZVY-CKAX-07"
+                                "--handling-summary"
+                                ""
+                            ]
+                            [
+                                "reminder"
+                                "create"
+                                "CC-NVJN-9VCD-PZVY-CKAX-07"
+                                "--action"
+                                ""
+                                "--due"
+                                "2026-11-04"
+                            ]
+                            baseWords "set-profile" @ [ "--name"; "" ]
                         ]
-                        [ "work"; "update"; "CC-NVJN-9VCD-PZVY-CKAX-07"; "--handling-summary"; "" ]
-                        [
-                            "reminder"
-                            "create"
-                            "CC-NVJN-9VCD-PZVY-CKAX-07"
-                            "--action"
-                            ""
-                            "--due"
-                            "2026-11-04"
-                        ]
-                        baseWords "set-profile" @ [ "--name"; "" ]
-                    ]
 
-                for words in invalid do
-                    let code, calls, text, ids = run words None
-                    Expect.equal code 2 "Core syntax refusal is local"
+                    for words in invalid do
+                        let draft =
+                            Grammar.prepareOffline (words @ [ "--dry-run" ])
+                            |> Result.defaultWith (fun error ->
+                                failtestf "Offline grammar: %A" error)
+                            |> Option.defaultWith (fun () -> failtest "Expected an offline draft")
 
-                    Expect.isEmpty calls "No context target or preview read occurs before syntax"
-
-                    Expect.equal ids 0 "Invalid intent never allocates an identity"
-
-                    Expect.isFalse (String.IsNullOrWhiteSpace text) "All local issues are rendered")
+                        Expect.isSome draft.Issues "Authored input fails field admission"
+                        Expect.isEmpty draft.Bytes "No request is emitted for a field refusal")
             testCase
                 "supplied invalid intent metadata still fails without fabricating missing metadata"
                 (fun () ->

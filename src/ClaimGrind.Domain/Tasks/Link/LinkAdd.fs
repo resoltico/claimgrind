@@ -24,20 +24,24 @@ let declaration =
 
 let private capability = List.exactlyOne declaration.Capabilities
 
-let private note inputs =
+let private note admit inputs =
     Parsing.optionalText InputTarget.LinkNote inputs
     |> Result.bind (function
         | None -> Ok None
-        | Some text -> NoteText.parse text |> Parsing.at InputTarget.LinkNote |> Result.map Some)
+        | Some text ->
+            NoteText.parse text
+            |> Result.bind admit
+            |> Parsing.at InputTarget.LinkNote
+            |> Result.map Some)
+
+let private parse admit inputs =
+    Admission.map2
+        (fun target note -> target, note)
+        (RelatedCaseInput.selector inputs)
+        (note admit inputs)
 
 let check inputs =
-    Parsing.check
-        (fun inputs ->
-            Admission.map2
-                (fun target note -> target, note)
-                (RelatedCaseInput.selector inputs)
-                (note inputs))
-        inputs
+    Parsing.check (parse NoteText.admit) inputs
 
 let private current (state: DecisionFacts) =
     state.Links
@@ -72,8 +76,9 @@ let decide context (environment: FamilyEnvironment) (state: DecisionFacts option
     match state, binding with
     | Some state, Binding.LinkNew _ ->
         FamilyRules.admit context environment state binding capability gate
-        |> Result.bind (fun () -> RelatedCaseInput.selector inputs)
-        |> Result.bind (fun target ->
+        |> Result.bind (fun () ->
+            parse (DecisionContext.admitNewValue context.Decision NoteText.admit) inputs)
+        |> Result.bind (fun (target, note) ->
             match environment.RelatedCase target |> RelatedCase.availableTarget with
             | Some id ->
                 if id = state.Id then
@@ -85,20 +90,8 @@ let decide context (environment: FamilyEnvironment) (state: DecisionFacts option
                 then
                     Error(Refusal.Case CaseRefusal.DuplicateLink)
                 else
-                    Ok id
+                    Ok(effect context state (Some { Target = id; Note = note }))
             | None -> Error FamilyRules.unavailable)
-        |> Result.bind (fun target ->
-            note inputs
-            |> Result.bind (fun note ->
-                if context.Decision.Lifetime = DecisionLifetime.Recorded then
-                    Ok note
-                else
-                    match note with
-                    | None -> Ok None
-                    | Some text ->
-                        NoteText.admit text |> Parsing.at InputTarget.LinkNote |> Result.map Some)
-            |> Result.map (fun note ->
-                effect context state (Some { Target = target; Note = note })))
         |> Parsing.reject
         |> Result.map (TaskContext.changes context)
     | _ -> Error(Rejection.Refused FamilyRules.unavailable)

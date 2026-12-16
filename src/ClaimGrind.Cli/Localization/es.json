@@ -735,8 +735,8 @@
     "machineMade": true
   },
   "cli.help.option.dryRun": {
-    "text": "Prepara la solicitud sin conexión con los datos copiados del registro.",
-    "source": "630220dcf20e",
+    "text": "Prepara la solicitud sin conexión con los datos copiados del registro. El servicio comprueba la fecha operativa.",
+    "source": "64d7be5e452f",
     "machineMade": true
   },
   "cli.help.option.installationId": {

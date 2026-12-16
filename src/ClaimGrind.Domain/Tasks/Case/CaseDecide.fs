@@ -31,7 +31,7 @@ let private parse admit fields =
     |> Result.map (fun decision -> { Decision = decision })
 
 let check inputs =
-    Parsing.check (CaseParsing.values >> parse (fun _ -> Ok)) inputs
+    Parsing.check (CaseParsing.values >> parse CaseAdmission.offline) inputs
 
 let private gate =
     CaseRules.gate true (fun state ->
@@ -53,20 +53,18 @@ let availability environment state binding =
 
 let decide (context: TaskContext) environment (state: DecisionFacts option) binding inputs =
     let fields = CaseParsing.values inputs
-    let syntax = parse (fun _ -> Ok) fields
 
     match state, binding, context.Decision.BusinessDate with
-    | Some state, Binding.Case _, Some today ->
+    | Some state, Binding.Case _, Some _ ->
+        let before = state.Case.Value.Content
+        let command = parse (CaseAdmission.fieldAdmission context.Decision before) fields
+
         result {
             do!
-                CaseRules.admitInputs syntax context environment state binding capability
+                CaseRules.admitInputs command context environment state binding capability
                 |> Parsing.reject
 
-            let before = state.Case.Value.Content
-
-            let admit = CaseAdmission.fieldAdmission today before
-
-            let! command = parse admit fields |> Parsing.reject
+            let! command = command |> Parsing.reject
 
             let! content = CaseRules.acceptedContent gate state
 

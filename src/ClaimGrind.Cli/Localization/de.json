@@ -735,8 +735,8 @@
     "machineMade": true
   },
   "cli.help.option.dryRun": {
-    "text": "Anfrage offline mit kopierten Angaben aus dem Register vorbereiten.",
-    "source": "630220dcf20e",
+    "text": "Anfrage offline mit kopierten Angaben aus dem Register vorbereiten. Das Geschäftsdatum prüft der Dienst.",
+    "source": "64d7be5e452f",
     "machineMade": true
   },
   "cli.help.option.installationId": {

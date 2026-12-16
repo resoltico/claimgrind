@@ -29,6 +29,11 @@ type ExecutorIssue =
     | OwnerRequired
 
 module DecisionContext =
+    let internal admitNewValue context admit value =
+        match context.Lifetime with
+        | DecisionLifetime.Recorded -> Ok value
+        | _ -> admit value
+
     let executor context human owner =
         match context.Access.Actor with
         | None -> Error ExecutorIssue.ActorNotEnabled
