@@ -806,9 +806,8 @@ let scalePagePlan =
 
                         let sql, values = TransactionPages.caseQuery query
                         let name = "probe_" + (CaseView.token view).ToLowerInvariant()
-                        let dateType = if view = CaseView.All then "timestamptz" else "date"
                         let arguments = values |> Array.map literal |> String.concat ","
-                        $"PREPARE {name}(boolean,uuid,text[],text[],text,date,uuid,text[],text[],text[],text,{dateType},integer) AS {sql};"
+                        $"PREPARE {name}(boolean,uuid,text[],text[],text,date,uuid,text[],text[],text[],integer) AS {sql};"
                         $"EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE {name}({arguments});"
                     "ROLLBACK;"
                 ]

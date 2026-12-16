@@ -48,73 +48,67 @@ module internal TransactionPages =
 
     let caseQuery (query: CaseQuery) =
         let key = "upper(c.case_reference COLLATE \"C\")"
+        let referenceAfter = key + $" > {CaseSelectionSql.suffix 1} COLLATE \"C\""
+        let timeParameter = CaseSelectionSql.suffix 2
 
-        let after, sorting, values, limit =
-            match (CaseListFilter.effectiveOrder query.Selection.Filter), query.AfterPosition with
-            | CaseListOrder.Reference, position ->
-                let reference =
-                    match position with
-                    | None -> None
-                    | Some(CaseListPosition.Reference value) -> Some value
-                    | _ -> invalidArg (nameof query) "Expected a reference position."
+        let afterDate column reference date =
+            match date with
+            | None -> [ $"{column} IS NULL AND {referenceAfter}" ], [| box reference |]
+            | Some day ->
+                [
+                    $"{column} = {timeParameter}::date AND {referenceAfter}"
+                    $"{column} > {timeParameter}::date"
+                    $"{column} IS NULL"
+                ],
+                [| box reference; box (CalendarDate.format day) |]
 
-                key + $" > {CaseSelectionSql.suffix 1} COLLATE \"C\"",
-                key + " ASC",
-                [| DatabaseSession.parameter reference |],
-                $"{CaseSelectionSql.suffix 2}"
-            | CaseListOrder.Recent, position ->
-                let reference, changedAt =
-                    match position with
-                    | None -> None, None
-                    | Some(CaseListPosition.Recent(time, reference)) -> Some reference, Some time
-                    | _ -> invalidArg (nameof query) "Expected a recent position."
+        let order = CaseListFilter.effectiveOrder query.Selection.Filter
 
-                $"(c.changed_at < {CaseSelectionSql.suffix 2}::timestamptz OR (c.changed_at = {CaseSelectionSql.suffix 2} AND "
-                + key
-                + $" > {CaseSelectionSql.suffix 1} COLLATE \"C\"))",
-                "c.changed_at DESC," + key + " ASC",
-                [| DatabaseSession.parameter reference; DatabaseSession.parameter changedAt |],
-                $"{CaseSelectionSql.suffix 3}"
-            | CaseListOrder.Received, position ->
-                let reference, date =
-                    match position with
-                    | None -> None, None
-                    | Some(CaseListPosition.Received(date, reference)) -> Some reference, date
-                    | _ -> invalidArg (nameof query) "Expected a notification position."
+        let sorting =
+            match order with
+            | CaseListOrder.Reference -> key + " ASC"
+            | CaseListOrder.Recent -> "c.changed_at DESC," + key + " ASC"
+            | CaseListOrder.Received -> "c.received_on ASC NULLS LAST," + key + " ASC"
+            | CaseListOrder.NextReminder -> "c.follow_up ASC NULLS LAST," + key + " ASC"
 
-                $"(({CaseSelectionSql.suffix 2}::date IS NULL AND c.received_on IS NULL AND "
-                + key
-                + $" > {CaseSelectionSql.suffix 1} COLLATE \"C\") OR ({CaseSelectionSql.suffix 2}::date IS NOT NULL AND (c.received_on > {CaseSelectionSql.suffix 2}::date OR c.received_on IS NULL OR (c.received_on={CaseSelectionSql.suffix 2}::date AND "
-                + key
-                + $" > {CaseSelectionSql.suffix 1} COLLATE \"C\"))))",
-                "c.received_on ASC NULLS LAST," + key + " ASC",
-                [|
-                    DatabaseSession.parameter reference
-                    DatabaseSession.parameter (date |> Option.map CalendarDate.format)
-                |],
-                $"{CaseSelectionSql.suffix 3}"
+        let ranges, values =
+            match order, query.AfterPosition with
+            | _, None -> [], [||]
+            | CaseListOrder.Reference, Some(CaseListPosition.Reference reference) ->
+                [ referenceAfter ], [| box reference |]
+            | CaseListOrder.Recent, Some(CaseListPosition.Recent(changedAt, reference)) ->
+                [
+                    $"c.changed_at = {timeParameter}::timestamptz AND {referenceAfter}"
+                    $"c.changed_at < {timeParameter}::timestamptz"
+                ],
+                [| box reference; box changedAt |]
+            | CaseListOrder.Received, Some(CaseListPosition.Received(date, reference)) ->
+                afterDate "c.received_on" reference date
+            | CaseListOrder.NextReminder, Some(CaseListPosition.FollowUp(date, reference)) ->
+                afterDate "c.follow_up" reference date
+            | _ ->
+                invalidArg (nameof query) "The continuation position must match the selected order."
 
-            | CaseListOrder.NextReminder, position ->
-                let reference, date =
-                    match position with
-                    | None -> None, None
-                    | Some(CaseListPosition.FollowUp(date, reference)) -> Some reference, date
-                    | _ -> invalidArg (nameof query) "Expected a follow-up position."
-
-                $"(({CaseSelectionSql.suffix 2}::date IS NULL AND c.follow_up IS NULL AND "
-                + key
-                + $" > {CaseSelectionSql.suffix 1} COLLATE \"C\") OR ({CaseSelectionSql.suffix 2}::date IS NOT NULL AND (c.follow_up > {CaseSelectionSql.suffix 2}::date OR c.follow_up IS NULL OR (c.follow_up={CaseSelectionSql.suffix 2}::date AND "
-                + key
-                + $" > {CaseSelectionSql.suffix 1} COLLATE \"C\"))))",
-                "c.follow_up ASC NULLS LAST," + key + " ASC",
-                [|
-                    DatabaseSession.parameter reference
-                    DatabaseSession.parameter (date |> Option.map CalendarDate.format)
-                |],
-                $"{CaseSelectionSql.suffix 3}"
+        let limit = CaseSelectionSql.suffix (values.Length + 1)
+        let selection = CaseSelectionSql.predicate query.Selection
+        let projection = Projections.caseColumns
 
         let sql =
-            $"SELECT {Projections.caseColumns} FROM claimgrind.cases c WHERE {CaseSelectionSql.predicate query.Selection} AND ({CaseSelectionSql.suffix 1}::text IS NULL OR {after}) ORDER BY {sorting} LIMIT {limit}"
+            match ranges with
+            | [] ->
+                $"SELECT {projection} FROM claimgrind.cases c WHERE {selection} ORDER BY {sorting} LIMIT {limit}"
+            | [ range ] ->
+                $"SELECT {projection} FROM claimgrind.cases c WHERE {selection} AND ({range}) ORDER BY {sorting} LIMIT {limit}"
+            | _ ->
+                // Disjoint index ranges expose both the date seek and the reference seek at a tie.
+                // Give each range one page of candidates before the final bounded order and limit.
+                let candidates =
+                    ranges
+                    |> List.map (fun range ->
+                        $"(SELECT c.* FROM claimgrind.cases c WHERE {selection} AND ({range}) ORDER BY {sorting} LIMIT {limit})")
+                    |> String.concat " UNION ALL "
+
+                $"SELECT {projection} FROM ({candidates}) c ORDER BY {sorting} LIMIT {limit}"
 
         let parameters =
             Array.concat
