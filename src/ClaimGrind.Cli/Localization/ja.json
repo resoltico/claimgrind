@@ -24,39 +24,119 @@
     "source": "b52b0a24f7df",
     "machineMade": true
   },
-  "cli.configuration.saved": {
-    "text": "設定を保存しました。",
-    "source": "6b5b3c69e02d",
+  "cli.configuration.missing": {
+    "text": "{setting} は必須です。",
+    "source": "28d5703de7bf",
     "machineMade": true
   },
-  "cli.configuration.profileFile": {
-    "text": "プロファイルファイル: {path}",
-    "source": "11665a7c5694",
+  "cli.configuration.httpsRequired": {
+    "text": "{setting} は絶対 HTTPS URL で指定してください。",
+    "source": "9ad0491c3fd0",
     "machineMade": true
   },
-  "cli.configuration.language": {
-    "text": "有効な言語: {value} ({source})",
-    "source": "eefa4bb59ba1",
+  "cli.configuration.urlComponentsRefused": {
+    "text": "{setting} にユーザー情報、クエリ、フラグメントを含めないでください。",
+    "source": "a75d593b3926",
     "machineMade": true
   },
-  "cli.configuration.displayLocale": {
-    "text": "有効な表示ロケール: {value} ({source})",
-    "source": "f69657508c3e",
+  "cli.configuration.originRequired": {
+    "text": "{setting} はパスのない HTTPS オリジンで指定してください。",
+    "source": "8b9763702222",
     "machineMade": true
   },
-  "cli.configuration.present": {
-    "text": "あり",
-    "source": "43f9b89c0b9d",
+  "cli.configuration.issuerExactMatch": {
+    "text": "{setting} は、大文字と小文字や末尾のスラッシュも含めて、プロバイダーの発行者識別子と完全に一致する必要があります。",
+    "source": "7109f8d45952",
     "machineMade": true
   },
-  "cli.configuration.unset": {
-    "text": "未設定",
-    "source": "8d2dd4e8c7ca",
+  "cli.configuration.clientIdBlank": {
+    "text": "{setting} にクライアント識別子を指定してください。",
+    "source": "3fe73e047b1f",
     "machineMade": true
   },
-  "cli.configurationIssue": {
-    "text": "{setting}：{issue}。",
-    "source": "400400a0cc9b",
+  "cli.configuration.clientIdPadded": {
+    "text": "{setting} の先頭と末尾に空白を含めないでください。",
+    "source": "7e5eb936dc5b",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdTooLong": {
+    "text": "{setting} は UTF-16 コード単位で {limit} 以下にしてください。",
+    "source": "6650831355ec",
+    "machineMade": true
+  },
+  "cli.configuration.authModeUnknown": {
+    "text": "{setting} には次のいずれかを指定してください: {allowed}。",
+    "source": "df3680d73c1c",
+    "machineMade": true
+  },
+  "cli.configuration.absolutePathRequired": {
+    "text": "{setting} はファイルの絶対パスで指定してください。",
+    "source": "5f253603bff5",
+    "machineMade": true
+  },
+  "cli.configuration.privateInputRefused": {
+    "text": "ClaimGrind は {setting} で指定されたファイルを非公開入力ファイルとして読み取れませんでした。",
+    "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootInvalid": {
+    "text": "{setting} に有効な PEM 形式の認証局証明書を指定してください。",
+    "source": "cfbf98c532e4",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootRequiresLocalEndpoint": {
+    "text": "{setting} はローカル HTTPS エンドポイントでのみ使用できます。",
+    "source": "267c89231790",
+    "machineMade": true
+  },
+  "cli.configuration.languageUnknown": {
+    "text": "{setting} には対応言語のいずれかを指定してください: {allowed}。",
+    "source": "2737974fc1b6",
+    "machineMade": true
+  },
+  "cli.configuration.displayLocaleUnknown": {
+    "text": "{setting} には対応する表示ロケールのいずれかを指定してください: {allowed}。",
+    "source": "c5745a8a5d46",
+    "machineMade": true
+  },
+  "cli.configuration.profileInvalid": {
+    "text": "ClaimGrind は有効な非公開ファイル {setting} を読み書きできませんでした。",
+    "source": "ecba0e99ac81",
+    "machineMade": true
+  },
+  "cli.configuration.profileLocationInvalid": {
+    "text": "ClaimGrind が {setting} を見つけるには設定ディレクトリの絶対パスが必要です。",
+    "source": "7de8d19b9247",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "{setting} にはコピー先ディレクトリの絶対パスを指定してください。",
+    "source": "650e518de3ce",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "{setting} のコピー先には既にプロファイルがあります。",
+    "source": "f3f337b0e4c5",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "ClaimGrind は {setting} のコピー先に非公開のプロファイルを書き込めませんでした。",
+    "source": "d00917483c28",
+    "machineMade": true
+  },
+  "cli.configuration.platformUnsupported": {
+    "text": "リモートコマンドで {setting} を使用するには macOS または Linux が必要です。",
+    "source": "dfb0b53c9e56",
+    "machineMade": true
+  },
+  "cli.configuration.runConfigurationCommand": {
+    "text": "`{command}` を実行してください。",
+    "source": "7260e31938e2",
+    "machineMade": true
+  },
+  "cli.configuration.configureSettingRequired": {
+    "text": "設定項目を 1 つ以上指定してください。",
+    "source": "9e75ff3f7110",
     "machineMade": true
   },
   "cli.delivery.unresolved": {
@@ -72,11 +152,6 @@
   "cli.failure.CANCELLED": {
     "text": "リクエストが取消されました。",
     "source": "cef7146670a6",
-    "machineMade": true
-  },
-  "cli.failure.CONFIGURATION_INVALID": {
-    "text": "CLIの設定が不正です。",
-    "source": "cbc456852dbe",
     "machineMade": true
   },
   "cli.failure.CONTRACT_MISMATCH": {
@@ -200,8 +275,8 @@
     "machineMade": true
   },
   "cli.help.call": {
-    "text": "`call`は標準入力から1つのJSON要求を読み、`batch`は1行につき1つの要求を読みます。\n変更要求に操作IDがない場合、CLIが作成して出力します。\n正確な形式と制限は{documentation}を参照してください。\n個々の要求の結果は stdout の各フレームで、処理全体の結果は batch の終了コードで確認してください。入力の終端では、保留 (4)、ローカルの前提条件エラー (64)、確定した失敗 (3)、拒否 (2)、成功 (0) の順に優先されます。書き込みを確認できない場合、取消された場合、安全なフレーム境界を確定できない場合、または出力に失敗した場合は、バッチ処理を停止します。機械処理用の出力に失敗すると 3、確認できない書き込みがある場合は 4 で終了します。",
-    "source": "a9f3d0bc8fd5",
+    "text": "`call`は標準入力から1つのJSON要求を読み、`batch`は1行につき1つの要求を読みます。\n変更要求に操作IDがない場合、CLIが作成して出力します。\n正確な形式と制限は{documentation}を参照してください。\n個々の要求の結果は stdout の各フレームで、処理全体の結果は batch の終了コードで確認してください。入力の終端では、保留 (4)、ローカル設定エラー (78)、ローカルの前提条件エラー (64)、確定した失敗 (3)、拒否 (2)、成功 (0) の順に優先されます。書き込みを確認できない場合、取消された場合、安全なフレーム境界を確定できない場合、または出力に失敗した場合は、バッチ処理を停止します。機械処理用の出力に失敗すると 3、確認できない書き込みがある場合は 4 で終了します。",
+    "source": "963bd716251d",
     "machineMade": true
   },
   "cli.help.commands": {
@@ -524,47 +599,7 @@
     "source": "a339111148f7",
     "machineMade": true
   },
-  "cli.next.correctInput": {
-    "text": "指摘された入力を修正して再試行してください。",
-    "source": "2c034083a7d5",
-    "machineMade": true
-  },
-  "cli.next.readCurrent": {
-    "text": "現在の記録を取得・確認してから再試行してください。",
-    "source": "6d91ac78825c",
-    "machineMade": true
-  },
-  "cli.next.retrySafe": {
-    "text": "まったく同じリクエストを再試行してください。",
-    "source": "6971123a315b",
-    "machineMade": true
-  },
-  "cli.next.investigate": {
-    "text": "操作を中止し、管理者に調査を依頼してください。",
-    "source": "5b8f17a04e98",
-    "machineMade": true
-  },
-  "cli.next.askAccess": {
-    "text": "所有者にアクセス権限の確認を依頼してください。",
-    "source": "a18257b39d89",
-    "machineMade": true
-  },
-  "cli.next.askRoles": {
-    "text": "所有者に{roles}の役割を依頼してください。",
-    "source": "1519ea1bb543",
-    "machineMade": true
-  },
-  "cli.next.reviewLatest": {
-    "text": "最新の記録を取得し、変更内容を確認してから再試行してください。",
-    "source": "d232a68f0042",
-    "machineMade": true
-  },
-  "cli.next.reviewCommand": {
-    "text": "{command}を実行し、変更内容を確認してください。",
-    "source": "cf870c2bb8f5",
-    "machineMade": true
-  },
-  "cli.next.conflictMore": {
+  "cli.text.conflictMore": {
     "text": "ほかにも変更があります。{command}を実行してください。",
     "source": "bc8d51b8ce45",
     "machineMade": true
@@ -575,8 +610,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} 成功。\n{rejected} リクエスト拒否。\n{failed} 処理失敗が確定しました。応答を確認してください。\n{unknown} 結果不明。元の操作を確認してください。\n{usage} 使用方法のエラー。\n{internalError} ローカルCLIエラー。\n{cancelled} 取消。",
-    "source": "30dc23097536",
+    "text": "{success} 成功。\n{rejected} リクエスト拒否。\n{failed} 処理失敗が確定しました。応答を確認してください。\n{unknown} 結果不明。元の操作を確認してください。\n{usage} 使用方法のエラー。\n{internalError} ローカルCLIエラー。\n{configuration} 再試行する前に、ローカル設定を修正してください。\n{cancelled} 取消。",
+    "source": "60247c11e750",
     "machineMade": true
   },
   "cli.family.payment": {
@@ -719,7 +754,7 @@
     "source": "b1798c9cad20",
     "machineMade": true
   },
-  "cli.usage.runHelp": {
+  "cli.text.runCommand": {
     "text": "{command} を実行してください。",
     "source": "66cccfc35cda",
     "machineMade": true
@@ -817,6 +852,11 @@
   "cli.usage.confirmationRequired": {
     "text": "--confirm {value} を指定してください。",
     "source": "32a82133bf0d",
+    "machineMade": true
+  },
+  "cli.configuration.saved": {
+    "text": "{settings} を {profile} に保存しました。",
+    "source": "3b16de1c295b",
     "machineMade": true
   },
   "cli.help.option.erasureTokenFile": {

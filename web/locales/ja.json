@@ -1158,5 +1158,20 @@
     "text": "{title} {separator} {context}",
     "source": "e596277a5977",
     "machineMade": true
+  },
+  "ui.attachmentPreviewFailed": {
+    "text": "ブラウザーで添付ファイルのプレビューを開けませんでした。",
+    "source": "976d890bc3b8",
+    "machineMade": true
+  },
+  "ui.sessionTerminationUnconfirmed": {
+    "text": "ブラウザーはセッションが終了したことを確認できませんでした。",
+    "source": "c8d40b4da156",
+    "machineMade": true
+  },
+  "ui.attachmentPreparationFailed": {
+    "text": "ブラウザーで選択したファイルを準備できませんでした。ファイルをもう一度選択してください。",
+    "source": "3c5a2034f3c0",
+    "machineMade": true
   }
 }

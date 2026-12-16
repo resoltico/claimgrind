@@ -10,6 +10,7 @@ type AccessFailure =
     | OidcCredentialUnavailable
     | OidcGrantInvalid
     | OidcMetadataInvalid
+    | OidcIssuerMismatch
     | OidcMetadataUnavailable
     | OidcResponseInvalid
     | OidcTokenEndpointInvalid

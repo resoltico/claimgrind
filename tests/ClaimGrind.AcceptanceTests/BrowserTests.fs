@@ -371,7 +371,7 @@ let installationBindingTests =
             |> CliCalls.require "SUCCEEDED"
             |> fun context -> context.GetProperty("terminationScope")
 
-        let! original, prepared =
+        let! original, prepared, formerCredential =
             task {
                 use fixture = new PublishedFixture.Fixture()
                 do! fixture.Start()
@@ -406,7 +406,11 @@ let installationBindingTests =
                     "Preparation binds original installation"
 
                 fixture.Complete()
-                return installation, result.StandardOutput
+
+                let credential =
+                    File.ReadAllBytes(fixture.Environment["CLAIMGRIND_OIDC_CLIENT_SECRET_FILE"])
+
+                return installation, result.StandardOutput, credential
             }
 
         use fresh = new PublishedFixture.Fixture()
@@ -414,6 +418,17 @@ let installationBindingTests =
         let before = scope fresh
         let installation = before.GetProperty("installationId").GetString() |> nonNull
         Expect.notEqual installation original "An independently initialized register was selected"
+
+        let wrongCredential = Dictionary<string, string>(fresh.Environment)
+
+        wrongCredential["CLAIMGRIND_OIDC_CLIENT_SECRET_FILE"] <-
+            FixtureFiles.write fresh.Directory "other-fixture.secret" formerCredential
+
+        let refusedIdentity =
+            CliCalls.run fresh wrongCredential (CliCalls.frame "context" {| |}) 3
+
+        CliCalls.preparationCause "AUTHENTICATION" "LOCAL_FAILURE" refusedIdentity
+        |> ignore
 
         let environment = CliCalls.interactiveEnvironment fresh "synthetic-outsider" "valid"
 
@@ -444,7 +459,7 @@ let installationBindingTests =
 
             Expect.equal
                 failure.Phase
-                (Some ClaimGrind.Wire.ExecutionPhase.NotStarted)
+                (Some ClaimGrind.Application.Contracts.ExecutionPhase.NotStarted)
                 "Context reports the original phase"
 
             Expect.equal

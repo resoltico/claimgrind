@@ -1,4 +1,4 @@
-namespace ClaimGrind.RecordFormat
+namespace ClaimGrind.ValueFormat
 
 open ClaimGrind.Domain
 open ClaimGrind.Json
@@ -6,7 +6,7 @@ open ClaimGrind.Json
 /// Binding shape follows the declaration; codecs contain no task identity dispatch.
 module BindingCodecs =
     open Codec
-    open RecordScalars
+    open ValueScalars
 
     let caseSelector =
         tagged

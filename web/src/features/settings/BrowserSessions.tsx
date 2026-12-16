@@ -1,3 +1,4 @@
+import { changeConsequence } from "../../protocol/delivery";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   type Affordance,
@@ -42,13 +43,6 @@ type SessionAction = Extract<
 const sessionAction = (action: Affordance): action is SessionAction =>
   action.task === apiEndpoints.terminateOwnSessions ||
   action.task === apiEndpoints.terminatePersonSessions;
-const uncertain: Notice = {
-  kind: "human",
-  advice: {
-    message: { messageId: "label.sessionTerminationUnknown", arguments: [] },
-    action: "STOP_AND_INVESTIGATE",
-  },
-};
 const sendTermination = (
   action: SessionAction,
   credential: string,
@@ -92,21 +86,17 @@ type Phase =
     }
   | { kind: "pending" }
   | { kind: "answered"; feedback: Feedback; attempt: TerminationAttempt };
-const notStarted = (result: Reply) =>
-  (result.kind === "hostFailure" && result.failure.phase === "NOT_STARTED") ||
-  (result.kind === "deliveryFailure" && result.dispatched === false);
 const feedbackFor = (result: Reply): Feedback => {
   if (result.kind !== "outcome") {
-    return notStarted(result)
-      ? { kind: "failed", notice: resultNotice(result) }
-      : { kind: "unknown", document: null };
+    return changeConsequence(result).mayHaveRecorded
+      ? { kind: "unknown", document: null }
+      : { kind: "failed", notice: resultNotice(result) };
   }
   const { outcome } = result.value;
   switch (outcome.kind) {
     case "SUCCEEDED":
       return { kind: "completed", self: outcome.self, document: outcome.document };
     case "RETIREMENT_CONFIRMED":
-      return { kind: "unknown", document: null };
     case "OUTCOME_UNKNOWN":
       return { kind: "unknown", document: outcome.document };
     case "REJECTED":
@@ -138,7 +128,7 @@ const FeedbackView = ({ feedback }: { feedback: Feedback }) => {
   }
   return (
     <p role="alert">
-      <NoticeView value={uncertain} />
+      <NoticeView value={{ kind: "client", reason: "sessionTerminationUnconfirmed" }} />
     </p>
   );
 };

@@ -50,32 +50,96 @@
     "text": "Authentication response refused.",
     "terms": []
   },
-  "cli.configuration.saved": {
-    "text": "Configuration saved.",
+  "cli.configuration.missing": {
+    "text": "{setting} is required.",
     "terms": []
   },
-  "cli.configuration.profileFile": {
-    "text": "Profile file: {path}",
+  "cli.configuration.httpsRequired": {
+    "text": "{setting} must be an absolute HTTPS URL.",
     "terms": []
   },
-  "cli.configuration.language": {
-    "text": "Effective language: {value} ({source})",
+  "cli.configuration.urlComponentsRefused": {
+    "text": "{setting} must not contain user information, a query, or a fragment.",
     "terms": []
   },
-  "cli.configuration.displayLocale": {
-    "text": "Effective display locale: {value} ({source})",
+  "cli.configuration.originRequired": {
+    "text": "{setting} must be an HTTPS origin with no path.",
     "terms": []
   },
-  "cli.configuration.present": {
-    "text": "Present",
+  "cli.configuration.issuerExactMatch": {
+    "text": "{setting} must match the provider's issuer identifier exactly, including upper- and lowercase letters and any trailing slash.",
     "terms": []
   },
-  "cli.configuration.unset": {
-    "text": "Unset",
+  "cli.configuration.clientIdBlank": {
+    "text": "{setting} must contain a client identifier.",
     "terms": []
   },
-  "cli.configurationIssue": {
-    "text": "{setting}: {issue}.",
+  "cli.configuration.clientIdPadded": {
+    "text": "{setting} must have no leading or trailing whitespace.",
+    "terms": []
+  },
+  "cli.configuration.clientIdTooLong": {
+    "text": "{setting} must be at most {limit} UTF-16 code units long.",
+    "terms": []
+  },
+  "cli.configuration.authModeUnknown": {
+    "text": "{setting} must be one of {allowed}.",
+    "terms": []
+  },
+  "cli.configuration.absolutePathRequired": {
+    "text": "{setting} must be an absolute file path.",
+    "terms": []
+  },
+  "cli.configuration.privateInputRefused": {
+    "text": "ClaimGrind could not read the file named by {setting} as a private input file.",
+    "terms": []
+  },
+  "cli.configuration.trustRootInvalid": {
+    "text": "{setting} must point to a valid PEM certificate authority.",
+    "terms": []
+  },
+  "cli.configuration.trustRootRequiresLocalEndpoint": {
+    "text": "{setting} is allowed only for a local HTTPS endpoint.",
+    "terms": []
+  },
+  "cli.configuration.languageUnknown": {
+    "text": "{setting} must name one of the supported languages: {allowed}.",
+    "terms": []
+  },
+  "cli.configuration.displayLocaleUnknown": {
+    "text": "{setting} must name one of the supported display locales: {allowed}.",
+    "terms": []
+  },
+  "cli.configuration.profileInvalid": {
+    "text": "ClaimGrind could not read or write a valid private {setting} file.",
+    "terms": []
+  },
+  "cli.configuration.profileLocationInvalid": {
+    "text": "ClaimGrind needs an absolute configuration directory to locate {setting}.",
+    "terms": []
+  },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "Supply an absolute destination directory for {setting}.",
+    "terms": []
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "The destination for {setting} already contains a profile.",
+    "terms": []
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "ClaimGrind could not write a private profile at the destination for {setting}.",
+    "terms": []
+  },
+  "cli.configuration.platformUnsupported": {
+    "text": "ClaimGrind requires macOS or Linux to use {setting} for remote commands.",
+    "terms": []
+  },
+  "cli.configuration.runConfigurationCommand": {
+    "text": "Run `{command}`.",
+    "terms": []
+  },
+  "cli.configuration.configureSettingRequired": {
+    "text": "Provide at least one setting to configure.",
     "terms": []
   },
   "cli.delivery.unresolved": {
@@ -93,10 +157,6 @@
     "terms": [
       "cancel"
     ]
-  },
-  "cli.failure.CONFIGURATION_INVALID": {
-    "text": "CLI configuration is invalid.",
-    "terms": []
   },
   "cli.failure.CONTRACT_MISMATCH": {
     "text": "This CLI and the service are different versions. Use the CLI from the same ClaimGrind release as the service.",
@@ -221,7 +281,7 @@
     ]
   },
   "cli.help.call": {
-    "text": "`call` reads one JSON request from stdin; `batch` reads one request per line.\nIf a change request has no operation ID, the CLI creates one and prints it.\nSee {documentation} for the exact request format and limits.\nUse each stdout frame for its request verdict and the batch exit for the whole run. At EOF the order is pending work (4), local precondition failures (64), definite failures (3), refusals (2), and success (0). An uncertain write, cancellation, invalid framing that cannot be resumed, or failed output stops the batch. Failed machine output exits 3, or 4 if a write is unconfirmed.",
+    "text": "`call` reads one JSON request from stdin; `batch` reads one request per line.\nIf a change request has no operation ID, the CLI creates one and prints it.\nSee {documentation} for the exact request format and limits.\nUse each stdout frame for its request verdict and the batch exit for the whole run. At EOF the order is pending work (4), local configuration failures (78), local precondition failures (64), definite failures (3), refusals (2), and success (0). An uncertain write, cancellation, invalid framing that cannot be resumed, or failed output stops the batch. Failed machine output exits 3, or 4 if a write is unconfirmed.",
     "terms": [
       "cancel",
       "change",
@@ -515,47 +575,7 @@
     "text": "More available — use --cursor {cursor} or --all.",
     "terms": []
   },
-  "cli.next.correctInput": {
-    "text": "Correct the reported inputs and try again.",
-    "terms": []
-  },
-  "cli.next.readCurrent": {
-    "text": "Read the current record and review it before trying again.",
-    "terms": []
-  },
-  "cli.next.retrySafe": {
-    "text": "Retry the exact same request.",
-    "terms": []
-  },
-  "cli.next.investigate": {
-    "text": "Stop and ask an administrator to investigate.",
-    "terms": []
-  },
-  "cli.next.askAccess": {
-    "text": "Ask an owner to check your access.",
-    "terms": [
-      "owner"
-    ]
-  },
-  "cli.next.askRoles": {
-    "text": "Ask an owner for the {roles} role.",
-    "terms": [
-      "owner"
-    ]
-  },
-  "cli.next.reviewLatest": {
-    "text": "Read the latest record and review the changes before trying again.",
-    "terms": [
-      "change"
-    ]
-  },
-  "cli.next.reviewCommand": {
-    "text": "Run {command} and review the changes.",
-    "terms": [
-      "change"
-    ]
-  },
-  "cli.next.conflictMore": {
+  "cli.text.conflictMore": {
     "text": "More changes — run {command}.",
     "terms": [
       "change"
@@ -570,7 +590,7 @@
     "context": "Command family for reads and changes to a case’s notes."
   },
   "cli.help.exitCodes": {
-    "text": "{success} Success.\n{rejected} Request refused.\n{failed} Definite failure. Consult the reply.\n{unknown} Outcome unknown; check the original operation.\n{usage} Usage error.\n{internalError} Local CLI error.\n{cancelled} Cancelled.",
+    "text": "{success} Success.\n{rejected} Request refused.\n{failed} Definite failure. Consult the reply.\n{unknown} Outcome unknown; check the original operation.\n{usage} Usage error.\n{internalError} Local CLI error.\n{configuration} Correct the local configuration before retrying.\n{cancelled} Cancelled.",
     "terms": [
       "cancel"
     ]
@@ -672,7 +692,7 @@
     "text": "n|no",
     "terms": []
   },
-  "cli.usage.runHelp": {
+  "cli.text.runCommand": {
     "text": "Run {command}.",
     "terms": []
   },
@@ -758,6 +778,10 @@
   },
   "cli.usage.confirmationRequired": {
     "text": "Use --confirm {value}.",
+    "terms": []
+  },
+  "cli.configuration.saved": {
+    "text": "Saved {settings} in {profile}.",
     "terms": []
   },
   "cli.help.option.erasureTokenFile": {

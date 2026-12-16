@@ -39,5 +39,7 @@ tar --no-xattrs -rf "${staging}/source.tar" -C "${staging}" SOURCE-FILES
 # Publish complete gzip bytes in one rename, even when two local publications share this path.
 temporary="$(mktemp "${output_directory}/.${output_name}.XXXXXX")"
 gzip -c "${staging}/source.tar" > "${temporary}"
+# mktemp creates a private file; the published offer is readable like the other delivered files.
+chmod 0644 "${temporary}"
 mv -f -- "${temporary}" "${output}"
 temporary=""

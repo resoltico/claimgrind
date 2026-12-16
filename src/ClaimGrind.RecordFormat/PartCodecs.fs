@@ -1,5 +1,6 @@
 namespace ClaimGrind.RecordFormat
 
+open ClaimGrind.ValueFormat
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates
 open ClaimGrind.Domain.Changes
@@ -8,7 +9,7 @@ open ClaimGrind.Json
 /// One retained/private codec pair per part kind. Current admission remains with the tasks.
 module PartCodecs =
     open Codec
-    open RecordScalars
+    open ValueScalars
 
     let private wrong () =
         invalidArg "value" "The value does not belong to this part codec."
@@ -156,6 +157,16 @@ module PartCodecs =
         |> field "handlingSummary" _.Summary (nullable summary)
         |> build
 
+    let private retainedHandling =
+        (record (fun outcome ->
+            {
+                Closure.Outcome = outcome
+                Note = None
+            })
+        : Fields<Closure, _>)
+        |> field "outcome" _.Outcome HandlingCodecs.closureOutcome
+        |> HandlingCodecs.handlingWith "RetainedHandling"
+
     let private caseRetained =
         (record (fun reference lifecycle handling ->
             PartValue.Case
@@ -173,10 +184,7 @@ module PartCodecs =
             (case _.Reference)
             (scalar CaseReference.parse CaseReference.format)
         |> field "lifecycle" (case _.Lifecycle) (VocabularyCodec.create Lifecycle.vocabulary)
-        |> field
-            "handling"
-            (case (_.Handling >> Handling.clearNote))
-            HandlingCodecs.retainedHandling
+        |> field "handling" (case (_.Handling >> Handling.clearNote)) retainedHandling
         |> build
         |> named "PartRetained.CASE"
 
@@ -391,7 +399,8 @@ module PartCodecs =
             })
 
     let private paymentPrivate id (retained: PaymentValue) =
-        FinancialCodecs.privateEntry id
+        (record (PaymentEntry.create id): Fields<PaymentEntry, _>)
+        |> FinancialCodecs.entryDetails
         |> map
             (fun entry -> PartValue.Payment { retained with Entry = Some entry })
             (payment (fun value -> value.Entry |> Option.defaultWith wrong))

@@ -44,12 +44,12 @@ let private token (clock: Clock) =
     |> required
 
 let private configuration =
-    RemoteConfiguration.create
-        "https://service.example/"
-        "https://issuer.example/"
-        "synthetic-client"
-        RemoteClientMode.Interactive
-        None
+    RemoteConfiguration.fromSettings (function
+        | CliSetting.ServiceUrl -> Some "https://service.example/"
+        | CliSetting.Issuer -> Some "https://issuer.example/"
+        | CliSetting.ClientId -> Some "synthetic-client"
+        | CliSetting.AuthMode -> Some "interactive"
+        | _ -> None)
     |> required
 
 let private contextReply representation installation =
@@ -650,7 +650,7 @@ let tests =
                             |> required
 
                         let response = processor.Exchange(frame, CancellationToken.None) |> sync
-                        processor.Deliver((fun reply -> reply.Bytes), response)
+                        processor.Deliver(false, (fun reply -> reply.Bytes), response)
                         Expect.equal calls 1 "No retry or context/journal detour"
                         Expect.equal journals 0 "Ephemeral command never opens ledger recovery"
 
@@ -664,6 +664,114 @@ let tests =
                         Expect.isFalse
                             ((Encoding.UTF8.GetString(errors.ToArray())).Contains "operation.get")
                             "No ledger lookup/retry guidance")
+            testCase
+                "rate limiting a caller-supplied resend preserves its earlier recovery record"
+                (fun () ->
+                    let clock = Clock()
+                    let directory = Directory.CreateTempSubdirectory("claimgrind-limited-resend-")
+
+                    try
+                        let mutable executions = 0
+
+                        use handler =
+                            new CliTransportFixture.Handler(fun request ->
+                                task {
+                                    match (nonNull request.RequestUri).AbsolutePath with
+                                    | "/api/context" ->
+                                        return
+                                            reply (
+                                                contextReply (representation request) installation
+                                            )
+                                    | "/api/operation.execute" ->
+                                        executions <- executions + 1
+
+                                        if executions = 4 then
+                                            let! body =
+                                                (nonNull request.Content).ReadAsStringAsync()
+
+                                            return
+                                                CliReplies.writeData
+                                                    Api.operationExecute
+                                                    {
+                                                        ExecuteReply.OperationId = operation body
+                                                        Outcome = ExecuteResult.ReceiptUnavailable
+                                                    }
+                                                |> WireWriter.bytes
+                                                |> reply
+                                        elif executions = 1 then
+                                            return
+                                                raise (
+                                                    HttpRequestException("Synthetic lost reply")
+                                                )
+                                        else
+                                            let limited =
+                                                CliTransportFixture.response
+                                                    429
+                                                    (HostFailureCodecs.encode
+                                                        HostFailureReason.RateLimited)
+
+                                            limited.Headers.RetryAfter <-
+                                                System.Net.Http.Headers.RetryConditionHeaderValue
+                                                    TimeSpan.Zero
+
+                                            return limited
+                                    | path -> return failtestf "Unexpected path %s" path
+                                })
+
+                        use client = new HttpClient(handler)
+                        use output = new MemoryStream()
+                        use errors = new MemoryStream()
+
+                        let access =
+                            {
+                                Configuration = configuration
+                                Client = client
+                                IsCurrent = (fun _ -> true)
+                                Clock = clock
+                                JournalDirectory = fun () -> Ok directory.FullName
+                            }
+
+                        use processor =
+                            RemoteFrameProcessor.ForAuthenticatedTest(
+                                {
+                                    Input = Stream.Null
+                                    Output = output
+                                    Errors = errors
+                                },
+                                access,
+                                token clock
+                            )
+
+                        let frame = CliTransportFixture.peopleFrame ()
+                        let dispatched = processor.Exchange(frame, CancellationToken.None) |> sync
+                        let first = Directory.GetFiles directory.FullName |> Seq.exactlyOne
+                        let bytes = File.ReadAllBytes first
+                        Expect.equal dispatched.ExitCode 4 "The first attempt was unconfirmed"
+                        let limited = processor.Exchange(frame, CancellationToken.None) |> sync
+                        Expect.equal limited.ExitCode 3 "The second attempt was rate limited"
+
+                        Expect.equal
+                            executions
+                            3
+                            "Two rate-limited dispatches followed the first attempt"
+
+                        Expect.equal
+                            (File.ReadAllBytes first)
+                            bytes
+                            "Both rate limits leave the prior evidence intact"
+
+                        let withheld = processor.Exchange(frame, CancellationToken.None) |> sync
+                        Expect.equal withheld.ExitCode 3 "The receipt could not be released"
+
+                        Expect.isTrue
+                            (File.Exists first)
+                            "Recovery survives until delivery is published"
+
+                        processor.Deliver(false, (fun reply -> reply.Bytes), withheld)
+                        Expect.isFalse (File.Exists first) "Recording settles the existing attempt"
+                        Expect.equal errors.Length 0L "No retry frame follows a withheld receipt"
+                    finally
+                        directory.Delete true)
             testCase
                 "a long actual interactive review preserves preview identity and bytes"
                 (fun () ->
@@ -780,7 +888,11 @@ let tests =
                                     (fun frame cancelled -> processor.Exchange(frame, cancelled))
                                 Deliver =
                                     fun _ response ->
-                                        processor.Deliver((fun value -> value.Bytes), response)
+                                        processor.Deliver(
+                                            false,
+                                            (fun value -> value.Bytes),
+                                            response
+                                        )
                             }
 
                         let allocated = Guid.CreateVersion7(clock.GetUtcNow())
@@ -1227,7 +1339,7 @@ let tests =
                             [ CaseStatus.Opened; CaseStatus.Closed ]
                             [ CaseProgress.Decided; CaseProgress.PartlyPaid ]
                             None
-                            CaseListOrder.Reference
+                            (Some CaseListOrder.Reference)
 
                     let hint =
                         ControlHints.link (

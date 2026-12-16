@@ -59,6 +59,7 @@ The table below defines project ownership. Supported contracts are documented in
 | Json | Strict JSON, codecs, schemas and writers |
 | Domain | Values, task declarations, checks, decisions, aggregates, part descriptions and access policy |
 | Application.Contracts | Use-case contracts, endpoint declarations, client task metadata, typed assembly and outcomes |
+| ValueFormat | Canonical business-value codecs and precise UTC cutoff representation |
 | RecordFormat | Current durable grammars, literal spellings, limits and cursors |
 | Application | Execution, reads, verification, storage and administration; PostgreSQL transactions and projections |
 | Presentation | Semantic regions, screen presenters, messages and language policy |
@@ -72,8 +73,14 @@ The [evaluated edge policy](../tests/ClaimGrind.Tests/Architecture/ProjectRefere
 references. Domain is independent of transport and JSON. Application does not depend on Wire
 or Presentation. Its internal Storage namespace owns connections, concrete transactions and ledger
 writes; Reads owns SQL, and Administration supplies the operator facade. Npgsql is compile-private.
-The published CLI excludes Application. Product friendship is limited to tests. Presentation and Wire
-use Application.Contracts reply kinds; CLI alone maps those kinds to process exit codes.
+The published CLI excludes Application and RecordFormat. Product friendship is limited to tests.
+Application.Contracts declares reply, host and transport consequences. CLI maps the core disposition to
+process exit codes, and Web consumes the generated consequences. Presentation declares recommended-action
+properties and next-step messages for both clients.
+
+[ValueFormat](../src/ClaimGrind.ValueFormat) sits above Domain and the generic Json library. Wire and
+RecordFormat share its canonical codecs for business values and precise UTC cutoffs. The project keeps
+value serialization independent of transport, durable records and their respective grammars.
 
 ## Source vocabulary
 
@@ -97,7 +104,7 @@ reviews, receipts and history.
 selected authored values with a real reviewed basis. Presentation attaches wording to those identities.
 Generated types and task metadata live in `contracts/client.ts`; collection row keys stay outside submissions.
 
-RecordFormat owns canonical business-input codecs and the single installation format. Wire owns closed submission maps and transport choices. Domain vocabularies supply business tokens. [Compiled negative controls](../tests/ClaimGrind.Tests/Architecture/NegativeFixtures.fs)
+RecordFormat owns durable record grammars, including stored input maps and the installation format. Wire owns closed submission maps and transport choices. Domain vocabularies supply business tokens. [Compiled negative controls](../tests/ClaimGrind.Tests/Architecture/NegativeFixtures.fs)
 exercise the architecture boundaries, including synchronous and asynchronous calls.
 
 `Codec.validate` admits strict structural JSON without invoking semantic constructors. `Read` and
@@ -249,10 +256,9 @@ npm --prefix web run test:unit -- tests/unit/presentation/presenter.test.ts
 ```
 
 Use `bash eng/verify.sh --fast` at coherent checkpoints. For final qualification, use CI on the delivered
-commit. PRs run Linux x64 and the Chromium shards defined by [CI policy](../eng/ci_policy.py).
+commit. PRs run the Linux musl x64 and ARM64 targets and the Chromium shards defined by [CI policy](../eng/ci_policy.py).
 A PR that changes the Playwright browser bundle also runs the complete Firefox qualification.
-Main pushes, merge groups and manual dispatch run Linux x64, Linux musl, macOS ARM64 and all three
-engines. Use the automatic full main-push result for a release candidate.
+Main pushes, merge groups and manual dispatch add macOS ARM64 and all three engines. Use the automatic full main-push result for a release candidate.
 The required Gate includes [Compose restart](../.github/workflows/compose.yml) on full runs and on
 PRs that affect the image build or stack. It also runs weekly and on demand. For a focused local check,
 run `bash eng/compose-restart-smoke.sh`. The [CI policy](../eng/ci_policy.py) owns change selection
@@ -267,8 +273,14 @@ The [integer plural fixture](../tests/fixtures/integer-plurals.json) records Nod
 categories for all nine languages. The core and browser tests both read these independent values.
 The sample covers 0–204, multiples of 9,973 through 1,994,600 and boundaries near one and two million.
 
-Each native platform publishes and runs the CLI apphost offline and qualifies its dependency closure, notices and source archive. Complete
-published service/client integration runs on Linux x64.
+Each CLI release target publishes and runs the CLI apphost on its own CPU against a synthetic HTTPS
+identity provider and service, and qualifies its dependency closure, notices and source archive.
+The distribution job then qualifies the built release archive for each target the same way. Complete
+published service/client integration runs on the Ubuntu x64 runner.
+
+The attachment fallback cases need `CLAIMGRIND_ATTACHMENT_TEST_CROSS_DEVICE_DIRECTORY` on a filesystem
+the OS temporary directory cannot hard-link into, such as a tmpfs in a container or a RAM disk on macOS.
+Without it those cases are not registered; CI sets it on every native unit lane and requires them by name.
 Web license checks and packaged notices use the production packages selected by pinned npm.
 The notice generator checks license text before it writes the Web assets.
 
@@ -284,6 +296,29 @@ and rerun the affected paths; preserve earlier failures in the report. Passing f
 establish that unrun stages passed. Avoid duplicate full runs solely because both local and CI are available.
 
 Run `bash eng/verify.sh --help` for stage names and supported acceptance selectors.
+
+Native shards are declared in [native-acceptance-shards.json](../eng/native-acceptance-shards.json).
+Current runner discovery must assign every native test exactly once. Add a new test to the
+shard with enough measured room. The acceptance stages report per-test timings and elapsed
+session time and issue a CI warning above 75% of the session limit. Published fixtures share one
+augmented Keycloak image and keep independent identity containers, realms and credentials. Use a single shard to reproduce
+a CI job, or omit `CLAIMGRIND_ACCEPTANCE_SHARD` to run all native shards.
+
+The opt-in `scale` stage uses a fresh [evaluation installation](getting-started.md) and its
+admitted automation profile with permission to open and read cases at installation scope. Point
+`CLAIMGRIND_SCALE_CONFIG` at that installation’s configuration and `CLAIMGRIND_SCALE_CLI` at the
+matching CLI apphost. Run `bash eng/verify.sh scale` before qualifying a release for larger
+installations. It measures the fixed workload at 2,000, 12,000 and 20,200 synthetic cases.
+Set `CLAIMGRIND_SCALE_BROWSER=1` to time the first worklist navigation after sign-in in a fresh
+Firefox profile. Browser sign-in is timed separately.
+The stage inspects indexed first pages and deep continuations through tied and missing dates.
+It bounds their candidate row work separately from request timings that include counts,
+summaries and snapshot witnesses. It times the same paged CSV command at each size and compares
+bounded CSV responses that fit the response limit. Both paths check CSV structure and require
+every seeded policy number exactly once. Use
+`python3 eng/scale.py --config CONFIG --cli CLI --seed-only N` to seed a fresh register
+without timing it. Dispose of the evaluation installation after collecting the results.
+
 The [engineering guide](../eng/README.md) describes the verification tools and hosted checks.
 Run the focused independent consumer with `bash eng/verify.sh automation-contract` from a clean
 checkout. It requires Docker, the pinned .NET, Node and npm toolchains, and Python 3.14.11.
@@ -358,8 +393,8 @@ It is excluded from the gate, has no thresholds and writes no reports. It is not
 Use locked restore and `npm ci`; update affected consumers, notices and checks together.
 
 [Dependabot](../.github/dependabot.yml) checks the deployment Dockerfile and both Compose files.
-Its .NET group combines SDK, Dockerfile and NuGet updates. Review the CI Alpine SDK image
-alongside the group. The [CI policy](../eng/ci_policy.py) checks all these servicing pins together.
+Its .NET group combines SDK, Dockerfile and NuGet updates. Review the
+[Alpine qualification](../.github/actions/alpine/action.yml) SDK and runtime images alongside the group. The [CI policy](../eng/ci_policy.py) checks all these servicing pins together.
 The Keycloak fixture reads its image pin from the Dockerfile's `keycloak` stage. Update the
 [Dockerfile](../deployment/Dockerfile) JDK major deliberately when Keycloak's runtime Java changes;
 Dependabot ignores `eclipse-temurin` major updates but still proposes Keycloak majors. Update the
@@ -391,7 +426,7 @@ when qualifying human workflows.
 Versioning, tags and publication require owner authorization. The release publishes the tagged
 commit's dated CHANGELOG section, its source and CLI archives with checksums, and its server image.
 See the [release workflow](../.github/workflows/release.yml).
-Prepare dependencies, documentation and dated release notes together.
+Prepare dependencies, documentation and dated release notes on the same candidate.
 [Directory.Build.props](../Directory.Build.props) owns the product version. After changing it,
 regenerate contracts and refresh the NuGet lockfiles so their project-reference versions also
 reflect the release. Locked restore verifies package resolution and accepts stale project-reference
@@ -406,11 +441,11 @@ python3 eng/versioning.py check
 
 Keep an empty `Unreleased` section above the dated section.
 
-Qualify the complete candidate, including its dependency, documentation, version and release-note
-changes. When preparing it through a pull request, merge after review and the automatic PR checks
-pass. Use the automatic main-push CI result for the exact release commit. After that Gate succeeds,
-create and push an annotated `vMAJOR.MINOR.PATCH` tag at that commit, then dispatch publication from main.
-Start from a clean main checkout synchronized with origin, and confirm its SHA matches the successful CI run:
+When preparing the candidate through a pull request, merge after review and the automatic PR checks
+pass. For release qualification, use the automatic main-push CI result for the exact release commit.
+After that Gate succeeds, create and push an annotated `vMAJOR.MINOR.PATCH` tag at that commit, then
+dispatch publication from main. Start from a clean main checkout synchronized with origin and
+confirm its SHA matches the successful CI run:
 
 ```sh
 claimgrind_release_sha="$(git rev-parse main)"
@@ -421,14 +456,17 @@ git push origin "$claimgrind_release_tag"
 gh workflow run release.yml --ref main -f tag="$claimgrind_release_tag" -f expected_sha="$claimgrind_release_sha"
 ```
 
-Publication checks the annotated tag against the evaluated product version, requires one matching dated
-changelog section with notes, and verifies the expected SHA, main-branch CI evidence and all offered translations.
-The tag must match the commit on `main` when publication is dispatched, because the attestation
-identifies that commit. Confirm the workflow succeeded and the public release contains the dated
-changelog section, archive checksums and server image digest. Verify the image and archive
-attestations using the [release installation instructions](operating.md#install-from-release-artifacts). For a new GHCR package, set visibility to Public
-after publication. Verify an anonymous pull of the recorded digest with an empty Docker client
-configuration. [GitHub personal-account package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account).
+The tag must match the commit at dispatch because the attestations identify that commit. The
+workflow checks the version, dated notes and translations. It retrieves the server image and native-
+qualified archives from the successful main-push run for the tagged commit, verifies their identities
+and publishes those files. The CI artifacts are available for three days.
+
+Confirm the workflow succeeded and the public release contains the dated changelog section,
+archive checksums and server image digest. Verify the attestations using the
+[release installation instructions](operating.md#install-from-release-artifacts). Set a newly
+created GHCR package to Public and verify that the recorded digest can be pulled anonymously
+with an empty Docker client configuration.
+[GitHub personal-account package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account).
 Keep public reports free of private inputs.
 
 ## Licensing and contributions
@@ -437,8 +475,9 @@ Read the [project notice](../PROJECT-NOTICE.md) before contributing or distribut
 Submitting a contribution accepts the [contribution terms](../PROJECT-NOTICE.md#contribution-terms).
 Confirm your agreement using the checkbox in the pull request template.
 
-Stage new source files before publishing. Publications capture tracked working files in `SOURCE.tar.gz`;
-keep inputs stable through frontend and native publication and inspect the archive before delivery.
+Stage new source files before publishing. Publications capture tracked working files in `SOURCE.tar.gz`.
+The CLI supplies a root archive. The server qualifies and serves the single archive in its Web asset
+inventory. Keep inputs stable through frontend and native publication and inspect the archive before delivery.
 Source archives retain a `SOURCE-FILES` inventory for rebuilding publications without Git. When adding
 files to an extracted source tree, initialize a Git checkout and stage its source before publishing.
 Build and publish require Git (for checkouts), Bash, tar and gzip, in addition to the pinned .NET and frontend toolchains.

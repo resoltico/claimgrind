@@ -1,7 +1,6 @@
 """Bounded Unix terminal checks for the published CLI; no browser or network is needed."""
 
 import errno
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -10,26 +9,24 @@ import select
 import signal
 import subprocess
 import sys
-import termios
 import time
 
 
 class Terminal:
-    def __init__(self, cli, environment, redirect_output=False):
+    def __init__(self, cli, environment, redirect_output=False, arguments=()):
         self.master, slave = pty.openpty()
         self.output = bytearray()
         self.offset = 0
         self.started = time.monotonic()
         self.signals = []
 
-        def session():
-            os.setsid()
-            fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
-
+        launcher = Path(__file__).with_name("PtyChild.py")
         try:
             self.child = subprocess.Popen(
-                ["dotnet", cli, "shell"], stdin=slave, stdout=subprocess.PIPE if redirect_output else slave, stderr=slave,
-                env=environment, preexec_fn=session, close_fds=True,
+                [sys.executable, "-I", str(launcher), "--controlling-terminal",
+                 "dotnet", cli, "shell", *arguments],
+                stdin=slave, stdout=subprocess.PIPE if redirect_output else slave, stderr=slave,
+                env=environment, start_new_session=True, close_fds=True,
             )
         except BaseException:
             os.close(self.master)
@@ -63,19 +60,30 @@ class Terminal:
             if self.child.poll() is not None:
                 raise RuntimeError("Shell exited before the expected terminal state")
             self.read(0.05)
+        print(json.dumps({
+            "terminalStateTimeout": True,
+            "expected": literal.decode("utf-8", errors="replace"),
+            "pid": self.child.pid,
+            "childRunning": self.child.poll() is None,
+            "signals": self.signals,
+            "outputAfterLastMatch": self.output[self.offset:][-512:].decode("utf-8", errors="replace"),
+            "outputTail": self.output[-512:].decode("utf-8", errors="replace"),
+        }), file=sys.stderr)
         raise RuntimeError("Shell terminal state deadline")
 
     def send(self, source):
         os.write(self.master, source)
 
-    def command(self, source, code):
+    def command(self, source, code, *, diagnostic=None, status_label="Exit code"):
         self.send(source + b"\n")
-        self.expect(f"Exit code: {code}".encode())
+        if diagnostic is not None:
+            self.expect(diagnostic.encode("utf-8"))
+        self.expect(f"{status_label}: {code}".encode())
         self.expect(b"claimgrind> ")
 
     def signal(self, received):
-        self.signals.append({"signal": received, "atSeconds": time.monotonic() - self.started})
         os.kill(self.child.pid, received)
+        self.signals.append({"signal": received, "sentAtSeconds": time.monotonic() - self.started})
 
     def _wait_exit(self, timeout):
         deadline = time.monotonic() + timeout
@@ -139,7 +147,16 @@ def run(cli, home):
     if list(Path(home).iterdir()):
         raise RuntimeError("HOME must start empty")
 
-    terminal = Terminal(cli, environment)
+    # Exercise the same inherited ignore as a background test runner, plus a
+    # blocked mask. The two SIGINT assertions below require both to be reset.
+    previous_handler = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    previous_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+    try:
+        terminal = Terminal(cli, environment)
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, previous_mask)
+        signal.signal(signal.SIGINT, previous_handler)
+
     try:
         terminal.expect(b"claimgrind> ")
         terminal.command(b"help 'overview'", 0)
@@ -182,6 +199,40 @@ def run(cli, home):
     finally:
         terminal.close()
 
+    for setting in ("CLAIMGRIND_LANGUAGE", "CLAIMGRIND_DISPLAY_LOCALE"):
+        terminal = Terminal(cli, environment | {setting: "bad"})
+        try:
+            terminal.expect(setting.encode("ascii"))
+            terminal.expect(("unset " + setting).encode("ascii"))
+            terminal.finish(78)
+            if b"claimgrind> " in terminal.output or b"localFailure" in terminal.output:
+                raise RuntimeError("Invalid shell preferences must refuse admission as text")
+        finally:
+            terminal.close()
+
+    overridden = environment | {"CLAIMGRIND_LANGUAGE": "bad", "CLAIMGRIND_DISPLAY_LOCALE": "bad"}
+    terminal = Terminal(cli, overridden, arguments=("--language", "en", "--display-locale", "en-US"))
+    try:
+        terminal.expect(b"claimgrind> ")
+        terminal.command(b"case list --dry-run", 0)
+        terminal.send(b"exit\n")
+        terminal.finish(0)
+    finally:
+        terminal.close()
+
+    german = Terminal(cli, environment | {"CLAIMGRIND_LANGUAGE": "en"}, arguments=("--language", "de"))
+    try:
+        german.expect(b"claimgrind> ")
+        german.command(b"nonsense", 64, diagnostic="Unbekannter Befehl", status_label="Exitcode")
+        german.command(b"help nonsense", 64, diagnostic="Unbekanntes Hilfethema nonsense.", status_label="Exitcode")
+        german.command(b"configure --show", 64, diagnostic="--show ist mit shell nicht anwendbar.", status_label="Exitcode")
+        german.command(b"help 'unfinished", 64, diagnostic="Nicht geschlossenes Anführungszeichen", status_label="Exitcode")
+        german.command(b"help nonsense --language en", 64, diagnostic="Unknown help topic nonsense.")
+        german.send(b"exit\n")
+        german.finish(0)
+    finally:
+        german.close()
+
     environment["CLAIMGRIND_CLI_AUTH_MODE"] = "automation"
     environment["CLAIMGRIND_OIDC_CLIENT_SECRET_FILE"] = str(Path(home) / "not-created")
     terminal = Terminal(cli, environment)
@@ -196,7 +247,7 @@ def run(cli, home):
     if list(Path(home).iterdir()):
         raise RuntimeError("Shell wrote files under HOME")
     print(json.dumps({"history": True, "literalMetacharacters": True, "quoting": True,
-                      "interrupt": True, "exit": True, "eof": True, "sigterm": True,
+                      "inheritedInterrupt": True, "startupLanguage": True, "exit": True, "eof": True, "sigterm": True,
                       "terminalDataEscaped": True, "automationRefused": True, "redirectedReviewRefused": True, "homeUnchanged": True}))
 
 

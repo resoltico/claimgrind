@@ -9,7 +9,7 @@ let private refusesAssets (fixture: PublishedFixture.Fixture) reason =
     let result =
         ProcessRunner.dotnet 60_000 fixture.WebBinary [ "serve" ] fixture.WebEnvironment None
 
-    Expect.equal result.ExitCode 3 reason
+    Expect.equal result.ExitCode 78 reason
 
     Expect.equal
         (Array.tryLast result.StandardError)
@@ -17,7 +17,11 @@ let private refusesAssets (fixture: PublishedFixture.Fixture) reason =
         "The startup diagnostic is a complete log line"
 
     use error = JsonDocument.Parse(ReadOnlyMemory result.StandardError)
-    Expect.equal (error.RootElement.GetProperty("code").GetString()) "ASSETSMISSING" reason
+
+    Expect.equal
+        (error.RootElement.GetProperty("problems").[0].GetProperty("code").GetString())
+        "ASSETS_MISSING"
+        reason
 
 let qualify (fixture: PublishedFixture.Fixture) =
     let directory = Path.GetDirectoryName fixture.WebBinary |> nonNull

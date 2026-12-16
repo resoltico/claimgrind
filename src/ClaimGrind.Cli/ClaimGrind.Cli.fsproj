@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><IsShippedApplication>true</IsShippedApplication><OutputType>Exe</OutputType><AssemblyName>claimgrind</AssemblyName></PropertyGroup>
   <PropertyGroup>
-    <RuntimeIdentifiers>linux-x64;linux-musl-x64;osx-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>linux-musl-x64;linux-musl-arm64;osx-arm64</RuntimeIdentifiers>
     <RuntimeIdentifier Condition="'$(ClaimGrindCliReleaseRid)' != ''">$(ClaimGrindCliReleaseRid)</RuntimeIdentifier>
   </PropertyGroup>
   <ItemGroup>
@@ -20,10 +20,10 @@
     <Compile Include="Grammar/TaskRouting.fs" />
     <Compile Include="Grammar/VerbOptions.fs" />
     <Compile Include="Grammar/CommandGrammar.fs" />
+    <Compile Include="Delivery/ExclusiveFilePublication.fs" />
     <Compile Include="Authentication/CliProfile.fs" />
     <Compile Include="Authentication/CliLanguage.fs" />
     <Compile Include="Authentication/RemoteConfiguration.fs" />
-    <Compile Include="Authentication/CliConfigure.fs" />
     <Compile Include="Delivery/ServiceReply.fs" />
     <Compile Include="Delivery/AttachmentFiles.fs" />
     <Compile Include="Delivery/FrameReader.fs" />
@@ -33,11 +33,12 @@
     <Compile Include="Grammar/TaskArguments.fs" />
     <Compile Include="Grammar/QueryArguments.fs" />
     <Compile Include="Grammar/Grammar.fs" />
+    <Compile Include="Text/MessageCatalogs.fs" />
+    <Compile Include="Text/TerminalText.fs" />
+    <Compile Include="Authentication/CliConfigure.fs" />
     <Compile Include="Grammar/CliInvocation.fs" />
     <Compile Include="Delivery/CliReply.fs" />
     <Compile Include="Authentication/PrivateInputs.fs" />
-    <Compile Include="Text/MessageCatalogs.fs" />
-    <Compile Include="Text/TerminalText.fs" />
     <Compile Include="Text/ReplyTextFormat.fs" />
     <Compile Include="Text/CliConfirmation.fs" />
     <Compile Include="Text/UsageText.fs" />
@@ -95,4 +96,13 @@
     <PackageReference Include="Duende.IdentityModel" />
     <PackageReference Include="Duende.IdentityModel.OidcClient" />
   </ItemGroup>
+  <Target Name="PublishCorrespondingSource" AfterTargets="ComputeFilesToPublish">
+    <Exec Command="bash &quot;$(MSBuildProjectDirectory)/../../eng/source-archive.sh&quot; &quot;$(IntermediateOutputPath)SOURCE.tar.gz&quot;" />
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(IntermediateOutputPath)SOURCE.tar.gz">
+        <RelativePath>SOURCE.tar.gz</RelativePath>
+        <CopyToPublishDirectory>Always</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 </Project>

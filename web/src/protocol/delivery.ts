@@ -1,11 +1,29 @@
-import type { ApiResult, EndpointOutcome } from "./types";
+import {
+  hostFailureConsequences,
+  replyConsequences,
+  transportFailureConsequences,
+} from "@contracts/client";
+import type { ApiResult } from "./types";
 
-export const mutationUncertain = (result: ApiResult<EndpointOutcome>): boolean => {
-  if (result.kind === "deliveryFailure") {
-    return result.dispatched !== false;
+export const hostFailureConsequence = (phase: keyof typeof hostFailureConsequences | null) =>
+  hostFailureConsequences[phase ?? "unknown"];
+
+export const changeConsequence = <
+  T extends { readonly outcome: { readonly kind: keyof typeof replyConsequences } },
+>(
+  result: ApiResult<T>,
+) => {
+  switch (result.kind) {
+    case "deliveryFailure":
+      if (result.dispatched === undefined) {
+        return transportFailureConsequences.unknown;
+      }
+      return result.dispatched
+        ? transportFailureConsequences.dispatched
+        : transportFailureConsequences.notDispatched;
+    case "hostFailure":
+      return hostFailureConsequence(result.failure.phase);
+    case "outcome":
+      return replyConsequences[result.value.outcome.kind];
   }
-  if (result.kind === "hostFailure") {
-    return result.failure.phase !== "NOT_STARTED";
-  }
-  return ["OUTCOME_UNKNOWN", "RECEIPT_UNAVAILABLE"].includes(result.value.outcome.kind);
 };

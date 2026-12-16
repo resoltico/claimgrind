@@ -3,6 +3,7 @@ namespace ClaimGrind.Domain
 [<RequireQualifiedAccess>]
 type Violation =
     | TextRequired
+    | ChoiceRequired
     | MalformedUnicode
     | SurroundingWhitespace
     | TooLong of maximumCharacters: int

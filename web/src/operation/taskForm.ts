@@ -28,7 +28,7 @@ type SelectionInput = Extract<
   "input:scope" | "input:relatedCase" | "input:caseId" | "field:caseReference"
 >;
 type SelectionMessage =
-  | (typeof diagnosticMessageKeys)["TEXT_REQUIRED" | "RELATED_CASE_REQUIRED" | "CASE_ID_REQUIRED"]
+  | (typeof diagnosticMessageKeys)["CHOICE_REQUIRED" | "RELATED_CASE_REQUIRED" | "CASE_ID_REQUIRED"]
   | "diagnostic.REFERENCE_FORMAT.gui";
 
 export class SelectionIssues extends Error {
@@ -113,7 +113,7 @@ const wireFields = (
           : { ...rest, "input:scope": { kind: "CASE", target } };
       }
       case "UNSELECTED":
-        recordSelectionIssue(issues, "input:scope", diagnosticMessageKeys.TEXT_REQUIRED, row);
+        recordSelectionIssue(issues, "input:scope", diagnosticMessageKeys.CHOICE_REQUIRED, row);
         return undefined;
     }
   }

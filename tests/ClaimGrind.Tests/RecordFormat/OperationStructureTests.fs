@@ -1,5 +1,6 @@
 module ClaimGrind.Tests.OperationStructureTests
 
+open ClaimGrind.ValueFormat
 open System
 open System.Text
 open Expecto

@@ -78,10 +78,10 @@ let private relativeRoot (fixture: PublishedFixture.Fixture) =
 
     environment["XDG_STATE_HOME"] <- privatePath
 
-    let failed = 64
+    let configurationExit = 78
 
     let verify (failureOf: JsonElement -> JsonElement) (result: ProcessRunner.Result) =
-        let frame = parse failed result
+        let frame = parse configurationExit result
 
         Expect.equal
             (frame.GetProperty("delivery").GetString())
@@ -107,9 +107,15 @@ let private relativeRoot (fixture: PublishedFixture.Fixture) =
     let preparationFailure frame =
         (preparationCause "RECOVERY" "LOCAL_FAILURE" frame).GetProperty("localFailure")
 
-    invoke fixture environment [ "call" ] source failed |> verify preparationFailure
+    invoke fixture environment [ "call" ] source configurationExit
+    |> verify preparationFailure
 
-    invoke fixture environment [ "recovery"; "list"; "--format"; "json" ] Array.empty failed
+    invoke
+        fixture
+        environment
+        [ "recovery"; "list"; "--format"; "json" ]
+        Array.empty
+        configurationExit
     |> verify (fun frame -> frame.GetProperty("result").GetProperty("localFailure"))
 
     let text =
@@ -118,18 +124,25 @@ let private relativeRoot (fixture: PublishedFixture.Fixture) =
             environment
             [ "recovery"; "list"; "--format"; "text"; "--language"; "en" ]
             Array.empty
-            failed
+            configurationExit
 
-    let wording = Encoding.UTF8.GetString text.StandardOutput
+    Expect.isEmpty text.StandardOutput "Text configuration failures leave stdout empty"
+    let wording = Encoding.UTF8.GetString text.StandardError
     Expect.stringContains wording "absolute directory path" "Recovery guidance describes the remedy"
     Expect.stringContains wording "XDG_STATE_HOME" "Recovery guidance identifies the setting"
+
+    Expect.stringContains
+        wording
+        "XDG_STATE_HOME=/ABSOLUTE/DIRECTORY claimgrind recovery list"
+        "The diagnostic gives a command to verify the corrected recovery location"
+
     Expect.isFalse (wording.Contains privatePath) "Text does not expose the configured path"
 
     let blockedRoot =
         FixtureFiles.text fixture.Directory "recovery-root-not-a-directory" "Synthetic"
 
     environment["XDG_STATE_HOME"] <- blockedRoot
-    let blocked = invoke fixture environment [ "call" ] source failed |> parse failed
+    let blocked = invoke fixture environment [ "call" ] source 3 |> parse 3
 
     Expect.equal
         (blocked.GetProperty("delivery").GetString())

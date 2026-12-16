@@ -155,6 +155,7 @@ let internal queryCodecs () =
                     Offers = []
                     AuthorizedScopeEmpty = false
                     ExactReference = None
+                    Order = CaseListOrder.Recent
                     WrongReferenceCheckDigits = false
                 }
         ))

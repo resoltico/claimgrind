@@ -1,3 +1,5 @@
+import { withReviewContext } from "../support/review-context.fixtures";
+import { operationRequest, requestAddress } from "../support/transport-response.fixtures";
 import type { RequesterDocument } from "../../src/protocol/types";
 import { installationActions, activeRequester } from "../support/human-requester.fixtures";
 import {
@@ -528,14 +530,8 @@ it.each(["actor", "installation"] as const)(
   },
 );
 
-it("retains exact inline notes through full Dashboard context loading and a replaced case disclosure", async () => {
-  const initial = contextFor(["CASES", "OPERATIONS"], ["case.open"]);
-  const delayed = deferred<ApiResult<ServiceResponse<"context">>>();
-  const metadata = mockEndpoint("context")
-    .mockResolvedValueOnce(initial)
-    .mockReturnValueOnce(delayed.promise)
-    .mockResolvedValue(initial);
-  const visible = caseDocumentInput(
+const caseWithInlineNotes = () =>
+  caseDocumentInput(
     {
       subject: { ...caseSubject, caseId: current.subject.caseId },
       actions: [
@@ -571,6 +567,14 @@ it("retains exact inline notes through full Dashboard context loading and a repl
       ],
     },
   );
+it("retains exact inline notes through full Dashboard context loading and a replaced case disclosure", async () => {
+  const initial = contextFor(["CASES", "OPERATIONS"], ["case.open"]);
+  const delayed = deferred<ApiResult<ServiceResponse<"context">>>();
+  const metadata = mockEndpoint("context")
+    .mockResolvedValueOnce(initial)
+    .mockReturnValueOnce(delayed.promise)
+    .mockResolvedValue(initial);
+  const visible = caseWithInlineNotes();
   const reads = mockEndpoint("case.get").mockResolvedValue(
     outcome(humanReadReply("case.get", visible)),
   );
@@ -604,4 +608,106 @@ it("retains exact inline notes through full Dashboard context loading and a repl
   await waitFor(() => {
     expect(reads.mock.calls.length).toBeGreaterThan(1);
   });
+});
+
+it("keeps the recorded note ID available during scoped case refresh and subsequent denial", async () => {
+  const initial = contextFor(["CASES", "OPERATIONS"], ["case.open"]);
+  const deferredContext = deferred<ApiResult<ServiceResponse<"context">>>();
+  const metadata = mockEndpoint("context")
+    .mockResolvedValueOnce(initial)
+    .mockReturnValue(deferredContext.promise);
+  const visible = caseWithInlineNotes();
+  const note = visible.actions[0]!;
+  const deferredCase = deferred<ApiResult<ServiceResponse<"case.get">>>();
+  const revalidated = vi.fn();
+  const submitted: string[] = [];
+  mockEndpoint("case.get").mockImplementation(() => {
+    if (submitted.length > 0) {
+      revalidated();
+      return deferredCase.promise;
+    }
+    return Promise.resolve(outcome(humanReadReply("case.get", visible)));
+  });
+  mockEndpoint("case.timeline").mockResolvedValue(
+    outcome(humanReadReply("case.timeline", timelineDocument())),
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>().mockImplementation((url, options) => {
+      const endpoint = requestAddress(url);
+      if (!endpoint.endsWith("operation.preview") && !endpoint.endsWith("operation.execute")) {
+        return Promise.resolve(
+          Response.json(
+            { hostFailure: { code: "RUNTIME_STOPPING", phase: "NOT_STARTED" } },
+            { status: 503 },
+          ),
+        );
+      }
+      const request = operationRequest(options?.body);
+      let response: unknown;
+      if (endpoint.endsWith("operation.preview")) {
+        response = {
+          kind: "REVIEWED",
+          review: withReviewContext(
+            {
+              presentation: { changes: [] },
+              document: {
+                screen: { regions: [] },
+                subject: {
+                  kind: "REVIEW",
+                  confirmation: { kind: "ACKNOWLEDGEMENT" },
+                  consequence: "ROUTINE",
+                },
+                actions: [note],
+                links: [],
+                history: null,
+                nextCursor: null,
+                basis: visible.basis,
+                disclosure: "CURRENT",
+              },
+            },
+            request,
+          ),
+        };
+      } else {
+        submitted.push(request.operationId);
+        response = { kind: "RECEIPT_UNAVAILABLE" };
+      }
+      return Promise.resolve(
+        Response.json({
+          representation: "HUMAN",
+          operationId: request.operationId,
+          outcome: response,
+        }),
+      );
+    }),
+  );
+  try {
+    navigate(casePath(current.subject.caseId), true);
+    render(<Dashboard />);
+    const user = userEvent.setup();
+    const composer = await screen.findByRole("textbox", { name: "Note" });
+    await user.type(composer, "A note recorded without a disclosed receipt");
+    await user.click(screen.getByRole("button", { name: "Add note" }));
+    await waitFor(() => {
+      expect(revalidated).toHaveBeenCalledTimes(1);
+    });
+    expect(
+      await screen.findByText(/look up the operation using its original operation ID/iu),
+    ).toBeVisible();
+    expect(metadata).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(submitted[0]!)).toBeVisible();
+    expect(screen.getByRole("button", { name: /copy operation id/iu })).toBeVisible();
+    await act(async () => {
+      deferredCase.finish(outcome({ representation: "HUMAN", outcome: unavailable }));
+      await deferredCase.promise;
+    });
+    expect(screen.getByText(submitted[0]!)).toBeVisible();
+    expect(screen.getByRole("button", { name: /copy operation id/iu })).toBeVisible();
+    expect(submitted).toHaveLength(1);
+  } finally {
+    deferredContext.finish(initial);
+    deferredCase.finish(outcome(humanReadReply("case.get", visible)));
+    vi.unstubAllGlobals();
+  }
 });

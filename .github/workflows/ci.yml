@@ -28,6 +28,8 @@ jobs:
     outputs:
       platforms: ${{ steps.inputs.outputs.platforms }}
       engines: ${{ steps.inputs.outputs.engines }}
+      native_acceptance: ${{ steps.inputs.outputs.native_acceptance }}
+      native_acceptance_job_minutes: ${{ steps.inputs.outputs.native_acceptance_job_minutes }}
       docs_only: ${{ steps.inputs.outputs.docs_only }}
       advisories: ${{ steps.inputs.outputs.advisories }}
       compose_restart: ${{ steps.inputs.outputs.compose_restart }}
@@ -77,34 +79,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: matrix.rid != 'linux-musl-x64'
+      - if: matrix.container == 'alpine'
+        uses: ./.github/actions/alpine # zizmor: ignore[self-repository] -- checkout supplies the pinned Alpine images.
+        with:
+          rid: ${{ matrix.rid }}
+          platform: ${{ matrix.platform }}
+          stages: unit
+      - if: matrix.container == ''
         uses: ./.github/actions/toolchain # zizmor: ignore[self-repository] -- actionlint 1.7.12 rejects $/ syntax; checkout supplies this action.
         with:
           node: "false"
-      - if: matrix.rid != 'linux-musl-x64'
-        run: bash eng/verify.sh unit
-      - if: matrix.rid == 'linux-musl-x64'
-        name: Run the complete native stage on musl
+      - if: matrix.container == ''
+        name: Run the native stage with a separate attachment filesystem
+        env:
+          CLAIMGRIND_EXPECTED_RID: ${{ matrix.rid }}
         run: |
-          expected_sdk="$(sed -nE 's/^[[:space:]]*"version":[[:space:]]*"([^"]+)".*/\1/p' global.json)"
-          docker run --rm --env CI=true --env NO_COLOR=1 \
-            --env CLAIMGRIND_EXPECTED_SDK="$expected_sdk" \
-            --env CLAIMGRIND_REPORT_OWNER="$(id -u):$(id -g)" \
-            --volume "$PWD:/workspace" --workdir /workspace \
-            mcr.microsoft.com/dotnet/sdk:11.0.101-alpine3.24@sha256:92a0af16d2c12d44bcbac29e985153764654e7242a42f3627cb5e03aa0a71a73 \
-            sh -euc '
-              # Keep private report modes while allowing the host runner to retain evidence.
-              restore_report_owner() {
-                if [ -d /workspace/artifacts/verification ]; then
-                  chown -R "$CLAIMGRIND_REPORT_OWNER" /workspace/artifacts/verification
-                fi
-              }
-              trap restore_report_owner EXIT
-              apk add --no-cache bash=5.3.9-r1 util-linux-misc=2.42.3-r1 python3=3.14.11-r0 tar=1.35-r5
-              test "$(dotnet --version)" = "$CLAIMGRIND_EXPECTED_SDK"
-              git config --global --add safe.directory /workspace
-              bash eng/verify.sh unit
-            '
+          set -euo pipefail
+          bash eng/require-platform.sh --host "$CLAIMGRIND_EXPECTED_RID"
+          # A RAM disk is a different filesystem from the temporary directory where publication stages.
+          device="$(hdiutil attach -nomount ram://131072 | awk 'NR == 1 { print $1 }')"
+          trap 'diskutil eject "$device"' EXIT
+          diskutil erasevolume APFS claimgrind-fixture "$device"
+          CLAIMGRIND_ATTACHMENT_TEST_CROSS_DEVICE_DIRECTORY=/Volumes/claimgrind-fixture bash eng/verify.sh unit
 
       - name: Retain verification evidence
         if: failure()
@@ -214,9 +210,8 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix:
-        shard: [walkthrough, remaining]
-    timeout-minutes: 50
+      matrix: ${{ fromJSON(needs.configuration.outputs.native_acceptance) }}
+    timeout-minutes: ${{ fromJSON(needs.configuration.outputs.native_acceptance_job_minutes) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -309,6 +304,7 @@ jobs:
 
   release_artifacts:
     name: Build release artifacts without publishing
+    needs: [configuration]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -340,20 +336,93 @@ jobs:
       - name: Build and verify the distribution
         env:
           RELEASE_ARTIFACTS: ${{ runner.temp }}/claimgrind-release
+          DOCKER_CONTEXT: default
+          BUILDX_BUILDER: default
         run: |
           set -euo pipefail
           bash eng/build-release-artifacts.sh "$RELEASE_ARTIFACTS" claimgrind-server:ci
-          cd "$RELEASE_ARTIFACTS"
-          shasum -a 256 -c SHA256SUMS
-          for rid in linux-x64 linux-musl-x64 osx-arm64; do
-            test -f "claimgrind-cli-$rid.tar.gz"
-          done
-          docker image inspect claimgrind-server:ci >/dev/null
+          (cd "$RELEASE_ARTIFACTS" && shasum -a 256 -c SHA256SUMS)
+      - name: Hand the release files to native qualification
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-candidate
+          retention-days: 3
+          overwrite: true
+          if-no-files-found: error
+          path: ${{ runner.temp }}/claimgrind-release/*
+      - name: Prepare the server image from the main build for publication
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          RELEASE_ARTIFACTS: ${{ runner.temp }}/claimgrind-release
+          PUBLICATION: ${{ runner.temp }}/claimgrind-publication
+        run: |
+          set -euo pipefail
+          mkdir "$PUBLICATION"
+          docker save claimgrind-server:ci | gzip -c > "$PUBLICATION/server-image.tar.gz"
+          jq -n --arg sha "$GITHUB_SHA" \
+            --arg checksums "$(shasum -a 256 "$RELEASE_ARTIFACTS/SHA256SUMS" | cut -d ' ' -f 1)" \
+            --arg image_id "$(docker image inspect --format '{{.Id}}' claimgrind-server:ci)" \
+            '{$sha, $checksums, $image_id}' > "$PUBLICATION/candidate.json"
+      - name: Retain the main server image for publication
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-publication
+          compression-level: 0 # Docker archive is already compressed.
+          retention-days: 3
+          overwrite: true
+          if-no-files-found: error
+          path: ${{ runner.temp }}/claimgrind-publication/*
+      - name: Capture amd64 image parity evidence
+        if: needs.configuration.outputs.compose_restart == 'true'
+        env:
+          DOCKER_CONTEXT: default
+          RELEASE_ARTIFACTS: ${{ runner.temp }}/claimgrind-release
+          IMAGE_EVIDENCE: ${{ runner.temp }}/claimgrind-image-evidence
+        run: |
+          set -euo pipefail
+          if [[ "$(uname -sm)" != "Linux x86_64" || "$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')" != linux/amd64 ]]; then
+            echo "Native amd64 image evidence requires a Linux amd64 Docker engine." >&2
+            exit 1
+          fi
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          context="$scratch/context"
+          mkdir "$context"
+          cp deployment/Dockerfile "$RELEASE_ARTIFACTS/SOURCE.tar.gz" "$context/"
+          record_disk() {
+            df -Pk "$RUNNER_TEMP"
+            docker system df
+          }
+          record_disk > "$scratch/runner-disk.txt"
+          docker build --builder default --platform linux/amd64 --target identity \
+            --tag claimgrind-identity:ci --file "$context/Dockerfile" "$context"
+          record_disk >> "$scratch/runner-disk.txt"
+          bash eng/capture-image-evidence.sh "$IMAGE_EVIDENCE" claimgrind-server:ci claimgrind-identity:ci \
+            "$context/Dockerfile" "$context/SOURCE.tar.gz" "$GITHUB_SHA"
+          uname -sm > "$IMAGE_EVIDENCE/runner-platform.txt"
+          mv "$scratch/runner-disk.txt" "$IMAGE_EVIDENCE/runner-disk.txt"
+      - name: Retain amd64 image parity evidence
+        if: needs.configuration.outputs.compose_restart == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: amd64-image-evidence
+          retention-days: 3
+          if-no-files-found: error
+          path: ${{ runner.temp }}/claimgrind-image-evidence/
+
+  distribution:
+    name: Release distribution
+    needs: [configuration, release_artifacts]
+    uses: ./.github/workflows/distribution.yml # zizmor: ignore[self-repository] -- actionlint 1.7.12 rejects $/ syntax.
+    with:
+      platforms: ${{ needs.configuration.outputs.platforms }}
+      artifact: release-candidate
 
   gate:
     name: Gate
     if: always()
-    needs: [configuration, lint, unit, integration, server, frontend, acceptance_native, acceptance, advisories, compose_restart, release_artifacts]
+    needs: [configuration, lint, unit, integration, server, frontend, acceptance_native, acceptance, advisories, compose_restart, release_artifacts, distribution]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -363,6 +432,8 @@ jobs:
       - name: Require every job in scope
         env:
           RESULTS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
+          PLATFORMS: ${{ needs.configuration.outputs.platforms }}
           DOCS_ONLY: ${{ needs.configuration.outputs.docs_only }}
           ADVISORIES: ${{ needs.configuration.outputs.advisories }}
           COMPOSE_RESTART: ${{ needs.configuration.outputs.compose_restart }}

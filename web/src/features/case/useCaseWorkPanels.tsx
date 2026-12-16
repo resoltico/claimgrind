@@ -80,14 +80,16 @@ export const useCaseWorkPanels = ({
     setEditor(null);
     focusPending.current = true;
   };
-  const accepted = (noteIntent?: NoteIntent) => {
+  const refreshRecorded = (noteIntent?: NoteIntent) => {
     if (noteIntent !== undefined) {
       noteDraft.accepted(noteIntent);
     }
     setRefresh((value) => value + 1);
-    setEditor(null);
-    focusPending.current = true;
     onChanged();
+  };
+  const accepted = (noteIntent?: NoteIntent) => {
+    refreshRecorded(noteIntent);
+    close();
   };
   const workAction = current.actions.find(
     (action): action is BoundOperationAffordance<"WORK"> =>
@@ -225,6 +227,9 @@ export const useCaseWorkPanels = ({
         onClose={close}
         onRecorded={() => {
           accepted(editor.noteIntent);
+        }}
+        onRecordedWithoutReceipt={() => {
+          refreshRecorded(editor.noteIntent);
         }}
         onLockChange={onLockChange}
         onDisclosureRefused={onChanged}

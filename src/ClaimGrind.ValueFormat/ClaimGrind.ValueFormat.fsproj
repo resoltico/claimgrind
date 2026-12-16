@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../ClaimGrind.Domain/ClaimGrind.Domain.fsproj" />
+    <ProjectReference Include="../ClaimGrind.Json/ClaimGrind.Json.fsproj" />
+    <Compile Include="ValueScalars.fs" />
+    <Compile Include="VocabularyCodec.fs" />
+    <Compile Include="CutoffInstant.fs" />
+    <Compile Include="BindingCodecs.fs" />
+    <Compile Include="InputAtomCodecs.fs" />
+    <Compile Include="FinancialCodecs.fs" />
+    <Compile Include="HandlingCodecs.fs" />
+  </ItemGroup>
+</Project>

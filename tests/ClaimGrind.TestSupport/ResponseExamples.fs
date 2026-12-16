@@ -360,6 +360,7 @@ let internal replies () : IEndpointOutput list =
                         Offers = []
                         NextCursor = None
                         ExactReference = None
+                        Order = CaseListOrder.Recent
                         WrongReferenceCheckDigits = false
                         AuthorizedScopeEmpty = true
                     })

@@ -1,5 +1,6 @@
 namespace ClaimGrind.Wire
 
+open ClaimGrind.ValueFormat
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Changes
 open ClaimGrind.Application.Contracts
@@ -195,7 +196,7 @@ module PartDescriptionCodecs =
                 Removed = v2
             })
         : Fields<PaymentPartDescription, _>)
-        |> field "entry" _.Entry (nullable ClaimGrind.RecordFormat.FinancialCodecs.entry)
+        |> field "entry" _.Entry (nullable ClaimGrind.ValueFormat.FinancialCodecs.entry)
         |> field
             "removed"
             _.Removed

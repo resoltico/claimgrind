@@ -165,6 +165,10 @@ const config: OxlintConfig = defineConfig({
   },
   jsPlugins: [
     {
+      name: "core-token",
+      specifier: fileURLToPath(new URL("./scripts/core-token-lint.plugin.mjs", import.meta.url)),
+    },
+    {
       name: "presenter-message",
       specifier: fileURLToPath(
         new URL("./scripts/presenter-message-lint.plugin.mjs", import.meta.url),
@@ -191,7 +195,14 @@ const config: OxlintConfig = defineConfig({
   overrides: [
     {
       files: ["src/**/*.ts", "src/**/*.tsx"],
-      rules: { "presenter-message/whole-messages": "error" },
+      rules: {
+        "presenter-message/whole-messages": "error",
+        "core-token/recommended-action": "error",
+      },
+    },
+    {
+      files: ["src/protocol/**/*.ts", "src/operation/**/*.ts"],
+      rules: { "core-token/reply-kind": "error" },
     },
     {
       files: [

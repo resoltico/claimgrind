@@ -27,13 +27,13 @@ let private flags =
     ]
 
 let private issue args =
-    match Inputs.command args with
+    match ClaimGrind.Server.Program.admitAdministration args with
     | Error(CommandInputFailure.Usage value) -> value.Issue
     | Error other -> failtestf "Expected a closed usage issue: %A" other
     | Ok _ -> failtest "Expected invalid initialization arguments"
 
 let private fault args =
-    match Inputs.command args with
+    match ClaimGrind.Server.Program.admitAdministration args with
     | Error(CommandInputFailure.Operator value) -> value
     | other -> failtestf "Expected a sanitized operator category: %A" other
 
@@ -46,7 +46,7 @@ let tests =
                 "initialization accepts a human profile and allowed installation roles"
                 (fun () ->
                     match
-                        Inputs.command (
+                        ClaimGrind.Server.Program.admitAdministration (
                             flags
                             @ [
                                 "--owner-contact"
@@ -100,7 +100,9 @@ let tests =
                         "Identity is minted inside initialization"
 
                     Expect.isTrue
-                        (match Inputs.command [ "provision-owner" ] with
+                        (match
+                            ClaimGrind.Server.Program.admitAdministration [ "provision-owner" ]
+                         with
                          | Error _ -> true
                          | _ -> false)
                         "Retired command refuses")
@@ -140,7 +142,7 @@ let tests =
                         "A scalar flag has one value")
             testCase "maintenance commands require exact generation and pause selection" (fun () ->
                 Expect.equal
-                    (Inputs.command
+                    (ClaimGrind.Server.Program.admitAdministration
                         [ "maintenance"; "acquire"; "0"; "10000000-0000-4000-8000-000000000099" ])
                     (Ok(
                         Maintenance(
@@ -153,7 +155,7 @@ let tests =
                     "On"
 
                 Expect.equal
-                    (Inputs.command
+                    (ClaimGrind.Server.Program.admitAdministration
                         [ "maintenance"; "resume"; "1"; "10000000-0000-4000-8000-000000000099" ])
                     (Ok(
                         Maintenance(
@@ -168,7 +170,10 @@ let tests =
                     "Off"
 
                 Expect.isTrue
-                    (match Inputs.command [ "maintenance"; "resume"; "--generation"; "1" ] with
+                    (match
+                        ClaimGrind.Server.Program.admitAdministration
+                            [ "maintenance"; "resume"; "--generation"; "1" ]
+                     with
                      | Error _ -> true
                      | _ -> false)
                     "No generation contract remains")

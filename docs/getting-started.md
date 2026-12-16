@@ -13,7 +13,8 @@ prints the commands to run after installing NSS tools. The Playwright browser fa
 npm version in [`web/package.json`](../web/package.json). Building the optional CLI needs the
 .NET SDK in [`global.json`](../global.json).
 
-The CLI supports `linux-x64`, `linux-musl-x64` and `osx-arm64`. Windows users use the Web workspace.
+The [released CLI archives](operating.md#install-from-release-artifacts) support musl Linux x64
+and ARM64, and macOS ARM64. The browser workspace is available independently of the CLI.
 
 For certificate setup, put an OpenSSL with `x509 -copy_extensions` on PATH. On macOS, select a
 compatible OpenSSL earlier on PATH if the system LibreSSL lacks this option.
@@ -31,6 +32,15 @@ cd "$claimgrind_source"
 Choose an absolute configuration path that does not exist, an IANA business zone and two unused loopback
 ports. This example uses 7443 and 7444. The zone becomes immutable at initialization. Do not reuse an
 existing database, configuration directory or volume.
+
+If you are working from a source offer extracted with private file permissions, apply the
+[production database input modes](operating.md#install-from-release-artifacts) and restore the
+evaluation witness input modes before running Compose.
+
+```sh
+chmod 0644 db/witness.sql
+chmod 0755 deployment/witness-roles.sh
+```
 
 ```sh
 claimgrind_config="$HOME/claimgrind-first-run-config"
@@ -206,15 +216,16 @@ automation mode returns usage status 64. Use `batch` for piped requests.
 Offline `help`, `help configuration`, `help call`, `help delivery` and `help case open` need no
 credentials. `--dry-run` validates offline and may omit a version; incomplete drafts cannot be sent. The service
 still checks current business rules and rights.
-Use `claimgrind help` for flags and choices, and
-[examples](../examples/README.md) for synthetic exact frames. Existing-case text verbs can fetch the
-revision and show an interactive review in a terminal; automation supplies `--expected-revision`.
+Use `claimgrind help` for flags and choices, and [examples](../examples/README.md) for synthetic
+requests. In a terminal, interactive review can fetch the revision for an existing case. Automation
+supplies `--expected-revision` where command help requires it. Payments are independent of any
+reviewed case version.
 
 ## Set up a CLI automation profile
 
 The evaluation realm creates the service client `claimgrind-service`. The client credential is in
 `$claimgrind_config/service-client.secret` with mode 0600. Create an isolated automation profile using
-the same public CA and the service and issuer addresses for your configuration.
+the same public CA, the service origin and the exact issuer identifier published by the provider.
 
 ```sh
 claimgrind_automation() {
@@ -222,12 +233,12 @@ claimgrind_automation() {
     XDG_STATE_HOME="$claimgrind_config/automation-state" \
     CLAIMGRIND_OIDC_CLIENT_SECRET_FILE="$claimgrind_config/service-client.secret" command claimgrind "$@"
 }
-claimgrind_automation configure --service-url https://localhost:7443/ \
+claimgrind_automation configure --service-url https://localhost:7443 \
   --issuer https://identity.localhost:7444/realms/claimgrind \
   --client-id claimgrind-service --auth-mode automation \
   --service-trust-root-file "$claimgrind_config/ca.pem" \
   --oidc-trust-root-file "$claimgrind_config/ca.pem"
-claimgrind_automation configure --show
+claimgrind_automation configure --show --format json
 claimgrind_automation people requests submit
 ```
 

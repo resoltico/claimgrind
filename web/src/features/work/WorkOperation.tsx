@@ -35,6 +35,7 @@ type Props = {
   tasks?: ReadonlyArray<TaskId> | undefined;
   onClose: () => void;
   onRecorded: (receipt: OperationReceipt, operationId: string) => void;
+  onRecordedWithoutReceipt?: (operationId: string) => void;
   onLockChange: MutationLockChange;
   onDisclosureRefused: () => void;
 };
@@ -74,6 +75,7 @@ export const WorkOperation = ({
   affordance,
   onClose,
   onRecorded,
+  onRecordedWithoutReceipt,
   onLockChange,
   onDisclosureRefused,
 }: Props) => {
@@ -116,6 +118,7 @@ export const WorkOperation = ({
     binding,
     targetIdentity,
     onLockChange,
+    onRecordedWithoutReceipt,
     onDisclosureRefused,
   });
   useLayoutEffect(() => {

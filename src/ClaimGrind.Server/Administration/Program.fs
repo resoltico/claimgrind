@@ -10,11 +10,9 @@ open ClaimGrind.Presentation
 open System
 open ClaimGrind.Application
 open ClaimGrind.Application.Administration
-open ClaimGrind.Application
-open ClaimGrind.Application.Administration
 open ClaimGrind.HostSecurity
 
-let main arguments =
+let run name synopsis arguments =
     use _diagnostics = ClaimGrind.Server.StorageFailureLog.attach Console.Error
     use _correlation = ClaimGrind.Application.Runtime.correlate (Guid.NewGuid())
     use lifetime = new ClaimGrind.Server.ProcessLifetime()
@@ -23,7 +21,7 @@ let main arguments =
         try
             BuildIdentity.requireCompatibleAssembly typeof<Administration>.Assembly
 
-            match Inputs.command (Array.toList arguments) with
+            match Inputs.command name synopsis arguments with
             | Error(CommandInputFailure.Usage usage) ->
                 let bytes, code = Replies.usage usage in bytes, code, false
             | Error(CommandInputFailure.Operator fault) ->

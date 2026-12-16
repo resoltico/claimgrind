@@ -8,10 +8,23 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+from acceptance_shards import JOB_MINUTES, manifest
 
-ALWAYS_REQUIRED = {"configuration", "lint", "unit", "release_artifacts"}
+
+ALWAYS_REQUIRED = {"configuration", "lint", "unit", "release_artifacts", "distribution"}
 PRODUCT_CHECKS = {"integration", "server", "frontend", "acceptance_native", "acceptance"}
 CONDITIONAL_CHECKS = {"advisories", "compose_restart"}
+
+
+ALPINE_ACTION = ".github/actions/alpine/action.yml"
+CLI_PROJECT = "src/ClaimGrind.Cli/ClaimGrind.Cli.fsproj"
+# Each release target runs on its own CPU. Linux targets run in the pinned Alpine images of
+# ALPINE_ACTION with the container platform matching the runner's native CPU.
+NATIVE_PLATFORMS = {
+    "linux-musl-x64": {"os": "ubuntu-24.04", "container": "alpine", "platform": "linux/amd64"},
+    "linux-musl-arm64": {"os": "ubuntu-24.04-arm", "container": "alpine", "platform": "linux/arm64"},
+    "osx-arm64": {"os": "macos-15", "container": "", "platform": ""},
+}
 
 
 def documentation(path):
@@ -37,7 +50,7 @@ def dependency_input(path):
         path in {
             ".github/workflows/ci.yml", "eng/verify.sh", "eng/ci_policy.py", "eng/validate_advisories.py",
         }
-        or path.startswith(".github/actions/toolchain/")
+        or path.startswith((".github/actions/toolchain/", ".github/actions/alpine/"))
     )
 
 
@@ -46,7 +59,9 @@ def compose_input(path):
     return package_input(path) or path.startswith(
         ("deployment/", "db/", "src/", "web/", "contracts/", "eng/licenses/", "eng/ClaimGrind.ContractGenerator/")
     ) or path in {
-        ".dockerignore", "eng/compose-restart-smoke.sh", "eng/source-archive.sh", "eng/prepare-browser-catalogs.sh", "eng/ci_policy.py",
+        ".dockerignore", "eng/compose-restart-smoke.sh", "eng/check-server-image.sh",
+        "eng/capture-image-evidence.sh", "eng/source-archive.sh",
+        "eng/prepare-browser-catalogs.sh", "eng/ci_policy.py",
         ".github/workflows/ci.yml", ".github/workflows/compose.yml",
     }
 
@@ -78,7 +93,7 @@ def gate_failures(results, scope):
     return failures
 
 
-def check_dotnet_servicing(sdk, dockerfile, workflow, packages):
+def check_dotnet_servicing(sdk, dockerfile, alpine, packages):
     """Keep the .NET runtime, container SDKs and runtime-band packages on one patch."""
     feature_band = re.fullmatch(r"([0-9]+\.[0-9]+)\.1([0-9]{2})", sdk)
     if not feature_band:
@@ -89,7 +104,8 @@ def check_dotnet_servicing(sdk, dockerfile, workflow, packages):
     for location, source, image, expected in (
         ("deployment/Dockerfile", dockerfile, "sdk", sdk),
         ("deployment/Dockerfile", dockerfile, "aspnet", runtime),
-        (".github/workflows/ci.yml", workflow, "sdk", sdk),
+        (ALPINE_ACTION, alpine, "sdk", sdk),
+        (ALPINE_ACTION, alpine, "runtime", runtime),
     ):
         tags = re.findall(rf"\bmcr\.microsoft\.com/dotnet/{image}:([^\s@]+)", source)
         if len(tags) != 1 or tags[0].split("-", 1)[0] != expected:
@@ -104,6 +120,26 @@ def check_dotnet_servicing(sdk, dockerfile, workflow, packages):
         )
         if runtime_package and version != runtime:
             raise ValueError(f"Directory.Packages.props: expected {name} {runtime}, found {version}.")
+
+
+def release_targets(project):
+    """The CLI release RIDs, in the order the CLI project declares them."""
+    values = re.findall(r"<RuntimeIdentifiers>([^<]*)</RuntimeIdentifiers>", project)
+    if len(values) != 1:
+        raise ValueError(f"{CLI_PROJECT}: expected one RuntimeIdentifiers property.")
+    return values[0].split(";")
+
+
+def native_platforms(full, targets):
+    """Native runners for each release target. Pull requests qualify both Linux targets."""
+    unknown = [rid for rid in targets if rid not in NATIVE_PLATFORMS]
+    if unknown or len(set(targets)) != len(targets):
+        raise ValueError(f"No single native qualification platform for CLI targets {targets}.")
+    return [
+        {"rid": rid, **NATIVE_PLATFORMS[rid]}
+        for rid in targets
+        if full or NATIVE_PLATFORMS[rid]["container"] == "alpine"
+    ]
 
 
 def browser_matrix(full, playwright_changed):
@@ -123,6 +159,17 @@ def browser_matrix(full, playwright_changed):
     ]
 
 
+def pinned_node_image(dockerfile):
+    stages = re.findall(
+        r"^FROM(?:[ \t]+--platform=\S+)?[ \t]+(\S+)[ \t]+AS[ \t]+node[ \t]*$",
+        dockerfile,
+        re.M | re.I,
+    )
+    if len(stages) != 1 or not re.fullmatch(r"node:[^\s@]+@sha256:[0-9a-f]{64}", stages[0]):
+        raise ValueError("Expected one digest-pinned Node stage in deployment/Dockerfile.")
+    return stages[0]
+
+
 def plan():
     event = os.environ["EVENT_NAME"]
     full = event != "pull_request"
@@ -138,28 +185,33 @@ def plan():
             current_lock = json.loads(Path("web/package-lock.json").read_text(encoding="utf-8"))
             key = "node_modules/playwright-core"
             playwright_changed = previous_lock["packages"][key]["version"] != current_lock["packages"][key]["version"]
-    platforms = [{"os": "ubuntu-24.04", "rid": "linux-x64"}]
-    if full:
-        platforms += [{"os": "ubuntu-24.04", "rid": "linux-musl-x64"}, {"os": "macos-15", "rid": "osx-arm64"}]
+    platforms = native_platforms(full, release_targets(Path(CLI_PROJECT).read_text(encoding="utf-8")))
     dockerfile = Path("deployment/Dockerfile").read_text(encoding="utf-8")
     check_dotnet_servicing(
         json.loads(Path("global.json").read_text(encoding="utf-8"))["sdk"]["version"],
         dockerfile,
-        Path(".github/workflows/ci.yml").read_text(encoding="utf-8"),
+        Path(ALPINE_ACTION).read_text(encoding="utf-8"),
         ET.parse("Directory.Packages.props"),
     )
-    images = re.findall(r"^FROM (node:[^\s]+@sha256:[0-9a-f]{64}) AS node$", dockerfile, re.M)
-    if len(images) != 1:
-        raise ValueError("Expected one pinned Node stage in deployment/Dockerfile.")
     outputs = {key: str(value).lower() for key, value in qualification(event, paths).items()}
     outputs.update(
+        native_acceptance=json.dumps({"shard": list(manifest())}, separators=(",", ":")),
+        native_acceptance_job_minutes=str(JOB_MINUTES),
         platforms=json.dumps({"include": platforms}, separators=(",", ":")),
         engines=json.dumps({"include": browser_matrix(full, playwright_changed)}, separators=(",", ":")),
-        node_image=images[0],
+        node_image=pinned_node_image(dockerfile),
     )
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         for key, value in outputs.items():
             output.write(f"{key}={value}\n")
+
+
+def platform_failures(platforms, full, targets):
+    """The native matrix the jobs actually expanded must be the complete policy for the event."""
+    expected = native_platforms(full, targets)
+    if platforms != {"include": expected}:
+        return [f"Native platform matrix {platforms} differs from the required {expected}."]
+    return []
 
 
 def gate():
@@ -169,7 +221,12 @@ def gate():
         if value not in ("true", "false"):
             raise ValueError(f"Invalid configuration output for {key}.")
         scope[key] = value == "true"
-    failures = gate_failures(json.loads(os.environ["RESULTS"]), scope)
+    failures = platform_failures(
+        json.loads(os.environ["PLATFORMS"]),
+        os.environ["EVENT_NAME"] != "pull_request",
+        release_targets(Path(CLI_PROJECT).read_text(encoding="utf-8")),
+    )
+    failures += gate_failures(json.loads(os.environ["RESULTS"]), scope)
     if failures:
         sys.exit("\n".join(failures))
 

@@ -580,8 +580,8 @@
     "machineMade": true
   },
   "diagnostic.NOT_AUTHORIZED": {
-    "text": "Necesita uno de estos roles: {required}. Solicite acceso a un propietario.",
-    "source": "4adee7dfb5d8",
+    "text": "Necesita uno de estos roles: {required}.",
+    "source": "932877859f08",
     "machineMade": true
   },
   "diagnostic.OPERATION_ID_REQUIRED": {
@@ -1407,6 +1407,11 @@
   "notice.notAccepted": {
     "text": "Este cambio no se registró en el historial actual. Después de una restauración, pide al operador que confirme que el historial restaurado abarca el resultado anterior antes de repetir el cambio.",
     "source": "a91c7c51f54b",
+    "machineMade": true
+  },
+  "notice.outcomeCheckRequired": {
+    "text": "No pudimos confirmar si este cambio se registró. Busca la operación con su ID de operación original.",
+    "source": "3c602261e7d5",
     "machineMade": true
   },
   "notice.outcomeUnknown": {
@@ -2395,8 +2400,8 @@
     "machineMade": true
   },
   "input.order.rule": {
-    "text": "Ordene por referencia, último cambio de datos del expediente, fecha de recepción o primera fecha de recordatorio pendiente. Los cambios más recientes aparecen primero. Las fechas de recepción y de recordatorio más antiguas aparecen primero y las que faltan, al final. La referencia resuelve los empates.",
-    "source": "9bf08ffbeef7",
+    "text": "Ordene por referencia, último cambio de datos del expediente, fecha de recepción o primera fecha de recordatorio pendiente. Los cambios más recientes aparecen primero. Las fechas de recepción y de recordatorio más antiguas aparecen primero y las que faltan, al final. La referencia resuelve los empates. Si no elige un orden, se aplica el orden predeterminado de la vista seleccionada.",
+    "source": "9a919648bf83",
     "machineMade": true
   },
   "input.order.hint": {
@@ -5865,8 +5870,8 @@
     "machineMade": true
   },
   "notice.receiptUnavailable": {
-    "text": "El comprobante no está disponible. Busca la operación con su ID de operación original.",
-    "source": "f23e5cdf6158",
+    "text": "El cambio quedó registrado. El comprobante no está disponible. Busca la operación con su ID de operación original.",
+    "source": "6cb433514387",
     "machineMade": true
   },
   "input.cases.label": {
@@ -6497,6 +6502,51 @@
   "label.count.fieldsToCheck.other": {
     "text": "{count} campos por comprobar.",
     "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "notice.next.correctInput": {
+    "text": "Corrige las entradas indicadas y vuelve a intentarlo.",
+    "source": "2c034083a7d5",
+    "machineMade": true
+  },
+  "notice.next.readCurrent": {
+    "text": "Consulta y revisa el registro actual antes de volver a intentarlo.",
+    "source": "6d91ac78825c",
+    "machineMade": true
+  },
+  "notice.next.retrySafe": {
+    "text": "Repite exactamente la misma solicitud.",
+    "source": "6971123a315b",
+    "machineMade": true
+  },
+  "notice.next.investigate": {
+    "text": "Detente y pide a un administrador que investigue la causa.",
+    "source": "5b8f17a04e98",
+    "machineMade": true
+  },
+  "notice.next.askAccess": {
+    "text": "Pide acceso a un propietario.",
+    "source": "905050e35d5b",
+    "machineMade": true
+  },
+  "notice.next.reviewLatest": {
+    "text": "Consulta la última versión del registro y revisa los cambios antes de volver a intentarlo.",
+    "source": "d232a68f0042",
+    "machineMade": true
+  },
+  "notice.next.refreshPrecondition": {
+    "text": "Lea el registro actual y vuelva a revisar el cambio.",
+    "source": "3592557ebc93",
+    "machineMade": true
+  },
+  "diagnostic.CHOICE_REQUIRED": {
+    "text": "Elija una opción.",
+    "source": "0a2d6b586843",
+    "machineMade": true
+  },
+  "input.order.default": {
+    "text": "Orden predeterminado de la vista",
+    "source": "eba66bc69b62",
     "machineMade": true
   },
   "diagnostic.RECEIVED_DATE_FUTURE": {

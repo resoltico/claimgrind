@@ -1,3 +1,4 @@
+import { recommendedActions } from "@contracts/client";
 import type { AttachmentTransferFailureReply } from "@contracts/client";
 import type { ApiResult, EndpointOutcome } from "../protocol/types";
 import { localNotice, type Notice } from "../protocol/notices";
@@ -8,13 +9,7 @@ const humanNotice = (value: EndpointOutcome): Notice | null => {
     }
   }
   if (value.outcome.kind === "FAILED") {
-    return {
-      kind: "human",
-      advice: {
-        message: { messageId: value.outcome.fault.messageId, arguments: [] },
-        action: value.outcome.fault.action,
-      },
-    };
+    return { kind: "fault", fault: value.outcome.fault };
   }
   return null;
 };
@@ -76,6 +71,6 @@ export const isDisclosureRefused = (
     );
   }
   return "advice" in rejection
-    ? rejection.advice.action === "ASK_FOR_ACCESS"
+    ? recommendedActions[rejection.advice.action].requestsAccess
     : rejection.code === "RESOURCE_UNAVAILABLE";
 };

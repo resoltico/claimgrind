@@ -46,6 +46,54 @@ let oidc =
         ServiceClientIds = Set.singleton "service"
     }
 
+let internal sessionStore (database: PostgresFixture.Database) =
+    SessionStore(database.RuntimeSource, database.Installation) :> ISessionStore
+
+/// Synthetic issuer claims use whole seconds; wait until the real browser admission can protect them.
+let internal protectedBrowserCredential (database: PostgresFixture.Database) principal =
+    task {
+        use connection = database.RuntimeSource.OpenConnection()
+        let timer = Diagnostics.Stopwatch.StartNew()
+        let mutable credential = None
+
+        while credential.IsNone && timer.Elapsed < TimeSpan.FromSeconds 10. do
+            let! state =
+                Credentials.current connection principal Threading.CancellationToken.None
+
+            let issued =
+                DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+
+            let! observed = SessionRows.now connection Threading.CancellationToken.None
+
+            match
+                Credentials.browser
+                    database.Fixture.InstallationId
+                    observed
+                    state
+                    (Some
+                        {
+                            IssuedAt = issued
+                            AuthenticatedAt = issued
+                        })
+            with
+            | BrowserCredential.Protected _ as value -> credential <- Some value
+            | BrowserCredential.StatusOnly -> ()
+
+            if credential.IsNone then
+                do! Task.Delay 100
+
+        return
+            credential
+            |> Option.defaultWith (fun () ->
+                invalidOp "Synthetic browser credentials did not become fresh.")
+    }
+
+let internal waitForFreshBrowserProof database principal =
+    task {
+        let! _ = protectedBrowserCredential database principal
+        return ()
+    }
+
 let limits =
     {
         CorePermitLimit = 4
@@ -59,7 +107,8 @@ let configuration certificate =
         Binding = WebBindings.create origin "127.0.0.1" 5443
         ConnectionString = "synthetic-not-opened"
         WitnessConnectionString = "synthetic-not-opened"
-        DataKeyFile = "synthetic-not-opened"
+        MetricsHost = None
+        EdgeCredential = None
         Certificate =
             {
                 Leaf = certificate
@@ -147,10 +196,18 @@ let private pipeline files (application: WebApplication) sink readiness =
     )
     |> ignore
 
-    application.Use(
-        Func<HttpContext, RequestDelegate, Task>(HostRoutes.health (fun () -> readiness ()))
-    )
-    |> ignore
+    for route in HostPaths.health do
+        match route.Target with
+        | HealthTarget.Live
+        | HealthTarget.Ready ->
+            application.Use(
+                Func<HttpContext, RequestDelegate, Task>(
+                    HostRoutes.health route.Route.Path (route.Target = HealthTarget.Live) (fun () ->
+                        route.Target = HealthTarget.Live || readiness ())
+                )
+            )
+            |> ignore
+        | _ -> ()
 
     HostRoutes.publicAssets files application |> ignore
 
@@ -164,19 +221,21 @@ let private pipeline files (application: WebApplication) sink readiness =
     application.UseRateLimiter() |> ignore
     application.UseAuthorization() |> ignore
 
-let private login (storage: ISessionStore option) (context: HttpContext) : Task =
+let private login
+    (storage: ISessionStore option)
+    (credentialFor: (string -> BrowserCredential) option)
+    (context: HttpContext)
+    : Task =
     task {
+        let subject =
+            if context.Request.Query.ContainsKey "subject" then
+                context.Request.Query["subject"].ToString()
+            else
+                "synthetic-human"
+
         let identity =
             ClaimsIdentity(
-                [
-                    System.Security.Claims.Claim(
-                        "sub",
-                        (if context.Request.Query.ContainsKey "subject" then
-                             context.Request.Query["subject"].ToString()
-                         else
-                             "synthetic-human")
-                    )
-                ],
+                [ System.Security.Claims.Claim("sub", subject) ],
                 CookieAuthenticationDefaults.AuthenticationScheme
             )
 
@@ -195,6 +254,13 @@ let private login (storage: ISessionStore option) (context: HttpContext) : Task 
                 .Get(CookieAuthenticationDefaults.AuthenticationScheme)
 
         if isNull cookies.SessionStore then
+            // Framework-only test cookies carry an explicit fixture-selected proof.
+            BrowserTicket.bind
+                properties
+                (credentialFor
+                 |> Option.map (fun select -> select subject)
+                 |> Option.defaultValue BrowserCredential.StatusOnly)
+
             properties.Items[AuthMiddleware.idTokenProperty] <- "synthetic-logout-hint"
 
         if context.Request.Query.ContainsKey "protected" then
@@ -318,7 +384,8 @@ type Host
         ?installationId: Guid,
         ?sessions: ClaimGrind.Application.ISessionStore,
         ?buildAssets: (string * byte array) list,
-        ?serviceSetup: IServiceCollection -> unit
+        ?serviceSetup: IServiceCollection -> unit,
+        ?browserCredentialFor: (string -> BrowserCredential)
     ) =
     let assets = Directory.CreateTempSubdirectory("claimgrind-host-").FullName
     let sink = new StringWriter()
@@ -340,7 +407,9 @@ type Host
 
     do
         pipeline files application sink (fun () -> ready)
-        application.MapPost("/__test/login", RequestDelegate(login sessions)) |> ignore
+
+        application.MapPost("/__test/login", RequestDelegate(login sessions browserCredentialFor))
+        |> ignore
 
         HostRoutes.map
             files

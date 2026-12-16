@@ -54,39 +54,119 @@
     "source": "b52b0a24f7df",
     "machineMade": true
   },
-  "cli.configuration.saved": {
-    "text": "حُفظت الإعدادات.",
-    "source": "6b5b3c69e02d",
+  "cli.configuration.missing": {
+    "text": "يجب ضبط {setting}.",
+    "source": "28d5703de7bf",
     "machineMade": true
   },
-  "cli.configuration.profileFile": {
-    "text": "ملف الإعدادات: {path}",
-    "source": "11665a7c5694",
+  "cli.configuration.httpsRequired": {
+    "text": "يجب أن يكون {setting} عنوان HTTPS مطلقًا.",
+    "source": "9ad0491c3fd0",
     "machineMade": true
   },
-  "cli.configuration.language": {
-    "text": "اللغة الفعلية: {value} ({source})",
-    "source": "eefa4bb59ba1",
+  "cli.configuration.urlComponentsRefused": {
+    "text": "يجب ألا يتضمن {setting} معلومات مستخدم أو استعلامًا أو جزءًا.",
+    "source": "a75d593b3926",
     "machineMade": true
   },
-  "cli.configuration.displayLocale": {
-    "text": "الإعدادات المحلية الفعلية للعرض: {value} ({source})",
-    "source": "f69657508c3e",
+  "cli.configuration.originRequired": {
+    "text": "يجب أن يكون {setting} أصل HTTPS بلا مسار.",
+    "source": "8b9763702222",
     "machineMade": true
   },
-  "cli.configuration.present": {
-    "text": "موجود",
-    "source": "43f9b89c0b9d",
+  "cli.configuration.issuerExactMatch": {
+    "text": "يجب أن يطابق {setting} معرّف جهة الإصدار لدى المزوّد تمامًا، بما في ذلك حالة الأحرف والشرطة المائلة الأخيرة.",
+    "source": "7109f8d45952",
     "machineMade": true
   },
-  "cli.configuration.unset": {
-    "text": "غير معيّن",
-    "source": "8d2dd4e8c7ca",
+  "cli.configuration.clientIdBlank": {
+    "text": "يجب أن يتضمن {setting} معرّف عميل.",
+    "source": "3fe73e047b1f",
     "machineMade": true
   },
-  "cli.configurationIssue": {
-    "text": "{setting}: {issue}.",
-    "source": "400400a0cc9b",
+  "cli.configuration.clientIdPadded": {
+    "text": "يجب ألا يبدأ {setting} أو ينتهي بمسافة بيضاء.",
+    "source": "7e5eb936dc5b",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdTooLong": {
+    "text": "يجب ألا يتجاوز طول {setting} {limit} وحدة ترميز UTF-16.",
+    "source": "6650831355ec",
+    "machineMade": true
+  },
+  "cli.configuration.authModeUnknown": {
+    "text": "يجب أن يكون {setting} إحدى القيم التالية: {allowed}.",
+    "source": "df3680d73c1c",
+    "machineMade": true
+  },
+  "cli.configuration.absolutePathRequired": {
+    "text": "يجب أن يكون {setting} مسار ملف مطلقًا.",
+    "source": "5f253603bff5",
+    "machineMade": true
+  },
+  "cli.configuration.privateInputRefused": {
+    "text": "تعذّر على ClaimGrind قراءة الملف الذي يحدده {setting} كملف إدخال خاص.",
+    "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootInvalid": {
+    "text": "يجب أن يشير {setting} إلى شهادة صالحة لسلطة تصديق بصيغة PEM.",
+    "source": "cfbf98c532e4",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootRequiresLocalEndpoint": {
+    "text": "يُسمح بـ {setting} لنقطة نهاية HTTPS محلية فقط.",
+    "source": "267c89231790",
+    "machineMade": true
+  },
+  "cli.configuration.languageUnknown": {
+    "text": "يجب أن يحدد {setting} إحدى اللغات المدعومة: {allowed}.",
+    "source": "2737974fc1b6",
+    "machineMade": true
+  },
+  "cli.configuration.displayLocaleUnknown": {
+    "text": "يجب أن يحدد {setting} أحد الإعدادات المحلية المدعومة للعرض: {allowed}.",
+    "source": "c5745a8a5d46",
+    "machineMade": true
+  },
+  "cli.configuration.profileInvalid": {
+    "text": "تعذّرت على ClaimGrind قراءة ملف {setting} خاص صالح أو كتابته.",
+    "source": "ecba0e99ac81",
+    "machineMade": true
+  },
+  "cli.configuration.profileLocationInvalid": {
+    "text": "تحتاج ClaimGrind إلى دليل إعدادات بمسار مطلق للعثور على {setting}.",
+    "source": "7de8d19b9247",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "حدّد مسارًا مطلقًا لمجلد الوجهة للخيار {setting}.",
+    "source": "650e518de3ce",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "يحتوي مجلد الوجهة للخيار {setting} بالفعل على ملف تعريف.",
+    "source": "f3f337b0e4c5",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "تعذّر على ClaimGrind كتابة ملف تعريف خاص في الوجهة للخيار {setting}.",
+    "source": "d00917483c28",
+    "machineMade": true
+  },
+  "cli.configuration.platformUnsupported": {
+    "text": "تحتاج ClaimGrind إلى macOS أو Linux لاستخدام {setting} للأوامر البعيدة.",
+    "source": "dfb0b53c9e56",
+    "machineMade": true
+  },
+  "cli.configuration.runConfigurationCommand": {
+    "text": "شغّل `{command}`.",
+    "source": "7260e31938e2",
+    "machineMade": true
+  },
+  "cli.configuration.configureSettingRequired": {
+    "text": "حدّد إعدادًا واحدًا على الأقل.",
+    "source": "9e75ff3f7110",
     "machineMade": true
   },
   "cli.delivery.unresolved": {
@@ -102,11 +182,6 @@
   "cli.failure.CANCELLED": {
     "text": "أُلغي الطلب.",
     "source": "cef7146670a6",
-    "machineMade": true
-  },
-  "cli.failure.CONFIGURATION_INVALID": {
-    "text": "تهيئة CLI غير صالحة.",
-    "source": "cbc456852dbe",
     "machineMade": true
   },
   "cli.failure.CONTRACT_MISMATCH": {
@@ -230,8 +305,8 @@
     "machineMade": true
   },
   "cli.help.call": {
-    "text": "يقرأ `call` طلب JSON واحدًا من الإدخال القياسي؛ ويقرأ `batch` طلبًا في كل سطر.\nإذا لم يتضمن طلب التغيير معرّف العملية، تنشئه CLI وتطبعه.\nراجع {documentation} للتنسيق والحدود الدقيقة.\nاقرأ نتيجة كل طلب من إطاره في stdout ونتيجة التشغيل كله من رمز خروج batch. عند نهاية الإدخال تكون الأولوية للنتائج المعلّقة (4)، ثم لتعذّر استيفاء الشروط المحلية (64)، ثم للفشل المؤكد (3)، ثم للرفض (2)، ثم للنجاح (0). تتوقف الدفعة إذا تعذّر تأكيد عملية كتابة، أو حدث إلغاء، أو تعذّر تحديد حدّ إطار آمن، أو فشل الإخراج. رمز فشل الإخراج المقروء آليًا هو 3، أو 4 إذا بقيت عملية كتابة غير مؤكدة.",
-    "source": "a9f3d0bc8fd5",
+    "text": "يقرأ `call` طلب JSON واحدًا من الإدخال القياسي؛ ويقرأ `batch` طلبًا في كل سطر.\nإذا لم يتضمن طلب التغيير معرّف العملية، تنشئه CLI وتطبعه.\nراجع {documentation} للتنسيق والحدود الدقيقة.\nاقرأ نتيجة كل طلب من إطاره في stdout ونتيجة التشغيل كله من رمز خروج batch. عند نهاية الإدخال تكون الأولوية للنتائج المعلّقة (4)، ثم لأخطاء الإعداد المحلي (78)، ثم لتعذّر استيفاء الشروط المحلية (64)، ثم للفشل المؤكد (3)، ثم للرفض (2)، ثم للنجاح (0). تتوقف الدفعة إذا تعذّر تأكيد عملية كتابة، أو حدث إلغاء، أو تعذّر تحديد حدّ إطار آمن، أو فشل الإخراج. رمز فشل الإخراج المقروء آليًا هو 3، أو 4 إذا بقيت عملية كتابة غير مؤكدة.",
+    "source": "963bd716251d",
     "machineMade": true
   },
   "cli.help.commands": {
@@ -554,47 +629,7 @@
     "source": "a339111148f7",
     "machineMade": true
   },
-  "cli.next.correctInput": {
-    "text": "صحّح الحقول المشار إليها ثم أعد المحاولة.",
-    "source": "2c034083a7d5",
-    "machineMade": true
-  },
-  "cli.next.readCurrent": {
-    "text": "اقرأ السجل الحالي وراجعه قبل إعادة المحاولة.",
-    "source": "6d91ac78825c",
-    "machineMade": true
-  },
-  "cli.next.retrySafe": {
-    "text": "أعد إرسال الطلب نفسه تمامًا.",
-    "source": "6971123a315b",
-    "machineMade": true
-  },
-  "cli.next.investigate": {
-    "text": "توقف واطلب من المسؤول فحص المشكلة.",
-    "source": "5b8f17a04e98",
-    "machineMade": true
-  },
-  "cli.next.askAccess": {
-    "text": "اطلب من مالك مراجعة صلاحياتك.",
-    "source": "a18257b39d89",
-    "machineMade": true
-  },
-  "cli.next.askRoles": {
-    "text": "اطلب من مالك منحك الدور: {roles}.",
-    "source": "1519ea1bb543",
-    "machineMade": true
-  },
-  "cli.next.reviewLatest": {
-    "text": "اقرأ أحدث سجل وراجع التغييرات قبل إعادة المحاولة.",
-    "source": "d232a68f0042",
-    "machineMade": true
-  },
-  "cli.next.reviewCommand": {
-    "text": "شغّل {command} وراجع التغييرات.",
-    "source": "cf870c2bb8f5",
-    "machineMade": true
-  },
-  "cli.next.conflictMore": {
+  "cli.text.conflictMore": {
     "text": "توجد تغييرات أخرى — شغّل {command}.",
     "source": "bc8d51b8ce45",
     "machineMade": true
@@ -605,8 +640,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} نجاح.\n{rejected} رُفض الطلب.\n{failed} فشل مؤكد. راجع الرد.\n{unknown} النتيجة غير معروفة؛ تحقق من العملية الأصلية.\n{usage} خطأ في استخدام الأمر.\n{internalError} خطأ محلي في CLI.\n{cancelled} أُلغي.",
-    "source": "30dc23097536",
+    "text": "{success} نجاح.\n{rejected} رُفض الطلب.\n{failed} فشل مؤكد. راجع الرد.\n{unknown} النتيجة غير معروفة؛ تحقق من العملية الأصلية.\n{usage} خطأ في استخدام الأمر.\n{internalError} خطأ محلي في CLI.\n{configuration} صحّح الإعداد المحلي قبل إعادة المحاولة.\n{cancelled} أُلغي.",
+    "source": "60247c11e750",
     "machineMade": true
   },
   "cli.family.payment": {
@@ -719,7 +754,7 @@
     "source": "b1798c9cad20",
     "machineMade": true
   },
-  "cli.usage.runHelp": {
+  "cli.text.runCommand": {
     "text": "شغّل {command}.",
     "source": "66cccfc35cda",
     "machineMade": true
@@ -817,6 +852,11 @@
   "cli.usage.confirmationRequired": {
     "text": "استخدم --confirm {value}.",
     "source": "32a82133bf0d",
+    "machineMade": true
+  },
+  "cli.configuration.saved": {
+    "text": "حُفظت الإعدادات {settings} في {profile}.",
+    "source": "3b16de1c295b",
     "machineMade": true
   },
   "cli.help.option.erasureTokenFile": {

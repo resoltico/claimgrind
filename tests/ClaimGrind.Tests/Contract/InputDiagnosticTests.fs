@@ -60,8 +60,8 @@ let private principal () =
                 "Pure admission preserves cause without input"
 
 let private localDiagnostics () =
-    for setting, _ in InputDiagnostics.settings do
-        for issue, _ in ConfigurationIssue.all do
+    for setting, name in InputDiagnostics.configurationSettings do
+        for issue, token in ConfigurationIssue.all do
             let frame: ClaimGrind.Cli.FrameReply =
                 {
                     Endpoint = None
@@ -77,10 +77,15 @@ let private localDiagnostics () =
                 (Ok(CliReplies.frameFacts frame))
                 "Closed configuration facts survive framing"
 
-            Expect.equal
-                (ClaimGrind.Cli.Frames.exitCode frame)
-                64
-                "Invalid local configuration is a usage failure"
+            let text = System.Text.Encoding.UTF8.GetString bytes
+            Expect.stringContains text ("\"issue\":\"" + token + "\"") "Declared issue token"
+
+            let sentence =
+                CliMessages.configurationIssue name issue |> MessageCatalogs.renderCli "en"
+
+            Expect.stringContains sentence name "The sentence identifies the setting"
+            Expect.isFalse (sentence.Contains token) "The sentence uses human wording"
+            Expect.equal (ClaimGrind.Cli.Frames.exitCode frame) 78 "Definite configuration failure"
 
 [<Tests>]
 let tests =

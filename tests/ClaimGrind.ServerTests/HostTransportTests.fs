@@ -317,11 +317,23 @@ let private malformedWire () =
 let private businessFormatRefusals () =
     task {
         use! fixture = OidcCoreFixture.createFor oidc.Issuer.AbsoluteUri "synthetic-human"
+        do! fixture.WaitForFreshBrowserProof()
 
         use host =
-            new Host(true, forActor = fixture.Actor, installationId = fixture.InstallationId)
+            new Host(
+                true,
+                forActor = fixture.Actor,
+                installationId = fixture.InstallationId,
+                sessions = fixture.Sessions
+            )
 
-        let! _ = host.Login()
+        let! _ = host.LoginProtected()
+
+        Expect.equal
+            fixture.ProtectedSessionCount
+            1L
+            "The fixture authenticated a protected browser"
+
         let! token = host.Token()
         let fresh = ClaimGrind.TestSupport.OperationIds.fresh ()
 
@@ -376,11 +388,17 @@ let private readiness () =
 let private peoplePreview () =
     task {
         use! fixture = OidcCoreFixture.createFor oidc.Issuer.AbsoluteUri "synthetic-human"
+        do! fixture.WaitForFreshBrowserProof()
 
         use host =
-            new Host(true, forActor = fixture.Actor, installationId = fixture.InstallationId)
+            new Host(
+                true,
+                forActor = fixture.Actor,
+                installationId = fixture.InstallationId,
+                sessions = fixture.Sessions
+            )
 
-        let! _ = host.Login()
+        let! _ = host.LoginProtected()
         let! token = host.Token()
         let fresh = ClaimGrind.TestSupport.OperationIds.fresh ()
 
@@ -572,11 +590,17 @@ let private closedRuntime () =
 let private principalAdmission () =
     task {
         use! fixture = OidcCoreFixture.createFor oidc.Issuer.AbsoluteUri "synthetic-human"
+        do! fixture.WaitForFreshBrowserProof()
 
         use host =
-            new Host(true, forActor = fixture.Actor, installationId = fixture.InstallationId)
+            new Host(
+                true,
+                forActor = fixture.Actor,
+                installationId = fixture.InstallationId,
+                sessions = fixture.Sessions
+            )
 
-        let! _ = host.Login()
+        let! _ = host.LoginProtected()
         let! token = host.Token()
         let originalEntries = fixture.EntryCount
 
@@ -677,10 +701,17 @@ let installationBinding =
                 OidcCoreFixture.createFor oidc.Issuer.AbsoluteUri "synthetic-human"
                 |> Async.AwaitTask
 
-            use host =
-                new Host(true, forActor = fixture.Actor, installationId = fixture.InstallationId)
+            do! fixture.WaitForFreshBrowserProof() |> Async.AwaitTask
 
-            let! _ = host.Login() |> Async.AwaitTask
+            use host =
+                new Host(
+                    true,
+                    forActor = fixture.Actor,
+                    installationId = fixture.InstallationId,
+                    sessions = fixture.Sessions
+                )
+
+            let! _ = host.LoginProtected() |> Async.AwaitTask
             let! token = host.Token() |> Async.AwaitTask
             let before = fixture.EntryCount
 

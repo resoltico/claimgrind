@@ -26,15 +26,21 @@ CI success records executed checks, without granting release approval.
 
 The unit stage builds its Debug dependency closure, runs assembly-scoped ArchUnitNET controls and
 qualifies a real host CLI publication: apphost execution, dependency closure, notices and source archive.
-Pull requests use Linux x64 and Chromium. Main pushes, merge groups and manual dispatch use Linux x64,
-Linux musl and macOS ARM64, plus Chromium, Firefox and WebKit. Dependency advisories run on full events
+Each CLI release target runs the unit stage and qualifies its built release archive on its own CPU:
+both Linux musl targets in the pinned Alpine images on x64 and ARM64 runners, and macOS ARM64 natively.
+Pull requests run the two Linux musl targets and Chromium. Main pushes, merge groups and manual dispatch
+add macOS ARM64, Firefox and WebKit. Dependency advisories run on full events
 and dependency-changing PRs. Compose restart runs on full events and PRs that affect the stack.
 Gate checks that every job in scope succeeded.
-The configuration job keeps the Docker and CI SDK images aligned with `global.json` and checks
-that the runtime image and runtime-band NuGet packages use the matching .NET patch.
+The configuration job keeps the Docker and [Alpine qualification](../.github/actions/alpine/action.yml)
+SDK images aligned with `global.json` and checks that their runtime images and runtime-band NuGet
+packages use the matching .NET patch. Gate also checks the native platform matrix against the CLI
+project's release targets. The [release workflow](../.github/workflows/release.yml) publishes
+the qualified archives and the server image from the successful main-push CI run.
 
-CI splits native acceptance into `walkthrough` and `remaining` via `CLAIMGRIND_ACCEPTANCE_SHARD`.
-An unset selector runs all native cases. The [CI policy](ci_policy.py) builds the browser shard
+CI selects a [declared native acceptance shard](native-acceptance-shards.json) via
+`CLAIMGRIND_ACCEPTANCE_SHARD`. An unset selector runs every shard. Runner discovery checks
+coverage before execution, and the stage reports per-test timings and session headroom. The [CI policy](ci_policy.py) builds the browser shard
 matrix for `CLAIMGRIND_ACCEPTANCE_BROWSER_SHARD` and owns the shard count for each engine. Its
 Chromium allocation puts attachment transport and the design matrix in separate suite budgets.
 Firefox and WebKit select `@engine` cases.
@@ -46,9 +52,9 @@ install web packages share the npm download cache keyed by runner OS and the web
 SDK-free frontend job binds that same directory into its Node container. These caches hold
 dependencies and builds still install from the locks and compile independently.
 
-ClaimGrind sets the repository Actions variable `GH_DEPENDENCY_SUBMISSION_SKIP_CACHE=true` for
-GitHub's managed NuGet dependency submission. This keeps the dependency graph upload and avoids
-a second NuGet archive for each topic branch. [GitHub automatic dependency submission](https://docs.github.com/en/code-security/reference/supply-chain-security/automatic-dependency-submission#troubleshoot-automatic-dependency-submission)
+GitHub manages the separate NuGet dependency submission workflow. Set
+`GH_DEPENDENCY_SUBMISSION_SKIP_CACHE=true` for that workflow to keep dependency graph submission
+while skipping its package cache. [GitHub automatic dependency submission](https://docs.github.com/en/code-security/reference/supply-chain-security/automatic-dependency-submission#troubleshoot-automatic-dependency-submission)
 
 `browsers` adds the isolated NSS profile utility after Playwright installs Ubuntu dependencies
 when the CI toolchain requests it. That sequence uses one package index refresh.
@@ -73,3 +79,28 @@ For simultaneous published acceptance processes on one development host, set
 Use disjoint ranges within 10000–32767. Each fixture still skips restricted, ephemeral and occupied ports.
 
 See the [glossary](../docs/glossary.md) for project terminology.
+
+### Image parity evidence
+
+On image-relevant changes and full runs, the non-publishing release-artifacts job saves `amd64-image-evidence` separately from
+`release-candidate` for three days. It uses the engine-backed default Docker builder, so the
+reported engine platform identifies the build platform. The evidence records the two image
+identities, the checked server payload, identity assets and disk headroom around the identity build.
+
+Use the evidence artifact's Dockerfile and the matching `release-candidate/SOURCE.tar.gz` from the
+same run in an empty build context. Verify both together with `shasum -a 256 -c inputs.sha256`. The
+source archive is the exact input that produced the server and identity images.
+
+For a local comparison, use the `default` Docker context and its engine-backed builder. Build both
+targets and capture their manifests:
+
+```sh
+DOCKER_CONTEXT=default docker build --builder default --platform linux/amd64 --target runtime -t claimgrind-server:compare context
+DOCKER_CONTEXT=default docker build --builder default --platform linux/amd64 --target identity -t claimgrind-identity:compare context
+DOCKER_CONTEXT=default bash eng/capture-image-evidence.sh local-evidence claimgrind-server:compare claimgrind-identity:compare \
+  context/Dockerfile context/SOURCE.tar.gz COMMIT_SHA_FROM_EVIDENCE
+```
+
+Compare `server-files.txt`, `server-dll.sha256`, `identity-theme.sha256` and
+`identity-jar.sha256` from the two hosts. JAR hashes cover names and decompressed entry
+contents. ZIP timestamps can differ between hosts. The Web notice is retained separately because it can name platform-specific build dependencies.

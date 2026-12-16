@@ -165,8 +165,10 @@ See [disclosure trail operations](operating.md#disclosure-trail).
 In Settings or on the access screen, **End my ClaimGrind browser sessions** ends all of your
 ClaimGrind browser sessions, including the current one. The access screen exposes this action before
 registration and to roleless accounts with current credentials. A bound account that needs to
-sign in again can still sign out of its current session. Ordinary **Sign out** ends the current ClaimGrind browser session
-and hands off to the identity provider when its sign-out endpoint is available.
+sign in again can still sign out of its current session. Ordinary **Sign out** ends the current
+ClaimGrind browser session and starts provider sign-out when the ticket has a provider session.
+The provider must supply an HTTPS sign-out endpoint. If the handoff cannot start, the workspace
+reports that only local sign-out completed.
 
 An owner can select a person and choose **End this account’s ClaimGrind browser sessions**. Permission
 is checked again when deletion runs. A confirmed result reports the number of stored session tickets

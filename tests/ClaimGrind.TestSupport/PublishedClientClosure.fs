@@ -3,7 +3,7 @@ module internal ClaimGrind.TestSupport.PublishedClientClosure
 open System.IO
 open System.Text.Json
 
-let private forbidden = set [ "ClaimGrind.Application" ]
+let private forbidden = set [ "ClaimGrind.Application"; "ClaimGrind.RecordFormat" ]
 
 /// Inspect actual deliverable files and resolved dependency identities, including copied assemblies.
 let violations directory =

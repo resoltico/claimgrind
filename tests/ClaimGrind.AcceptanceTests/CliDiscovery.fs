@@ -19,7 +19,7 @@ let private configurationRefusals (fixture: PublishedFixture.Fixture) =
         [
             let invalid = Dictionary<string, string>()
             invalid["CLAIMGRIND_SERVICE_URL"] <- "secret-canary\u001bhttps://private.example/"
-            yield invalid, "CLAIMGRIND_SERVICE_URL", "INVALID"
+            yield invalid, "CLAIMGRIND_SERVICE_URL", "HTTPS_REQUIRED"
             let missing = Dictionary<string, string>()
             missing["CLAIMGRIND_SERVICE_URL"] <- "https://localhost/"
             yield missing, "CLAIMGRIND_OIDC_ISSUER", "MISSING"
@@ -31,7 +31,7 @@ let private configurationRefusals (fixture: PublishedFixture.Fixture) =
             yield privateFile, "CLAIMGRIND_OIDC_CLIENT_SECRET_FILE", "PRIVATE_INPUT_REFUSED"
         ] do
         let result = ProcessRunner.dotnet 8_000 fixture.Cli [ "call" ] environment source
-        Expect.equal result.ExitCode 64 "Known configuration refusal"
+        Expect.equal result.ExitCode 78 "Known configuration refusal"
         Expect.equal result.StandardError.Length 0 "One machine frame without prose"
 
         Expect.isFalse
@@ -63,7 +63,7 @@ let private configurationGuidance (fixture: PublishedFixture.Fixture) =
             environment
             (Some(Encoding.UTF8.GetBytes "{\"endpoint\":\"context\",\"input\":{}}"))
 
-    Expect.equal result.ExitCode 64 "Invalid service form is refused before dispatch"
+    Expect.equal result.ExitCode 78 "Invalid service form remains a safe definite local failure"
     Expect.equal result.StandardError.Length 0 "One machine stdout frame"
     use frame = JsonDocument.Parse result.StandardOutput
 
@@ -81,15 +81,19 @@ let private configurationGuidance (fixture: PublishedFixture.Fixture) =
     let invoke args =
         ProcessRunner.dotnet 8000 fixture.Cli args (Dictionary<string, string>()) None
 
-    // Every language's alias equality is covered by ConfigurationHelpTests.helpAlias.
-    for language in [ "en" ] do
-        let alias = invoke [ "help"; id; "--language"; language ]
-        let topic = invoke [ "help"; "configuration"; "--language"; language ]
-        Expect.equal alias.ExitCode 0 "Actual diagnostic ID resolves offline"
+    let guidance = invoke [ "help"; id; "--language"; "en" ]
+    Expect.equal guidance.ExitCode 0 "Actual diagnostic ID resolves offline"
+    let text = Encoding.UTF8.GetString guidance.StandardOutput
 
-        Expect.isTrue
-            (alias.StandardOutput = topic.StandardOutput)
-            "Both entry points render identical core content"
+    Expect.stringContains
+        text
+        "claimgrind configure --show"
+        "The diagnostic gives one concrete next step"
+
+    Expect.isFalse
+        (text.Contains "Secrets are never saved")
+        "The diagnostic keeps the full topic separate"
+
 
 let private missingConfiguration
     (invoke: string list -> byte array option -> ProcessRunner.Result)
@@ -97,7 +101,7 @@ let private missingConfiguration
     let configured =
         invoke [ "call" ] (Some(Encoding.UTF8.GetBytes "{\"endpoint\":\"context\",\"input\":{}}"))
 
-    Expect.equal configured.ExitCode 64 "Missing configuration is a local precondition failure"
+    Expect.equal configured.ExitCode 78 "Missing configuration is definite"
     use document = JsonDocument.Parse configured.StandardOutput
 
     let parameters =

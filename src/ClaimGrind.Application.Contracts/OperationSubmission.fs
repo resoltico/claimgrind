@@ -126,13 +126,6 @@ module OperationSubmission =
 
         SubmissionProblem.Rejected(Refusal.invalidInput (target, violation))
 
-    let private text values input =
-        match Map.tryFind input values with
-        | Some(SubmissionValue.Text value) -> Ok value
-        | Some SubmissionValue.Clear
-        | None -> Error(issue input Violation.TextRequired)
-        | _ -> Error SubmissionProblem.Shape
-
     let private optional values input =
         match Map.tryFind input values with
         | None
@@ -189,9 +182,12 @@ module OperationSubmission =
         |> Result.map ignore
         |> Result.mapError (issue input)
 
-    let private missingInput input =
-        match input with
+    let private missingInput (input: TaskInputDeclaration) =
+        match input.Input with
         | TaskInputId.Target InputTarget.LinkTarget -> Violation.RelatedCaseRequired
+        | id when (TaskChoiceId.ofInput id).IsSome || input.ChoicesFrom.IsSome ->
+            Violation.ChoiceRequired
+        | _ when input.Atom = TaskAtom.Boolean -> Violation.ChoiceRequired
         | _ -> Violation.TextRequired
 
     let private requiredInTask =
@@ -226,11 +222,11 @@ module OperationSubmission =
                     | None when
                         input.Mode = TaskInputMode.Required && not (requiredInTask input.Input)
                         ->
-                        Error(issue input.Input (missingInput input.Input))
+                        Error(issue input.Input (missingInput input))
                     | Some SubmissionValue.Clear when
                         not input.Clearable || input.Mode = TaskInputMode.Required
                         ->
-                        Error(issue input.Input Violation.TextRequired)
+                        Error(issue input.Input (missingInput input))
                     | Some(SubmissionValue.InvalidSelection violation) ->
                         let target =
                             match input.Input, violation with

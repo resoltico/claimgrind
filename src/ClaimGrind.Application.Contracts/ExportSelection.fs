@@ -36,9 +36,12 @@ module ExportSelection =
     let disclosure rowCount paged selection =
         let filtered, order, grouping =
             match selection with
-            | ExportSelection.Cases filter -> caseFiltered filter, Some filter.Order, None
+            | ExportSelection.Cases filter ->
+                caseFiltered filter, Some(CaseListFilter.effectiveOrder filter), None
             | ExportSelection.CaseSummary request ->
-                caseFiltered request.Filter, Some request.Filter.Order, request.GroupBy
+                caseFiltered request.Filter,
+                Some(CaseListFilter.effectiveOrder request.Filter),
+                request.GroupBy
             | ExportSelection.Timeline request -> request.Filter.IsSome, None, None
             | ExportSelection.Reminders request ->
                 (request.Target.IsSome

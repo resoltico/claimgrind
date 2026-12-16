@@ -270,7 +270,7 @@ it("connects the actual form, Core review and journal-before-send to one exact p
     f.view.container.querySelector<HTMLButtonElement>("[data-confirm-operation]")!,
   );
   await waitFor(() => {
-    expect(f.getModel().phase).toBe("ACCEPTED");
+    expect(f.getModel().phase).toBe("RECORDED");
   });
   expect(f.bodies).toHaveLength(2);
   expect(f.bodies[1]).toBe(f.bodies[0]);
@@ -309,7 +309,7 @@ it("retries an uncertain attempt with its original bytes and identity", async ()
   const original = f.getModel().prepared;
   await act(() => f.getModel().execute());
   await waitFor(() => {
-    expect(f.getModel().phase).toBe("ACCEPTED");
+    expect(f.getModel().phase).toBe("RECORDED");
   });
   expect(f.bodies).toHaveLength(3);
   expect(new Set(f.bodies).size).toBe(1);
@@ -350,7 +350,7 @@ it("connects the actual dialog with supplied target content, Core review and fin
   });
   await userEvent.click(dialog.querySelector<HTMLButtonElement>("[data-confirm-operation]")!);
   await waitFor(() => {
-    expect(f.getModel().phase).toBe("ACCEPTED");
+    expect(f.getModel().phase).toBe("RECORDED");
   });
   expect(f.bodies[1]).toBe(f.bodies[0]);
   expect(f.onRecorded).toHaveBeenCalledExactlyOnceWith(

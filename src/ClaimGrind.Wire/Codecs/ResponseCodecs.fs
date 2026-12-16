@@ -1,8 +1,8 @@
 namespace ClaimGrind.Wire
 
+open ClaimGrind.ValueFormat
 open ClaimGrind.Domain
 open ClaimGrind.Application.Contracts
-open ClaimGrind.RecordFormat
 
 open ClaimGrind.Wire
 open ClaimGrind.Presentation
@@ -64,7 +64,7 @@ module ResponseCodecs =
 
     let private decision = group RecordGroup.Decision Decision.create Decision.values
 
-    let financialPosition = ClaimGrind.RecordFormat.FinancialCodecs.position decision
+    let financialPosition = ClaimGrind.ValueFormat.FinancialCodecs.position decision
 
     let caseFields =
         (record (fun handling registration finance ->
@@ -74,7 +74,7 @@ module ResponseCodecs =
                 Finance = finance
             })
         : Fields<CaseFields, _>)
-        |> field "handling" _.Handling ClaimGrind.RecordFormat.HandlingCodecs.value
+        |> field "handling" _.Handling ClaimGrind.ValueFormat.HandlingCodecs.value
         |> field "registration" _.Registration registration
         |> field "finance" _.Finance financialPosition
         |> build
@@ -294,7 +294,7 @@ module ResponseCodecs =
         |> optionalField
             "erasureReviewToken"
             _.ErasureReviewToken
-            ClaimGrind.RecordFormat.BindingCodecs.erasureReviewToken
+            ClaimGrind.ValueFormat.BindingCodecs.erasureReviewToken
         |> optionalField
             "relatedCases"
             (fun reply ->
@@ -886,7 +886,16 @@ module ResponseCodecs =
 
     let casesPage =
         (record
-            (fun items next offers basis exact wrongReferenceCheckDigits authorizedScopeEmpty counts ->
+            (fun
+                items
+                next
+                offers
+                basis
+                exact
+                wrongReferenceCheckDigits
+                authorizedScopeEmpty
+                order
+                counts ->
                 {
                     Basis = basis
                     Items = items
@@ -894,6 +903,7 @@ module ResponseCodecs =
                     Offers = offers
                     ExactReference = exact
                     WrongReferenceCheckDigits = wrongReferenceCheckDigits
+                    Order = order
                     AuthorizedScopeEmpty = authorizedScopeEmpty
                     ViewCounts = counts
                 })
@@ -908,6 +918,7 @@ module ResponseCodecs =
         |> field "exactReference" _.ExactReference (nullable exactCaseReference)
         |> field "wrongReferenceCheckDigits" _.WrongReferenceCheckDigits boolean
         |> field "authorizedScopeEmpty" _.AuthorizedScopeEmpty boolean
+        |> field "order" _.Order (VocabularyCodec.create CaseListOrder.vocabulary)
         |> field "viewCounts" _.ViewCounts (list CaseView.all.Length ViewCountCodecs.caseCount)
         |> build
         |> named "CasesPage"

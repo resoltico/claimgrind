@@ -23,7 +23,7 @@
     "PENDING": "PENDING",
     "REJECTED": "REFUSED",
     "FAILED": "UNRESOLVED",
-    "RECEIPT_UNAVAILABLE": "UNRESOLVED",
+    "RECEIPT_UNAVAILABLE": "RECORDED",
     "OUTCOME_UNKNOWN": "UNRESOLVED"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
@@ -24416,6 +24416,14 @@
           "authorizedScopeEmpty": {
             "type": "boolean"
           },
+          "order": {
+            "enum": [
+              "REFERENCE",
+              "RECENT",
+              "RECEIVED",
+              "NEXT_REMINDER"
+            ]
+          },
           "viewCounts": {
             "type": "array",
             "items": {
@@ -24433,6 +24441,7 @@
           "exactReference",
           "wrongReferenceCheckDigits",
           "authorizedScopeEmpty",
+          "order",
           "viewCounts"
         ]
       },
@@ -28582,6 +28591,7 @@
           "propertyName": "code",
           "mapping": {
             "TEXT_REQUIRED": "#/components/schemas/InputIssue.TEXT_REQUIRED",
+            "CHOICE_REQUIRED": "#/components/schemas/InputIssue.TEXT_REQUIRED",
             "MALFORMED_UNICODE": "#/components/schemas/InputIssue.TEXT_REQUIRED",
             "SURROUNDING_WHITESPACE": "#/components/schemas/InputIssue.TEXT_REQUIRED",
             "CONTROL_CHARACTERS": "#/components/schemas/InputIssue.TEXT_REQUIRED",
@@ -28838,6 +28848,7 @@
           "code": {
             "enum": [
               "TEXT_REQUIRED",
+              "CHOICE_REQUIRED",
               "MALFORMED_UNICODE",
               "SURROUNDING_WHITESPACE",
               "CONTROL_CHARACTERS",
@@ -34039,6 +34050,9 @@
           },
           {
             "$ref": "#/components/schemas/PresentedCode.deadlineOutcome"
+          },
+          {
+            "$ref": "#/components/schemas/PresentedCode.caseOrder"
           }
         ],
         "discriminator": {
@@ -34071,7 +34085,8 @@
             "nextReminderTiming": "#/components/schemas/PresentedCode.nextReminderTiming",
             "reminderDue": "#/components/schemas/PresentedCode.reminderDue",
             "reminderKind": "#/components/schemas/PresentedCode.reminderKind",
-            "deadlineOutcome": "#/components/schemas/PresentedCode.deadlineOutcome"
+            "deadlineOutcome": "#/components/schemas/PresentedCode.deadlineOutcome",
+            "caseOrder": "#/components/schemas/PresentedCode.caseOrder"
           }
         }
       },
@@ -34198,6 +34213,31 @@
               "MANAGE_ACCESS",
               "READ_ACCESS",
               "READ_DISCLOSURE_TRAIL"
+            ]
+          }
+        },
+        "required": [
+          "vocabulary",
+          "kind",
+          "token"
+        ]
+      },
+      "PresentedCode.caseOrder": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "vocabulary": {
+            "const": "caseOrder"
+          },
+          "kind": {
+            "const": "CODE"
+          },
+          "token": {
+            "enum": [
+              "REFERENCE",
+              "RECENT",
+              "RECEIVED",
+              "NEXT_REMINDER"
             ]
           }
         },
@@ -34915,6 +34955,9 @@
           },
           {
             "$ref": "#/components/schemas/PresentedCodes.deadlineOutcome"
+          },
+          {
+            "$ref": "#/components/schemas/PresentedCodes.caseOrder"
           }
         ],
         "discriminator": {
@@ -34947,7 +34990,8 @@
             "nextReminderTiming": "#/components/schemas/PresentedCodes.nextReminderTiming",
             "reminderDue": "#/components/schemas/PresentedCodes.reminderDue",
             "reminderKind": "#/components/schemas/PresentedCodes.reminderKind",
-            "deadlineOutcome": "#/components/schemas/PresentedCodes.deadlineOutcome"
+            "deadlineOutcome": "#/components/schemas/PresentedCodes.deadlineOutcome",
+            "caseOrder": "#/components/schemas/PresentedCodes.caseOrder"
           }
         }
       },
@@ -35096,6 +35140,36 @@
                 "MANAGE_ACCESS",
                 "READ_ACCESS",
                 "READ_DISCLOSURE_TRAIL"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 41
+          }
+        },
+        "required": [
+          "vocabulary",
+          "kind",
+          "tokens"
+        ]
+      },
+      "PresentedCodes.caseOrder": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "vocabulary": {
+            "const": "caseOrder"
+          },
+          "kind": {
+            "const": "CODES"
+          },
+          "tokens": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "REFERENCE",
+                "RECENT",
+                "RECEIVED",
+                "NEXT_REMINDER"
               ]
             },
             "minItems": 0,

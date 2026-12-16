@@ -1,10 +1,10 @@
-namespace ClaimGrind.RecordFormat
+namespace ClaimGrind.ValueFormat
 
 open ClaimGrind.Domain
 open ClaimGrind.Json
 
-/// Permanent scalar representation, independently of current authoring admission.
-module internal RecordScalars =
+/// Codecs for typed business scalars, independently of current authoring admission.
+module ValueScalars =
     open Codec
 
     let invalid path =

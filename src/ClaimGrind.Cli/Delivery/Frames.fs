@@ -447,8 +447,12 @@ module Frames =
 
     let private configurationFailure =
         Codec.record (fun setting issue -> setting, issue)
-        |> Codec.fixedField "code" (CliFailure.code CliFailure.ConfigurationInvalid)
-        |> Codec.field "setting" fst (Codec.enumeration InputDiagnostics.settings)
+        |> Codec.fixedField
+            "code"
+            (CliFailure.code (
+                CliFailure.ConfigurationIssue(CliSetting.Profile, ConfigurationIssue.ProfileInvalid)
+            ))
+        |> Codec.field "setting" fst (Codec.enumeration InputDiagnostics.configurationSettings)
         |> Codec.field "issue" snd (Codec.enumeration ConfigurationIssue.all)
         |> Codec.build
 
@@ -705,6 +709,17 @@ module Frames =
             | JsonValue.String tag -> Some tag
             | _ -> None)
 
+    let changeConsequence frame =
+        match frame.Result with
+        | FrameResult.Reply value -> ChangeConsequence.reply value.Class |> fst
+        | FrameResult.HostFailure failure -> ChangeConsequence.hostFailure failure.Phase
+        | FrameResult.PreparationFailure _ -> ChangeConsequence.transportFailure (Some false)
+        | FrameResult.LocalFailure _ ->
+            match frame.Delivery with
+            | DeliveryState.NotSent -> ChangeConsequence.transportFailure (Some false)
+            | DeliveryState.Uncertain -> ChangeConsequence.transportFailure None
+            | DeliveryState.Delivered -> invalidOp "A local failure cannot be delivered."
+
     let isLedgerExecution frame =
         frame.Endpoint
         |> Option.exists (fun id ->
@@ -737,11 +752,10 @@ module Frames =
                 match failure.Cause with
                 | PreparationCause.Requester _
                 | PreparationCause.CoreRefusal _ -> ExitCode.Rejected
-                | PreparationCause.LocalFailure failure ->
-                    CliFailure.exitCode CliFailurePhase.Preparation failure
+                | PreparationCause.LocalFailure reason -> CliFailure.exitCode reason
                 | PreparationCause.HostFailure _
                 | PreparationCause.CoreFault _ -> ExitCode.Failed
-            | FrameResult.LocalFailure failure -> CliFailure.exitCode CliFailurePhase.Direct failure
+            | FrameResult.LocalFailure reason -> CliFailure.exitCode reason
             | FrameResult.HostFailure _ -> ExitCode.Failed
             | FrameResult.Reply reply -> ServiceReply.exitCode reply
 

@@ -241,6 +241,10 @@ headline. When current disclosure withholds or erases a subject, only its visibl
 Keep the observation basis with the data you display. It identifies the server observation and the
 business date/time zone. Changing a display locale does not change a recorded date or amount.
 
+Omit the case-list `order` to use the selected [view’s default](case-work.md#find-work). Omit the
+view to use the All order. DATA returns the applied `order` in the page and HUMAN reports it as an
+Order entry. Keep the same effective order when continuing a case list.
+
 Follow supplied continuation cursors for the same selection and installation. Do not interpret or edit
 cursor contents. CLI `--all` traverses supported page commands while preserving their filters; help
 shows where that option is available.
@@ -563,10 +567,11 @@ operation and attempt IDs. The [browser journal](../web/src/protocol/recoveryJou
 records the task subject. Each journal admits its own record format and leaves incompatible
 records intact.
 
-The clients settle attempts they created after a delivered definite refusal or a host failure in
-phase `NOT_STARTED`. The CLI keeps a caller-supplied operation ID recoverable for an explicit resend
-after a definite refusal. If both sends are rate-limited before execution, the CLI clears that attempt
-and reports that the request was not sent.
+The clients retire a fresh recovery entry after a definite refusal or a host failure before
+execution. A later refusal, including a rate limit before execution, cannot settle an earlier
+dispatch of the same identity. The CLI keeps caller-supplied identities recoverable in that case.
+The [generated client consequences](../contracts/client.ts) describe which replies and failures
+retire the record or allow an exact resend.
 
 `claimgrind recovery list` reads the local user's private journal offline, including attempts under
 other local profiles, and marks the listing `NOT_CHECKED`. Checking an attempt still requires the
@@ -594,11 +599,13 @@ If delivery is uncertain in the live installation:
 4. Resend only the exact original request when the status permits it.
 5. Start a changed intent only after resolving the original outcome.
 
-In the live history, an accepted operation remains accepted even when current access or erasure
-withholds part or all of its receipt. A recorded ID outside the requester's visibility returns
-`RESOURCE_UNAVAILABLE`. Keep the original operation and pause resend while access is unresolved.
-A final `NOT_ACCEPTED` conclusively settles absence for the original ID. Treat `PENDING` and
-transport failures as unresolved. A lost reply alone is no basis for a replacement operation.
+A recorded operation remains recorded when erasure or current access withholds receipt detail.
+On execution or replay, `RECEIPT_UNAVAILABLE` confirms recording and withholds the receipt.
+The clients retire the recovery entry, and the CLI returns a delivered reply with exit 3.
+Look up the original operation ID if you need the receipt. A recorded ID outside the requester's
+lookup visibility returns `RESOURCE_UNAVAILABLE`. Keep the original operation and pause resend
+while access is unresolved. A final `NOT_ACCEPTED` settles absence for the original ID.
+Treat `PENDING` and transport failures as unresolved, and keep the original ID after a lost reply.
 
 After a restore, the same guarantees apply to earlier outcomes covered by the verified ledger prefix
 and expiry cutoff or by verified WAL replay. The operator must establish coverage of the particular
@@ -632,6 +639,16 @@ A damaged record cannot block publication of an unrelated attempt. A conflicting
 or an unavailable journal prevents that attempt from being sent. Use the authorized Operation ID
 lookup when a saved attempt is unreadable. CLI JSON recovery listings include a `damaged` count
 alongside healthy records. The CLI text listing reports when some entries could not be read.
+Keep any unreadable attempt as evidence and resolve its outcome before attempting the change again.
+If the state directory itself is unusable, preserve it and select a fresh private
+`XDG_STATE_HOME` before sending new mutations. The CLI journal requires a filesystem
+that supports hard links. The CLI uses the system `/bin/sh` and `/bin/mkdir` to create
+missing journal directories. It resolves dot segments in the absolute state path
+before using it for journal reads, writes or directory sync. Each publication
+requires read and search access to the directories from the filesystem root
+through the journal so the CLI can sync the attempt and its directory entries.
+A missing journal lists as empty. An invalid or inaccessible journal reports
+`RECOVERY_UNAVAILABLE`.
 
 See `claimgrind help recovery`, `claimgrind help delivery` and [Operating](operating.md) for local journal,
 checkpoint and restored-installation procedures. Restore admission changes session validity; clients
@@ -743,16 +760,20 @@ ClaimGrind commits the disclosure audit event and obtains independent recovery a
 CSV scalar formatting is canonical and fallback account captions use the source English catalog.
 For an explicit page traversal, send `ClaimGrind-Export-Page-Size` on every request and pass
 `ClaimGrind-Export-Next` back unchanged as `ClaimGrind-Export-After`. Use the same installation,
-actor, selection and page size. Export cursors are separate from JSON read cursors.
+account, selection and page size. Export cursors are separate from JSON read cursors.
 Each CSV success has `ClaimGrind-Export-Complete: true` or `false`. A bounded export or final
 page has `true` and no next cursor. A nonfinal page has `false` and exactly one next cursor.
 The CSV header appears only on the first page. Admit the declared number of bytes and the
 expected media, filename, identity encoding and installation on every page before using it.
 
 Each page has its own authorized release cut and audit event. Cases validate selected IDs,
-sort keys and whether case contents remain present. Reminders validate selected reminder IDs
-and due order. Case reports validate membership, facets, contributions, groups and responsible
-account captions. The CSV group key for a responsible person is its stable account ID. An
+sort keys and whether case contents remain present. A case continuation can reuse its selection
+witness while the build, business date, ledger prefix and recovery publication generation match.
+Release can also reuse the witness recomputed by the same continuation when it independently
+observes the same generation and authorized selection. Each release reauthorizes the requester,
+reads the current page and compares its manifest before recording the disclosure. Reminders validate
+selected reminder IDs and due order. Case reports validate membership, facets, contributions, groups
+and responsible account captions. The CSV group key for a responsible person is its stable account ID. An
 insertion before the cursor, a change in order, a report change or a change to the authorized
 selection can refuse even the final page with `TRAVERSAL_CHANGED`. Start a fresh traversal
 after this refusal. Loss of access can also refuse the request.
@@ -784,10 +805,13 @@ Use `--actions` to print the available commands with a case reference or row num
 Supply the requested values for placeholders. Use `--dry-run` to check authored values without
 sending a request. The service checks the installation business date and current state. An incomplete
 amount and currency pair is a field refusal with exit code 2. Online erasure preview and interactive
-review acquire the token from the current case. Automation can supply it from a file with
-`--erasure-review-token-file PATH`, or supply it directly with `--erasure-review-token`.
-For structured calls, inspect the invocation and response schemas before writing an adapter. Keep
-stdout machine frames separate from stderr guidance. Each machine reply ends with LF. Batch input
+review acquire the token from the current case. Automation accepts `--erasure-review-token-file PATH`
+or `--erasure-review-token`.
+
+Successful output goes to stdout. Usage errors, text-mode failures and refusals, and human guidance
+go to stderr. JSON reply frames, including failures, go to stdout. CSV uses stdout for data and
+stderr for failures. Each machine reply ends with LF. Inspect the invocation and response schemas
+before writing a structured adapter. Batch input
 has a 131,072-byte allocation per frame excluding LF. A preceding CR counts, and EOF may end the
 last frame. Call counts all stdin bytes against the same allocation. Invocation and response
 schemas publish `x-claimgrind-cli-framing`, including the wrapper depth and reply-byte headroom.
@@ -810,13 +834,21 @@ one correlated `NOT_SENT` frame with step `CONFIRMATION` and exits 130. This inc
 In the shell, Ctrl-C returns to the command prompt after publishing the frame. SIGTERM publishes the
 frame before exiting when stdout is available.
 
-Use individual frames for per-request outcomes. At clean EOF batch returns 4 for pending or
-unresolved results, 64 for a local precondition failure, 3 for a definite failure, 2 for a refusal,
-or 0 for completed success, in that order. An empty batch completes with 0. A pending operation
-lookup does not stop later frames. Both `call` and `batch` label assigned operation IDs on stderr.
+When `call` or `batch` supplies the UUIDv7 for an `operation.execute` input that omitted
+`operationId`, it flushes `operation-id <uuid>` followed by LF to stderr before the first
+dispatch. The UUID is lowercase and hyphenated. Retain it and use `operation get` if stdout does
+not deliver the correlated frame. The line records dispatch intent. Use the operation outcome
+to establish whether the write was recorded.
+
+Use individual frames for per-request outcomes. At clean EOF the batch exit precedence is 4 for
+pending or unresolved results, 78 for a local configuration failure, 64 for a local precondition
+failure such as a malformed frame, 3 for a definite failure, 2 for a refusal, and 0 for success. A local configuration failure has delivery state `NOT_SENT`. Invalid service replies
+and contract mismatches use exit 3 when delivery is definite. A dispatched write without a
+conclusive result uses exit 4. An empty batch completes with 0. A pending operation lookup does
+not stop later frames.
 An uncertain write, cancellation, unexpected internal failure, output failure, or an oversized
 line without a bounded delimiter stops processing. Earlier complete frames remain readable. A
-closed or incomplete stdout causes failure. If the CLI received an accepted reply, it exits 3 and
+closed or incomplete stdout causes failure. If the reply confirmed recording, the CLI exits 3 and
 reports the recorded operation ID on stderr. A write with no conclusive reply preserves exit 4 and
 recovery guidance. Pre-dispatch cancellation exits 130 and an unexpected internal failure exits 70.
 Authentication failure before dispatch exits 3 with its cause in a `NOT_SENT` frame. Supply an
@@ -876,6 +908,47 @@ Text acquired from files, stdin or an editor is passed as an assigned value and 
 option. Contextual read-form hints include required acquisition placeholders such as
 `<operation-id>`. Replace the placeholder with the intended value.
 
+### CLI configuration
+
+Run `claimgrind configure --show` for a text table of effective settings and their sources. Select
+`--format json` for structured output. Plain `configure` requires at least one setting, and
+`configure --language en` can set a preference on its own. Run `claimgrind help configure` for
+arguments and `claimgrind help configuration` for the profile location and environment bindings.
+
+Supply an HTTPS service origin, with an optional trailing slash. ClaimGrind uses and stores the
+canonical origin. Copy the OIDC issuer identifier exactly as published by discovery, including
+case and any trailing slash. ClaimGrind uses a parsed HTTPS URL for transport and compares the
+configured identifier verbatim with discovery. Keep client secrets outside the profile in a private file and set
+`CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` to its absolute path for automation.
+
+Remove a bad environment override to use the profile setting again. If ClaimGrind refuses the
+profile file, create and select a fresh private directory before configuring the new profile.
+The original profile remains available for inspection or restoration.
+
+```sh
+claimgrind_profile_home="$(umask 077 && mktemp -d)" &&
+  export XDG_CONFIG_HOME="$claimgrind_profile_home"
+```
+
+A custom CLI trust root applies only to a local HTTPS origin. A trust-scope
+failure gives a command that copies the saved profile to a fresh directory, removes
+the root for the refused endpoint, and clears that endpoint's environment override.
+For example, the repair for a public service origin is:
+
+```sh
+claimgrind_copy_home="$(umask 077 && mktemp -d)" &&
+  claimgrind configure --copy-with-system-trust "$claimgrind_copy_home" --trust-endpoint service &&
+  export XDG_CONFIG_HOME="$claimgrind_copy_home" &&
+  unset CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE
+```
+
+Use `--trust-endpoint oidc` for the issuer. Omitting `--trust-endpoint` removes both
+roots from the copy. The copy requires an absolute destination directory, keeps the
+original profile, and refuses to overwrite an existing destination profile. If
+several copies compete for one destination, only the one that publishes the profile
+succeeds. The destination filesystem must support hard links. Other environment
+overrides retain their precedence.
+
 ### CLI language and display locale
 
 Human CLI output selects wording independently from dates, times, numbers and money.
@@ -884,13 +957,16 @@ After `--` they are ordinary arguments. Use `--display-locale`, `CLAIMGRIND_DISP
 or `claimgrind configure --display-locale de-DE`. The finite shared display-locale catalog is printed
 in command help. Selection uses flag, environment, profile `displayLocale`, then the selected
 language's regional default. An explicit unsupported selected locale refuses visibly, including
-offline preparation. `claimgrind configure --show` reports effective public settings and their sources, including the display locale. Use `claimgrind configure --show --format json` for machine-readable output.
+offline preparation, shell startup, and valid frames sent to `call` or `batch`.
+Offline help remains available with a usable display locale when the profile or its locale
+preference cannot be used. `claimgrind configure --show` reports effective public settings and
+their sources, including the display locale. Use `--format json` for machine-readable output.
 
 The wording selection uses `--language`, `CLAIMGRIND_LANGUAGE`, profile `language`, then `LC_ALL`,
 `LC_MESSAGES` and `LANG` through supported language matching. For example,
 `claimgrind case get REF --language en --display-locale lv-LV` uses English wording with Latvian
-date and numeric conventions. CLI and Web use medium dates for the selected display locale. Each shell
-command resolves a fresh immutable presentation context; review, paging, receipts and recovery keep
+date and numeric conventions. CLI and Web use medium dates for the selected display locale. Explicit preferences at shell startup
+are defaults for commands in that shell. Each command resolves a fresh presentation context; review, paging, receipts and recovery keep
 that command's context. If the client's timezone database lacks the supplied installation zone,
 observation output shows the same instant explicitly labelled UTC; the server's business date is
 retained. Changing a preference does not reinterpret a previously authored amount or

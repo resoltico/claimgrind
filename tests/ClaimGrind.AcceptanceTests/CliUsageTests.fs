@@ -157,7 +157,7 @@ let smoke =
             let checkResult =
                 recover ([ "check"; "70000000-0000-4000-8000-000000000001" ] @ options)
 
-            Expect.equal checkResult.ExitCode 3 "Recovery check requires service configuration"
+            Expect.equal checkResult.ExitCode 78 "Recovery check requires service configuration"
             Expect.isEmpty checkResult.StandardError "An admitted JSON recovery check uses stdout"
             use reply = Text.Json.JsonDocument.Parse checkResult.StandardOutput
 

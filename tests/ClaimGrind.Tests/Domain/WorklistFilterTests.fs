@@ -13,6 +13,35 @@ let tests =
     testList
         "worklist search and facets"
         [
+            testCase "every case view has its declared work order" (fun () ->
+                let expected =
+                    Map.ofList
+                        [
+                            CaseView.NeedsAttention, CaseListOrder.NextReminder
+                            CaseView.Mine, CaseListOrder.NextReminder
+                            CaseView.Overdue, CaseListOrder.NextReminder
+                            CaseView.DueToday, CaseListOrder.NextReminder
+                            CaseView.NoPendingReminder, CaseListOrder.Received
+                            CaseView.Unassigned, CaseListOrder.Received
+                            CaseView.Undecided, CaseListOrder.Received
+                            CaseView.DecidedUnpaid, CaseListOrder.Received
+                            CaseView.Closed, CaseListOrder.Recent
+                            CaseView.Voided, CaseListOrder.Recent
+                            CaseView.All, CaseListOrder.Recent
+                        ]
+
+                Expect.equal
+                    (CaseView.all
+                     |> List.map (fun view -> view, CaseView.defaultOrder view)
+                     |> Map.ofList)
+                    expected
+                    "All declared views"
+
+                Expect.equal
+                    (CaseListFilter.effectiveOrder CaseListFilter.empty<string>)
+                    CaseListOrder.Recent
+                    "No view uses the All order")
+
             testCase "search admission counts Unicode scalars and keeps name policy" (fun () ->
                 Expect.isOk
                     (CaseSearchText.parse (String.replicate 100 "🙂"))
@@ -180,7 +209,7 @@ let tests =
                         [ CaseStatus.Opened ]
                         [ CaseProgress.Decided ]
                         (Some "RĪGA")
-                        CaseListOrder.Recent
+                        (Some CaseListOrder.Recent)
                     |> CaseListFilter.admit
                     |> admitted
 

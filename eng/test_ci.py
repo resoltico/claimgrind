@@ -2,16 +2,158 @@ import contextlib
 from copy import deepcopy
 import io
 import json
+import os
 from pathlib import Path
+import re
+import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
-from ci_policy import browser_matrix, check_dotnet_servicing, gate_failures, qualification
+from acceptance_shards import BROWSER_CASE, JOB_MINUTES, SESSION_MINUTES, manifest, plan as check_shards
+from scale import check_csv_cases, check_growth, deep_page_rows, growth_failures, main as scale_main, page_scan_rows
+
+from ci_policy import (
+    browser_matrix, check_dotnet_servicing, gate_failures, native_platforms, platform_failures,
+    pinned_node_image, qualification, release_targets,
+)
 from validate_advisories import expected_frameworks, findings
 
 
 class QualificationTests(unittest.TestCase):
+    def test_dispatch_plan_uses_the_pinned_node_from_the_deployment_dockerfile(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "outputs"
+            subprocess.run(
+                [sys.executable, "eng/ci_policy.py", "plan"],
+                cwd=root,
+                env=os.environ | {"EVENT_NAME": "workflow_dispatch", "GITHUB_OUTPUT": str(output)},
+                check=True,
+            )
+            outputs = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
+
+        version = (root / ".node-version").read_text(encoding="utf-8").strip()
+        self.assertRegex(outputs["node_image"], rf"^node:{re.escape(version)}(?:-[^@]+)?@sha256:[0-9a-f]{{64}}$")
+        self.assertIn(outputs["node_image"], (root / "deployment/Dockerfile").read_text(encoding="utf-8"))
+        self.assertEqual(outputs["compose_restart"], "true")
+        self.assertEqual(json.loads(outputs["native_acceptance"]), {"shard": list(manifest())})
+        self.assertEqual(int(outputs["native_acceptance_job_minutes"]), JOB_MINUTES)
+
+    def test_native_acceptance_matrix_matches_manifest(self):
+        shards = manifest()
+        self.assertEqual(len(shards), 4)
+        self.assertGreaterEqual(JOB_MINUTES - SESSION_MINUTES, 5)
+
+    def test_native_coverage_rejects_missing_overlapping_and_stale_tests(self):
+        tests = ["one", "two", BROWSER_CASE]
+        check_shards({"a": ["one"], "b": ["two"]}, tests)
+        for assignments, failure in (
+            ({"a": ["one"]}, r"Unassigned=\['two'"),
+            ({"a": ["one", "two"], "b": ["one"]}, r"multiply assigned=\['one'"),
+            ({"a": ["one", "two", "retired"]}, r"undiscovered=\['retired'"),
+        ):
+            with self.subTest(assignments=assignments):
+                with self.assertRaisesRegex(ValueError, failure):
+                    check_shards(assignments, tests)
+
+    def test_scale_csv_rejects_a_duplicate_and_an_omission_at_the_correct_row_count(self):
+        check_csv_cases(b"policyNumber\r\nSYN-0000001\r\nSYN-0000000\r\n", 2)
+        with self.assertRaisesRegex(ValueError, "duplicate or unexpected"):
+            check_csv_cases(b"policyNumber\nSYN-0000000\nSYN-0000000\n", 2)
+        with self.assertRaisesRegex(ValueError, "missing"):
+            check_csv_cases(b"policyNumber\nSYN-0000000\n", 2)
+
+    def test_scale_csv_requires_well_formed_records_with_the_header_width(self):
+        check_csv_cases(b'policyNumber,claimant\r\nSYN-0000000,"First ""quoted"" line\r\nSecond line"\r\n', 1)
+        for record, failure in (
+            (b'SYN-0000000,"unterminated', "malformed"),
+            (b'SYN-0000000,Alpha"Beta\r\n', "malformed"),
+            (b'SYN-0000000,Alpha,EXTRA\n', "different width"),
+            (b'SYN-0000000\n', "different width"),
+        ):
+            with self.subTest(record=record), self.assertRaisesRegex(ValueError, failure):
+                check_csv_cases(b"policyNumber,claimant\n" + record, 1)
+
+    def test_scale_rejects_unqualified_samples_before_accessing_storage(self):
+        for sizes in (["200", "2000"], ["2000", "20200"]):
+            arguments = ["scale", "--config", "config", "--cli", "claimgrind", "--sizes", *sizes]
+            with (self.subTest(sizes=sizes), patch.object(sys, "argv", arguments),
+                  patch("scale.benchmark") as benchmark, contextlib.redirect_stderr(io.StringIO()) as errors,
+                  self.assertRaises(SystemExit) as failure):
+                scale_main()
+            self.assertEqual(failure.exception.code, 2)
+            self.assertIn("unrecognized arguments: --sizes", errors.getvalue())
+            benchmark.assert_not_called()
+
+    def test_scale_can_seed_one_case_without_benchmarking(self):
+        args = ["scale", "--config", "config", "--cli", "claimgrind", "--seed-only", "1"]
+        with patch.object(sys, "argv", args), patch("scale.benchmark") as benchmark:
+            scale_main()
+        benchmark.assert_called_once_with(Path("config").resolve(), Path("claimgrind").resolve(), False, 1)
+
+    def test_scale_checks_indexed_work_separately_from_aggregate_growth(self):
+        def sample(cases, requests, page_rows=51, paged=3, bounded=2):
+            return {"cases": cases, "writeSeconds": 10, "verifySeconds": 6 * cases / 2000,
+                    "pagePlans": {"ALL": {"rowsVisited": page_rows}},
+                    "requestSeconds": {"list/ALL": requests, "summary": requests},
+                    "pagedCsvSeconds": paged, "csvSeconds": bounded}
+
+        small = sample(2000, .1)
+        middle = sample(12000, .6, paged=18, bounded=12)
+        large = sample(20200, 1, paged=30, bounded=None)
+        check_growth([small, middle, large])
+        with self.assertRaisesRegex(ValueError, "ALL page rows"):
+            check_growth([small, middle, {**large, "pagePlans": {"ALL": {"rowsVisited": 510}}}])
+        with self.assertRaisesRegex(ValueError, "pagedCsvSeconds"):
+            check_growth([small, middle, {**large, "pagedCsvSeconds": 2500}])
+        with self.assertRaisesRegex(ValueError, "csvSeconds"):
+            check_growth([small, {**middle, "csvSeconds": 72}, large])
+        with self.assertRaisesRegex(ValueError, "two sizes"):
+            check_growth([small, large])
+
+    def test_scale_page_plan_checks_actual_scan_work(self):
+        index_scan = {"Node Type": "Index Scan", "Relation Name": "cases",
+                      "Index Name": "cases_recent", "Actual Rows": 51,
+                      "Rows Removed by Filter": 8, "Actual Loops": 1}
+        self.assertEqual(page_scan_rows({"Node Type": "Limit", "Plans": [index_scan]}, "cases_recent"), 59)
+        with self.assertRaisesRegex(ValueError, "without sorting"):
+            page_scan_rows({"Node Type": "Sort", "Plans": [index_scan]}, "cases_recent")
+        with self.assertRaisesRegex(ValueError, "must use cases_recent"):
+            page_scan_rows({**index_scan, "Node Type": "Seq Scan"}, "cases_recent")
+
+    def test_scale_deep_page_allows_a_bounded_sort_and_rejects_prefix_scanning(self):
+        scan = {"Node Type": "Index Scan", "Relation Name": "cases",
+                "Actual Rows": 51, "Actual Loops": 1}
+        sort = {"Node Type": "Sort", "Actual Rows": 51, "Actual Loops": 1, "Plans": [scan]}
+        page = {"Node Type": "Limit", "Actual Rows": 51, "Actual Loops": 1, "Plans": [sort]}
+        self.assertEqual(deep_page_rows(page, 50), 51)
+        with self.assertRaisesRegex(ValueError, "exceeds .* candidate"):
+            deep_page_rows({**page, "Plans": [{**sort, "Plans": [
+                {**scan, "Rows Removed by Filter": 20000},
+            ]}]}, 50)
+        with self.assertRaisesRegex(ValueError, "exceeds .* candidate"):
+            deep_page_rows({**page, "Plans": [{**sort, "Plans": [
+                {"Node Type": "Nested Loop", "Actual Rows": 20000, "Actual Loops": 1, "Plans": [scan]},
+            ]}]}, 50)
+
+    def test_node_image_requires_one_digest_pinned_stage(self):
+        digest = "a" * 64
+        pinned = f"FROM --platform=$BUILDPLATFORM node:26.15.0-bookworm@sha256:{digest} AS node"
+        unpinned = pinned.replace(f"@sha256:{digest}", "")
+        for dockerfile in (
+            pinned.replace(" AS node", " AS another_stage"),
+            pinned + "\n" + pinned,
+            pinned + "\n" + unpinned,
+            unpinned,
+            pinned.replace(digest, "a" * 63),
+        ):
+            with self.subTest(dockerfile=dockerfile):
+                with self.assertRaisesRegex(ValueError, "Expected one digest-pinned Node stage"):
+                    pinned_node_image(dockerfile)
+
     def test_playwright_updates_require_complete_firefox_qualification(self):
         firefox = {"engine": "firefox", "shard": "1/1"}
         self.assertIn(firefox, browser_matrix(False, True))
@@ -20,26 +162,67 @@ class QualificationTests(unittest.TestCase):
     def test_dotnet_servicing_rejects_mismatched_images_and_packages(self):
         dockerfile = (
             "FROM mcr.microsoft.com/dotnet/sdk:11.0.102 AS sdk\n"
-            "FROM mcr.microsoft.com/dotnet/aspnet:11.0.2-resolute-chiseled-extra AS runtime"
+            "FROM mcr.microsoft.com/dotnet/aspnet:11.0.2-alpine3.24-extra AS runtime"
         )
-        workflow = "mcr.microsoft.com/dotnet/sdk:11.0.102-alpine3.24"
+        alpine = (
+            "image: mcr.microsoft.com/dotnet/sdk:11.0.102-alpine3.24@sha256:0\n"
+            "runtime: mcr.microsoft.com/dotnet/runtime:11.0.2-alpine3.24-extra@sha256:0"
+        )
         props = (
             '<Project><PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.2" />'
             '<PackageVersion Include="Microsoft.OpenApi" Version="3.11.1" /></Project>'
         )
-        check_dotnet_servicing("11.0.102", dockerfile, workflow, ET.fromstring(props))
+        check_dotnet_servicing("11.0.102", dockerfile, alpine, ET.fromstring(props))
 
-        for invalid_dockerfile, invalid_workflow, invalid_props, message in (
-            (dockerfile.replace("11.0.102", "11.0.101"), workflow, props, "expected one .NET sdk image"),
-            (dockerfile.replace("11.0.2-", "11.0.1-"), workflow, props, "expected one .NET aspnet image"),
-            (dockerfile, workflow.replace("11.0.102", "11.0.101"), props, "expected one .NET sdk image"),
-            (dockerfile, workflow, props.replace("11.0.2", "11.0.1"), "expected Microsoft.Extensions.Configuration"),
+        for invalid_dockerfile, invalid_alpine, invalid_props, message in (
+            (dockerfile.replace("11.0.102", "11.0.101"), alpine, props, "Dockerfile: expected one .NET sdk image"),
+            (dockerfile.replace("11.0.2-", "11.0.1-"), alpine, props, "Dockerfile: expected one .NET aspnet image"),
+            (dockerfile, alpine.replace("11.0.102", "11.0.101"), props, "action.yml: expected one .NET sdk image"),
+            (dockerfile, alpine.replace("11.0.2-", "11.0.1-"), props, "action.yml: expected one .NET runtime image"),
+            (dockerfile, alpine + "\nmcr.microsoft.com/dotnet/runtime:11.0.2", props, "expected one .NET runtime"),
+            (dockerfile, alpine, props.replace("11.0.2", "11.0.1"), "expected Microsoft.Extensions.Configuration"),
         ):
             with self.subTest(message=message):
                 with self.assertRaisesRegex(ValueError, message):
                     check_dotnet_servicing(
-                        "11.0.102", invalid_dockerfile, invalid_workflow, ET.fromstring(invalid_props)
+                        "11.0.102", invalid_dockerfile, invalid_alpine, ET.fromstring(invalid_props)
                     )
+
+    def test_every_release_target_runs_on_its_native_platform(self):
+        targets = release_targets(
+            "<PropertyGroup><RuntimeIdentifiers>linux-musl-x64;linux-musl-arm64;osx-arm64</RuntimeIdentifiers>"
+        )
+        self.assertEqual(targets, ["linux-musl-x64", "linux-musl-arm64", "osx-arm64"])
+        x64 = {"rid": "linux-musl-x64", "os": "ubuntu-24.04", "container": "alpine", "platform": "linux/amd64"}
+        arm64 = {
+            "rid": "linux-musl-arm64", "os": "ubuntu-24.04-arm", "container": "alpine", "platform": "linux/arm64",
+        }
+        mac = {"rid": "osx-arm64", "os": "macos-15", "container": "", "platform": ""}
+        self.assertEqual(native_platforms(False, targets), [x64, arm64])
+        self.assertEqual(native_platforms(True, targets), [x64, arm64, mac])
+
+        for invalid in (
+            targets + ["linux-x64"], targets + ["linux-arm64"], targets + ["osx-arm64"], [],
+        ):
+            with self.subTest(targets=invalid), self.assertRaises(ValueError):
+                if not invalid:
+                    release_targets("<Project />")
+                else:
+                    native_platforms(True, invalid)
+
+        self.assertEqual(platform_failures({"include": [x64, arm64]}, False, targets), [])
+        self.assertEqual(platform_failures({"include": [x64, arm64, mac]}, True, targets), [])
+        for platforms, full in (
+            ({"include": [x64]}, False),
+            ({"include": [x64, arm64]}, True),
+            ({"include": [x64, arm64 | {"os": "ubuntu-24.04"}]}, False),
+            ({"include": [x64, arm64 | {"platform": "linux/amd64"}]}, False),
+            ({"include": [arm64, x64]}, False),
+        ):
+            with self.subTest(platforms=platforms, full=full):
+                self.assertTrue(platform_failures(platforms, full, targets))
+        # Removing a target from the CLI project removes its qualification but never passes a stale matrix.
+        self.assertTrue(platform_failures({"include": [x64, arm64]}, False, ["linux-musl-x64"]))
 
     def test_changes_require_only_applicable_pr_checks(self):
         for path in (
@@ -53,6 +236,16 @@ class QualificationTests(unittest.TestCase):
                     {"docs_only": False, "advisories": True, "compose_restart": True},
                 )
 
+        self.assertEqual(
+            qualification("pull_request", [".github/actions/alpine/action.yml"]),
+            {"docs_only": False, "advisories": True, "compose_restart": False},
+        )
+        for path in ("eng/check-server-image.sh", "eng/capture-image-evidence.sh"):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    qualification("pull_request", [path]),
+                    {"docs_only": False, "advisories": False, "compose_restart": True},
+                )
         self.assertEqual(
             qualification("pull_request", ["contracts/client.ts", "web/src/main.tsx"]),
             {"docs_only": False, "advisories": False, "compose_restart": True},
@@ -70,7 +263,7 @@ class QualificationTests(unittest.TestCase):
         success = {
             name: {"result": "success"}
             for name in (
-                "configuration", "lint", "unit", "release_artifacts", "integration", "server",
+                "configuration", "lint", "unit", "release_artifacts", "distribution", "integration", "server",
                 "frontend", "acceptance_native", "acceptance", "advisories", "compose_restart",
             )
         }
@@ -105,12 +298,12 @@ class AdvisoryTests(unittest.TestCase):
             project.parent.mkdir()
             solution = root / "Example.slnx"
             solution.write_text('<Solution><Project Path="src/Test.fsproj" /></Solution>', encoding="utf-8")
-            targets = {"net11.0": {}, "net11.0/linux-x64": {}, "net10.0": {}}
+            targets = {"net11.0": {}, "net11.0/linux-musl-x64": {}, "net10.0": {}}
             project.with_name("packages.lock.json").write_text(
                 json.dumps({"dependencies": targets}), encoding="utf-8"
             )
             self.assertEqual(expected_frameworks(solution), {project.resolve(): {"net10.0", "net11.0"}})
-            targets["net11.0/linux-x64"]["Example.Dependency"] = {"type": "Transitive", "resolved": "1.0.0"}
+            targets["net11.0/linux-musl-x64"]["Example.Dependency"] = {"type": "Transitive", "resolved": "1.0.0"}
             project.with_name("packages.lock.json").write_text(
                 json.dumps({"dependencies": targets}), encoding="utf-8"
             )

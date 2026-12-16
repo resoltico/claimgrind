@@ -580,8 +580,8 @@
     "machineMade": true
   },
   "diagnostic.NOT_AUTHORIZED": {
-    "text": "需要下列角色之一：{required}。請向擁有者申請存取權限。",
-    "source": "4adee7dfb5d8",
+    "text": "需要下列角色之一：{required}。",
+    "source": "932877859f08",
     "machineMade": true
   },
   "diagnostic.OPERATION_ID_REQUIRED": {
@@ -1407,6 +1407,11 @@
   "notice.notAccepted": {
     "text": "此更改未記入目前的歷程記錄。 從備份還原後，請先由維運人員確認還原後的歷程記錄涵蓋先前的結果，再重複這項更改。",
     "source": "a91c7c51f54b",
+    "machineMade": true
+  },
+  "notice.outcomeCheckRequired": {
+    "text": "無法確認此更改是否已記錄。請使用原始操作 ID 查詢該操作。",
+    "source": "3c602261e7d5",
     "machineMade": true
   },
   "notice.outcomeUnknown": {
@@ -2395,8 +2400,8 @@
     "machineMade": true
   },
   "input.order.rule": {
-    "text": "依參考編號、案件資料的最新更改、收到日期或最早的待處理提醒日期排序。更改由新到舊排列。收到日期和提醒日期由早到晚排列，沒有日期的排在最後。相同時依參考編號排列。",
-    "source": "9bf08ffbeef7",
+    "text": "依參考編號、案件資料的最新更改、收到日期或最早的待處理提醒日期排序。更改由新到舊排列。收到日期和提醒日期由早到晚排列，沒有日期的排在最後。相同時依參考編號排列。如果未選擇排序方式，則使用所選檢視的預設順序。",
+    "source": "9a919648bf83",
     "machineMade": true
   },
   "input.order.hint": {
@@ -5865,8 +5870,8 @@
     "machineMade": true
   },
   "notice.receiptUnavailable": {
-    "text": "無法取得回執。請使用原始操作 ID 查詢該操作。",
-    "source": "f23e5cdf6158",
+    "text": "更改已記錄。無法取得回執。請使用原始操作 ID 查詢該操作。",
+    "source": "6cb433514387",
     "machineMade": true
   },
   "input.cases.label": {
@@ -6497,6 +6502,51 @@
   "label.count.fieldsToCheck.other": {
     "text": "有 {count} 個欄位需要檢查。",
     "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "notice.next.correctInput": {
+    "text": "更正所列輸入問題後重試。",
+    "source": "2c034083a7d5",
+    "machineMade": true
+  },
+  "notice.next.readCurrent": {
+    "text": "重試前請查閱並審閱當前記錄。",
+    "source": "6d91ac78825c",
+    "machineMade": true
+  },
+  "notice.next.retrySafe": {
+    "text": "請原樣重試同一請求。",
+    "source": "6971123a315b",
+    "machineMade": true
+  },
+  "notice.next.investigate": {
+    "text": "請停止操作，並聯絡管理員調查。",
+    "source": "5b8f17a04e98",
+    "machineMade": true
+  },
+  "notice.next.askAccess": {
+    "text": "請向擁有者申請存取權限。",
+    "source": "905050e35d5b",
+    "machineMade": true
+  },
+  "notice.next.reviewLatest": {
+    "text": "請先查閱最新記錄並審閱更改，再重試。",
+    "source": "d232a68f0042",
+    "machineMade": true
+  },
+  "notice.next.refreshPrecondition": {
+    "text": "請讀取目前的紀錄，然後重新審閱更改。",
+    "source": "3592557ebc93",
+    "machineMade": true
+  },
+  "diagnostic.CHOICE_REQUIRED": {
+    "text": "請選擇一個選項。",
+    "source": "0a2d6b586843",
+    "machineMade": true
+  },
+  "input.order.default": {
+    "text": "檢視預設順序",
+    "source": "eba66bc69b62",
     "machineMade": true
   },
   "diagnostic.RECEIVED_DATE_FUTURE": {

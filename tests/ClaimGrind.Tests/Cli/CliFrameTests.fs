@@ -52,8 +52,8 @@ let mintedIdentity =
 
         Expect.equal
             (Encoding.UTF8.GetString(errors.ToArray()))
-            ("Operation ID: " + operation.ToString("D") + "\n")
-            "The assigned ID is named once without claiming acceptance")
+            ("operation-id " + operation.ToString("D") + "\n")
+            "The machine operation ID is emitted once before acceptance")
 
 let private deliveryKnowledge () =
     use output = new MemoryStream()
@@ -135,12 +135,10 @@ let private partialOutputKnowledge () =
         Expect.isFalse published "Recovery cleanup waits for a complete published result"
 
         if code = 4 then
-            let failure = replyJson (errors.ToArray())
-
-            Expect.equal
-                (failure.GetProperty("delivery").GetString())
-                "UNCERTAIN"
-                "Safe fallback reports the write"
+            Expect.stringContains
+                (System.Text.Encoding.UTF8.GetString(errors.ToArray()))
+                "operation get"
+                "A failed stdout frame leaves actionable recovery guidance on stderr"
 
         use brokenErrors = new PartialOutput()
         let both = FrameDelivery(output, brokenErrors, "en")

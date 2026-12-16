@@ -1,3 +1,4 @@
+import { changeConsequence } from "../protocol/delivery";
 import { waitUntil } from "../utils/waitUntil";
 import { service } from "../api/service";
 import type { RecoveryRecord, RecoveryScope } from "../protocol/recoveryJournal";
@@ -425,11 +426,9 @@ const start = (
       AbortSignal.any([request.signal, signal]),
     );
   const backoff = (reply: RecoveryReply, previousFailures: number) => {
-    const terminal =
-      reply.kind === "outcome" &&
-      (reply.value.outcome.kind === "ACCEPTED" || reply.value.outcome.kind === "NOT_ACCEPTED");
+    const { settlesRecovery } = changeConsequence(reply);
     const now = Date.now();
-    return terminal
+    return settlesRecovery
       ? { next: 0, failures: 0 }
       : {
           next: now + nextDelay(reply, previousFailures, now),

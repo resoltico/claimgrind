@@ -24,39 +24,119 @@
     "source": "b52b0a24f7df",
     "machineMade": true
   },
-  "cli.configuration.saved": {
-    "text": "配置已保存。",
-    "source": "6b5b3c69e02d",
+  "cli.configuration.missing": {
+    "text": "必须设置 {setting}。",
+    "source": "28d5703de7bf",
     "machineMade": true
   },
-  "cli.configuration.profileFile": {
-    "text": "配置文件: {path}",
-    "source": "11665a7c5694",
+  "cli.configuration.httpsRequired": {
+    "text": "{setting} 必须是绝对 HTTPS 网址。",
+    "source": "9ad0491c3fd0",
     "machineMade": true
   },
-  "cli.configuration.language": {
-    "text": "生效语言: {value} ({source})",
-    "source": "eefa4bb59ba1",
+  "cli.configuration.urlComponentsRefused": {
+    "text": "{setting} 不得包含用户信息、查询或片段。",
+    "source": "a75d593b3926",
     "machineMade": true
   },
-  "cli.configuration.displayLocale": {
-    "text": "生效的显示区域: {value} ({source})",
-    "source": "f69657508c3e",
+  "cli.configuration.originRequired": {
+    "text": "{setting} 必须是不含路径的 HTTPS 源。",
+    "source": "8b9763702222",
     "machineMade": true
   },
-  "cli.configuration.present": {
-    "text": "已提供",
-    "source": "43f9b89c0b9d",
+  "cli.configuration.issuerExactMatch": {
+    "text": "{setting} 必须与提供方的签发者标识符完全一致，包括大小写和末尾斜杠。",
+    "source": "7109f8d45952",
     "machineMade": true
   },
-  "cli.configuration.unset": {
-    "text": "未设置",
-    "source": "8d2dd4e8c7ca",
+  "cli.configuration.clientIdBlank": {
+    "text": "{setting} 必须包含客户端标识符。",
+    "source": "3fe73e047b1f",
     "machineMade": true
   },
-  "cli.configurationIssue": {
-    "text": "{setting}：{issue}。",
-    "source": "400400a0cc9b",
+  "cli.configuration.clientIdPadded": {
+    "text": "{setting} 首尾不得有空白字符。",
+    "source": "7e5eb936dc5b",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdTooLong": {
+    "text": "{setting} 的长度不得超过 {limit} 个 UTF-16 代码单元。",
+    "source": "6650831355ec",
+    "machineMade": true
+  },
+  "cli.configuration.authModeUnknown": {
+    "text": "{setting} 必须使用以下值之一：{allowed}。",
+    "source": "df3680d73c1c",
+    "machineMade": true
+  },
+  "cli.configuration.absolutePathRequired": {
+    "text": "{setting} 必须是绝对文件路径。",
+    "source": "5f253603bff5",
+    "machineMade": true
+  },
+  "cli.configuration.privateInputRefused": {
+    "text": "ClaimGrind 无法将 {setting} 指定的文件作为私有输入文件读取。",
+    "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootInvalid": {
+    "text": "{setting} 必须指向有效的 PEM 证书颁发机构证书。",
+    "source": "cfbf98c532e4",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootRequiresLocalEndpoint": {
+    "text": "{setting} 只允许用于本地 HTTPS 端点。",
+    "source": "267c89231790",
+    "machineMade": true
+  },
+  "cli.configuration.languageUnknown": {
+    "text": "{setting} 必须指定一种受支持的语言：{allowed}。",
+    "source": "2737974fc1b6",
+    "machineMade": true
+  },
+  "cli.configuration.displayLocaleUnknown": {
+    "text": "{setting} 必须指定一种受支持的显示区域设置：{allowed}。",
+    "source": "c5745a8a5d46",
+    "machineMade": true
+  },
+  "cli.configuration.profileInvalid": {
+    "text": "ClaimGrind 无法读取或写入有效的私有 {setting} 文件。",
+    "source": "ecba0e99ac81",
+    "machineMade": true
+  },
+  "cli.configuration.profileLocationInvalid": {
+    "text": "ClaimGrind 需要绝对配置目录才能找到 {setting}。",
+    "source": "7de8d19b9247",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "请为 {setting} 指定目标目录的绝对路径。",
+    "source": "650e518de3ce",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "{setting} 的目标目录已有配置文件。",
+    "source": "f3f337b0e4c5",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "ClaimGrind 无法在 {setting} 的目标目录写入私有配置文件。",
+    "source": "d00917483c28",
+    "machineMade": true
+  },
+  "cli.configuration.platformUnsupported": {
+    "text": "ClaimGrind 需要 macOS 或 Linux 才能在远程命令中使用 {setting}。",
+    "source": "dfb0b53c9e56",
+    "machineMade": true
+  },
+  "cli.configuration.runConfigurationCommand": {
+    "text": "请运行 `{command}`。",
+    "source": "7260e31938e2",
+    "machineMade": true
+  },
+  "cli.configuration.configureSettingRequired": {
+    "text": "请至少提供一项设置。",
+    "source": "9e75ff3f7110",
     "machineMade": true
   },
   "cli.delivery.unresolved": {
@@ -72,11 +152,6 @@
   "cli.failure.CANCELLED": {
     "text": "请求已取消。",
     "source": "cef7146670a6",
-    "machineMade": true
-  },
-  "cli.failure.CONFIGURATION_INVALID": {
-    "text": "CLI 配置无效。",
-    "source": "cbc456852dbe",
     "machineMade": true
   },
   "cli.failure.CONTRACT_MISMATCH": {
@@ -200,8 +275,8 @@
     "machineMade": true
   },
   "cli.help.call": {
-    "text": "`call` 从标准输入读取一个 JSON 请求；`batch` 每行读取一个请求。\n如果更改请求没有操作 ID，CLI 会创建并输出 ID。\n准确格式和限制见 {documentation}。\n请从 stdout 的各个帧读取相应请求的结果，并用 batch 的退出码判断整次运行。输入结束时，优先顺序为待定结果 (4)、本地前提条件失败 (64)、确定失败 (3)、拒绝 (2) 和成功 (0)。写入无法确认、操作取消、无法确定安全的帧边界或输出失败时，批处理停止。机器可读输出失败时退出码为 3，仍有写入未确认时为 4。",
-    "source": "a9f3d0bc8fd5",
+    "text": "`call` 从标准输入读取一个 JSON 请求；`batch` 每行读取一个请求。\n如果更改请求没有操作 ID，CLI 会创建并输出 ID。\n准确格式和限制见 {documentation}。\n请从 stdout 的各个帧读取相应请求的结果，并用 batch 的退出码判断整次运行。输入结束时，优先顺序为待定结果 (4)、本地配置失败 (78)、本地前提条件失败 (64)、确定失败 (3)、拒绝 (2) 和成功 (0)。写入无法确认、操作取消、无法确定安全的帧边界或输出失败时，批处理停止。机器可读输出失败时退出码为 3，仍有写入未确认时为 4。",
+    "source": "963bd716251d",
     "machineMade": true
   },
   "cli.help.commands": {
@@ -524,47 +599,7 @@
     "source": "a339111148f7",
     "machineMade": true
   },
-  "cli.next.correctInput": {
-    "text": "更正所列输入问题后重试。",
-    "source": "2c034083a7d5",
-    "machineMade": true
-  },
-  "cli.next.readCurrent": {
-    "text": "重试前请查阅并审阅当前记录。",
-    "source": "6d91ac78825c",
-    "machineMade": true
-  },
-  "cli.next.retrySafe": {
-    "text": "请原样重试同一请求。",
-    "source": "6971123a315b",
-    "machineMade": true
-  },
-  "cli.next.investigate": {
-    "text": "请停止操作，并联系管理员调查。",
-    "source": "5b8f17a04e98",
-    "machineMade": true
-  },
-  "cli.next.askAccess": {
-    "text": "请联系所有者检查您的访问权限。",
-    "source": "a18257b39d89",
-    "machineMade": true
-  },
-  "cli.next.askRoles": {
-    "text": "请联系所有者授予 {roles} 角色。",
-    "source": "1519ea1bb543",
-    "machineMade": true
-  },
-  "cli.next.reviewLatest": {
-    "text": "请先查阅最新记录并审阅更改，再重试。",
-    "source": "d232a68f0042",
-    "machineMade": true
-  },
-  "cli.next.reviewCommand": {
-    "text": "请运行 {command} 并审阅更改。",
-    "source": "cf870c2bb8f5",
-    "machineMade": true
-  },
-  "cli.next.conflictMore": {
+  "cli.text.conflictMore": {
     "text": "还有更多更改；请运行 {command}。",
     "source": "bc8d51b8ce45",
     "machineMade": true
@@ -575,8 +610,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} 成功。\n{rejected} 请求被拒绝。\n{failed} 已确认失败。请查看回复。\n{unknown} 结果未知；请检查原始操作。\n{usage} 用法错误。\n{internalError} 本地 CLI 错误。\n{cancelled} 已取消。",
-    "source": "30dc23097536",
+    "text": "{success} 成功。\n{rejected} 请求被拒绝。\n{failed} 已确认失败。请查看回复。\n{unknown} 结果未知；请检查原始操作。\n{usage} 用法错误。\n{internalError} 本地 CLI 错误。\n{configuration} 请先修正本地配置，再重试。\n{cancelled} 已取消。",
+    "source": "60247c11e750",
     "machineMade": true
   },
   "cli.family.payment": {
@@ -719,7 +754,7 @@
     "source": "b1798c9cad20",
     "machineMade": true
   },
-  "cli.usage.runHelp": {
+  "cli.text.runCommand": {
     "text": "运行 {command}。",
     "source": "66cccfc35cda",
     "machineMade": true
@@ -817,6 +852,11 @@
   "cli.usage.confirmationRequired": {
     "text": "请使用 --confirm {value}。",
     "source": "32a82133bf0d",
+    "machineMade": true
+  },
+  "cli.configuration.saved": {
+    "text": "已将 {settings} 保存到 {profile}。",
+    "source": "3b16de1c295b",
     "machineMade": true
   },
   "cli.help.option.erasureTokenFile": {

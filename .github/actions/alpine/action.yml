@@ -1,0 +1,87 @@
+name: ClaimGrind Alpine qualification
+description: >-
+  Runs verification stages for a linux-musl release target inside the pinned Alpine .NET SDK on the
+  runner's native CPU, and runs a release archive in the pinned runtime-only Alpine image.
+
+inputs:
+  rid:
+    description: The linux-musl release target this runner qualifies natively.
+    required: true
+  platform:
+    description: The container platform of the runner's native CPU.
+    required: true
+  stages:
+    description: Space-separated eng/verify.sh stages.
+    required: true
+  distribution:
+    description: Directory of release files to qualify for the target; empty to qualify none.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Require the native runner CPU
+      shell: bash
+      env:
+        RID: ${{ inputs.rid }}
+      run: bash eng/require-platform.sh --host "$RID"
+    - name: Run verification in the Alpine SDK
+      shell: bash
+      env:
+        RID: ${{ inputs.rid }}
+        PLATFORM: ${{ inputs.platform }}
+        STAGES: ${{ inputs.stages }}
+        DISTRIBUTION: ${{ inputs.distribution }}
+      run: |
+        set -euo pipefail
+        expected_sdk="$(sed -nE 's/^[[:space:]]*"version":[[:space:]]*"([^"]+)".*/\1/p' global.json)"
+        distribution=()
+        if [[ -n "$DISTRIBUTION" ]]; then
+          distribution=(--volume "$DISTRIBUTION:/distribution:ro" --env CLAIMGRIND_DISTRIBUTION_DIRECTORY=/distribution)
+        fi
+        # The tmpfs is a different filesystem from the container's /tmp, where attachment
+        # publication stages, so its hard link fails as it does for any other filesystem.
+        docker run --rm --platform "$PLATFORM" --env CI=true --env NO_COLOR=1 \
+          --env CLAIMGRIND_EXPECTED_SDK="$expected_sdk" \
+          --env CLAIMGRIND_EXPECTED_RID="$RID" \
+          --env CLAIMGRIND_REPORT_OWNER="$(id -u):$(id -g)" \
+          --env CLAIMGRIND_ATTACHMENT_TEST_CROSS_DEVICE_DIRECTORY=/attachment-fixture \
+          --env STAGES="$STAGES" \
+          --tmpfs /attachment-fixture:rw,mode=1777 \
+          ${distribution[@]+"${distribution[@]}"} \
+          --volume "$PWD:/workspace" --workdir /workspace \
+          mcr.microsoft.com/dotnet/sdk:11.0.101-alpine3.24@sha256:92a0af16d2c12d44bcbac29e985153764654e7242a42f3627cb5e03aa0a71a73 \
+          sh -euc '
+            # Keep private report modes while allowing the host runner to retain evidence.
+            restore_report_owner() {
+              if [ -d /workspace/artifacts/verification ]; then
+                chown -R "$CLAIMGRIND_REPORT_OWNER" /workspace/artifacts/verification
+              fi
+            }
+            trap restore_report_owner EXIT
+            apk add --no-cache bash=5.3.9-r1 util-linux-misc=2.42.3-r1 python3=3.14.11-r0 tar=1.35-r5
+            test "$(dotnet --version)" = "$CLAIMGRIND_EXPECTED_SDK"
+            git config --global --add safe.directory /workspace
+            # shellcheck disable=SC2086 # Stage names are words.
+            bash eng/verify.sh $STAGES
+          '
+    - name: Run the release archive in the runtime-only image
+      if: inputs.distribution != ''
+      shell: bash
+      env:
+        RID: ${{ inputs.rid }}
+        PLATFORM: ${{ inputs.platform }}
+        DISTRIBUTION: ${{ inputs.distribution }}
+      run: |
+        set -euo pipefail
+        cli="$(mktemp -d)"
+        trap 'rm -rf -- "$cli"' EXIT
+        # The unprivileged container user reads the extracted archive.
+        chmod 0755 "$cli"
+        tar -xzf "$DISTRIBUTION/claimgrind-cli-$RID.tar.gz" -C "$cli"
+        docker run --rm --platform "$PLATFORM" --network none --read-only --user 65534:65534 \
+          --tmpfs /tmp:rw,mode=1777 --env HOME=/tmp --env NO_COLOR=1 \
+          --volume "$cli:/opt/claimgrind:ro" --volume "$PWD/eng/smoke-cli-archive.sh:/smoke.sh:ro" \
+          mcr.microsoft.com/dotnet/runtime:11.0.1-alpine3.24-extra@sha256:f13eaef50307a49c7ec233bd28e7d86747e65be0f171f92e707f7e67f856e857 \
+          sh /smoke.sh /opt/claimgrind/claimgrind

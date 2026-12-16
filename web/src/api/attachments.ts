@@ -231,13 +231,7 @@ export const attachmentNotice = (result: ApiResult<TransferOutcome>): Notice | n
   if (outcome.kind === "REJECTED") {
     return { kind: "human", advice: outcome.rejection.advice };
   }
-  return {
-    kind: "human",
-    advice: {
-      message: { messageId: outcome.fault.messageId, arguments: [] },
-      action: outcome.fault.action,
-    },
-  };
+  return { kind: "fault", fault: outcome.fault };
 };
 
 /** Resolve only assets identified by the viewer build. The frame supplies neither a URL nor credentials. */

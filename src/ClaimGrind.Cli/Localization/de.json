@@ -24,39 +24,119 @@
     "source": "b52b0a24f7df",
     "machineMade": true
   },
-  "cli.configuration.saved": {
-    "text": "Konfiguration gespeichert.",
-    "source": "6b5b3c69e02d",
+  "cli.configuration.missing": {
+    "text": "{setting} muss gesetzt sein.",
+    "source": "28d5703de7bf",
     "machineMade": true
   },
-  "cli.configuration.profileFile": {
-    "text": "Profildatei: {path}",
-    "source": "11665a7c5694",
+  "cli.configuration.httpsRequired": {
+    "text": "{setting} muss eine absolute HTTPS-URL sein.",
+    "source": "9ad0491c3fd0",
     "machineMade": true
   },
-  "cli.configuration.language": {
-    "text": "Wirksame Sprache: {value} ({source})",
-    "source": "eefa4bb59ba1",
+  "cli.configuration.urlComponentsRefused": {
+    "text": "{setting} darf keine Benutzerinformationen, Abfrage oder Fragmentkennung enthalten.",
+    "source": "a75d593b3926",
     "machineMade": true
   },
-  "cli.configuration.displayLocale": {
-    "text": "Wirksames Anzeigegebietsschema: {value} ({source})",
-    "source": "f69657508c3e",
+  "cli.configuration.originRequired": {
+    "text": "{setting} muss ein HTTPS-Ursprung ohne Pfad sein.",
+    "source": "8b9763702222",
     "machineMade": true
   },
-  "cli.configuration.present": {
-    "text": "Vorhanden",
-    "source": "43f9b89c0b9d",
+  "cli.configuration.issuerExactMatch": {
+    "text": "{setting} muss einschließlich Groß- und Kleinschreibung und abschließendem Schrägstrich exakt mit der Ausstellerkennung des Anbieters übereinstimmen.",
+    "source": "7109f8d45952",
     "machineMade": true
   },
-  "cli.configuration.unset": {
-    "text": "Nicht festgelegt",
-    "source": "8d2dd4e8c7ca",
+  "cli.configuration.clientIdBlank": {
+    "text": "{setting} muss eine Client-ID enthalten.",
+    "source": "3fe73e047b1f",
     "machineMade": true
   },
-  "cli.configurationIssue": {
-    "text": "{setting}: {issue}.",
-    "source": "400400a0cc9b",
+  "cli.configuration.clientIdPadded": {
+    "text": "{setting} darf keine führenden oder nachgestellten Leerzeichen enthalten.",
+    "source": "7e5eb936dc5b",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdTooLong": {
+    "text": "{setting} darf höchstens {limit} UTF-16-Codeeinheiten lang sein.",
+    "source": "6650831355ec",
+    "machineMade": true
+  },
+  "cli.configuration.authModeUnknown": {
+    "text": "Für {setting} ist einer dieser Werte erforderlich: {allowed}.",
+    "source": "df3680d73c1c",
+    "machineMade": true
+  },
+  "cli.configuration.absolutePathRequired": {
+    "text": "{setting} muss ein absoluter Dateipfad sein.",
+    "source": "5f253603bff5",
+    "machineMade": true
+  },
+  "cli.configuration.privateInputRefused": {
+    "text": "ClaimGrind konnte die über {setting} angegebene Datei nicht als private Eingabedatei lesen.",
+    "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootInvalid": {
+    "text": "{setting} muss auf ein gültiges CA-Zertifikat im PEM-Format verweisen.",
+    "source": "cfbf98c532e4",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootRequiresLocalEndpoint": {
+    "text": "{setting} ist nur für einen lokalen HTTPS-Endpunkt zulässig.",
+    "source": "267c89231790",
+    "machineMade": true
+  },
+  "cli.configuration.languageUnknown": {
+    "text": "{setting} muss eine unterstützte Sprache angeben: {allowed}.",
+    "source": "2737974fc1b6",
+    "machineMade": true
+  },
+  "cli.configuration.displayLocaleUnknown": {
+    "text": "{setting} muss ein unterstütztes Anzeigegebietsschema angeben: {allowed}.",
+    "source": "c5745a8a5d46",
+    "machineMade": true
+  },
+  "cli.configuration.profileInvalid": {
+    "text": "ClaimGrind konnte keine gültige private Datei {setting} lesen oder schreiben.",
+    "source": "ecba0e99ac81",
+    "machineMade": true
+  },
+  "cli.configuration.profileLocationInvalid": {
+    "text": "ClaimGrind benötigt einen absoluten Konfigurationspfad, um {setting} zu finden.",
+    "source": "7de8d19b9247",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "Geben Sie für {setting} ein absolutes Zielverzeichnis an.",
+    "source": "650e518de3ce",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "Das Ziel für {setting} enthält bereits ein Profil.",
+    "source": "f3f337b0e4c5",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "ClaimGrind konnte im Ziel für {setting} kein privates Profil schreiben.",
+    "source": "d00917483c28",
+    "machineMade": true
+  },
+  "cli.configuration.platformUnsupported": {
+    "text": "ClaimGrind benötigt macOS oder Linux, um {setting} für entfernte Befehle zu verwenden.",
+    "source": "dfb0b53c9e56",
+    "machineMade": true
+  },
+  "cli.configuration.runConfigurationCommand": {
+    "text": "Führen Sie `{command}` aus.",
+    "source": "7260e31938e2",
+    "machineMade": true
+  },
+  "cli.configuration.configureSettingRequired": {
+    "text": "Geben Sie mindestens eine Einstellung an.",
+    "source": "9e75ff3f7110",
     "machineMade": true
   },
   "cli.delivery.unresolved": {
@@ -72,11 +152,6 @@
   "cli.failure.CANCELLED": {
     "text": "Die Anfrage wurde abgebrochen.",
     "source": "cef7146670a6",
-    "machineMade": true
-  },
-  "cli.failure.CONFIGURATION_INVALID": {
-    "text": "Die CLI-Konfiguration ist ungültig.",
-    "source": "cbc456852dbe",
     "machineMade": true
   },
   "cli.failure.CONTRACT_MISMATCH": {
@@ -200,8 +275,8 @@
     "machineMade": true
   },
   "cli.help.call": {
-    "text": "`call` liest eine JSON-Anfrage von stdin; `batch` liest eine Anfrage pro Zeile.\nFehlt einer Änderungsanfrage die Vorgangs-ID, erstellt die CLI eine und gibt sie aus.\nFormat und Grenzen: {documentation}.\nDen Ausgang einer Anfrage zeigt ihr stdout-Frame, den des gesamten Laufs der Exitcode von batch. Am Eingabeende gilt die Reihenfolge ausstehendes Ergebnis (4), lokale Voraussetzung nicht erfüllt (64), eindeutiger Fehler (3), Ablehnung (2) und Erfolg (0). Ein unbestätigter Schreibvorgang, Abbruch, eine fehlende sichere Framegrenze oder ein Ausgabefehler beendet den Stapel. Bei fehlgeschlagener Maschinenausgabe gilt 3, bei unbestätigtem Schreibvorgang 4.",
-    "source": "a9f3d0bc8fd5",
+    "text": "`call` liest eine JSON-Anfrage von stdin; `batch` liest eine Anfrage pro Zeile.\nFehlt einer Änderungsanfrage die Vorgangs-ID, erstellt die CLI eine und gibt sie aus.\nFormat und Grenzen: {documentation}.\nDen Ausgang einer Anfrage zeigt ihr stdout-Frame, den des gesamten Laufs der Exitcode von batch. Am Eingabeende gilt die Reihenfolge ausstehendes Ergebnis (4), lokaler Konfigurationsfehler (78), lokale Voraussetzung nicht erfüllt (64), eindeutiger Fehler (3), Ablehnung (2) und Erfolg (0). Ein unbestätigter Schreibvorgang, Abbruch, eine fehlende sichere Framegrenze oder ein Ausgabefehler beendet den Stapel. Bei fehlgeschlagener Maschinenausgabe gilt 3, bei unbestätigtem Schreibvorgang 4.",
+    "source": "963bd716251d",
     "machineMade": true
   },
   "cli.help.commands": {
@@ -524,47 +599,7 @@
     "source": "a339111148f7",
     "machineMade": true
   },
-  "cli.next.correctInput": {
-    "text": "Korrigieren Sie die gemeldeten Eingaben und versuchen Sie es erneut.",
-    "source": "2c034083a7d5",
-    "machineMade": true
-  },
-  "cli.next.readCurrent": {
-    "text": "Lesen und prüfen Sie den aktuellen Eintrag, bevor Sie es erneut versuchen.",
-    "source": "6d91ac78825c",
-    "machineMade": true
-  },
-  "cli.next.retrySafe": {
-    "text": "Wiederholen Sie genau dieselbe Anfrage.",
-    "source": "6971123a315b",
-    "machineMade": true
-  },
-  "cli.next.investigate": {
-    "text": "Halten Sie an und bitten Sie einen Administrator, die Ursache zu untersuchen.",
-    "source": "5b8f17a04e98",
-    "machineMade": true
-  },
-  "cli.next.askAccess": {
-    "text": "Bitten Sie einen Inhaber, Ihren Zugriff zu prüfen.",
-    "source": "a18257b39d89",
-    "machineMade": true
-  },
-  "cli.next.askRoles": {
-    "text": "Bitten Sie einen Inhaber um die Rolle {roles}.",
-    "source": "1519ea1bb543",
-    "machineMade": true
-  },
-  "cli.next.reviewLatest": {
-    "text": "Lesen Sie den neuesten Eintrag und prüfen Sie die Änderungen, bevor Sie es erneut versuchen.",
-    "source": "d232a68f0042",
-    "machineMade": true
-  },
-  "cli.next.reviewCommand": {
-    "text": "Führen Sie {command} aus und prüfen Sie die Änderungen.",
-    "source": "cf870c2bb8f5",
-    "machineMade": true
-  },
-  "cli.next.conflictMore": {
+  "cli.text.conflictMore": {
     "text": "Weitere Änderungen — führen Sie {command} aus.",
     "source": "bc8d51b8ce45",
     "machineMade": true
@@ -575,8 +610,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} Erfolg.\n{rejected} Anfrage abgelehnt.\n{failed} Eindeutiger Fehler. Prüfen Sie die Antwort.\n{unknown} Ergebnis unbekannt; prüfen Sie den ursprünglichen Vorgang.\n{usage} Aufruffehler.\n{internalError} Lokaler CLI-Fehler.\n{cancelled} Abgebrochen.",
-    "source": "30dc23097536",
+    "text": "{success} Erfolg.\n{rejected} Anfrage abgelehnt.\n{failed} Eindeutiger Fehler. Prüfen Sie die Antwort.\n{unknown} Ergebnis unbekannt; prüfen Sie den ursprünglichen Vorgang.\n{usage} Aufruffehler.\n{internalError} Lokaler CLI-Fehler.\n{configuration} Korrigieren Sie die lokale Konfiguration, bevor Sie es erneut versuchen.\n{cancelled} Abgebrochen.",
+    "source": "60247c11e750",
     "machineMade": true
   },
   "cli.family.payment": {
@@ -719,7 +754,7 @@
     "source": "b1798c9cad20",
     "machineMade": true
   },
-  "cli.usage.runHelp": {
+  "cli.text.runCommand": {
     "text": "Führen Sie {command} aus.",
     "source": "66cccfc35cda",
     "machineMade": true
@@ -817,6 +852,11 @@
   "cli.usage.confirmationRequired": {
     "text": "Verwenden Sie --confirm {value}.",
     "source": "32a82133bf0d",
+    "machineMade": true
+  },
+  "cli.configuration.saved": {
+    "text": "Die Änderungen an {settings} wurden in {profile} gespeichert.",
+    "source": "3b16de1c295b",
     "machineMade": true
   },
   "cli.help.option.erasureTokenFile": {

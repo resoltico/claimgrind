@@ -3,6 +3,7 @@ namespace ClaimGrind.Cli
 open ClaimGrind.CommandLine
 
 open ClaimGrind.Domain
+open ClaimGrind.Application.Contracts
 open ClaimGrind.Json
 open ClaimGrind.Wire
 open ClaimGrind.Presentation
@@ -61,6 +62,12 @@ module CliReply =
             Result = result
         }
 
+    let private replied (consequence: ChangeConsequence) =
+        if consequence.MayHaveRecorded then
+            DeliveryState.Uncertain
+        else
+            DeliveryState.Delivered
+
     let result invocation reply =
         ServiceReply.read (Frames.endpoint invocation) reply
         |> Result.mapError (fun _ -> CliFailure.InvalidResponse)
@@ -85,20 +92,12 @@ module CliReply =
             else
                 Ok typed)
         |> Result.map (fun typed ->
-            let delivery =
-                if Frames.outcome reply = Some "OUTCOME_UNKNOWN" then
-                    DeliveryState.Uncertain
-                else
-                    DeliveryState.Delivered
+            let delivery = ChangeConsequence.reply typed.Class |> fst |> replied
 
             frame invocation delivery (FrameResult.Reply typed) |> encoded)
 
     let serviceFailure invocation (failure: HostFailure) =
-        let delivery =
-            if failure.Phase = Some ExecutionPhase.NotStarted then
-                DeliveryState.Delivered
-            else
-                DeliveryState.Uncertain
+        let delivery = ChangeConsequence.hostFailure failure.Phase |> replied
 
         frame invocation delivery (FrameResult.HostFailure failure) |> encoded
 
@@ -122,6 +121,17 @@ module CliReply =
             HostContractIdentity = reply.HostContractIdentity
             AfterPublication = reply.AfterPublication
         }
+
+    let transportFailure invocation dispatched reply =
+        let consequence = ChangeConsequence.transportFailure (Some dispatched)
+
+        let delivery =
+            if consequence.MayHaveRecorded then
+                DeliveryState.Uncertain
+            else
+                DeliveryState.NotSent
+
+        forAttempt invocation delivery reply
 
     let preparation invocation step cause =
         FrameResult.PreparationFailure { Step = step; Cause = cause }

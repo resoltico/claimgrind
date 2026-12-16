@@ -1,3 +1,4 @@
+import { replyKinds } from "@contracts/client";
 import type { HumanDocument } from "@contracts/client";
 import { apiEndpoints, requestEndpoint, resultNotice } from "../api/service";
 import { allActions, operationActions, type OperationAffordance } from "./affordances";
@@ -46,7 +47,7 @@ const reminderAction = async (
     { target: effect.target, reminderId },
     signal,
   );
-  if (result.kind !== "outcome" || result.value.outcome.kind !== "SUCCEEDED") {
+  if (result.kind !== "outcome" || result.value.outcome.kind !== replyKinds.SUCCEEDED) {
     return { kind: "failed", notice: resultNotice(result), refused: isDisclosureRefused(result) };
   }
   return matchingAction(effect, result.value.outcome.document);
@@ -101,7 +102,7 @@ export const readConflict = async (
       { target: effect.target },
       controller.signal,
     );
-    if (result.kind !== "outcome" || result.value.outcome.kind !== "SUCCEEDED") {
+    if (result.kind !== "outcome" || result.value.outcome.kind !== replyKinds.SUCCEEDED) {
       return {
         type: "CONFLICT_READ_FAILED",
         ...common,

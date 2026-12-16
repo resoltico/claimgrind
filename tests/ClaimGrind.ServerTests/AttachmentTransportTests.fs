@@ -244,7 +244,9 @@ let private csrf () =
                 member _.AuthenticateAsync(_, _) =
                     let scheme = "Cookies"
                     let identity = ClaimsIdentity([ Claim("sub", "synthetic-upload") ], scheme)
-                    let ticket = AuthenticationTicket(ClaimsPrincipal identity, scheme)
+                    let properties = AuthenticationProperties()
+                    BrowserTicket.bind properties BrowserCredential.StatusOnly
+                    let ticket = AuthenticationTicket(ClaimsPrincipal identity, properties, scheme)
                     Task.FromResult(AuthenticateResult.Success ticket)
 
                 member _.ChallengeAsync(_, _, _) = Task.CompletedTask
@@ -1288,6 +1290,7 @@ let private hostTransfer () =
         let origin = ClaimGrind.TestSupport.TestServerFixture.origin
         let issuer = ClaimGrind.TestSupport.TestServerFixture.oidc.Issuer
         use! database = OidcCoreFixture.createFor issuer.AbsoluteUri "synthetic-human"
+        do! database.WaitForFreshBrowserProof()
 
         let mutable cut = None
         let mutable withholdAcknowledgement = false
@@ -1325,10 +1328,13 @@ let private hostTransfer () =
             new ClaimGrind.TestSupport.TestServerFixture.Host(
                 true,
                 forActor = actorWithWriteCut,
-                installationId = database.InstallationId
+                installationId = database.InstallationId,
+                sessions = database.Sessions
             )
 
-        use! login = host.SendResponse(HttpMethod.Post, "/__test/login", None, [])
+        use! login =
+            host.SendResponse(HttpMethod.Post, "/__test/login?protected=true", None, [])
+
         Expect.equal login.StatusCode HttpStatusCode.OK "Browser session is admitted"
 
         use! bootstrap =

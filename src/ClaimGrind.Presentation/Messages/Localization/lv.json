@@ -580,8 +580,8 @@
     "machineMade": true
   },
   "diagnostic.NOT_AUTHORIZED": {
-    "text": "Nepieciešama viena no šīm lomām: {required}. Lūdziet īpašniekam piekļuvi.",
-    "source": "4adee7dfb5d8",
+    "text": "Nepieciešama viena no šīm lomām: {required}.",
+    "source": "932877859f08",
     "machineMade": true
   },
   "diagnostic.OPERATION_ID_REQUIRED": {
@@ -1415,8 +1415,13 @@
     "machineMade": true
   },
   "notice.receiptUnavailable": {
-    "text": "Apliecinājums nav pieejams. Atrodiet izmaiņas, izmantojot sākotnējo operācijas ID.",
-    "source": "f23e5cdf6158",
+    "text": "Izmaiņas ir reģistrētas. Apliecinājums nav pieejams. Atrodiet izmaiņas, izmantojot sākotnējo operācijas ID.",
+    "source": "6cb433514387",
+    "machineMade": true
+  },
+  "notice.outcomeCheckRequired": {
+    "text": "Neizdevās apstiprināt, vai šī izmaiņa tika reģistrēta. Atrodiet izmaiņas, izmantojot sākotnējo operācijas ID.",
+    "source": "3c602261e7d5",
     "machineMade": true
   },
   "notice.outcomeUnknown": {
@@ -2530,8 +2535,8 @@
     "machineMade": true
   },
   "input.order.rule": {
-    "text": "Kārtojiet pēc atsauces, pēdējās lietas faktu izmaiņas, saņemšanas datuma vai agrākā neizpildītā atgādinājuma datuma. Faktu izmaiņas kārto no jaunākajām. Saņemšanas un atgādinājumu datumus kārto no senākajiem, un trūkstošie datumi ir beigās. Vienādus ierakstus kārto pēc atsauces.",
-    "source": "9bf08ffbeef7",
+    "text": "Kārtojiet pēc atsauces, pēdējās lietas faktu izmaiņas, saņemšanas datuma vai agrākā neizpildītā atgādinājuma datuma. Faktu izmaiņas kārto no jaunākajām. Saņemšanas un atgādinājumu datumus kārto no senākajiem, un trūkstošie datumi ir beigās. Vienādus ierakstus kārto pēc atsauces. Ja secība nav izvēlēta, izmanto atlasītā skata noklusējuma secību.",
+    "source": "9a919648bf83",
     "machineMade": true
   },
   "input.order.hint": {
@@ -6497,6 +6502,51 @@
   "label.count.fieldsToCheck.other": {
     "text": "Jāpārbauda {count} lauki.",
     "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "notice.next.correctInput": {
+    "text": "Izlabojiet norādītos laukus un mēģiniet vēlreiz.",
+    "source": "2c034083a7d5",
+    "machineMade": true
+  },
+  "notice.next.readCurrent": {
+    "text": "Pirms atkārtotas darbības izlasiet un pārskatiet pašreizējo ierakstu.",
+    "source": "6d91ac78825c",
+    "machineMade": true
+  },
+  "notice.next.retrySafe": {
+    "text": "Atkārtojiet tieši to pašu pieprasījumu.",
+    "source": "6971123a315b",
+    "machineMade": true
+  },
+  "notice.next.investigate": {
+    "text": "Apturiet darbību un lūdziet administratoram pārbaudīt problēmu.",
+    "source": "5b8f17a04e98",
+    "machineMade": true
+  },
+  "notice.next.askAccess": {
+    "text": "Lūdziet īpašniekam piešķirt piekļuvi.",
+    "source": "905050e35d5b",
+    "machineMade": true
+  },
+  "notice.next.reviewLatest": {
+    "text": "Izlasiet jaunāko ierakstu un pārskatiet izmaiņas pirms atkārtotas darbības.",
+    "source": "d232a68f0042",
+    "machineMade": true
+  },
+  "notice.next.refreshPrecondition": {
+    "text": "Izlasiet pašreizējo ierakstu un vēlreiz pārskatiet izmaiņas.",
+    "source": "3592557ebc93",
+    "machineMade": true
+  },
+  "diagnostic.CHOICE_REQUIRED": {
+    "text": "Izvēlieties vienu no iespējām.",
+    "source": "0a2d6b586843",
+    "machineMade": true
+  },
+  "input.order.default": {
+    "text": "Skata noklusējums",
+    "source": "eba66bc69b62",
     "machineMade": true
   },
   "diagnostic.RECEIVED_DATE_FUTURE": {

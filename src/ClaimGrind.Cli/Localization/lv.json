@@ -54,39 +54,119 @@
     "source": "b52b0a24f7df",
     "machineMade": true
   },
-  "cli.configuration.saved": {
-    "text": "Iestatījumi saglabāti.",
-    "source": "6b5b3c69e02d",
+  "cli.configuration.missing": {
+    "text": "Jāiestata {setting}.",
+    "source": "28d5703de7bf",
     "machineMade": true
   },
-  "cli.configuration.profileFile": {
-    "text": "Profila fails: {path}",
-    "source": "11665a7c5694",
+  "cli.configuration.httpsRequired": {
+    "text": "{setting} jābūt absolūtam HTTPS URL.",
+    "source": "9ad0491c3fd0",
     "machineMade": true
   },
-  "cli.configuration.language": {
-    "text": "Spēkā esošā valoda: {value} ({source})",
-    "source": "eefa4bb59ba1",
+  "cli.configuration.urlComponentsRefused": {
+    "text": "{setting} nedrīkst ietvert lietotāja informāciju, vaicājumu vai fragmentu.",
+    "source": "a75d593b3926",
     "machineMade": true
   },
-  "cli.configuration.displayLocale": {
-    "text": "Spēkā esošā attēlošanas lokalizācija: {value} ({source})",
-    "source": "f69657508c3e",
+  "cli.configuration.originRequired": {
+    "text": "{setting} jābūt HTTPS izcelsmei bez ceļa.",
+    "source": "8b9763702222",
     "machineMade": true
   },
-  "cli.configuration.present": {
-    "text": "Ir norādīts",
-    "source": "43f9b89c0b9d",
+  "cli.configuration.issuerExactMatch": {
+    "text": "{setting} precīzi jāatbilst pakalpojuma sniedzēja izdevēja identifikatoram, ieskaitot reģistru un slīpsvītru beigās.",
+    "source": "7109f8d45952",
     "machineMade": true
   },
-  "cli.configuration.unset": {
-    "text": "Nav iestatīts",
-    "source": "8d2dd4e8c7ca",
+  "cli.configuration.clientIdBlank": {
+    "text": "{setting} jānorāda klienta identifikators.",
+    "source": "3fe73e047b1f",
     "machineMade": true
   },
-  "cli.configurationIssue": {
-    "text": "{setting}: {issue}.",
-    "source": "400400a0cc9b",
+  "cli.configuration.clientIdPadded": {
+    "text": "{setting} sākumā un beigās nedrīkst būt atstarpes.",
+    "source": "7e5eb936dc5b",
+    "machineMade": true
+  },
+  "cli.configuration.clientIdTooLong": {
+    "text": "{setting} garums nedrīkst pārsniegt {limit} UTF-16 koda vienības.",
+    "source": "6650831355ec",
+    "machineMade": true
+  },
+  "cli.configuration.authModeUnknown": {
+    "text": "{setting} jābūt kādai no šīm vērtībām: {allowed}.",
+    "source": "df3680d73c1c",
+    "machineMade": true
+  },
+  "cli.configuration.absolutePathRequired": {
+    "text": "{setting} jābūt absolūtam faila ceļam.",
+    "source": "5f253603bff5",
+    "machineMade": true
+  },
+  "cli.configuration.privateInputRefused": {
+    "text": "ClaimGrind nevarēja nolasīt {setting} norādīto failu kā privātu ievades failu.",
+    "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootInvalid": {
+    "text": "{setting} jānorāda derīgs sertifikācijas iestādes sertifikāts PEM formātā.",
+    "source": "cfbf98c532e4",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootRequiresLocalEndpoint": {
+    "text": "{setting} ir atļauts tikai lokālam HTTPS galapunktam.",
+    "source": "267c89231790",
+    "machineMade": true
+  },
+  "cli.configuration.languageUnknown": {
+    "text": "{setting} jānorāda kāda no atbalstītajām valodām: {allowed}.",
+    "source": "2737974fc1b6",
+    "machineMade": true
+  },
+  "cli.configuration.displayLocaleUnknown": {
+    "text": "{setting} jānorāda kāds no atbalstītajiem attēlošanas lokāles iestatījumiem: {allowed}.",
+    "source": "c5745a8a5d46",
+    "machineMade": true
+  },
+  "cli.configuration.profileInvalid": {
+    "text": "ClaimGrind nevarēja nolasīt vai ierakstīt derīgu privātu {setting} failu.",
+    "source": "ecba0e99ac81",
+    "machineMade": true
+  },
+  "cli.configuration.profileLocationInvalid": {
+    "text": "Lai atrastu {setting}, ClaimGrind vajag absolūtu konfigurācijas direktorija ceļu.",
+    "source": "7de8d19b9247",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationNotAbsolute": {
+    "text": "Opcijai {setting} norādiet mērķa direktoriju ar absolūtu ceļu.",
+    "source": "650e518de3ce",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationExists": {
+    "text": "Opcijas {setting} mērķa direktorijā jau ir profils.",
+    "source": "f3f337b0e4c5",
+    "machineMade": true
+  },
+  "cli.configuration.copyDestinationRefused": {
+    "text": "ClaimGrind nevarēja ierakstīt privātu profilu opcijas {setting} mērķa direktorijā.",
+    "source": "d00917483c28",
+    "machineMade": true
+  },
+  "cli.configuration.platformUnsupported": {
+    "text": "Lai izmantotu {setting} attālām komandām, ClaimGrind vajag macOS vai Linux.",
+    "source": "dfb0b53c9e56",
+    "machineMade": true
+  },
+  "cli.configuration.runConfigurationCommand": {
+    "text": "Izpildiet `{command}`.",
+    "source": "7260e31938e2",
+    "machineMade": true
+  },
+  "cli.configuration.configureSettingRequired": {
+    "text": "Norādiet vismaz vienu konfigurējamu iestatījumu.",
+    "source": "9e75ff3f7110",
     "machineMade": true
   },
   "cli.delivery.unresolved": {
@@ -102,11 +182,6 @@
   "cli.failure.CANCELLED": {
     "text": "Pieprasījums tika atcelts.",
     "source": "cef7146670a6",
-    "machineMade": true
-  },
-  "cli.failure.CONFIGURATION_INVALID": {
-    "text": "CLI konfigurācija nav derīga.",
-    "source": "cbc456852dbe",
     "machineMade": true
   },
   "cli.failure.CONTRACT_MISMATCH": {
@@ -230,8 +305,8 @@
     "machineMade": true
   },
   "cli.help.call": {
-    "text": "`call` nolasa vienu JSON pieprasījumu no standarta ievades; `batch` nolasa vienu pieprasījumu katrā rindā.\nJa izmaiņas pieprasījumam nav operācijas ID, CLI to izveido un izdrukā.\nPrecīzu formātu un ierobežojumus skatiet {documentation}.\nPieprasījuma rezultātu lasiet tā stdout kadrā, bet visas izpildes rezultātu nosakiet pēc batch izejas koda. Ievades beigās prioritāte ir neizlemtiem rezultātiem (4), neizpildītiem lokāliem priekšnoteikumiem (64), apstiprinātām kļūmēm (3), atteikumiem (2) un panākumiem (0). Neapstiprināts ieraksts, atcelšana, ievade bez drošas kadra robežas vai izvades kļūme aptur batch. Mašīnlasāmas izvades kļūme dod kodu 3 vai 4, ja ieraksts nav apstiprināts.",
-    "source": "a9f3d0bc8fd5",
+    "text": "`call` nolasa vienu JSON pieprasījumu no standarta ievades; `batch` nolasa vienu pieprasījumu katrā rindā.\nJa izmaiņas pieprasījumam nav operācijas ID, CLI to izveido un izdrukā.\nPrecīzu formātu un ierobežojumus skatiet {documentation}.\nPieprasījuma rezultātu lasiet tā stdout kadrā, bet visas izpildes rezultātu nosakiet pēc batch izejas koda. Ievades beigās prioritāte ir neizlemtiem rezultātiem (4), lokālās konfigurācijas kļūmēm (78), neizpildītiem lokāliem priekšnoteikumiem (64), apstiprinātām kļūmēm (3), atteikumiem (2) un panākumiem (0). Neapstiprināts ieraksts, atcelšana, ievade bez drošas kadra robežas vai izvades kļūme aptur batch. Mašīnlasāmas izvades kļūme dod kodu 3 vai 4, ja ieraksts nav apstiprināts.",
+    "source": "963bd716251d",
     "machineMade": true
   },
   "cli.help.commands": {
@@ -554,47 +629,7 @@
     "source": "a339111148f7",
     "machineMade": true
   },
-  "cli.next.correctInput": {
-    "text": "Izlabojiet norādītos laukus un mēģiniet vēlreiz.",
-    "source": "2c034083a7d5",
-    "machineMade": true
-  },
-  "cli.next.readCurrent": {
-    "text": "Pirms atkārtotas darbības izlasiet un pārskatiet pašreizējo ierakstu.",
-    "source": "6d91ac78825c",
-    "machineMade": true
-  },
-  "cli.next.retrySafe": {
-    "text": "Atkārtojiet tieši to pašu pieprasījumu.",
-    "source": "6971123a315b",
-    "machineMade": true
-  },
-  "cli.next.investigate": {
-    "text": "Apturiet darbību un lūdziet administratoram pārbaudīt problēmu.",
-    "source": "5b8f17a04e98",
-    "machineMade": true
-  },
-  "cli.next.askAccess": {
-    "text": "Lūdziet īpašniekam pārbaudīt jūsu piekļuvi.",
-    "source": "a18257b39d89",
-    "machineMade": true
-  },
-  "cli.next.askRoles": {
-    "text": "Lūdziet īpašniekam piešķirt lomu: {roles}.",
-    "source": "1519ea1bb543",
-    "machineMade": true
-  },
-  "cli.next.reviewLatest": {
-    "text": "Izlasiet jaunāko ierakstu un pārskatiet izmaiņas pirms atkārtotas darbības.",
-    "source": "d232a68f0042",
-    "machineMade": true
-  },
-  "cli.next.reviewCommand": {
-    "text": "Izpildiet {command} un pārskatiet izmaiņas.",
-    "source": "cf870c2bb8f5",
-    "machineMade": true
-  },
-  "cli.next.conflictMore": {
+  "cli.text.conflictMore": {
     "text": "Vairāk izmaiņu — izpildiet {command}.",
     "source": "bc8d51b8ce45",
     "machineMade": true
@@ -605,8 +640,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} Veiksmīgi.\n{rejected} Pieprasījums atteikts.\n{failed} Apstiprināta kļūme. Skatiet atbildi.\n{unknown} Iznākums nav zināms; pārbaudiet sākotnējo operāciju.\n{usage} Komandas lietojuma kļūda.\n{internalError} Lokāla CLI kļūda.\n{cancelled} Atcelts.",
-    "source": "30dc23097536",
+    "text": "{success} Veiksmīgi.\n{rejected} Pieprasījums atteikts.\n{failed} Apstiprināta kļūme. Skatiet atbildi.\n{unknown} Iznākums nav zināms; pārbaudiet sākotnējo operāciju.\n{usage} Komandas lietojuma kļūda.\n{internalError} Lokāla CLI kļūda.\n{configuration} Pirms mēģināt vēlreiz, izlabojiet lokālo konfigurāciju.\n{cancelled} Atcelts.",
+    "source": "60247c11e750",
     "machineMade": true
   },
   "cli.family.payment": {
@@ -719,7 +754,7 @@
     "source": "b1798c9cad20",
     "machineMade": true
   },
-  "cli.usage.runHelp": {
+  "cli.text.runCommand": {
     "text": "Palaidiet {command}.",
     "source": "66cccfc35cda",
     "machineMade": true
@@ -817,6 +852,11 @@
   "cli.usage.confirmationRequired": {
     "text": "Izmantojiet --confirm {value}.",
     "source": "32a82133bf0d",
+    "machineMade": true
+  },
+  "cli.configuration.saved": {
+    "text": "Iestatījumi {settings} ir saglabāti failā {profile}.",
+    "source": "3b16de1c295b",
     "machineMade": true
   },
   "cli.help.option.erasureTokenFile": {

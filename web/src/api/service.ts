@@ -1,3 +1,4 @@
+import { hostFailureConsequence } from "../protocol/delivery";
 import { waitUntil } from "../utils/waitUntil";
 import { captureBusinessDateObserver, type BusinessDateScope } from "./businessDateObservation";
 import type { PreparedRequest } from "../protocol/preparedRequest";
@@ -150,7 +151,7 @@ const retryRateLimited = async <T>(
   if (
     first.reply.kind !== "hostFailure" ||
     first.reply.failure.code !== "RATE_LIMITED" ||
-    first.reply.failure.phase !== "NOT_STARTED"
+    hostFailureConsequence(first.reply.failure.phase).mayHaveRecorded
   ) {
     return first;
   }

@@ -1,5 +1,6 @@
 module ClaimGrind.Tests.RetiredVocabularyTests
 
+open ClaimGrind.ValueFormat
 open Expecto
 open ClaimGrind.Wire
 open ClaimGrind.Presentation

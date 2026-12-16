@@ -1,7 +1,6 @@
 namespace ClaimGrind.Cli
 
 open ClaimGrind.CommandLine
-
 open ClaimGrind.Application.Contracts
 open ClaimGrind.Domain
 open ClaimGrind.Wire
@@ -16,6 +15,7 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
     =
     let gate = obj ()
     let mutable currentLanguage = language
+    let mutable textFailure = None
     let mutable interrupted = false
     let mutable potentiallyChanged = false
     let mutable recordedOperation: Guid option = None
@@ -80,10 +80,15 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
 
                 errors.Flush())
 
-    let writeWith (renderReply: CliReply -> byte array) (reply: CliReply) =
-        let uncertainChange =
-            Frames.verdict reply.Frame = ExitCode.OutcomeUnknown
-            && Frames.mayChange reply.Frame
+    let writeWith text (renderReply: CliReply -> byte array) (reply: CliReply) =
+        let destination =
+            if text && reply.ExitCode <> ExitCode.value ExitCode.Success then
+                errors
+            else
+                output
+
+        let consequence = Frames.changeConsequence reply.Frame
+        let uncertainChange = consequence.MayHaveRecorded && Frames.mayChange reply.Frame
 
         advance (fun () ->
             if reply.Frame.Delivery = DeliveryState.Delivered && not uncertainChange then
@@ -91,8 +96,7 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
 
             recordedOperation <-
                 if
-                    Frames.verdict reply.Frame = ExitCode.Success
-                    && reply.Frame.Delivery = DeliveryState.Delivered
+                    consequence.Settlement = OperationSettlement.Recorded
                     && Frames.isLedgerExecution reply.Frame
                 then
                     reply.Frame.OperationId
@@ -100,14 +104,14 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
                     None)
 
         CliDiscovery.withOutput (fun () ->
-            output.Write(renderReply reply)
-            output.WriteByte(byte '\n')
-            output.Flush())
+            destination.Write(renderReply reply)
+            destination.WriteByte(byte '\n')
+            destination.Flush())
 
         lock gate (fun () ->
             potentiallyChanged <- uncertainChange
 
-            if uncertainChange then
+            if uncertainChange && consequence.CanResendExact then
                 retryFrame ()
 
             if pending |> Option.exists (Frames.upload >> Option.isSome) then
@@ -127,7 +131,11 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
             dispatched <- false
             pending <- None
             confirmation <- None
-            currentLanguage <- language)
+            currentLanguage <- language
+            textFailure <- None)
+
+    member internal _.TextFailures(renderer: CliReply -> byte array) =
+        lock gate (fun () -> textFailure <- Some renderer)
 
     member _.BeginFrame() =
         advance (fun () ->
@@ -147,12 +155,9 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
             if Frames.reportsIdentity frame && not dispatched then
                 Frames.operationId frame
                 |> Option.iter (fun operation ->
-                    let label =
-                        MessageCatalogs.render currentLanguage "field.operationId.label" Map.empty
-
                     let bytes =
                         System.Text.Encoding.UTF8.GetBytes(
-                            label + ": " + operation.ToString("D") + "\n"
+                            "operation-id " + operation.ToString("D") + "\n"
                         )
 
                     errors.Write bytes
@@ -201,8 +206,8 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
         lock gate (fun () ->
             confirmation |> Option.map (fun cancelled -> cancelled.TrySetResult None))
 
-    member _.Write(reply: CliReply) = writeWith render reply
-    member internal _.WriteWith(renderReply, reply) = writeWith renderReply reply
+    member _.Write(reply: CliReply) = writeWith false render reply
+    member internal _.WriteWith(text, renderReply, reply) = writeWith text renderReply reply
 
     member _.Interrupt() =
         lock gate (fun () ->
@@ -223,7 +228,15 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
             lock gate (fun () -> potentiallyChanged, dispatched, pending, recordedOperation)
 
         match error with
-        | CliDiscovery.OutputFailed _ when not uncertain ->
+        | CliDiscovery.OutputFailed _ when uncertain ->
+            // A partial frame cannot be repaired by appending to the failed sink.
+            try
+                retryFrame ()
+            with _ ->
+                ()
+
+            ExitCode.value ExitCode.OutcomeUnknown
+        | CliDiscovery.OutputFailed _ ->
             try
                 recorded
                 |> Option.iter (fun id ->
@@ -238,8 +251,7 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
             with _ ->
                 ()
 
-            CliFailure.exitCode CliFailurePhase.Direct CliFailure.OutputFailed
-            |> ExitCode.value
+            CliFailure.exitCode CliFailure.OutputFailed |> ExitCode.value
         | _ ->
             let reply =
                 if uncertain then
@@ -263,8 +275,14 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
 
             try
                 lock gate (fun () ->
-                    errors.Write reply.Bytes
-                    errors.WriteByte(byte '\n')
+                    let destination, bytes =
+                        match textFailure with
+                        | Some renderer -> errors, renderer reply
+                        | None -> output, reply.Bytes
+
+                    destination.Write bytes
+                    destination.WriteByte(byte '\n')
+                    destination.Flush()
 
                     if uncertain then
                         retryFrame ()

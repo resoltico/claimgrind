@@ -5,7 +5,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 default_stages=(lint unit frontend workflows advisories integration acceptance)
 fast_stages=(lint unit frontend)
-valid_stages=("${default_stages[@]}" postgres server browsers acceptance-native acceptance-browser automation-contract)
+valid_stages=("${default_stages[@]}" postgres server browsers acceptance-native acceptance-browser automation-contract distribution scale)
 
 if [[ $# -eq 1 && "$1" == --help ]]; then
   printf 'Usage: bash eng/verify.sh [--help | --fast | STAGE ...]\n\n'
@@ -14,7 +14,7 @@ if [[ $# -eq 1 && "$1" == --help ]]; then
   printf 'Valid stages: %s\n\n' "${valid_stages[*]}"
   cat <<'EOF'
 Native acceptance selector
-  CLAIMGRIND_ACCEPTANCE_SHARD=walkthrough|remaining
+  CLAIMGRIND_ACCEPTANCE_SHARD=<name from eng/native-acceptance-shards.json>
 
 Browser selectors
   CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE=chromium|firefox|webkit
@@ -22,8 +22,16 @@ Browser selectors
   CLAIMGRIND_ACCEPTANCE_BROWSER_SHARD=<index>/<total> (applies to the selected engine)
   See eng/ci_policy.py for the hosted browser shard allocation.
 
-With no selectors, native acceptance runs both groups and browser acceptance
+With no selectors, native acceptance runs every declared shard and browser acceptance
 runs all engines. Firefox and WebKit run the @engine cases.
+
+Native platform qualification
+  CLAIMGRIND_EXPECTED_RID=<RID> requires unit and distribution to run natively on that
+    release target (see eng/require-platform.sh).
+  CLAIMGRIND_ATTACHMENT_TEST_CROSS_DEVICE_DIRECTORY=<directory> on a filesystem other than
+    the OS temporary directory; unit then requires the attachment fallback cases to pass.
+  CLAIMGRIND_DISTRIBUTION_DIRECTORY=<directory> from eng/build-release-artifacts.sh;
+    distribution qualifies and executes that release archive for CLAIMGRIND_EXPECTED_RID.
 EOF
   exit 0
 fi
@@ -96,6 +104,7 @@ done
 
 # MTP rejects empty discovery. Check the fresh report for partial completion.
 tests() ( # <project> [configuration] [timeout] [settings] [filter]
+  set -e
   umask 077
   local report_root="${PWD}/artifacts/verification"
   mkdir -p "${report_root}"
@@ -114,10 +123,33 @@ tests() ( # <project> [configuration] [timeout] [settings] [filter]
     --report-trx --report-trx-filename="${report}")
   local filter="${5:-}"
   if [[ -n "${filter}" ]]; then test_command+=(--filter "${filter}"); fi
+  local started=${SECONDS} result=0
   CLAIMGRIND_TEST_REPORT_DIRECTORY="${report_directory}" "${test_command[@]}" \
-    -- --settings="${PWD}/${4:-eng/expecto.runsettings}"
-  python3 eng/native_test_report.py "${report}"
+    -- --settings="${PWD}/${4:-eng/expecto.runsettings}" || result=$?
+  case "${stage}" in
+    acceptance-native | acceptance-browser)
+      local timeout_minutes="${3%m}" elapsed=$((SECONDS - started))
+      python3 eng/acceptance_shards.py timing "${stage} ${acceptance_scope:-all}" "${elapsed}" "$((timeout_minutes * 60))"
+      if [[ -f "${report}" ]]; then
+        python3 eng/native_test_report.py "${report}" --timings
+      fi ;;
+    *) : ;;
+  esac
+  if [[ "${result}" -ne 0 ]]; then return "${result}"; fi
+  local -a require_arguments=()
+  local name
+  for name in ${required_tests[@]+"${required_tests[@]}"}; do require_arguments+=(--require "${name}"); done
+  python3 eng/native_test_report.py "${report}" ${require_arguments[@]+"${require_arguments[@]}"}
 )
+
+# Cases a stage must observe passing by name, beyond the strict nonempty completed count.
+required_tests=()
+
+require_platform() {
+  if [[ -n "${CLAIMGRIND_EXPECTED_RID:-}" ]]; then
+    bash eng/require-platform.sh "${CLAIMGRIND_EXPECTED_RID}"
+  fi
+}
 
 native_restored=false
 restore_native() {
@@ -174,6 +206,7 @@ advisories() {
 
 unit() {
   local stage=unit project
+  require_platform
   python3 eng/versioning.py check
   python3 - <<'PYTHON'
 import sys
@@ -186,12 +219,38 @@ if any(suite.countTestCases() == 0 for suite in suites):
 result = unittest.TextTestRunner().run(unittest.TestSuite(suites))
 sys.exit(not result.wasSuccessful() or result.testsRun == 0 or bool(result.skipped or result.expectedFailures))
 PYTHON
+  local required_tests=()
+  if [[ -n "${CLAIMGRIND_ATTACHMENT_TEST_CROSS_DEVICE_DIRECTORY:-}" ]]; then
+    required_tests=(
+      "attachment client.exclusive output works where staging cannot hard-link to the destination"
+      "interactive shell session.Ctrl-C reports cancellation before attachment publication and success after it"
+    )
+  fi
   for project in "${unit_projects[@]}"; do
     restore_native "${project}"
     dotnet build "${project}" --configuration Debug --no-restore -p:Optimize=false
     tests "${project}" Debug 15m
   done
   bash eng/check-disclosure-boundary.sh
+}
+
+distribution() {
+  local stage=distribution
+  if [[ -z "${CLAIMGRIND_DISTRIBUTION_DIRECTORY:-}" || -z "${CLAIMGRIND_EXPECTED_RID:-}" ]]; then
+    echo "distribution requires CLAIMGRIND_DISTRIBUTION_DIRECTORY and CLAIMGRIND_EXPECTED_RID" >&2
+    return 64
+  fi
+  # The release source is the checked-out commit; tracked modifications would not be.
+  if ! git diff --quiet HEAD --; then
+    echo "distribution qualification requires a checkout without tracked modifications" >&2
+    return 65
+  fi
+  require_platform
+  local project="${unit_projects[0]}"
+  local required_tests=("release distribution.release archive qualifies and executes on its native platform")
+  restore_native "${project}"
+  dotnet build "${project}" --configuration Debug --no-restore -p:Optimize=false
+  tests "${project}" Debug 15m eng/expecto.runsettings 'FullyQualifiedName~release distribution'
 }
 
 frontend() {
@@ -278,18 +337,40 @@ prepare_acceptance() {
 }
 
 acceptance-native() {
-  local filter='FullyQualifiedName!~published browser acceptance'
-  case "${CLAIMGRIND_ACCEPTANCE_SHARD:-}" in
-    "") ;;
-    walkthrough) filter+='&FullyQualifiedName~published walkthrough, exact replay, roles, stewardship, Unicode and checkpoint' ;;
-    remaining) filter+='&FullyQualifiedName!~published walkthrough, exact replay, roles, stewardship, Unicode and checkpoint' ;;
-    *) echo "invalid native acceptance shard" >&2; return 64 ;;
-  esac
   prepare_acceptance
-  local stage=acceptance-native project
-  for project in "${acceptance_projects[@]}"; do
-    tests "${project}" Release 40m eng/expecto.acceptance.runsettings "${filter}"
-  done
+  local stage=acceptance-native selection discovery plan shard filter session
+  local acceptance_scope shard_result result=0
+  local project="${acceptance_projects[0]}"
+  local assembly=artifacts/bin/ClaimGrind.AcceptanceTests/release/ClaimGrind.AcceptanceTests.dll
+  selection="${CLAIMGRIND_ACCEPTANCE_SHARD:-}"
+  session="$(python3 eng/acceptance_shards.py session-minutes)m"
+  discovery="$(dotnet "${assembly}" --list-tests json --settings eng/expecto.acceptance.runsettings)"
+  local shard_args=(plan)
+  if [[ -n "${selection}" ]]; then shard_args+=("${selection}"); fi
+  plan="$(python3 eng/acceptance_shards.py "${shard_args[@]}" <<<"${discovery}")"
+  while IFS=$'\t' read -r shard filter; do
+    acceptance_scope="${shard}"
+    local required_tests=()
+    local name
+    while IFS= read -r name; do
+      required_tests+=("${name#FullyQualifiedName=}")
+    done <<<"${filter//|/$'\n'}"
+    # Run every selected shard. The tests subshell keeps its own fail-fast behavior.
+    set +e
+    tests "${project}" Release "${session}" eng/expecto.acceptance.runsettings "${filter}"
+    shard_result=$?
+    set -e
+    if [[ "${shard_result}" -ne 0 ]]; then result="${shard_result}"; fi
+  done <<<"${plan}"
+  return "${result}"
+}
+
+scale() {
+  local scale_options=()
+  if [[ "${CLAIMGRIND_SCALE_BROWSER:-0}" == 1 ]]; then scale_options+=(--browser); fi
+  python3 eng/scale.py "${scale_options[@]+${scale_options[@]}}" \
+    --config "${CLAIMGRIND_SCALE_CONFIG:?Set CLAIMGRIND_SCALE_CONFIG to a fresh evaluation installation.}" \
+    --cli "${CLAIMGRIND_SCALE_CLI:?Set CLAIMGRIND_SCALE_CLI to the matching CLI apphost.}"
 }
 
 automation-contract() (
@@ -325,6 +406,7 @@ acceptance-browser() {
   fi
   # One native case sequences selected engines with their own fixture/bootstrap/readback.
   local stage=acceptance-browser project browser_timeout=45m
+  local acceptance_scope="${CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE:-all} ${CLAIMGRIND_ACCEPTANCE_BROWSER_SHARD:-1/1}"
   if [[ -z "${CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE+x}" ]]; then browser_timeout=130m; fi
   for project in "${acceptance_projects[@]}"; do
     tests "${project}" Release "${browser_timeout}" eng/expecto.acceptance.runsettings 'FullyQualifiedName~published browser acceptance'

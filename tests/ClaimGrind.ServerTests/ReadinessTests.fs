@@ -12,7 +12,17 @@ let private response ready path =
         let context = DefaultHttpContext()
         context.Request.Method <- "GET"
         context.Request.Path <- PathString path
-        do! HostRoutes.health ready context (RequestDelegate(fun _ -> Task.CompletedTask))
+        let route = HostPaths.health |> List.find (fun route -> route.Route.Path = path)
+        let live = route.Target = HealthTarget.Live
+
+        do!
+            HostRoutes.health
+                route.Route.Path
+                live
+                (fun () -> live || ready ())
+                context
+                (RequestDelegate(fun _ -> Task.CompletedTask))
+
         return context.Response.StatusCode
     }
 

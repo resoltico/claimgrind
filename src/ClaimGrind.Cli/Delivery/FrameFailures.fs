@@ -39,7 +39,6 @@ type CliFailure =
     | InstallationMismatch
     | RecoveryUnavailable
     | RecoveryRootNotAbsolute of RecoveryRootSetting
-    | ConfigurationInvalid
     | ConfigurationIssue of CliSetting * ConfigurationIssue
     | AuthenticationFailed
     | AuthenticationTimeout
@@ -53,11 +52,6 @@ type CliFailure =
     | InvalidOutput
     | OutputFailed
 
-[<RequireQualifiedAccess>]
-type internal CliFailurePhase =
-    | Direct
-    | Preparation
-
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module CliFailure =
     let code =
@@ -65,7 +59,6 @@ module CliFailure =
         | CliFailure.InstallationMismatch -> "INSTALLATION_MISMATCH"
         | CliFailure.RecoveryUnavailable -> "RECOVERY_UNAVAILABLE"
         | CliFailure.RecoveryRootNotAbsolute _ -> "RECOVERY_ROOT_NOT_ABSOLUTE"
-        | CliFailure.ConfigurationInvalid
         | CliFailure.ConfigurationIssue _ -> "CONFIGURATION_INVALID"
         | CliFailure.AuthenticationFailed -> "AUTHENTICATION_FAILED"
         | CliFailure.AuthenticationTimeout -> "AUTHENTICATION_TIMEOUT"
@@ -84,7 +77,7 @@ module CliFailure =
             CliFailure.InstallationMismatch
             CliFailure.RecoveryUnavailable
             CliFailure.RecoveryRootNotAbsolute RecoveryRootSetting.Home
-            CliFailure.ConfigurationInvalid
+            CliFailure.ConfigurationIssue(CliSetting.Profile, ConfigurationIssue.ProfileInvalid)
             CliFailure.AuthenticationFailed
             CliFailure.AuthenticationTimeout
             CliFailure.IdentityProviderUnavailable
@@ -101,30 +94,27 @@ module CliFailure =
     let simple =
         cases
         |> List.choose (function
+            | CliFailure.ConfigurationIssue _
             | CliFailure.RecoveryRootNotAbsolute _
             | CliFailure.InvalidFrame _ -> None
             | failure -> Some(failure, code failure))
 
     let codes = cases |> List.map code
 
-    let internal exitCode phase =
+    let internal exitCode =
         function
-        | CliFailure.InstallationMismatch
-        | CliFailure.RecoveryUnavailable
-        | CliFailure.RecoveryRootNotAbsolute _
-        | CliFailure.ConfigurationInvalid
         | CliFailure.ConfigurationIssue _
+        | CliFailure.RecoveryRootNotAbsolute _ -> ExitCode.Configuration
         | CliFailure.InvalidFrame _
         | CliFailure.InvalidOutput -> ExitCode.Usage
+        | CliFailure.InstallationMismatch
+        | CliFailure.RecoveryUnavailable
         | CliFailure.AuthenticationFailed
         | CliFailure.AuthenticationTimeout
         | CliFailure.IdentityProviderUnavailable
         | CliFailure.ServiceUnavailable
-        | CliFailure.OutputFailed -> ExitCode.Failed
         | CliFailure.InvalidResponse
-        | CliFailure.ContractMismatch ->
-            match phase with
-            | CliFailurePhase.Direct -> ExitCode.Rejected
-            | CliFailurePhase.Preparation -> ExitCode.Failed
+        | CliFailure.ContractMismatch
+        | CliFailure.OutputFailed -> ExitCode.Failed
         | CliFailure.Cancelled -> ExitCode.Cancelled
         | CliFailure.Internal -> ExitCode.InternalError

@@ -12,9 +12,10 @@ class NativeCompletionTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 require_completed(report)
 
-            def write(total, executed, passed):
+            def write(total, executed, passed, results=""):
                 report.write_text(
                     '<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">'
+                    f'<Results>{results}</Results>'
                     f'<ResultSummary><Counters total="{total}" executed="{executed}" passed="{passed}"/>'
                     '</ResultSummary></TestRun>',
                     encoding="utf-8",
@@ -26,6 +27,15 @@ class NativeCompletionTests(unittest.TestCase):
                 with self.subTest(counts=counts), self.assertRaisesRegex(ValueError, "incomplete"):
                     write(*counts)
                     require_completed(report)
+
+            fixture = "attachment client.exclusive output works where staging cannot hard-link to the destination"
+            passed = f'<UnitTestResult testName="{fixture}" outcome="Passed"/>'
+            write(1, 1, 1, passed)
+            require_completed(report, [fixture])
+            for results in ("", '<UnitTestResult testName="other" outcome="Passed"/>', passed + passed):
+                with self.subTest(results=results), self.assertRaisesRegex(ValueError, "Required test"):
+                    write(1, 1, 1, results)
+                    require_completed(report, [fixture])
 
             report.write_text("<TestRun />", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "one TRX result summary"):

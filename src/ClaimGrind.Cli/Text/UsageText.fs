@@ -39,6 +39,7 @@ module UsageText =
                 | None -> CliMessage.UnknownOption flag
 
             suggest (message language issue) suggestion
+        | UsageError.SettingRequired -> message language CliMessage.ConfigureSettingRequired
         | UsageError.MissingOption flag -> message language (CliMessage.MissingOption flag)
         | UsageError.MissingOperand operand -> message language (CliMessage.MissingOperand operand)
         | UsageError.ExtraOperand operand -> message language (CliMessage.ExtraOperand operand)
@@ -116,7 +117,7 @@ module UsageText =
             [ yield CliIdentity.programName; yield "help"; yield! Option.toList topic ]
             |> String.concat " "
 
-        let help = message language (CliMessage.RunHelp helpCommand)
+        let help = message language (CliMessage.RunCommand helpCommand)
         let problems = errors |> List.map (line language topic >> TerminalText.data)
         String.concat "\n" (problems @ [ help ]) + "\n"
 

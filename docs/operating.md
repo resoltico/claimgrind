@@ -4,14 +4,24 @@ The production Compose template uses the released server image and operator-prov
 identity provider and credentials. Operators manage storage, key custody, backups and monitoring.
 For a separate synthetic installation, see [Getting started](getting-started.md).
 
-`claimgrind-server serve` starts the HTTPS host. The same executable supplies owner administration
+`claimgrind-server serve` starts the HTTPS host. The same program supplies owner administration
 subcommands; it requires a subcommand and returns usage status 64 when none is supplied. Use
-`claimgrind-server help` for administration and `claimgrind-server serve --help` for host settings.
+`claimgrind-server help` lists the commands, probes, settings, and exit codes. Use `help --json` for
+structured help or `help exit-codes` for exit meanings. `serve --help` shows the same command help.
 Owner credentials belong only in the administration environment. The runtime image contains the
-server and its assets and uses a [chiseled ASP.NET base](../deployment/Dockerfile) with ICU and
-time-zone data.
-The image contains no shell. Run the server's administration commands directly and inspect container
-files with `docker cp`. The human CLI is distributed separately.
+server and its assets on an [Alpine ASP.NET base](../deployment/Dockerfile) with full ICU data,
+time-zone data and CA certificates. It runs as a non-root user and starts `dotnet claimgrind-server.dll`;
+pass a subcommand as the container command, as the Compose `administration` and `web` services do.
+The human CLI is distributed separately.
+
+| Task | Start here |
+| --- | --- |
+| Deploy a released image and install the CLI | [Install from release artifacts](#install-from-release-artifacts) |
+| Provision the register and the independent witness | [Install a fresh register](#install-a-fresh-register) |
+| Recover owner access or rotate keys | [Recover owner access](#recover-owner-access) and [Data-at-rest keys](#data-at-rest-keys) |
+| Diagnose startup and admission | [Startup and health](#startup-and-health) and [Request admission](#request-admission) |
+| Replace exposed credentials | [Credential exposure and replacement](#credential-exposure-and-replacement) |
+| Back up, restore, or verify an installation | [Backups and restore](#backups-and-restore) and [Verification and reconstruction](#verification-and-reconstruction) |
 
 ## Install from release artifacts
 
@@ -24,7 +34,7 @@ release notes and set the CLI archive name for your platform.
 
 ```sh
 claimgrind_release_workflow=resoltico/claimgrind/.github/workflows/release.yml
-claimgrind_cli_archive=claimgrind-cli-linux-x64.tar.gz
+claimgrind_cli_archive=claimgrind-cli-linux-musl-x64.tar.gz
 gh attestation verify oci://ghcr.io/resoltico/claimgrind-server@sha256:IMAGE_SHA256 \
   --repo resoltico/claimgrind --signer-workflow "$claimgrind_release_workflow"
 gh attestation verify SOURCE.tar.gz \
@@ -45,13 +55,15 @@ grep -F "  $claimgrind_cli_archive" SHA256SUMS | shasum -a 256 -c
 
 | Platform | CLI archive |
 | --- | --- |
-| Linux x64 (glibc) | `claimgrind-cli-linux-x64.tar.gz` |
-| Linux x64 (musl, including Alpine) | `claimgrind-cli-linux-musl-x64.tar.gz` |
+| Linux x64 (musl, such as Alpine) | `claimgrind-cli-linux-musl-x64.tar.gz` |
+| Linux ARM64 (musl, such as Alpine) | `claimgrind-cli-linux-musl-arm64.tar.gz` |
 | macOS ARM64 | `claimgrind-cli-osx-arm64.tar.gz` |
 
-Extract the CLI archive into its own directory, keep the apphost and supporting files together, and
-run `./claimgrind help` there. Install the matching .NET runtime for the framework-dependent CLI. See
-[global.json](../global.json) for the SDK baseline and [CLI use](integrating.md#cli-use) for configuration.
+Extract the CLI archive into its own directory and keep the apphost and its supporting files
+together. Install the .NET runtime for the target framework declared in
+[the build properties](../Directory.Build.props). On Linux, use the matching musl
+runtime for your CPU, such as the runtime in Microsoft's Alpine image. Run `./claimgrind help`
+from the extracted directory, then follow [CLI use](integrating.md#cli-use) to configure access.
 
 From the extracted source, use [compose.yaml](../deployment/production/compose.yaml) and copy
 [production.env.example](../deployment/production/production.env.example) to a private
@@ -60,7 +72,8 @@ operator-controlled path. Set `CLAIMGRIND_SERVER_SHA256` to the 64 hexadecimal d
 PostgreSQL and the server on a private network and publishes the server's HTTPS port.
 
 Set the public web origin and OIDC client settings for your issuer. Register the confidential
-browser client's redirect URI at the web origin plus `/signin-oidc`, and its post-logout redirect
+browser client's redirect URI at the web origin plus the sign-in callback in the
+[host authentication paths](../deployment/host-auth-routes.json), and its post-logout redirect
 URI at the web origin plus `/`. The issuer must advertise an HTTPS `end_session_endpoint` in
 discovery metadata. Keep logout query parameters out of identity-provider and proxy logs because
 the request carries an ID token hint. Configure the native client and API audience for CLI access. See [CLI use](integrating.md#cli-use).
@@ -85,6 +98,9 @@ Use `Host=postgres;Database=claimgrind;SSL Mode=VerifyFull` in both connections,
 password for that connection. Make the web and administration files readable by the configured UID
 and GID, and give the key ring directory to that UID. See [Private configuration](#private-configuration).
 
+For suspected runtime or OIDC credential exposure, see
+[Credential exposure and replacement](#credential-exposure-and-replacement).
+
 Provision a dedicated PostgreSQL witness for each installation before initialization. Give its database owner the
 `claimgrind_witness_owner` login and create an unprivileged `claimgrind_witness_runtime` login.
 Use the owner to apply [witness.sql](../db/witness.sql). Restrict database connections to the
@@ -104,6 +120,15 @@ instance with a distinct volume and credentials. It shares the evaluation host's
 Start PostgreSQL, initialize through the administration profile, and then start the web host.
 Substitute your business zone, issuer, owner subject and owner name. Run these from the extracted
 source directory with your environment file path.
+
+If the source offer was extracted with private file permissions, restore the modes of the
+public inputs that the Compose database bind-mounts. Leave configuration and credential files
+at their documented private modes.
+
+```sh
+chmod 0644 deployment/postgres-hba.conf db/restore-provider.sql
+chmod 0755 deployment/postgres-roles.sh
+```
 
 ```sh
 docker compose --env-file /PRIVATE/production.env -f deployment/production/compose.yaml up -d --wait postgres
@@ -238,9 +263,10 @@ unchanged and the ledger does not advance. The installation must already have a 
 works during maintenance. Initialization and recovery are recorded as by the
 installation operator.
 
-Help/version are offline. Owner failures use a separate bounded envelope,
-`{"kind":"OPERATOR_FAULT","fault":"CONNECTION_FILE_REQUIRED"}`. They contain no submitted values,
-paths, connection strings or provider messages. Syntax omissions still return structured usage. An
+Help and version are offline. Use `claimgrind-server version --json` for compiled release identity. Owner failures use a separate bounded envelope,
+with `kind: "OPERATOR_FAULT"` and a `fault` code. Local configuration faults also identify the
+setting and give guidance in `configuration`. The output contains no submitted values, paths,
+connection strings or provider messages. Syntax omissions still return structured usage. An
 application Owner alone grants no case access.
 
 Administration registers SIGINT/SIGTERM handling before database I/O on Unix and console cancellation
@@ -268,7 +294,8 @@ an output reply. Stdout remains one JSON reply; storage diagnostics use stderr.
 
 Unknown commit remains `OUTCOME_UNKNOWN` with exit 4. Failed output after confirmed mutation also
 returns exit 4; inspect state before retrying. Cleanup failures are captured separately and cannot
-replace a confirmed result or the primary failure. See `claimgrind help exit-codes` for exit meanings.
+replace a confirmed result or the primary failure. Run `claimgrind-server help exit-codes` for exit meanings. Missing or refused administration
+connection files and missing or invalid data key files exit 78.
 
 ## Register-write maintenance
 
@@ -711,11 +738,32 @@ The procedure relies on independent, authenticated witness storage, trusted oper
 preserved recovery evidence. Restoring the witness along with the register defeats that
 independence. Protect witness backups separately and reconcile their coverage before resuming.
 
+### Startup and health
+
+The host, browser sign-in link, and local identity setup share the authentication path
+declaration. Keycloak's own readiness path is part of the Keycloak service contract.
+
+The host validates its declared configuration before opening the databases or starting the listener.
+On a configuration failure, it exits 78 and writes one `STARTUP_FAILURE` JSON record to stderr.
+Each element of `problems` contains a `code` and a `setting`, which is null when no setting applies.
+For example, `SETTING_REQUIRED` names a missing setting, `OIDC_IDENTIFIERS_OVERLAP` names an OIDC
+setting that shares an identifier, and `ASSETS_MISSING` calls for installing the complete published
+distribution. When stderr is a terminal, the record is followed by repair guidance. Use
+`claimgrind-server serve --help` to identify the required settings. Certificate and runtime-open
+failures are reported as they occur after independent settings have been validated. Connection file
+syntax and disabled pooling can be reported even when the core permit count is invalid. The host checks the
+primary pool's numeric minimum once the permit count is valid. The probe CA scope uses the validated
+public origin even when a listener setting is invalid.
+
 Startup verifies the configured witness before opening admission. During service operation,
 `/health/live` reports process liveness. `/health/ready` requires open admission and fresh successful
 observations of both the primary register and independent witness. Diagnose them separately with
 `/health/primary` and `/health/recovery`. `/health/identity` observes a network fetch of issuer
 discovery and signing keys. It does not exercise sign-in, pushed authorization, or token issuance.
+Run `claimgrind-server probe` with `live`, `ready`, `primary`, `recovery`, or `identity`. The recovery
+probe observes the witness and reports its observation under the `recovery` dependency name.
+Request outcome logs cover these health routes, the sign-in and sign-out routes, and API requests.
+Static files and browser workspace documents are outside that request log.
 
 Each component has one in-flight observation, a two-second observation budget and six-second
 success freshness. HTTP probes read the snapshots only. Expired work retains its slot through
@@ -733,6 +781,27 @@ Older generations decrypt retained data and same-format backups. Store backups a
 wrapping keys together under your recovery policy. Rewrapping the installation root and rotating
 the active encryption generation are separate owner operations. Rotating the active generation
 requires clients to start cursor traversals again.
+
+## Installation sizing
+
+Use the [scale stage](contributing.md#verification) to measure the candidate on representative
+infrastructure. The supplied synthetic workload covers up to 20,200 cases with installation-wide
+access. It exercises indexed pages, queue and summary reads, writes, export, and verification.
+Account for retained effects, grant distribution, reminder density, attachment bytes, and
+concurrent work when sizing a deployment.
+
+The case lists use indexed selections. Queue counts and summary aggregates visit the authorized
+selection, and a snapshot continuation checks its selection witness. Full CSV export processes
+every selected row. Verification reads retained effects and checks their projections and
+attachments. A bounded CSV response has a 4 MiB limit. For a selection that exceeds that limit, run
+`claimgrind case list --all --format csv` for [paged traversal](integrating.md#csv-downloads).
+A paged case export computes a full-selection witness on its first page and reuses it
+while the build, business date, ledger prefix and recovery publication generation match.
+If a continuation recomputes its witness during preparation, release can reuse that
+request's witness when it observes the same generation and authorized selection. Each
+page still checks authorization and compares its prepared rows with a fresh observation
+before release. A generation change can require another selection-wide scan. Frequent
+writes can increase export costs even when they leave the selected cases unchanged.
 
 ## Monitoring
 
@@ -819,6 +888,9 @@ database owner and backup operator are trusted. Hashes detect inconsistency agai
 evidence; they do not prove real-world facts, independent freshness or administrator honesty.
 There is no tenancy isolation or deployment orchestrator.
 
+See the [security policy](../SECURITY.md#understand-the-trust-boundary) for the primary runtime
+credential's direct SQL access and the limits of application disclosure logging.
+
 ### Identity and hosting
 
 Bearer verification checks issuer, audience and JWT type. Human subjects and service-client identities
@@ -837,6 +909,30 @@ the reader cannot freeze a file against a directory writer.
 [PrivateFile](../src/ClaimGrind.HostSecurity/PrivateFile.fs) enforces file admission and handle checks.
 Use `claimgrind configure --show` to inspect public configuration without opening secret contents.
 See [CLI use](integrating.md#cli-use) for settings and overrides.
+
+### Credential exposure and replacement
+
+If the primary or witness runtime database credential or confidential Web OIDC client secret may
+have been exposed, isolate every affected Web host and let admitted work drain. Keep the
+database, witness, key ring and recovery evidence intact. Replacing a mounted file alone does not
+revoke the credential held by its database or identity provider.
+
+1. Use the owning database or identity provider's protected procedure to replace the exposed
+   credential. Coordinate every Web host that uses it. Keep secret values out of command lines,
+   logs and incident reports.
+2. Replace the corresponding private file named by `CLAIMGRIND_CONNECTION_FILE`,
+   `CLAIMGRIND_WITNESS_CONNECTION_FILE` or `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` on every affected
+   host. Admit its permissions as in [Private configuration](#private-configuration), then restart
+   Web with the provider and file changes in agreement.
+3. Check Web [readiness](#startup-and-health), complete a fresh sign-in and protected read, and
+   verify that the retired credential is refused by its provider with a synthetic, read-only probe.
+   Inspect sanitized diagnostics without copying secrets into the report.
+
+Changing an OIDC client secret does not retire already issued bearer tokens or browser tickets.
+Use the identity provider's token controls and [session termination](#access-review-and-sessions)
+when those credentials may also be exposed. A suspected master-key or key-ring exposure needs its
+own response; see [Data-at-rest keys](#data-at-rest-keys),
+[Access review and sessions](#access-review-and-sessions) and [Backups and restore](#backups-and-restore).
 
 ## Streaming TLS edge and collector
 
@@ -1045,7 +1141,9 @@ against the trusted checkpoint before resuming traffic.
 
 Keep the delivered license, project/commercial notices, dependency notices and `SOURCE.tar.gz`
 with each application. The web source link must work without login. Before each Compose/image build,
-run `bash eng/source-archive.sh SOURCE.tar.gz`; the Web and identity images build from that captured source inventory.
+run `bash eng/source-archive.sh SOURCE.tar.gz`. The SDK, Web and identity asset stages run on the build
+platform. The runtime and identity images use the requested target platform. The server offers its
+packaged archive at `/SOURCE.tar.gz`.
 A fresh evaluation realm imports nine login languages and sets the `claimgrind` login theme for both the web and CLI clients.
 The evaluation image preserves the Simplified and Traditional Chinese script choices when Keycloak matches login languages.
 Keycloak keeps existing realm settings on restart. Operators of external issuers control their own login appearance. For a modified deployment,

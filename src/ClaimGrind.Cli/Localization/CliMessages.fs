@@ -18,6 +18,9 @@ type ProducedMessage =
 
 [<RequireQualifiedAccess>]
 type CliMessage =
+    | [<MessageKey("cli.configuration.saved")>] ConfigurationSaved of
+        profile: string *
+        settings: string
     | [<MessageKey("cli.help.exitCodes")>] HelpExitCodes of
         success: string *
         rejected: string *
@@ -25,6 +28,7 @@ type CliMessage =
         unknown: string *
         usage: string *
         internalError: string *
+        configuration: string *
         cancelled: string
     | [<MessageKey("cli.help.globalOptions")>] GlobalOptions
     | [<MessageKey("cli.help.commandOptions")>] CommandOptions
@@ -55,15 +59,7 @@ type CliMessage =
     | [<MessageKey("label.browserSessions")>] BrowserSessions
     | [<MessageKey("cli.text.notRecorded")>] NotRecorded
     | [<MessageKey("cli.text.operationalUnresolved")>] OperationalUnresolved
-    | [<MessageKey("cli.next.correctInput")>] NextCorrectInput
-    | [<MessageKey("cli.next.readCurrent")>] NextReadCurrent
-    | [<MessageKey("cli.next.retrySafe")>] NextRetrySafe
-    | [<MessageKey("cli.next.investigate")>] NextInvestigate
-    | [<MessageKey("cli.next.askAccess")>] NextAskAccess
-    | [<MessageKey("cli.next.askRoles")>] NextAskRoles of roles: string
-    | [<MessageKey("cli.next.reviewLatest")>] NextReviewLatest
-    | [<MessageKey("cli.next.reviewCommand")>] NextReviewCommand of command: string
-    | [<MessageKey("cli.next.conflictMore")>] ConflictMore of command: string
+    | [<MessageKey("cli.text.conflictMore")>] ConflictMore of command: string
     | [<MessageKey("cli.text.observed")>] Observed of
         observed: string *
         businessDate: string *
@@ -110,7 +106,7 @@ type CliMessage =
     | [<MessageKey("cli.usage.notApplicable")>] NotApplicable of flag: string * because: string
     | [<MessageKey("cli.usage.duplicateOption")>] DuplicateOption of flag: string
     | [<MessageKey("cli.usage.missingValue")>] MissingValue of flag: string
-    | [<MessageKey("cli.usage.runHelp")>] RunHelp of command: string
+    | [<MessageKey("cli.text.runCommand")>] RunCommand of command: string
     | [<MessageKey("cli.usage.fileMissing")>] UsageFileMissing
     | [<MessageKey("cli.usage.fileNotRegular")>] UsageFileNotRegular
     | [<MessageKey("cli.usage.fileUnreadable")>] UsageFileUnreadable
@@ -126,17 +122,54 @@ type CliMessage =
     | [<MessageKey("cli.delivery.unresolved")>] UnresolvedDelivery of
         retryCommand: string *
         statusCommand: string
-    | [<MessageKey("cli.configuration.saved")>] ConfigurationSaved
-    | [<MessageKey("cli.configuration.profileFile")>] ConfigurationProfileFile of path: string
-    | [<MessageKey("cli.configuration.language")>] ConfigurationLanguage of
-        value: string *
-        source: string
-    | [<MessageKey("cli.configuration.displayLocale")>] ConfigurationDisplayLocale of
-        value: string *
-        source: string
-    | [<MessageKey("cli.configuration.present")>] ConfigurationPresent
-    | [<MessageKey("cli.configuration.unset")>] ConfigurationUnset
-    | [<MessageKey("cli.configurationIssue")>] ConfigurationIssue of setting: string * issue: string
+    | [<MessageKey("cli.configuration.missing")>] ConfigurationMissing of setting: string
+    | [<MessageKey("cli.configuration.httpsRequired")>] ConfigurationHttpsRequired of
+        setting: string
+    | [<MessageKey("cli.configuration.urlComponentsRefused")>] ConfigurationUrlComponentsRefused of
+        setting: string
+    | [<MessageKey("cli.configuration.originRequired")>] ConfigurationOriginRequired of
+        setting: string
+    | [<MessageKey("cli.configuration.issuerExactMatch")>] ConfigurationIssuerExactMatch of
+        setting: string
+    | [<MessageKey("cli.configuration.clientIdBlank")>] ConfigurationClientIdBlank of
+        setting: string
+    | [<MessageKey("cli.configuration.clientIdPadded")>] ConfigurationClientIdPadded of
+        setting: string
+    | [<MessageKey("cli.configuration.clientIdTooLong")>] ConfigurationClientIdTooLong of
+        setting: string *
+        limit: string
+    | [<MessageKey("cli.configuration.authModeUnknown")>] ConfigurationAuthModeUnknown of
+        setting: string *
+        allowed: string
+    | [<MessageKey("cli.configuration.absolutePathRequired")>] ConfigurationAbsolutePathRequired of
+        setting: string
+    | [<MessageKey("cli.configuration.privateInputRefused")>] ConfigurationPrivateInputRefused of
+        setting: string
+    | [<MessageKey("cli.configuration.trustRootInvalid")>] ConfigurationTrustRootInvalid of
+        setting: string
+    | [<MessageKey("cli.configuration.trustRootRequiresLocalEndpoint")>] ConfigurationTrustRootRequiresLocalEndpoint of
+        setting: string
+    | [<MessageKey("cli.configuration.languageUnknown")>] ConfigurationLanguageUnknown of
+        setting: string *
+        allowed: string
+    | [<MessageKey("cli.configuration.displayLocaleUnknown")>] ConfigurationDisplayLocaleUnknown of
+        setting: string *
+        allowed: string
+    | [<MessageKey("cli.configuration.profileInvalid")>] ConfigurationProfileInvalid of
+        setting: string
+    | [<MessageKey("cli.configuration.profileLocationInvalid")>] ConfigurationProfileLocationInvalid of
+        setting: string
+    | [<MessageKey("cli.configuration.copyDestinationNotAbsolute")>] ConfigurationCopyDestinationNotAbsolute of
+        setting: string
+    | [<MessageKey("cli.configuration.copyDestinationExists")>] ConfigurationCopyDestinationExists of
+        setting: string
+    | [<MessageKey("cli.configuration.copyDestinationRefused")>] ConfigurationCopyDestinationRefused of
+        setting: string
+    | [<MessageKey("cli.configuration.platformUnsupported")>] ConfigurationPlatformUnsupported of
+        setting: string
+    | [<MessageKey("cli.configuration.runConfigurationCommand")>] RunConfigurationCommand of
+        command: string
+    | [<MessageKey("cli.configuration.configureSettingRequired")>] ConfigureSettingRequired
     | [<MessageKey("label.characterWarning")>] CharacterWarning of characters: string
     | [<MessageKey("cli.help.call")>] HelpCall of documentation: string
     | [<MessageKey("cli.help.configuration")>] HelpConfiguration of
@@ -233,10 +266,8 @@ module CliMessages =
 
         key, fields |> Array.map _.Name
 
-    let private failureKey =
-        function
-        | CliFailure.ConfigurationIssue _ -> "cli.configurationIssue"
-        | failure -> "cli.failure." + CliFailure.code failure
+    let private failureKey failure =
+        "cli.failure." + CliFailure.code failure
 
     let private failureDefinitions =
         [
@@ -271,17 +302,61 @@ module CliMessages =
 
         result
 
+    let configurationIssue setting =
+        function
+        | ConfigurationIssue.Missing -> CliMessage.ConfigurationMissing(setting)
+        | ConfigurationIssue.HttpsRequired -> CliMessage.ConfigurationHttpsRequired(setting)
+        | ConfigurationIssue.UrlComponentsRefused ->
+            CliMessage.ConfigurationUrlComponentsRefused(setting)
+        | ConfigurationIssue.OriginRequired -> CliMessage.ConfigurationOriginRequired(setting)
+        | ConfigurationIssue.IssuerExactMatch -> CliMessage.ConfigurationIssuerExactMatch(setting)
+        | ConfigurationIssue.ClientIdBlank -> CliMessage.ConfigurationClientIdBlank(setting)
+        | ConfigurationIssue.ClientIdPadded -> CliMessage.ConfigurationClientIdPadded(setting)
+        | ConfigurationIssue.ClientIdTooLong ->
+            CliMessage.ConfigurationClientIdTooLong(
+                setting,
+                string CliConfigurationLimits.MaximumClientIdCodeUnits
+            )
+        | ConfigurationIssue.AuthModeUnknown ->
+            CliMessage.ConfigurationAuthModeUnknown(
+                setting,
+                String.concat ", " CliConfigurationLimits.authModes
+            )
+        | ConfigurationIssue.AbsolutePathRequired ->
+            CliMessage.ConfigurationAbsolutePathRequired(setting)
+        | ConfigurationIssue.PrivateInputRefused ->
+            CliMessage.ConfigurationPrivateInputRefused(setting)
+        | ConfigurationIssue.TrustRootInvalid -> CliMessage.ConfigurationTrustRootInvalid(setting)
+        | ConfigurationIssue.TrustRootRequiresLocalEndpoint ->
+            CliMessage.ConfigurationTrustRootRequiresLocalEndpoint(setting)
+        | ConfigurationIssue.LanguageUnknown ->
+            CliMessage.ConfigurationLanguageUnknown(
+                setting,
+                String.concat ", " LocalizationPolicy.languages
+            )
+        | ConfigurationIssue.DisplayLocaleUnknown ->
+            CliMessage.ConfigurationDisplayLocaleUnknown(
+                setting,
+                String.concat ", " LocalizationPolicy.displayLocales
+            )
+        | ConfigurationIssue.ProfileInvalid -> CliMessage.ConfigurationProfileInvalid(setting)
+        | ConfigurationIssue.ProfileLocationInvalid ->
+            CliMessage.ConfigurationProfileLocationInvalid(setting)
+        | ConfigurationIssue.CopyDestinationNotAbsolute ->
+            CliMessage.ConfigurationCopyDestinationNotAbsolute setting
+        | ConfigurationIssue.CopyDestinationExists ->
+            CliMessage.ConfigurationCopyDestinationExists setting
+        | ConfigurationIssue.CopyDestinationRefused ->
+            CliMessage.ConfigurationCopyDestinationRefused setting
+        | ConfigurationIssue.PlatformUnsupported ->
+            CliMessage.ConfigurationPlatformUnsupported(setting)
+
     let rec produce message =
         match message with
         | CliMessage.Failure(CliFailure.RecoveryRootNotAbsolute setting) ->
             produce (CliMessage.RecoveryRootNotAbsolute(RecoveryRootSetting.token setting))
         | CliMessage.Failure(CliFailure.ConfigurationIssue(setting, issue)) ->
-            produce (
-                CliMessage.ConfigurationIssue(
-                    InputDiagnostics.settingName setting,
-                    ConfigurationIssue.token issue
-                )
-            )
+            configurationIssue (InputDiagnostics.settingName setting) issue |> produce
         | CliMessage.Failure failure ->
             {
                 Key = failureKey failure

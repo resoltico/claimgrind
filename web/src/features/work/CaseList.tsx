@@ -68,8 +68,14 @@ const casePage = (response: ServiceResponse<typeof apiEndpoints.caseList>) => {
     return null;
   }
   const screen = withoutQueueCounts(doc.screen);
+  const order = screen.regions
+    .flatMap(({ role, content }) =>
+      role === "FACTS" && content.kind === "ENTRIES" ? content.entries : [],
+    )
+    .find(({ key }) => key === "order")?.value;
   return {
     viewCounts: caseQueueCounts(doc),
+    order: order?.kind === "CODE" && order.vocabulary === "caseOrder" ? order.token : undefined,
     items: screen.regions.flatMap((region) =>
       region.content.kind === "TABLE" ? region.content.rows : [],
     ),
@@ -101,6 +107,7 @@ const useWorklist = (query: WorklistQuery) => {
     ...page,
     query,
     change,
+    effectiveOrder: page.page?.order,
   };
 };
 type CaseListPage = ReturnType<typeof useWorklist>;
@@ -402,6 +409,7 @@ const ReadyCaseList = ({
         controls={
           <WorklistToolbar
             query={page.query}
+            effectiveOrder={page.effectiveOrder}
             search={search}
             onSearch={setSearch}
             onChange={page.change}

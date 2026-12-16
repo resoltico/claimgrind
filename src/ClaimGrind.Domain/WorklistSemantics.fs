@@ -104,6 +104,13 @@ type CaseWorkFacts =
     }
 
 [<RequireQualifiedAccess>]
+type CaseListOrder =
+    | Reference
+    | Recent
+    | Received
+    | NextReminder
+
+[<RequireQualifiedAccess>]
 type CaseView =
     | NeedsAttention
     | Mine
@@ -304,6 +311,20 @@ module CaseAttention =
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module CaseView =
+    let defaultOrder =
+        function
+        | CaseView.NeedsAttention
+        | CaseView.Mine
+        | CaseView.Overdue
+        | CaseView.DueToday -> CaseListOrder.NextReminder
+        | CaseView.NoPendingReminder
+        | CaseView.Unassigned
+        | CaseView.Undecided
+        | CaseView.DecidedUnpaid -> CaseListOrder.Received
+        | CaseView.Closed
+        | CaseView.Voided
+        | CaseView.All -> CaseListOrder.Recent
+
     let vocabulary =
         Vocabulary.ofUnion<CaseView> "caseView" TokenCasing.ScreamingSnake None
 

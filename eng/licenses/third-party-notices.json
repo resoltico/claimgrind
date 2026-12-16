@@ -344,8 +344,7 @@
   ],
   "host": {
     "assets": [
-      "claimgrind",
-      "claimgrind-server"
+      "claimgrind"
     ],
     "texts": [
       "DotNet-Foundation-MIT.txt",

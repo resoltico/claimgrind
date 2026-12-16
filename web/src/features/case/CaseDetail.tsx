@@ -1,3 +1,4 @@
+import { offersNoticeReread } from "../../protocol/notices";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { CasesBreadcrumb } from "../../components/CasesBreadcrumb";
 import { Page, PageTitle } from "../../ui/Page";
@@ -70,11 +71,7 @@ const CurrentFeedback = ({
 }) => {
   const p = usePresentation();
   const correction = message?.kind === "humanIssues";
-  const retry =
-    message !== null &&
-    !correction &&
-    (message.kind !== "human" ||
-      ["RETRY_SAFE", "READ_CURRENT", "REVIEW_LATEST"].includes(message.advice.action));
+  const retry = message !== null && !correction && offersNoticeReread(message);
   return (
     <>
       {message === null ? null : (

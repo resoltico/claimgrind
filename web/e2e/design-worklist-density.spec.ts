@@ -3,6 +3,7 @@ import { configureDimension } from "./design-matrix-checks";
 import { geometryReport, isWideTable, tableLayoutState } from "./design-geometry";
 import { prepareWorklistDensity } from "./design-matrix-fixtures";
 import { noHorizontalOverflow } from "./layout-support";
+import { chooseOption } from "./workspace-navigation";
 
 test("case overview stays compact without repeating assignment at 1280 and 375", async ({
   browser,
@@ -18,6 +19,14 @@ test("case overview stays compact without repeating assignment at 1280 and 375",
     await page.goto(`/cases?view=ALL&q=${encodeURIComponent(marker)}`);
     const groups = page.locator(".worklist .chip-list[data-condensed]:visible");
     await expect(groups).toHaveCount(6);
+    if (width === 375) {
+      await page.getByRole("button", { name: "Filters", exact: true }).click();
+    }
+    await expect(page.getByRole("combobox", { name: /order/iu })).toContainText("Recently changed");
+    if (width === 375) {
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
     for (const group of await groups.all()) {
       await expect(group.locator("li")).toHaveCount(2);
       await expect(group).not.toContainText("Unassigned");
@@ -79,6 +88,30 @@ test("case overview stays compact without repeating assignment at 1280 and 375",
   }
 });
 
+test("worklist claimant names wrap between words at wide and narrow widths", async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const claimant = "Synthetic claimant 12453";
+  const { marker, cookies } = await prepareWorklistDensity(browser, baseURL!, claimant);
+  await page.context().addCookies(cookies);
+
+  for (const width of [1280, 375]) {
+    await configureDimension(page, { width, language: "en", mode: "light", accent: "blue" });
+    await page.goto(`/cases?view=ALL&q=${encodeURIComponent(marker)}`);
+    await expect(page.getByText(claimant, { exact: true }).filter({ visible: true })).toHaveCount(
+      1,
+    );
+    const { splitWords } = await geometryReport(page);
+    for (const token of claimant.split(" ")) {
+      expect(splitWords).not.toContain(token);
+    }
+    await noHorizontalOverflow(page, width === 375 ? "narrow" : "cases");
+  }
+});
+
 test("ordinary wide worklists meet row and chip density", async ({ browser, page, baseURL }) => {
   test.setTimeout(120_000);
   const { marker, references, cookies } = await prepareWorklistDensity(browser, baseURL!);
@@ -134,4 +167,46 @@ test("ordinary wide worklists meet row and chip density", async ({ browser, page
       expect(failures, `${path} at ${width}px ${JSON.stringify(rowsWithChips)}`).toEqual([]);
     }
   }
+});
+
+test("compact filters preserve view defaults and an explicit order", async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const { marker, cookies } = await prepareWorklistDensity(browser, baseURL!);
+  await page.context().addCookies(cookies);
+  await configureDimension(page, { width: 375, language: "en", mode: "light", accent: "blue" });
+
+  const report = `/cases/report?view=ALL&q=${encodeURIComponent(marker)}`;
+  const order = page.getByRole("combobox", { name: /order/iu });
+  const openDraft = async () => {
+    await page.goto(report);
+    await page.getByRole("button", { name: /^(?:Filters|Filters \(\d+\))$/u }).click();
+    await page
+      .getByRole("button", { name: /^(?:More filters|Filters \(\d+\))$/u })
+      .last()
+      .click();
+  };
+  const applyAndOpenCases = async () => {
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    await expect(page).toHaveURL(/[?&]view=NEEDS_ATTENTION(?:&|$)/u);
+    await page.keyboard.press("Escape");
+    await page.getByRole("link", { name: "Cases", exact: true }).last().click();
+    await page.getByRole("button", { name: /^(?:Filters|Filters \(\d+\))$/u }).click();
+  };
+
+  await openDraft();
+  await chooseOption(page, page.getByRole("combobox", { name: /case view/iu }), "NEEDS_ATTENTION");
+  await expect(order).toContainText("View default");
+  await applyAndOpenCases();
+  await expect(order).toContainText("Next reminder");
+
+  await openDraft();
+  await chooseOption(page, order, "REFERENCE");
+  await chooseOption(page, page.getByRole("combobox", { name: /case view/iu }), "NEEDS_ATTENTION");
+  await expect(order).toContainText("Case reference");
+  await applyAndOpenCases();
+  await expect(order).toContainText("Case reference");
 });

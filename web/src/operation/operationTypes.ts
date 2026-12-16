@@ -81,7 +81,7 @@ export type OperationPhase =
       pending: { readonly kind: "EXECUTE" | "LOOKUP"; readonly identity: EffectIdentity } | null;
     }
   | {
-      kind: "ACCEPTED";
+      kind: "RECORDED";
       source: LocalSource;
     };
 export type OperationEffect =
@@ -93,7 +93,7 @@ export type OperationEffect =
       target: RevisionConflictSnapshot["target"];
       minimumRevision: number;
     }
-  | { kind: "READ_CURRENT"; identity: EffectIdentity; caseId: string; reference: string }
+  | { kind: "READ_CASE"; identity: EffectIdentity; caseId: string; reference: string }
   | {
       kind: "PREVIEW";
       identity: EffectIdentity;
@@ -113,6 +113,8 @@ export type OperationEffect =
   | {
       kind: "RECORDED";
       identity: EffectIdentity;
+      operationId: string;
+      receipt: "AVAILABLE" | "WITHHELD";
     }
   | {
       kind: "DISCLOSURE_REFUSED";
@@ -198,14 +200,14 @@ export type OperationAction =
       refused: boolean;
     }
   | {
-      type: "REVIEW_LATEST";
+      type: "REVIEW_CONFLICT";
       identity: EffectIdentity;
       conflictId: string;
       generation: number;
       values: FormValues;
       source: LocalSource;
     }
-  | { type: "READ_CURRENT"; identity: EffectIdentity; caseId: string; reference: string }
+  | { type: "READ_CASE"; identity: EffectIdentity; caseId: string; reference: string }
   | { type: "CASE_REFRESHED"; identity: EffectIdentity; value: CurrentCase }
   | { type: "DISCLOSED"; identity: EffectIdentity; value: CurrentCase }
   | { type: "DISCLOSURE_READ_FAILED"; identity: EffectIdentity; notice: Notice; refused: boolean }
@@ -248,7 +250,7 @@ export type OperationAction =
     }
   | {
       type: "RECORD";
-      receipt: OperationReceipt;
+      receipt: OperationReceipt | null;
       identity: EffectIdentity;
     }
   | {
@@ -298,7 +300,7 @@ export type OperationAction =
       screen: Screen;
     }
   | {
-      type: "NOT_ACCEPTED";
+      type: "RECORD_ABSENT";
       identity: EffectIdentity;
     }
   | {

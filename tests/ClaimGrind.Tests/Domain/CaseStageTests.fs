@@ -118,7 +118,7 @@ let tests =
                 let decode (text: string) =
                     ClaimGrind.Json.Codec.decode
                         2048
-                        ClaimGrind.RecordFormat.HandlingCodecs.value
+                        ClaimGrind.ValueFormat.HandlingCodecs.value
                         (System.Text.Encoding.UTF8.GetBytes text)
 
                 Expect.isError

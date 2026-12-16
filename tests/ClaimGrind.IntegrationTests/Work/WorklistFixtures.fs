@@ -352,7 +352,7 @@ let expected fixture (filter: CaseListFilter<string>) =
     let recent = List.head cases :: (List.tail cases |> List.rev)
 
     let ordered =
-        match filter.Order with
+        match (CaseListFilter.effectiveOrder filter) with
         | CaseListOrder.NextReminder // These foundation witnesses have no scheduled follow-up.
         | CaseListOrder.Reference ->
             cases

@@ -46,16 +46,19 @@ module RequestGate =
                 | Some principal ->
                     match PrincipalIdentity.fromBrowserSession configuration.Issuer principal with
                     | Ok actor ->
-                        return
+                        match
                             authentication.Properties
                             |> Option.ofObj
                             |> Option.bind BrowserTicket.credential
-                            |> Option.map (
-                                ClaimGrind.Application.VerifiedCredential.Browser
-                                >> fun proof -> AuthenticatedPrincipals.withCredential proof actor
-                            )
-                            |> Option.defaultValue actor
-                            |> Ok
+                        with
+                        | Some proof ->
+                            return
+                                actor
+                                |> AuthenticatedPrincipals.withCredential (
+                                    ClaimGrind.Application.VerifiedCredential.Browser proof
+                                )
+                                |> Ok
+                        | None -> return Error GateFailure.SessionRejected
                     | Error _ -> return Error GateFailure.SessionRejected
         }
 

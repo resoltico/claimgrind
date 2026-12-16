@@ -157,11 +157,16 @@ def wait_for_prompt(child):
     return bytes(guidance)
 
 
+def terminal_command(*args):
+    launcher = Path(__file__).resolve().parent.parent / "PtyChild.py"
+    return [sys.executable, "-I", str(launcher), "dotnet", fixture["cli"], *args]
+
+
 def terminal_cli(args, answer, environment=env, *, interrupt=None, before_signal=wait_for_prompt):
     master, slave = pty.openpty()
     try:
         with subprocess.Popen(
-            ["dotnet", fixture["cli"], *args],
+            terminal_command(*args),
             cwd=fixture["directory"], env=environment, stdin=slave,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         ) as child:
@@ -355,6 +360,22 @@ assert malformed["result"]["localFailure"]["reason"] == "NOT_JSON"
 assert [item["result"]["outcome"]["kind"] for item in (first, refused, waiting, last)] == [
     "SUCCEEDED", "REJECTED", "PENDING", "SUCCEEDED"]
 note("CLI-1 mixed, empty and all-good batches, CLI-2 pending read continues")
+
+minted = encode({"endpoint": "operation.execute", "input": {
+    "task": "case.open", "binding": {"kind": "CASE", "expectedRevision": 0}, "inputs": {},
+}})
+generated = cli(["batch"], minted + b"\n" + minted + b"\n")
+assert generated.returncode == 0
+generated_replies = [decode(line) for line in generated.stdout.splitlines()]
+assert len(generated_replies) == 2
+generated_ids = [reply["operationId"] for reply in generated_replies]
+assert generated_ids[0] != generated_ids[1]
+assert all(uuid.UUID(value).version == 7 for value in generated_ids)
+assert generated.stderr == b"".join(
+    b"operation-id " + value.encode("ascii") + b"\n" for value in generated_ids
+)
+note("CLI pre-dispatch batch operation IDs match the two delivered frames")
+
 
 outsider = {k: v for k, v in env.items() if not k.startswith("CLAIMGRIND_")}
 outsider.update(fixture["outsider"])
@@ -620,7 +641,7 @@ def shell_decline(interrupt):
 
     try:
         with subprocess.Popen(
-            ["dotnet", fixture["cli"], "shell"],
+            terminal_command("shell"),
             cwd=fixture["directory"], env={**editor, "TERM": "xterm-256color"},
             stdin=input_slave, stdout=output_slave, stderr=input_slave,
             # Deliver signals directly. Two terminal streams need no controlling terminal.

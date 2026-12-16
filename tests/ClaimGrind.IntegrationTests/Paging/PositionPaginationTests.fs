@@ -26,27 +26,19 @@ let private caseLimits (_: PostgresFixture.Database) (fixture: Fixture) =
         let! actor = caseWorker fixture
         do! cases fixture actor
 
-        let! first =
-            (Service.list
-                actor
-                ((ClaimGrind.TestSupport.Inputs.caseListPage ({ AfterCursor = None; Limit = 1 })))
-                (CancellationToken.None))
+        let page after limit =
+            { ClaimGrind.TestSupport.Inputs.caseListPage { AfterCursor = after; Limit = limit } with
+                Filter =
+                    { CaseListFilter.empty with
+                        Order = Some CaseListOrder.Reference
+                    }
+            }
 
+        let! first = Service.list actor (page None 1) CancellationToken.None
         let first = succeeded first
-
         Expect.hasLength first.Items 1 "First page uses the requested limit"
 
-        let! rest =
-            (Service.list
-                actor
-                ((ClaimGrind.TestSupport.Inputs.caseListPage (
-                    {
-                        AfterCursor = first.NextCursor
-                        Limit = 2
-                    }
-                )))
-                (CancellationToken.None))
-
+        let! rest = Service.list actor (page first.NextCursor 2) CancellationToken.None
         let rest = succeeded rest
 
         let rows = first.Items @ rest.Items

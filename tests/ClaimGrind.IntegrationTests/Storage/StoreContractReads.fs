@@ -97,7 +97,10 @@ let internal casePage fixture principal visibility after limit =
                                             ActorId = actor.Actor.Value.ActorId
                                             ReadRoles = Access.readRoles principal
                                             ForbiddenRoles = Access.invalidRoles principal
-                                            Filter = CaseListFilter.empty<CaseSearchText>
+                                            Filter =
+                                                { CaseListFilter.empty<CaseSearchText> with
+                                                    Order = Some CaseListOrder.Reference
+                                                }
                                         }
                                     AfterPosition = after
                                     Limit = limit

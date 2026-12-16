@@ -7,28 +7,37 @@ local HTTPS, identity and owner setup. Configure the CLI using
 Use synthetic data only. The selected account needs Case handler and Payment recorder for all cases;
 Owner alone supplies no case rights.
 
-From the repository root, open the case. Copy its Case ID into `binding.target.caseId` in the remaining sample inputs before sending them in order.
+From the repository root, make a private working copy of the samples and open the case.
 
 ```sh
-claimgrind call < examples/01-open.json
-# Copy the Case ID from the receipt before sending the remaining inputs.
-claimgrind call < examples/02-decide.json
-claimgrind call < examples/03-record-payment.json
-claimgrind call < examples/04-close.json
-claimgrind call < examples/05-reopen.json
-claimgrind call < examples/06-revise-decision.json
+claimgrind_examples="$(umask 077 && mktemp -d)"
+cp examples/[0-9][0-9]-*.json "$claimgrind_examples/"
+claimgrind call < "$claimgrind_examples/01-open.json"
+```
+
+Copy the receipt's Case ID into `input.binding.target.caseId` in each remaining sample before
+sending it. Keep the case reference for the CLI examples below.
+
+```sh
+claimgrind call < "$claimgrind_examples/02-decide.json"
+claimgrind call < "$claimgrind_examples/03-record-payment.json"
+claimgrind call < "$claimgrind_examples/04-close.json"
+claimgrind call < "$claimgrind_examples/05-reopen.json"
+claimgrind call < "$claimgrind_examples/06-revise-decision.json"
 ```
 
 The sixth call changes the recorded decision. Its omitted basis stays as recorded. Include
 `"field:decisionBasis": null` to clear it.
 
-Each successful change returns ACCEPTED and exit 0. Check each reply before sending the next input. A correlated NOT_SENT preparation failure means the intended operation has not been dispatched. The case ends at version 6, open, with EUR 750 paid against EUR 800 payable. No money is transferred or refunded. Structured calls carry the task, binding and declared input-token map. Creation has no target in its
-binding. ClaimGrind assigns the permanent reference. The sample policy number is a searchable business fact. Payment changes update case totals
-and a payment record, so history can contain more entries than case versions. Human verbs use the same contract; after step
-three, inspect the next frame offline using the reference from your receipt:
+Each successful change returns `ACCEPTED` and exit 0. Check each reply before sending the next input.
+A correlated `NOT_SENT` preparation failure means the intended operation has not been dispatched.
+After the sixth change, the case is open at version 6 with EUR 750 paid against EUR 800 payable.
+These are records of financial activity. The sample policy number is searchable.
+
+To inspect the close request offline after the payment, use the reference from your receipt:
 
 ```sh
-claimgrind case close CC-7K3M-Q8T2-PW6D-X9HR-49 --outcome other --expected-revision 3 --dry-run
+claimgrind case close CASE-REFERENCE --outcome other --expected-revision 3 --dry-run
 ```
 
 `help verbs` lists the grammar. `--preview` requests a review without recording; execution checks the
@@ -37,11 +46,11 @@ locked current state and rights again. Verbs default to text; `--format json` ex
 The remaining changes require a human Data steward grant:
 
 ```sh
-claimgrind call < examples/07-void.json
-claimgrind call < examples/08-reinstate.json
-claimgrind case get CC-7K3M-Q8T2-PW6D-X9HR-49 --format json
-# Set binding.erasureReviewToken in 09-erase.json to the returned erasureReviewToken.
-claimgrind call < examples/09-erase.json
+claimgrind call < "$claimgrind_examples/07-void.json"
+claimgrind call < "$claimgrind_examples/08-reinstate.json"
+claimgrind case get CASE-REFERENCE --format json
+# In your private copy, set input.binding.erasureReviewToken to the returned erasureReviewToken.
+claimgrind call < "$claimgrind_examples/09-erase.json"
 ```
 
 The example token is a placeholder. Acquire a token after step eight and preserve it with the
@@ -53,9 +62,10 @@ removed; change metadata remains. Erasure does not remove WAL, backups or extern
 
 ## Preserve the dispatched ID
 
-The numbered files omit operationId. The CLI mints a UUIDv7 at dispatch, prints it to stderr and records
-its identity. First execution is allowed for ten minutes; an accepted change remains replayable after
-expiry while its retained content and current disclosure permit it.
+The numbered files omit `operationId`. Before dispatch, the CLI mints a UUIDv7 and prints an
+`operation-id UUID` line to stderr. Submit a new operation within ten minutes of minting its ID.
+An accepted change remains replayable after expiry while its retained content and current access
+permit it.
 
 For an exact retry, insert the printed ID as `input.operationId` and preserve every other input value.
 Resending an ID-less file creates a separate operation. Do not infer an uncertain result from another
@@ -68,8 +78,10 @@ interaction context.
 
 ## Check an unconfirmed change
 
-`claimgrind operation get OPERATION_ID` returns an accepted receipt, a pending finalAt deadline, or final
-NOT_ACCEPTED for your account after locked absence confirmation. `recovery list` and
-`recovery check ATTEMPT_ID` use the current account/installation; add `--format json` for automation.
-Interactive checks repeat pending answers until final. Restart recovery keeps identity only and cannot
-recreate a business request. See [delivery recovery](../docs/integrating.md#recover-an-uncertain-change).
+`claimgrind operation get OPERATION_ID` returns an authorized receipt, a pending `finalAt`
+deadline, or final `NOT_ACCEPTED` after locked absence confirmation. If the operation is recorded
+outside your access, lookup returns `RESOURCE_UNAVAILABLE`. Keep the original operation and pause
+resend. Use `recovery list` to read the private journal offline and `recovery check ATTEMPT_ID` to
+check an attempt under its account and installation. Add `--format json` for automation. The
+journal keeps the identity and recovery metadata. Retain the exact request separately. See
+[delivery recovery](../docs/integrating.md#recover-an-uncertain-change).

@@ -35,7 +35,7 @@ run `claimgrind work views` to inspect work queues or `claimgrind operation get 
 | Host, administer, back up or restore | [Operating](docs/operating.md) |
 | Integrate a client or automate work | [Integrating](docs/integrating.md) |
 | Find verbs and flags | `claimgrind help` |
-| Find exit codes | `claimgrind help exit-codes` |
+| Find exit codes | `claimgrind help exit-codes` or `claimgrind-server help exit-codes` |
 | Build, change and verify source | [Contributing](docs/contributing.md) |
 | Trace a behavior to its source and checks | [Source guide](docs/source-guide.md) |
 | Understand project terms | [Glossary](docs/glossary.md) |
@@ -47,14 +47,14 @@ run `claimgrind work views` to inspect work queues or `claimgrind operation get 
 | Record case handling | Permanent case IDs and server-issued references, claim facts, parties, related cases, notes, assignments, reminders and deadlines | Verifying facts and deciding how to handle and close a case |
 | Handle evidence files | Case-scoped attachments, eligible PDF and image previews, exact downloads and withdrawal | Evidence collection, classification, malware scanning and control of downloaded copies |
 | Record financial activity | Payment decisions, payments and returns, selective corrections and exact net balances by currency. Financial exceptions appear in case attention | Executing transfers and refunds, reconciling bank records and accounting |
-| Find and report on work | Access-filtered case and reminder queues, exact case lookup, grouped and overall reports, bounded CSV downloads and CLI CSV streaming with completion checks | Combining exports with external data and managing downloaded copies |
+| Find and report on work | Access-filtered case and reminder queues, view-specific ordering, grouped and overall reports, bounded CSV downloads and paged CSV streaming with completion checks | Combining exports with external data and managing downloaded copies |
 | Prompt follow-up | Upcoming, due and overdue reminders with optional daily email counts and a queue link | Mail relay configuration and follow-up outside the register |
 | Control access | OIDC sign-in, scoped roles, current read and write authorization, and termination of ClaimGrind browser sessions | Identity-provider membership, token revocation and account security |
-| Coordinate changes | Review, version checks, atomic acceptance and recovery by the original operation ID | Resolving business conflicts and confirming external actions |
+| Coordinate changes | Review, version checks where a change depends on reviewed state, atomic acceptance and recovery by the original operation ID | Resolving business conflicts and confirming external actions |
 | Verify and recover recorded work | Authorized receipts and history, an access and export log, checkpoint verification, projection rebuild and repair from matching retained attachment bytes | Running the independent PostgreSQL recovery witness, keeping trusted checkpoints and restoring backups and WAL |
 | Erase private contents | Erasure of private case and profile contents in the live register. Permanent case references and retained ledger metadata remain | Managing retention and disposal of WAL, backups, replicas and other copies |
 | Run the service | Attested Linux x64 server image, production Compose template and separate evaluation setup | Hosting, capacity, monitoring, HTTPS credentials, key custody and backups |
-| Access the workspace | CLI for `linux-x64`, `linux-musl-x64` and `osx-arm64`. Windows users use the Web workspace. | A supported CLI platform or a browser |
+| Access the workspace | Web workspace and CLI archives for musl Linux x64 and ARM64, and macOS ARM64 | A browser or a supported CLI platform with the matching .NET runtime |
 
 ## Languages
 

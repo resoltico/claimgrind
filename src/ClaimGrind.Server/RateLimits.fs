@@ -189,7 +189,7 @@ module internal RateLimits =
   <body>
     <main>
       <h1 id="sign-in-incomplete" data-sign-in-rate-limited>{text recoveryKey}</h1>
-      <a id="restart-sign-in" href="{AuthMiddleware.loginPath}?language={language}">{text "requesterState.SIGN_IN_REQUIRED.label"}</a>
+      <a id="restart-sign-in" href="{HostPaths.login.Path}?language={language}">{text "requesterState.SIGN_IN_REQUIRED.label"}</a>
       <a href="/">{text "host.recoveryReload"}</a>
     </main>
   </body>

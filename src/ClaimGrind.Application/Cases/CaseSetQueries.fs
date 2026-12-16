@@ -51,6 +51,7 @@ module internal CaseSetQueries =
 
         ScopedTraversal.pageByGeneration
             pinned
+            (Some selected)
             tx
             (if pinned then "case-snapshot" else "case-traversal")
             selected.ActorId
@@ -342,7 +343,12 @@ module internal CaseSetQueries =
                                                         return
                                                             Outcome.Succeeded
                                                                 {
-                                                                    CaseSummaryPage.Basis =
+                                                                    CaseSummaryPage.Order =
+                                                                        CaseListFilter
+                                                                            .effectiveOrder
+                                                                            selection.Selection
+                                                                                .Filter
+                                                                    Basis =
                                                                         selection.Selection
                                                                             .DateBasis
                                                                     Items = items

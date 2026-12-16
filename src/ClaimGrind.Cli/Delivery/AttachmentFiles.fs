@@ -66,12 +66,6 @@ module internal AttachmentFiles =
     [<DllImport("libc", EntryPoint = "open", SetLastError = true)>]
     extern int private openFile([<MarshalAs(UnmanagedType.LPUTF8Str)>] string path, int flags)
 
-    [<DllImport("libc", EntryPoint = "link", SetLastError = true)>]
-    extern int private publish(
-        [<MarshalAs(UnmanagedType.LPUTF8Str)>] string existing,
-        [<MarshalAs(UnmanagedType.LPUTF8Str)>] string destination
-    )
-
     [<DllImport("libc", EntryPoint = "openat")>]
     extern int private openRelative(
         SafeFileHandle directory,
@@ -349,10 +343,7 @@ module internal AttachmentFiles =
 
                         cancelled.ThrowIfCancellationRequested()
 
-                        if publish (temporary, target) = 0 then
-                            Ok()
-                        else
-                            Error(Marshal.GetLastPInvokeError())
+                        ExclusiveFilePublication.publish temporary target
                     finally
                         // Staging cleanup cannot turn a completed link into a failed publication.
                         try
@@ -362,10 +353,12 @@ module internal AttachmentFiles =
 
                 match linked with
                 | Ok() -> Ok()
-                | Error error when canUseExclusiveCreate error ->
+                | Error(ExclusiveFilePublication.Refusal.Occupied) ->
+                    Error AttachmentDestinationFailure.Occupied
+                | Error(ExclusiveFilePublication.Refusal.Io error) when canUseExclusiveCreate error ->
                     saveExclusive writeExclusive target bytes cancelled
-                | Error 17 -> Error AttachmentDestinationFailure.Occupied
-                | Error(2 | 20) -> Error AttachmentDestinationFailure.Invalid
+                | Error(ExclusiveFilePublication.Refusal.Io(2 | 20)) ->
+                    Error AttachmentDestinationFailure.Invalid
                 | Error _ -> Error AttachmentDestinationFailure.Io
         with error when expectedFileError error ->
             Error(destinationFailure error)

@@ -36,6 +36,15 @@ if (typeof image !== "string" || !/^postgres:[1-9][0-9]*\.[0-9]+@sha256:[0-9a-f]
 process.stdout.write(image);
 JAVASCRIPT
 )"
+sign_in_callback="$(node --input-type=module - "${root}/deployment/host-auth-routes.json" <<'JAVASCRIPT'
+import { readFileSync } from "node:fs";
+const { signInCallback } = JSON.parse(readFileSync(process.argv[2], "utf8"));
+if (typeof signInCallback !== "string" || !/^\/[a-z0-9/-]+$/u.test(signInCallback)) {
+  throw new Error("The host authentication contract must declare a sign-in callback path.");
+}
+process.stdout.write(signInCallback);
+JAVASCRIPT
+)"
 uuid() {
   local hex
   hex="$(openssl rand -hex 16)"
@@ -93,7 +102,7 @@ cp "${configuration}/ca.pem" "${configuration}/web/ca.pem"
 cp "${configuration}/ca.pem" "${configuration}/administration/ca.pem"
 cat >"${configuration}/identity/realm/claimgrind.json" <<JSON
 {"realm":"claimgrind","enabled":true,"sslRequired":"all","loginWithEmailAllowed":false,"displayName":"ClaimGrind","loginTheme":"claimgrind","internationalizationEnabled":true,"supportedLocales":["en","lv","ar","ko","zh-Hans","zh-Hant","ja","es","de"],"defaultLocale":"en","clients":[
-{"clientId":"claimgrind-web","enabled":true,"publicClient":false,"secret":"${web_secret}","standardFlowEnabled":true,"directAccessGrantsEnabled":false,"redirectUris":["https://localhost:${web_port}/signin-oidc"],"attributes":{"pkce.code.challenge.method":"S256","post.logout.redirect.uris":"https://localhost:${web_port}/"}},
+{"clientId":"claimgrind-web","enabled":true,"publicClient":false,"secret":"${web_secret}","standardFlowEnabled":true,"directAccessGrantsEnabled":false,"redirectUris":["https://localhost:${web_port}${sign_in_callback}"],"attributes":{"pkce.code.challenge.method":"S256","post.logout.redirect.uris":"https://localhost:${web_port}/"}},
 {"clientId":"claimgrind-cli","enabled":true,"publicClient":true,"standardFlowEnabled":true,"directAccessGrantsEnabled":false,"redirectUris":["http://127.0.0.1"],"attributes":{"pkce.code.challenge.method":"S256"},"protocolMappers":[{"name":"api","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper","config":{"included.custom.audience":"claimgrind-api","id.token.claim":"false","access.token.claim":"true"}},{"name":"claimgrind-principal","protocol":"openid-connect","protocolMapper":"oidc-hardcoded-claim-mapper","config":{"claim.name":"claimgrind_principal","claim.value":"human","jsonType.label":"String","id.token.claim":"false","access.token.claim":"true"}}]},
 {"clientId":"claimgrind-service","enabled":true,"publicClient":false,"secret":"${service_secret}","serviceAccountsEnabled":true,"standardFlowEnabled":false,"directAccessGrantsEnabled":false,"protocolMappers":[{"name":"api","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper","config":{"included.custom.audience":"claimgrind-api","id.token.claim":"false","access.token.claim":"true"}},{"name":"claimgrind-principal","protocol":"openid-connect","protocolMapper":"oidc-hardcoded-claim-mapper","config":{"claim.name":"claimgrind_principal","claim.value":"service","jsonType.label":"String","id.token.claim":"false","access.token.claim":"true"}}]}
 ],"users":[{"id":"${owner_subject}","username":"owner","enabled":true,"email":"owner@example.test","emailVerified":true,"firstName":"Local","lastName":"Owner","requiredActions":[],"credentials":[{"type":"password","value":"${owner_login}","temporary":false}]}]}

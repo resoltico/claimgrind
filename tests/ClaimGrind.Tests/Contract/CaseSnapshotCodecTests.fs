@@ -40,7 +40,7 @@ let tests =
                     System.Text.Encoding.UTF8.GetBytes value
 
                 let decode value =
-                    Codec.decode 4096 ClaimGrind.RecordFormat.HandlingCodecs.value (bytes value)
+                    Codec.decode 4096 ClaimGrind.ValueFormat.HandlingCodecs.value (bytes value)
 
                 Expect.isError
                     (decode """{"kind":"CLOSED"}""")

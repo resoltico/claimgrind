@@ -123,10 +123,9 @@ let private actualProducers () =
                     CliFailure.RecoveryRootNotAbsolute RecoveryRootSetting.Home
 
                 )
-            yield
-                CliMessage.Failure(
-                    CliFailure.ConfigurationIssue(CliSetting.ServiceUrl, ConfigurationIssue.Missing)
-                )
+            for issue, _ in ConfigurationIssue.all do
+                yield
+                    CliMessage.Failure(CliFailure.ConfigurationIssue(CliSetting.ServiceUrl, issue))
         ]
 
     for message in fixedMessages @ failures do

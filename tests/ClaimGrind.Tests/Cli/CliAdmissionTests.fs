@@ -277,8 +277,8 @@ let tests =
 
                 for invocation in
                     [
-                        CliInvocation.Call
-                        CliInvocation.Batch
+                        CliInvocation.Call CliPresentationOptions.empty
+                        CliInvocation.Batch CliPresentationOptions.empty
                         CliInvocation.Verb [ "case"; "list" ]
                     ] do
                     Expect.equal

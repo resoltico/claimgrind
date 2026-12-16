@@ -98,6 +98,7 @@ let private documents () =
                 NextCursor = Some "case-next"
                 AuthorizedScopeEmpty = false
                 ExactReference = None
+                Order = CaseListOrder.Recent
                 WrongReferenceCheckDigits = false
             }
         (ReminderListScreen.document (
@@ -146,6 +147,7 @@ let tests =
                             Offers = []
                             NextCursor = None
                             AuthorizedScopeEmpty = false
+                            Order = CaseListOrder.Recent
                             WrongReferenceCheckDigits = false
                             ExactReference =
                                 Some

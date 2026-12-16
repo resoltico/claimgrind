@@ -580,8 +580,8 @@
     "machineMade": true
   },
   "diagnostic.NOT_AUTHORIZED": {
-    "text": "次のいずれかの役割が必要です: {required}。所有者にアクセス権を依頼してください。",
-    "source": "4adee7dfb5d8",
+    "text": "次のいずれかの役割が必要です: {required}。",
+    "source": "932877859f08",
     "machineMade": true
   },
   "diagnostic.OPERATION_ID_REQUIRED": {
@@ -1407,6 +1407,11 @@
   "notice.notAccepted": {
     "text": "この変更は現在の履歴に記録されていません。復元後に変更を繰り返す前に、以前の結果が復元済みの履歴に含まれることを運用担当者に確認してください。",
     "source": "a91c7c51f54b",
+    "machineMade": true
+  },
+  "notice.outcomeCheckRequired": {
+    "text": "この変更が記録されたか確認できませんでした。元の操作IDを使って操作を照会してください。",
+    "source": "3c602261e7d5",
     "machineMade": true
   },
   "notice.outcomeUnknown": {
@@ -2395,8 +2400,8 @@
     "machineMade": true
   },
   "input.order.rule": {
-    "text": "参照番号、案件情報の最終変更、受付日、または未完了の最も早いリマインダー日で並べ替えます。変更は新しい順、受付日とリマインダー日は古い順で、日付がないものは最後です。同順位は参照番号順です。",
-    "source": "9bf08ffbeef7",
+    "text": "参照番号、案件情報の最終変更、受付日、または未完了の最も早いリマインダー日で並べ替えます。変更は新しい順、受付日とリマインダー日は古い順で、日付がないものは最後です。同順位は参照番号順です。順序を選択しない場合は、選択したビューの既定順を使用します。",
+    "source": "9a919648bf83",
     "machineMade": true
   },
   "input.order.hint": {
@@ -5865,8 +5870,8 @@
     "machineMade": true
   },
   "notice.receiptUnavailable": {
-    "text": "記録票を取得できません。元の操作IDを使って操作を照会してください。",
-    "source": "f23e5cdf6158",
+    "text": "変更は記録されました。記録票を取得できません。元の操作IDを使って操作を照会してください。",
+    "source": "6cb433514387",
     "machineMade": true
   },
   "input.cases.label": {
@@ -6497,6 +6502,51 @@
   "label.count.fieldsToCheck.other": {
     "text": "確認する項目は{count}件です。",
     "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "notice.next.correctInput": {
+    "text": "指摘された入力を修正して再試行してください。",
+    "source": "2c034083a7d5",
+    "machineMade": true
+  },
+  "notice.next.readCurrent": {
+    "text": "現在の記録を取得・確認してから再試行してください。",
+    "source": "6d91ac78825c",
+    "machineMade": true
+  },
+  "notice.next.retrySafe": {
+    "text": "まったく同じリクエストを再試行してください。",
+    "source": "6971123a315b",
+    "machineMade": true
+  },
+  "notice.next.investigate": {
+    "text": "操作を中止し、管理者に調査を依頼してください。",
+    "source": "5b8f17a04e98",
+    "machineMade": true
+  },
+  "notice.next.askAccess": {
+    "text": "所有者にアクセスを依頼してください。",
+    "source": "905050e35d5b",
+    "machineMade": true
+  },
+  "notice.next.reviewLatest": {
+    "text": "最新の記録を取得し、変更内容を確認してから再試行してください。",
+    "source": "d232a68f0042",
+    "machineMade": true
+  },
+  "notice.next.refreshPrecondition": {
+    "text": "現在の記録を読み、変更内容をもう一度確認してください。",
+    "source": "3592557ebc93",
+    "machineMade": true
+  },
+  "diagnostic.CHOICE_REQUIRED": {
+    "text": "選択肢を選んでください。",
+    "source": "0a2d6b586843",
+    "machineMade": true
+  },
+  "input.order.default": {
+    "text": "ビューの既定順",
+    "source": "eba66bc69b62",
     "machineMade": true
   },
   "diagnostic.RECEIVED_DATE_FUTURE": {

@@ -215,6 +215,18 @@ module CaseListScreen =
             else
                 rows reply.Items
 
+        let order =
+            value
+                "order"
+                "input.order.label"
+                Prominence.Secondary
+                (code CaseListOrder.vocabulary reply.Order)
+
+        let screen =
+            Screen.withRegions
+                (screen.Regions @ [ entryRegion RegionRole.Facts None [ order ] ])
+                screen
+
         let screen =
             match reply.ExactReference with
             | None -> screen

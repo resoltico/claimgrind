@@ -134,7 +134,7 @@ module internal AttachmentBinaryCall =
         =
         task {
             match access.InstallationId with
-            | None -> return Error(AttachmentDownloadFailure.Local CliFailure.ConfigurationInvalid)
+            | None -> return Error(AttachmentDownloadFailure.Local CliFailure.Internal)
             | Some installation ->
                 use deadline = HttpRequestDeadline.link client cancelled
 

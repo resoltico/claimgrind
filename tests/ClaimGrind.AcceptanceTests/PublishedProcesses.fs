@@ -43,6 +43,18 @@ let private retainPublishFailure directory name stdout stderr =
     FixtureFiles.write directory ("publish-" + name + ".stderr") stderr |> ignore
     Console.Error.WriteLine("Publish diagnostics retained privately: " + directory)
 
+/// The development publication form of each published project. The CLI keeps its native host;
+/// the server matches the container payload, which `dotnet` starts without a native host.
+let publication name : ThirdPartyNoticeAssets.Publication =
+    {
+        Rid = None
+        Entry =
+            if name = "ClaimGrind.Cli" then
+                ThirdPartyNoticeAssets.Entry.AppHost
+            else
+                ThirdPartyNoticeAssets.Entry.ManagedOnly
+    }
+
 let publish root directory name =
     let output = Path.Combine(directory, name)
 
@@ -56,6 +68,8 @@ let publish root directory name =
             "--no-restore"
             "--output"
             output
+            if (publication name).Entry = ThirdPartyNoticeAssets.Entry.ManagedOnly then
+                "-p:UseAppHost=false"
         ]
 
     let result =
@@ -91,7 +105,7 @@ let publish root directory name =
                     retainPublishFailure directory name result.StandardOutput result.StandardError
             ]
 
-    ThirdPartyNotices.qualify root output name |> ignore
+    ThirdPartyNotices.qualify root output name (publication name) |> ignore
 
     if name = "ClaimGrind.Cli" then
         Expect.isEmpty
@@ -99,6 +113,39 @@ let publish root directory name =
             "Published CLI excludes server assemblies and resolved dependencies"
 
     Path.Combine(output, ThirdPartyNoticeAssets.assemblyName root name + ".dll")
+
+// Each fixture owns a writable copy because published-asset tests deliberately damage their copy.
+let private fixturePayloads =
+    lazy
+        let root = RepositoryRoot.find ()
+        let directory = FixtureFiles.directory ()
+
+        let timer = Stopwatch.StartNew()
+        let cli = publish root directory "ClaimGrind.Cli"
+        let server = publish root directory "ClaimGrind.Server"
+        Console.WriteLine($"Acceptance publication: {timer.Elapsed.TotalSeconds:F2}s")
+        AppDomain.CurrentDomain.ProcessExit.Add(fun _ -> Directory.Delete(directory, true))
+        cli, server
+
+let fixturePayload directory =
+    let copy (binary: string) =
+        let source = Path.GetDirectoryName binary |> nonNull
+        let target = Path.Combine(directory, Path.GetFileName source)
+        Directory.CreateDirectory target |> ignore
+
+        for file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories) do
+            let destination = Path.Combine(target, Path.GetRelativePath(source, file))
+
+            Directory.CreateDirectory(Path.GetDirectoryName destination |> nonNull)
+            |> ignore
+
+            File.Copy(file, destination)
+            File.SetUnixFileMode(destination, File.GetUnixFileMode file)
+
+        Path.Combine(target, Path.GetFileName binary)
+
+    let cli, server = fixturePayloads.Value
+    copy cli, copy server
 
 let publicationFailure () =
     let directory = FixtureFiles.directory ()

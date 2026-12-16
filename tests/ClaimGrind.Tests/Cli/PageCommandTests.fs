@@ -85,6 +85,7 @@ let private page items next =
         NextCursor = next
         AuthorizedScopeEmpty = false
         ExactReference = None
+        Order = CaseListOrder.Recent
         WrongReferenceCheckDigits = false
     }
 
@@ -355,6 +356,19 @@ let tests =
             testCase
                 "all declared paged queries traverse their actual typed reply grammar"
                 declaredPages
+            testCase "case list text renders the applied order from the reply" (fun () ->
+                let result =
+                    { page [] None with
+                        Order = CaseListOrder.NextReminder
+                    }
+
+                let code, output, _, _ = run [] [ Outcome.Succeeded result ]
+                Expect.equal code 0 "The page is readable"
+
+                Expect.stringContains
+                    (Encoding.UTF8.GetString output)
+                    "Next reminder"
+                    "The reply supplies the effective order")
             testCase "case list labels the headline and attention as Overview" (fun () ->
                 let entries = CaseListScreen.caseSummary (row "STATE-1") |> List.collect _.Entries
                 let headline = entries |> List.find (fun entry -> entry.Key = "headline")

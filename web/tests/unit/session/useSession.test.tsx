@@ -33,10 +33,11 @@ const unsuccessful = [
       messageId: "fault.CORE_STORE_UNAVAILABLE",
     },
     {
-      kind: "human",
-      advice: {
-        message: { messageId: "fault.CORE_STORE_UNAVAILABLE", arguments: [] },
+      kind: "fault",
+      fault: {
+        code: "CORE_STORE_UNAVAILABLE",
         action: "RETRY_SAFE",
+        messageId: "fault.CORE_STORE_UNAVAILABLE",
       },
     },
   ],

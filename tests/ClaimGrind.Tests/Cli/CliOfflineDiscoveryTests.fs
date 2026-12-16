@@ -29,8 +29,9 @@ let tests =
         Expect.equal machineHelp.ExitCode 0 "Machine help works offline"
         use helpDocument = JsonDocument.Parse machineHelp.StandardOutput
         let codes = helpDocument.RootElement.GetProperty("exitCodes")
-        Expect.equal (codes.GetArrayLength()) 7 "Published exit-code topic contains every status"
+        Expect.equal (codes.GetArrayLength()) 8 "Published exit-code topic contains every status"
         Expect.equal (codes[4].GetProperty("value").GetInt32()) 64 "Usage exit status"
+        Expect.equal (codes[6].GetProperty("value").GetInt32()) 78 "Configuration exit status"
 
         for commandName in CliCommand.all do
             let command = CliCommand.token commandName

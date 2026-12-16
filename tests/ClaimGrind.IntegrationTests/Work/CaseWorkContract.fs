@@ -1810,7 +1810,7 @@ let internal finiteDateRange fixture =
                         Page = { AfterCursor = caseCursor; Limit = 1 }
                         Filter =
                             { CaseListFilter.empty with
-                                Order = CaseListOrder.NextReminder
+                                Order = Some CaseListOrder.NextReminder
                             }
                     }
                     token
@@ -1898,7 +1898,7 @@ let internal pairedPage fixture =
                     CaseListRequest.Page = { AfterCursor = None; Limit = 2 }
                     Filter =
                         { CaseListFilter.empty with
-                            Order = order
+                            Order = Some order
                         }
                 }
 

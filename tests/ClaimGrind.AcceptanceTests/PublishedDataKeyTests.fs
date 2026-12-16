@@ -28,7 +28,13 @@ let private operatorFault (fixture: PublishedFixture.Fixture) path expected =
             (withKey fixture.AdministrationEnvironment path)
             None
 
-    Expect.equal result.ExitCode 2 "The administration process rejects the key"
+    Expect.equal
+        result.ExitCode
+        (if path.IsNone || expected = "DATA_KEY_FILE_INVALID" then
+             78
+         else
+             2)
+        "The administration process rejects the key"
 
     use document = JsonDocument.Parse(ReadOnlyMemory result.StandardOutput)
 
@@ -39,7 +45,10 @@ let private operatorFault (fixture: PublishedFixture.Fixture) path expected =
 
     Expect.equal
         (document.RootElement.EnumerateObject() |> Seq.map _.Name |> Set.ofSeq)
-        (set [ "kind"; "fault" ])
+        (if result.ExitCode = 78 then
+             set [ "kind"; "fault"; "configuration" ]
+         else
+             set [ "kind"; "fault" ])
         "The administration fault only carries its declared fields"
 
 let private startupFault (fixture: PublishedFixture.Fixture) path expected =
@@ -51,17 +60,25 @@ let private startupFault (fixture: PublishedFixture.Fixture) path expected =
             (withKey fixture.WebEnvironment path)
             None
 
-    Expect.equal result.ExitCode 3 "The published Web host rejects the key"
+    Expect.equal
+        result.ExitCode
+        (if expected = "RUNTIME_DATA_KEY_INVALID" then 3 else 78)
+        "The published Web host rejects the key"
+
     let errors = Encoding.UTF8.GetString result.StandardError
     let line = errors.Split('\n', StringSplitOptions.RemoveEmptyEntries) |> Array.last
     use document = JsonDocument.Parse line
     let root = document.RootElement
-    Expect.equal (root.GetProperty("kind").GetString()) "startupFailure" "Startup fault envelope"
-    Expect.equal (root.GetProperty("code").GetString()) expected "Typed Web fault"
+    Expect.equal (root.GetProperty("kind").GetString()) "STARTUP_FAILURE" "Startup fault envelope"
+
+    Expect.equal
+        (root.GetProperty("problems").[0].GetProperty("code").GetString())
+        expected
+        "Typed Web fault"
 
     Expect.equal
         (root.EnumerateObject() |> Seq.map _.Name |> Set.ofSeq)
-        (set [ "kind"; "code"; "setting" ])
+        (set [ "kind"; "problems" ])
         "The startup fault only carries its declared fields"
 
 let private rotate () =

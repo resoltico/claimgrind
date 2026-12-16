@@ -219,7 +219,23 @@ let private sourceAttribution () =
 
         let path = CliProfile.location read |> accepted
         CliProfile.write path values |> accepted
-        let bytes = CliConfigure.showWith read |> accepted
+
+        let bytes =
+            CliConfigure.runWith read CliPresentationOptions.empty ConfigureAction.Show true
+            |> snd
+            |> accepted
+
+        let text =
+            CliConfigure.runWith read CliPresentationOptions.empty ConfigureAction.Show false
+            |> snd
+            |> accepted
+            |> Encoding.UTF8.GetString
+
+        Expect.stringContains
+            text
+            "CLAIMGRIND_OIDC_CLIENT_SECRET_FILE\tpresent\tenvironment"
+            "Text reports credential presence without opening the file"
+
         let source = Encoding.UTF8.GetString bytes
 
         Expect.isFalse
@@ -275,6 +291,93 @@ let tests =
     testList
         "CLI profile"
         [
+            testCase "configure escapes terminal controls in the profile path" (fun () ->
+                withDirectory (fun scratch ->
+                    let root = Path.Combine(scratch, "synthetic-\u001B[0m")
+                    let read = environment root []
+
+                    let run action =
+                        CliConfigure.runWith read CliPresentationOptions.empty action false
+                        |> snd
+                        |> accepted
+                        |> Encoding.UTF8.GetString
+
+                    for action in [ ConfigureAction.Save values; ConfigureAction.Show ] do
+                        let output = run action
+
+                        Expect.stringContains
+                            output
+                            "synthetic-\\u{001B}[0m"
+                            "The path remains readable"
+
+                        Expect.isFalse
+                            (output.Contains '\u001B')
+                            "The path cannot emit terminal controls"))
+            testCase "configure confirms the saved settings and shows plain values" (fun () ->
+                for language, confirmation in [ "en", "Saved "; "de", "Die Änderungen an " ] do
+                    withDirectory (fun root ->
+                        let read = environment root []
+                        let path = CliProfile.location read |> accepted
+                        let settings = Map.add CliSetting.Language language values
+
+                        let run action =
+                            CliConfigure.runWith read CliPresentationOptions.empty action false
+                            |> snd
+                            |> accepted
+                            |> Encoding.UTF8.GetString
+
+                        let saved = run (ConfigureAction.Save settings)
+
+                        Expect.stringContains
+                            saved
+                            confirmation
+                            "The confirmation uses the saved language"
+
+                        Expect.stringContains
+                            saved
+                            path
+                            "The confirmation identifies the saved file"
+
+                        Expect.stringContains
+                            saved
+                            "CLAIMGRIND_LANGUAGE"
+                            "The confirmation names the changed setting"
+
+                        let single =
+                            run (
+                                ConfigureAction.Save(Map.ofList [ CliSetting.Language, language ])
+                            )
+
+                        let expected =
+                            if language = "de" then
+                                $"Die Änderungen an CLAIMGRIND_LANGUAGE wurden in {path} gespeichert.\n"
+                            else
+                                $"Saved CLAIMGRIND_LANGUAGE in {path}.\n"
+
+                        Expect.equal
+                            single
+                            expected
+                            "A single setting uses a complete confirmation"
+
+                        Expect.stringContains
+                            saved
+                            "CLAIMGRIND_SERVICE_URL"
+                            "A multi-setting save lists the connection"
+
+                        let table = run ConfigureAction.Show
+
+                        Expect.stringContains
+                            table
+                            $"profile.json\t{path}\tprofile\n"
+                            "The profile file has a source"
+
+                        Expect.stringContains
+                            table
+                            $"CLAIMGRIND_LANGUAGE\t{language}\tprofile\n"
+                            "Text values have no JSON quotation marks"
+
+                        Expect.stringContains table "\t—\t" "The table marks missing values"))
+
             testCase "uses one fixed Unix location" locations
             testCase "atomic writes use 0600 files and 0700 directories" atomicPermissions
             testCase "refuses malformed unknown secret and oversized members" members
@@ -348,7 +451,15 @@ let languageTests =
                             ("lv", "profile")
                             "The stored language is used"
 
-                        let shown = CliConfigure.showWith read |> accepted
+                        let shown =
+                            CliConfigure.runWith
+                                read
+                                CliPresentationOptions.empty
+                                ConfigureAction.Show
+                                true
+                            |> snd
+                            |> accepted
+
                         use document = JsonDocument.Parse(shown: byte array)
                         let language = document.RootElement.GetProperty("effectiveLanguage")
 

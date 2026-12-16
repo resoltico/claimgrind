@@ -8,6 +8,7 @@ import {
 } from "../../../support/transport-response.fixtures";
 import { afterEach, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
+import { within } from "@testing-library/react";
 import { render, screen, waitFor } from "../../../support/presentation-test-support";
 import { OperationEditor } from "../../../../src/features/operation/OperationEditor";
 import { productMetadata } from "../../../../src/protocol/productMetadata";
@@ -148,7 +149,12 @@ const receipt: HumanDocument = {
   disclosure: "CURRENT",
 };
 afterEach(() => vi.unstubAllGlobals());
-it("previews the typed selected payment and preserves selector spelling through consent and the full Core receipt", async () => {
+it.each([
+  { description: "the full Core receipt", withheld: false },
+  { description: "a copyable operation ID when the receipt is withheld", withheld: true },
+])("preserves the reviewed payment selection and presents $description", async ({ withheld }) => {
+  const user = userEvent.setup();
+  const writeText = vi.spyOn(navigator.clipboard, "writeText");
   const bodies: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -158,19 +164,17 @@ it("previews the typed selected payment and preserves selector spelling through 
         const command: unknown = JSON.parse(body);
         bodies.push(body);
         const operationExecuteRequest = command as RequestByEndpoint["operation.execute"];
+        const finalOutcome = withheld
+          ? { kind: "RECEIPT_UNAVAILABLE" }
+          : { kind: "ACCEPTED", document: receipt };
+        const outcome = requestAddress(url).endsWith("preview")
+          ? { kind: "REVIEWED", review: withReviewContext(review) }
+          : finalOutcome;
         return new Response(
           JSON.stringify({
             representation: "HUMAN",
             operationId: operationExecuteRequest.operationId,
-            outcome: requestAddress(url).endsWith("preview")
-              ? {
-                  kind: "REVIEWED",
-                  review: withReviewContext(review),
-                }
-              : {
-                  kind: "ACCEPTED",
-                  document: receipt,
-                },
+            outcome,
           }),
           {
             status: 200,
@@ -206,14 +210,27 @@ it("previews the typed selected payment and preserves selector spelling through 
   await waitFor(() => {
     expect(screen.getByRole("dialog").querySelector("[data-confirm-operation]")).not.toBeNull();
   });
-  await userEvent.click(
+  await user.click(
     screen.getByRole("dialog").querySelector<HTMLButtonElement>("[data-confirm-operation]")!,
   );
-  await screen.findByText("Core full accepted case Ψ");
-  expect(committed).toHaveBeenCalledExactlyOnceWith(
-    { document: receipt, caseId },
-    operationRequest(bodies[0]).operationId,
-  );
+  if (withheld) {
+    await screen.findByText(/look up the operation using its original operation ID/iu);
+    const dialog = within(screen.getByRole("dialog"));
+    const { operationId } = operationRequest(bodies[1]);
+
+    expect(dialog.getByText(operationId)).toBeVisible();
+    await user.click(dialog.getByRole("button", { name: /copy operation id/iu }));
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(operationId);
+    expect(dialog.queryByText("Core full accepted case Ψ")).not.toBeInTheDocument();
+    expect(dialog.queryByRole("button", { name: /send|retry/iu })).not.toBeInTheDocument();
+    expect(committed).not.toHaveBeenCalled();
+  } else {
+    await screen.findByText("Core full accepted case Ψ");
+    expect(committed).toHaveBeenCalledExactlyOnceWith(
+      { document: receipt, caseId },
+      operationRequest(bodies[0]).operationId,
+    );
+  }
   expect(bodies).toHaveLength(2);
   expect(bodies[1]).toBe(bodies[0]);
   expect(JSON.parse(bodies[0]!)).toMatchObject({

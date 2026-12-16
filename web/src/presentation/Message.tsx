@@ -1,3 +1,4 @@
+import { recommendedActions, type HumanAdvice } from "@contracts/client";
 import { TechnicalDetails } from "../ui/TechnicalDetails";
 import { ScreenView } from "../ui/ScreenView";
 import { SuppliedMessage } from "../ui/SuppliedMessage";
@@ -17,6 +18,17 @@ export const Message = <K extends MessageKey>({ id, values }: Props<K>) => {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The prop union is checked at call sites and rendering uses the catalog shape validator.
   return <>{p.text(id, ...([values] as Values<K>))}</>;
 };
+const NextStep = ({ action }: { action: HumanAdvice["action"] }) => {
+  const p = usePresentation();
+  const key = recommendedActions[action].guidanceKey;
+  return key === null ? null : (
+    <>
+      {" "}
+      <span>{p.text(key)}</span>
+    </>
+  );
+};
+
 export const NoticeView = ({ value }: { value: Notice }) => {
   const p = usePresentation();
   if (value.kind === "pending") {
@@ -34,7 +46,12 @@ export const NoticeView = ({ value }: { value: Notice }) => {
     );
   }
   if (value.kind === "human") {
-    return <SuppliedMessage message={value.advice.message} timeZone="UTC" />;
+    return (
+      <>
+        <SuppliedMessage message={value.advice.message} timeZone="UTC" />
+        <NextStep action={value.advice.action} />
+      </>
+    );
   }
   return (
     <>
@@ -49,7 +66,10 @@ export const NoticeView = ({ value }: { value: Notice }) => {
           </TechnicalDetails>
         </>
       ) : (
-        p.notice(value)
+        <>
+          {p.notice(value)}
+          {value.kind === "fault" ? <NextStep action={value.fault.action} /> : null}
+        </>
       )}
       {value.kind === "local" && value.reason === "definitionMismatch" ? (
         <button

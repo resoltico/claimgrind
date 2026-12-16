@@ -22,6 +22,15 @@ ClaimGrind records assertions; it does not decide coverage or transfer money. Us
 Cases opens at **Needs attention**. Use the view tabs, **More views**, and **Filter this view** to narrow the results.
 On phones, swipe the view tabs to reach More views or open **Filters** for the list filters and export.
 
+| Case views | Default order |
+| --- | --- |
+| Needs attention, Mine, Overdue, Due today | Earliest pending reminder first to bring scheduled work forward |
+| No pending reminder, Unassigned, Undecided, Decided, not fully paid | Oldest received date first to bring long-waiting cases forward |
+| Closed, Voided, All | Most recently changed case facts first to surface recent activity |
+
+Missing dates sort last. The case reference breaks ties. Choose **Order** to override a view’s
+default, including ordering explicitly by issued reference. The list shows the order used.
+
 **Mine** finds active, open cases you are assigned to and can currently read and manage. Choose
 **Assigned to me** to find readable cases with your recorded assignment in the selected view,
 including closed cases in the Closed view. **Unassigned** finds active, open cases with nobody
@@ -75,9 +84,8 @@ check digits shows an explanation beside the results. An unmatched search shows 
 
 Choose **Open a case** to open the centered work dialog. On a short screen, scroll the dialog to reach **Review changes**. The register assigns a reference when you record the case, and the receipt
 shows the assigned value. Use the policy number or insurer claim reference to record external identifiers.
-You can add the incident date and country, Received
-date, narrative, policy number, insurer claim reference and claimed amount with its currency. Received
-means the date your office received the claim. Each observed date must be a valid calendar date at
+You can add the incident date and country, received date, narrative, policy number, insurer claim
+reference and claimed amount with its currency. The received date is when your office received the claim. Each observed date must be a valid calendar date at
 or before the business date. If the received date is earlier than the incident date, the review
 asks you to check that the dates are not swapped. You can still record the actual dates.
 

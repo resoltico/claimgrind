@@ -23,7 +23,10 @@ open ClaimGrind.TestSupport
 let private text name (value: JsonElement) =
     value.GetProperty(name: string).GetString() |> nonNull
 
-let private filter = CaseListFilter.empty<CaseSearchText>
+let private filter =
+    { CaseListFilter.empty<CaseSearchText> with
+        Order = Some CaseListOrder.Reference
+    }
 
 let private actor = Guid.Parse "a0000000-0000-4000-8000-000000000001"
 
@@ -399,12 +402,7 @@ let private worklistBinding () =
         |> Result.defaultWith (fun _ -> failtest "Search fixture must admit")
 
     let selected =
-        CaseListFilter.create
-            [ Lifecycle.Active ]
-            []
-            [ CaseProgress.Decided ]
-            (Some "RĪGA")
-            CaseListOrder.Recent
+        CaseListFilter.create [ Lifecycle.Active ] [] [ CaseProgress.Decided ] (Some "RĪGA") None
         |> admitted
 
     let position =
@@ -446,7 +444,7 @@ let private worklistBinding () =
                 View = Some CaseView.All
             }
             { selected with
-                Order = CaseListOrder.Reference
+                Order = Some CaseListOrder.Reference
             }
         ] do
         Expect.equal
@@ -458,7 +456,8 @@ let private worklistBinding () =
             "Every filter and order binds the cursor"
 
     let compatibility =
-        CaseListFilter.create [] [] [] (Some "¨") CaseListOrder.Reference |> admitted
+        CaseListFilter.create [] [] [] (Some "¨") (Some CaseListOrder.Reference)
+        |> admitted
 
     let cursor =
         Cursors.encodeCases
@@ -477,7 +476,7 @@ let private worklistBinding () =
 let private recentPrecision () =
     let filter =
         { CaseListFilter.empty<CaseSearchText> with
-            Order = CaseListOrder.Recent
+            Order = Some CaseListOrder.Recent
         }
 
     let instant = DateTimeOffset(2026, 10, 28, 0, 0, 0, TimeSpan.Zero)
@@ -607,7 +606,7 @@ let triageCursors =
     testCase "notification cursors retain null dates and people cursors reject zero" (fun () ->
         let selected =
             { CaseListFilter.empty<CaseSearchText> with
-                Order = CaseListOrder.Received
+                Order = Some CaseListOrder.Received
                 Assignment = Some CaseAssignment.AssignedToMe
             }
 

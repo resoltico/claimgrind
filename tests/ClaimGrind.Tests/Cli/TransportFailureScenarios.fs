@@ -170,7 +170,7 @@ let internal invalidReplies () =
                 if (frameEndpoint invocation |> Api.executesLedger) then
                     4
                 else
-                    2
+                    3
 
             Expect.equal
                 (send handler invocation).ExitCode
@@ -188,28 +188,25 @@ let internal invalidReplies () =
             (if (frame endpoint |> frameEndpoint |> Api.executesLedger) then
                  4
              else
-                 2)
+                 3)
             "HTTP status is bound to failure body"
 
 let internal localExits () =
     for failure, expected in
         [
-            CliFailure.InstallationMismatch, 64
-            CliFailure.RecoveryUnavailable, 64
-            CliFailure.RecoveryRootNotAbsolute RecoveryRootSetting.Home, 64
-            CliFailure.ConfigurationInvalid, 64
-            CliFailure.ConfigurationIssue(CliSetting.ServiceUrl, ConfigurationIssue.Invalid), 64
+            CliFailure.ConfigurationIssue(CliSetting.ServiceUrl, ConfigurationIssue.Missing), 78
             CliFailure.AuthenticationFailed, 3
             CliFailure.AuthenticationTimeout, 3
             CliFailure.IdentityProviderUnavailable, 3
+            CliFailure.InstallationMismatch, 3
+            CliFailure.RecoveryUnavailable, 3
+            CliFailure.RecoveryRootNotAbsolute RecoveryRootSetting.Home, 78
             CliFailure.ServiceUnavailable, 3
             CliFailure.Cancelled, 130
             CliFailure.Internal, 70
             CliFailure.InvalidFrame InvalidFrameReason.Schema, 64
-            CliFailure.InvalidResponse, 2
-            CliFailure.ContractMismatch, 2
-            CliFailure.InvalidOutput, 64
-            CliFailure.OutputFailed, 3
+            CliFailure.InvalidResponse, 3
+            CliFailure.ContractMismatch, 3
         ] do
         let code, output, _ =
             call (frameBytes (frame "case.get")) (fun _ _ _ ->
@@ -223,7 +220,7 @@ let internal localExits () =
             raise (InvalidOperationException "synthetic-secret"))
 
     Expect.equal code 70 "Unexpected failure before dispatch"
-    Expect.isEmpty output "No success output"
+    Expect.isOk (Frames.decode output) "Unexpected machine reply uses stdout"
 
     Expect.isFalse
         ((Encoding.UTF8.GetString errors).Contains "synthetic-secret")

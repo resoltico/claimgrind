@@ -5,9 +5,6 @@ open ClaimGrind.Application
 open ClaimGrind.HostSecurity
 
 module internal MasterKeyFile =
-    [<Literal>]
-    let setting = "CLAIMGRIND_DATA_KEY_FILE"
-
     let read path =
         match PrivateFile.read MasterKey.Size path with
         | Error _ -> None

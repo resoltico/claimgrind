@@ -3,6 +3,7 @@ module ClaimGrind.IntegrationTests.SearchIndexTests
 open System
 open System.IO
 open System.Security.Cryptography
+open System.Text.Json
 open Expecto
 open Npgsql
 open ClaimGrind.Domain
@@ -458,6 +459,69 @@ let private literalLifecycle (database: PostgresFixture.Database) =
                 Limit = 50
             }
 
+        do!
+            DatabaseSession.transaction
+                database.OwnerSource
+                Data.IsolationLevel.ReadCommitted
+                token
+                (fun connection _ ->
+                    task {
+                        let! _ =
+                            DatabaseSession.execute
+                                connection
+                                "SET LOCAL enable_seqscan=off"
+                                [||]
+                                token
+
+                        let cases =
+                            [
+                                CaseView.NeedsAttention, "cases_follow_up"
+                                CaseView.DueToday, "reminders_parent"
+                                CaseView.Unassigned, "cases_received"
+                                CaseView.All, "cases_recent"
+                            ]
+
+                        for view, expectedIndex in cases do
+                            let original = query DateTimeOffset.UtcNow
+                            let selection = original.Selection
+
+                            let defaults =
+                                { original with
+                                    Selection =
+                                        { selection with
+                                            Filter =
+                                                { CaseListFilter.empty with
+                                                    View = Some view
+                                                }
+                                        }
+                                }
+
+                            let sql, parameters = TransactionPages.caseQuery defaults
+
+                            let! plan =
+                                DatabaseSession.rows connection ("EXPLAIN " + sql) parameters token
+
+                            let text =
+                                plan
+                                |> List.map (DatabaseSession.value<string> 0)
+                                |> String.concat "\n"
+
+                            Expect.stringContains
+                                text
+                                expectedIndex
+                                $"The {view} default can use its supporting index"
+
+                            if view = CaseView.DueToday then
+                                Expect.stringContains
+                                    text
+                                    "Index Scan using cases_pkey"
+                                    "The due-day index narrows cases before sorting them"
+                            else
+                                Expect.isFalse
+                                    (text.Contains("Sort Key:"))
+                                    $"The {view} order is satisfied by the scan"
+                    })
+
         let selected (page: ClaimGrind.Application.Storage.Page<CasePageItem, CaseListPosition>) =
             page.Items
             |> List.map (fun item -> caseAlias database.Fixture item.Case.CaseId)
@@ -668,6 +732,133 @@ let private registrationIdentifiers (database: PostgresFixture.Database) =
         return ()
     }
 
+let rec private caseScanRows (node: JsonElement) =
+    let rows field =
+        match node.TryGetProperty(field: string) with
+        | true, value -> value.GetDouble()
+        | false, _ -> 0.0
+
+    let ownRows =
+        match node.TryGetProperty "Relation Name" with
+        | true, value when value.GetString() = "cases" ->
+            (rows "Actual Rows" + rows "Rows Removed by Filter") * rows "Actual Loops"
+        | _ -> 0.0
+
+    match node.TryGetProperty "Plans" with
+    | true, children -> ownRows + (children.EnumerateArray() |> Seq.sumBy caseScanRows)
+    | false, _ -> ownRows
+
+let private reminderContinuation (database: PostgresFixture.Database) =
+    task {
+        // This fixture reads only the case projection. It deliberately omits
+        // ledger and work data, and lives entirely in the disposable test database.
+        do!
+            execute
+                database.OwnerSource
+                """
+                INSERT INTO claimgrind.cases
+                    (case_id, case_reference, revision, state, snapshot, status, progress,
+                     search_text, changed_at, registered_on, last_activity_on, follow_up)
+                SELECT ('00000000-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid,
+                       (CASE WHEN n <= 4096 THEN 'TIE-' WHEN n % 2 = 0 THEN 'A-' ELSE 'Z-' END)
+                           || lpad(n::text, 5, '0'),
+                       1, 'ACTIVE', decode('01','hex'), 'OPENED', 'UNDECIDED', 'synthetic',
+                       TIMESTAMPTZ '2026-08-01T00:00:00Z', DATE '2026-08-01', DATE '2026-08-01',
+                       CASE WHEN n <= 4096 THEN DATE '2026-09-01'
+                            WHEN n <= 4106 THEN DATE '2026-09-02' END
+                FROM generate_series(1, 4200) n ORDER BY n DESC;
+                ANALYZE claimgrind.cases;
+                """
+                [||]
+
+        let query: TransactionPages.CaseQuery =
+            {
+                Selection =
+                    {
+                        DateBasis = DomainInputs.workBasis
+                        Visibility = CaseVisibility.Every
+                        ActorId =
+                            ActorId.create (Guid.Parse "00000000-0000-7000-8000-000000000001")
+                            |> Option.get
+                        ReadRoles = [ Role.CaseHandler ]
+                        ForbiddenRoles = []
+                        Filter =
+                            { CaseListFilter.empty with
+                                Order = Some CaseListOrder.NextReminder
+                            }
+                    }
+                AfterPosition =
+                    Some(
+                        CaseListPosition.FollowUp(
+                            Some(CalendarDate.ofDate (DateOnly(2026, 9, 1))),
+                            "TIE-04080"
+                        )
+                    )
+                Limit = Paging.MaximumPageSize
+            }
+
+        let sql, parameters = TransactionPages.caseQuery query
+        let! rows = readRows database.OwnerSource sql parameters
+        let ids = rows |> List.map (DatabaseSession.value<Guid> 0)
+
+        let expected =
+            [
+                yield! [ 4081..4096 ] // Same date, in reference order.
+                yield! [ 4098..2..4106 ] // Later date, A references.
+                yield! [ 4097..2..4105 ] // Later date, Z references.
+                yield! [ 4108..2..4156 ]
+            ] // First 25 missing dates, A references.
+            |> List.map (fun n -> Guid.Parse $"00000000-0000-7000-8000-{n:D12}")
+
+        Expect.equal
+            ids
+            expected
+            "The continuation returns the remaining tie, later date and missing dates in order"
+
+        do!
+            DatabaseSession.transaction
+                database.OwnerSource
+                Data.IsolationLevel.ReadCommitted
+                token
+                (fun connection _ ->
+                    task {
+                        // Exercise the ordered index path independently of bitmap alternatives.
+                        let! _ =
+                            DatabaseSession.execute
+                                connection
+                                "SET LOCAL enable_seqscan=off; SET LOCAL enable_bitmapscan=off"
+                                [||]
+                                token
+
+                        let! result =
+                            DatabaseSession.rows
+                                connection
+                                ("EXPLAIN (ANALYZE, FORMAT JSON) " + sql)
+                                parameters
+                                token
+
+                        use plan =
+                            JsonDocument.Parse(
+                                DatabaseSession.value<string> 0 (List.exactlyOne result)
+                            )
+
+                        let caseRows = caseScanRows (plan.RootElement[0].GetProperty "Plan")
+
+                        Expect.isGreaterThan caseRows 0.0 "The plan counts actual case scan work"
+
+                        // Allow bounded candidate filtering as in the scale gate.
+                        Expect.isLessThanOrEqual
+                            caseRows
+                            (6.0 * float (query.Limit + 1))
+                            "A dated reminder continuation seeks each range without revisiting the tied prefix"
+
+                        printfn
+                            "Deep dated reminder continuation visited %.0f case rows for %d output rows."
+                            caseRows
+                            ids.Length
+                    })
+    }
+
 [<Tests>]
 let tests =
     testSequenced
@@ -681,6 +872,145 @@ let tests =
                 "fresh pinned module installation refuses repeated initialization for a nonsuper owner and preserves runtime limits"
                 (freshOwner ())
             testCaseAsync
+                "deep dated reminder continuation keeps tie and null order with bounded case scans"
+                (run reminderContinuation)
+            testCaseAsync
                 "literal financial and work search survives erasure snapshots and projection rebuild"
                 (run literalLifecycle)
         ]
+
+// The scale driver executes the real page query against its disposable installation.
+// SQL arguments here are fixed synthetic selection inputs, independent of stored data.
+[<Tests>]
+let scalePagePlan =
+    match Environment.GetEnvironmentVariable "CLAIMGRIND_SCALE_PLAN_FILE" with
+    | null -> testList "scale query plan" []
+    | path ->
+        testCase "write the scale page plan probe" (fun () ->
+            let quote (text: string) = "'" + text.Replace("'", "''") + "'"
+
+            let literal (value: objnull) =
+                match value with
+                | null
+                | :? DBNull -> "NULL"
+                | :? bool as flag -> if flag then "TRUE" else "FALSE"
+                | :? Guid as id -> quote (id.ToString("D"))
+                | :? DateOnly as day ->
+                    quote (day.ToString("yyyy-MM-dd", Globalization.CultureInfo.InvariantCulture))
+                | :? string as text -> quote text
+                | :? ((string | null) array) as values ->
+                    let members =
+                        values
+                        |> Array.map (fun value ->
+                            match value with
+                            | null -> "NULL"
+                            | text -> quote text)
+
+                    "ARRAY[" + String.concat "," members + "]::text[]"
+                | :? int as number -> number.ToString(Globalization.CultureInfo.InvariantCulture)
+                | _ -> failtest "Unknown scale query parameter type."
+
+            let actor =
+                ActorId.create (Guid.Parse "00000000-0000-7000-8000-000000000001") |> Option.get
+
+            let query view order after : TransactionPages.CaseQuery =
+                {
+                    Selection =
+                        {
+                            DateBasis = ClaimGrind.TestSupport.DomainInputs.workBasis
+                            Visibility = CaseVisibility.Every
+                            ActorId = actor
+                            ReadRoles = [ Role.CaseHandler ]
+                            ForbiddenRoles = []
+                            Filter =
+                                { CaseListFilter.empty with
+                                    View = Some view
+                                    Order = order
+                                }
+                        }
+                    AfterPosition = after
+                    Limit = Paging.MaximumPageSize
+                }
+
+            let explain name query (boundary: (string * string) list) =
+                let sql, values = TransactionPages.caseQuery query
+                let baseTypes = "boolean,uuid,text[],text[],text,date,uuid,text[],text[],text[]"
+
+                let types =
+                    String.concat "," ([ baseTypes ] @ List.map fst boundary @ [ "integer" ])
+
+                let arguments =
+                    [
+                        for value in Array.take (values.Length - boundary.Length - 1) values do
+                            literal value
+                        yield! List.map snd boundary
+                        literal values[values.Length - 1]
+                    ]
+                    |> String.concat ","
+
+                [
+                    $"PREPARE {name}({types}) AS {sql};"
+                    $"EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE {name}({arguments});"
+                ]
+
+            let reference = ":'scale_reference'"
+            let cursorReference = [ "text", reference ]
+            let key = "upper(case_reference COLLATE \"C\")"
+            let basis = ClaimGrind.TestSupport.DomainInputs.workBasis
+            let calendarDate = CalendarDate.ofDate basis.BusinessDate
+
+            let deep =
+                [
+                    "recent",
+                    CaseListOrder.Recent,
+                    CaseListPosition.Recent(basis.ObservedAt, "probe"),
+                    "changed_at",
+                    "DESC",
+                    "IS NOT NULL",
+                    [ "timestamptz", ":'scale_date'" ]
+                    "received",
+                    CaseListOrder.Received,
+                    CaseListPosition.Received(Some calendarDate, "probe"),
+                    "received_on",
+                    "ASC",
+                    "IS NOT NULL",
+                    [ "date", ":'scale_date'" ]
+                    "received_null",
+                    CaseListOrder.Received,
+                    CaseListPosition.Received(None, "probe"),
+                    "received_on",
+                    "ASC",
+                    "IS NULL",
+                    []
+                    "reminder_null",
+                    CaseListOrder.NextReminder,
+                    CaseListPosition.FollowUp(None, "probe"),
+                    "follow_up",
+                    "ASC",
+                    "IS NULL",
+                    []
+                ]
+
+            let statements =
+                [
+                    "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;"
+                    for view in [ CaseView.NeedsAttention; CaseView.Unassigned; CaseView.All ] do
+                        let name = "probe_" + (CaseView.token view).ToLowerInvariant()
+                        yield! explain name (query view None None) []
+
+                    // Choose real keys from near the end of each seeded sort partition.
+                    // Anchor setup is outside EXPLAIN, so its scan is not charged to the continuation.
+                    for name, order, position, column, direction, restriction, boundary in deep do
+                        let where = $"{column} {restriction}"
+                        let date = if boundary.IsEmpty then "" else $", {column} AS scale_date"
+                        $"SELECT {key} AS scale_reference{date} FROM claimgrind.cases WHERE {where} ORDER BY {column} {direction}, {key} ASC OFFSET greatest((SELECT count(*) FROM claimgrind.cases WHERE {where}) - 100, 0) LIMIT 1 \gset"
+
+                        yield!
+                            explain
+                                name
+                                (query CaseView.All (Some order) (Some position))
+                                (cursorReference @ boundary)
+                    "ROLLBACK;"
+                ]
+
+            File.WriteAllLines(path, statements))

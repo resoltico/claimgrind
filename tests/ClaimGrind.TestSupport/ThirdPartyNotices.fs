@@ -22,11 +22,18 @@ let private explained name known (relative: string) =
     || (Path.GetExtension relative = ".pdb"
         && Set.contains (Path.ChangeExtension(relative, ".dll")) known)
 
-let qualify root directory project =
+let qualify root directory project publication =
     let name = ThirdPartyNoticeAssets.assemblyName root project
-    let manifest = delivered root directory
-    let assets = ThirdPartyNoticeAssets.graph root directory name manifest
-    let native = ThirdPartyNoticeAssets.host directory name manifest
+
+    let sourcePath =
+        match project with
+        | "ClaimGrind.Cli" -> "SOURCE.tar.gz"
+        | "ClaimGrind.Server" -> Path.Combine("wwwroot", "SOURCE.tar.gz")
+        | _ -> invalidArg (nameof project) "Unexpected shipped application."
+
+    let manifest = delivered root directory sourcePath
+    let assets = ThirdPartyNoticeAssets.graph root directory name publication manifest
+    let native = ThirdPartyNoticeAssets.host directory name publication manifest
 
     let notices =
         "third-party-notices.json" :: (manifest.Texts |> List.map _.File)
@@ -36,8 +43,7 @@ let qualify root directory project =
         assets
         |> List.map _.Path
         |> Set.ofList
-        |> Set.add name
-        |> Set.add native
+        |> Set.union (Option.toList native |> Set.ofList)
         |> Set.union (Set.ofList notices)
 
     for file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories) do

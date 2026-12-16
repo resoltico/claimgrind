@@ -1,11 +1,12 @@
 namespace ClaimGrind.RecordFormat
 
+open ClaimGrind.ValueFormat
 open ClaimGrind.Domain
 open ClaimGrind.Json
 
 module WorkRecord =
     open Codec
-    open RecordScalars
+    open ValueScalars
 
     let private snapshotCodec =
         (record (fun parent revision work ->

@@ -274,7 +274,7 @@ const reviewLatest = (
   action: Extract<
     OperationAction,
     {
-      type: "REVIEW_LATEST";
+      type: "REVIEW_CONFLICT";
     }
   >,
 ): OperationState => {
@@ -394,9 +394,7 @@ const refusalFeedback = (
   };
 };
 const recoveryOnlyAfterRefusal = (phase: OperationPhase, action: RefuseAction) =>
-  action.recoveryOnly === true ||
-  (phase.kind === "UNRESOLVED" && phase.recoveryOnly) ||
-  (action.notice.kind === "local" && action.notice.reason === "receiptUnavailable");
+  action.recoveryOnly === true || (phase.kind === "UNRESOLVED" && phase.recoveryOnly);
 
 const refuse = (state: OperationState, action: RefuseAction): OperationState => {
   if (action.identity !== undefined && !completing(state, action.identity)) {
@@ -451,17 +449,20 @@ const record = (
   if (source === null) {
     return state;
   }
+  const verified = current(state, action.identity);
   const publish =
-    current(state, action.identity) &&
+    verified &&
     state.disclosed.confirmedContext === state.disclosed.context &&
     !state.disclosed.refused;
+  const receipt = publish ? action.receipt : null;
+  const withheld = receipt === null;
   const accepted: OperationState = {
     ...state,
     delivery: {
       ...state.delivery,
-      notice: null,
+      notice: verified && withheld ? { kind: "local", reason: "receiptUnavailable" } : null,
       phase: {
-        kind: "ACCEPTED",
+        kind: "RECORDED",
         source,
       },
     },
@@ -473,15 +474,17 @@ const record = (
     disclosed: {
       ...state.disclosed,
       notice: null,
-      receipt: publish ? action.receipt : null,
+      receipt,
       confirmedContext: publish ? state.disclosed.context : state.disclosed.confirmedContext,
       refused: state.disclosed.refused,
     },
   };
-  return publish
+  return verified
     ? append(accepted, {
         kind: "RECORDED",
         identity: action.identity,
+        operationId: source.prepared.input.operationId,
+        receipt: withheld ? "WITHHELD" : "AVAILABLE",
       })
     : accepted;
 };
@@ -647,7 +650,7 @@ const notAccepted = (
   action: Extract<
     OperationAction,
     {
-      type: "NOT_ACCEPTED";
+      type: "RECORD_ABSENT";
     }
   >,
 ): OperationState =>
@@ -684,7 +687,7 @@ const readCurrent = (
   action: Extract<
     OperationAction,
     {
-      type: "READ_CURRENT";
+      type: "READ_CASE";
     }
   >,
 ): OperationState =>
@@ -695,7 +698,7 @@ const readCurrent = (
           disclosed: beginCaseRead(state.disclosed, action.identity, action.caseId),
         },
         {
-          kind: "READ_CURRENT",
+          kind: "READ_CASE",
           identity: action.identity,
           caseId: action.caseId,
           reference: action.reference,
@@ -720,14 +723,14 @@ type NavigationAction = Exclude<
       | "DATE_ENTRY"
       | "CLEAR_DATE_ENTRIES"
       | "EDIT_FIELDS"
-      | "READ_CURRENT"
+      | "READ_CASE"
       | "RESTORE_CREATION_DRAFT"
       | "DISCLOSED"
       | "DISCLOSURE_READ_FAILED"
       | "READ_CONFLICT"
       | "CONFLICT_OBSERVED"
       | "CONFLICT_READ_FAILED"
-      | "REVIEW_LATEST"
+      | "REVIEW_CONFLICT"
       | "PREVIEW"
       | "REVIEW_CHANGED_CASE"
       | "CASE_REFRESHED"
@@ -771,7 +774,7 @@ const navigation = (state: OperationState, action: NavigationAction): OperationS
       return reset(state, action);
     case "CHECK_OPERATION":
       return checkingStatus(state, action);
-    case "NOT_ACCEPTED":
+    case "RECORD_ABSENT":
       return notAccepted(state, action);
     case "EFFECT_STARTED":
       return {
@@ -833,11 +836,11 @@ const restoreCreationDraft = (
 type DisclosureAction = Extract<
   OperationAction,
   {
-    type: "READ_CURRENT" | "RESTORE_CREATION_DRAFT" | "DISCLOSED" | "DISCLOSURE_READ_FAILED";
+    type: "READ_CASE" | "RESTORE_CREATION_DRAFT" | "DISCLOSED" | "DISCLOSURE_READ_FAILED";
   }
 >;
 const isDisclosureAction = (action: OperationAction): action is DisclosureAction =>
-  action.type === "READ_CURRENT" ||
+  action.type === "READ_CASE" ||
   action.type === "RESTORE_CREATION_DRAFT" ||
   action.type === "DISCLOSED" ||
   action.type === "DISCLOSURE_READ_FAILED";
@@ -845,7 +848,7 @@ const disclosureTransition = (state: OperationState, action: DisclosureAction): 
   if (action.type === "RESTORE_CREATION_DRAFT") {
     return restoreCreationDraft(state, action);
   }
-  return action.type === "READ_CURRENT" ? readCurrent(state, action) : disclosed(state, action);
+  return action.type === "READ_CASE" ? readCurrent(state, action) : disclosed(state, action);
 };
 type ConflictAction = Extract<
   OperationAction,
@@ -854,7 +857,7 @@ type ConflictAction = Extract<
       | "READ_CONFLICT"
       | "CONFLICT_OBSERVED"
       | "CONFLICT_READ_FAILED"
-      | "REVIEW_LATEST"
+      | "REVIEW_CONFLICT"
       | "CASE_REFRESHED"
       | "REVIEW_CHANGED_CASE";
   }
@@ -864,7 +867,7 @@ const isConflictAction = (action: OperationAction): action is ConflictAction =>
     "READ_CONFLICT",
     "CONFLICT_OBSERVED",
     "CONFLICT_READ_FAILED",
-    "REVIEW_LATEST",
+    "REVIEW_CONFLICT",
     "CASE_REFRESHED",
     "REVIEW_CHANGED_CASE",
   ].includes(action.type);
@@ -875,7 +878,7 @@ const conflictTransition = (state: OperationState, action: ConflictAction): Oper
     case "CONFLICT_OBSERVED":
     case "CONFLICT_READ_FAILED":
       return conflictObservation(state, action);
-    case "REVIEW_LATEST":
+    case "REVIEW_CONFLICT":
       return reviewLatest(state, action);
     case "CASE_REFRESHED":
       return caseRefreshed(state, action);
@@ -972,7 +975,7 @@ const protectsIntent = (state: OperationState): boolean => {
   const initiallyBlank = (key: string) =>
     inputs.some((input) => input.id === key && input.mode === "REQUIRED");
   return (
-    phase.kind !== "ACCEPTED" &&
+    phase.kind !== "RECORDED" &&
     (uncertain(phase) ||
       (phase.kind === "REVIEWING" && disclosedReview(state) !== null) ||
       Object.keys(dateEntries).length > 0 ||
@@ -1005,7 +1008,7 @@ export const operationView = (state: OperationState) => {
     prepared: source?.prepared ?? null,
     review,
     reviewIdentity: review === null ? null : (state.disclosed.review?.identity ?? null),
-    receipt: phase.kind === "ACCEPTED" ? state.disclosed.receipt : null,
+    receipt: phase.kind === "RECORDED" ? state.disclosed.receipt : null,
     confirmed: phaseConfirmed(phase),
   };
 };

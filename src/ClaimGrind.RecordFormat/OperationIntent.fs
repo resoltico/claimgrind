@@ -1,5 +1,6 @@
 namespace ClaimGrind.RecordFormat
 
+open ClaimGrind.ValueFormat
 open System
 open System.Security.Cryptography
 open ClaimGrind.Domain

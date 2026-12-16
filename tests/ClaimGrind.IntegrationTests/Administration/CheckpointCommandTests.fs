@@ -1,5 +1,6 @@
 module ClaimGrind.IntegrationTests.CheckpointCommandTests
 
+open ClaimGrind.ValueFormat
 open ClaimGrind.CommandLine
 
 open System
@@ -173,7 +174,7 @@ let private commandPath () =
 
             Expect.equal
                 (restored.GetProperty("checkpoint").GetProperty("expiredBefore").GetString())
-                (CheckpointRecord.formatFrontier precise)
+                (CutoffInstant.format precise)
                 "Exact cutoff appears in confirmed restore output"
 
             let! verified = invoke [ "verify"; "--checkpoint"; futureFile ] ExitCode.Success

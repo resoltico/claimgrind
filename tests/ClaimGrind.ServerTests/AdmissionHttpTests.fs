@@ -100,6 +100,7 @@ let private busy (response: System.Net.Http.HttpResponseMessage) =
 let private pressure () =
     task {
         use! fixture = OidcCoreFixture.createFor oidc.Issuer.AbsoluteUri "synthetic-human"
+        do! fixture.WaitForFreshBrowserProof()
 
         let principal =
             PrincipalKey.human oidc.Issuer.AbsoluteUri "synthetic-human"
@@ -111,10 +112,15 @@ let private pressure () =
             fixture.Actor actor |> Service.mapStore (fun _ -> held)
 
         use host =
-            new Host(true, forActor = service, installationId = fixture.InstallationId)
+            new Host(
+                true,
+                forActor = service,
+                installationId = fixture.InstallationId,
+                sessions = fixture.Sessions
+            )
 
         let observed = DateTimeOffset.UtcNow
-        let! login, _ = host.Login()
+        let! login, _ = host.LoginProtected()
         Expect.equal login 200 "Cookie authentication control"
         let! token = host.Token()
         let body = Encoding.UTF8.GetBytes "{}"
@@ -211,6 +217,7 @@ let private pressure () =
 let private confirmationBudget () =
     task {
         use! fixture = OidcCoreFixture.createFor oidc.Issuer.AbsoluteUri "synthetic-human"
+        do! fixture.WaitForFreshBrowserProof()
         let writes = System.Collections.Concurrent.ConcurrentQueue<unit>()
 
         let forActor principal =
@@ -230,9 +237,14 @@ let private confirmationBudget () =
                 })
 
         use host =
-            new Host(true, forActor = forActor, installationId = fixture.InstallationId)
+            new Host(
+                true,
+                forActor = forActor,
+                installationId = fixture.InstallationId,
+                sessions = fixture.Sessions
+            )
 
-        let! _ = host.Login()
+        let! _ = host.LoginProtected()
         let! token = host.Token()
 
         let principal =
@@ -583,13 +595,13 @@ let private localizedLoginSaturation () =
         application.UseRateLimiter() |> ignore
 
         application
-            .MapGet(AuthMiddleware.loginPath, Func<string>(fun () -> "login admitted"))
+            .MapGet(HostPaths.login.Path, Func<string>(fun () -> "login admitted"))
             .RequireRateLimiting("login")
         |> ignore
 
         do! application.StartAsync()
         use browser = application.GetTestClient()
-        use! admitted = browser.GetAsync AuthMiddleware.loginPath
+        use! admitted = browser.GetAsync HostPaths.login.Path
         Expect.equal (int admitted.StatusCode) 200 "The first login consumes the available permit"
 
         for path, acceptedLanguages, language, direction in
