@@ -220,7 +220,7 @@
     "machineMade": true
   },
   "cli.help.erasureInteractiveUsage": {
-    "text": "Revisión interactiva (requiere entrada y salida en un terminal)\n{usage}",
+    "text": "Revisar de forma interactiva (requiere entrada y salida en un terminal)\n{usage}",
     "source": "174076e7a831",
     "machineMade": true
   },
