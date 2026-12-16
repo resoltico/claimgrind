@@ -11,7 +11,9 @@
 - Handle exit code 2 for an incomplete amount and currency pair in the CLI. This input now produces a field refusal.
 - Handle exit code 64 for CLI precondition failures. A mixed batch with malformed frames now exits 64 even when another frame is refused. Pending or unresolved results still take precedence.
 - Use an unused file path for attachment downloads. An invalid or occupied path exits 64.
-- Update strict Actor API consumers to accept `hostFailure.problem` on `INPUT_INVALID` replies. It contains a coded header or body location and reason without submitted values.
+- Regenerate clients or update strict Actor API consumers for the new contract identity. Accept `hostFailure.problem` on `INPUT_INVALID` replies.
+- Read the required `role` and `scope` on `HUMAN_PRINCIPAL_REQUIRED` refusals. Allow `restrictedGrants` in `PEOPLE` receipts.
+- Allow `reviewFacts` on DATA previews when the received date precedes the incident date.
 
 ### Changes
 

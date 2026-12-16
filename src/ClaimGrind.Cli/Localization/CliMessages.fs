@@ -42,6 +42,9 @@ type CliMessage =
     | [<MessageKey("cli.help.idFromCommand")>] IdFromCommand of command: string
     | [<MessageKey("cli.help.commands")>] HelpCommands of command: string
     | [<MessageKey("cli.help.dryRunUsage")>] DryRunUsage of usage: string
+    | [<MessageKey("cli.help.erasureAutomationUsage")>] ErasureAutomationUsage of usage: string
+    | [<MessageKey("cli.help.erasurePreviewUsage")>] ErasurePreviewUsage of usage: string
+    | [<MessageKey("cli.help.erasureInteractiveUsage")>] ErasureInteractiveUsage of usage: string
     | [<MessageKey("cli.help.defaultValue")>] DefaultValue of value: string
     | [<MessageKey("cli.family.work")>] WorkCommands
     | [<MessageKey("cli.family.note")>] NoteCommands

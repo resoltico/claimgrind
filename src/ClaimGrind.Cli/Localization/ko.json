@@ -214,6 +214,21 @@
     "source": "b498ecb06a43",
     "machineMade": true
   },
+  "cli.help.erasurePreviewUsage": {
+    "text": "미리 보기\n{usage}",
+    "source": "383055486a80",
+    "machineMade": true
+  },
+  "cli.help.erasureInteractiveUsage": {
+    "text": "대화형 검토(터미널 입력 및 출력 필요)\n{usage}",
+    "source": "174076e7a831",
+    "machineMade": true
+  },
+  "cli.help.erasureAutomationUsage": {
+    "text": "자동화\n{usage}",
+    "source": "7c76b501bf80",
+    "machineMade": true
+  },
   "cli.help.configuration": {
     "text": "설정은 {profile}에 저장되며 환경 변수가 우선합니다.\n비밀 값은 저장하지 않습니다. 파일로 제공하세요.\n`claimgrind configure --show`로 실제 값과 출처를 확인하세요.\n{documentation}를 참조하세요.",
     "source": "d2fcf9270df9",

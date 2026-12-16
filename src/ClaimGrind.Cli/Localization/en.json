@@ -236,6 +236,18 @@
     "text": "With --dry-run: {usage}",
     "terms": []
   },
+  "cli.help.erasurePreviewUsage": {
+    "text": "Preview\n{usage}",
+    "terms": []
+  },
+  "cli.help.erasureInteractiveUsage": {
+    "text": "Interactive review (requires terminal input and output)\n{usage}",
+    "terms": []
+  },
+  "cli.help.erasureAutomationUsage": {
+    "text": "Automation\n{usage}",
+    "terms": []
+  },
   "cli.help.configuration": {
     "text": "Settings are saved in {profile}. Environment variables override them.\nSecrets are never saved; supply them through a file.\nRun `claimgrind configure --show` to see effective values and their sources.\nSee {documentation}.",
     "terms": []

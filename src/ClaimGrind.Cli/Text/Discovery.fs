@@ -155,10 +155,21 @@ module Discovery =
             [
                 message (TaskRouting.labelId operation)
                 message (TaskRouting.meaningId operation)
-                CliIdentity.programName + " " + CommandGrammar.synopsis operation
             ]
-            @ (CommandGrammar.reviewSynopses operation
-               |> List.map (fun synopsis -> CliIdentity.programName + " " + synopsis))
+            @ (let usage synopsis =
+                CliIdentity.programName + " " + synopsis
+
+               let execution = CommandGrammar.synopsis operation
+
+               match CommandGrammar.reviewSynopses operation with
+               | None -> [ usage execution ]
+               | Some(preview, interactive) ->
+                   [
+                       CliMessage.ErasurePreviewUsage(usage preview)
+                       CliMessage.ErasureInteractiveUsage(usage interactive)
+                       CliMessage.ErasureAutomationUsage(usage execution)
+                   ]
+                   |> List.map (MessageCatalogs.renderCli rendering.Language))
             @ (let execution = CommandGrammar.synopsis operation
                let draft = CommandGrammar.synopsisForDraft true operation
 

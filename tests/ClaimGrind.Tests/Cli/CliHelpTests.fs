@@ -288,6 +288,18 @@ let usageRequiredness =
         let interactive = publishedForms |> Array.find _.Contains("--format text")
         let automation = publishedForms |> Array.find _.Contains("--confirm CASE-REFERENCE")
 
+        Expect.stringContains helpText ("Preview\n" + preview) "Preview has a separate label"
+
+        Expect.stringContains
+            helpText
+            ("Interactive review (requires terminal input and output)\n" + interactive)
+            "The interactive command states its terminal requirement beside the usage line"
+
+        Expect.stringContains
+            helpText
+            ("Automation\n" + automation)
+            "Automation has a separate label"
+
         for form in [ preview; interactive ] do
             Expect.stringContains
                 form

@@ -684,6 +684,6 @@ module CommandGrammar =
 
     let reviewSynopses operation =
         if operationHas _.RequiresErasureReview operation then
-            [ synopsisFor Preview operation; synopsisFor Interactive operation ]
+            Some(synopsisFor Preview operation, synopsisFor Interactive operation)
         else
-            []
+            None

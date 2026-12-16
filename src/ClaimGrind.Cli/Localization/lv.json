@@ -244,6 +244,21 @@
     "source": "b498ecb06a43",
     "machineMade": true
   },
+  "cli.help.erasurePreviewUsage": {
+    "text": "Priekšskatījums\n{usage}",
+    "source": "383055486a80",
+    "machineMade": true
+  },
+  "cli.help.erasureInteractiveUsage": {
+    "text": "Interaktīva pārskatīšana (nepieciešama termināļa ievade un izvade)\n{usage}",
+    "source": "174076e7a831",
+    "machineMade": true
+  },
+  "cli.help.erasureAutomationUsage": {
+    "text": "Automatizācija\n{usage}",
+    "source": "7c76b501bf80",
+    "machineMade": true
+  },
   "cli.help.configuration": {
     "text": "Iestatījumi tiek saglabāti {profile}. Vides mainīgie tos aizstāj.\nNoslēpumi netiek saglabāti; norādiet tos failā.\n`claimgrind configure --show` rāda faktiskās vērtības un to avotus.\nSkatiet {documentation}.",
     "source": "d2fcf9270df9",
