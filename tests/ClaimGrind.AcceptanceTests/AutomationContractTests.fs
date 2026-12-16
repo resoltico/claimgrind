@@ -24,6 +24,7 @@ let private qualify python =
                 token = token
                 outsider = CliCalls.interactiveEnvironment fixture "synthetic-outsider" "valid"
                 editor = CliCalls.interactiveEnvironment fixture "synthetic-editor" "valid"
+                steward = CliCalls.interactiveEnvironment fixture "synthetic-steward" "valid"
             |}
 
         let consumer =

@@ -74,12 +74,12 @@ def decode(body):
                       parse_float=not_integer, parse_constant=not_integer, parse_int=integer)
 
 
-def http(endpoint, payload=None, *, raw=None, headers=(), method="POST", chunked=False):
+def http(endpoint, payload=None, *, raw=None, headers=(), method="POST", chunked=False, bind_installation=True):
     global json_replies
     path = endpoint if endpoint.startswith("/") else "/api/" + endpoint
     raw = encode(payload) if payload is not None else raw
     defaults = {"Host": origin.netloc, "Authorization": "Bearer " + fixture["token"], "ClaimGrind-Contract": identity}
-    if installation is not None:
+    if bind_installation and installation is not None:
         defaults["ClaimGrind-Installation"] = installation
     if raw is not None:
         defaults["Content-Type"] = "application/json"
@@ -115,9 +115,20 @@ def http(endpoint, payload=None, *, raw=None, headers=(), method="POST", chunked
     return status, media, metadata, body
 
 
-def host(reply, status, code):
+def host(reply, status, code, *, problem=None):
     assert reply[0] == status and reply[1] == "application/json", reply[:2]
-    assert reply[3] == {"hostFailure": {"code": code, "phase": "NOT_STARTED"}}, reply[3]
+    failure = {"code": code, "phase": "NOT_STARTED"}
+    if problem is not None:
+        failure["problem"] = problem
+    assert reply[3] == {"hostFailure": failure}, reply[3]
+
+
+def header_problem(name, reason):
+    return {"location": "HEADER", "name": name, "reason": reason}
+
+
+def body_problem(reason, pointer=""):
+    return {"location": "BODY", "pointer": pointer, "reason": reason}
 
 
 def outcome(reply, kind="SUCCEEDED"):
@@ -245,8 +256,17 @@ missing = {"target": {"kind": "ID", "caseId": "00000000-0000-4000-8000-000000000
 req = {"limit": 1}
 assert http("case.list", req)[3]["representation"] == "DATA"
 assert http("case.list", req, headers=(("cLaImGrInD-RePrEsEnTaTiOn", " HUMAN\t"),))[3]["representation"] == "HUMAN"
-for values in [("human",), ("DATA, DATA",), ("DATA", "DATA"), ("DATA", "HUMAN")]:
-    host(http("case.list", req, headers=tuple(("ClaimGrind-Representation", value) for value in values)), 400, "INPUT_INVALID")
+representation_header = "ClaimGrind-Representation"
+for values, reason in ((("human",), "INVALID"), (("DATA, DATA",), "INVALID"),
+                       (("DATA", "DATA"), "DUPLICATE"), (("DATA", "HUMAN"), "DUPLICATE")):
+    host(http("case.list", req, headers=tuple((representation_header, value) for value in values)),
+         400, "INPUT_INVALID", problem=header_problem(representation_header, reason))
+installation_header = "ClaimGrind-Installation"
+lookup = {"operationId": str(uuid.uuid7())}
+for values, reason in (((), "MISSING"), (("invalid",), "INVALID"), ((installation, installation), "DUPLICATE")):
+    host(http("operation.get", lookup, bind_installation=False,
+              headers=tuple((installation_header, value) for value in values)),
+         400, "INPUT_INVALID", problem=header_problem(installation_header, reason))
 for endpoint in ("export", "attachment.download", "attachment.preview"):
     host(http(endpoint, {}, headers=(("ClaimGrind-Representation", "DATA"),)), 400, "INPUT_INVALID")
     assert all(item["name"] != "ClaimGrind-Representation" for item in contract["paths"]["/api/" + endpoint]["post"]["parameters"])
@@ -269,9 +289,13 @@ for chunked in (False, True):
     assert exact[0] == 200, (chunked, exact[0])
     outcome(exact)
     host(http("case.list", raw=raw.ljust(65537, b" "), chunked=chunked), 413, "BODY_TOO_LARGE")
-for raw in (b'{"limit":1,"\\u006cimit":2}', b'{"limit":1,"limit":1}', b'{"limit":1.0}', b'{"limit":1e0}',
-            b'{"limit":9007199254740992}', b'\xef\xbb\xbf{"limit":1}', b'{"limit":1}{}'):
-    host(http("case.list", raw=raw), 400, "INPUT_INVALID")
+for raw, reason in ((b'{"limit":1,"\\u006cimit":2}', "DUPLICATE"), (b'{"limit":1,"limit":1}', "DUPLICATE"),
+                    (b'{"limit":1.0}', "NUMBER"), (b'{"limit":1e0}', "NUMBER"),
+                    (b'{"limit":9007199254740992}', "NUMBER"), (b'\xef\xbb\xbf{"limit":1}', "BOM"),
+                    (b'{"limit":1}{}', "NOT_JSON")):
+    host(http("case.list", raw=raw), 400, "INPUT_INVALID", problem=body_problem(reason))
+host(http("case.list", {"limit": "private-canary"}), 400, "INPUT_INVALID", problem=body_problem("SCHEMA", "/limit"))
+host(http("case.list", {"private-canary": 1}), 400, "INPUT_INVALID", problem=body_problem("MEMBER_UNKNOWN"))
 note("API-3 declared and chunked request bounds, BYTE-1 HTTP lexical controls")
 
 for endpoint, allowed in (
@@ -310,8 +334,10 @@ note("END-1 same fingerprint, stale rejection, CLI schema bounds")
 good = encode({"endpoint": "case.list", "input": req})
 bad = encode({"endpoint": "case.get", "input": missing})
 result = cli(["batch"], b"\n".join([good, b'{"endpoint":', bad, good]) + b"\n")
-assert result.returncode == 2 and result.stdout.count(b"\n") == 4
+assert result.returncode == 64 and result.stdout.count(b"\n") == 4
 first, malformed, refused, last = (decode(line) for line in result.stdout.splitlines())
+assert [item["delivery"] for item in (first, malformed, refused, last)] == [
+    "DELIVERED", "NOT_SENT", "DELIVERED", "DELIVERED"]
 assert first["result"]["outcome"]["kind"] == last["result"]["outcome"]["kind"] == "SUCCEEDED"
 assert malformed["delivery"] == "NOT_SENT" and malformed["result"]["localFailure"]["reason"] == "NOT_JSON"
 assert refused["result"]["outcome"]["rejection"]["code"] == "RESOURCE_UNAVAILABLE"
@@ -442,6 +468,9 @@ for representation in ("DATA", "HUMAN"):
 editor = {k: v for k, v in env.items() if not k.startswith("CLAIMGRIND_")}
 editor.update(fixture["editor"])
 editor["CLAIMGRIND_LANGUAGE"] = "en"
+steward = {k: v for k, v in env.items() if not k.startswith("CLAIMGRIND_")}
+steward.update(fixture["steward"])
+steward["CLAIMGRIND_LANGUAGE"] = "en"
 synthetic_file = Path(fixture["directory"]) / "probe.txt"
 synthetic_file.write_bytes(file)
 arguments = ["attachment", "add", read["caseReference"], "--file", str(synthetic_file),
@@ -492,6 +521,22 @@ def invalid_consent(args, first_path, expected_line, environment=env):
 
 reference_confirmation = ["case", "erase", read["caseReference"], "--expected-revision", "8",
                           "--erasure-review-token", "synthetic-review-token"]
+erase = ["case", "erase", read["caseReference"]]
+preview_args = erase + ["--preview", "--format", "json"]
+assert success_frame(cli(preview_args, environment=steward), 0)["result"]["outcome"]["kind"] == "REVIEWED"
+stale_preview = success_frame(cli(preview_args + ["--expected-revision", "99"], environment=steward), 2)
+assert stale_preview["result"]["outcome"]["rejection"]["code"] == "REVISION_CONFLICT"
+acquired = success_frame(cli(["case", "get", read["caseReference"], "--format", "json"], environment=steward), 0)
+token_path = Path(fixture["directory"]) / "review-token.txt"
+try:
+    with os.fdopen(os.open(token_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w", encoding="utf-8") as token_file:
+        token_file.write(acquired["result"]["outcome"]["data"]["erasureReviewToken"] + "\n")
+    stale = success_frame(cli(erase + ["--expected-revision", "99", "--erasure-review-token-file", str(token_path),
+                                      "--confirm", read["caseReference"], "--format", "json"], environment=steward), 2)
+    assert stale["result"]["outcome"]["rejection"]["code"] == "REVISION_CONFLICT"
+finally:
+    token_path.unlink(missing_ok=True)
+note("CLI erasure preview acquires a token, and both preview and token-file automation preserve explicit revisions")
 declined(reference_confirmation, b"wrong\n")
 declined(reference_confirmation, b"\x04")
 for interrupt in (signal.SIGINT, signal.SIGTERM):
