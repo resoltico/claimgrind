@@ -530,8 +530,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} 成功。\n{rejected} 请求被拒绝。\n{failed} 已确认失败。请查看回复中是否有已记录的变更。\n{unknown} 结果未知；请检查原始操作。\n{usage} 用法错误。\n{internalError} 本地 CLI 错误。\n{cancelled} 已取消。",
-    "source": "a7d0d03b4c5f",
+    "text": "{success} 成功。\n{rejected} 请求被拒绝。\n{failed} 已确认失败。请查看回复。\n{unknown} 结果未知；请检查原始操作。\n{usage} 用法错误。\n{internalError} 本地 CLI 错误。\n{cancelled} 已取消。",
+    "source": "30dc23097536",
     "machineMade": true
   },
   "cli.family.payment": {

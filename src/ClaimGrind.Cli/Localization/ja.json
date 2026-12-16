@@ -530,8 +530,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} 成功。\n{rejected} リクエスト拒否。\n{failed} 処理失敗が確定しました。記録された変更があるか応答を確認してください。\n{unknown} 結果不明。元の操作を確認してください。\n{usage} 使用方法のエラー。\n{internalError} ローカルCLIエラー。\n{cancelled} 取消。",
-    "source": "a7d0d03b4c5f",
+    "text": "{success} 成功。\n{rejected} リクエスト拒否。\n{failed} 処理失敗が確定しました。応答を確認してください。\n{unknown} 結果不明。元の操作を確認してください。\n{usage} 使用方法のエラー。\n{internalError} ローカルCLIエラー。\n{cancelled} 取消。",
+    "source": "30dc23097536",
     "machineMade": true
   },
   "cli.family.payment": {

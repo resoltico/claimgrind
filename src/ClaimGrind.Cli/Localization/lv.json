@@ -560,8 +560,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} Veiksmīgi.\n{rejected} Pieprasījums atteikts.\n{failed} Apstiprināta kļūme. Pārbaudiet atbildē, vai izmaiņas ir reģistrētas.\n{unknown} Iznākums nav zināms; pārbaudiet sākotnējo operāciju.\n{usage} Komandas lietojuma kļūda.\n{internalError} Lokāla CLI kļūda.\n{cancelled} Atcelts.",
-    "source": "a7d0d03b4c5f",
+    "text": "{success} Veiksmīgi.\n{rejected} Pieprasījums atteikts.\n{failed} Apstiprināta kļūme. Skatiet atbildi.\n{unknown} Iznākums nav zināms; pārbaudiet sākotnējo operāciju.\n{usage} Komandas lietojuma kļūda.\n{internalError} Lokāla CLI kļūda.\n{cancelled} Atcelts.",
+    "source": "30dc23097536",
     "machineMade": true
   },
   "cli.family.payment": {

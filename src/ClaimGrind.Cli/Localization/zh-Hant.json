@@ -530,8 +530,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} 成功。\n{rejected} 請求遭拒。\n{failed} 已確認失敗。請查看回覆中是否有已記錄的變更。\n{unknown} 結果未知；請檢查原始操作。\n{usage} 用法錯誤。\n{internalError} 本機 CLI 錯誤。\n{cancelled} 已取消。",
-    "source": "a7d0d03b4c5f",
+    "text": "{success} 成功。\n{rejected} 請求遭拒。\n{failed} 已確認失敗。請查看回覆。\n{unknown} 結果未知；請檢查原始操作。\n{usage} 用法錯誤。\n{internalError} 本機 CLI 錯誤。\n{cancelled} 已取消。",
+    "source": "30dc23097536",
     "machineMade": true
   },
   "cli.family.payment": {

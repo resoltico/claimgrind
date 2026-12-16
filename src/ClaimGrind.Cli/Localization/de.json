@@ -530,8 +530,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} Erfolg.\n{rejected} Anfrage abgelehnt.\n{failed} Eindeutiger Fehler. Prüfen Sie die Antwort auf erfasste Änderungen.\n{unknown} Ergebnis unbekannt; prüfen Sie den ursprünglichen Vorgang.\n{usage} Aufruffehler.\n{internalError} Lokaler CLI-Fehler.\n{cancelled} Abgebrochen.",
-    "source": "a7d0d03b4c5f",
+    "text": "{success} Erfolg.\n{rejected} Anfrage abgelehnt.\n{failed} Eindeutiger Fehler. Prüfen Sie die Antwort.\n{unknown} Ergebnis unbekannt; prüfen Sie den ursprünglichen Vorgang.\n{usage} Aufruffehler.\n{internalError} Lokaler CLI-Fehler.\n{cancelled} Abgebrochen.",
+    "source": "30dc23097536",
     "machineMade": true
   },
   "cli.family.payment": {

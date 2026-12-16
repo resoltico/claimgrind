@@ -534,7 +534,7 @@
     "context": "Command family for reads and changes to a case’s notes."
   },
   "cli.help.exitCodes": {
-    "text": "{success} Success.\n{rejected} Request refused.\n{failed} Definite failure. Check the reply for any recorded change.\n{unknown} Outcome unknown; check the original operation.\n{usage} Usage error.\n{internalError} Local CLI error.\n{cancelled} Cancelled.",
+    "text": "{success} Success.\n{rejected} Request refused.\n{failed} Definite failure. Consult the reply.\n{unknown} Outcome unknown; check the original operation.\n{usage} Usage error.\n{internalError} Local CLI error.\n{cancelled} Cancelled.",
     "terms": [
       "cancel"
     ]

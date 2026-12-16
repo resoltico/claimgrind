@@ -560,8 +560,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} نجاح.\n{rejected} رُفض الطلب.\n{failed} فشل مؤكد. راجع الرد لمعرفة أي تغيير مسجّل.\n{unknown} النتيجة غير معروفة؛ تحقق من العملية الأصلية.\n{usage} خطأ في استخدام الأمر.\n{internalError} خطأ محلي في CLI.\n{cancelled} أُلغي.",
-    "source": "a7d0d03b4c5f",
+    "text": "{success} نجاح.\n{rejected} رُفض الطلب.\n{failed} فشل مؤكد. راجع الرد.\n{unknown} النتيجة غير معروفة؛ تحقق من العملية الأصلية.\n{usage} خطأ في استخدام الأمر.\n{internalError} خطأ محلي في CLI.\n{cancelled} أُلغي.",
+    "source": "30dc23097536",
     "machineMade": true
   },
   "cli.family.payment": {

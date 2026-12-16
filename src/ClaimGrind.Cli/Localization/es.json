@@ -530,8 +530,8 @@
     "machineMade": true
   },
   "cli.help.exitCodes": {
-    "text": "{success} Correcto.\n{rejected} Solicitud rechazada.\n{failed} Fallo definitivo. Revise la respuesta para saber si se registró algún cambio.\n{unknown} Resultado desconocido; compruebe la operación original.\n{usage} Error de uso.\n{internalError} Error local de la CLI.\n{cancelled} Cancelado.",
-    "source": "a7d0d03b4c5f",
+    "text": "{success} Correcto.\n{rejected} Solicitud rechazada.\n{failed} Fallo definitivo. Consulte la respuesta.\n{unknown} Resultado desconocido; compruebe la operación original.\n{usage} Error de uso.\n{internalError} Error local de la CLI.\n{cancelled} Cancelado.",
+    "source": "30dc23097536",
     "machineMade": true
   },
   "cli.family.payment": {
