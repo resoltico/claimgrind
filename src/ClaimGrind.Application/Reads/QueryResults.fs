@@ -102,6 +102,30 @@ module internal ScopedTraversal =
                 }
         }
 
+    // Selection inputs change through ledger acceptance or fenced projection publication.
+    // Bind export witness reuse to the prefix hash as well as the publication generation.
+    let private exportCaseBasis (tx: ReadTx) () =
+        task {
+            let! rows =
+                DatabaseSession.rows
+                    tx.Connection
+                    "SELECT h.sequence,h.entry_hash,m.publication_generation FROM claimgrind.ledger_head h CROSS JOIN claimgrind.register_maintenance m"
+                    [||]
+                    tx.CancellationToken
+
+            let row = List.exactlyOne rows
+            let hash = DatabaseSession.value<byte array> 1 row |> Convert.ToHexStringLower
+
+            return
+                {
+                    Generation =
+                        FormattableString.Invariant(
+                            $"case-export.{DatabaseSession.value<int64> 0 row}.{hash}.{DatabaseSession.value<int64> 2 row}"
+                        )
+                    ValidUntil = DateTimeOffset.MaxValue
+                }
+        }
+
     let private ticks (value: string) =
         match
             Int64.TryParse(
@@ -126,6 +150,7 @@ module internal ScopedTraversal =
         readPage
         proveFirst
         pinGeneration
+        reusePagedCaseWitness
         next
         after
         =
@@ -168,7 +193,9 @@ module internal ScopedTraversal =
             | Error refusal -> return Error refusal
             | Ok continuation ->
                 let! basis =
-                    if tx.ExportSnapshot then
+                    if tx.PagedExport && reusePagedCaseWitness then
+                        exportCaseBasis tx ()
+                    elif tx.ExportSnapshot then
                         System.Threading.Tasks.Task.FromResult
                             {
                                 Generation = tx.Cipher.Generation.ToString("N")
@@ -183,26 +210,36 @@ module internal ScopedTraversal =
                         |> Option.exists (fun ((generation, _, _, _), _) ->
                             generation <> basis.Generation))
 
+                let cachedWitness =
+                    continuation
+                    |> Option.bind (fun ((generation, observed, validUntil, witness), _) ->
+                        let now = tx.ObservedAt.UtcTicks
+
+                        if
+                            generation = basis.Generation && observed <= now && now < validUntil
+                        then
+                            Some witness
+                        else
+                            None)
+
                 let! witness =
                     task {
                         match continuation with
                         | _ when tx.PagedExport ->
-                            let! current = readWitness ()
+                            let! current =
+                                match cachedWitness with
+                                | Some witness when reusePagedCaseWitness ->
+                                    System.Threading.Tasks.Task.FromResult witness
+                                | _ -> readWitness ()
+
                             tx.ObserveExportTraversal current
                             return Some current
                         | Some _ when generationChanged -> return None
-                        | None when proveFirst ->
-                            let! current = readWitness ()
-                            return Some current
-                        | None -> return None
-                        | Some((generation, observed, validUntil, witness), _) ->
-                            let now = tx.ObservedAt.UtcTicks
-
-                            if
-                                generation = basis.Generation && observed <= now && now < validUntil
-                            then
-                                return Some witness
-                            else
+                        | None when not proveFirst -> return None
+                        | _ ->
+                            match cachedWitness with
+                            | Some witness -> return Some witness
+                            | None ->
                                 let! current = readWitness ()
                                 return Some current
                     }
@@ -253,6 +290,7 @@ module internal ScopedTraversal =
 
     let pageByGeneration
         pin
+        reusePagedCaseWitness
         tx
         purpose
         requester
@@ -277,11 +315,13 @@ module internal ScopedTraversal =
             (fun _ -> readPage)
             false
             pin
+            reusePagedCaseWitness
             next
             after
 
     let page tx purpose requester date decode encode readWitness readPage next after =
         pageByGeneration
+            false
             false
             tx
             purpose
@@ -314,6 +354,7 @@ module internal ScopedTraversal =
                     readWitness
                     readPage
                     true
+                    false
                     false
                     next
                     after

@@ -339,6 +339,7 @@ module internal WorkQueries =
 
                                                     ScopedTraversal.pageByGeneration
                                                         pinned
+                                                        false
                                                         tx
                                                         (if pinned then
                                                              "reminder-snapshot"
