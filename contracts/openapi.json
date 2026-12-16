@@ -15825,7 +15825,7 @@
             "maxLength": 160
           },
           "binding": {
-            "$ref": "#/components/schemas/Binding.CASE.payment"
+            "$ref": "#/components/schemas/Binding.PAYMENT"
           },
           "seeds": {
             "$ref": "#/components/schemas/AffordanceSeeds"
@@ -16065,7 +16065,7 @@
             "maxLength": 160
           },
           "binding": {
-            "$ref": "#/components/schemas/Binding.CASE"
+            "$ref": "#/components/schemas/Binding.PAYMENT.new"
           },
           "seeds": {
             "$ref": "#/components/schemas/AffordanceSeeds"
@@ -16182,7 +16182,7 @@
             "maxLength": 160
           },
           "binding": {
-            "$ref": "#/components/schemas/Binding.CASE.payment"
+            "$ref": "#/components/schemas/Binding.PAYMENT"
           },
           "seeds": {
             "$ref": "#/components/schemas/AffordanceSeeds"
@@ -19239,7 +19239,10 @@
             "$ref": "#/components/schemas/Binding.CASE"
           },
           {
-            "$ref": "#/components/schemas/Binding.CASE.payment"
+            "$ref": "#/components/schemas/Binding.PAYMENT.new"
+          },
+          {
+            "$ref": "#/components/schemas/Binding.PAYMENT"
           },
           {
             "$ref": "#/components/schemas/Binding.CASE.erase"
@@ -19389,32 +19392,6 @@
           "expectedRevision"
         ]
       },
-      "Binding.CASE.payment": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "kind": {
-            "const": "CASE"
-          },
-          "target": {
-            "$ref": "#/components/schemas/CaseSelector"
-          },
-          "expectedRevision": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "paymentId": {
-            "$ref": "#/components/schemas/Uuid"
-          }
-        },
-        "required": [
-          "kind",
-          "target",
-          "expectedRevision",
-          "paymentId"
-        ]
-      },
       "Binding.LINK": {
         "type": "object",
         "additionalProperties": false,
@@ -19519,6 +19496,42 @@
         "properties": {
           "kind": {
             "const": "PARTY"
+          },
+          "target": {
+            "$ref": "#/components/schemas/CaseSelector"
+          }
+        },
+        "required": [
+          "kind",
+          "target"
+        ]
+      },
+      "Binding.PAYMENT": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "PAYMENT"
+          },
+          "target": {
+            "$ref": "#/components/schemas/CaseSelector"
+          },
+          "paymentId": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        },
+        "required": [
+          "kind",
+          "target",
+          "paymentId"
+        ]
+      },
+      "Binding.PAYMENT.new": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "PAYMENT"
           },
           "target": {
             "$ref": "#/components/schemas/CaseSelector"
@@ -31787,7 +31800,7 @@
             "$ref": "#/components/schemas/Uuid"
           },
           "binding": {
-            "$ref": "#/components/schemas/Binding.CASE.payment"
+            "$ref": "#/components/schemas/Binding.PAYMENT"
           },
           "inputs": {
             "$ref": "#/components/schemas/OperationInputs.case.correctPayment"
@@ -31883,7 +31896,7 @@
             "$ref": "#/components/schemas/Uuid"
           },
           "binding": {
-            "$ref": "#/components/schemas/Binding.CASE"
+            "$ref": "#/components/schemas/Binding.PAYMENT.new"
           },
           "inputs": {
             "$ref": "#/components/schemas/OperationInputs.case.recordPayment"
@@ -31931,7 +31944,7 @@
             "$ref": "#/components/schemas/Uuid"
           },
           "binding": {
-            "$ref": "#/components/schemas/Binding.CASE.payment"
+            "$ref": "#/components/schemas/Binding.PAYMENT"
           },
           "inputs": {
             "$ref": "#/components/schemas/Empty"

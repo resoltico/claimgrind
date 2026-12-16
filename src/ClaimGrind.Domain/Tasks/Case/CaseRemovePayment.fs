@@ -15,12 +15,7 @@ let declaration =
           ActFamily.Business
           Consequence.Routine
           [ Capability.RecordPayment ]
-          [
-              operation
-              caseTarget
-              revision
-              required (target InputTarget.PaymentId) |> bound
-          ] with
+          [ operation; caseTarget; required (target InputTarget.PaymentId) |> bound ] with
         ActivitySubject = ActivitySubjectKind.Payment
         Selection =
             Some
@@ -39,16 +34,17 @@ let private gate =
     CaseRules.gate false (fun state ->
         state.Case.Value.Content
         |> Option.exists (fun content -> content.Finance.PaymentCount > 0L))
+    |> CaseRules.writable
 
 let availability environment state binding =
-    CaseRules.availability declaration environment state binding capability gate
+    FamilyRules.availability declaration environment state binding capability gate
 
 let decide context environment (state: DecisionFacts option) binding (_: InputMap) =
     match state, binding with
-    | Some state, Binding.CasePayment(_, _, id) ->
+    | Some state, Binding.CasePayment(_, id) ->
         let command = { PaymentId = id }
 
-        CaseRules.admit context environment state binding capability gate
+        FamilyRules.admit context environment state binding capability gate
         |> Parsing.reject
         |> Result.bind (fun () -> CaseRules.content state)
         |> Result.bind (fun before ->
@@ -93,8 +89,14 @@ let decisionFactsAvailable (state: DecisionFacts option) (_: Binding) =
 
 let decideRetained context environment (state: DecisionFacts option) binding (_: InputMap) =
     match state, binding with
-    | Some state, Binding.CasePayment(_, _, id) ->
-        CaseRules.admit context environment state binding capability (FamilyRules.active false)
+    | Some state, Binding.CasePayment(_, id) ->
+        FamilyRules.admit
+            context
+            environment
+            state
+            binding
+            capability
+            (CaseRules.writable (FamilyRules.active false))
         |> Parsing.reject
         |> Result.bind (fun () ->
             match Map.tryFind id state.Payments with

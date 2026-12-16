@@ -111,7 +111,6 @@ let private eraseCase (database: PostgresFixture.Database) (admin: ServiceContex
                 (ClaimGrind.Application.Contracts.OperationBinding.Case(
                     caseTarget database.Fixture "GRANT-1",
                     (1L),
-                    None,
                     (Some(
                         reviewedErasureToken
                             database.Fixture.Store

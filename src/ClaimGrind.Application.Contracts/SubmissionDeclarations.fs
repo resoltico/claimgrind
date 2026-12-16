@@ -87,10 +87,8 @@ module SubmissionDeclarations =
                 None
             | BindingShape.Case ->
                 revision InputTarget.ExpectedRevision existingRevision None, None, None
-            | BindingShape.CasePayment ->
-                revision InputTarget.ExpectedRevision existingRevision None,
-                Some(TaskInputId.Target InputTarget.PaymentId),
-                None
+            | BindingShape.PaymentNew -> None, None, None
+            | BindingShape.CasePayment -> None, Some(TaskInputId.Target InputTarget.PaymentId), None
             | BindingShape.CaseErase ->
                 revision InputTarget.ExpectedRevision existingRevision None,
                 None,

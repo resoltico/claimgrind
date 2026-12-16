@@ -24,8 +24,9 @@ module OperationIntent =
     let resolveBinding resolve =
         function
         | Binding.Case(selector, revision) -> Binding.Case(target resolve selector, revision)
-        | Binding.CasePayment(selector, revision, payment) ->
-            Binding.CasePayment(target resolve selector, revision, payment)
+        | Binding.PaymentNew selector -> Binding.PaymentNew(target resolve selector)
+        | Binding.CasePayment(selector, payment) ->
+            Binding.CasePayment(target resolve selector, payment)
         | Binding.CaseErase(selector, revision, sequence) ->
             Binding.CaseErase(target resolve selector, revision, sequence)
         | Binding.Work(selector, revision) -> Binding.Work(target resolve selector, revision)

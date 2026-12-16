@@ -110,7 +110,7 @@ module TaskMetadata =
                             |}
 
                         {|
-                            kind = ActSubject.token plan.Subject
+                            kind = OperationSubmissionCodecs.bindingKind declaration
                             selectsCase = plan.SelectsCase
                             revision = plan.Revision |> Option.map revision
                             identity =

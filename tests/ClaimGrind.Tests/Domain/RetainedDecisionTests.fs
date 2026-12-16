@@ -101,7 +101,7 @@ let tests =
                             "case.recordPayment"
                             2
                             (DecisionFacts.fromReplay opened)
-                            (caseBinding opened)
+                            (Binding.PaymentNew(target opened))
                             InputMap.empty
 
                     Expect.equal
@@ -117,7 +117,7 @@ let tests =
                             "case.removePayment"
                             3
                             (DecisionFacts.fromReplay after)
-                            (Binding.CasePayment(target after, after.Case.Revision, paymentId))
+                            (Binding.CasePayment(target after, paymentId))
                             InputMap.empty
 
                     Expect.equal
@@ -138,7 +138,7 @@ let tests =
                             (recorded 4)
                             environment
                             (Some(DecisionFacts.fromReplay paid))
-                            (Binding.CasePayment(target paid, paid.Case.Revision, paymentId))
+                            (Binding.CasePayment(target paid, paymentId))
                             InputMap.empty)
                         "A removed payment stays removed")
             testCase "work keeps its own reviewed version and notes keep removal state" (fun () ->

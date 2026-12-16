@@ -24,7 +24,7 @@ let private correct number selected date amount currency state =
         (context number)
         environment
         (Some(DecisionFacts.fromReplay state))
-        (Binding.CasePayment(target state, state.Case.Revision, operation selected))
+        (Binding.CasePayment(target state, operation selected))
         (paymentInputs date amount currency)
 
 let private finance (state: CaseFamily) =
@@ -117,7 +117,7 @@ let private fixture () =
         PartDescriptions.family (Some(DecisionFacts.fromReplay before)) Map.empty changes
         |> accepted
 
-    let binding = Binding.CasePayment(target before, before.Case.Revision, operation 3)
+    let binding = Binding.CasePayment(target before, operation 3)
 
     let submission =
         Submissions.create

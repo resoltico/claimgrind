@@ -143,6 +143,11 @@ module internal Advice =
                                         state.Case.Revision,
                                         ErasureReview.Token(defaultArg erasureReview "")
                                     )
+                                elif
+                                    TaskDeclaration.bindingShape task.Declaration =
+                                        BindingShape.PaymentNew
+                                then
+                                    Binding.PaymentNew(CaseSelector.Id state.Id)
                                 else
                                     Binding.Case(CaseSelector.Id state.Id, state.Case.Revision)
                             // Parent advice observes case eligibility. Payment-row affordances carry

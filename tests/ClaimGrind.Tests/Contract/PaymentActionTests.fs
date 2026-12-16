@@ -91,9 +91,7 @@ let tests =
                         for control in controls do
                             Expect.equal
                                 control.Binding
-                                (Some(
-                                    Binding.CasePayment(CaseSelector.Id parent, revision, payment)
-                                ))
+                                (Some(Binding.CasePayment(CaseSelector.Id parent, payment)))
                                 "Every action stays attached to the same exact row and reviewed case revision"
 
                             if control.Task = TaskId.ofLiteral "case.correctPayment" then

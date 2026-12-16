@@ -169,7 +169,7 @@ let private bounded (database: PostgresFixture.Database) =
             [
                 Binding.Case(target, record.Snapshot.Revision)
                 Binding.Note(target, note)
-                Binding.CasePayment(target, record.Snapshot.Revision, payment)
+                Binding.CasePayment(target, payment)
                 Binding.Reminder(target, reminder, Revision.first)
             ]
 
@@ -231,7 +231,7 @@ let private bounded (database: PostgresFixture.Database) =
             Submissions.create
                 "case.correctPayment"
                 (id fixture number)
-                (Binding.CasePayment(target, basis.Snapshot.Revision, payment))
+                (Binding.CasePayment(target, payment))
                 (Submissions.fields
                     [
                         BusinessField.PaymentDate, "2026-08-21"
@@ -256,8 +256,7 @@ let private bounded (database: PostgresFixture.Database) =
         let! rolledBack = current database caseId
         Expect.equal rolledBack basis "Late correction failure preserves the exact case projection"
 
-        let! original =
-            acquire database caseId (Binding.CasePayment(target, basis.Snapshot.Revision, payment))
+        let! original = acquire database caseId (Binding.CasePayment(target, payment))
 
         Expect.isFalse
             original.Facts.Payments[payment].Value.Removed
@@ -355,7 +354,7 @@ let private bounded (database: PostgresFixture.Database) =
             execute
                 5002
                 "case.removePayment"
-                (Binding.CasePayment(target, corrected.Snapshot.Revision, winner.OperationId))
+                (Binding.CasePayment(target, winner.OperationId))
                 Map.empty
 
         let! remaining = current database caseId

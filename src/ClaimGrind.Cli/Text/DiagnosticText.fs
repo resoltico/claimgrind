@@ -31,7 +31,8 @@ module internal DiagnosticText =
                 |> Option.bind (function
                     | SubmissionValue.Text reference -> Some(CaseSelector.Reference reference)
                     | _ -> None)
-            | OperationBinding.Case(target, _, _, _)
+            | OperationBinding.Payment(target, _)
+            | OperationBinding.Case(target, _, _)
             | OperationBinding.Party(target, _)
             | OperationBinding.Attachment(target, _)
             | OperationBinding.Note(target, _)

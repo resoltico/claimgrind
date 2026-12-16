@@ -96,31 +96,21 @@ let lifecycleEmptyView =
                     "EUR"
                 ]
 
-            let write act revision operation flags =
+            let write act operation flags =
                 verb
                     fixture
                     environment
-                    ([
-                        "case"
-                        act
-                        reference
-                        "--expected-revision"
-                        string revision
-                        "--operation-id"
-                        operation
-                     ]
-                     @ flags)
+                    ([ "case"; act; reference; "--operation-id"; operation ] @ flags)
                     0
                 |> require "ACCEPTED"
                 |> ignore
 
             let first, second, corrected = id (), id (), id ()
-            write "record-payment" 1 first payment
-            write "record-payment" 2 second payment
+            write "record-payment" first payment
+            write "record-payment" second payment
 
             write
                 "correct-payment"
-                3
                 corrected
                 [ "--payment-id"; first; "--paid-amount"; "11"; "--paid-currency"; "EUR" ]
 
@@ -645,10 +635,15 @@ let qualify (fixture: PublishedFixture.Fixture) =
         ]
     |> ignore
 
-    fact
-        "record-payment"
-        3
+    verb
+        fixture
+        environment
         [
+            "case"
+            "record-payment"
+            reference
+            "--operation-id"
+            id ()
             "--payment-date"
             "2026-09-04"
             "--paid-amount"
@@ -656,6 +651,8 @@ let qualify (fixture: PublishedFixture.Fixture) =
             "--paid-currency"
             "EUR"
         ]
+        0
+    |> require "ACCEPTED"
     |> ignore
 
     fact

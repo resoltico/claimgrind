@@ -18,7 +18,6 @@ let declaration =
           [ Capability.RecordPayment ]
           (operation
            :: caseTarget
-           :: revision
            :: (required (target InputTarget.PaymentId) |> bound)
            :: (independentGroup TaskInputMode.Update RecordGroup.Payment
                @ [
@@ -129,9 +128,10 @@ let private gate =
     CaseRules.gate false (fun state ->
         state.Case.Value.Content
         |> Option.exists (fun content -> content.Finance.PaymentCount > 0L))
+    |> CaseRules.writable
 
 let availability environment state binding =
-    CaseRules.availability declaration environment state binding capability gate
+    FamilyRules.availability declaration environment state binding capability gate
 
 let private selected (state: DecisionFacts) id =
     match Map.tryFind id state.Payments with
@@ -143,7 +143,7 @@ let private selected (state: DecisionFacts) id =
 
 let decide context environment (state: DecisionFacts option) binding inputs =
     match state, binding, context.Decision.BusinessDate with
-    | Some state, Binding.CasePayment(_, _, id), Some today ->
+    | Some state, Binding.CasePayment(_, id), Some today ->
         let part = selected state id
         let prior = part |> Result.toOption |> Option.bind _.Value.Entry
 
@@ -162,7 +162,7 @@ let decide context environment (state: DecisionFacts option) binding inputs =
 
         result {
             do!
-                CaseRules.admitInputs updates context environment state binding capability
+                FamilyRules.admit context environment state binding capability (fun _ -> None)
                 |> Parsing.reject
 
             let! before = CaseRules.acceptedContent gate state
@@ -240,16 +240,16 @@ let decide context environment (state: DecisionFacts option) binding inputs =
 
 let decideRetained context environment (state: DecisionFacts option) binding (_: InputMap) =
     match state, binding with
-    | Some state, Binding.CasePayment(_, _, id) ->
+    | Some state, Binding.CasePayment(_, id) ->
         result {
             do!
-                CaseRules.admit
+                FamilyRules.admit
                     context
                     environment
                     state
                     binding
                     capability
-                    (FamilyRules.active false)
+                    (CaseRules.writable (FamilyRules.active false))
                 |> Parsing.reject
 
             let! part = selected state id

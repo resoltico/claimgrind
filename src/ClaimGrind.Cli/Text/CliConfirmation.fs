@@ -74,11 +74,11 @@ module internal CliConfirmation =
             |> Option.map (PrincipalKey.toInput >> _.Subject >> ConfirmationTarget.principal)
         | Some input when TaskConsequences.ofTask input.Task = Consequence.Irreversible ->
             match input.Envelope.Binding with
-            | OperationBinding.Case(CaseSelector.Reference reference, _, _, _) ->
+            | OperationBinding.Case(CaseSelector.Reference reference, _, _) ->
                 CaseReference.parse reference
                 |> Result.toOption
                 |> Option.map ConfirmationTarget.CaseReference
-            | OperationBinding.Case(CaseSelector.Id _, _, _, _) -> None
+            | OperationBinding.Case(CaseSelector.Id _, _, _) -> None
             | OperationBinding.People _ -> Some(ConfirmationTarget.Operation input.OperationId)
             | _ -> invalidOp "Human irreversible commands require their confirmation target."
         | _ -> None
@@ -97,7 +97,7 @@ module internal CliConfirmation =
         match Frames.value Api.operationExecute invocation with
         | Some input when TaskConsequences.ofTask input.Task = Consequence.Irreversible ->
             match input.Envelope.Binding with
-            | OperationBinding.Case(CaseSelector.Id _, _, _, _) -> true
+            | OperationBinding.Case(CaseSelector.Id _, _, _) -> true
             | _ -> false
         | _ -> false
 

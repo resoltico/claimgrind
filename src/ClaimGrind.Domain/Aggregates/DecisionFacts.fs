@@ -176,7 +176,7 @@ module DecisionFacts =
             | Replay _ -> true
             | Selected scope ->
                 match binding with
-                | Binding.CasePayment(_, _, id) -> Set.contains id scope.Payments
+                | Binding.CasePayment(_, id) -> Set.contains id scope.Payments
                 | Binding.Reminder(_, id, _) -> Set.contains id scope.Reminders
                 | Binding.Note(_, id) -> Set.contains id scope.Notes
                 | Binding.Attachment(_, id) -> Set.contains id scope.Attachments

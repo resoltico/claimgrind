@@ -345,7 +345,6 @@ let tests =
                                     (OperationBinding.Case(
                                         CaseSelector.Reference exactReference,
                                         revision,
-                                        None,
                                         family
                                     ))
                                     values)

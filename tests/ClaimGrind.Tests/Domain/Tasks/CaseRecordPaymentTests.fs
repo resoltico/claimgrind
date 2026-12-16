@@ -21,7 +21,7 @@ let tests =
                         (context 2)
                         environment
                         (Some(DecisionFacts.fromReplay state))
-                        (caseBinding state)
+                        (Binding.PaymentNew(target state))
                         (paymentInputs "2025-10-01" "50" "USD")
                     |> accepted
                     |> apply state
@@ -50,7 +50,7 @@ let tests =
                             (context 3)
                             environment
                             (Some(DecisionFacts.fromReplay state))
-                            (caseBinding state)
+                            (Binding.PaymentNew(target state))
                             (paymentInputs "2026-02-02" "25.12" "EUR")
                         |> accepted
 
@@ -105,7 +105,7 @@ let tests =
                             (context 3)
                             environment
                             (Some(DecisionFacts.fromReplay state))
-                            (caseBinding state)
+                            (Binding.PaymentNew(target state))
                             (paymentInputs date amount currency)
                         |> expectInputs
 
@@ -122,7 +122,7 @@ let tests =
                             (context 2)
                             environment
                             (Some(DecisionFacts.fromReplay state))
-                            (caseBinding state)
+                            (Binding.PaymentNew(target state))
                             (paymentInputs "2026-11-16" "1" "EUR")
                         |> expectInputs
 
@@ -138,7 +138,7 @@ let tests =
                         (context 4)
                         environment
                         (Some(DecisionFacts.fromReplay state))
-                        (Binding.CasePayment(target state, state.Case.Revision, operation 3))
+                        (Binding.CasePayment(target state, operation 3))
                         InputMap.empty
                     |> accepted
                     |> apply state
@@ -147,7 +147,7 @@ let tests =
                     (context 3)
                     environment
                     (Some(DecisionFacts.fromReplay removed))
-                    (caseBinding removed)
+                    (Binding.PaymentNew(target removed))
                     (paymentInputs "2026-02-03" "1" "EUR")
                 |> expectRefusal Refusal.IdempotencyConflict)
             testCase
@@ -169,7 +169,7 @@ let tests =
                             early
                             environment
                             (Some(DecisionFacts.fromReplay state))
-                            (caseBinding state)
+                            (Binding.PaymentNew(target state))
                             (paymentInputs "2026-02-02" "1" "EUR")
                         |> expectInputs
 

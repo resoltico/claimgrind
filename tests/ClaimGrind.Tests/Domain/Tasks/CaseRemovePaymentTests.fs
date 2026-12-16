@@ -15,7 +15,7 @@ let tests =
             testCase "removal retains entry identity and recalculates exact totals" (fun () ->
                 let state = decided () |> pay 3 "2026-02-02" "25.50" |> pay 4 "2026-02-03" "10"
 
-                let binding = Binding.CasePayment(target state, state.Case.Revision, operation 3)
+                let binding = Binding.CasePayment(target state, operation 3)
 
                 let after =
                     Remove.decide
@@ -48,7 +48,7 @@ let tests =
                     (context 6)
                     environment
                     (Some(DecisionFacts.fromReplay after))
-                    (Binding.CasePayment(target after, after.Case.Revision, operation 3))
+                    (Binding.CasePayment(target after, operation 3))
                     InputMap.empty
                 |> expectRefusal (Refusal.Case CaseRefusal.PaymentNotFound))
             testCase
@@ -61,7 +61,7 @@ let tests =
                             (context 4)
                             environment
                             (Some(DecisionFacts.fromReplay state))
-                            (Binding.CasePayment(target state, state.Case.Revision, operation 3))
+                            (Binding.CasePayment(target state, operation 3))
                             InputMap.empty
                         |> accepted
                         |> apply state
@@ -85,7 +85,7 @@ let tests =
                         (context 3)
                         environment
                         (Some(DecisionFacts.fromReplay state))
-                        (Binding.CasePayment(target state, state.Case.Revision, operation 9))
+                        (Binding.CasePayment(target state, operation 9))
                         InputMap.empty
                     |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Decided)))
         ]

@@ -3,12 +3,11 @@
   "input": {
     "task": "case.recordPayment",
     "binding": {
-      "kind": "CASE",
+      "kind": "PAYMENT",
       "target": {
         "kind": "ID",
         "caseId": "10000000-0000-7000-8000-000000000001"
-      },
-      "expectedRevision": 2
+      }
     },
     "inputs": {
       "field:paymentDate": "2026-08-20",

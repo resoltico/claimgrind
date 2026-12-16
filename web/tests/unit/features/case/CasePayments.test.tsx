@@ -43,9 +43,9 @@ const supplied: Region = {
         key: second,
         actions: [
           operationAffordance("case.removePayment", {
-            kind: "CASE",
+            kind: "PAYMENT",
             target: { kind: "ID", caseId: current.subject.caseId },
-            expectedRevision: current.subject.revision,
+
             paymentId: second,
           }),
         ],
@@ -58,9 +58,9 @@ const supplied: Region = {
         key: first,
         actions: [
           operationAffordance("case.removePayment", {
-            kind: "CASE",
+            kind: "PAYMENT",
             target: { kind: "ID", caseId: current.subject.caseId },
-            expectedRevision: current.subject.revision,
+
             paymentId: first,
           }),
         ],

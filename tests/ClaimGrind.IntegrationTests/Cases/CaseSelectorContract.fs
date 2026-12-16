@@ -101,7 +101,6 @@ let identities (fixture: Fixture) =
                 (ClaimGrind.Application.Contracts.OperationBinding.Case(
                     (CaseSelector.Id expected),
                     (1L),
-                    None,
                     (None)
                 ))
                 CaseTransitionInputs.closed
@@ -120,7 +119,7 @@ let identities (fixture: Fixture) =
                 (Submissions.createRaw
                     "case.close"
                     close.OperationId
-                    (OperationBinding.Case(CaseSelector.Reference reference, 1L, None, None))
+                    (OperationBinding.Case(CaseSelector.Reference reference, 1L, None))
                     close.Envelope.Inputs)
                 token
 
@@ -215,7 +214,6 @@ let identities (fixture: Fixture) =
                     (OperationBinding.Case(
                         CaseSelector.Id(CaseFixtures.caseId (id fixture 612)),
                         1L,
-                        None,
                         None
                     ))
                     close.Envelope.Inputs)
@@ -259,7 +257,7 @@ let identities (fixture: Fixture) =
                 (Submissions.createRaw
                     "case.void"
                     (id fixture 621)
-                    (OperationBinding.Case(CaseSelector.Id expected, 2L, None, None))
+                    (OperationBinding.Case(CaseSelector.Id expected, 2L, None))
                     (Map.ofList
                         [
                             Submissions.input InputTarget.Reason,
@@ -278,7 +276,6 @@ let identities (fixture: Fixture) =
                     (OperationBinding.Case(
                         CaseSelector.Id expected,
                         3L,
-                        None,
                         Some(
                             reviewedErasureToken
                                 fixture.Store
@@ -564,7 +561,6 @@ let grantScopes (fixture: Fixture) =
                     (ClaimGrind.Application.Contracts.OperationBinding.Case(
                         (CaseSelector.Id expectedId),
                         (1L),
-                        None,
                         (None)
                     ))
                     (Map.ofList
@@ -587,7 +583,6 @@ let grantScopes (fixture: Fixture) =
                     (ClaimGrind.Application.Contracts.OperationBinding.Case(
                         (CaseSelector.Id expectedId),
                         (2L),
-                        None,
                         (Some(
                             reviewedErasureToken
                                 fixture.Store

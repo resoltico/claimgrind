@@ -61,6 +61,8 @@ module TaskDeclaration =
         match declaration.Target, declaration.Creates with
         | ActSubject.Case, true -> BindingShape.CaseNew
         | ActSubject.Case, false when binds InputTarget.PaymentId -> BindingShape.CasePayment
+        | ActSubject.Case, false when declaration.ActivitySubject = ActivitySubjectKind.Payment ->
+            BindingShape.PaymentNew
         | ActSubject.Case, false when declaration.RequiresErasureReview -> BindingShape.CaseErase
         | ActSubject.Case, false -> BindingShape.Case
         | ActSubject.Work, _ -> BindingShape.Work

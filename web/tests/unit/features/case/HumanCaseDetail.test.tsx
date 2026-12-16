@@ -39,9 +39,9 @@ const table = (role: Region["role"], key: string, caption: string): Region => ({
           role === "PAYMENTS"
             ? [
                 operationAffordance("case.removePayment", {
-                  kind: "CASE",
+                  kind: "PAYMENT",
                   target: { kind: "ID", caseId },
-                  expectedRevision: 4,
+
                   paymentId: key,
                 }),
               ]

@@ -89,7 +89,7 @@ let internal scalarEvidence () =
                 (Submissions.createRaw
                     "case.erase"
                     (id fixture 489)
-                    (OperationBinding.Case(caseTarget fixture "REACH-1", 1L, None, None))
+                    (OperationBinding.Case(caseTarget fixture "REACH-1", 1L, None))
                     Map.empty)
 
         results.Add(refused noErasureReview)

@@ -130,7 +130,7 @@ let paymentRecord () =
         "case.recordPayment"
         3
         state
-        (Tasks.caseBinding state)
+        (Binding.PaymentNew(Tasks.target state))
         (Tasks.paymentInputs "2026-03-01" "100" "EUR")
 
 let paymentRemoval () =
@@ -141,7 +141,7 @@ let paymentRemoval () =
         "case.removePayment"
         4
         state
-        (Binding.CasePayment(Tasks.target state, state.Case.Revision, paid.Root.Header.OperationId))
+        (Binding.CasePayment(Tasks.target state, paid.Root.Header.OperationId))
         InputMap.empty
 
 let reminderRecord () =
@@ -182,9 +182,20 @@ let disabledPerson () =
     let state = Tasks.person ()
     person "people.disable" 3 (Some state) (Tasks.personBinding state) InputMap.empty
 
+let private decisionRecord () =
+    let state = Tasks.family ()
+
+    family
+        "case.decide"
+        2
+        state
+        (Tasks.caseBinding state)
+        (Tasks.decisionInputs "2026-02-01" "1000" "EUR")
+
 let samples () =
     [
         caseRecord ()
+        decisionRecord ()
         paymentRecord ()
         paymentRemoval ()
         workRecord ()

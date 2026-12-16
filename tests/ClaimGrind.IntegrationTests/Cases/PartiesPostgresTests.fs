@@ -269,7 +269,7 @@ let private integration (database: PostgresFixture.Database) =
             changePayment
                 680
                 "case.recordPayment"
-                (OperationBinding.Case(other, 1L, None, None))
+                (OperationBinding.Case(other, 1L, None))
                 (payment Map.empty)
 
         match foreignPayee.Outcome with
@@ -284,7 +284,7 @@ let private integration (database: PostgresFixture.Database) =
             changePayment
                 676
                 "case.recordPayment"
-                (OperationBinding.Case(target, 1L, None, None))
+                (OperationBinding.Case(target, 1L, None))
                 (payment Map.empty)
 
         accepted paymentReceipt |> ignore
@@ -341,7 +341,6 @@ let private integration (database: PostgresFixture.Database) =
                 (OperationBinding.Case(
                     target,
                     Revision.value currentPayment.Snapshot.Revision,
-                    None,
                     None
                 ))
                 (payment Map.empty)
@@ -371,12 +370,7 @@ let private integration (database: PostgresFixture.Database) =
             changePayment
                 678
                 "case.correctPayment"
-                (OperationBinding.Case(
-                    target,
-                    Revision.value currentPayment.Snapshot.Revision,
-                    Some(id fixture 676),
-                    None
-                ))
+                (OperationBinding.Payment(target, Some(id fixture 676)))
                 (payment replacement)
 
         accepted corrected |> ignore
@@ -425,7 +419,6 @@ let private integration (database: PostgresFixture.Database) =
                 (OperationBinding.Case(
                     target,
                     Revision.value afterRemoval.Snapshot.Revision,
-                    None,
                     afterRemoval.ErasureReviewToken
                 ))
                 Map.empty

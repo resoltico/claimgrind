@@ -5,6 +5,7 @@
 ### Action required
 
 - Use `reminder add` in CLI commands and read `caseReference` from `case.attachments` DATA replies.
+- Start a fresh installation for the new ledger format. Use `PAYMENT` bindings for payment changes and omit `--expected-revision` from the three payment CLI commands.
 - Handle exit code 2 for an incomplete amount and currency pair in the CLI. This input now produces a field refusal.
 - Handle exit code 64 for CLI precondition failures, including malformed frames and invalid download paths. Use a file path for attachment downloads.
 

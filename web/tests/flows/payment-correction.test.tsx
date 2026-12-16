@@ -25,9 +25,9 @@ import { OperationEditor } from "../../src/features/operation/OperationEditor";
 import { productMetadata } from "../../src/protocol/productMetadata";
 const oldId = "10000000-0000-7000-8000-000000000003";
 const binding = {
-  kind: "CASE" as const,
+  kind: "PAYMENT" as const,
   target: { kind: "ID" as const, caseId: original.subject.caseId },
-  expectedRevision: 4,
+
   paymentId: oldId,
 };
 const action = operationAffordance("case.correctPayment", binding, { "field:paidCurrency": "EUR" });

@@ -40,7 +40,6 @@ let private authoredIntent =
                         OperationBinding.Case(
                             CaseSelector.Reference "CC-28NA-MDGJ-3BR0-ES3F-51",
                             revision,
-                            None,
                             None
                         )
                     Inputs =

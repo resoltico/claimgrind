@@ -465,12 +465,22 @@ test("paid description correction preserves payment, then a closed case accepts 
   ] as const) {
     const seeded = await workRequest(page, "operation.execute", {
       operationId: mintOperationId(),
-      ...act,
-      binding: {
-        kind: "CASE",
-        target: { kind: "REFERENCE", caseReference: reference },
-        expectedRevision: revision,
-      },
+      ...(act.task === "case.recordPayment"
+        ? {
+            ...act,
+            binding: {
+              kind: "PAYMENT" as const,
+              target: { kind: "REFERENCE" as const, caseReference: reference },
+            },
+          }
+        : {
+            ...act,
+            binding: {
+              kind: "CASE" as const,
+              target: { kind: "REFERENCE" as const, caseReference: reference },
+              expectedRevision: revision,
+            },
+          }),
     });
     expect(seeded.outcome.kind).toBe("ACCEPTED");
   }

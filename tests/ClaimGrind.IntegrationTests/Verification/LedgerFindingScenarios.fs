@@ -104,12 +104,7 @@ let internal revision (database: PostgresFixture.Database) =
                     (Submissions.createRaw
                         (TaskId.token request.Task)
                         request.OperationId
-                        (OperationBinding.Case(
-                            caseTarget database.Fixture "synthetic-a",
-                            2L,
-                            None,
-                            None
-                        ))
+                        (OperationBinding.Case(caseTarget database.Fixture "synthetic-a", 2L, None))
                         request.Envelope.Inputs)
                     { snapshot with
                         Revision = CaseFixtures.revision 3L

@@ -54,10 +54,14 @@ let private chronologyTests =
         [
             testCase "future payment is rejected" (fun () ->
                 Expect.isTrue
-                    (decided ()
-                     |> apply
-                         "case.recordPayment"
-                         (ClaimGrind.Tests.TaskBuilders.paymentInputs "2026-09-08" "750" "EUR")
+                    (let state = decided ()
+
+                     ClaimGrind.Domain.Tasks.Case.RecordPayment.decide
+                         (ClaimGrind.Tests.TaskBuilders.context 3)
+                         ClaimGrind.Tests.TaskBuilders.environment
+                         (Some(ClaimGrind.Domain.Aggregates.DecisionFacts.fromReplay state))
+                         (Binding.PaymentNew(CaseSelector.Id state.Id))
+                         (ClaimGrind.Tests.TaskBuilders.paymentInputs "2099-09-08" "750" "EUR")
                      |> isInvalid)
                     "No future payment recorded as done")
         ]

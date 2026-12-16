@@ -76,7 +76,7 @@ let private case (core: ServiceContext) ids number revision taskName values =
                 else
                     None
 
-            OperationBinding.Case(target, revision, None, family), values
+            OperationBinding.Case(target, revision, family), values
 
     Submissions.createRaw taskName (id ids number) binding values
 

@@ -57,7 +57,7 @@ const current: CurrentCase = {
   actions: [
     operationAffordance(
       "case.removePayment",
-      { kind: "CASE", target: { kind: "ID", caseId }, expectedRevision: 7, paymentId },
+      { kind: "PAYMENT", target: { kind: "ID", caseId }, paymentId },
       {},
       [],
       {},
@@ -85,7 +85,7 @@ const review: HumanReview = {
     actions: [
       operationAffordance(
         "case.removePayment",
-        { kind: "CASE", target: { kind: "ID", caseId }, expectedRevision: 7, paymentId },
+        { kind: "PAYMENT", target: { kind: "ID", caseId }, paymentId },
         {},
         [],
       ),
@@ -189,12 +189,12 @@ it("previews the typed selected payment and preserves selector spelling through 
       current={current}
       initialAct="case.removePayment"
       binding={{
-        kind: "CASE",
+        kind: "PAYMENT",
         target: {
           kind: "REFERENCE",
           caseReference: "CC-GMMF-PDH9-CG80-8AAY-21",
         },
-        expectedRevision: 7,
+
         paymentId,
       }}
       autoReview
@@ -219,12 +219,12 @@ it("previews the typed selected payment and preserves selector spelling through 
   expect(JSON.parse(bodies[0]!)).toMatchObject({
     task: "case.removePayment",
     binding: {
-      kind: "CASE",
+      kind: "PAYMENT",
       target: {
         kind: "REFERENCE",
         caseReference: "CC-GMMF-PDH9-CG80-8AAY-21",
       },
-      expectedRevision: 7,
+
       paymentId,
     },
     inputs: {},
@@ -236,7 +236,7 @@ it("takes the payment currency default only from an offered Core input seed", ()
     actions: [
       operationAffordance(
         "case.recordPayment",
-        { kind: "CASE", target: { kind: "ID", caseId }, expectedRevision: 7 },
+        { kind: "PAYMENT", target: { kind: "ID", caseId } },
         { "field:paidCurrency": "EUR" },
       ),
     ],

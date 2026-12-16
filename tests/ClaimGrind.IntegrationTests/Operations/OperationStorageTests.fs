@@ -661,11 +661,7 @@ let familyMarkers =
                     Submissions.create
                         "case.removePayment"
                         (id fixture 14)
-                        (Binding.CasePayment(
-                            CaseSelector.Id parent,
-                            Revision.create 4L |> Option.get,
-                            first
-                        ))
+                        (Binding.CasePayment(CaseSelector.Id parent, first))
                         Map.empty
 
                 let! removed = Service.executeSubmission service removal token |> Async.AwaitTask
@@ -730,11 +726,11 @@ let familyMarkers =
                 let stored = stored |> Option.get
 
                 match stored.Root.Structure.Binding with
-                | Binding.CasePayment(CaseSelector.Id actual, revision, selected) ->
+                | Binding.CasePayment(CaseSelector.Id actual, selected) ->
                     Expect.equal
-                        (actual, Revision.value revision, selected)
-                        (parent, 4L, first)
-                        "Public selection and reviewed version survive"
+                        (actual, selected)
+                        (parent, first)
+                        "The case and payment selection survive"
                 | _ -> failtest "Retained payment selection required"
 
                 for change in stored.Changes do

@@ -701,7 +701,6 @@ let private serialErasure (database: PostgresFixture.Database) =
                             (OperationBinding.Case(
                                 target,
                                 Revision.value current.Snapshot.Revision,
-                                None,
                                 current.ErasureReviewToken
                             ))
                             Map.empty
@@ -853,7 +852,7 @@ let private scopedErasureReview (database: PostgresFixture.Database) =
             Submissions.createRaw
                 "case.erase"
                 (id fixture number)
-                (OperationBinding.Case(CaseSelector.Id caseId, 1L, None, Some reviewed))
+                (OperationBinding.Case(CaseSelector.Id caseId, 1L, Some reviewed))
                 Map.empty
 
         let stale actor submission =

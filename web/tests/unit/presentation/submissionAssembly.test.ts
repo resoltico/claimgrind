@@ -36,8 +36,8 @@ it.each([
   ],
   [
     "case.removePayment",
-    { "input:paymentId": id, "input:expectedRevision": 3 },
-    { kind: "CASE", target: selection, paymentId: id, expectedRevision: 3 },
+    { "input:paymentId": id },
+    { kind: "PAYMENT", target: selection, paymentId: id },
   ],
   [
     "case.erase",

@@ -26,7 +26,7 @@ let declaration =
         ActFamily.Business
         Consequence.Routine
         [ Capability.RecordPayment ]
-        (operation :: caseTarget :: revision :: paymentInputs)
+        (operation :: caseTarget :: paymentInputs)
     |> withActivitySubject ActivitySubjectKind.Payment
 
 let private capability = List.exactlyOne declaration.Capabilities
@@ -74,11 +74,11 @@ let internal parse admitReference admit inputs =
 let check inputs =
     Parsing.check (parse Identifier.admit CaseAdmission.offline) inputs
 
-let private gate = FamilyRules.active false
+let private gate = CaseRules.writable (FamilyRules.active false)
 
 let availability environment state binding =
     let offered =
-        CaseRules.availability declaration environment state binding capability gate
+        FamilyRules.availability declaration environment state binding capability gate
 
     let recommendation =
         state
@@ -128,14 +128,14 @@ let internal failure =
 
 let decide (context: TaskContext) environment (state: DecisionFacts option) binding inputs =
     match state, binding, context.Decision.BusinessDate with
-    | Some state, Binding.Case _, Some _ ->
+    | Some state, Binding.PaymentNew _, Some _ ->
         let admission = CaseAdmission.fieldAdmission context.Decision None
         let admitReference = DecisionContext.admitNewValue context.Decision Identifier.admit
         let payment = parse admitReference admission inputs
 
         result {
             do!
-                CaseRules.admitInputs payment context environment state binding capability
+                FamilyRules.admit context environment state binding capability (fun _ -> None)
                 |> Parsing.reject
 
             let! payment = payment |> Parsing.reject
@@ -175,8 +175,14 @@ let decide (context: TaskContext) environment (state: DecisionFacts option) bind
 
 let decideRetained context environment (state: DecisionFacts option) binding (_: InputMap) =
     match state, binding with
-    | Some state, Binding.Case _ ->
-        CaseRules.admit context environment state binding capability (FamilyRules.active false)
+    | Some state, Binding.PaymentNew _ ->
+        FamilyRules.admit
+            context
+            environment
+            state
+            binding
+            capability
+            (CaseRules.writable (FamilyRules.active false))
         |> Parsing.reject
         |> Result.map (fun () ->
             [

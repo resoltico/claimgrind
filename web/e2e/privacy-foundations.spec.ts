@@ -156,7 +156,7 @@ test("released and retained marker inventory through withdrawal and erasure @eng
   });
   await record({
     task: "case.recordPayment",
-    binding: binding(2),
+    binding: { kind: "PAYMENT", target },
     inputs: {
       "field:paymentDate": "2026-09-06",
       "field:paidAmount": "10",

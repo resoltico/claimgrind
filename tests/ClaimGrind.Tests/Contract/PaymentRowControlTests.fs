@@ -76,7 +76,6 @@ let tests =
                                 (Some(
                                     Binding.CasePayment(
                                         CaseSelector.Id read.Snapshot.CaseId,
-                                        read.Snapshot.Revision,
                                         operation 3
                                     )
                                 ))

@@ -17,13 +17,13 @@ it("keeps reviewed selection and version outside authored inputs", () => {
       "input:paymentId": "foreign",
       "field:policyNumber": "foreign",
     },
-    { kind: "CASE", target, expectedRevision: 7, paymentId: operationId },
+    { kind: "PAYMENT", target, paymentId: operationId },
     operationId,
   );
   expect(value.command).toEqual({
     operationId,
     task: "case.removePayment",
-    binding: { kind: "CASE", target, expectedRevision: 7, paymentId: operationId },
+    binding: { kind: "PAYMENT", target, paymentId: operationId },
     inputs: {},
   });
 });

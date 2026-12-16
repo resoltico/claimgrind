@@ -714,25 +714,16 @@ let private lockedBounds () =
             |> List.toArray
 
         let replies = System.Threading.Tasks.Task.WhenAll pending |> awaitResult
-        let mutable acceptedCount = 0
-        let mutable conflicts = 0
 
         for selected, reply in List.zip selected (Array.toList replies) do
             match reply.Outcome with
             | ExecuteResult.Accepted {
                                          Subject = ReceiptSubject.Case receipt
                                      } ->
-                acceptedCount <- acceptedCount + 1
-                revision <- Revision.value receipt.Revision
+                revision <- max revision (Revision.value receipt.Revision)
                 entries <- entries |> List.filter (fun (identity, _) -> identity <> selected)
-            | ExecuteResult.Rejected(Refusal.RevisionConflict _) -> conflicts <- conflicts + 1
             | other ->
-                failtestf "Expected one accepted removal or current revision conflict: %A" other
-
-        Expect.equal
-            (acceptedCount, conflicts)
-            (1, 1)
-            "Concurrent removals cannot consume stale aggregate or exclusion bounds"
+                failtestf "Independent removals must both settle against the locked case: %A" other
 
         checkPosition ()
         // Remove earliest entries first, including the tied pair, then the sole final entry.
@@ -883,11 +874,124 @@ let private closedFinancialExceptions () =
     finally
         fixture.Dispose()
 
+let private concurrentPosting () =
+    let awaitResult (pending: System.Threading.Tasks.Task<'a>) = pending.GetAwaiter().GetResult()
+    let database = PostgresFixture.create () |> awaitResult
+    let fixture = database.Fixture
+
+    use _fixture =
+        { new IDisposable with
+            member _.Dispose() = fixture.Dispose()
+        }
+
+    let actor = StoreFixtures.caseWorker fixture |> awaitResult
+    let token = CancellationToken.None
+    let reference = "PAY-RACE"
+
+    let request name revision values =
+        StoreFixtures.requestAs fixture (Guid.CreateVersion7()) reference revision name values
+
+    let post submission =
+        Service.executeSubmission actor submission token
+
+    let opened =
+        request "case.open" 0L Map.empty
+        |> post
+        |> awaitResult
+        |> StoreFixtures.accepted
+
+    let basis = StoreFixtures.caseReceipt opened
+    let revision = Revision.value basis.Revision
+
+    let decide =
+        request
+            "case.decide"
+            revision
+            (Submissions.fields
+                [
+                    BusinessField.PaymentDecisionDate, "2026-03-01"
+                    BusinessField.PayableAmount, "3"
+                    BusinessField.PayableCurrency, "EUR"
+                ])
+
+    let decided =
+        decide
+        |> post
+        |> awaitResult
+        |> StoreFixtures.accepted
+        |> StoreFixtures.caseReceipt
+
+    let reviewed = Revision.value decided.Revision
+
+    let close =
+        request "case.close" reviewed (Submissions.fields [ BusinessField.Outcome, "SETTLED" ])
+
+    let payment amount =
+        request
+            "case.recordPayment"
+            reviewed
+            (Submissions.fields
+                [
+                    BusinessField.PaymentDate, "2026-03-01"
+                    BusinessField.PaidAmount, amount
+                    BusinessField.PaidCurrency, "EUR"
+                ])
+        |> post
+
+    let results =
+        System.Threading.Tasks.Task.WhenAll [| payment "1"; payment "2" |]
+        |> awaitResult
+
+    let revisions =
+        results
+        |> Array.map (
+            StoreFixtures.accepted
+            >> StoreFixtures.caseReceipt
+            >> _.Revision
+            >> Revision.value
+        )
+        |> Array.sort
+
+    Expect.equal
+        revisions
+        [| reviewed + 1L; reviewed + 2L |]
+        "Both transfers advance the case version"
+
+    let current =
+        Service.get
+            actor
+            {
+                Target = CaseSelector.Id basis.CaseId
+            }
+            token
+        |> awaitResult
+
+    match current with
+    | Outcome.Succeeded value ->
+        let finance = CaseState.fields value.Snapshot.State |> Option.get |> _.Finance
+
+        Expect.equal
+            (CaseFixtures.netPaid "EUR" finance)
+            "3"
+            "Both transfers contribute to the exact total"
+    | other -> failtestf "Expected the case after both transfers, got %A" other
+
+    match (post close |> awaitResult).Outcome with
+    | ExecuteResult.Rejected(Refusal.RevisionConflict conflict) ->
+        Expect.equal
+            (Revision.value conflict.ActualRevision)
+            (reviewed + 2L)
+            "The pre-payment closure is stale"
+    | other -> failtestf "Expected a stale closure, got %A" other
+
 [<Tests>]
 let tests =
     testList
         "PostgreSQL financial positions"
         [
+            testCase
+                "independent payments both record and make a previously reviewed close stale"
+                concurrentPosting
             testCase
                 "real PostgreSQL payment paging, reserved identity, projection repair and erasure"
                 actualPayments

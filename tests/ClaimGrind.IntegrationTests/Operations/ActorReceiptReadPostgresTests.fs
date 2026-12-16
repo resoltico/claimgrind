@@ -390,7 +390,6 @@ let private scenario (database: PostgresFixture.Database) =
                     (ClaimGrind.Application.Contracts.OperationBinding.Case(
                         CaseSelector.Id(CaseFixtures.caseId (id fixture 7)),
                         (1L),
-                        None,
                         (Some(
                             reviewedErasureToken
                                 fixture.Store

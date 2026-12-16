@@ -4,7 +4,6 @@ import { allActions, operationActions, type OperationAffordance } from "./afford
 import { sameChild } from "./operationConflict";
 import { hasDocumentSubject } from "../protocol/types";
 
-import type { ApiResult, ServiceResponse } from "../protocol/types";
 import { isDisclosureRefused } from "../api/outcomes";
 import type { OperationAction, OperationEffect, ConflictObservation } from "./operationTypes";
 type Effect = Extract<OperationEffect, { kind: "READ_CONFLICT" }>;
@@ -53,36 +52,6 @@ const reminderAction = async (
   return matchingAction(effect, result.value.outcome.document);
 };
 
-const paymentAction = async (
-  effect: Effect,
-  signal: AbortSignal,
-): Promise<OperationAffordance | undefined | Failed> => {
-  let cursor: string | null = null;
-  do {
-    const result: ApiResult<ServiceResponse<typeof apiEndpoints.casePayments>> =
-      // oxlint-disable-next-line eslint/no-await-in-loop -- The current page supplies the next cursor.
-      await requestEndpoint(
-        apiEndpoints.casePayments,
-        effect.identity.credential,
-        { target: effect.target, ...(cursor === null ? {} : { cursor }) },
-        signal,
-      );
-    if (result.kind !== "outcome" || result.value.outcome.kind !== "SUCCEEDED") {
-      return { kind: "failed", notice: resultNotice(result), refused: isDisclosureRefused(result) };
-    }
-    const document: HumanDocument = result.value.outcome.document;
-    if (!hasDocumentSubject(document, "CASE") || document.subject.caseId !== effect.target.caseId) {
-      return incomplete;
-    }
-    const match = matchingAction(effect, document);
-    if (match !== undefined && "expectedRevision" in match.binding) {
-      return match;
-    }
-    cursor = document.nextCursor;
-  } while (cursor !== null && !signal.aborted);
-  return undefined;
-};
-
 const latestAction = (
   effect: Effect,
   current: ConflictObservation["current"],
@@ -92,8 +61,7 @@ const latestAction = (
   if ("reminderId" in binding) {
     return reminderAction(effect, binding.reminderId, signal);
   }
-  const offered = matchingAction(effect, current);
-  return offered === undefined && "paymentId" in binding ? paymentAction(effect, signal) : offered;
+  return matchingAction(effect, current);
 };
 
 const observe = async (

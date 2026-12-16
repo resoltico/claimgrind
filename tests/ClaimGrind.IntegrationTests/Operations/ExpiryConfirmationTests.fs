@@ -80,7 +80,6 @@ let private confirmed () =
                     (ClaimGrind.Application.Contracts.OperationBinding.Case(
                         CaseSelector.Id((caseReceipt erased).CaseId),
                         (1L),
-                        None,
                         (Some(
                             reviewedErasureToken
                                 fixture.Store

@@ -139,7 +139,6 @@ module internal PaymentQueries =
                                                                 let binding =
                                                                     Binding.CasePayment(
                                                                         CaseSelector.Id family.Id,
-                                                                        family.Case.Revision,
                                                                         PaymentEntry.id entry
                                                                     )
 

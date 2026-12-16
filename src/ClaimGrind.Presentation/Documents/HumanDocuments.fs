@@ -96,7 +96,7 @@ type HumanReview =
 module ReviewIdentity =
     let child =
         function
-        | Binding.CasePayment(_, _, id) ->
+        | Binding.CasePayment(_, id) ->
             Some("paymentId", "field.paymentId.label", OperationId.value id)
         | Binding.Reminder(_, id, _) ->
             Some("reminderId", "field.reminderId.label", ReminderId.value id)
@@ -287,8 +287,8 @@ module HumanReview =
             let replacement = CaseSelector.Reference ""
 
             match OperationSubmission.rawBinding binding with
-            | OperationBinding.Case(_, rev, payment, token) ->
-                OperationBinding.Case(replacement, rev, payment, token)
+            | OperationBinding.Payment(_, payment) -> OperationBinding.Payment(replacement, payment)
+            | OperationBinding.Case(_, rev, token) -> OperationBinding.Case(replacement, rev, token)
             | OperationBinding.Work(_, rev) -> OperationBinding.Work(replacement, rev)
             | OperationBinding.Reminder(_, selected) ->
                 OperationBinding.Reminder(replacement, selected)

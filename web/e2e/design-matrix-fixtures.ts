@@ -65,7 +65,7 @@ const issued = (receipt: Awaited<ReturnType<typeof execute>>) => {
 };
 type CaseSubmission = Extract<
   RequestByEndpoint["operation.execute"],
-  { binding: { kind: "CASE" } }
+  { binding: { kind: "CASE" | "PAYMENT" } }
 >;
 const caseAct = async (
   page: Page,
@@ -92,12 +92,14 @@ const caseAct = async (
     binding:
       authored.task === "case.open"
         ? { kind: "CASE", expectedRevision: 0 }
-        : {
-            kind: "CASE",
-            target,
-            expectedRevision: revision,
-            ...(family === undefined ? {} : { erasureReviewToken: family }),
-          },
+        : authored.task === "case.recordPayment"
+          ? { kind: "PAYMENT", target }
+          : {
+              kind: "CASE",
+              target,
+              expectedRevision: revision,
+              ...(family === undefined ? {} : { erasureReviewToken: family }),
+            },
   } as CaseSubmission);
 };
 const workAct = (

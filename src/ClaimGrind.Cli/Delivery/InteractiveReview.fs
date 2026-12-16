@@ -199,8 +199,8 @@ module internal InteractiveReview =
 
         let sameSelection =
             match draft.Input.Binding, raw with
-            | OperationBinding.Case(_, _, Some expected, _),
-              Some(OperationBinding.Case(_, _, Some actual, _)) -> expected = actual
+            | OperationBinding.Payment(_, Some expected),
+              Some(OperationBinding.Payment(_, Some actual)) -> expected = actual
             | OperationBinding.Attachment(_, Some expected),
               Some(OperationBinding.Attachment(_, Some actual))
             | OperationBinding.Note(_, Some expected), Some(OperationBinding.Note(_, Some actual))
@@ -355,7 +355,7 @@ module internal InteractiveReview =
                         GrantsRequest.AfterCursor = Some cursor
                     })
                 token
-        | OperationBinding.Case(target, _, Some _, _) ->
+        | OperationBinding.Payment(target, Some _) ->
             readPages
                 newId
                 console
@@ -414,7 +414,8 @@ module internal InteractiveReview =
                 { Target = target; ReminderId = id }
                 (fun request _ -> request)
                 token
-        | OperationBinding.Case(target, _, _, _)
+        | OperationBinding.Payment(target, None)
+        | OperationBinding.Case(target, _, _)
         | OperationBinding.Work(target, _)
         | OperationBinding.Note(target, _)
         | OperationBinding.Party(target, _)

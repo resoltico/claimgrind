@@ -77,7 +77,7 @@ let tests =
                             ]
 
                     match submitted.Envelope.Binding with
-                    | OperationBinding.Case(CaseSelector.Id actual, 3L, None, None) ->
+                    | OperationBinding.Case(CaseSelector.Id actual, 3L, None) ->
                         Expect.equal (CaseId.format actual) id "Operation selection"
                     | _ -> failtest "ID binding required"
 
@@ -86,15 +86,13 @@ let tests =
                             (fun () -> operation)
                             [ "case"; "get"; "REFERENCE"; "--case-id"; id ])
                         "Conflicting selectors refuse")
-            testCase "payment task retains exact precision and explicit reviewed version" (fun () ->
+            testCase "payment task retains exact precision without a case version" (fun () ->
                 let value =
                     input
                         [
                             "case"
                             "record-payment"
                             "CC-WC4H-91H4-FRDA-133J-05"
-                            "--expected-revision"
-                            "7"
                             "--payment-date"
                             "2026-11-09"
                             "--paid-amount"
@@ -108,11 +106,8 @@ let tests =
 
                 Expect.equal
                     command.Binding
-                    (Binding.Case(
-                        CaseSelector.Reference "CC-WC4H-91H4-FRDA-133J-05",
-                        Revision.create 7L |> Option.get
-                    ))
-                    "Authored selector and version"
+                    (Binding.PaymentNew(CaseSelector.Reference "CC-WC4H-91H4-FRDA-133J-05"))
+                    "Authored payment target"
 
                 Expect.equal
                     command.Inputs.Values
@@ -136,8 +131,6 @@ let tests =
                         "123e4567-e89b-42d3-a456-426614174000"
                         "--payment-id"
                         "01a21f61-6251-7f84-bc98-4e9a7c9ac348"
-                        "--expected-revision"
-                        "3"
                     ]
 
                 for flag, field, value in

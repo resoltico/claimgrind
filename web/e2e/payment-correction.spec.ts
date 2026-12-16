@@ -83,7 +83,7 @@ test("corrects selected payment atomically with both identities in receipt timel
   const canonicalTarget = { kind: "ID" as const, caseId: before.outcome.data.caseId };
   const chooserPath = actPath(canonicalTarget, "case.correctPayment");
   const selectionPath = (paymentId: string) =>
-    actPath(canonicalTarget, "case.correctPayment", { kind: "CASE", paymentId });
+    actPath(canonicalTarget, "case.correctPayment", { kind: "PAYMENT", paymentId });
   const exactPath = selectionPath(old.paymentId);
   const dialog = page.getByRole("dialog");
   const editAmount = dialog.getByRole("textbox", { name: "Paid amount", exact: true });
@@ -149,8 +149,8 @@ test("corrects selected payment atomically with both identities in receipt timel
   expect(frozen).toMatchObject({
     task: "case.correctPayment",
     binding: {
-      kind: "CASE",
-      expectedRevision: before.outcome.data.revision,
+      kind: "PAYMENT",
+
       paymentId: old.paymentId,
     },
     inputs: {

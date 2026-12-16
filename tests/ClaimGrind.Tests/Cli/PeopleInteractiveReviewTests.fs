@@ -473,7 +473,6 @@ let tests =
                                 OperationBinding.Case(
                                     CaseSelector.Reference "CC-NVJN-9VCD-PZVY-CKAX-07",
                                     None,
-                                    None,
                                     None
                                 )
                             Inputs =
@@ -496,7 +495,6 @@ let tests =
                                 OperationBinding.Case(
                                     CaseSelector.Reference "CC-NVJN-9VCD-PZVY-CKAX-07",
                                     Some -1L,
-                                    None,
                                     None
                                 )
                         }

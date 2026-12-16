@@ -354,13 +354,13 @@ module internal TaskArguments =
         let binding =
             match draft.Binding with
             | OperationBinding.CaseNew revision -> version revision
-            | OperationBinding.Case(target, revision, payment, family) ->
+            | OperationBinding.Case(target, revision, family) ->
                 selected target
                 :: (version revision
-                    @ id "paymentId" payment
                     @ (family
                        |> Option.map (fun value -> "erasureReviewToken", JsonValue.String value)
                        |> Option.toList))
+            | OperationBinding.Payment(target, payment) -> selected target :: id "paymentId" payment
             | OperationBinding.Work(target, revision) -> selected target :: version revision
             | OperationBinding.Note(target, note) -> selected target :: id "noteId" note
             | OperationBinding.Attachment(target, attachment) ->
@@ -388,7 +388,9 @@ module internal TaskArguments =
                 JsonValue.Object(
                     ("kind",
                      JsonValue.String(
-                         ActSubject.token ((TaskRouting.operationDeclaration draft.Task).Target)
+                         OperationSubmissionCodecs.bindingKind (
+                             TaskRouting.operationDeclaration draft.Task
+                         )
                      ))
                     :: binding
                 )

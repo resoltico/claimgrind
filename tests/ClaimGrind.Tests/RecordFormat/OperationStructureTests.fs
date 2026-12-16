@@ -23,61 +23,58 @@ let tests =
     testList
         "typed operation structure"
         [
-            testCase
-                "the eleven distinct binding shapes have shared semantic schema names"
-                (fun () ->
-                    let expected =
-                        Map.ofList
-                            [
-                                BindingShape.CaseNew, "Binding.CASE.new"
-                                BindingShape.Case, "Binding.CASE"
-                                BindingShape.CasePayment, "Binding.CASE.payment"
-                                BindingShape.CaseErase, "RetainedBinding.CASE.erase"
-                                BindingShape.Work, "Binding.WORK"
-                                BindingShape.ReminderNew, "Binding.REMINDER.new"
-                                BindingShape.Reminder, "Binding.REMINDER"
-                                BindingShape.NoteNew, "Binding.NOTE.new"
-                                BindingShape.Note, "Binding.NOTE"
-                                BindingShape.PeopleNew, "Binding.PEOPLE.new"
-                                BindingShape.People, "Binding.PEOPLE"
-                            ]
+            testCase "the retained binding shapes have shared semantic schema names" (fun () ->
+                let expected =
+                    Map.ofList
+                        [
+                            BindingShape.CaseNew, "Binding.CASE.new"
+                            BindingShape.Case, "Binding.CASE"
+                            BindingShape.PaymentNew, "Binding.PAYMENT.new"
+                            BindingShape.CasePayment, "Binding.PAYMENT"
+                            BindingShape.CaseErase, "RetainedBinding.CASE.erase"
+                            BindingShape.Work, "Binding.WORK"
+                            BindingShape.ReminderNew, "Binding.REMINDER.new"
+                            BindingShape.Reminder, "Binding.REMINDER"
+                            BindingShape.NoteNew, "Binding.NOTE.new"
+                            BindingShape.Note, "Binding.NOTE"
+                            BindingShape.PeopleNew, "Binding.PEOPLE.new"
+                            BindingShape.People, "Binding.PEOPLE"
+                        ]
 
-                    let records = samples ()
+                let records = samples ()
 
-                    Expect.equal
-                        (records
-                         |> List.map (fun record ->
-                             BindingShape.ofValue record.Root.Structure.Binding)
-                         |> Set.ofList)
-                        (expected |> Map.keys |> Set.ofSeq)
-                        "The witnesses exercise every binding shape"
+                Expect.equal
+                    (records
+                     |> List.map (fun record -> BindingShape.ofValue record.Root.Structure.Binding)
+                     |> Set.ofList)
+                    (expected |> Map.keys |> Set.ofSeq)
+                    "The witnesses exercise every binding shape"
 
-                    for record in records do
-                        let binding = record.Root.Structure.Binding
+                for record in records do
+                    let binding = record.Root.Structure.Binding
 
-                        let declaration =
-                            ClaimGrind.Domain.Tasks.Registry.findDeclaration
-                                record.Root.Structure.Task
-                            |> Option.get
+                    let declaration =
+                        ClaimGrind.Domain.Tasks.Registry.findDeclaration record.Root.Structure.Task
+                        |> Option.get
 
-                        let codec = BindingCodecs.forDeclaration declaration
-
-                        Expect.equal
-                            codec.Schema
-                            (Schema.Ref expected[BindingShape.ofValue binding])
-                            "No per-task binding schema"
-
-                        Expect.equal
-                            (Codec.encode codec binding |> Codec.decode 4096 codec)
-                            (Ok binding)
-                            "Typed selection and version round trip"
+                    let codec = BindingCodecs.forDeclaration declaration
 
                     Expect.equal
-                        (BindingCodecs.caseNew.Write(Binding.CaseNew Revision.zero)
-                         |> CanonicalWriter.bytes
-                         |> Encoding.UTF8.GetString)
-                        """{"expectedRevision":0,"kind":"CASE"}"""
-                        "Opening's reference belongs to inputs")
+                        codec.Schema
+                        (Schema.Ref expected[BindingShape.ofValue binding])
+                        "No per-task binding schema"
+
+                    Expect.equal
+                        (Codec.encode codec binding |> Codec.decode 4096 codec)
+                        (Ok binding)
+                        "Typed selection and version round trip"
+
+                Expect.equal
+                    (BindingCodecs.caseNew.Write(Binding.CaseNew Revision.zero)
+                     |> CanonicalWriter.bytes
+                     |> Encoding.UTF8.GetString)
+                    """{"expectedRevision":0,"kind":"CASE"}"""
+                    "Opening's reference belongs to inputs")
             testCase
                 "headers separate family business dates from person recording instants"
                 (fun () ->

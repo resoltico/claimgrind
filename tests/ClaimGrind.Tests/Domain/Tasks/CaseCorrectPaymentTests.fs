@@ -13,7 +13,7 @@ let private correct number selected date amount (state: CaseFamily) =
         (context number)
         environment
         (Some(DecisionFacts.fromReplay state))
-        (Binding.CasePayment(target state, state.Case.Revision, operation selected))
+        (Binding.CasePayment(target state, operation selected))
         (paymentInputs date amount "EUR")
 
 [<Tests>]
@@ -99,7 +99,7 @@ let tests =
                         (context 4)
                         environment
                         (Some(DecisionFacts.fromReplay state))
-                        (Binding.CasePayment(target state, state.Case.Revision, operation 3))
+                        (Binding.CasePayment(target state, operation 3))
                         InputMap.empty
                     |> accepted
                     |> apply state

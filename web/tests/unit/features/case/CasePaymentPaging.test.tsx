@@ -38,9 +38,9 @@ const table = (handles: ReadonlyArray<Handle>, currency: string, firstAmount: nu
       actions: handle.removalOffered
         ? [
             operationAffordance("case.removePayment", {
-              kind: "CASE",
+              kind: "PAYMENT",
               target: { kind: "ID", caseId: source.subject.caseId },
-              expectedRevision: 7,
+
               paymentId: handle.paymentId,
             }),
           ]

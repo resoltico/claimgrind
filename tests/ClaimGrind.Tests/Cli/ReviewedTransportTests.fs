@@ -1028,7 +1028,6 @@ let tests =
                                                         |> Option.get
                                                     ),
                                                     7L,
-                                                    None,
                                                     Some "11"
                                                 ))
                                                 "The supplied ID and reviewed versions survive; no reference rebinding"

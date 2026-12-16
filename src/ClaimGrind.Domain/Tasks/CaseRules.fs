@@ -16,7 +16,7 @@ module internal CaseRules =
     let expected =
         function
         | Binding.Case(_, revision)
-        | Binding.CasePayment(_, revision, _)
+
         | Binding.CaseErase(_, revision, _) -> Some revision
         | _ -> None
 
@@ -44,6 +44,12 @@ module internal CaseRules =
     let availability declaration environment state binding capability gate =
         FamilyRules.availability declaration environment state binding capability (fun state ->
             reviewed binding state gate)
+
+    let writable gate (state: DecisionFacts) =
+        if Revision.value state.Case.Revision = Revision.Maximum then
+            Some(Refusal.revisionConflict state.Case.Revision)
+        else
+            gate state
 
     let admitInputsWithPermission syntax context environment state binding permitted =
         let validForRevision =

@@ -121,7 +121,6 @@ let tests =
                     (Some(
                         Binding.CasePayment(
                             CaseSelector.Id value.Snapshot.CaseId,
-                            value.Snapshot.Revision,
                             ResponseExamples.receipt.OperationId
                         )
                     ))
@@ -157,10 +156,7 @@ let tests =
                             [
                                 Inputs.offeredTask
                                     "case.recordPayment"
-                                    (Binding.Case(
-                                        CaseSelector.Id value.Snapshot.CaseId,
-                                        value.Snapshot.Revision
-                                    ))
+                                    (Binding.PaymentNew(CaseSelector.Id value.Snapshot.CaseId))
                                     (Map.ofList
                                         [
                                             TaskInputId.Target(

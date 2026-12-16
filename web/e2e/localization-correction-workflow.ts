@@ -13,7 +13,7 @@ import { fillControl } from "./typed-entry";
 
 type CaseSubmission = Extract<
   RequestByEndpoint["operation.execute"],
-  { binding: { kind: "CASE" } }
+  { binding: { kind: "CASE" | "PAYMENT" } }
 >;
 import { expect, type Page } from "@playwright/test";
 import { startAct } from "./case-workflow";
@@ -120,6 +120,7 @@ const acceptSetup = async (
   token: string,
   request: CaseSubmission,
   fields: SeedStep["fields"],
+  previousRevision: number,
 ): Promise<CaseDataReceipt> => {
   const endpoint = endpoints.find((item) => item.id === "operation.execute");
   if (endpoint === undefined) {
@@ -151,7 +152,7 @@ const acceptSetup = async (
     ...outcome.data,
     subject: outcome.data.subject,
   };
-  const revision = request.binding.expectedRevision + 1;
+  const revision = previousRevision + 1;
   expect(receipt.operationId).toBe(request.operationId);
   const reference = (() => {
     if (request.task === "case.open") {
@@ -234,14 +235,17 @@ export const paidCase = async (page: Page, status: "OPENED" | "CLOSED") => {
         binding:
           step.task === "case.open"
             ? { kind: "CASE", expectedRevision: 0 }
-            : {
-                kind: "CASE",
-                target: { kind: "REFERENCE", caseReference: reference! },
-                expectedRevision: revision,
-              },
+            : step.task === "case.recordPayment"
+              ? { kind: "PAYMENT", target: { kind: "REFERENCE", caseReference: reference! } }
+              : {
+                  kind: "CASE",
+                  target: { kind: "REFERENCE", caseReference: reference! },
+                  expectedRevision: revision,
+                },
         inputs: step.inputs,
       } as CaseSubmission,
       step.fields,
+      revision,
     );
     const { recordedBy: acceptedActor } = receipt;
     if (acceptedActor.kind !== "ACTOR") {

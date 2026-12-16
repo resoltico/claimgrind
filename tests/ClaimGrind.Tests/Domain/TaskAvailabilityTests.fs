@@ -26,7 +26,7 @@ let private binding (declaration: TaskDeclaration) (state: CaseFamily) =
             |> Option.map fst
             |> Option.defaultValue (operation 999)
 
-        Binding.CasePayment(target state, state.Case.Revision, payment)
+        Binding.CasePayment(target state, payment)
     else
         caseBinding state
 

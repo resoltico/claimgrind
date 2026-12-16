@@ -236,7 +236,7 @@ let internal controlRequests fixture () =
         Submissions.createRaw
             "case.close"
             (id fixture 10)
-            (OperationBinding.Case(CaseSelector.Reference "bad reference", 1L, None, None))
+            (OperationBinding.Case(CaseSelector.Reference "bad reference", 1L, None))
             CaseTransitionInputs.closed
         ClaimGrind.TestSupport.Submissions.withOperationId
             (Guid.Empty)

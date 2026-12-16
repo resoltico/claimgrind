@@ -326,7 +326,6 @@ let private familyReview (database: PostgresFixture.Database) =
                             (ClaimGrind.Application.Contracts.OperationBinding.Case(
                                 (target),
                                 (Revision.value current.Snapshot.Revision),
-                                None,
                                 current.ErasureReviewToken
                             ))
                             (Map.empty))
@@ -487,8 +486,8 @@ let private familyReview (database: PostgresFixture.Database) =
 
         let changedBinding =
             match erase.Envelope.Binding with
-            | OperationBinding.Case(target, revision, payment, _) ->
-                OperationBinding.Case(target, revision, payment, Some "different-review")
+            | OperationBinding.Case(target, revision, _) ->
+                OperationBinding.Case(target, revision, Some "different-review")
             | _ -> failtest "Erasure binding required"
 
         let changedBasis =

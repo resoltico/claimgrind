@@ -38,7 +38,10 @@ const observation = {
   businessDate: runtime.businessDate,
   timeZone: runtime.timeZone,
 };
-type CaseInput = Extract<RequestByEndpoint["operation.execute"], { binding: { kind: "CASE" } }>;
+type CaseInput = Extract<
+  RequestByEndpoint["operation.execute"],
+  { binding: { kind: "CASE" | "PAYMENT" } }
+>;
 const acts = taskDefinitions.flatMap((task) =>
   task.kind === "OPERATION" && task.subject === "CASE"
     ? [
@@ -61,15 +64,23 @@ const currentFor = (kind: ActKind): CurrentCase => {
   };
   const action = operationAffordance(
     kind,
-    {
-      kind: "CASE",
-      target: { kind: "ID", caseId: "20000000-0000-4000-8000-000000000001" },
-      expectedRevision: 1,
-      ...(kind === "case.erase" ? { erasureReviewToken: "synthetic-review-1" } : {}),
-      ...(kind === "case.removePayment"
-        ? { paymentId: "10000000-0000-7000-8000-000000000003" }
-        : {}),
-    },
+    kind === "case.removePayment" || kind === "case.correctPayment"
+      ? {
+          kind: "PAYMENT",
+          target: { kind: "ID", caseId: "20000000-0000-4000-8000-000000000001" },
+          paymentId: "10000000-0000-7000-8000-000000000003",
+        }
+      : kind === "case.recordPayment"
+        ? {
+            kind: "PAYMENT",
+            target: { kind: "ID", caseId: "20000000-0000-4000-8000-000000000001" },
+          }
+        : {
+            kind: "CASE",
+            target: { kind: "ID", caseId: "20000000-0000-4000-8000-000000000001" },
+            expectedRevision: 1,
+            ...(kind === "case.erase" ? { erasureReviewToken: "synthetic-review-1" } : {}),
+          },
     seedsByAct[kind] ?? {},
     undefined,
     kind === "case.correct"
@@ -280,7 +291,10 @@ const caseTransport = (calls: Dispatch<CaseInput>[]) =>
       throw new Error("Expected a typed case dispatch.");
     }
     const operationExecuteRequest = JSON.parse(init.body) as CaseInput;
-    if (operationExecuteRequest.binding.kind !== "CASE") {
+    if (
+      operationExecuteRequest.binding.kind !== "CASE" &&
+      operationExecuteRequest.binding.kind !== "PAYMENT"
+    ) {
       throw new Error("Production editor did not produce a complete case request.");
     }
     calls.push({
@@ -391,12 +405,12 @@ it.each(examples)(
                 ),
               ),
               binding: {
-                kind: "CASE" as const,
+                kind: "PAYMENT" as const,
                 target: {
                   kind: "ID" as const,
                   caseId: "20000000-0000-4000-8000-000000000001",
                 },
-                expectedRevision: 1,
+
                 paymentId: "10000000-0000-7000-8000-000000000003",
               },
             }
@@ -443,7 +457,12 @@ it.each(examples)(
     ]);
     expect(calls[1]!.bytes).toBe(calls[0]!.bytes);
     expect(calls[1]!.input.task).toBe(act.kind);
-    expect(calls[1]!.input.binding.expectedRevision).toBe(act.kind === "case.open" ? 0 : 1);
+    const binding = calls[1]!.input.binding;
+    if (binding.kind === "PAYMENT") {
+      expect(binding).not.toHaveProperty("expectedRevision");
+    } else {
+      expect(binding.expectedRevision).toBe(act.kind === "case.open" ? 0 : 1);
+    }
     assertAuthoredCase(calls[1]!.input);
   },
 );

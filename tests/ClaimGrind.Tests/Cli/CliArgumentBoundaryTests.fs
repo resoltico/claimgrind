@@ -362,12 +362,7 @@ let tests =
 
                         Expect.equal
                             submission.Envelope.Binding
-                            (OperationBinding.Case(
-                                CaseSelector.Reference reference,
-                                7L,
-                                None,
-                                None
-                            ))
+                            (OperationBinding.Case(CaseSelector.Reference reference, 7L, None))
                             "Preview retains the exact observed selector and revision")
             testCase
                 "sentinel literals cannot become help preview or locale options in real admission"
@@ -726,7 +721,7 @@ let tests =
 
                     Expect.equal
                         submission.Envelope.Binding
-                        (OperationBinding.Case(CaseSelector.Reference "--dry-run", 7L, None, None))
+                        (OperationBinding.Case(CaseSelector.Reference "--dry-run", 7L, None))
                         "Delivery metadata does not consume the operand")
 
         ]

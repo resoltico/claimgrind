@@ -17,11 +17,8 @@ type SubmissionValue =
 [<RequireQualifiedAccess>]
 type OperationBinding<'revision> =
     | CaseNew of expectedRevision: 'revision
-    | Case of
-        target: CaseSelector *
-        expectedRevision: 'revision *
-        paymentId: Guid option *
-        erasureReviewToken: string option
+    | Case of target: CaseSelector * expectedRevision: 'revision * erasureReviewToken: string option
+    | Payment of target: CaseSelector * paymentId: Guid option
     | Work of target: CaseSelector * expectedRevision: 'revision
     | Note of target: CaseSelector * noteId: Guid option
     | Attachment of target: CaseSelector * attachmentId: Guid option
@@ -63,11 +60,12 @@ module OperationSubmission =
         function
         | Binding.CaseNew revision -> OperationBinding.CaseNew(Revision.value revision)
         | Binding.Case(target, revision) ->
-            OperationBinding.Case(target, Revision.value revision, None, None)
-        | Binding.CasePayment(target, revision, id) ->
-            OperationBinding.Case(target, Revision.value revision, Some(OperationId.value id), None)
+            OperationBinding.Case(target, Revision.value revision, None)
+        | Binding.PaymentNew target -> OperationBinding.Payment(target, None)
+        | Binding.CasePayment(target, id) ->
+            OperationBinding.Payment(target, Some(OperationId.value id))
         | Binding.CaseErase(target, revision, ErasureReview.Token token) ->
-            OperationBinding.Case(target, Revision.value revision, None, Some token)
+            OperationBinding.Case(target, Revision.value revision, Some token)
         | Binding.CaseErase(_, _, ErasureReview.Accepted _) ->
             invalidArg "binding" "A submitted erasure requires a review token."
         | Binding.Work(target, revision) -> OperationBinding.Work(target, Revision.value revision)
@@ -374,7 +372,8 @@ module OperationSubmission =
 
     let private selectorSyntax =
         function
-        | OperationBinding.Case(CaseSelector.Reference value, _, _, _)
+        | OperationBinding.Case(CaseSelector.Reference value, _, _)
+        | OperationBinding.Payment(CaseSelector.Reference value, _)
         | OperationBinding.Work(CaseSelector.Reference value, _)
         | OperationBinding.Note(CaseSelector.Reference value, _)
         | OperationBinding.Attachment(CaseSelector.Reference value, _)
@@ -395,38 +394,30 @@ module OperationSubmission =
         match declaration.Target, raw with
         | ActSubject.Case, OperationBinding.CaseNew expected when declaration.Creates ->
             creationVersion expected |> Result.map Binding.CaseNew
-        | ActSubject.Case, OperationBinding.Case(selection, expected, payment, family) when
-            not declaration.Creates
+        | ActSubject.Case, OperationBinding.Payment(selection, None) when
+            TaskDeclaration.bindingShape declaration = BindingShape.PaymentNew
+            ->
+            Ok(Binding.PaymentNew selection)
+        | ActSubject.Case, OperationBinding.Payment(selection, Some id) when
+            binds InputTarget.PaymentId
+            ->
+            identity OperationId.create InputTarget.PaymentId Violation.PaymentIdRequired id
+            |> Result.map (fun payment -> Binding.CasePayment(selection, payment))
+        | ActSubject.Case, OperationBinding.Case(selection, expected, family) when
+            TaskDeclaration.bindingShape declaration = BindingShape.Case
+            || declaration.RequiresErasureReview
             ->
             version SubmissionDeclarations.existingRevision InputTarget.ExpectedRevision expected
             |> bind (fun expected ->
-                if binds InputTarget.PaymentId then
-                    match payment, family with
-                    | Some id, None ->
-                        identity
-                            OperationId.create
-                            InputTarget.PaymentId
-                            Violation.PaymentIdRequired
-                            id
-                        |> Result.map (fun id -> Binding.CasePayment(selection, expected, id))
-                    | _ -> Error SubmissionProblem.Shape
-                elif declaration.RequiresErasureReview then
-                    match payment, family with
-                    | None, Some token when
-                        token.Length >= 1 && token.Length <= ErasureReview.MaximumTokenCharacters
-                        ->
-                        Ok(Binding.CaseErase(selection, expected, ErasureReview.Token token))
-                    | None, None ->
-                        Error(
-                            issue
-                                (TaskInputId.Target InputTarget.ErasureReviewToken)
-                                Violation.TextRequired
-                        )
-                    | _ -> Error SubmissionProblem.Shape
-                elif payment.IsNone && family.IsNone then
-                    Ok(Binding.Case(selection, expected))
-                else
-                    Error SubmissionProblem.Shape)
+                match declaration.RequiresErasureReview, family with
+                | true, Some token when
+                    token.Length >= 1 && token.Length <= ErasureReview.MaximumTokenCharacters
+                    ->
+                    Ok(Binding.CaseErase(selection, expected, ErasureReview.Token token))
+                | true, None ->
+                    Error(issue (target InputTarget.ErasureReviewToken) Violation.TextRequired)
+                | false, None -> Ok(Binding.Case(selection, expected))
+                | _ -> Error SubmissionProblem.Shape)
         | ActSubject.Work, OperationBinding.Work(selection, expected) ->
             version
                 SubmissionDeclarations.creationRevision
@@ -574,22 +565,12 @@ module OperationSubmission =
         match TaskDeclaration.bindingShape declaration, binding with
         | BindingShape.CaseNew, OperationBinding.CaseNew expected ->
             optional creationVersion expected
-        | BindingShape.Case, OperationBinding.Case(_, expected, None, None) ->
+        | BindingShape.Case, OperationBinding.Case(_, expected, None) ->
             revision SubmissionDeclarations.existingRevision InputTarget.ExpectedRevision expected
-        | BindingShape.CasePayment, OperationBinding.Case(_, expected, payment, None) ->
-            collect
-                [
-                    revision
-                        SubmissionDeclarations.existingRevision
-                        InputTarget.ExpectedRevision
-                        expected
-                    identifier
-                        OperationId.create
-                        InputTarget.PaymentId
-                        Violation.PaymentIdRequired
-                        payment
-                ]
-        | BindingShape.CaseErase, OperationBinding.Case(_, expected, None, sequence) ->
+        | BindingShape.PaymentNew, OperationBinding.Payment(_, None) -> Ok()
+        | BindingShape.CasePayment, OperationBinding.Payment(_, payment) ->
+            identifier OperationId.create InputTarget.PaymentId Violation.PaymentIdRequired payment
+        | BindingShape.CaseErase, OperationBinding.Case(_, expected, sequence) ->
             collect
                 [
                     revision
@@ -719,8 +700,10 @@ module OperationSubmission =
         let binding =
             match draft.Binding with
             | OperationBinding.CaseNew(Some revision) -> Some(OperationBinding.CaseNew revision)
-            | OperationBinding.Case(target, Some revision, payment, family) ->
-                Some(OperationBinding.Case(target, revision, payment, family))
+            | OperationBinding.Payment(target, payment) ->
+                Some(OperationBinding.Payment(target, payment))
+            | OperationBinding.Case(target, Some revision, family) ->
+                Some(OperationBinding.Case(target, revision, family))
             | OperationBinding.Work(target, Some revision) ->
                 Some(OperationBinding.Work(target, revision))
             | OperationBinding.Note(target, note) -> Some(OperationBinding.Note(target, note))
@@ -921,10 +904,10 @@ module SubmissionAssembly =
 
         match plan.Shape with
         | BindingShape.CaseNew -> OperationBinding.CaseNew expected
-        | BindingShape.Case -> OperationBinding.Case(selection, expected, None, None)
-        | BindingShape.CasePayment ->
-            OperationBinding.Case(selection, expected, selectedIdentity, None)
-        | BindingShape.CaseErase -> OperationBinding.Case(selection, expected, None, family)
+        | BindingShape.Case -> OperationBinding.Case(selection, expected, None)
+        | BindingShape.PaymentNew -> OperationBinding.Payment(selection, None)
+        | BindingShape.CasePayment -> OperationBinding.Payment(selection, selectedIdentity)
+        | BindingShape.CaseErase -> OperationBinding.Case(selection, expected, family)
         | BindingShape.Work -> OperationBinding.Work(selection, expected)
         | BindingShape.NoteNew -> OperationBinding.Note(selection, None)
         | BindingShape.Note -> OperationBinding.Note(selection, selectedIdentity)
@@ -961,8 +944,9 @@ module SubmissionAssembly =
         match (SubmissionDeclarations.binding declaration).Shape with
         | BindingShape.CaseNew -> Binding.CaseNew Revision.zero
         | BindingShape.Case -> Binding.Case(selected (), expected ())
+        | BindingShape.PaymentNew -> Binding.PaymentNew(selected ())
         | BindingShape.CasePayment ->
-            Binding.CasePayment(selected (), expected (), identified OperationId.create)
+            Binding.CasePayment(selected (), identified OperationId.create)
         | BindingShape.CaseErase ->
             Binding.CaseErase(
                 selected (),
@@ -989,12 +973,13 @@ module SubmissionAssembly =
         match draft, offered with
         | OperationBinding.CaseNew expected, OperationBinding.CaseNew revision ->
             OperationBinding.CaseNew(Option.defaultValue revision expected)
-        | OperationBinding.Case(target, expected, payment, family),
-          OperationBinding.Case(_, revision, _, offeredFamily) ->
+        | OperationBinding.Payment(target, payment), OperationBinding.Payment _ ->
+            OperationBinding.Payment(target, payment)
+        | OperationBinding.Case(target, expected, family),
+          OperationBinding.Case(_, revision, offeredFamily) ->
             OperationBinding.Case(
                 target,
                 Option.defaultValue revision expected,
-                payment,
                 Option.orElse offeredFamily family
             )
         | OperationBinding.Work(target, expected), OperationBinding.Work(_, revision) ->

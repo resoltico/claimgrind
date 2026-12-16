@@ -491,8 +491,6 @@ let tests =
                             "case"
                             "record-payment"
                             "CC-JNBE-ED50-FGSC-P1TC-23"
-                            "--expected-revision"
-                            "3"
                             "--payment-date"
                             "2026-02-03"
                             "--paid-amount"

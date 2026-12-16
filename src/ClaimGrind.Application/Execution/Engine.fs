@@ -54,11 +54,13 @@ module internal Engine =
         let terminalReviewed =
             match binding with
             | Binding.Case(_, revision)
-            | Binding.CasePayment(_, revision, _)
+
             | Binding.CaseErase(_, revision, _)
             | Binding.Work(_, revision)
             | Binding.Party(_, _, revision)
             | Binding.Reminder(_, _, revision) -> Revision.value revision = Revision.Maximum
+            | Binding.PaymentNew _
+            | Binding.CasePayment _
             | Binding.Note _
             | Binding.Link _ -> true // Removal reviews the selected child's current accepted version.
             | _ -> false

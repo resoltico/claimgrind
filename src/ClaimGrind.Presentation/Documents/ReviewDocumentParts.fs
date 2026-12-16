@@ -89,9 +89,7 @@ module internal ReviewDocumentParts =
 
         let reviewedVersion =
             match review.Binding with
-            | Binding.Case(_, revision)
-            | Binding.CasePayment(_, revision, _) ->
-                [ reviewed InputTarget.ExpectedRevision revision ]
+            | Binding.Case(_, revision) -> [ reviewed InputTarget.ExpectedRevision revision ]
             | Binding.CaseErase(_, revision, _) ->
                 [ reviewed InputTarget.ExpectedRevision revision ]
             | Binding.Work(_, revision) -> [ reviewed InputTarget.ExpectedWorkRevision revision ]
@@ -101,6 +99,8 @@ module internal ReviewDocumentParts =
                 [ reviewed InputTarget.ExpectedPartyRevision revision ]
             | Binding.People(_, revision) -> [ reviewed InputTarget.ExpectedRevision revision ]
             | Binding.CaseNew _
+            | Binding.PaymentNew _
+            | Binding.CasePayment _
             | Binding.PeopleNew _
             | Binding.ReminderNew _
             | Binding.PartyNew _

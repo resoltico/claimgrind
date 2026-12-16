@@ -127,18 +127,23 @@ module OperationSubmissionCodecs =
 
     let private caseTarget =
         function
-        | OperationBinding.Case(target, _, _, _) -> target
+        | OperationBinding.Case(target, _, _) -> target
         | _ -> invalidOp "Case binding required."
 
     let private caseRevision =
         function
-        | OperationBinding.Case(_, revision, _, _) -> revision
+        | OperationBinding.Case(_, revision, _) -> revision
         | _ -> invalidOp "Case binding required."
+
+    let private paymentTarget =
+        function
+        | OperationBinding.Payment(target, _) -> target
+        | _ -> invalidOp "Payment binding required."
 
     let private paymentId =
         function
-        | OperationBinding.Case(_, _, payment, _) -> selected "Payment selection required." payment
-        | _ -> invalidOp "Case binding required."
+        | OperationBinding.Payment(_, payment) -> selected "Payment selection required." payment
+        | _ -> invalidOp "Payment binding required."
 
     let private workTarget =
         function
@@ -201,6 +206,12 @@ module OperationSubmissionCodecs =
         | OperationBinding.People(actor, _) -> selected "Actor selection required." actor
         | _ -> invalidOp "People binding required."
 
+    let bindingKind declaration =
+        match TaskDeclaration.bindingShape declaration with
+        | BindingShape.PaymentNew
+        | BindingShape.CasePayment -> "PAYMENT"
+        | _ -> ActSubject.token declaration.Target
+
     let binding kind =
         let declaration =
             TaskId.token kind
@@ -241,28 +252,33 @@ module OperationSubmissionCodecs =
                     version
                 |> build
             | ActSubject.Case when binds InputTarget.PaymentId ->
-                record (fun target revision payment ->
-                    OperationBinding.Case(target, revision, Some payment, None))
-                |> fixedField "kind" "CASE"
-                |> field "target" caseTarget RequestCodecs.caseSelector
-                |> field "expectedRevision" caseRevision version
+                record (fun target payment -> OperationBinding.Payment(target, Some payment))
+                |> fixedField "kind" (bindingKind declaration)
+                |> field "target" paymentTarget RequestCodecs.caseSelector
                 |> field "paymentId" paymentId uuid
+                |> build
+            | ActSubject.Case when
+                TaskDeclaration.bindingShape declaration = BindingShape.PaymentNew
+                ->
+                record (fun target -> OperationBinding.Payment(target, None))
+                |> fixedField "kind" (bindingKind declaration)
+                |> field "target" paymentTarget RequestCodecs.caseSelector
                 |> build
             | ActSubject.Case when declaration.RequiresErasureReview ->
                 record (fun target revision family ->
-                    OperationBinding.Case(target, revision, None, Some family))
+                    OperationBinding.Case(target, revision, Some family))
                 |> fixedField "kind" "CASE"
                 |> field "target" caseTarget RequestCodecs.caseSelector
                 |> field "expectedRevision" caseRevision version
                 |> field
                     "erasureReviewToken"
                     (function
-                    | OperationBinding.Case(_, _, _, Some family) -> family
+                    | OperationBinding.Case(_, _, Some family) -> family
                     | _ -> invalidOp "Erasure basis required.")
                     ClaimGrind.RecordFormat.BindingCodecs.erasureReviewToken
                 |> build
             | ActSubject.Case ->
-                record (fun target revision -> OperationBinding.Case(target, revision, None, None))
+                record (fun target revision -> OperationBinding.Case(target, revision, None))
                 |> fixedField "kind" "CASE"
                 |> field "target" caseTarget RequestCodecs.caseSelector
                 |> field "expectedRevision" caseRevision version
@@ -371,7 +387,8 @@ module OperationSubmissionCodecs =
             match TaskDeclaration.bindingShape declaration with
             | BindingShape.CaseNew -> "CASE.new"
             | BindingShape.Case -> "CASE"
-            | BindingShape.CasePayment -> "CASE.payment"
+            | BindingShape.PaymentNew -> "PAYMENT.new"
+            | BindingShape.CasePayment -> "PAYMENT"
             | BindingShape.CaseErase -> "CASE.erase"
             | BindingShape.Work -> "WORK"
             | BindingShape.ReminderNew -> "REMINDER.new"

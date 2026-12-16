@@ -132,11 +132,7 @@ let tests =
                             (context 6)
                             environment
                             (Some facts)
-                            (Binding.CasePayment(
-                                target complete,
-                                complete.Case.Revision,
-                                operation 3
-                            ))
+                            (Binding.CasePayment(target complete, operation 3))
                             InputMap.empty
                         |> accepted
 
@@ -174,11 +170,7 @@ let tests =
                             (context 6)
                             environment
                             (Some facts)
-                            (Binding.CasePayment(
-                                target complete,
-                                complete.Case.Revision,
-                                operation 3
-                            ))
+                            (Binding.CasePayment(target complete, operation 3))
                             InputMap.empty
                         |> accepted
 
@@ -294,11 +286,7 @@ let tests =
                                 (context 7)
                                 environment
                                 (Some facts)
-                                (Binding.CasePayment(
-                                    target complete,
-                                    complete.Case.Revision,
-                                    operation 3
-                                ))
+                                (Binding.CasePayment(target complete, operation 3))
                                 InputMap.empty
                             |> ignore)
                         "A different authoring identity requires fresh acquisition")

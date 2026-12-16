@@ -239,7 +239,6 @@ let tests =
                             OperationBinding.Case(
                                 CaseSelector.Reference "CC-J808-33PT-YZG0-D806-29",
                                 None,
-                                None,
                                 None
                             )
                         Inputs =
@@ -275,7 +274,6 @@ let tests =
                                 OperationBinding.Case(
                                     CaseSelector.Reference "CC-J808-33PT-YZG0-D806-29",
                                     Some 1L,
-                                    None,
                                     None
                                 )
                         })
@@ -438,7 +436,6 @@ let tests =
                             (OperationBinding.Case(
                                 CaseSelector.Reference "CC-CFH6-9SPS-62Q5-QJRF-24",
                                 1L,
-                                None,
                                 family
                             ))
 
@@ -484,7 +481,6 @@ let tests =
                                     OperationBinding.Case(
                                         CaseSelector.Reference "CC-CFH6-9SPS-62Q5-QJRF-24",
                                         None,
-                                        None,
                                         Some(if value = 0L then "" else String.replicate 156 "x")
                                     )
                                 Inputs = Map.empty
@@ -511,7 +507,6 @@ let tests =
                                     OperationBinding.Case(
                                         CaseSelector.Reference "CC-CFH6-9SPS-62Q5-QJRF-24",
                                         1L,
-                                        None,
                                         None
                                     )
                                 Inputs = Map.empty
@@ -582,7 +577,6 @@ let tests =
                             Binding =
                                 OperationBinding.Case(
                                     CaseSelector.Reference "CC-CFH6-9SPS-62Q5-QJRF-24",
-                                    None,
                                     None,
                                     None
                                 )

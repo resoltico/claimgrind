@@ -189,7 +189,7 @@ let tests =
                             (context 3)
                             environment
                             (Some(DecisionFacts.fromReplay state))
-                            (caseBinding state)
+                            (Binding.PaymentNew(target state))
                             (paymentInputs "2026-02-02" "25.50" "EUR")
                         |> accepted
 
@@ -440,7 +440,7 @@ let tests =
                             (context 3)
                             environment
                             (Some(DecisionFacts.fromReplay decided))
-                            (caseBinding decided)
+                            (Binding.PaymentNew(target decided))
                             (paymentInputs "2026-02-02" "25" "EUR")
                         |> accepted
 
@@ -462,12 +462,7 @@ let tests =
                         (CaseFamily.rows historical [])
                         "Unavailable active content cannot become a fabricated projection"
 
-                    let binding =
-                        Binding.CasePayment(
-                            target historical,
-                            historical.Case.Revision,
-                            operation 3
-                        )
+                    let binding = Binding.CasePayment(target historical, operation 3)
 
                     Expect.isEmpty
                         (remove.Check InputMap.empty)

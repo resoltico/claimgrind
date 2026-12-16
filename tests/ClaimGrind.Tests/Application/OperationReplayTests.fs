@@ -538,7 +538,13 @@ let tests =
                             ]
 
                     let original, _ =
-                        build three 4 principal "case.recordPayment" (binding 2L) values
+                        build
+                            three
+                            4
+                            principal
+                            "case.recordPayment"
+                            (Binding.PaymentNew(CaseSelector.Id id))
+                            values
 
                     let changes =
                         original.Changes
@@ -1048,7 +1054,7 @@ let tests =
                             4
                             principal
                             "case.recordPayment"
-                            (binding 2L)
+                            (Binding.PaymentNew(CaseSelector.Id id))
                             (fields
                                 [
                                     BusinessField.PaymentDate, "2026-01-04"
@@ -1062,7 +1068,7 @@ let tests =
                             5
                             principal
                             "case.recordPayment"
-                            (binding 3L)
+                            (Binding.PaymentNew(CaseSelector.Id id))
                             (fields
                                 [
                                     BusinessField.PaymentDate, "2026-01-05"
@@ -1076,7 +1082,7 @@ let tests =
                             6
                             principal
                             "case.removePayment"
-                            (Binding.CasePayment(CaseSelector.Id id, revise 4L, operation 4))
+                            (Binding.CasePayment(CaseSelector.Id id, operation 4))
                             InputMap.empty
 
                     let work, seven =

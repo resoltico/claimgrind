@@ -131,6 +131,10 @@ date, a positive amount and its own currency. Include the bank or letter referen
 from the case's current parties when known. A payment can precede the decision or use another
 currency. The payment date must be at or before the business date.
 
+Payment changes can be recorded independently of other case edits. A review's balance is advisory.
+The receipt shows the exact balance change. Payments advance the case version, so a decision or
+closure reviewed against an earlier version needs a fresh review.
+
 The case shows exact net paid for each currency with current transfers. Equal payments and
 returns leave a recorded zero. Removing the last entry removes the currency balance.
 Progress compares the decision's payable amount with the net in that currency and shows the

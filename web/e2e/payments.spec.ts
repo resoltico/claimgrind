@@ -73,7 +73,7 @@ test("records instalments and removes the selected entry through one reviewed co
   const reviewed = await preview;
   expect(reviewed.request().postDataJSON()).toMatchObject({
     task: "case.removePayment",
-    binding: { kind: "CASE", expectedRevision: 4, paymentId: first.paymentId },
+    binding: { kind: "PAYMENT", paymentId: first.paymentId },
     inputs: {},
   });
   const dialog = page.getByRole("dialog");
@@ -113,28 +113,31 @@ const paymentDocument = async (response: Response) => {
   return casePaymentsReply.outcome.document;
 };
 const recordPayments = async (page: Page, caseId: string) => {
-  const commands: Extract<RequestByEndpoint["operation.execute"], { binding: { kind: "CASE" } }>[] =
-    [];
+  const commands: Extract<
+    RequestByEndpoint["operation.execute"],
+    { binding: { kind: "CASE" | "PAYMENT" } }
+  >[] = [];
   let revision = 2;
   for (let index = 0; index < 55; index += 1) {
-    const command: Extract<RequestByEndpoint["operation.execute"], { binding: { kind: "CASE" } }> =
-      {
-        operationId: mintOperationId(),
-        task: "case.recordPayment",
-        binding: {
-          kind: "CASE",
-          target: {
-            kind: "ID",
-            caseId,
-          },
-          expectedRevision: revision,
+    const command: Extract<
+      RequestByEndpoint["operation.execute"],
+      { binding: { kind: "CASE" | "PAYMENT" } }
+    > = {
+      operationId: mintOperationId(),
+      task: "case.recordPayment",
+      binding: {
+        kind: "PAYMENT",
+        target: {
+          kind: "ID",
+          caseId,
         },
-        inputs: {
-          "field:paymentDate": "2026-09-04",
-          "field:paidAmount": "1",
-          "field:paidCurrency": "EUR",
-        },
-      };
+      },
+      inputs: {
+        "field:paymentDate": "2026-09-04",
+        "field:paidAmount": "1",
+        "field:paidCurrency": "EUR",
+      },
+    };
     const result = await workRequest(page, "operation.execute", command);
     if (result.outcome.kind !== "ACCEPTED" || result.outcome.data.subject.kind !== "CASE") {
       throw new Error("A fresh payment must append one genuine case operation.");
@@ -246,7 +249,7 @@ test("expands more than fifty genuine payments, removes an older entry and reflo
   const reviewed = await preview;
   expect(reviewed.request().postDataJSON()).toMatchObject({
     task: "case.removePayment",
-    binding: { kind: "CASE", expectedRevision: 57, paymentId: original.operationId },
+    binding: { kind: "PAYMENT", paymentId: original.operationId },
     inputs: {},
   });
   const execution = page.waitForResponse(

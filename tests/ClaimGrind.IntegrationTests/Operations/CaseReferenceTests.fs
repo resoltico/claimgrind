@@ -149,7 +149,7 @@ let private issuedIdentity (database: PostgresFixture.Database) =
             Submissions.createRaw
                 "case.void"
                 (id fixture 21)
-                (OperationBinding.Case(byId, 1L, None, None))
+                (OperationBinding.Case(byId, 1L, None))
                 (Map.ofList
                     [
                         Submissions.input InputTarget.Reason,
@@ -166,7 +166,6 @@ let private issuedIdentity (database: PostgresFixture.Database) =
                 (OperationBinding.Case(
                     byId,
                     2L,
-                    None,
                     Some(reviewedErasureToken fixture.Store fixture.Owner byId)
                 ))
                 Map.empty

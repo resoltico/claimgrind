@@ -72,7 +72,7 @@ module internal OperationService =
                 let selected =
                     match binding with
                     | Binding.Case(target, expected)
-                    | Binding.CasePayment(target, expected, _)
+
                     | Binding.CaseErase(target, expected, _) ->
                         Some(target, ChangeEntity.Case, expected)
                     | Binding.Work(target, expected) -> Some(target, ChangeEntity.Work, expected)

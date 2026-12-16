@@ -351,7 +351,7 @@ let pay number date amount (state: CaseFamily) =
         (context number)
         environment
         (Some(DecisionFacts.fromReplay state))
-        (caseBinding state)
+        (Binding.PaymentNew(target state))
         (paymentInputs date amount "EUR")
     |> accepted
     |> apply state

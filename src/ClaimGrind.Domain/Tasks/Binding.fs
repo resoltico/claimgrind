@@ -17,7 +17,8 @@ module ErasureReview =
 type Binding =
     | CaseNew of Revision
     | Case of CaseSelector * Revision
-    | CasePayment of CaseSelector * Revision * OperationId
+    | PaymentNew of CaseSelector
+    | CasePayment of CaseSelector * OperationId
     | CaseErase of CaseSelector * Revision * ErasureReview
     | Work of CaseSelector * Revision
     | ReminderNew of CaseSelector
@@ -37,7 +38,8 @@ module Binding =
     let caseTarget =
         function
         | Binding.Case(target, _)
-        | Binding.CasePayment(target, _, _)
+        | Binding.PaymentNew target
+        | Binding.CasePayment(target, _)
         | Binding.CaseErase(target, _, _)
         | Binding.Work(target, _)
         | Binding.ReminderNew target
@@ -56,6 +58,7 @@ module Binding =
 type BindingShape =
     | CaseNew
     | Case
+    | PaymentNew
     | CasePayment
     | CaseErase
     | Work
@@ -81,6 +84,7 @@ module BindingShape =
         function
         | Binding.CaseNew _ -> BindingShape.CaseNew
         | Binding.Case _ -> BindingShape.Case
+        | Binding.PaymentNew _ -> BindingShape.PaymentNew
         | Binding.CasePayment _ -> BindingShape.CasePayment
         | Binding.CaseErase _ -> BindingShape.CaseErase
         | Binding.Work _ -> BindingShape.Work

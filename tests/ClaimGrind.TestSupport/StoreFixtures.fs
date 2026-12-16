@@ -132,10 +132,10 @@ let internal requestAs
             OperationBinding.Case(
                 target,
                 revision,
-                None,
                 Some(reviewedErasureToken fixture.Store fixture.Owner target)
             ),
             values
+        | BindingShape.PaymentNew -> OperationBinding.Payment(target, None), values
         | BindingShape.CasePayment ->
             let payment =
                 values[paymentInput]
@@ -143,9 +143,8 @@ let internal requestAs
                     | SubmissionValue.Text text -> Guid.Parse text
                     | _ -> failtest "Payment fixture selection required"
 
-            OperationBinding.Case(target, revision, Some payment, None),
-            Map.remove paymentInput values
-        | BindingShape.Case -> OperationBinding.Case(target, revision, None, None), values
+            OperationBinding.Payment(target, Some payment), Map.remove paymentInput values
+        | BindingShape.Case -> OperationBinding.Case(target, revision, None), values
         | _ -> invalidArg (nameof task) "Supply an explicit row or person binding."
 
     Submissions.createRaw task operation binding values

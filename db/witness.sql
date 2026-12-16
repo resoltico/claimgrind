@@ -2,7 +2,7 @@
 -- This database and its backups are independent of the ClaimGrind register.
 BEGIN;
 CREATE SCHEMA claimgrind_witness;
-COMMENT ON SCHEMA claimgrind_witness IS 'claimgrind-format-1-canonical-scalars';
+COMMENT ON SCHEMA claimgrind_witness IS 'claimgrind-format-2-payment-bindings';
 REVOKE ALL ON SCHEMA claimgrind_witness FROM PUBLIC;
 
 CREATE TABLE claimgrind_witness.installations (

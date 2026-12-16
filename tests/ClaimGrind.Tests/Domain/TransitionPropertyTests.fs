@@ -78,7 +78,6 @@ let private binding (model: Oracle.Model) stale witness =
     | BindingShape.CasePayment ->
         Binding.CasePayment(
             target,
-            expected,
             model.Payments
             |> List.tryHead
             |> Option.defaultValue (ClaimGrind.Tests.TaskBuilders.operation 999)

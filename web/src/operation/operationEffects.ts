@@ -21,6 +21,7 @@ import {
   type RecoveryJournal,
 } from "../protocol/recoveryJournal";
 import { readConflict } from "./readConflict";
+import { operationTask } from "../protocol/taskCatalog";
 
 type Reply = ApiResult<
   | ServiceResponse<typeof apiEndpoints.operationExecute>
@@ -336,7 +337,7 @@ const executeOwnedAttempt = async (
       format: recoveryRecordFormat,
       attemptId: effect.identity.id,
       operationId,
-      subject: executing.source.prepared.input.binding.kind,
+      subject: operationTask(executing.source.prepared.input.task).subject,
       act: executing.source.prepared.input.task,
     };
     context.attempts.set(operationId, record);

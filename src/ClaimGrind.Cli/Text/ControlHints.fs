@@ -44,12 +44,9 @@ module internal ControlHints =
         | Binding.CaseNew _ -> []
         | Binding.Case(value, revision) ->
             selection value @ [ version InputTarget.ExpectedRevision revision ]
-        | Binding.CasePayment(value, revision, payment) ->
-            selection value
-            @ [
-                version InputTarget.ExpectedRevision revision
-                target InputTarget.PaymentId, OperationId.format payment
-            ]
+        | Binding.PaymentNew value -> selection value
+        | Binding.CasePayment(value, payment) ->
+            selection value @ [ target InputTarget.PaymentId, OperationId.format payment ]
         | Binding.CaseErase(value, revision, ErasureReview.Token _) ->
             selection value
             @ [

@@ -69,30 +69,35 @@ module BindingCodecs =
         |> build
         |> named "Binding.CASE"
 
-    let casePayment =
-        (record (fun target revision payment -> Binding.CasePayment(target, revision, payment))
-        : Fields<Binding, _>)
-        |> fixedField "kind" "CASE"
+    let paymentNew =
+        (record Binding.PaymentNew: Fields<Binding, _>)
+        |> fixedField "kind" "PAYMENT"
         |> field
             "target"
             (function
-            | Binding.CasePayment(target, _, _) -> target
+            | Binding.PaymentNew target -> target
+            | _ -> mismatch ())
+            caseSelector
+        |> build
+        |> named "Binding.PAYMENT.new"
+
+    let casePayment =
+        (record (fun target payment -> Binding.CasePayment(target, payment)): Fields<Binding, _>)
+        |> fixedField "kind" "PAYMENT"
+        |> field
+            "target"
+            (function
+            | Binding.CasePayment(target, _) -> target
             | _ -> mismatch ())
             caseSelector
         |> field
-            "expectedRevision"
-            (function
-            | Binding.CasePayment(_, revision, _) -> revision
-            | _ -> mismatch ())
-            (version 1L)
-        |> field
             "paymentId"
             (function
-            | Binding.CasePayment(_, _, payment) -> payment
+            | Binding.CasePayment(_, payment) -> payment
             | _ -> mismatch ())
             operationId
         |> build
-        |> named "Binding.CASE.payment"
+        |> named "Binding.PAYMENT"
 
     let erasureReviewToken = boundedText 1 ErasureReview.MaximumTokenCharacters
 
@@ -382,6 +387,7 @@ module BindingCodecs =
         function
         | BindingShape.CaseNew -> caseNew
         | BindingShape.Case -> caseExisting
+        | BindingShape.PaymentNew -> paymentNew
         | BindingShape.CasePayment -> casePayment
         | BindingShape.CaseErase -> caseErase
         | BindingShape.Work -> work

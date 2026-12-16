@@ -391,7 +391,7 @@ test("rejects ambiguous payment links and keeps the chosen removal across reload
   );
 
   const paymentId = payments[1]!.operationId;
-  const path = actPath(target, "case.removePayment", { kind: "CASE", paymentId });
+  const path = actPath(target, "case.removePayment", { kind: "PAYMENT", paymentId });
   const dialog = page.getByRole("dialog");
   let previews = 0;
   let writes = 0;
@@ -448,7 +448,7 @@ test("rejects ambiguous payment links and keeps the chosen removal across reload
   await applyPeople(page, {
     operationId: operationId(),
     task: "case.removePayment",
-    binding: { kind: "CASE", target, paymentId, expectedRevision: 4 },
+    binding: { kind: "PAYMENT", target, paymentId },
     inputs: {},
   });
   await expectRejectedRowLinks(page, target.caseId, [path]);

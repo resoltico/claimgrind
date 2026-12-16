@@ -20,15 +20,15 @@ it.each(["manual choice", "exact match on a later page"])(
     const target = { kind: "ID", caseId: current.subject.caseId } as const;
     const paymentId = "90000000-0000-4000-8000-000000000001";
     const action = operationAffordance("case.correctPayment", {
-      kind: "CASE",
+      kind: "PAYMENT",
       target,
-      expectedRevision: current.subject.revision,
+
       paymentId,
     });
     const wrongCase = operationAffordance("case.correctPayment", {
-      kind: "CASE",
+      kind: "PAYMENT",
       target: { kind: "ID", caseId: "20000000-0000-4000-8000-000000000009" },
-      expectedRevision: current.subject.revision,
+
       paymentId: "90000000-0000-4000-8000-000000000002",
     });
     const page = {

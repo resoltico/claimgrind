@@ -16,7 +16,6 @@ let tests =
             OperationBinding.Case(
                 CaseSelector.Reference "CC-MPF7-EW0T-0XTQ-PS3F-23",
                 revision,
-                None,
                 Some "synthetic-review"
             )
 

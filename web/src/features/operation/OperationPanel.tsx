@@ -41,14 +41,22 @@ const pendingMetadata = (
   if (!model.disclosureCurrent) {
     return entries;
   }
-  if (command.binding.kind === "CASE" && "target" in command.binding) {
-    const { target, expectedRevision } = command.binding;
+  if (
+    (command.binding.kind === "CASE" || command.binding.kind === "PAYMENT") &&
+    "target" in command.binding
+  ) {
+    const { target } = command.binding;
     entries.push(
       target.kind === "REFERENCE"
         ? { label: p.fieldLabel("caseReference"), value: target.caseReference, identifier: true }
         : { label: p.fieldLabel("caseId"), value: target.caseId, identifier: true },
-      { label: p.fieldLabel("expectedRevision"), value: String(expectedRevision) },
     );
+    if ("expectedRevision" in command.binding) {
+      entries.push({
+        label: p.fieldLabel("expectedRevision"),
+        value: String(command.binding.expectedRevision),
+      });
+    }
   }
   return entries;
 };

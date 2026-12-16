@@ -31,7 +31,6 @@ let tests =
                             "case.removePayment",
                             Binding.CasePayment(
                                 selector,
-                                revision,
                                 OperationId.create identifier |> Option.get
                             )
                             "case.erase",

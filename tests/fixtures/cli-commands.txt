@@ -6,8 +6,8 @@ case decide CC-NVJN-9VCD-PZVY-CKAX-07 --expected-revision 1 --payment-decision-d
 case decide CC-NVJN-9VCD-PZVY-CKAX-07 --expected-revision 1 --payment-decision-date 2026-01-02 --payable-amount 1.5 --payable-currency EUR --preview --operation-id 11111111-2222-7333-8444-555555555555
 case revise-decision CC-NVJN-9VCD-PZVY-CKAX-07 --expected-revision 2 --payment-decision-date 2026-01-02 --payable-amount 1.5 --payable-currency EUR --operation-id 11111111-2222-7333-8444-555555555555
 case withdraw-decision CC-NVJN-9VCD-PZVY-CKAX-07 --expected-revision 2 --operation-id 11111111-2222-7333-8444-555555555555
-case record-payment CC-NVJN-9VCD-PZVY-CKAX-07 --expected-revision 2 --payment-date 2026-03-01 --paid-amount 1 --paid-currency EUR --operation-id 11111111-2222-7333-8444-555555555555
-case remove-payment CC-NVJN-9VCD-PZVY-CKAX-07 --expected-revision 3 --payment-id 11111111-2222-7333-8444-555555555554 --operation-id 11111111-2222-7333-8444-555555555555
+case record-payment CC-NVJN-9VCD-PZVY-CKAX-07 --payment-date 2026-03-01 --paid-amount 1 --paid-currency EUR --operation-id 11111111-2222-7333-8444-555555555555
+case remove-payment CC-NVJN-9VCD-PZVY-CKAX-07 --payment-id 11111111-2222-7333-8444-555555555554 --operation-id 11111111-2222-7333-8444-555555555555
 case close CC-NVJN-9VCD-PZVY-CKAX-07 --outcome other --expected-revision 3 --operation-id 11111111-2222-7333-8444-555555555555
 case reopen CC-NVJN-9VCD-PZVY-CKAX-07 --reason Additional --expected-revision 3 --operation-id 11111111-2222-7333-8444-555555555555
 case void CC-NVJN-9VCD-PZVY-CKAX-07 --expected-revision 3 --reason Mistake --operation-id 11111111-2222-7333-8444-555555555555
@@ -67,7 +67,7 @@ note add CC-NVJN-9VCD-PZVY-CKAX-07 --text Contacted --operation-id 11111111-2222
 note remove CC-NVJN-9VCD-PZVY-CKAX-07 --note-id 11111111-2222-7333-8444-555555555554 --operation-id 11111111-2222-7333-8444-555555555555
 case notes CC-NVJN-9VCD-PZVY-CKAX-07 --limit 1
 case payments CC-XE9K-MAK4-MB6P-FXMR-33 --limit 20
-case correct-payment CC-NVJN-9VCD-PZVY-CKAX-07 --expected-revision 3 --payment-id 11111111-2222-7333-8444-555555555554 --direction returned --payment-date 2026-03-01 --paid-amount 2 --paid-currency EUR --operation-id 11111111-2222-7333-8444-555555555555
+case correct-payment CC-NVJN-9VCD-PZVY-CKAX-07 --payment-id 11111111-2222-7333-8444-555555555554 --direction returned --payment-date 2026-03-01 --paid-amount 2 --paid-currency EUR --operation-id 11111111-2222-7333-8444-555555555555
 session terminate-own 00000000-0000-7000-8000-000000000001 --installation-id 10000000-0000-4000-8000-000000000002
 session terminate-own 00000000-0000-7000-8000-000000000001 --confirm-retirement true --installation-id 10000000-0000-4000-8000-000000000002
 people terminate-sessions 10000000-0000-4000-8000-000000000001 00000000-0000-7000-8000-000000000002 --installation-id 10000000-0000-4000-8000-000000000002

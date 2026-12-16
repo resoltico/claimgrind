@@ -409,7 +409,14 @@ its payment effect and each operation's changed balances to the case effect. A m
 means the currency had no current entries at that revision. A recorded net of zero is present.
 Current disclosure permissions and erasure govern both the entry differences and balances.
 
-`case.correctPayment` binds the selected `paymentId` and reviewed case revision. Send the facts
+Payment operations use a `PAYMENT` binding. `case.recordPayment` supplies the case target, while
+`case.removePayment` and `case.correctPayment` also supply the selected `paymentId`. The service
+checks the current entry and case under the write lock. These operations advance the case version,
+so decisions and closures reviewed before an intervening payment conflict. The reviewed balance
+is advisory, and the receipt gives the exact accepted balance change. Reuse the original operation
+ID for retries of the same request.
+
+For `case.correctPayment`, send the facts
 to change. Amount and currency can be edited independently. Omit an input to keep its value.
 Send null to clear the reference or payee. You can keep a payee removed from the case's party list.
 A changed payee must be a current party on the same case.

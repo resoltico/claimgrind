@@ -583,7 +583,7 @@ module internal CaseFamilyAcquisition =
     let familyForDecision tx id binding operation =
         let selected =
             match binding with
-            | Binding.CasePayment(_, _, payment) ->
+            | Binding.CasePayment(_, payment) ->
                 { emptySelection with
                     Payments = [ payment ]
                 }

@@ -104,6 +104,7 @@ test("reconciles three cases through DATA, CLI CSV and the exact Chromium meter"
     target: item.target,
     expectedRevision: item.revision,
   });
+  const paymentBinding = (item: typeof a) => ({ kind: "PAYMENT" as const, target: item.target });
   const change = async (
     item: typeof a,
     command: RequestByEndpoint["operation.execute"],
@@ -148,7 +149,7 @@ test("reconciles three cases through DATA, CLI CSV and the exact Chromium meter"
       {
         operationId: id,
         task: "case.recordPayment",
-        binding: binding(item),
+        binding: paymentBinding(item),
         inputs: {
           "field:paymentDate": day(d),
           "field:paidAmount": amount,
@@ -185,7 +186,7 @@ test("reconciles three cases through DATA, CLI CSV and the exact Chromium meter"
       {
         operationId: mintOperationId(),
         task: "case.removePayment",
-        binding: { ...binding(item), paymentId: id },
+        binding: { ...paymentBinding(item), paymentId: id },
         inputs: {},
       },
       balances,
@@ -371,7 +372,7 @@ test("reconciles three cases through DATA, CLI CSV and the exact Chromium meter"
     {
       operationId: cross,
       task: "case.correctPayment",
-      binding: { ...binding(a), paymentId: returned },
+      binding: { ...paymentBinding(a), paymentId: returned },
       inputs: {
         "field:paymentDate": day("08"),
         "field:paidAmount": "1.23",
@@ -437,7 +438,7 @@ test("reconciles three cases through DATA, CLI CSV and the exact Chromium meter"
   const correction = {
     operationId: amend,
     task: "case.correctPayment",
-    binding: { ...binding(a), paymentId: eur },
+    binding: { ...paymentBinding(a), paymentId: eur },
     inputs: { "input:reference": "=synthetic" },
   } as const;
   const amended = await change(a, correction, []);
@@ -476,7 +477,11 @@ test("reconciles three cases through DATA, CLI CSV and the exact Chromium meter"
     });
   };
   await refused(
-    { ...correction, operationId: mintOperationId(), binding: { ...binding(a), paymentId: amend } },
+    {
+      ...correction,
+      operationId: mintOperationId(),
+      binding: { ...paymentBinding(a), paymentId: amend },
+    },
     "NO_CHANGES",
   );
 
@@ -494,7 +499,7 @@ test("reconciles three cases through DATA, CLI CSV and the exact Chromium meter"
       {
         operationId: mintOperationId(),
         task: "case.recordPayment",
-        binding: binding(b),
+        binding: paymentBinding(b),
         inputs: {
           "field:paymentDate": day("02"),
           "field:paidAmount": invalid,
@@ -555,7 +560,7 @@ test("reconciles three cases through DATA, CLI CSV and the exact Chromium meter"
     const replacement = {
       operationId: mintOperationId(),
       task: "case.correctPayment",
-      binding: { ...binding(a), paymentId: amend },
+      binding: { ...paymentBinding(a), paymentId: amend },
       inputs: { "input:payee": other.partyId },
     } as const;
     const reviewed = await workRequest(page, "operation.preview", replacement, access);
@@ -600,7 +605,7 @@ test("reconciles three cases through DATA, CLI CSV and the exact Chromium meter"
       {
         operationId: clearedId,
         task: "case.correctPayment",
-        binding: { ...binding(a), paymentId: amend },
+        binding: { ...paymentBinding(a), paymentId: amend },
         inputs: { "input:payee": null },
       },
       [],
