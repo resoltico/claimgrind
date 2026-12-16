@@ -17,6 +17,8 @@ test("case overview stays compact without repeating assignment at 1280 and 375",
   for (const width of [1280, 375]) {
     await configureDimension(page, { width, language: "en", mode: "light", accent: "blue" });
     await page.goto(`/cases?view=ALL&q=${encodeURIComponent(marker)}`);
+    const groups = page.locator(".worklist .chip-list[data-condensed]:visible");
+    await expect(groups).toHaveCount(6);
     if (width === 375) {
       await page.getByRole("button", { name: "Filters", exact: true }).click();
     }
@@ -25,8 +27,6 @@ test("case overview stays compact without repeating assignment at 1280 and 375",
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
-    const groups = page.locator(".worklist .chip-list[data-condensed]:visible");
-    await expect(groups).toHaveCount(6);
     for (const group of await groups.all()) {
       await expect(group.locator("li")).toHaveCount(2);
       await expect(group).not.toContainText("Unassigned");
