@@ -21,6 +21,7 @@ type OperationReview =
         Binding: Binding
         Changes: ClaimGrind.Domain.Changes.DescribedPart list
         Opening: ClaimGrind.Domain.Changes.OpeningReview option
+        ReviewFacts: ClaimGrind.Domain.Changes.ReviewFact list
         Context: RuntimeContext
         ChangesOwnSignInIdentity: bool
         PaymentPayees: PaymentPayee list

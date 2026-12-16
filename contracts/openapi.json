@@ -31433,6 +31433,14 @@
           "opening": {
             "$ref": "#/components/schemas/OpeningReview"
           },
+          "reviewFacts": {
+            "type": "array",
+            "items": {
+              "const": "PAYMENTS_NEED_REVIEW"
+            },
+            "minItems": 0,
+            "maxItems": 1
+          },
           "context": {
             "$ref": "#/components/schemas/RuntimeContext"
           },

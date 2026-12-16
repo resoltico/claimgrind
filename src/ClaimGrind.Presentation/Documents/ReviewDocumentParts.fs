@@ -160,6 +160,15 @@ module internal ReviewDocumentParts =
                             else
                                 NoticeTone.Warning
                     }
+                for fact in review.ReviewFacts do
+                    match fact with
+                    | ReviewFact.PaymentsNeedReview ->
+                        {
+                            MessageId = "attention.PAYMENTS_NEED_REVIEW.label"
+                            Arguments = Map.empty
+                            Reason = None
+                            Tone = NoticeTone.Warning
+                        }
                 match review.PaymentCurrencyMismatch with
                 | Some currency ->
                     {

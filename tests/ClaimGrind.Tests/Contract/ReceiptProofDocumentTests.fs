@@ -27,6 +27,73 @@ let tests =
     testList
         "human operation proofs"
         [
+            testCase "close and reopen receipts render their recorded authorship" (fun () ->
+                let template = ResponseExamples.receipt
+
+                let item, live =
+                    match template.Subject with
+                    | ReceiptSubject.Case {
+                                              Snapshot = SnapshotDisclosure.Disclosed live
+                                          } as subject ->
+                        match subject with
+                        | ReceiptSubject.Case item -> item, live
+                        | _ -> failtest "Expected a case receipt"
+                    | _ -> failtest "Expected a disclosed case receipt"
+
+                let fields = LiveCase.toState live.State |> CaseState.fields |> Option.get
+
+                let authored = "Synthetic closure note"
+                let reopened = "Synthetic reopen reason"
+                let note = NoteText.parse authored |> Result.defaultWith (string >> failtest)
+                let reason = Reason.parse reopened |> Result.defaultWith (string >> failtest)
+
+                let closure =
+                    { live with
+                        State =
+                            LiveCase.Active
+                                { fields with
+                                    Handling =
+                                        Handling.Closed
+                                            {
+                                                Outcome = ClosureOutcome.Other
+                                                Note = Some note
+                                            }
+                                }
+                        RecordedFields = [ BusinessField.ClosingNote ]
+                    }
+
+                let reopen =
+                    { live with
+                        State = LiveCase.Active { fields with Handling = Handling.Open }
+                        ReopenReason = Some reason
+                        RecordedFields = [ BusinessField.ReopenReason ]
+                    }
+
+                let rendered act snapshot =
+                    { template with
+                        Subject =
+                            ReceiptSubject.Case
+                                { item with
+                                    Act = TaskId.ofLiteral act
+                                    Snapshot = snapshot
+                                }
+                    }
+                    |> HumanReceiptDocument.ofCore
+                    |> _.Screen
+                    |> entries
+                    |> List.map (snd >> _.Value)
+
+                for act, accepted, expected in
+                    [ "case.close", closure, authored; "case.reopen", reopen, reopened ] do
+                    Expect.contains
+                        (rendered act (SnapshotDisclosure.Disclosed accepted))
+                        (PresentedValue.Narrative expected)
+                        "The disclosed receipt includes the authored text"
+
+                    Expect.isFalse
+                        (rendered act SnapshotDisclosure.Withheld
+                         |> List.contains (PresentedValue.Narrative expected))
+                        "Withheld receipt keeps authored text private")
             testCase
                 "grant receipts show the receiving account's unavailable capabilities"
                 (fun () ->

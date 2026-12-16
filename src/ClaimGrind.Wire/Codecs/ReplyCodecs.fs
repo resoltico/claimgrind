@@ -4,6 +4,7 @@ open ClaimGrind.Wire
 open ClaimGrind.Presentation
 
 open ClaimGrind.Domain
+open ClaimGrind.Domain.Changes
 open ClaimGrind.Application.Contracts
 
 open ClaimGrind.Json
@@ -196,6 +197,7 @@ module ReplyCodecs =
                 binding
                 changes
                 opening
+                reviewFacts
                 context
                 changesOwnSignInIdentity
                 payees
@@ -209,6 +211,7 @@ module ReplyCodecs =
                     Binding = binding
                     Changes = changes
                     Opening = opening
+                    ReviewFacts = defaultArg reviewFacts []
                     Context = context
                     ChangesOwnSignInIdentity = defaultArg changesOwnSignInIdentity false
                     PaymentPayees = defaultArg payees []
@@ -223,6 +226,16 @@ module ReplyCodecs =
         |> field "binding" _.Binding ClaimGrind.RecordFormat.BindingCodecs.reviewBinding
         |> field "changes" _.Changes (list 50 PartDescriptionCodecs.part)
         |> optionalField "opening" _.Opening PartDescriptionCodecs.opening
+        |> optionalField
+            "reviewFacts"
+            (fun review ->
+                if review.ReviewFacts.IsEmpty then
+                    None
+                else
+                    Some review.ReviewFacts)
+            (list
+                (Vocabulary.all ReviewFact.vocabulary).Length
+                (VocabularyCodec.create ReviewFact.vocabulary))
         |> field "context" _.Context ResponseCodecs.runtimeContext
         |> optionalField
             "changesOwnSignInIdentity"

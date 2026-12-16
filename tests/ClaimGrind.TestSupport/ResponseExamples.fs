@@ -147,6 +147,7 @@ let preview: PreviewReply =
                     {
                         OperationReview.ChangesOwnSignInIdentity = false
                         PaymentPayees = []
+                        ReviewFacts = []
                         PaymentCurrencyMismatch = None
                         AttachmentNameChange = None
                         PeopleAccess = None

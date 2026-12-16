@@ -63,6 +63,20 @@ module Registry =
 
     let find id = Map.tryFind id byId
     let findDeclaration id = find id |> Option.map Task.declaration
+
+    let reviewFacts task changes =
+        if task = ClaimGrind.Domain.Tasks.Case.Close.declaration.Id then
+            changes
+            |> List.collect (fun (change: ClaimGrind.Domain.Changes.DescribedPart) ->
+                match change.Description with
+                | ClaimGrind.Domain.Changes.PartDescription.Case description ->
+                    description.Values.After
+                    |> Option.map ClaimGrind.Domain.Tasks.Case.Close.reviewFacts
+                    |> Option.defaultValue []
+                | _ -> [])
+        else
+            []
+
     let initialOwnerRoles = ClaimGrind.Domain.Tasks.People.ProvisionOwner.initialRoles
 
     let validateInitialOwnerRoles =

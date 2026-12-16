@@ -43,6 +43,45 @@ let private caseValue status finance =
     }
 
 [<Tests>]
+let closeReviewAttention =
+    testCase "payments needing review appear in the close review notice region" (fun () ->
+        let snapshot = ResponseExamples.snapshot
+        let task = TaskId.ofLiteral "case.close"
+        let binding = Binding.Case(CaseSelector.Id snapshot.CaseId, snapshot.Revision)
+
+        let context =
+            {
+                RuntimeContext.ProductVersion = "synthetic"
+                Basis = DomainInputs.workBasis
+            }
+
+        let review = Reviews.caseReview task binding (Some snapshot) snapshot context
+
+        let submission =
+            Submissions.create
+                "case.close"
+                id
+                binding
+                (Submissions.fields [ BusinessField.Outcome, "SETTLED" ])
+
+        let notices facts =
+            HumanReviewDocument.ofSubmission submission { review with ReviewFacts = facts }
+            |> _.Document.Screen.Regions
+            |> List.collect (fun region ->
+                match region.Content with
+                | RegionContent.Notice notices -> List.map _.MessageId notices
+                | _ -> [])
+
+        let key = "attention.PAYMENTS_NEED_REVIEW.label"
+
+        Expect.contains
+            (notices [ ReviewFact.PaymentsNeedReview ])
+            key
+            "Core fact renders as a notice"
+
+        Expect.isFalse (notices [] |> List.contains key) "No warning without the core fact")
+
+[<Tests>]
 let reminderCreationReview =
     testCase "reminder creation omits a defaulted kind and includes an entered kind" (fun () ->
         let snapshot = ResponseExamples.snapshot
@@ -62,6 +101,7 @@ let reminderCreationReview =
                     }
                 ChangesOwnSignInIdentity = false
                 PaymentPayees = []
+                ReviewFacts = []
                 PaymentCurrencyMismatch = None
                 AttachmentNameChange = None
                 PeopleAccess = None
@@ -129,6 +169,7 @@ let noteCreationReview =
                     }
                 ChangesOwnSignInIdentity = false
                 PaymentPayees = []
+                ReviewFacts = []
                 PaymentCurrencyMismatch = None
                 AttachmentNameChange = None
                 PeopleAccess = None

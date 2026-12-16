@@ -3,6 +3,14 @@ namespace ClaimGrind.Domain.Changes
 open System
 open ClaimGrind.Domain
 
+/// Consequences of reviewed facts, independent of receipt and history.
+[<RequireQualifiedAccess>]
+type ReviewFact = | PaymentsNeedReview
+
+module ReviewFact =
+    let vocabulary =
+        Vocabulary.ofUnion<ReviewFact> "reviewFact" TokenCasing.ScreamingSnake None
+
 type CasePartDescription =
     {
         Values: ValueChange<CaseFields>

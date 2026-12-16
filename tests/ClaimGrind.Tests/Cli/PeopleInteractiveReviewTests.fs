@@ -192,6 +192,7 @@ let private run words (answer: string option) =
                                 {
                                     OperationReview.ChangesOwnSignInIdentity = false
                                     PaymentPayees = []
+                                    ReviewFacts = []
                                     PaymentCurrencyMismatch = None
                                     AttachmentNameChange = None
                                     PeopleAccess = None

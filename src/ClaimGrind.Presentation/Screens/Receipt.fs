@@ -110,7 +110,7 @@ module ReceiptScreen =
                               value
                                   "closingNote"
                                   "field.closingNote.label"
-                                  Prominence.Detail
+                                  Prominence.Primary
                                   (closure.Note
                                    |> optional (NoteText.format >> PresentedValue.Narrative))
                           ])
@@ -118,7 +118,7 @@ module ReceiptScreen =
                @ (live.ReopenReason
                   |> Option.map (fun reason ->
                       section
-                          "field.reopenReason.label"
+                          "task.case.reopen.activity"
                           [
                               value
                                   "reopenReason"

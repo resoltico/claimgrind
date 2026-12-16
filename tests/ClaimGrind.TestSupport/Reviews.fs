@@ -35,6 +35,7 @@ let caseReview task binding (before: CaseSnapshot option) (after: CaseSnapshot) 
     {
         OperationReview.ChangesOwnSignInIdentity = false
         PaymentPayees = []
+        ReviewFacts = []
         PaymentCurrencyMismatch = None
         AttachmentNameChange = None
         PeopleAccess = None
@@ -90,6 +91,7 @@ let workReview
     {
         OperationReview.ChangesOwnSignInIdentity = false
         PaymentPayees = []
+        ReviewFacts = []
         PaymentCurrencyMismatch = None
         AttachmentNameChange = None
         PeopleAccess = None
@@ -134,6 +136,7 @@ let reminderReview
     {
         OperationReview.ChangesOwnSignInIdentity = false
         PaymentPayees = []
+        ReviewFacts = []
         PaymentCurrencyMismatch = None
         AttachmentNameChange = None
         PeopleAccess = None
@@ -174,6 +177,7 @@ let personReview
     {
         OperationReview.ChangesOwnSignInIdentity = false
         PaymentPayees = []
+        ReviewFacts = []
         PaymentCurrencyMismatch = None
         AttachmentNameChange = None
         PeopleAccess = None

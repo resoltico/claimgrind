@@ -93,6 +93,45 @@ let tests =
                         (Handling.closure closed.Case.Value.Handling |> Option.map _.Outcome)
                         (Some ClosureOutcome.Withdrawn)
                         "The person's assertion is authoritative")
+            testCase
+                "settling with an outstanding payable reviews the resulting payment attention"
+                (fun () ->
+                    for amount, expected in
+                        [
+                            "500", [ ClaimGrind.Domain.Changes.ReviewFact.PaymentsNeedReview ]
+                            "1000", []
+                        ] do
+                        let state = decided () |> pay 3 "2026-02-02" amount
+
+                        let changes =
+                            Close.decide
+                                (context 4)
+                                environment
+                                (Some(DecisionFacts.fromReplay state))
+                                (caseBinding state)
+                                (closingInputs "SETTLED")
+                            |> accepted
+
+                        let after = apply state changes
+
+                        let case =
+                            CaseFamily.snapshot after
+                            |> Option.get
+                            |> _.State
+                            |> CaseState.fields
+                            |> Option.get
+
+                        Expect.equal
+                            (Close.reviewFacts case)
+                            expected
+                            "Review describes the accepted closure"
+
+                        let applied = Handling.closure case.Handling |> Option.map _.Outcome
+
+                        Expect.equal
+                            applied
+                            (Some ClosureOutcome.Settled)
+                            "Attention does not bar closure")
             testCase "voided and erased parents do not offer business status changes" (fun () ->
                 for lifecycle, headline in
                     [

@@ -130,6 +130,14 @@ let decideRetained context environment state binding inputs =
         binding
         (outcome inputs |> Result.map (fun value -> { Outcome = value; Note = None }))
 
+let reviewFacts (case: CaseFields) =
+    match Handling.closure case.Handling with
+    | Some closure when
+        (FinancialAssessment.ofPosition (Some closure.Outcome) case.Finance).NeedsReview
+        ->
+        [ ReviewFact.PaymentsNeedReview ]
+    | _ -> []
+
 let task =
     Task.Family
         {

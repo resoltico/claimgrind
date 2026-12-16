@@ -223,6 +223,7 @@ module internal OperationService =
                                 Binding = frame.Binding
                                 Changes = []
                                 Opening = Some(Registry.openCase.Preview facts)
+                                ReviewFacts = []
                                 ChangesOwnSignInIdentity = false
                                 PaymentPayees = []
                                 PaymentCurrencyMismatch = None
@@ -393,6 +394,8 @@ module internal OperationService =
                                         | _ -> plan.Frame.Binding
                                     Changes = descriptions
                                     Opening = None
+                                    ReviewFacts =
+                                        Registry.reviewFacts plan.Frame.Declaration.Id descriptions
                                     ChangesOwnSignInIdentity = changesOwnSignInIdentity
                                     PaymentPayees = payees
                                     PaymentCurrencyMismatch = paymentCurrencyMismatch

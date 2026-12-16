@@ -271,7 +271,9 @@ filters, scroll and focus under the same workspace owner; direct entry falls bac
 Choose **Close the case** when handling is finished. Confirm the outcome and optionally record a
 closing note. When no financial exception needs review, the core suggests Declined for zero
 payable or Settled when net paid covers a positive payable. You can choose any listed outcome.
-The Closed tracker stage shows the outcome and the business date of the close.
+The review shows **Payments need review** when the resulting closure would need financial
+attention. The receipt includes any closing note. The Closed tracker stage shows the outcome
+and the business date of the close.
 
 Choose **Reopen the case** and enter a reason. The receipt and authorized history record it.
 Reopen and close again to record a new outcome. Each close remains in history.

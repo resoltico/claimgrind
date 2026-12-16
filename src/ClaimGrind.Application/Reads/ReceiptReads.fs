@@ -53,13 +53,19 @@ module internal ReceiptReads =
                 |> Map.toList
                 |> List.collect (function
                     | TaskInputId.Target(InputTarget.Field field), _ when
-                        (BusinessField.describe field).Group.IsSome
+                        field = BusinessField.ClosingNote
+                        || (BusinessField.describe field).Group.IsSome
                         ->
                         [ field ]
                     | TaskInputId.Target(InputTarget.Group group), InputValue.Text "CLEAR" ->
                         BusinessField.ofGroup group
                     | _ -> []))
             |> Option.defaultValue []
+            |> fun fields ->
+                if (PartChange.reopenReason change).IsSome then
+                    BusinessField.ReopenReason :: fields
+                else
+                    fields
 
         if change.Revision = Revision.first then
             declaration.Inputs

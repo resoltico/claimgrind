@@ -955,6 +955,7 @@ let reminderReviewDetails =
                                 {
                                     OperationReview.ChangesOwnSignInIdentity = false
                                     PaymentPayees = []
+                                    ReviewFacts = []
                                     PaymentCurrencyMismatch = None
                                     AttachmentNameChange = None
                                     PeopleAccess = None
