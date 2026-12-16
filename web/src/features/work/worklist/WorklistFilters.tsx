@@ -243,7 +243,15 @@ export const WorklistFilters = ({
         .map((input) => (
           <WorkChoice key={input.key} input={input} query={selection} onChange={change} />
         ))}
-      <OrderControl query={selection} onChange={change} effectiveOrder={effectiveOrder} />
+      <OrderControl
+        query={selection}
+        onChange={change}
+        effectiveOrder={
+          selection.view === query.view && selection.order === query.order
+            ? effectiveOrder
+            : undefined
+        }
+      />
     </>
   );
   return (

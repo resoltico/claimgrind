@@ -13,6 +13,7 @@ import ssl
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 from urllib.parse import urlencode, urlsplit
 
@@ -114,18 +115,74 @@ def service(config, profile):
     return data, send, sign_in
 
 
+def page_scan_rows(plan, expected_index):
+    """Count work at the base case scan. A sort can conceal a scan that grows with the register."""
+    def nodes(parent):
+        yield parent
+        for child in parent.get("Plans", []):
+            yield from nodes(child)
+
+    all_nodes = list(nodes(plan))
+    scans = [node for node in all_nodes if node.get("Relation Name") == "cases"]
+    if (len(scans) != 1 or scans[0].get("Index Name") != expected_index
+            or scans[0].get("Node Type") not in {"Index Scan", "Index Only Scan"}
+            or any(node["Node Type"] in {"Sort", "Incremental Sort"} for node in all_nodes)):
+        raise ValueError(f"The indexed page must use {expected_index} without sorting the case set.")
+    scan = scans[0]
+    return (scan["Actual Rows"] + scan.get("Rows Removed by Filter", 0)) * scan["Actual Loops"]
+
+
+def page_plans(compose, sql, environment):
+    raw = run([
+        *compose, "exec", "-T", "postgres", "psql", "-XqAtw", "-v", "ON_ERROR_STOP=1",
+        "-h", "/var/run/postgresql", "-U", "postgres", "-d", "claimgrind",
+    ], env=environment, source=sql).decode()
+    expected = {"NEEDS_ATTENTION": "cases_follow_up", "UNASSIGNED": "cases_received", "ALL": "cases_recent"}
+    decoder = json.JSONDecoder()
+    evidence = {}
+    for view, index in expected.items():
+        plan, consumed = decoder.raw_decode(raw.lstrip())
+        raw = raw.lstrip()[consumed:]
+        root = plan[0]["Plan"]
+        evidence[view] = {"index": index, "rowsVisited": page_scan_rows(root, index),
+                          "executionMilliseconds": plan[0]["Execution Time"]}
+    if raw.strip():
+        raise ValueError("Unexpected additional page plan evidence.")
+    return evidence
+
+
+def page_sql():
+    project = "tests/ClaimGrind.IntegrationTests"
+    run(["dotnet", "restore", project, "--locked-mode"])
+    with tempfile.TemporaryDirectory(prefix="claimgrind-scale-plan-") as directory:
+        path = Path(directory) / "probe.sql"
+        run(["dotnet", "test", "--project", project, "--configuration", "Release", "--no-restore",
+             "--zero-tests-policy=strict", "--filter", "FullyQualifiedName=write the scale page plan probe"],
+            env={**os.environ, "CLAIMGRIND_SCALE_PLAN_FILE": str(path)})
+        return path.read_bytes()
+
+
 def growth_failures(low, high):
-    """Bound allocation-independent growth using end-to-end wall time in the same installation."""
+    """Bound indexed page work, batch costs, and separately measured selection-wide work."""
     multiplier = high["cases"] / low["cases"]
     failures = []
+    for view, baseline in low["pagePlans"].items():
+        rows = high["pagePlans"][view]["rowsVisited"]
+        bound = 2 * baseline["rowsVisited"]
+        if rows > bound:
+            failures.append(f"{view} page rows: {rows} exceeds {bound}.")
+    for metric, before in low["requestSeconds"].items():
+        after = high["requestSeconds"][metric]
+        bound = before * multiplier * 1.5 + 0.1
+        if after > bound:
+            failures.append(f"{metric}: {after:.3f}s exceeds {bound:.3f}s.")
     for metric, ceiling, floor in [
         ("writeSeconds", 2, 1),
-        # Counts, snapshot traversal, summaries and export can process every accessible case.
-        ("readSeconds", multiplier * 1.5, 0.1),
         ("csvSeconds", multiplier * 1.5, 0.5),
+        ("pagedCsvSeconds", multiplier * 1.5, 1),
         ("verifySeconds", multiplier * 1.5, 0.5),
     ]:
-        if low[metric] is None or high[metric] is None:
+        if metric == "csvSeconds" and high[metric] is None:
             continue
         bound = low[metric] * ceiling + floor
         if high[metric] > bound:
@@ -133,7 +190,7 @@ def growth_failures(low, high):
     return failures
 
 
-def measure(config, cli, profile, environment, public_environment, size, write_seconds, browser):
+def measure(config, cli, profile, environment, public_environment, size, write_seconds, browser, sql):
     data, send, sign_in = service(config, profile)
     page = {"limit": json.loads((ROOT / "contracts/catalog.json").read_bytes())["limits"]["defaultPageSize"]}
     case_counts = data("case.list", {"view": "ALL", "limit": 1})["viewCounts"]
@@ -154,27 +211,27 @@ def measure(config, cli, profile, environment, public_environment, size, write_s
 
     (media, content), csv_seconds = elapsed(lambda: send("export", {"query": "case.list", "selection": {}}))
     csv_limit_seconds = None
-    paged_csv_seconds = None
     bounded_refusal = json.loads(content).get("outcome", {}).get("kind") if media == "application/json" else None
     if bounded_refusal == "LIMIT_EXCEEDED":
         csv_limit_seconds, csv_seconds = csv_seconds, None
-        content, paged_csv_seconds = elapsed(
-            lambda: run([cli, "case", "list", "--all", "--format", "csv"], env=environment)
-        )
     elif media != "text/csv":
         raise ValueError("The bounded CSV returned an unexpected media type or failure.")
 
+    if csv_seconds is not None and sum(1 for _ in csv.reader(io.StringIO(content.decode()))) != size + 1:
+        raise ValueError("The bounded CSV did not include every synthetic case.")
+    content, paged_csv_seconds = elapsed(
+        lambda: run([cli, "case", "list", "--all", "--format", "csv"], env=environment)
+    )
     if sum(1 for _ in csv.reader(io.StringIO(content.decode()))) != size + 1:
-        raise ValueError("The complete CSV did not include every synthetic case.")
+        raise ValueError("The paged CSV did not include every synthetic case.")
 
-    administration = [
-        "docker", "compose", "--env-file", str(config / "compose.env"),
-        "-f", str(ROOT / "deployment/compose.yaml"), "run", "--rm", "--no-deps", "-T",
-        "administration",
-    ]
+    compose = ["docker", "compose", "--env-file", str(config / "compose.env"),
+               "-f", str(ROOT / "deployment/compose.yaml")]
+    indexed = page_plans(compose, sql, public_environment)
+    administration = [*compose, "run", "--rm", "--no-deps", "-T", "administration"]
     _, verify_seconds = elapsed(lambda: run([*administration, "verify"], env=public_environment))
     row = dict(cases=size, writeSeconds=write_seconds, writesPerSecond=BATCH / write_seconds,
-               requestSeconds=timings, readSeconds=max(timings.values()), signInSeconds=sign_in,
+               pagePlans=indexed, requestSeconds=timings, signInSeconds=sign_in,
                csvSeconds=csv_seconds, csvLimitSeconds=csv_limit_seconds, pagedCsvSeconds=paged_csv_seconds,
                verifySeconds=verify_seconds)
     if browser:
@@ -205,6 +262,7 @@ def benchmark(config, cli, sizes, browser, seed_only):
         _, seconds = elapsed(lambda: seed(cli, environment, 0, seed_only))
         print(json.dumps({"cases": seed_only, "seedSeconds": seconds}))
         return
+    sql = page_sql()
     previous = 0
     measurements = []
     for size in sizes:
@@ -212,19 +270,17 @@ def benchmark(config, cli, sizes, browser, seed_only):
         _, write_seconds = elapsed(lambda: seed(cli, environment, size - BATCH, BATCH))
         previous = size
 
-        row = measure(config, cli, profile, environment, public_environment, size, write_seconds, browser)
+        row = measure(config, cli, profile, environment, public_environment, size, write_seconds, browser, sql)
         print(json.dumps(row, sort_keys=True), flush=True)
         measurements.append(row)
     check_growth(measurements)
 
 
 def check_growth(measurements):
-    comparisons = [(measurements[0], measurements[-1])]
+    comparisons = [(measurements[0], high) for high in measurements[1:]]
     bounded = [row for row in measurements if row["csvSeconds"] is not None]
     if len(bounded) < 2:
         raise ValueError("Export growth needs measurements at two sizes that fit in a bounded CSV.")
-    if bounded[-1] is not measurements[-1]:
-        comparisons.append((bounded[0], bounded[-1]))
     for low, high in comparisons:
         if failures := growth_failures(low, high):
             raise ValueError("Scale growth exceeded the bound. " + " ".join(failures))
@@ -235,7 +291,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True, help="Disposable evaluation configuration.")
     parser.add_argument("--cli", type=Path, required=True, help="Path to the corresponding claimgrind apphost.")
-    parser.add_argument("--sizes", type=int, nargs="+", default=[2000, 12000, 20000])
+    parser.add_argument("--sizes", type=int, nargs="+", default=[2000, 12000, 20200])
     parser.add_argument("--seed-only", type=int, help="Record this many synthetic cases without timing reads.")
     parser.add_argument("--browser", action="store_true", help="Measure the signed-in Firefox worklist.")
     args = parser.parse_args()

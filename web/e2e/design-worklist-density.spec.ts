@@ -3,6 +3,7 @@ import { configureDimension } from "./design-matrix-checks";
 import { geometryReport, isWideTable, tableLayoutState } from "./design-geometry";
 import { prepareWorklistDensity } from "./design-matrix-fixtures";
 import { noHorizontalOverflow } from "./layout-support";
+import { chooseOption } from "./workspace-navigation";
 
 test("case overview stays compact without repeating assignment at 1280 and 375", async ({
   browser,
@@ -166,4 +167,46 @@ test("ordinary wide worklists meet row and chip density", async ({ browser, page
       expect(failures, `${path} at ${width}px ${JSON.stringify(rowsWithChips)}`).toEqual([]);
     }
   }
+});
+
+test("compact filters preserve view defaults and an explicit order", async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const { marker, cookies } = await prepareWorklistDensity(browser, baseURL!);
+  await page.context().addCookies(cookies);
+  await configureDimension(page, { width: 375, language: "en", mode: "light", accent: "blue" });
+
+  const report = `/cases/report?view=ALL&q=${encodeURIComponent(marker)}`;
+  const order = page.getByRole("combobox", { name: /order/iu });
+  const openDraft = async () => {
+    await page.goto(report);
+    await page.getByRole("button", { name: /^(?:Filters|Filters \(\d+\))$/u }).click();
+    await page
+      .getByRole("button", { name: /^(?:More filters|Filters \(\d+\))$/u })
+      .last()
+      .click();
+  };
+  const applyAndOpenCases = async () => {
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    await expect(page).toHaveURL(/[?&]view=NEEDS_ATTENTION(?:&|$)/u);
+    await page.keyboard.press("Escape");
+    await page.getByRole("link", { name: "Cases", exact: true }).last().click();
+    await page.getByRole("button", { name: /^(?:Filters|Filters \(\d+\))$/u }).click();
+  };
+
+  await openDraft();
+  await chooseOption(page, page.getByRole("combobox", { name: /case view/iu }), "NEEDS_ATTENTION");
+  await expect(order).toContainText("View default");
+  await applyAndOpenCases();
+  await expect(order).toContainText("Next reminder");
+
+  await openDraft();
+  await chooseOption(page, order, "REFERENCE");
+  await chooseOption(page, page.getByRole("combobox", { name: /case view/iu }), "NEEDS_ATTENTION");
+  await expect(order).toContainText("Case reference");
+  await applyAndOpenCases();
+  await expect(order).toContainText("Case reference");
 });

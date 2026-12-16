@@ -12,7 +12,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from acceptance_shards import BROWSER_CASE, JOB_MINUTES, SESSION_MINUTES, manifest, plan as check_shards
-from scale import check_growth, growth_failures
+from scale import check_growth, growth_failures, page_scan_rows
 
 from ci_policy import (
     browser_matrix, check_dotnet_servicing, gate_failures, native_platforms, platform_failures,
@@ -58,30 +58,35 @@ class QualificationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, failure):
                     check_shards(assignments, tests)
 
-    def test_scale_bound_rejects_quadratic_work(self):
-        small = {"cases": 2000, "writeSeconds": 8, "readSeconds": .1,
-                 "csvSeconds": 2, "verifySeconds": 3}
-        large = {"cases": 20000, "writeSeconds": 9, "readSeconds": 1,
-                 "csvSeconds": 20, "verifySeconds": 30}
-        self.assertEqual(growth_failures(small, large), [])
-        for metric in ("writeSeconds", "readSeconds", "csvSeconds", "verifySeconds"):
-            planted = {**large, metric: 100 * small[metric]}
-            with self.subTest(metric=metric):
-                self.assertEqual(len(growth_failures(small, planted)), 1)
-                self.assertTrue(growth_failures(small, planted)[0].startswith(metric + ":"))
+    def test_scale_checks_indexed_work_separately_from_aggregate_growth(self):
+        def sample(cases, requests, page_rows=51, paged=3, bounded=2):
+            return {"cases": cases, "writeSeconds": 10, "verifySeconds": 6 * cases / 2000,
+                    "pagePlans": {"ALL": {"rowsVisited": page_rows}},
+                    "requestSeconds": {"list/ALL": requests, "summary": requests},
+                    "pagedCsvSeconds": paged, "csvSeconds": bounded}
 
-    def test_scale_checks_bounded_exports_when_the_largest_selection_exceeds_the_limit(self):
-        small = {"cases": 2000, "writeSeconds": 8, "readSeconds": .1,
-                 "csvSeconds": 2, "verifySeconds": 3}
-        bounded = {"cases": 12000, "writeSeconds": 8, "readSeconds": .3,
-                   "csvSeconds": 12, "verifySeconds": 20}
-        limited = {"cases": 20200, "writeSeconds": 9, "readSeconds": 1,
-                   "csvSeconds": None, "verifySeconds": 30}
-        check_growth([small, bounded, limited])
+        small = sample(2000, .1)
+        middle = sample(12000, .6, paged=18, bounded=12)
+        large = sample(20200, 1, paged=30, bounded=None)
+        check_growth([small, middle, large])
+        with self.assertRaisesRegex(ValueError, "ALL page rows"):
+            check_growth([small, middle, {**large, "pagePlans": {"ALL": {"rowsVisited": 510}}}])
+        with self.assertRaisesRegex(ValueError, "pagedCsvSeconds"):
+            check_growth([small, middle, {**large, "pagedCsvSeconds": 2500}])
         with self.assertRaisesRegex(ValueError, "csvSeconds"):
-            check_growth([small, {**bounded, "csvSeconds": 72}, limited])
+            check_growth([small, {**middle, "csvSeconds": 72}, large])
         with self.assertRaisesRegex(ValueError, "two sizes"):
-            check_growth([small, limited])
+            check_growth([small, large])
+
+    def test_scale_page_plan_checks_actual_scan_work(self):
+        index_scan = {"Node Type": "Index Scan", "Relation Name": "cases",
+                      "Index Name": "cases_recent", "Actual Rows": 51,
+                      "Rows Removed by Filter": 8, "Actual Loops": 1}
+        self.assertEqual(page_scan_rows({"Node Type": "Limit", "Plans": [index_scan]}, "cases_recent"), 59)
+        with self.assertRaisesRegex(ValueError, "without sorting"):
+            page_scan_rows({"Node Type": "Sort", "Plans": [index_scan]}, "cases_recent")
+        with self.assertRaisesRegex(ValueError, "must use cases_recent"):
+            page_scan_rows({**index_scan, "Node Type": "Seq Scan"}, "cases_recent")
 
     def test_node_image_requires_one_digest_pinned_stage(self):
         digest = "a" * 64

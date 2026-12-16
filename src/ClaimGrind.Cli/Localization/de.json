@@ -830,7 +830,7 @@
     "machineMade": true
   },
   "cli.configuration.saved": {
-    "text": "{settings} wurden in {profile} gespeichert.",
+    "text": "Die Änderungen an {settings} wurden in {profile} gespeichert.",
     "source": "3b16de1c295b",
     "machineMade": true
   }

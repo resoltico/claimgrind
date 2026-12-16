@@ -747,3 +747,70 @@ let tests =
                 "literal financial and work search survives erasure snapshots and projection rebuild"
                 (run literalLifecycle)
         ]
+
+// The scale driver executes the real page query against its disposable installation.
+// SQL arguments here are fixed synthetic selection inputs, independent of stored data.
+[<Tests>]
+let scalePagePlan =
+    match Environment.GetEnvironmentVariable "CLAIMGRIND_SCALE_PLAN_FILE" with
+    | null -> testList "scale query plan" []
+    | path ->
+        testCase "write the scale page plan probe" (fun () ->
+            let quote (text: string) = "'" + text.Replace("'", "''") + "'"
+
+            let literal (value: objnull) =
+                match value with
+                | null
+                | :? DBNull -> "NULL"
+                | :? bool as flag -> if flag then "TRUE" else "FALSE"
+                | :? Guid as id -> quote (id.ToString("D"))
+                | :? DateOnly as day ->
+                    quote (day.ToString("yyyy-MM-dd", Globalization.CultureInfo.InvariantCulture))
+                | :? string as text -> quote text
+                | :? ((string | null) array) as values ->
+                    let members =
+                        values
+                        |> Array.map (fun value ->
+                            match value with
+                            | null -> "NULL"
+                            | text -> quote text)
+
+                    "ARRAY[" + String.concat "," members + "]::text[]"
+                | :? int as number -> number.ToString(Globalization.CultureInfo.InvariantCulture)
+                | _ -> failtest "Unknown scale query parameter type."
+
+            let actor =
+                ActorId.create (Guid.Parse "00000000-0000-7000-8000-000000000001") |> Option.get
+
+            let statements =
+                [
+                    "BEGIN READ ONLY;"
+                    for view in [ CaseView.NeedsAttention; CaseView.Unassigned; CaseView.All ] do
+                        let query: TransactionPages.CaseQuery =
+                            {
+                                Selection =
+                                    {
+                                        DateBasis = ClaimGrind.TestSupport.DomainInputs.workBasis
+                                        Visibility = CaseVisibility.Every
+                                        ActorId = actor
+                                        ReadRoles = [ Role.CaseHandler ]
+                                        ForbiddenRoles = []
+                                        Filter =
+                                            { CaseListFilter.empty with
+                                                View = Some view
+                                            }
+                                    }
+                                AfterPosition = None
+                                Limit = Paging.MaximumPageSize
+                            }
+
+                        let sql, values = TransactionPages.caseQuery query
+                        let name = "probe_" + (CaseView.token view).ToLowerInvariant()
+                        let dateType = if view = CaseView.All then "timestamptz" else "date"
+                        let arguments = values |> Array.map literal |> String.concat ","
+                        $"PREPARE {name}(boolean,uuid,text[],text[],text,date,uuid,text[],text[],text[],text,{dateType},integer) AS {sql};"
+                        $"EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE {name}({arguments});"
+                    "ROLLBACK;"
+                ]
+
+            File.WriteAllLines(path, statements))

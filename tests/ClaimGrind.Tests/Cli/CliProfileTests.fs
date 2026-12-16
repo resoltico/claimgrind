@@ -314,7 +314,7 @@ let tests =
                             (output.Contains '\u001B')
                             "The path cannot emit terminal controls"))
             testCase "configure confirms the saved settings and shows plain values" (fun () ->
-                for language, confirmation in [ "en", "Saved "; "de", " wurden in " ] do
+                for language, confirmation in [ "en", "Saved "; "de", "Die Änderungen an " ] do
                     withDirectory (fun root ->
                         let read = environment root []
                         let path = CliProfile.location read |> accepted
@@ -342,6 +342,27 @@ let tests =
                             saved
                             "CLAIMGRIND_LANGUAGE"
                             "The confirmation names the changed setting"
+
+                        let single =
+                            run (
+                                ConfigureAction.Save(Map.ofList [ CliSetting.Language, language ])
+                            )
+
+                        let expected =
+                            if language = "de" then
+                                $"Die Änderungen an CLAIMGRIND_LANGUAGE wurden in {path} gespeichert.\n"
+                            else
+                                $"Saved CLAIMGRIND_LANGUAGE in {path}.\n"
+
+                        Expect.equal
+                            single
+                            expected
+                            "A single setting uses a complete confirmation"
+
+                        Expect.stringContains
+                            saved
+                            "CLAIMGRIND_SERVICE_URL"
+                            "A multi-setting save lists the connection"
 
                         let table = run ConfigureAction.Show
 

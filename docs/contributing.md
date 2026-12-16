@@ -310,8 +310,9 @@ admitted automation profile with permission to open and read cases at installati
 matching CLI apphost. Run `bash eng/verify.sh scale` before qualifying a release for larger
 installations. It creates synthetic cases at three sizes and emits numeric measurements.
 Set `CLAIMGRIND_SCALE_BROWSER=1` to include worklist load time in the isolated Firefox profile.
-The stage compares bounded CSV costs at sizes that fit the response limit and measures paged
-export when the complete-response route reaches that limit. Use
+The stage inspects the actual indexed page plan and checks the row work separately from request
+timings that include counts, summaries and snapshot witnesses. It times the same paged CSV command
+at each size and compares bounded CSV responses that fit the response limit. Use
 `python3 eng/scale.py --config CONFIG --cli CLI --seed-only N` to seed a fresh register
 without timing it. Dispose of the evaluation installation after collecting the results.
 
