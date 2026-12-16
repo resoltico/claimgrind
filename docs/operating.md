@@ -773,12 +773,12 @@ reminder density, attachment bytes and concurrent work affect these costs.
 
 | Cases | Writes/s | First-page case reads | Case summary | Work views | First signed-in worklist navigation | Bounded CSV | Paged CSV | Verify |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2,000 | 18.7 | 18–46 ms | 20 ms | 15 ms | 0.56 s | 0.50 s | 2.48 s | 5.84 s |
-| 12,000 | 25.6 | 22–44 ms | 55 ms | 23 ms | 0.27 s | 2.67 s | 12.59 s | 13.92 s |
-| 20,200 | 25.5 | 28–62 ms | 82 ms | 28 ms | 0.28 s | Limit exceeded | 29.20 s | 26.17 s |
+| 2,000 | 23.3 | 13–29 ms | 18 ms | 14 ms | 0.26 s | 0.54 s | 2.73 s | 5.07 s |
+| 12,000 | 12.6 | 30–115 ms | 135 ms | 29 ms | 0.37 s | 5.11 s | 12.95 s | 31.48 s |
+| 20,200 | 25.0 | 29–68 ms | 84 ms | 33 ms | 0.27 s | Limit exceeded | 8.23 s | 26.51 s |
 
 API read timings are medians after sign-in. Browser timing covers the first worklist navigation
-after sign-in in a fresh Firefox profile. Browser sign-in took 1.23–2.65 s separately.
+after sign-in in a fresh Firefox profile. Browser sign-in took 1.17–1.67 s separately.
 Write rate includes the CLI, authentication and recording a 200-case batch. Verification and
 paged CSV include command startup.
 
@@ -788,10 +788,13 @@ its selection witness. Full CSV export processes every selected row, and verific
 retained effects and checks their projections and attachments. A bounded CSV response has a 4 MiB
 limit. For a full selection that exceeds that limit, run
 `claimgrind case list --all --format csv` for [paged traversal](integrating.md#csv-downloads).
-Each export page computes a witness over the selected traversal during preparation and release.
-The elapsed timings passed the measured growth envelope. At a fixed page size, witness work
-grows with both the selection size and the number of pages, so the timings should not be
-extrapolated as linear paged-export work.
+A paged case export computes a full-selection witness on its first page and reuses it
+while the build, business date, ledger prefix and recovery publication generation match.
+Each page still
+checks authorization and compares its prepared rows with a fresh observation before
+release. A generation change triggers a fresh selection-wide scan. Frequent writes
+during a traversal can increase export costs even when they leave its selected cases
+unchanged.
 
 Use the [scale stage](contributing.md#verification) to measure larger or different workloads on
 representative infrastructure.

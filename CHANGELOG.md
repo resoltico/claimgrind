@@ -34,6 +34,10 @@
 
 ### Fixed
 
+- Paged case CSV avoids rescanning its selection while the register generation is stable.
+- Ordered case continuations seek through separate index ranges at date ties and missing dates.
+- The server image keeps its public runtime files readable after source extraction under a restrictive file-creation mask.
+
 - A missing choice in an operation or grant scope asks the user to choose an option.
 
 - Reject invalid selected language and display locale settings before dispatch. Copy a CLI profile without either or both private trust roots.

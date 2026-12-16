@@ -744,7 +744,9 @@ The CSV header appears only on the first page. Admit the declared number of byte
 expected media, filename, identity encoding and installation on every page before using it.
 
 Each page has its own authorized release cut and audit event. Cases validate selected IDs,
-sort keys and whether case contents remain present. Reminders validate selected reminder IDs
+sort keys and whether case contents remain present. A case continuation can reuse its
+selection witness while the build, business date, ledger prefix and recovery publication
+generation match. Both authorization and the page's release comparison run again. Reminders validate selected reminder IDs
 and due order. Case reports validate membership, facets, contributions, groups and responsible
 account captions. The CSV group key for a responsible person is its stable Actor ID. An
 insertion before the cursor, a change in order, a report change or a change to the authorized
