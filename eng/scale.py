@@ -49,7 +49,10 @@ def seed(cli, environment, start, count):
         last = min(first + BATCH, start + count)
         for index in range(first, last):
             inputs["field:policyNumber"] = f"SYN-{index:07d}"
-            inputs["field:receivedDate"] = f"2026-07-{1 + index % 28:02d}"
+            if index % 10 == 0:
+                inputs.pop("field:receivedDate", None)
+            else:
+                inputs["field:receivedDate"] = f"2026-07-{1 + index % 28:02d}"
             inputs["input:parties"][0]["input:partyName"] = f"Synthetic claimant {index:07d}"
             frames.append(encoded(frame))
 
@@ -115,21 +118,47 @@ def service(config, profile):
     return data, send, sign_in
 
 
+def plan_nodes(plan):
+    yield plan
+    for child in plan.get("Plans", []):
+        yield from plan_nodes(child)
+
+
+def visited_rows(node):
+    return sum(node.get(field, 0) for field in (
+        "Actual Rows", "Rows Removed by Filter", "Rows Removed by Index Recheck",
+    )) * node["Actual Loops"]
+
+
 def page_scan_rows(plan, expected_index):
     """Count work at the base case scan. A sort can conceal a scan that grows with the register."""
-    def nodes(parent):
-        yield parent
-        for child in parent.get("Plans", []):
-            yield from nodes(child)
-
-    all_nodes = list(nodes(plan))
+    all_nodes = list(plan_nodes(plan))
     scans = [node for node in all_nodes if node.get("Relation Name") == "cases"]
     if (len(scans) != 1 or scans[0].get("Index Name") != expected_index
             or scans[0].get("Node Type") not in {"Index Scan", "Index Only Scan"}
             or any(node["Node Type"] in {"Sort", "Incremental Sort"} for node in all_nodes)):
         raise ValueError(f"The indexed page must use {expected_index} without sorting the case set.")
-    scan = scans[0]
-    return (scan["Actual Rows"] + scan.get("Rows Removed by Filter", 0)) * scan["Actual Loops"]
+    return visited_rows(scans[0])
+
+
+def deep_page_rows(plan, page_size):
+    """Allow ordering a bounded union of candidate ranges, including small bitmap scans."""
+    lookahead = page_size + 1
+    # Three disjoint ranges need at most one lookahead window each. Allow another
+    # window per range for small bitmap scans at ties, without allowing a prefix scan.
+    bound = 6 * lookahead
+    nodes = list(plan_nodes(plan))
+    scans = [node for node in nodes if node.get("Relation Name") == "cases"]
+    rows = sum(visited_rows(node) for node in scans)
+    bitmap_rows = sum(visited_rows(child) for scan in scans for child in plan_nodes(scan)
+                      if child["Node Type"] == "Bitmap Index Scan")
+    sort_inputs = [sum(child["Actual Rows"] * child["Actual Loops"] for child in node["Plans"])
+                   for node in nodes if node["Node Type"] in {"Sort", "Incremental Sort"}]
+    if not scans or plan["Actual Rows"] != lookahead:
+        raise ValueError("The deep page must read a complete lookahead window.")
+    if max(rows, bitmap_rows, *sort_inputs) > bound:
+        raise ValueError(f"The deep page exceeds {bound} candidate rows of work.")
+    return rows
 
 
 def page_plans(compose, sql, environment):
@@ -145,6 +174,12 @@ def page_plans(compose, sql, environment):
         raw = raw.lstrip()[consumed:]
         root = plan[0]["Plan"]
         evidence[view] = {"index": index, "rowsVisited": page_scan_rows(root, index),
+                          "executionMilliseconds": plan[0]["Execution Time"]}
+    page_size = json.loads((ROOT / "contracts/catalog.json").read_bytes())["limits"]["maximumPageSize"]
+    for view in ("RECENT_DEEP", "RECEIVED_DEEP", "RECEIVED_NULL_DEEP", "REMINDER_NULL_DEEP"):
+        plan, consumed = decoder.raw_decode(raw.lstrip())
+        raw = raw.lstrip()[consumed:]
+        evidence[view] = {"rowsVisited": deep_page_rows(plan[0]["Plan"], page_size),
                           "executionMilliseconds": plan[0]["Execution Time"]}
     if raw.strip():
         raise ValueError("Unexpected additional page plan evidence.")
@@ -169,6 +204,9 @@ def growth_failures(low, high):
     for view, baseline in low["pagePlans"].items():
         rows = high["pagePlans"][view]["rowsVisited"]
         bound = 2 * baseline["rowsVisited"]
+        if view.endswith("_DEEP"):
+            # The structural ceiling is checked per plan, even when the planner switches paths.
+            continue
         if rows > bound:
             failures.append(f"{view} page rows: {rows} exceeds {bound}.")
     for metric, before in low["requestSeconds"].items():

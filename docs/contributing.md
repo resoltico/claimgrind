@@ -311,9 +311,11 @@ matching CLI apphost. Run `bash eng/verify.sh scale` before qualifying a release
 installations. It creates synthetic cases at three sizes and emits numeric measurements.
 Set `CLAIMGRIND_SCALE_BROWSER=1` to time the first worklist navigation after sign-in in a fresh
 Firefox profile. Browser sign-in is timed separately.
-The stage inspects the actual indexed page plan and checks the row work separately from request
-timings that include counts, summaries and snapshot witnesses. It times the same paged CSV command
-at each size and compares bounded CSV responses that fit the response limit. Use
+The stage inspects indexed first pages and deep continuations through tied and missing dates.
+It bounds their candidate row work separately from request timings that include counts,
+summaries and snapshot witnesses. It times the same paged CSV command at each size and compares
+bounded CSV responses that fit the response limit. Both paths check CSV structure and require
+every seeded policy number exactly once. Use
 `python3 eng/scale.py --config CONFIG --cli CLI --seed-only N` to seed a fresh register
 without timing it. Dispose of the evaluation installation after collecting the results.
 

@@ -1500,6 +1500,117 @@ let private changingPagedExports () =
             fixture.Dispose()
     }
 
+let private caseExportWitnessCounts () =
+    task {
+        let principal =
+            PrincipalKey.human TestServerFixture.oidc.Issuer.AbsoluteUri "synthetic-human"
+            |> Result.defaultWith (fun _ -> failtest "Synthetic principal")
+
+        let! database = PostgresFixture.createForWithStatementCounts principal
+        let fixture = database.Fixture
+
+        try
+            let! owner = caseWorker fixture
+
+            let openCase number policy =
+                task {
+                    let! reply =
+                        Service.executeSubmission
+                            owner
+                            (request
+                                fixture
+                                number
+                                policy
+                                0L
+                                "case.open"
+                                (Map.ofList
+                                    [
+                                        Submissions.field BusinessField.PolicyNumber,
+                                        SubmissionValue.Text policy
+                                    ]))
+                            token
+
+                    accepted reply |> ignore
+                }
+
+            for number in 1..4 do
+                do! openCase (81000 + number) $"witness-selection-{number}"
+
+            do! TestServerFixture.waitForFreshBrowserProof database principal
+
+            use host =
+                new TestServerFixture.Host(
+                    true,
+                    forActor = core fixture,
+                    installationId = fixture.InstallationId,
+                    sessions = TestServerFixture.sessionStore database
+                )
+
+            let! _ = host.LoginProtected()
+            let! credential = host.Token()
+
+            let selection =
+                ExportSelection.Cases
+                    { CaseListFilter.empty with
+                        Text = Some "witness-selection"
+                        Order = Some CaseListOrder.Reference
+                    }
+
+            let send = sendPage host credential fixture.InstallationId selection
+            use! observer = database.SuperuserSource.OpenConnectionAsync(token)
+
+            let! _ =
+                DatabaseSession.execute observer "CREATE EXTENSION pg_stat_statements" [||] token
+
+            let counts () =
+                task {
+                    let! rows =
+                        DatabaseSession.rows
+                            observer
+                            "SELECT coalesce(sum(calls),0)::bigint, coalesce(sum(rows),0)::bigint FROM public.pg_stat_statements WHERE query LIKE $1"
+                            [|
+                                box
+                                    "SELECT jsonb_build_array(c.case_id,upper(c.case_reference%FROM claimgrind.cases c WHERE%ORDER BY c.case_id"
+                            |]
+                            token
+
+                    let row = List.exactlyOne rows
+                    return DatabaseSession.value<int64> 0 row, DatabaseSession.value<int64> 1 row
+                }
+
+            let! stable = walkCsv send
+            Expect.hasLength stable 4 "The HTTP export traverses four one-row pages"
+            let! stableCounts = counts ()
+
+            Expect.equal
+                stableCounts
+                (2L, 8L)
+                "A stable export scans the selection during first-page preparation and release only"
+
+            let mutable writes = 0
+
+            let interfering (after: string option) =
+                task {
+                    if after.IsSome then
+                        writes <- writes + 1
+                        do! openCase (82000 + writes) $"unrelated-policy-{writes}"
+
+                    return! send after
+                }
+
+            let! changing = walkCsv interfering
+            Expect.equal writes 3 "Every continuation follows an unrelated ledger write"
+            Expect.equal changing stable "Unrelated writes preserve the selected CSV and its order"
+            let! calls, rows = counts ()
+
+            Expect.equal
+                (calls - fst stableCounts, rows - snd stableCounts)
+                (8L, 32L)
+                "Changed generations re-observe the selection in both snapshots of every page"
+        finally
+            fixture.Dispose()
+    }
+
 [<Tests>]
 let tests =
     testList
@@ -1508,6 +1619,9 @@ let tests =
             testCaseAsync
                 "real bounded CSV export host matches four multi-page formats and refuses late failures atomically"
                 (async { do! qualify () |> Async.AwaitTask })
+            testCaseAsync
+                "paged case CSV counts witness work through the HTTP export"
+                (async { do! caseExportWitnessCounts () |> Async.AwaitTask })
             testCaseAsync
                 "paged CSV rejects insertions before the cursor, order, amounts, captions, access changes and erasure"
                 (async { do! changingPagedExports () |> Async.AwaitTask })

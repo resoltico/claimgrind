@@ -782,33 +782,103 @@ let scalePagePlan =
             let actor =
                 ActorId.create (Guid.Parse "00000000-0000-7000-8000-000000000001") |> Option.get
 
+            let query view order after : TransactionPages.CaseQuery =
+                {
+                    Selection =
+                        {
+                            DateBasis = ClaimGrind.TestSupport.DomainInputs.workBasis
+                            Visibility = CaseVisibility.Every
+                            ActorId = actor
+                            ReadRoles = [ Role.CaseHandler ]
+                            ForbiddenRoles = []
+                            Filter =
+                                { CaseListFilter.empty with
+                                    View = Some view
+                                    Order = order
+                                }
+                        }
+                    AfterPosition = after
+                    Limit = Paging.MaximumPageSize
+                }
+
+            let explain name query (boundary: (string * string) list) =
+                let sql, values = TransactionPages.caseQuery query
+                let baseTypes = "boolean,uuid,text[],text[],text,date,uuid,text[],text[],text[]"
+
+                let types =
+                    String.concat "," ([ baseTypes ] @ List.map fst boundary @ [ "integer" ])
+
+                let arguments =
+                    [
+                        for value in Array.take (values.Length - boundary.Length - 1) values do
+                            literal value
+                        yield! List.map snd boundary
+                        literal values[values.Length - 1]
+                    ]
+                    |> String.concat ","
+
+                [
+                    $"PREPARE {name}({types}) AS {sql};"
+                    $"EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE {name}({arguments});"
+                ]
+
+            let reference = ":'scale_reference'"
+            let cursorReference = [ "text", reference ]
+            let key = "upper(case_reference COLLATE \"C\")"
+            let basis = ClaimGrind.TestSupport.DomainInputs.workBasis
+            let calendarDate = CalendarDate.ofDate basis.BusinessDate
+
+            let deep =
+                [
+                    "recent",
+                    CaseListOrder.Recent,
+                    CaseListPosition.Recent(basis.ObservedAt, "probe"),
+                    "changed_at",
+                    "DESC",
+                    "IS NOT NULL",
+                    [ "timestamptz", ":'scale_date'" ]
+                    "received",
+                    CaseListOrder.Received,
+                    CaseListPosition.Received(Some calendarDate, "probe"),
+                    "received_on",
+                    "ASC",
+                    "IS NOT NULL",
+                    [ "date", ":'scale_date'" ]
+                    "received_null",
+                    CaseListOrder.Received,
+                    CaseListPosition.Received(None, "probe"),
+                    "received_on",
+                    "ASC",
+                    "IS NULL",
+                    []
+                    "reminder_null",
+                    CaseListOrder.NextReminder,
+                    CaseListPosition.FollowUp(None, "probe"),
+                    "follow_up",
+                    "ASC",
+                    "IS NULL",
+                    []
+                ]
+
             let statements =
                 [
-                    "BEGIN READ ONLY;"
+                    "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;"
                     for view in [ CaseView.NeedsAttention; CaseView.Unassigned; CaseView.All ] do
-                        let query: TransactionPages.CaseQuery =
-                            {
-                                Selection =
-                                    {
-                                        DateBasis = ClaimGrind.TestSupport.DomainInputs.workBasis
-                                        Visibility = CaseVisibility.Every
-                                        ActorId = actor
-                                        ReadRoles = [ Role.CaseHandler ]
-                                        ForbiddenRoles = []
-                                        Filter =
-                                            { CaseListFilter.empty with
-                                                View = Some view
-                                            }
-                                    }
-                                AfterPosition = None
-                                Limit = Paging.MaximumPageSize
-                            }
-
-                        let sql, values = TransactionPages.caseQuery query
                         let name = "probe_" + (CaseView.token view).ToLowerInvariant()
-                        let arguments = values |> Array.map literal |> String.concat ","
-                        $"PREPARE {name}(boolean,uuid,text[],text[],text,date,uuid,text[],text[],text[],integer) AS {sql};"
-                        $"EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE {name}({arguments});"
+                        yield! explain name (query view None None) []
+
+                    // Choose real keys from near the end of each seeded sort partition.
+                    // Anchor setup is outside EXPLAIN, so its scan is not charged to the continuation.
+                    for name, order, position, column, direction, restriction, boundary in deep do
+                        let where = $"{column} {restriction}"
+                        let date = if boundary.IsEmpty then "" else $", {column} AS scale_date"
+                        $"SELECT {key} AS scale_reference{date} FROM claimgrind.cases WHERE {where} ORDER BY {column} {direction}, {key} ASC OFFSET greatest((SELECT count(*) FROM claimgrind.cases WHERE {where}) - 100, 0) LIMIT 1 \gset"
+
+                        yield!
+                            explain
+                                name
+                                (query CaseView.All (Some order) (Some position))
+                                (cursorReference @ boundary)
                     "ROLLBACK;"
                 ]
 

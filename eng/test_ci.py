@@ -12,7 +12,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from acceptance_shards import BROWSER_CASE, JOB_MINUTES, SESSION_MINUTES, manifest, plan as check_shards
-from scale import check_csv_cases, check_growth, growth_failures, page_scan_rows
+from scale import check_csv_cases, check_growth, deep_page_rows, growth_failures, page_scan_rows
 
 from ci_policy import (
     browser_matrix, check_dotnet_servicing, gate_failures, native_platforms, platform_failures,
@@ -104,6 +104,21 @@ class QualificationTests(unittest.TestCase):
             page_scan_rows({"Node Type": "Sort", "Plans": [index_scan]}, "cases_recent")
         with self.assertRaisesRegex(ValueError, "must use cases_recent"):
             page_scan_rows({**index_scan, "Node Type": "Seq Scan"}, "cases_recent")
+
+    def test_scale_deep_page_allows_a_bounded_sort_and_rejects_prefix_scanning(self):
+        scan = {"Node Type": "Index Scan", "Relation Name": "cases",
+                "Actual Rows": 51, "Actual Loops": 1}
+        sort = {"Node Type": "Sort", "Actual Rows": 51, "Actual Loops": 1, "Plans": [scan]}
+        page = {"Node Type": "Limit", "Actual Rows": 51, "Actual Loops": 1, "Plans": [sort]}
+        self.assertEqual(deep_page_rows(page, 50), 51)
+        with self.assertRaisesRegex(ValueError, "exceeds .* candidate"):
+            deep_page_rows({**page, "Plans": [{**sort, "Plans": [
+                {**scan, "Rows Removed by Filter": 20000},
+            ]}]}, 50)
+        with self.assertRaisesRegex(ValueError, "exceeds .* candidate"):
+            deep_page_rows({**page, "Plans": [{**sort, "Plans": [
+                {"Node Type": "Nested Loop", "Actual Rows": 20000, "Actual Loops": 1, "Plans": [scan]},
+            ]}]}, 50)
 
     def test_node_image_requires_one_digest_pinned_stage(self):
         digest = "a" * 64
