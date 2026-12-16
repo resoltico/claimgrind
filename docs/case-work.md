@@ -288,6 +288,9 @@ basis or withdraw the decision while keeping payment entries. A refused correcti
 Edit forms show current values immediately. Values that match the observed values are omitted from an
 update. Emptying a clearable value clears it. An untouched update is refused without recording a version.
 Enter amounts in the selected display locale. The input shows an example and the currency’s decimal limit.
+When another change conflicts with your draft, the comparison shows money with its currency and
+refreshes the Before panel with the latest case values. Your draft stays as entered until you choose
+how to continue.
 
 ## Case stewardship
 

@@ -1,7 +1,7 @@
 import { operationTask, taskInput, taskScalar } from "../../protocol/taskCatalog";
 import { isTerm, isVocabulary } from "../../presentation/terms";
 import { renderCatalogKey } from "../../presentation/messages";
-import { exactAmount } from "../../presentation/format";
+import { exactAmount, moneyMinorUnits } from "../../presentation/format";
 import {
   apiEndpoints,
   requestEndpoint,
@@ -16,17 +16,19 @@ import type {
   HumanDocument,
   CaseSelector,
   TaskInputId,
+  OperationTaskDefinition,
 } from "@contracts/client";
 
 import { permitsHistory } from "../../api/historyDisclosure";
 import { isDisclosureRefused } from "../../api/outcomes";
+import { PresentedValue } from "../../components/PresentedValue";
+import { isAmountText } from "../../protocol/scalars";
 import { ScreenView } from "../../ui/ScreenView";
 import { usePresentation } from "../../presentation/context";
 import { NoticeView } from "../../presentation/Message";
 import type { Notice } from "../../protocol/notices";
 import type { RevisionConflictSnapshot } from "../../operation/operationTypes";
 import type { OperationModel } from "../../operation/useOperation";
-import type { FormValues } from "../../protocol/forms";
 import {} from "./conflict.css";
 const historyDisclosure = (document: HumanDocument): HistoryDisclosure | null => {
   switch (document.disclosure) {
@@ -193,9 +195,31 @@ const comparisonValue = (
   }
 };
 
-// An available seed map represents an omitted value as absent. An unavailable map proves nothing.
-const seedValue = (seeds: FormValues | null, input: TaskInputId) =>
-  seeds === null ? undefined : (seeds[input] ?? null);
+const comparisonCell = (
+  p: ReturnType<typeof usePresentation>,
+  { id, pairedWith }: OperationTaskDefinition["inputs"][number],
+  values: Readonly<Record<string, unknown>> | null,
+  timeZone: string,
+) => {
+  const value = values === null ? undefined : (values[id] ?? null);
+  const currency = pairedWith === null ? undefined : values?.[pairedWith];
+  const displayScale = typeof currency === "string" ? moneyMinorUnits(currency) : undefined;
+  if (
+    taskScalar(id)?.scalar.kind === "AMOUNT" &&
+    typeof value === "string" &&
+    isAmountText(value) &&
+    typeof currency === "string" &&
+    displayScale !== undefined
+  ) {
+    return (
+      <PresentedValue
+        value={{ kind: "MONEY", amount: value, currency, displayScale }}
+        timeZone={timeZone}
+      />
+    );
+  }
+  return <bdi>{comparisonValue(p, id, value)}</bdi>;
+};
 
 const ConflictComparison = ({
   snapshot,
@@ -217,6 +241,8 @@ const ConflictComparison = ({
   if (fields.length === 0) {
     return null;
   }
+  const timeZone =
+    latest.current.basis.kind === "SNAPSHOT" ? latest.current.basis.observation.timeZone : "UTC";
   const reviewed = latest.current.history === "FULL" ? (source.reviewedSeeds ?? null) : null;
   return (
     <table className="conflict-comparison">
@@ -237,18 +263,12 @@ const ConflictComparison = ({
         </tr>
       </thead>
       <tbody>
-        {fields.map(({ id }) => (
-          <tr key={id}>
-            <th scope="row">{renderCatalogKey(p, taskInput(id).labelId)}</th>
-            <td>
-              <bdi>{comparisonValue(p, id, seedValue(latest.latestSeeds, id))}</bdi>
-            </td>
-            <td>
-              <bdi>{comparisonValue(p, id, seedValue(reviewed, id))}</bdi>
-            </td>
-            <td>
-              <bdi>{comparisonValue(p, id, draft[id])}</bdi>
-            </td>
+        {fields.map((field) => (
+          <tr key={field.id}>
+            <th scope="row">{renderCatalogKey(p, taskInput(field.id).labelId)}</th>
+            <td>{comparisonCell(p, field, latest.latestSeeds, timeZone)}</td>
+            <td>{comparisonCell(p, field, reviewed, timeZone)}</td>
+            <td>{comparisonCell(p, field, draft, timeZone)}</td>
           </tr>
         ))}
       </tbody>

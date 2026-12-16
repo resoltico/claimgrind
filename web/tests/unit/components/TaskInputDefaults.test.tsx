@@ -68,7 +68,7 @@ it("shows UPDATE seeds without authoring the fields", () => {
     />,
   );
   expect(selected(view.container)).toEqual([""]);
-  expect(view.container.querySelector('[name="field:payableAmount"]')).toHaveValue("900");
+  expect(view.container.querySelector('[name="field:payableAmount"]')).toHaveValue("900.00");
   expect(props.onFieldsChange).not.toHaveBeenCalled();
   expect(props.values).toEqual({});
 });

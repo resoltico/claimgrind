@@ -322,7 +322,11 @@ const PairedInputs = ({ input, peer, ...props }: InputProps & { input: Input; pe
         fieldName: amountField.name,
         value: isLocalizedAmount(props.values[input.id])
           ? formValueText(props.values[input.id])
-          : exactAmount(formValueText(props.values[input.id]), p.displayLocale),
+          : exactAmount(
+              formValueText(props.values[input.id]),
+              p.displayLocale,
+              input.mode === "UPDATE" ? currency : undefined,
+            ),
         onChange: (value) => {
           change(input.id, value);
         },

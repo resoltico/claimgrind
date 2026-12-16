@@ -346,6 +346,109 @@ const author = async (user: ReturnType<typeof userEvent.setup>) => {
   );
   return field;
 };
+it("prefills decision edits and keeps money and the Before panel current through a conflict", async () => {
+  const decision = (revision: number, amount: string) => {
+    const target = { kind: "ID", caseId: caseSubject.caseId } as const;
+    return caseDocumentInput(
+      {
+        subject: { ...caseSubject, revision },
+        actions: [
+          operationAffordance(
+            "case.reviseDecision",
+            { kind: "CASE", target, expectedRevision: revision },
+            {
+              "field:paymentDecisionDate": "2026-11-03",
+              "field:payableAmount": amount,
+              "field:payableCurrency": "EUR",
+              "field:decisionBasis": "Original evidence",
+            },
+          ),
+        ],
+      },
+      {
+        regions: current(revision).screen.regions,
+        currentGroups: [
+          {
+            group: "decision",
+            section: {
+              titleId: "task.case.decide.label",
+              entries: [
+                {
+                  key: "payableAmount",
+                  labelId: "field.payableAmount.label",
+                  prominence: "PRIMARY",
+                  value: { kind: "MONEY", amount, currency: "EUR", displayScale: 2 },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    );
+  };
+  const latest = decision(2, "222");
+  const drafts: RequestByEndpoint["operation.preview"][] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>().mockImplementation((path, init) => {
+      if (typeof path === "string" && path.endsWith("operation.preview")) {
+        drafts.push(inputFrom(init));
+        return Promise.resolve(
+          response("operation.preview", "REJECTED", {
+            kind: "CONFLICT",
+            advice: {
+              message: { messageId: "diagnostic.REVISION_CONFLICT", arguments: [] },
+              action: "REVIEW_LATEST",
+            },
+            actualRevision: 2,
+            document: conflictDocument([fact(2)], null),
+          }),
+        );
+      }
+      if (typeof path === "string" && path.endsWith("case.get")) {
+        return Promise.resolve(response("case.get", "SUCCEEDED", latest));
+      }
+      throw new Error(`Unexpected decision request: ${path}`);
+    }),
+  );
+  const user = userEvent.setup();
+  render(
+    <OperationEditor
+      definition={definition}
+      current={decision(1, "4")}
+      initialAct="case.reviseDecision"
+      onClose={vi.fn()}
+      onCommitted={vi.fn()}
+      onMutationLockChange={vi.fn()}
+    />,
+  );
+  const amount = screen.getByRole("textbox", { name: "Payable amount" });
+  expect(amount).toHaveValue("4.00");
+  expect(screen.getByRole("combobox", { name: "Payable currency" })).toHaveValue("EUR");
+  expect(screen.getByLabelText("Decision basis", { exact: true })).toHaveValue("Original evidence");
+  expect(screen.getByRole("spinbutton", { name: /year/u })).toHaveTextContent("2026");
+  expect(screen.getByRole("spinbutton", { name: /month/u })).toHaveTextContent("11");
+  expect(screen.getByRole("spinbutton", { name: /day/u })).toHaveTextContent("3");
+  expect(document.querySelector(".correction-current .money-value")).toHaveTextContent("4.00 EUR");
+  await user.clear(amount);
+  await user.type(amount, "111.00");
+  await user.click(screen.getByRole("button", { name: "Review changes" }));
+  await screen.findByRole("button", { name: "Review against latest" });
+  expect(
+    within(screen.getByRole("row", { name: /^Payable amount /u }))
+      .getAllByRole("cell")
+      .map(({ textContent }) => textContent),
+  ).toEqual(["222.00 EUR", "4.00 EUR", "111.00 EUR"]);
+  expect(document.querySelector(".correction-current .money-value")).toHaveTextContent(
+    "222.00 EUR",
+  );
+  expect(screen.getByRole("textbox", { name: "Payable amount" })).toHaveValue("111.00");
+  expect(drafts).toHaveLength(1);
+  expect(drafts[0]?.inputs).toEqual({
+    "field:payableAmount": "111.00",
+    "field:payableCurrency": "EUR",
+  });
+});
 it("seeds the bounded conflict range, pages its issued cursor, and explicitly re-prepares the retained draft with a new identity", async () => {
   const conflict: HumanRejection_CONFLICT = {
     kind: "CONFLICT",

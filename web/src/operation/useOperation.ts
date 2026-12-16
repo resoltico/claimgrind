@@ -1,3 +1,4 @@
+import { isCurrentCase } from "../protocol/types";
 import { SessionDraftContext } from "../session/SessionDraft";
 import {
   assembleTaskInputs,
@@ -917,16 +918,22 @@ const useObservedCase = (
   }, [observedCase, ownerVerified]);
 };
 
-const caseDisclosure = (state: OperationState, disclosureCurrent: boolean) => ({
-  currentCase: disclosureCurrent ? state.disclosed.caseObservation : null,
-  editorCase:
-    disclosureCurrent && state.disclosed.conflict?.erased !== true ? state.draft.caseBasis : null,
-  caseChanged:
-    disclosureCurrent &&
-    state.disclosed.conflict === null &&
-    "expectedRevision" in state.draft.binding &&
-    caseChanged(state.draft.caseBasis, state.disclosed.caseObservation),
-});
+const caseDisclosure = (state: OperationState, disclosureCurrent: boolean) => {
+  const { conflict, caseObservation } = state.disclosed;
+  const { caseBasis, binding } = state.draft;
+  const latest = conflict?.latest?.current;
+  const editorCase = latest === undefined ? caseBasis : isCurrentCase(latest) ? latest : null;
+
+  return {
+    currentCase: disclosureCurrent ? caseObservation : null,
+    editorCase: disclosureCurrent && conflict?.erased !== true ? editorCase : null,
+    caseChanged:
+      disclosureCurrent &&
+      conflict === null &&
+      "expectedRevision" in binding &&
+      caseChanged(caseBasis, caseObservation),
+  };
+};
 
 /** One pure state owner; refs contain only effect scheduling and mounted-lifetime controls. */
 export const useOperation = (supplied: Options) => {
