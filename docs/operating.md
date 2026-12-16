@@ -780,7 +780,8 @@ reminder density, attachment bytes and concurrent work affect these costs.
 API read timings are medians after sign-in. Browser timing covers the first worklist navigation
 after sign-in in a fresh Firefox profile. Browser sign-in took 1.17–1.67 s separately.
 Write rate includes the CLI, authentication and recording a 200-case batch. Verification and
-paged CSV include command startup.
+paged CSV include command startup. Across sizing runs at 20,200 cases, verification took
+27–84 s and paged CSV took 8–17 s.
 
 The three broad indexed selections each visited 51 rows for a 50-row page at every size. Queue
 counts and summary aggregates visit the authorized selection. A snapshot continuation also checks
