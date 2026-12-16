@@ -333,7 +333,8 @@ note("END-1 same fingerprint, stale rejection, CLI schema bounds")
 
 good = encode({"endpoint": "case.list", "input": req})
 bad = encode({"endpoint": "case.get", "input": missing})
-result = cli(["batch"], b"\n".join([good, b'{"endpoint":', bad, good]) + b"\n")
+invalid_frame = b'{"endpoint":'
+result = cli(["batch"], b"\n".join([good, invalid_frame, bad, good]) + b"\n")
 assert result.returncode == 64 and result.stdout.count(b"\n") == 4
 first, malformed, refused, last = (decode(line) for line in result.stdout.splitlines())
 assert [item["delivery"] for item in (first, malformed, refused, last)] == [
@@ -345,9 +346,14 @@ assert cli(["batch"]).returncode == 0
 normal = cli(["batch"], good + b"\n" + good)
 assert normal.returncode == 0 and normal.stdout.count(b"\n") == 2
 pending = encode({"endpoint": "operation.get", "input": {"operationId":str(uuid.uuid7())}})
-result = cli(["batch"], b"\n".join([bad, pending, good]) + b"\n")
-assert result.returncode == 4
-assert [decode(line)["result"]["outcome"]["kind"] for line in result.stdout.splitlines()] == ["REJECTED", "PENDING", "SUCCEEDED"]
+result = cli(["batch"], b"\n".join([good, invalid_frame, bad, pending, good]) + b"\n")
+assert result.returncode == 4 and result.stdout.count(b"\n") == 5
+first, malformed, refused, waiting, last = (decode(line) for line in result.stdout.splitlines())
+assert [item["delivery"] for item in (first, malformed, refused, waiting, last)] == [
+    "DELIVERED", "NOT_SENT", "DELIVERED", "DELIVERED", "DELIVERED"]
+assert malformed["result"]["localFailure"]["reason"] == "NOT_JSON"
+assert [item["result"]["outcome"]["kind"] for item in (first, refused, waiting, last)] == [
+    "SUCCEEDED", "REJECTED", "PENDING", "SUCCEEDED"]
 note("CLI-1 mixed, empty and all-good batches, CLI-2 pending read continues")
 
 outsider = {k: v for k, v in env.items() if not k.startswith("CLAIMGRIND_")}
