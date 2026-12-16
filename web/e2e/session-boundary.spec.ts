@@ -41,6 +41,18 @@ const readSession = async (page: Page) =>
     }),
   );
 
+const expectUnregisteredAccount = async (page: Page) => {
+  const account = page.locator("main.access-state");
+  await expect(account.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
+  await expect(account.getByText("Access not yet granted", { exact: true })).toBeVisible();
+  await expect(account.getByRole("button", { name: "Request access", exact: true })).toBeVisible();
+};
+
+const loginUnregistered = async (page: Page) => {
+  await login(page, "Account", "Sign in", "synthetic-outsider");
+  await expectUnregisteredAccount(page);
+};
+
 const readUnknownEndpoint = async (page: Page) =>
   apiReply<HostFailure>(await page.request.get("/api/service/not-present"));
 
@@ -314,10 +326,10 @@ test("ends all ClaimGrind browser sessions while allowing a fresh login afterwar
   }
   await seedSignedOut(page);
   await page.goto("/", { waitUntil: "commit" });
-  await login(page, "Request access", "Sign in", "synthetic-outsider");
+  await loginUnregistered(page);
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto("/people-history");
-  await expect(page.getByRole("heading", { name: "Request access" })).toBeVisible();
+  await expectUnregisteredAccount(page);
   await expect(page.getByRole("link", { name: "Access history" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Search cases" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
@@ -330,13 +342,13 @@ test("ends all ClaimGrind browser sessions while allowing a fresh login afterwar
     const second = await other.newPage();
     await seedSignedOut(second);
     await second.goto("/", { waitUntil: "commit" });
-    await login(second, "Request access", "Sign in", "synthetic-outsider");
+    await loginUnregistered(second);
     await signOut(page, page.getByRole("button", { name: "Sign out", exact: true }));
     await expectAnonymousSession(page);
     await expect(readSession(second)).resolves.toMatchObject({
       payload: { outcome: { data: { authenticated: true } } },
     });
-    await login(page, "Request access", "Sign in", "synthetic-outsider");
+    await loginUnregistered(page);
     await page
       .getByRole("button", { name: "End my ClaimGrind browser sessions", exact: true })
       .click();
@@ -381,7 +393,7 @@ test("ends all ClaimGrind browser sessions while allowing a fresh login afterwar
     const previousPath = page.url();
     const [fresh] = await Promise.all([page.context().waitForEvent("page"), signIn.click()]);
     try {
-      await login(fresh, "Request access", "Sign in", "synthetic-outsider");
+      await loginUnregistered(fresh);
       await expect(page).toHaveURL(previousPath);
       await expect(readSession(fresh)).resolves.toMatchObject({
         payload: { outcome: { data: { authenticated: true } } },
@@ -424,7 +436,7 @@ test("settles a committed lost termination after sign-in without ending the newe
   test.setTimeout(2 * freshLoginWorkflowTimeout);
   await seedSignedOut(page);
   await page.goto("/", { waitUntil: "commit" });
-  await login(page, "Request access", "Sign in", "synthetic-outsider");
+  await loginUnregistered(page);
   const action = "End my ClaimGrind browser sessions";
   const context = await browserRequest(page, "/api/context", {
     method: "POST",
@@ -573,7 +585,7 @@ test("settles a committed lost termination after sign-in without ending the newe
   expect(retirementCheck).toEqual({ ...JSON.parse(requests[0]!), "input:confirmRetirement": true });
   await expectAnonymousSession(page);
   await page.reload({ waitUntil: "commit" });
-  await login(page, "Request access", "Sign in", "synthetic-outsider");
+  await loginUnregistered(page);
   const resume = "Resume unconfirmed termination";
   await expect(
     page.getByRole("button", { name: "Start a new termination", exact: true }),
@@ -611,7 +623,7 @@ test("the installation header gates every own-session termination mode @engine",
   test.setTimeout(freshLoginWorkflowTimeout);
   await seedSignedOut(page);
   await page.goto("/", { waitUntil: "commit" });
-  await login(page, "Request access", "Sign in", "synthetic-outsider");
+  await loginUnregistered(page);
   const token = await sessionToken(page);
   const headers = { "Content-Type": "application/json", "X-ClaimGrind-Antiforgery": token };
   const scope = async () => {

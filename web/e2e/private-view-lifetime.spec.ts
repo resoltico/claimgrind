@@ -262,7 +262,8 @@ test("replacing the browser credential leaves an old account's held result maske
     const outsider = await replacement.newPage();
     await seedSignedOut(outsider);
     await outsider.goto("/", { waitUntil: "commit" });
-    await login(outsider, "Request access", "Sign in", "synthetic-outsider");
+    await login(outsider, "Account", "Sign in", "synthetic-outsider");
+    await expect(outsider.getByText("Access not yet granted", { exact: true })).toBeVisible();
 
     await openAuthenticated(page);
     const fact = `PRIOR-CREDENTIAL-${randomUUID().slice(0, 8)}`;
@@ -296,7 +297,9 @@ test("replacing the browser credential leaves an old account's held result maske
     await settled.promise;
     await expect(page.locator("body")).not.toContainText(fact);
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Request access" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
+    await expect(page.getByText("Access not yet granted", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Request access", exact: true })).toBeVisible();
     await expect(page.locator("body")).not.toContainText(fact);
   } finally {
     release.resolve();

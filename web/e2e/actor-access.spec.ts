@@ -132,7 +132,11 @@ test("unregistered human authenticates without gaining a wider grant", async ({
   try {
     const unknown = await context.newPage();
     await unknown.goto("/");
-    await login(unknown, "Request access", "Sign in", "synthetic-outsider");
+    await login(unknown, "Account", "Sign in", "synthetic-outsider");
+    await expect(unknown.getByText("Access not yet granted", { exact: true })).toBeVisible();
+    await expect(
+      unknown.getByRole("button", { name: "Request access", exact: true }),
+    ).toBeVisible();
     expect((await sessionToken(unknown)).length).toBeGreaterThan(0);
     await noCaseWorkspace(unknown);
     await opaqueCaseRefusal(unknown, fixture.reference);
@@ -268,7 +272,8 @@ test("revocation, disablement and rebinding retire only the affected authority",
     await context.clearCookies();
     await context.addCookies(statusCookies);
     await member.reload();
-    await expect(member.getByRole("heading", { name: "Sign in again", exact: true })).toBeVisible();
+    await expect(member.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
+    await expect(member.getByText("Sign-in required", { exact: true })).toBeVisible();
     await expect(
       member.getByRole("button", { name: "End my ClaimGrind browser sessions" }),
     ).toHaveCount(0);
