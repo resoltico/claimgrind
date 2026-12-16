@@ -58,28 +58,6 @@ let private authored (fixture: PublishedFixture.Fixture) =
     values["field:policyNumber"] <- JsonValue.Create "Rīga مطالبة 😀"
     Encoding.UTF8.GetBytes(request.ToJsonString()), operation
 
-/// Whether `text` shows `value` whole, with each non-empty continuation line starting at
-/// the column of the value's first line. The fixture's labels are ASCII.
-let private containsHanging (text: string) (value: string) =
-    let lines = value.Split '\n'
-
-    let rec from start =
-        match text.IndexOf(lines[0], start, StringComparison.Ordinal) with
-        | -1 -> false
-        | found ->
-            let indent = String(' ', found - (text.LastIndexOf('\n', max 0 (found - 1)) + 1))
-
-            let expected =
-                lines
-                |> Array.mapi (fun index line ->
-                    if index = 0 || line = "" then line else indent + line)
-                |> String.concat "\n"
-
-            String.CompareOrdinal(text, found, expected, 0, expected.Length) = 0
-            || from (found + 1)
-
-    from 0
-
 let private head (fixture: PublishedFixture.Fixture) =
     let result = fixture.Administration [ "head" ]
     Expect.equal result.ExitCode 0 "Authoritative head is available"
@@ -1122,13 +1100,17 @@ let publishedRelatedDirections =
                                 [ "case"; "notes"; b; "--format"; "text"; "--all"; "--details" ]
 
                         for note in notes do
-                            Expect.isTrue
-                                (containsHanging detail note)
-                                $"Case details contain the full note {note}:\n{detail}"
+                            let oneLine = note.Replace("\n", "\\u{000A}", StringComparison.Ordinal)
 
-                            Expect.isTrue
-                                (containsHanging notePage note)
-                                $"Notes details contain the full note {note}:\n{notePage}"
+                            Expect.stringContains
+                                detail
+                                oneLine
+                                "Redirected case details keep the whole note on one line"
+
+                            Expect.stringContains
+                                notePage
+                                oneLine
+                                "Redirected note pages keep the whole note on one line"
 
                         let actionDetail =
                             rendered

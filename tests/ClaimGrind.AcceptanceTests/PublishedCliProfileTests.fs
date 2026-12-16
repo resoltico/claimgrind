@@ -83,12 +83,22 @@ let private profile directory cli =
     let text = invoke cli environment [ "configure"; "--show" ]
     Expect.equal text.ExitCode 0 "Default text display succeeds"
     let rendered = Encoding.UTF8.GetString text.StandardOutput
-    Expect.stringContains rendered "Effective language:" "Text identifies the current language"
 
     Expect.stringContains
         rendered
-        "https://override.example.test/ (environment)"
+        "CLAIMGRIND_LANGUAGE\ten\tdefault"
+        "Text reports the effective language and its source"
+
+
+    Expect.stringContains
+        rendered
+        "CLAIMGRIND_SERVICE_URL\thttps://override.example.test/\tenvironment"
         "Text identifies effective settings and their sources"
+
+    Expect.stringContains
+        rendered
+        "CLAIMGRIND_OIDC_CLIENT_SECRET_FILE\tpresent\tenvironment"
+        "Text reports secret file presence and its source"
 
     Expect.isFalse (rendered.Contains secret) "Text never exposes the secret-file path"
     let shown = invoke cli environment [ "configure"; "--show"; "--format"; "json" ]
