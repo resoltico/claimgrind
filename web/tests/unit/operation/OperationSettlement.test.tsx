@@ -764,6 +764,31 @@ it.each([false, true])(
     expect(f.bodies).toHaveLength(2);
   },
 );
+it("keeps recovery and disables resend when lookup returns resource unavailable", async () => {
+  const f = await fixture(true, false, false, {
+    kind: "REJECTED",
+    rejection: {
+      kind: "REFUSED",
+      advice: {
+        message: { messageId: "diagnostic.RESOURCE_UNAVAILABLE", arguments: [] },
+        action: "ASK_FOR_ACCESS",
+      },
+    },
+  });
+  await act(() =>
+    Promise.try(() => {
+      f.get().checkOperation();
+    }),
+  );
+  await waitFor(() => {
+    expect(f.get().recoveryOnly).toBe(true);
+  });
+  await act(() => f.get().execute());
+  expect(f.get().phase).toBe("UNRESOLVED");
+  expect(f.records).toHaveLength(1);
+  expect(f.lookups).toHaveLength(1);
+  expect(f.bodies).toHaveLength(2);
+});
 it("does not attribute a colliding operation accepted by another actor to the original requester", async () => {
   const f = await fixture(true, false, false, {
     kind: "ACCEPTED",

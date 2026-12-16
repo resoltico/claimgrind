@@ -13,7 +13,7 @@ open ClaimGrind.Application.Contracts
 
 /// Absence becomes final only after confirmation under the same head lock as execution.
 module internal OperationQueries =
-    let private receipt (services: ServiceContext) (tx: ReadTx) operation discloseForeign =
+    let private receipt (services: ServiceContext) (tx: ReadTx) operation =
         task {
             let! caller = ExecutionEnvironment.requester tx services.Principal
 
@@ -45,15 +45,11 @@ module internal OperationQueries =
 
                     if
                         not own
-                        && (not discloseForeign
-                            || not (
-                                Engine.canObserve
-                                    services.Principal
-                                    caller
-                                    entry.Changes.Head.Aggregate
-                            ))
+                        && not (
+                            Engine.canObserve services.Principal caller entry.Changes.Head.Aggregate
+                        )
                     then
-                        return capture None (Outcome.Succeeded None)
+                        return capture None QueryResults.unavailable
                     else
                         match!
                             OperationStorage.find
@@ -91,7 +87,7 @@ module internal OperationQueries =
                         Work =
                             fun tx ->
                                 task {
-                                    let! found, disclosure = receipt services tx operation false
+                                    let! found, disclosure = receipt services tx operation
 
                                     match found with
                                     | Outcome.Succeeded(Some accepted) ->
@@ -179,7 +175,7 @@ module internal OperationQueries =
                             Work =
                                 fun tx ->
                                     task {
-                                        let! found = receipt services tx operation true
+                                        let! found = receipt services tx operation
                                         let! frontier = RegisterReads.expiredBefore tx ()
                                         return tx.ObservedAt, frontier, found
                                     }

@@ -629,7 +629,7 @@ let tests =
                             "Exactly the confirmed cutoff remains"
                     }
             }
-            testTask "hidden foreign case content is not loaded when checking own absence" {
+            testTask "a hidden acceptance is unavailable without loading the foreign case" {
                 return!
                     task {
                         let! db = PostgresFixture.create ()
@@ -697,13 +697,13 @@ let tests =
                         let reader = core db.Fixture observer
                         let! hiddenBefore = lookup reader operation
 
-                        let deadline =
-                            match hiddenBefore with
-                            | Outcome.Succeeded(OperationLookupResult.Pending finalAt) -> finalAt
-                            | other ->
-                                failtestf
-                                    "A foreign acceptance must be invisible to this caller: %A"
-                                    other
+                        let unavailable =
+                            Outcome.Rejected(Refusal.Access AccessRefusal.ResourceUnavailable)
+
+                        Expect.equal
+                            hiddenBefore
+                            unavailable
+                            "A recorded ID cannot be reported absent"
 
                         let! visibleBefore = lookup service operation
 
@@ -725,15 +725,24 @@ let tests =
                             1
                             "The corruption control changes the real case projection"
 
-                        let! hiddenAfter = lookup reader operation
+                        let expired = DateTimeOffset.UtcNow.AddMinutes(11.)
 
-                        match hiddenAfter with
-                        | Outcome.Succeeded(OperationLookupResult.Pending finalAt) ->
-                            Expect.equal
-                                finalAt
-                                deadline
-                                "Hidden content corruption cannot reveal acceptance or change the deadline"
-                        | other -> failtestf "Hidden case content must not be decoded: %A" other
+                        let later =
+                            ControlledStore(
+                                db.Fixture.Store,
+                                Some expired,
+                                None,
+                                None,
+                                None,
+                                readInstant = expired
+                            )
+
+                        let! hiddenAfter = lookup { reader with Store = later } operation
+
+                        Expect.equal
+                            hiddenAfter
+                            unavailable
+                            "After expiry, an undisclosed entry still prevents absence without decoding the case"
 
                         let! visibleAfter = lookup service operation
 

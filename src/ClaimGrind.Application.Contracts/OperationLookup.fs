@@ -2,7 +2,7 @@ namespace ClaimGrind.Application.Contracts
 
 open System
 
-/// PENDING/NOT_ACCEPTED describe the requester's account, never an undisclosed foreign acceptance.
+/// PENDING and NOT_ACCEPTED describe IDs absent from the ledger. An undisclosed entry is refused.
 [<RequireQualifiedAccess>]
 type OperationLookupResult =
     | Accepted of receipt: OperationReceipt * byRequester: bool

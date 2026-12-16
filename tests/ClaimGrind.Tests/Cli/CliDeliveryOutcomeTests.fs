@@ -53,6 +53,32 @@ let tests =
                             .ExitCode
                         expected
                         "Lookup outcome controls exit")
+            testCase "an unavailable lookup leaves CLI recovery open" (fun () ->
+                let request = frame "operation.get"
+
+                let response =
+                    admittedReply
+                        request
+                        (CliReplies.writeData
+                            Api.operationGet
+                            {
+                                OperationReply.OperationId =
+                                    Frames.operationId request |> Option.get
+                                Outcome =
+                                    Outcome.Rejected(
+                                        Refusal.Access AccessRefusal.ResourceUnavailable
+                                    )
+                            })
+
+                match response.Frame.Result with
+                | FrameResult.Reply reply ->
+                    let settlement = OperationSettlement.ofReply reply.Class
+                    Expect.equal settlement OperationSettlement.Refused "The read was refused"
+
+                    Expect.isFalse
+                        (OperationSettlement.isFinal settlement)
+                        "Keep the recovery record"
+                | _ -> failtest "The unavailable lookup is an admitted refusal")
             testCase "lookup text retains acceptance and pending deadline" (fun () ->
                 let accepted =
                     OperationText.getLinesWithDetails

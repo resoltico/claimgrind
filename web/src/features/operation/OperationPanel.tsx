@@ -75,7 +75,8 @@ const UnknownOperation = ({ model }: { model: OperationModel }) => {
     }
   }, [model.busy]);
   const metadata = pendingMetadata(model, p);
-  const reason = model.recoveryOnly ? "receiptUnavailable" : "outcomeUnknown";
+  const reason =
+    model.recoveryOnly && !model.disclosureRefused ? "receiptUnavailable" : "outcomeUnknown";
   const notice =
     model.notice?.kind === "local" && model.notice.reason === reason ? null : model.notice;
   return (

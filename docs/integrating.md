@@ -578,9 +578,10 @@ If delivery is uncertain in the live installation:
 5. Start a changed intent only after resolving the original outcome.
 
 In the live history, an accepted operation remains accepted even when current access or erasure
-withholds part or all of its receipt. A final `NOT_ACCEPTED` conclusively settles absence for the
-original ID. Treat `PENDING` and transport failures as unresolved. A lost reply alone is no basis
-for a replacement operation.
+withholds part or all of its receipt. A recorded ID outside the requester's visibility returns
+`RESOURCE_UNAVAILABLE`. Keep the original operation and pause resend while access is unresolved.
+A final `NOT_ACCEPTED` conclusively settles absence for the original ID. Treat `PENDING` and
+transport failures as unresolved. A lost reply alone is no basis for a replacement operation.
 
 After a restore, the same guarantees apply to earlier outcomes covered by the verified ledger prefix
 and expiry cutoff or by verified WAL replay. The operator must establish coverage of the particular

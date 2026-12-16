@@ -100,13 +100,15 @@ const lookupAction = (
       };
     }
   }
+  const disclosure = isDisclosureRefused(result);
   return {
     type: "REFUSE",
     identity,
     notice: resultNotice(result),
     target: null,
     uncertain: true,
-    disclosure: isDisclosureRefused(result),
+    recoveryOnly: disclosure,
+    disclosure,
   };
 };
 const runNetwork = async (
