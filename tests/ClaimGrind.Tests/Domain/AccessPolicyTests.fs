@@ -142,6 +142,21 @@ let private humanOnlyCapabilities () =
 
     Expect.isFalse (Access.humanOnlyRole Role.CaseHandler) "Services retain CASE_HANDLER admission"
 
+    let grant =
+        {
+            Role = Role.CaseHandler
+            Scope = Scope.Installation
+        }
+
+    Expect.equal
+        (Access.restrictedGrantCapabilities PrincipalKind.Service grant)
+        [ Capability.ManageCaseWork ]
+        "Review and receipt describe exactly the service restriction"
+
+    Expect.isEmpty
+        (Access.restrictedGrantCapabilities PrincipalKind.Human grant)
+        "The same grant has no human capability restriction"
+
     let current =
         actor
             service

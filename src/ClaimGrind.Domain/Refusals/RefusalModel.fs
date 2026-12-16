@@ -89,7 +89,7 @@ type PeopleRefusal =
     | ActorAlreadyRegistered
     | ActorUnknown
     | ActorChanged
-    | HumanPrincipalRequired
+    | HumanPrincipalRequired of ActorGrant
     | RoleScopeNotApplicable
     | IdentityReserved
 
@@ -149,7 +149,7 @@ module Refusal =
         | Refusal.Case(CaseRefusal.NotOffered _)
         | Refusal.Reminder(ReminderRuleRefusal.NotOffered _) -> true
         | Refusal.Case(CaseRefusal.AssigneeUnavailable | CaseRefusal.FamilyChanged | CaseRefusal.CorrectionRequiresExistingValue | CaseRefusal.PaymentNotFound | CaseRefusal.PartyLimit | CaseRefusal.SelfLink | CaseRefusal.DuplicateLink | CaseRefusal.LinkLimitReached)
-        | Refusal.People(PeopleRefusal.LastOwner | PeopleRefusal.DistinctOwnerRequired | PeopleRefusal.ActorAlreadyRegistered | PeopleRefusal.ActorUnknown | PeopleRefusal.ActorChanged | PeopleRefusal.HumanPrincipalRequired | PeopleRefusal.RoleScopeNotApplicable | PeopleRefusal.IdentityReserved)
+        | Refusal.People(PeopleRefusal.LastOwner | PeopleRefusal.DistinctOwnerRequired | PeopleRefusal.ActorAlreadyRegistered | PeopleRefusal.ActorUnknown | PeopleRefusal.ActorChanged | PeopleRefusal.HumanPrincipalRequired _ | PeopleRefusal.RoleScopeNotApplicable | PeopleRefusal.IdentityReserved)
         | Refusal.Access(AccessRefusal.ResourceUnavailable | AccessRefusal.NotAuthorized _ | AccessRefusal.HumanAccountRequired _ | AccessRefusal.RequesterNotActive _)
         | Refusal.InvalidInput _
         | Refusal.RevisionConflict _

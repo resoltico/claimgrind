@@ -550,8 +550,8 @@
     "machineMade": true
   },
   "diagnostic.HUMAN_PRINCIPAL_REQUIRED": {
-    "text": "사람 계정만 이 역할을 가질 수 있습니다.",
-    "source": "85bbe298ed56",
+    "text": "{role} 역할에는 사람 계정이 필요합니다.",
+    "source": "96e46b8be710",
     "machineMade": true
   },
   "diagnostic.IDEMPOTENCY_CONFLICT": {

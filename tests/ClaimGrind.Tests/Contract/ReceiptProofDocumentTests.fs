@@ -28,6 +28,47 @@ let tests =
         "human operation proofs"
         [
             testCase
+                "grant receipts show the receiving account's unavailable capabilities"
+                (fun () ->
+                    let receipt = ResponseExamples.peopleReceipt
+
+                    let grant =
+                        {
+                            Role = Role.CaseHandler
+                            Scope = Scope.Installation
+                        }
+
+                    let item =
+                        match receipt.Subject with
+                        | ReceiptSubject.People value -> value
+                        | _ -> failtest "Expected a people receipt"
+
+                    let restricted kind =
+                        { receipt with
+                            Subject =
+                                ReceiptSubject.People
+                                    { item with
+                                        RestrictedGrants =
+                                            GrantRestriction.forGrants kind [ grant ]
+                                    }
+                        }
+                        |> HumanReceiptDocument.ofCore
+                        |> _.Screen
+                        |> entries
+                        |> List.map snd
+                        |> List.filter (fun entry ->
+                            entry.LabelId = "label.review.restrictedCapabilities")
+                        |> List.map _.Value
+
+                    Expect.equal
+                        (restricted PrincipalKind.Service)
+                        [ PresentedValue.Codes("capability", [ "MANAGE_CASE_WORK" ]) ]
+                        "The accepted role's restriction is shown without a separate review"
+
+                    Expect.isEmpty
+                        (restricted PrincipalKind.Human)
+                        "Human grants show no such restriction")
+            testCase
                 "compound people receipt keeps stable unique provenance and hash in details"
                 (fun () ->
                     let template = ResponseExamples.peopleReceipt
@@ -64,6 +105,7 @@ let tests =
                             Subject =
                                 ReceiptSubject.People
                                     {
+                                        RestrictedGrants = []
                                         Grants = []
                                         TargetActor = PeopleTargetDisclosure.Disclosed actor
                                         Act = (TaskId.ofLiteral "people.admit")
@@ -124,6 +166,7 @@ let tests =
                             Subject =
                                 ReceiptSubject.People
                                     {
+                                        RestrictedGrants = []
                                         Grants = []
                                         TargetActor = PeopleTargetDisclosure.Withheld actor.ActorId
                                         Act = (TaskId.ofLiteral "people.admit")

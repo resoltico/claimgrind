@@ -64,6 +64,7 @@ let peopleReceipt =
         Subject =
             ReceiptSubject.People
                 {
+                    RestrictedGrants = []
                     Grants = []
                     TargetActor = PeopleTargetDisclosure.Disclosed actor
                     Act = (TaskId.ofLiteral "people.provisionOwner")

@@ -50,10 +50,30 @@ module PeopleTargetDisclosure =
         | PeopleTargetDisclosure.Disclosed actor -> actor.ActorId
         | PeopleTargetDisclosure.Withheld actor -> actor
 
+type GrantRestriction =
+    {
+        Grant: ActorGrant
+        Capabilities: Capability list
+    }
+
+module GrantRestriction =
+    let forGrants kind grants =
+        grants
+        |> List.choose (fun grant ->
+            match Access.restrictedGrantCapabilities kind grant with
+            | [] -> None
+            | capabilities ->
+                Some
+                    {
+                        Grant = grant
+                        Capabilities = capabilities
+                    })
+
 type PeopleReceipt =
     {
         Effects: PeopleReceiptEffect list
         Grants: ActorGrant list
+        RestrictedGrants: GrantRestriction list
         TargetActor: PeopleTargetDisclosure
         Act: TaskId
     }

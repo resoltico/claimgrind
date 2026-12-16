@@ -142,5 +142,13 @@ let tests =
                         (Some state)
                         (personBinding state)
                         (grantInputs Role.DataSteward "INSTALLATION")
-                    |> expectRefusal (Refusal.People PeopleRefusal.HumanPrincipalRequired))
+                    |> expectRefusal (
+                        Refusal.People(
+                            PeopleRefusal.HumanPrincipalRequired
+                                {
+                                    Role = Role.DataSteward
+                                    Scope = Scope.Installation
+                                }
+                        )
+                    ))
         ]

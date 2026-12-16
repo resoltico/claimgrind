@@ -680,7 +680,7 @@
     "terms": []
   },
   "diagnostic.HUMAN_PRINCIPAL_REQUIRED": {
-    "text": "Only a human account can have this role.",
+    "text": "The {role} role requires a human account.",
     "terms": [
       "account"
     ]

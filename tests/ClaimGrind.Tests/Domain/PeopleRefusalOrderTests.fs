@@ -316,7 +316,16 @@ let private ordering () =
                 EnabledOwners = 1
                 Actors = 5
                 Current = None
-                Expected = Some(Refusal.People PeopleRefusal.HumanPrincipalRequired)
+                Expected =
+                    Some(
+                        Refusal.People(
+                            PeopleRefusal.HumanPrincipalRequired
+                                {
+                                    Role = Role.Owner
+                                    Scope = Scope.Installation
+                                }
+                        )
+                    )
             }
             {
                 Name = "revoke service owner role even without a grant"
@@ -346,7 +355,16 @@ let private ordering () =
                 EnabledOwners = 1
                 Actors = 5
                 Current = Some knownCase
-                Expected = Some(Refusal.People PeopleRefusal.HumanPrincipalRequired)
+                Expected =
+                    Some(
+                        Refusal.People(
+                            PeopleRefusal.HumanPrincipalRequired
+                                {
+                                    Role = Role.DataSteward
+                                    Scope = Scope.Case knownCase
+                                }
+                        )
+                    )
             }
             {
                 Name = "service case handler"
@@ -476,7 +494,16 @@ let private ordering () =
                 EnabledOwners = 0
                 Actors = 0
                 Current = None
-                Expected = Some(Refusal.People PeopleRefusal.HumanPrincipalRequired)
+                Expected =
+                    Some(
+                        Refusal.People(
+                            PeopleRefusal.HumanPrincipalRequired
+                                {
+                                    Role = Role.Owner
+                                    Scope = Scope.Installation
+                                }
+                        )
+                    )
             }
             {
                 Name = "provision existing human installation"

@@ -519,7 +519,15 @@ let internal boundary fixture =
 
         Expect.equal
             wrongKind.Outcome
-            (ExecuteResult.Rejected(Refusal.People PeopleRefusal.HumanPrincipalRequired))
+            (ExecuteResult.Rejected(
+                Refusal.People(
+                    PeopleRefusal.HumanPrincipalRequired
+                        {
+                            Role = Role.Owner
+                            Scope = Scope.Installation
+                        }
+                )
+            ))
             "Principal-kind restrictions are unchanged"
     }
 

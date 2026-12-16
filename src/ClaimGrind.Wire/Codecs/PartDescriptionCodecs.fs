@@ -10,26 +10,27 @@ module PartDescriptionCodecs =
     open Codec
     open ResponseScalars
 
-    let private scope =
-        tagged
-            "AcceptedGrantScope"
-            [
-                unitVariant "INSTALLATION" Scope.Installation
-                variant
-                    "CASE"
-                    Scope.Case
-                    (function
-                    | Scope.Case id -> Some id
-                    | _ -> None)
-                    (record id |> field "caseId" id caseId)
-            ]
-
     let grant =
         (record (fun v0 v1 -> { ActorGrant.Role = v0; Scope = v1 }): Fields<ActorGrant, _>)
         |> field "role" _.Role (VocabularyCodec.create Role.vocabulary)
-        |> field "scope" _.Scope (scope)
+        |> field "scope" _.Scope acceptedGrantScope
         |> build
         |> named "ActorGrant"
+
+    let grantRestriction =
+        (record (fun grant capabilities ->
+            {
+                GrantRestriction.Grant = grant
+                Capabilities = capabilities
+            })
+        : Fields<GrantRestriction, _>)
+        |> field "grant" _.Grant grant
+        |> field
+            "capabilities"
+            _.Capabilities
+            (boundedList 1 Capability.all.Length (VocabularyCodec.create Capability.vocabulary))
+        |> build
+        |> named "GrantRestriction"
 
     let assignment =
         (record (fun v0 v1 v2 ->

@@ -416,7 +416,8 @@ Payment and correction reviews explain when the entry uses a different currency 
 The payment section explains that non-decision-currency balances are excluded from coverage.
 
 Human-only case actions return `HUMAN_ACCOUNT_REQUIRED` for service accounts with access to the case.
-Grant and admission reviews show the capabilities that the principal kind cannot exercise.
+Grant and admission reviews and receipts show capabilities unavailable to the receiving account.
+`HUMAN_PRINCIPAL_REQUIRED` includes the role and scope that require a human account.
 
 Use `receivedDate` for the date the office received the claim. Registration facts other than the
 reference are optional. Claimed money is an optional pair. Party rows and edits use the supplied

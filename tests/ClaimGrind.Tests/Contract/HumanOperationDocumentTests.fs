@@ -238,6 +238,7 @@ let tests =
                         Subject =
                             ReceiptSubject.People
                                 {
+                                    RestrictedGrants = []
                                     Grants = []
                                     TargetActor = PeopleTargetDisclosure.Disclosed actor
                                     Act = (TaskId.ofLiteral "people.disable")

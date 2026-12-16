@@ -59,5 +59,13 @@ let tests =
                         None
                         (Binding.PeopleNew Revision.zero)
                         (bootstrapInputs service)
-                    |> expectRefusal (Refusal.People PeopleRefusal.HumanPrincipalRequired))
+                    |> expectRefusal (
+                        Refusal.People(
+                            PeopleRefusal.HumanPrincipalRequired
+                                {
+                                    Role = Role.Owner
+                                    Scope = Scope.Installation
+                                }
+                        )
+                    ))
         ]

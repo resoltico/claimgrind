@@ -29,32 +29,68 @@ type ReviewedCapability =
 
 module Access =
     // Roles, principal restrictions and scoped capabilities have one domain owner.
-    let policy =
+    type private RoleDeclaration =
+        {
+            Capabilities: Capability list
+            HumanOnly: bool
+        }
+
+    let private declaration =
         function
-        | Role.Owner -> [ Capability.ManageAccess; Capability.ReadAccess ]
-        | Role.CaseReader -> [ Capability.ReadCase; Capability.ReadHistory ]
-        | Role.CaseRegistrar -> [ Capability.ReadCase; Capability.ReadHistory; Capability.Register ]
+        | Role.Owner ->
+            {
+                Capabilities = [ Capability.ManageAccess; Capability.ReadAccess ]
+                HumanOnly = true
+            }
+        | Role.CaseReader ->
+            {
+                Capabilities = [ Capability.ReadCase; Capability.ReadHistory ]
+                HumanOnly = false
+            }
+        | Role.CaseRegistrar ->
+            {
+                Capabilities = [ Capability.ReadCase; Capability.ReadHistory; Capability.Register ]
+                HumanOnly = false
+            }
         | Role.CaseHandler ->
-            [
-                Capability.ReadCase
-                Capability.ReadHistory
-                Capability.ReadHistoryFull
-                Capability.Register
-                Capability.Decide
-                Capability.Close
-                Capability.ManageCaseWork
-            ]
+            {
+                Capabilities =
+                    [
+                        Capability.ReadCase
+                        Capability.ReadHistory
+                        Capability.ReadHistoryFull
+                        Capability.Register
+                        Capability.Decide
+                        Capability.Close
+                        Capability.ManageCaseWork
+                    ]
+                HumanOnly = false
+            }
         | Role.PaymentRecorder ->
-            [ Capability.ReadCase; Capability.ReadHistory; Capability.RecordPayment ]
-        | Role.DataSteward -> [ Capability.ReadCase; Capability.ReadHistory; Capability.Steward ]
+            {
+                Capabilities =
+                    [ Capability.ReadCase; Capability.ReadHistory; Capability.RecordPayment ]
+                HumanOnly = false
+            }
+        | Role.DataSteward ->
+            {
+                Capabilities = [ Capability.ReadCase; Capability.ReadHistory; Capability.Steward ]
+                HumanOnly = true
+            }
         | Role.Auditor ->
-            [
-                Capability.ReadCase
-                Capability.ReadHistory
-                Capability.ReadHistoryFull
-                Capability.ReadAccess
-                Capability.ReadDisclosureTrail
-            ]
+            {
+                Capabilities =
+                    [
+                        Capability.ReadCase
+                        Capability.ReadHistory
+                        Capability.ReadHistoryFull
+                        Capability.ReadAccess
+                        Capability.ReadDisclosureTrail
+                    ]
+                HumanOnly = false
+            }
+
+    let policy role = (declaration role).Capabilities
 
     let roles = Role.all
 
@@ -99,15 +135,7 @@ module Access =
         | Capability.ReadAccess
         | Capability.ReadDisclosureTrail -> false
 
-    let humanOnlyRole =
-        function
-        | Role.Owner
-        | Role.DataSteward -> true
-        | Role.CaseReader
-        | Role.CaseRegistrar
-        | Role.CaseHandler
-        | Role.PaymentRecorder
-        | Role.Auditor -> false
+    let humanOnlyRole role = (declaration role).HumanOnly
 
     let invalidRoles principal =
         if PrincipalKey.isHuman principal then
@@ -115,8 +143,8 @@ module Access =
         else
             roles |> List.filter humanOnlyRole
 
-    let restrictedGrantCapabilities principal (grant: ActorGrant) =
-        if PrincipalKey.isHuman principal then
+    let restrictedGrantCapabilities kind (grant: ActorGrant) =
+        if kind = PrincipalKind.Human then
             []
         else
             let scope =
@@ -140,7 +168,7 @@ module Access =
             | Scope.Case _ -> ScopeKind.Case
 
         if humanOnlyRole grant.Role && not (PrincipalKey.isHuman principal) then
-            Some PeopleRefusal.HumanPrincipalRequired
+            Some(PeopleRefusal.HumanPrincipalRequired grant)
         elif not (List.contains kind (roleScopes grant.Role)) then
             Some PeopleRefusal.RoleScopeNotApplicable
         else

@@ -550,8 +550,8 @@
     "machineMade": true
   },
   "diagnostic.HUMAN_PRINCIPAL_REQUIRED": {
-    "text": "Solo una cuenta humana puede tener este rol.",
-    "source": "85bbe298ed56",
+    "text": "El rol {role} requiere una cuenta humana.",
+    "source": "96e46b8be710",
     "machineMade": true
   },
   "diagnostic.IDEMPOTENCY_CONFLICT": {

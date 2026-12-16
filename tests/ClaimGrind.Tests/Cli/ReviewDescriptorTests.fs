@@ -275,6 +275,7 @@ let reviews =
                             Subject =
                                 ReceiptSubject.People
                                     {
+                                        RestrictedGrants = []
                                         Act = (TaskId.ofLiteral "people.disable")
                                         Grants = []
                                         TargetActor = PeopleTargetDisclosure.Withheld identity

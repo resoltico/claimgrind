@@ -99,6 +99,7 @@ let private receipt: OperationReceipt =
         Subject =
             ReceiptSubject.People
                 {
+                    RestrictedGrants = []
                     Grants = []
                     TargetActor = PeopleTargetDisclosure.Withheld(CaseFixtures.actorId id)
                     Act = (TaskId.ofLiteral "people.register")

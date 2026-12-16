@@ -173,9 +173,26 @@ module DiagnosticCodecs =
         ]
 
     let private peopleVariants =
-        familyVariants "" Refusal.People (function
+        (familyVariants "" Refusal.People (function
             | Refusal.People value -> Some value
-            | _ -> None)
+            | _ -> None))
+        @ [
+            variant
+                "HUMAN_PRINCIPAL_REQUIRED"
+                (PeopleRefusal.HumanPrincipalRequired >> Refusal.People)
+                (function
+                | Refusal.People(PeopleRefusal.HumanPrincipalRequired grant) -> Some grant
+                | _ -> None)
+                ((record (fun role scope ->
+                    {
+                        ActorGrant.Role = role
+                        Scope = scope
+                    })
+                 : Fields<ActorGrant, _>)
+                 |> actionField RecommendedAction.CorrectInput
+                 |> field "role" _.Role (VocabularyCodec.create Role.vocabulary)
+                 |> field "scope" _.Scope ResponseScalars.acceptedGrantScope)
+        ]
 
     let private accessVariants =
         (familyVariants "" Refusal.Access (function

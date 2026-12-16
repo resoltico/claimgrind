@@ -360,7 +360,7 @@ module internal Fold =
     let private rejected =
         function
         | Rejection.InvalidState violation -> FoldProblem.State violation
-        | Rejection.Refused(Refusal.People PeopleRefusal.HumanPrincipalRequired) ->
+        | Rejection.Refused(Refusal.People(PeopleRefusal.HumanPrincipalRequired _)) ->
             FoldProblem.TargetHumanRequired
         | _ -> FoldProblem.Decision
 

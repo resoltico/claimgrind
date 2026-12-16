@@ -550,8 +550,8 @@
     "machineMade": true
   },
   "diagnostic.HUMAN_PRINCIPAL_REQUIRED": {
-    "text": "只有用户账户可以拥有此角色。",
-    "source": "85bbe298ed56",
+    "text": "{role}角色需要用户账户。",
+    "source": "96e46b8be710",
     "machineMade": true
   },
   "diagnostic.IDEMPOTENCY_CONFLICT": {

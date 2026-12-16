@@ -179,6 +179,11 @@ module ReceiptScreen =
         []
 
     let peopleReceipt (item: PeopleReceipt) =
+        let scope =
+            function
+            | Scope.Installation -> code ScopeKind.vocabulary ScopeKind.Installation
+            | Scope.Case id -> PresentedValue.Identifier(CaseId.format id)
+
         [
             receiptHeader None (PresentedValue.Message("task." + TaskId.token item.Act + ".label"))
             section
@@ -232,10 +237,25 @@ module ReceiptScreen =
                            ("grant." + string index + ".scope")
                            "input.scope.label"
                            Prominence.Primary
-                           (match grant.Scope with
-                            | Scope.Installation ->
-                                code ScopeKind.vocabulary ScopeKind.Installation
-                            | Scope.Case id -> PresentedValue.Identifier(CaseId.format id))
+                           (scope grant.Scope)
+                   ]))
+        @ (item.RestrictedGrants
+           |> List.mapi (fun index restriction ->
+               let key = "restrictedGrant." + string index
+
+               section
+                   "label.review.principalRestrictions"
+                   [
+                       value
+                           (key + ".scope")
+                           (Vocabulary.messageKey Role.vocabulary restriction.Grant.Role "label")
+                           Prominence.Primary
+                           (scope restriction.Grant.Scope)
+                       value
+                           (key + ".capabilities")
+                           "label.review.restrictedCapabilities"
+                           Prominence.Primary
+                           (codes Capability.vocabulary restriction.Capabilities)
                    ])),
         [
             value

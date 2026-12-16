@@ -54,6 +54,21 @@ module ResponseScalars =
     let operationId = RequestCodecs.operationId
 
     let caseId = RequestCodecs.caseId
+
+    let internal acceptedGrantScope =
+        tagged
+            "AcceptedGrantScope"
+            [
+                unitVariant "INSTALLATION" Scope.Installation
+                variant
+                    "CASE"
+                    Scope.Case
+                    (function
+                    | Scope.Case id -> Some id
+                    | _ -> None)
+                    (record id |> field "caseId" id caseId)
+            ]
+
     let noteId = uuid |> map (NoteId.create >> Option.get) NoteId.value
     let linkId = uuid |> map (LinkId.create >> Option.get) LinkId.value
     let reminderId = uuid |> map (ReminderId.create >> Option.get) ReminderId.value

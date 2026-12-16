@@ -550,8 +550,8 @@
     "machineMade": true
   },
   "diagnostic.HUMAN_PRINCIPAL_REQUIRED": {
-    "text": "يمكن لحساب بشري فقط الحصول على هذا الدور.",
-    "source": "85bbe298ed56",
+    "text": "يتطلب دور {role} حسابًا بشريًا.",
+    "source": "96e46b8be710",
     "machineMade": true
   },
   "diagnostic.IDEMPOTENCY_CONFLICT": {

@@ -74,7 +74,15 @@ let private decide retained context (environment: PersonEnvironment) state bindi
                     [ PersonRules.create context principal profile [ ownerGrant ] ])
         | Some person, Binding.People _ ->
             if not (PrincipalKey.isHuman person.Actor.Principal) then
-                Error(Refusal.People PeopleRefusal.HumanPrincipalRequired)
+                Error(
+                    Refusal.People(
+                        PeopleRefusal.HumanPrincipalRequired
+                            {
+                                Role = Role.Owner
+                                Scope = Scope.Installation
+                            }
+                    )
+                )
             else
                 let grants =
                     if Map.containsKey ownerGrant person.Grants then

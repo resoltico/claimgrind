@@ -24939,6 +24939,9 @@
           },
           {
             "$ref": "#/components/schemas/DataRejection.HUMAN_ACCOUNT_REQUIRED"
+          },
+          {
+            "$ref": "#/components/schemas/DataRejection.HUMAN_PRINCIPAL_REQUIRED"
           }
         ],
         "discriminator": {
@@ -24964,7 +24967,6 @@
             "DUPLICATE_LINK": "#/components/schemas/DataRejection.CORRECTION_REQUIRES_EXISTING_VALUE",
             "LINK_LIMIT_REACHED": "#/components/schemas/DataRejection.CORRECTION_REQUIRES_EXISTING_VALUE",
             "DISCLOSURE_DATE_RANGE": "#/components/schemas/DataRejection.CORRECTION_REQUIRES_EXISTING_VALUE",
-            "HUMAN_PRINCIPAL_REQUIRED": "#/components/schemas/DataRejection.CORRECTION_REQUIRES_EXISTING_VALUE",
             "ROLE_SCOPE_NOT_APPLICABLE": "#/components/schemas/DataRejection.CORRECTION_REQUIRES_EXISTING_VALUE",
             "IDENTITY_RESERVED": "#/components/schemas/DataRejection.CORRECTION_REQUIRES_EXISTING_VALUE",
             "NOT_OFFERED": "#/components/schemas/DataRejection.NOT_OFFERED",
@@ -24979,7 +24981,8 @@
             "RESOURCE_UNAVAILABLE": "#/components/schemas/DataRejection.RESOURCE_UNAVAILABLE",
             "REQUESTER_NOT_ACTIVE": "#/components/schemas/DataRejection.REQUESTER_NOT_ACTIVE",
             "NOT_AUTHORIZED": "#/components/schemas/DataRejection.NOT_AUTHORIZED",
-            "HUMAN_ACCOUNT_REQUIRED": "#/components/schemas/DataRejection.HUMAN_ACCOUNT_REQUIRED"
+            "HUMAN_ACCOUNT_REQUIRED": "#/components/schemas/DataRejection.HUMAN_ACCOUNT_REQUIRED",
+            "HUMAN_PRINCIPAL_REQUIRED": "#/components/schemas/DataRejection.HUMAN_PRINCIPAL_REQUIRED"
           }
         }
       },
@@ -25100,7 +25103,6 @@
               "DUPLICATE_LINK",
               "LINK_LIMIT_REACHED",
               "DISCLOSURE_DATE_RANGE",
-              "HUMAN_PRINCIPAL_REQUIRED",
               "ROLE_SCOPE_NOT_APPLICABLE",
               "IDENTITY_RESERVED"
             ]
@@ -25164,6 +25166,38 @@
           "code",
           "action",
           "capability"
+        ]
+      },
+      "DataRejection.HUMAN_PRINCIPAL_REQUIRED": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "const": "HUMAN_PRINCIPAL_REQUIRED"
+          },
+          "action": {
+            "const": "CORRECT_INPUT"
+          },
+          "role": {
+            "enum": [
+              "OWNER",
+              "CASE_READER",
+              "CASE_REGISTRAR",
+              "CASE_HANDLER",
+              "PAYMENT_RECORDER",
+              "DATA_STEWARD",
+              "AUDITOR"
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/AcceptedGrantScope"
+          }
+        },
+        "required": [
+          "code",
+          "action",
+          "role",
+          "scope"
         ]
       },
       "DataRejection.IDEMPOTENCY_CONFLICT": {
@@ -27157,6 +27191,40 @@
           "scope",
           "grantedAt",
           "grantedBy"
+        ]
+      },
+      "GrantRestriction": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "grant": {
+            "$ref": "#/components/schemas/ActorGrant"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "READ_CASE",
+                "READ_HISTORY",
+                "READ_HISTORY_FULL",
+                "MANAGE_CASE_WORK",
+                "REGISTER",
+                "DECIDE",
+                "RECORD_PAYMENT",
+                "CLOSE",
+                "STEWARD",
+                "MANAGE_ACCESS",
+                "READ_ACCESS",
+                "READ_DISCLOSURE_TRAIL"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 12
+          }
+        },
+        "required": [
+          "grant",
+          "capabilities"
         ]
       },
       "GrantScope": {
@@ -36930,6 +36998,14 @@
             "minItems": 0,
             "maxItems": 48
           },
+          "restrictedGrants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrantRestriction"
+            },
+            "minItems": 0,
+            "maxItems": 48
+          },
           "effects": {
             "type": "array",
             "items": {
@@ -39682,40 +39758,6 @@
           "after"
         ]
       },
-      "ReviewedGrantRestriction": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "grant": {
-            "$ref": "#/components/schemas/ActorGrant"
-          },
-          "capabilities": {
-            "type": "array",
-            "items": {
-              "enum": [
-                "READ_CASE",
-                "READ_HISTORY",
-                "READ_HISTORY_FULL",
-                "MANAGE_CASE_WORK",
-                "REGISTER",
-                "DECIDE",
-                "RECORD_PAYMENT",
-                "CLOSE",
-                "STEWARD",
-                "MANAGE_ACCESS",
-                "READ_ACCESS",
-                "READ_DISCLOSURE_TRAIL"
-              ]
-            },
-            "minItems": 1,
-            "maxItems": 12
-          }
-        },
-        "required": [
-          "grant",
-          "capabilities"
-        ]
-      },
       "ReviewedPeopleAccess": {
         "type": "object",
         "additionalProperties": false,
@@ -39734,7 +39776,7 @@
           "restrictedGrants": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ReviewedGrantRestriction"
+              "$ref": "#/components/schemas/GrantRestriction"
             },
             "minItems": 0,
             "maxItems": 48
@@ -39833,6 +39875,9 @@
           },
           {
             "$ref": "#/components/schemas/ScopedDiagnostic.HUMAN_ACCOUNT_REQUIRED"
+          },
+          {
+            "$ref": "#/components/schemas/ScopedDiagnostic.HUMAN_PRINCIPAL_REQUIRED"
           }
         ],
         "discriminator": {
@@ -39856,7 +39901,6 @@
             "DUPLICATE_LINK": "#/components/schemas/ScopedDiagnostic.CORRECTION_REQUIRES_EXISTING_VALUE",
             "LINK_LIMIT_REACHED": "#/components/schemas/ScopedDiagnostic.CORRECTION_REQUIRES_EXISTING_VALUE",
             "DISCLOSURE_DATE_RANGE": "#/components/schemas/ScopedDiagnostic.CORRECTION_REQUIRES_EXISTING_VALUE",
-            "HUMAN_PRINCIPAL_REQUIRED": "#/components/schemas/ScopedDiagnostic.CORRECTION_REQUIRES_EXISTING_VALUE",
             "ROLE_SCOPE_NOT_APPLICABLE": "#/components/schemas/ScopedDiagnostic.CORRECTION_REQUIRES_EXISTING_VALUE",
             "IDENTITY_RESERVED": "#/components/schemas/ScopedDiagnostic.CORRECTION_REQUIRES_EXISTING_VALUE",
             "NOT_OFFERED": "#/components/schemas/ScopedDiagnostic.NOT_OFFERED",
@@ -39871,7 +39915,8 @@
             "RESOURCE_UNAVAILABLE": "#/components/schemas/ScopedDiagnostic.RESOURCE_UNAVAILABLE",
             "REQUESTER_NOT_ACTIVE": "#/components/schemas/ScopedDiagnostic.REQUESTER_NOT_ACTIVE",
             "NOT_AUTHORIZED": "#/components/schemas/ScopedDiagnostic.NOT_AUTHORIZED",
-            "HUMAN_ACCOUNT_REQUIRED": "#/components/schemas/ScopedDiagnostic.HUMAN_ACCOUNT_REQUIRED"
+            "HUMAN_ACCOUNT_REQUIRED": "#/components/schemas/ScopedDiagnostic.HUMAN_ACCOUNT_REQUIRED",
+            "HUMAN_PRINCIPAL_REQUIRED": "#/components/schemas/ScopedDiagnostic.HUMAN_PRINCIPAL_REQUIRED"
           }
         }
       },
@@ -39972,7 +40017,6 @@
               "DUPLICATE_LINK",
               "LINK_LIMIT_REACHED",
               "DISCLOSURE_DATE_RANGE",
-              "HUMAN_PRINCIPAL_REQUIRED",
               "ROLE_SCOPE_NOT_APPLICABLE",
               "IDENTITY_RESERVED"
             ]
@@ -40036,6 +40080,38 @@
           "code",
           "action",
           "capability"
+        ]
+      },
+      "ScopedDiagnostic.HUMAN_PRINCIPAL_REQUIRED": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "const": "HUMAN_PRINCIPAL_REQUIRED"
+          },
+          "action": {
+            "const": "CORRECT_INPUT"
+          },
+          "role": {
+            "enum": [
+              "OWNER",
+              "CASE_READER",
+              "CASE_REGISTRAR",
+              "CASE_HANDLER",
+              "PAYMENT_RECORDER",
+              "DATA_STEWARD",
+              "AUDITOR"
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/AcceptedGrantScope"
+          }
+        },
+        "required": [
+          "code",
+          "action",
+          "role",
+          "scope"
         ]
       },
       "ScopedDiagnostic.IDEMPOTENCY_CONFLICT": {

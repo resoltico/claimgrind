@@ -89,7 +89,15 @@ module internal PersonRules =
             then
                 Error(Refusal.People PeopleRefusal.ActorAlreadyRegistered)
             elif provision && not (PrincipalKey.isHuman principal) then
-                Error(Refusal.People PeopleRefusal.HumanPrincipalRequired)
+                Error(
+                    Refusal.People(
+                        PeopleRefusal.HumanPrincipalRequired
+                            {
+                                Role = Role.Owner
+                                Scope = Scope.Installation
+                            }
+                    )
+                )
             else
                 Ok())
 

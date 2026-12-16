@@ -71,7 +71,7 @@ module Refusals =
         | Refusal.IdempotencyConflict -> RecommendedAction.StopAndInvestigate
         | Refusal.AttachmentPreviewUnavailable
         | Refusal.NoChanges -> RecommendedAction.NoneRequired
-        | Refusal.People(PeopleRefusal.HumanPrincipalRequired | PeopleRefusal.RoleScopeNotApplicable | PeopleRefusal.IdentityReserved) ->
+        | Refusal.People(PeopleRefusal.HumanPrincipalRequired _ | PeopleRefusal.RoleScopeNotApplicable | PeopleRefusal.IdentityReserved) ->
             RecommendedAction.CorrectInput
         | Refusal.People PeopleRefusal.ActorChanged -> RecommendedAction.RefreshPrecondition
         | Refusal.RevisionConflict _

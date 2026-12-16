@@ -101,11 +101,12 @@ module ReceiptCodecs =
             ]
 
     let private peopleFields =
-        (record (fun target act grants effects ->
+        (record (fun target act grants restrictions effects ->
             {
                 PeopleReceipt.TargetActor = target
                 Act = act
                 Grants = defaultArg grants []
+                RestrictedGrants = defaultArg restrictions []
                 Effects = effects
             })
         : Fields<PeopleReceipt, _>)
@@ -115,6 +116,14 @@ module ReceiptCodecs =
             "grants"
             (fun receipt -> if receipt.Grants.IsEmpty then None else Some receipt.Grants)
             (list PeopleAdmission.MaximumGrants PartDescriptionCodecs.grant)
+        |> optionalField
+            "restrictedGrants"
+            (fun receipt ->
+                if receipt.RestrictedGrants.IsEmpty then
+                    None
+                else
+                    Some receipt.RestrictedGrants)
+            (list PeopleAdmission.MaximumGrants PartDescriptionCodecs.grantRestriction)
 
         |> field "effects" _.Effects (list PeopleReceipt.MaximumEffects peopleEffect)
 

@@ -147,21 +147,6 @@ module ReplyCodecs =
         |> build
         |> named "ReviewedCapability"
 
-    let private reviewedGrantRestriction =
-        (record (fun grant capabilities ->
-            {
-                ReviewedGrantRestriction.Grant = grant
-                Capabilities = capabilities
-            })
-        : Fields<ReviewedGrantRestriction, _>)
-        |> field "grant" _.Grant PartDescriptionCodecs.grant
-        |> field
-            "capabilities"
-            _.Capabilities
-            (boundedList 1 Capability.all.Length (VocabularyCodec.create Capability.vocabulary))
-        |> build
-        |> named "ReviewedGrantRestriction"
-
     let private reviewedAccess =
         (record (fun changed capabilities restricted ->
             {
@@ -178,7 +163,7 @@ module ReplyCodecs =
         |> field
             "restrictedGrants"
             _.RestrictedGrants
-            (list PeopleAdmission.MaximumGrants reviewedGrantRestriction)
+            (list PeopleAdmission.MaximumGrants PartDescriptionCodecs.grantRestriction)
         |> build
         |> named "ReviewedPeopleAccess"
 

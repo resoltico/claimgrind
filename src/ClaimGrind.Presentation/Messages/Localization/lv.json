@@ -550,8 +550,8 @@
     "machineMade": true
   },
   "diagnostic.HUMAN_PRINCIPAL_REQUIRED": {
-    "text": "Šo lomu var piešķirt tikai cilvēka kontam.",
-    "source": "85bbe298ed56",
+    "text": "Lomai {role} ir nepieciešams cilvēka konts.",
+    "source": "96e46b8be710",
     "machineMade": true
   },
   "diagnostic.IDEMPOTENCY_CONFLICT": {

@@ -550,8 +550,8 @@
     "machineMade": true
   },
   "diagnostic.HUMAN_PRINCIPAL_REQUIRED": {
-    "text": "人間のアカウントのみがこの役割を持てます。",
-    "source": "85bbe298ed56",
+    "text": "{role}の役割には人間のアカウントが必要です。",
+    "source": "96e46b8be710",
     "machineMade": true
   },
   "diagnostic.IDEMPOTENCY_CONFLICT": {

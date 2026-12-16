@@ -131,6 +131,14 @@ module internal ReceiptReads =
 
                                 let! history = PeopleHistoryReads.describe tx assertedGrants
 
+                                let grants =
+                                    history
+                                    |> Map.values
+                                    |> Seq.collect _.Grants
+                                    |> Seq.filter _.After
+                                    |> Seq.map _.Grant
+                                    |> Seq.toList
+
                                 return
                                     Ok(
                                         ReceiptSubject.People
@@ -141,16 +149,11 @@ module internal ReceiptReads =
                                                     else
                                                         PeopleTargetDisclosure.Withheld id
                                                 Act = declaration.Id
-                                                Grants =
-                                                    if declaration.Creates then
-                                                        history
-                                                        |> Map.values
-                                                        |> Seq.collect _.Grants
-                                                        |> Seq.filter _.After
-                                                        |> Seq.map _.Grant
-                                                        |> Seq.toList
-                                                    else
-                                                        []
+                                                Grants = if declaration.Creates then grants else []
+                                                RestrictedGrants =
+                                                    GrantRestriction.forGrants
+                                                        target.PrincipalKind
+                                                        grants
                                                 Effects =
                                                     StoredEffect.ofOperation record
                                                     |> List.map (fun effect ->

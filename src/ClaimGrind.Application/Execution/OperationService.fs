@@ -350,23 +350,12 @@ module internal OperationService =
                                         proposed
                                         |> Option.toList
                                         |> List.collect (fun actor ->
-                                            assignments
-                                            |> List.choose (fun assignment ->
-                                                let capabilities =
-                                                    Access.restrictedGrantCapabilities
-                                                        actor.Principal
-                                                        assignment.Grant
+                                            let kind, _, _ = PrincipalKey.parts actor.Principal
 
-                                                if
-                                                    assignment.After && not capabilities.IsEmpty
-                                                then
-                                                    Some
-                                                        {
-                                                            Grant = assignment.Grant
-                                                            Capabilities = capabilities
-                                                        }
-                                                else
-                                                    None))
+                                            assignments
+                                            |> List.filter _.After
+                                            |> List.map _.Grant
+                                            |> GrantRestriction.forGrants kind)
                                 }
                         | _ -> None
 
