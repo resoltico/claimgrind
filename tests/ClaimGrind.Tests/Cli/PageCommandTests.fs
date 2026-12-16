@@ -138,7 +138,7 @@ let private runAtWidth width arguments (replies: Outcome<CaseSummaryPage> list) 
             {
                 Width = width
                 BoldHeader = false
-                IsTerminal = false
+                IsTerminal = true
             }
             io
             pending

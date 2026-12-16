@@ -658,6 +658,10 @@ title and empty message. Entry blocks place the colon directly after each label 
 terminal cells. A multi-line value continues under its value column in entry blocks and under the
 record value indent in records; blank lines inside a value stay empty.
 
+Piped text output keeps each table record on one line, independent of terminal width. With
+`--details`, supporting row details appear in an extra column. Terminal output with `--details`
+and supporting row details uses labelled record blocks.
+
 On a terminal, each table line containing right-to-left text starts left to right and isolates
 the contents of each cell. The framing takes zero terminal cells and keeps columns in their
 logical order. Record layouts and redirected output use plain text without this framing.

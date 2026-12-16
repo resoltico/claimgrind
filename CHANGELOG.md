@@ -13,6 +13,7 @@
 
 - Close review shows resulting payment attention. Close and reopen receipts show the note or reason recorded by the operation.
 - Web conflict comparison formats values consistently and shows the latest case in Before. Revise-decision forms show the current decision values.
+- Redirected CLI tables keep one record per line. Table details stay with their record, and attachment IDs appear once.
 - Operation lookup returns `RESOURCE_UNAVAILABLE` for hidden recorded operations. Browser recovery pauses resend when lookup refuses access.
 - Offline CLI checks enforce current authoring limits. Online validation reports independent field problems together, including business-date problems.
 - CLI verbs accept global options before or after their command words, and `-h` or `--help` works beside operands.

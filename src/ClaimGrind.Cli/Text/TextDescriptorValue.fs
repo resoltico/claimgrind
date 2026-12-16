@@ -96,7 +96,7 @@ module internal TextDescriptorValue =
     let entry (rendering: RenderingContext) (entry: Entry) =
         ReplyTextFormat.line rendering entry.LabelId (render rendering entry.Value)
 
-    let entriesIn timeZone (rendering: RenderingContext) (values: Entry list) =
+    let private entriesWith renderValue (rendering: RenderingContext) (values: Entry list) =
         let labels =
             values |> List.map (fun entry -> ReplyTextFormat.label rendering entry.LabelId)
 
@@ -108,14 +108,17 @@ module internal TextDescriptorValue =
                 label
                 + ":"
                 + String(' ', maximum - width label + 1)
-                + TerminalCells.hang (maximum + 2) (renderIn timeZone rendering entry.Value))
+                + TerminalCells.hang (maximum + 2) (renderValue entry.Value))
             labels
             values
+
+    let entriesIn timeZone rendering values =
+        entriesWith (renderIn timeZone rendering) rendering values
 
     let entries (rendering: RenderingContext) values = entriesIn "UTC" rendering values
 
     /// A section without entries shows its declared empty message, or nothing.
-    let sectionsIn timeZone (rendering: RenderingContext) values =
+    let private sectionsWith renderEntries (rendering: RenderingContext) values =
         values
         |> List.collect (fun (section: Section) ->
             let title =
@@ -129,6 +132,13 @@ module internal TextDescriptorValue =
             match section.Entries, section.EmptyMessageId with
             | [], None -> []
             | [], Some empty -> title @ [ ReplyTextFormat.label rendering empty ]
-            | entries, _ -> title @ entriesIn timeZone rendering entries)
+            | entries, _ -> title @ renderEntries entries)
+
+    let sectionsIn timeZone rendering values =
+        sectionsWith (entriesIn timeZone rendering) rendering values
+
+    let inlineSectionsIn timeZone rendering values =
+        let renderValue = renderIn timeZone rendering >> TerminalText.oneLine
+        sectionsWith (entriesWith renderValue rendering) rendering values
 
     let sections (rendering: RenderingContext) values = sectionsIn "UTC" rendering values

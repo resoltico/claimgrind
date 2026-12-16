@@ -24,7 +24,7 @@ let private options width bold =
     {
         TextTableOptions.Width = width
         BoldHeader = bold
-        IsTerminal = false
+        IsTerminal = true
     }
 
 [<Tests>]
@@ -32,6 +32,128 @@ let tests =
     testList
         "typed text table layout"
         [
+            testCase
+                "redirected tables keep long values and their details on one line per record"
+                (fun () ->
+                    let names =
+                        [
+                            "first " + String.replicate 130 "x"
+                            "second " + String.replicate 130 "y"
+                        ]
+
+                    let column key caption =
+                        {
+                            Column.Key = key
+                            LabelId = caption
+                            Prominence = Prominence.Primary
+                            IsMoney = false
+                            Joins = None
+                            TextJoins = None
+                        }
+
+                    let identityColumn = column "attachmentId" "field.attachmentId.label"
+
+                    let rows =
+                        names
+                        |> List.mapi (fun index name ->
+                            let identifier = PresentedValue.Identifier("ID-" + string index)
+
+                            {
+                                RegionRow.Key = string index
+                                Values = [ PresentedValue.Text name; identifier ]
+                                Choice = None
+                                Detail =
+                                    Some
+                                        {
+                                            Summary = None
+                                            Highlights = []
+                                            Sections =
+                                                [
+                                                    ScreenEntries.section
+                                                        "label.technicalDetails"
+                                                        [
+                                                            ScreenEntries.value
+                                                                identityColumn.Key
+                                                                identityColumn.LabelId
+                                                                Prominence.Detail
+                                                                identifier
+                                                            ScreenEntries.value
+                                                                "note"
+                                                                "field.reason.label"
+                                                                Prominence.Detail
+                                                                (PresentedValue.Narrative
+                                                                    "line one\nline two")
+                                                        ]
+                                                ]
+                                        }
+                                Link = None
+                                Actions = []
+                                Transfers = []
+                                Recommended = None
+                                Prominence = None
+                            })
+
+                    let screen =
+                        Screen.create
+                            [
+                                ScreenEntries.region
+                                    RegionRole.Results
+                                    None
+                                    (RegionContent.Table
+                                        {
+                                            Columns =
+                                                [
+                                                    column
+                                                        "attachmentName"
+                                                        "field.attachmentName.label"
+                                                    identityColumn
+                                                ]
+                                            Rows = rows
+                                            Groups = []
+                                            Sections = []
+                                            Meter = None
+                                        })
+                            ]
+
+                    let render details =
+                        ViewText.renderWithDetails
+                            details
+                            { options 24 false with
+                                IsTerminal = false
+                            }
+                            (RenderingContext.forLanguage "en")
+                            screen
+                        |> String.concat "\n"
+                        |> fun text -> text.Split '\n' |> Array.toList
+
+                    let plain = render false
+                    let detailed = render true
+
+                    Expect.hasLength
+                        plain
+                        3
+                        "One heading and two complete records despite the small width"
+
+                    Expect.hasLength detailed 3 "Details stay on their respective record lines"
+                    Expect.isFalse (plain.Head.Contains "Details") "Details are opt-in"
+                    Expect.stringContains detailed.Head "Details" "The extra column has a heading"
+
+                    List.zip names detailed.Tail
+                    |> List.iteri (fun index (name, line) ->
+                        let identifier = "ID-" + string index
+                        Expect.stringContains line name "The full attachment name survives"
+
+                        Expect.stringContains
+                            line
+                            "line one\\u{000A}line two"
+                            "A narrative break stays visible as data"
+
+                        Expect.stringContains line identifier "The ID is preserved"
+
+                        Expect.equal
+                            (line.IndexOf identifier)
+                            (line.LastIndexOf identifier)
+                            "An ID already in the table is not duplicated"))
             testCase "long text and compound headers fit without clipping" (fun () ->
                 let columns =
                     [
@@ -205,12 +327,12 @@ let tests =
                         (cells |> List.forall (fun line -> line.Length = 6))
                         "Every row line has six cells"
 
-                    Expect.equal (cells.Head[0].Trim()) reference "The reference stays whole"
+                    let cell index =
+                        cells.Head[index].Trim().Trim([| '\u200e'; '\u2068'; '\u2069' |])
 
-                    Expect.equal
-                        (cells.Head[3].Trim())
-                        "POL-2026-1028"
-                        "The policy identifier stays whole"
+                    Expect.equal (cell 0) reference "The reference stays whole"
+
+                    Expect.equal (cell 3) "POL-2026-1028" "The policy identifier stays whole"
 
                     let amount =
                         if language = "de" then
@@ -218,10 +340,7 @@ let tests =
                         else
                             "999,999,999,999,999,999 JPY"
 
-                    Expect.equal
-                        (cells.Head[4].Trim())
-                        amount
-                        "The huge JPY amount stays on one line"
+                    Expect.equal (cell 4) amount "The huge JPY amount stays on one line"
 
                     if language = "de" then
                         let letters (value: string) =
@@ -666,13 +785,21 @@ let tests =
                     [ "\u200e\u2068زيد\u2069|\u2068سلم\u2069" ]
                     "Each cell has its own direction"
 
-                let redirected, rows = TextTable.page render (options 7 false) columns values
-                Expect.equal redirected "قبل|بعد" "Redirected headers keep the merged-main bytes"
+                let redirected, rows =
+                    TextTable.page
+                        render
+                        { options 7 false with
+                            IsTerminal = false
+                        }
+                        columns
+                        values
+
+                Expect.equal redirected "قبل  بعد" "Redirected headers are unwrapped and unstyled"
 
                 Expect.equal
                     (rows values)
-                    [ "زيد|سلم" ]
-                    "Redirected rows keep the merged-main bytes"
+                    [ "زيد  سلم" ]
+                    "Redirected rows stay on one line without bidi markers"
 
                 let bold =
                     { options 7 true with

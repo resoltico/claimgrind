@@ -41,6 +41,10 @@ module internal TerminalText =
     let paragraphs (value: string) =
         value.Split('\n') |> Array.map data |> String.concat "\n"
 
+    /// Keep a rendered paragraph in one record without re-escaping its existing data escapes.
+    let oneLine (value: string) =
+        value.Replace("\n", "\\u{000A}", StringComparison.Ordinal)
+
 /// Measure the exact escaped text written to a terminal.
 module internal TerminalCells =
     let atoms (text: string) =

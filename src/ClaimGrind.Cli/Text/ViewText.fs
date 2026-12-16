@@ -35,14 +35,6 @@ module internal ViewText =
                 (PluralCategory.messageId rendering.Language "label.rowGroupWithCount" group.Count)
                 (Map.ofList [ "group", text group.Title; "count", count ])
 
-        let detailLines =
-            function
-            | None -> []
-            | Some(detail: RowDetail) ->
-                (detail.Summary |> Option.map (message rendering) |> Option.toList)
-                @ sections detail.Highlights
-                @ (if includeDetails then sections detail.Sections else [])
-
         let table position empty (table: RegionTable) =
             let definitions =
                 table.Columns
@@ -61,19 +53,80 @@ module internal ViewText =
                     Column.textJoin column |> Option.map (fun anchor -> column.Key, anchor))
                 |> Map.ofList
 
-            let widths, header, render =
-                TextTable.planIn
-                    timeZone
-                    rendering
-                    options
-                    joins
-                    definitions
-                    (table.Rows |> List.map _.Values)
+            let displayed =
+                table.Columns
+                |> List.indexed
+                |> List.choose (fun (index, column) ->
+                    if column.Prominence = Prominence.Detail then
+                        None
+                    else
+                        Some(column.Key, (index, column.LabelId)))
+                |> Map.ofList
 
-            let rows values =
+            let uniqueSection (row: RegionRow) (section: Section) =
+                let entries =
+                    section.Entries
+                    |> List.filter (fun entry ->
+                        match Map.tryFind entry.Key displayed with
+                        | Some(index, caption) ->
+                            caption <> entry.LabelId || List.item index row.Values <> entry.Value
+                        | None -> true)
+
+                if entries.IsEmpty && section.EmptyMessageId.IsNone then
+                    None
+                else
+                    Some { section with Entries = entries }
+
+            let rowSections =
+                if options.IsTerminal then
+                    sections
+                else
+                    TextDescriptorValue.inlineSectionsIn timeZone rendering
+
+            let detailLines (row: RegionRow) =
+                match row.Detail with
+                | None -> []
+                | Some detail ->
+                    (detail.Summary |> Option.map (message rendering) |> Option.toList)
+                    @ rowSections detail.Highlights
+                    @ (if includeDetails then
+                           detail.Sections |> List.choose (uniqueSection row) |> rowSections
+                       else
+                           [])
+
+            let details =
+                table.Rows |> List.map (fun row -> row.Key, detailLines row) |> Map.ofList
+
+            let hasDetails = details |> Map.exists (fun _ lines -> not lines.IsEmpty)
+
+            let plan =
+                if options.IsTerminal && includeDetails && hasDetails then
+                    TextTable.planRecordsIn
+                else
+                    TextTable.planIn
+
+            let widths, header, render =
+                plan timeZone rendering options joins definitions (table.Rows |> List.map _.Values)
+
+            let inlineDetails = not options.IsTerminal && hasDetails
+
+            let header =
+                if inlineDetails then
+                    header + "  " + label "label.details"
+                else
+                    header
+
+            let rows (values: RegionRow list) =
                 values
                 |> List.mapi (fun index row ->
-                    let lines = render row.Values @ detailLines row.Detail
+                    let extra = details[row.Key]
+
+                    let lines =
+                        if inlineDetails then
+                            let detail = extra |> String.concat " · " |> TerminalText.oneLine
+                            [ String.concat "  " (render row.Values @ [ detail ]) |> _.TrimEnd() ]
+                        else
+                            render row.Values @ extra
 
                     if header = "" && index > 0 then "" :: lines else lines)
                 |> List.concat

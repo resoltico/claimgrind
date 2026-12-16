@@ -295,7 +295,8 @@ module internal TextTable =
 
         Array.toList sizes
 
-    let planIn
+    let private planFor
+        records
         timeZone
         (rendering: RenderingContext)
         options
@@ -341,84 +342,110 @@ module internal TextTable =
                         anchor.IsMoney
                     ))
 
-        let minimums, naturalWidths =
-            visible
-            |> List.map (fun (label, read, money) ->
-                let lines = label :: List.collect read values
-                let required = lines |> List.map minimum |> List.max
+        let record row =
+            cells
+            |> List.collect (fun (label, anchor, joined) ->
+                let original = anchor.Read row
 
-                let preferred =
-                    if money then
-                        required
+                let chips, separate =
+                    joined
+                    |> List.map (fun definition -> definition.Read row)
+                    |> PresentedValue.joinedCell original
+
+                let first =
+                    if chips.IsEmpty then
+                        render original
                     else
-                        lines |> List.map natural |> List.max
+                        chips |> List.map render |> ReplyTextFormat.list rendering
 
-                required, preferred)
-            |> List.unzip
+                label
+                :: (first :: List.map render separate
+                    |> List.map (fun line -> "  " + TerminalCells.hang 2 line)))
 
-        let plan separator =
-            let budget = options.Width - (visible.Length - 1) * width separator
 
-            if List.sum minimums > budget then
-                None
-            else
-                let labels = visible |> List.map (fun (label, _, _) -> [ label ])
-
-                let cells =
-                    visible |> List.map (fun (label, read, _) -> [ label ] :: List.map read values)
-
-                let sizes = columnWidths budget minimums naturalWidths cells
-
-                let header =
-                    renderGrid options.IsTerminal separator sizes labels |> String.concat "\n"
-
-                let heading =
-                    if options.BoldHeader && header <> "" then
-                        if header.StartsWith '\u200e' then
-                            "\u200e\u001b[1m" + header[1..] + "\u001b[0m"
-                        else
-                            "\u001b[1m" + header + "\u001b[0m"
-                    else
-                        header
-
-                Some(
-                    sizes,
-                    heading,
-                    fun row ->
-                        visible
-                        |> List.map (fun (_, read, _) -> read row)
-                        |> renderGrid options.IsTerminal separator sizes
-                )
-
-        match
-            (if visible.IsEmpty then
-                 Some([], "", fun _ -> [])
-             else
-                 plan "  " |> Option.orElseWith (fun () -> plan "|"))
-        with
-        | Some layout -> layout
-        | None ->
-            let record row =
-                cells
-                |> List.collect (fun (label, anchor, joined) ->
-                    let original = anchor.Read row
-
-                    let chips, separate =
-                        joined
-                        |> List.map (fun definition -> definition.Read row)
-                        |> PresentedValue.joinedCell original
-
-                    let first =
-                        if chips.IsEmpty then
-                            render original
-                        else
-                            chips |> List.map render |> ReplyTextFormat.list rendering
-
-                    label
-                    :: (first :: List.map render separate
-                        |> List.map (fun line -> "  " + TerminalCells.hang 2 line)))
-
+        if records then
             [], "", record
+        elif not options.IsTerminal then
+            let lineText line =
+                line.Units |> List.map (fun part -> part.Before + part.Text) |> String.concat ""
+
+            let header =
+                visible |> List.map (fun (label, _, _) -> lineText label) |> String.concat "  "
+
+            let render row =
+                visible
+                |> List.map (fun (_, read, _) ->
+                    read row |> List.map lineText |> String.concat " · ")
+                |> String.concat "  "
+                |> TerminalText.oneLine
+                |> List.singleton
+
+            List.replicate visible.Length 0, header, render
+        else
+            let minimums, naturalWidths =
+                visible
+                |> List.map (fun (label, read, money) ->
+                    let lines = label :: List.collect read values
+                    let required = lines |> List.map minimum |> List.max
+
+                    let preferred =
+                        if money then
+                            required
+                        else
+                            lines |> List.map natural |> List.max
+
+                    required, preferred)
+                |> List.unzip
+
+            let plan separator =
+                let budget = options.Width - (visible.Length - 1) * width separator
+
+                if List.sum minimums > budget then
+                    None
+                else
+                    let labels = visible |> List.map (fun (label, _, _) -> [ label ])
+
+                    let cells =
+                        visible
+                        |> List.map (fun (label, read, _) -> [ label ] :: List.map read values)
+
+                    let sizes = columnWidths budget minimums naturalWidths cells
+
+                    let header =
+                        renderGrid options.IsTerminal separator sizes labels |> String.concat "\n"
+
+                    let heading =
+                        if options.BoldHeader && header <> "" then
+                            if header.StartsWith '\u200e' then
+                                "\u200e\u001b[1m" + header[1..] + "\u001b[0m"
+                            else
+                                "\u001b[1m" + header + "\u001b[0m"
+                        else
+                            header
+
+                    Some(
+                        sizes,
+                        heading,
+                        fun row ->
+                            visible
+                            |> List.map (fun (_, read, _) -> read row)
+                            |> renderGrid options.IsTerminal separator sizes
+                    )
+
+            match
+                (if visible.IsEmpty then
+                     Some([], "", fun _ -> [])
+                 else
+                     plan "  " |> Option.orElseWith (fun () -> plan "|"))
+            with
+            | Some layout -> layout
+            | None -> [], "", record
+
+    let planIn timeZone rendering options joins definitions values =
+        planFor false timeZone rendering options joins definitions values
+
+    let planRecordsIn timeZone rendering options joins definitions values =
+        planFor true timeZone rendering options joins definitions values
 
     let pageIn timeZone rendering options joins definitions values =
         let sizes, heading, render =

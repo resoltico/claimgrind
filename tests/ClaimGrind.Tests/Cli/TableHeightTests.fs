@@ -22,7 +22,7 @@ let private options width =
     {
         TextTableOptions.Width = width
         BoldHeader = false
-        IsTerminal = false
+        IsTerminal = true
     }
 
 let private name text =
