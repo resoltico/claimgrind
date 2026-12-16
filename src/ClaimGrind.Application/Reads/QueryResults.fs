@@ -102,6 +102,14 @@ module internal ScopedTraversal =
                 }
         }
 
+    // A continuation from a different build is re-observed before its witness can be reused.
+    let private caseWitnessBuild =
+        [
+            typeof<ReadTx>.Module.ModuleVersionId.ToString("N")
+            typeof<CaseView>.Module.ModuleVersionId.ToString("N")
+        ]
+        |> String.concat "."
+
     // Selection inputs change through ledger acceptance or fenced projection publication.
     // Bind export witness reuse to the prefix hash as well as the publication generation.
     let private exportCaseBasis (tx: ReadTx) () =
@@ -120,7 +128,7 @@ module internal ScopedTraversal =
                 {
                     Generation =
                         FormattableString.Invariant(
-                            $"case-export.{DatabaseSession.value<int64> 0 row}.{hash}.{DatabaseSession.value<int64> 2 row}"
+                            $"case-export.{caseWitnessBuild}.{DatabaseSession.value<int64> 0 row}.{hash}.{DatabaseSession.value<int64> 2 row}"
                         )
                     ValidUntil = DateTimeOffset.MaxValue
                 }
