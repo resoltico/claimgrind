@@ -766,27 +766,33 @@ requires clients to start cursor traversals again.
 
 ## Installation sizing
 
-The sizing qualification covers up to 20,200 case records for registers comparable to the test
-workload. The probe used synthetic case facts, installation-wide access and no attachments on an
-Apple M4 Mac with 32 GiB of RAM and 7.75 GiB assigned to Docker Desktop. Retained effects, grant
-distribution, reminder density, attachment bytes and concurrent work affect these costs.
+The sizing probe covers up to 20,200 case records for registers comparable to the test workload.
+It used synthetic case facts, installation-wide access and no attachments on an Apple M4 Mac
+with 32 GiB of RAM and 7.75 GiB assigned to Docker Desktop. Retained effects, grant distribution,
+reminder density, attachment bytes and concurrent work affect these costs.
 
-| Cases | Writes/s | First-page case reads | Case summary | Work views | Web worklist | Bounded CSV | Paged CSV | Verify |
+| Cases | Writes/s | First-page case reads | Case summary | Work views | First signed-in worklist navigation | Bounded CSV | Paged CSV | Verify |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2,000 | 8.1 | 27–100 ms | 22 ms | 20 ms | 0.35 s | 0.93 s | — | 5.89 s |
-| 12,000 | 10.8 | 27–109 ms | 117 ms | 52 ms | 0.25 s | 7.39 s | — | 36.53 s |
-| 20,200 | 23.6 | 40–94 ms | 109 ms | 45 ms | 0.25 s | Limit exceeded | 45.34 s | 56.16 s |
+| 2,000 | 18.7 | 18–46 ms | 20 ms | 15 ms | 0.56 s | 0.50 s | 2.48 s | 5.84 s |
+| 12,000 | 25.6 | 22–44 ms | 55 ms | 23 ms | 0.27 s | 2.67 s | 12.59 s | 13.92 s |
+| 20,200 | 25.5 | 28–62 ms | 82 ms | 28 ms | 0.28 s | Limit exceeded | 29.20 s | 26.17 s |
 
-API read timings are medians after sign-in. Client-credentials sign-in took 15–30 ms separately.
-Web timing measures a signed-in reload. Write rate includes the CLI, authentication and recording
-a 200-case batch. Verification and paged CSV include command startup. Concurrent verification ran
-on the same machine during the probe.
+API read timings are medians after sign-in. Browser timing covers the first worklist navigation
+after sign-in in a fresh Firefox profile. Browser sign-in took 1.23–2.65 s separately.
+Write rate includes the CLI, authentication and recording a 200-case batch. Verification and
+paged CSV include command startup.
 
-Queue counts and summary aggregates visit the authorized selection. A snapshot continuation also
-checks its selection witness. Full CSV export processes every selected row, and verification
-reads retained effects and checks their projections and attachments. A bounded CSV response has a
-4 MiB limit. For a full selection that exceeds that limit, run
+The three broad indexed selections each visited 51 rows for a 50-row page at every size. Queue
+counts and summary aggregates visit the authorized selection. A snapshot continuation also checks
+its selection witness. Full CSV export processes every selected row, and verification reads
+retained effects and checks their projections and attachments. A bounded CSV response has a 4 MiB
+limit. For a full selection that exceeds that limit, run
 `claimgrind case list --all --format csv` for [paged traversal](integrating.md#csv-downloads).
+Each export page computes a witness over the selected traversal during preparation and release.
+The elapsed timings passed the measured growth envelope. At a fixed page size, witness work
+grows with both the selection size and the number of pages, so the timings should not be
+extrapolated as linear paged-export work.
+
 Use the [scale stage](contributing.md#verification) to measure larger or different workloads on
 representative infrastructure.
 

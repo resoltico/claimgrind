@@ -62,7 +62,7 @@
 
 ### Contributors
 
-- Native acceptance verifies declared shards against discovered tests and reports session headroom. The opt-in scale stage checks growth on synthetic cases.
+- Native acceptance verifies declared shards against discovered tests and reports session headroom. The opt-in scale stage checks page scans and paged export growth on synthetic cases.
 
 - CI retains short-lived amd64 server and identity payload evidence alongside the release candidate for cross-host comparison.
 - Canonical value codecs live in ValueFormat. The published CLI excludes RecordFormat.
