@@ -624,8 +624,6 @@ test("reconciles three cases through DATA, CLI CSV and the exact Chromium meter"
           a.target.caseId,
           "--payment-id",
           selected,
-          "--expected-revision",
-          String(a.revision),
           flag,
           value,
           "--format",
