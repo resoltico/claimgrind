@@ -192,15 +192,22 @@ def growth_failures(low, high):
 
 def check_csv_cases(content, size):
     """Both export paths must contain each seeded policy number exactly once."""
-    rows = csv.DictReader(io.StringIO(content.decode(), newline=""))
-    if rows.fieldnames is None or rows.fieldnames.count("policyNumber") != 1:
-        raise ValueError("The case CSV must have one policyNumber column.")
-    missing = {f"SYN-{index:07d}" for index in range(size)}
-    for row in rows:
-        number = row["policyNumber"]
-        if number not in missing:
-            raise ValueError("The case CSV contains a duplicate or unexpected synthetic policy number.")
-        missing.remove(number)
+    try:
+        rows = csv.reader(io.StringIO(content.decode(), newline=""), strict=True)
+        header = next(rows, [])
+        if header.count("policyNumber") != 1:
+            raise ValueError("The case CSV must have one policyNumber column.")
+        policy_column = header.index("policyNumber")
+        missing = {f"SYN-{index:07d}" for index in range(size)}
+        for row in rows:
+            if len(row) != len(header):
+                raise ValueError("A case CSV record has a different width from the header.")
+            number = row[policy_column]
+            if number not in missing:
+                raise ValueError("The case CSV contains a duplicate or unexpected synthetic policy number.")
+            missing.remove(number)
+    except (csv.Error, UnicodeDecodeError):
+        raise ValueError("The case CSV is malformed or is not UTF-8.") from None
     if missing:
         raise ValueError("The case CSV is missing synthetic policy numbers.")
 

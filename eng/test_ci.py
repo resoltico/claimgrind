@@ -65,6 +65,16 @@ class QualificationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing"):
             check_csv_cases(b"policyNumber\nSYN-0000000\n", 2)
 
+    def test_scale_csv_requires_well_formed_records_with_the_header_width(self):
+        check_csv_cases(b'policyNumber,claimant\r\nSYN-0000000,"First line\r\nSecond line"\r\n', 1)
+        for record, failure in (
+            (b'SYN-0000000,"unterminated', "malformed"),
+            (b'SYN-0000000,Alpha,EXTRA\n', "different width"),
+            (b'SYN-0000000\n', "different width"),
+        ):
+            with self.subTest(record=record), self.assertRaisesRegex(ValueError, failure):
+                check_csv_cases(b"policyNumber,claimant\n" + record, 1)
+
     def test_scale_checks_indexed_work_separately_from_aggregate_growth(self):
         def sample(cases, requests, page_rows=51, paged=3, bounded=2):
             return {"cases": cases, "writeSeconds": 10, "verifySeconds": 6 * cases / 2000,
