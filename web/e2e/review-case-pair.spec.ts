@@ -70,11 +70,11 @@ test("an ID-bound review rejects a substituted case identity pair @engine", asyn
     }
     const request = route.request().postDataJSON() as RequestByEndpoint["operation.preview"];
     if (
-      request.binding.kind !== "CASE" ||
-      !("target" in request.binding) ||
+      request.task !== "case.recordPayment" ||
+      request.binding.kind !== "PAYMENT" ||
       request.binding.target.kind !== "ID"
     ) {
-      throw Error("This witness requires the normal ID-bound case operation.");
+      throw Error("This witness requires the normal ID-bound payment operation.");
     }
     const { document } = reply.outcome.review;
     substitute(document, selected, other, probe);
