@@ -10,7 +10,7 @@
     {
       "file": "IdentityModel-MIT.txt",
       "sha256": "cba03f5387b05405e56b688376421acae396136af4b5116738dc6e5160f87ddd",
-      "source": "https://raw.githubusercontent.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/8b16f418b3d587416d293e9ba34c5d310781cdb3/LICENSE.txt"
+      "source": "https://raw.githubusercontent.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/44b2b1630e33e02a9f180015fcb0e8eef386babe/LICENSE.txt"
     },
     {
       "file": "DotNet-Foundation-MIT.txt",
@@ -173,7 +173,7 @@
     },
     {
       "id": "Microsoft.IdentityModel.Abstractions",
-      "version": "8.23.0",
+      "version": "8.25.0",
       "repository": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
       "texts": [
         "IdentityModel-MIT.txt"
@@ -181,12 +181,12 @@
       "assets": [
         "runtime:Microsoft.IdentityModel.Abstractions.dll"
       ],
-      "packageRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3",
-      "licenseRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3"
+      "packageRevision": "44b2b1630e33e02a9f180015fcb0e8eef386babe",
+      "licenseRevision": "44b2b1630e33e02a9f180015fcb0e8eef386babe"
     },
     {
       "id": "Microsoft.IdentityModel.JsonWebTokens",
-      "version": "8.23.0",
+      "version": "8.25.0",
       "repository": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
       "texts": [
         "IdentityModel-MIT.txt"
@@ -194,12 +194,12 @@
       "assets": [
         "runtime:Microsoft.IdentityModel.JsonWebTokens.dll"
       ],
-      "packageRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3",
-      "licenseRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3"
+      "packageRevision": "44b2b1630e33e02a9f180015fcb0e8eef386babe",
+      "licenseRevision": "44b2b1630e33e02a9f180015fcb0e8eef386babe"
     },
     {
       "id": "Microsoft.IdentityModel.Logging",
-      "version": "8.23.0",
+      "version": "8.25.0",
       "repository": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
       "texts": [
         "IdentityModel-MIT.txt"
@@ -207,12 +207,12 @@
       "assets": [
         "runtime:Microsoft.IdentityModel.Logging.dll"
       ],
-      "packageRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3",
-      "licenseRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3"
+      "packageRevision": "44b2b1630e33e02a9f180015fcb0e8eef386babe",
+      "licenseRevision": "44b2b1630e33e02a9f180015fcb0e8eef386babe"
     },
     {
       "id": "Microsoft.IdentityModel.Protocols.OpenIdConnect",
-      "version": "8.23.0",
+      "version": "8.25.0",
       "repository": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
       "texts": [
         "IdentityModel-MIT.txt"
@@ -220,12 +220,12 @@
       "assets": [
         "runtime:Microsoft.IdentityModel.Protocols.OpenIdConnect.dll"
       ],
-      "packageRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3",
-      "licenseRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3"
+      "packageRevision": "44b2b1630e33e02a9f180015fcb0e8eef386babe",
+      "licenseRevision": "44b2b1630e33e02a9f180015fcb0e8eef386babe"
     },
     {
       "id": "Microsoft.IdentityModel.Protocols",
-      "version": "8.23.0",
+      "version": "8.25.0",
       "repository": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
       "texts": [
         "IdentityModel-MIT.txt"
@@ -233,12 +233,12 @@
       "assets": [
         "runtime:Microsoft.IdentityModel.Protocols.dll"
       ],
-      "packageRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3",
-      "licenseRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3"
+      "packageRevision": "44b2b1630e33e02a9f180015fcb0e8eef386babe",
+      "licenseRevision": "44b2b1630e33e02a9f180015fcb0e8eef386babe"
     },
     {
       "id": "Microsoft.IdentityModel.Tokens",
-      "version": "8.23.0",
+      "version": "8.25.0",
       "repository": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
       "texts": [
         "IdentityModel-MIT.txt"
@@ -246,8 +246,8 @@
       "assets": [
         "runtime:Microsoft.IdentityModel.Tokens.dll"
       ],
-      "packageRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3",
-      "licenseRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3"
+      "packageRevision": "44b2b1630e33e02a9f180015fcb0e8eef386babe",
+      "licenseRevision": "44b2b1630e33e02a9f180015fcb0e8eef386babe"
     },
     {
       "id": "Npgsql",
@@ -264,7 +264,7 @@
     },
     {
       "id": "System.IdentityModel.Tokens.Jwt",
-      "version": "8.23.0",
+      "version": "8.25.0",
       "repository": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
       "texts": [
         "IdentityModel-MIT.txt"
@@ -272,8 +272,8 @@
       "assets": [
         "runtime:System.IdentityModel.Tokens.Jwt.dll"
       ],
-      "packageRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3",
-      "licenseRevision": "8b16f418b3d587416d293e9ba34c5d310781cdb3"
+      "packageRevision": "44b2b1630e33e02a9f180015fcb0e8eef386babe",
+      "licenseRevision": "44b2b1630e33e02a9f180015fcb0e8eef386babe"
     },
     {
       "id": "Wcwidth",

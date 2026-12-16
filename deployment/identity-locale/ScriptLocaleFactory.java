@@ -31,7 +31,7 @@ public final class ScriptLocaleFactory extends DefaultLocaleSelectorProviderFact
                     return selected;
                 }
 
-                // Keycloak 26.8.2 compares language, country and variant, but omits script.
+                // Keycloak's default matcher compares language, country and variant, but omits script.
                 // Retain its selected language and recover the first Chinese tag in its precedence order.
                 var authentication = session.getContext().getAuthenticationSession();
                 var explicit = authentication == null
