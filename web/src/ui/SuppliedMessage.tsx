@@ -38,7 +38,7 @@ export const SuppliedMessage = ({
   const references = Object.fromEntries(
     message.arguments.map(({ key, value }) => [
       key,
-      value.kind === "CODES" && listArguments[identity]?.includes(key) ? (
+      value.kind === "CODES" && listArguments[identity]?.includes(key) === true ? (
         <span key={key}>
           {new Intl.ListFormat(p.language, { type: "disjunction" }).format(
             value.tokens.map((token) => p.term(value.vocabulary, token)),

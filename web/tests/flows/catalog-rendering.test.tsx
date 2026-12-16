@@ -62,25 +62,23 @@ const currentFor = (kind: ActKind): CurrentCase => {
     "case.amendRegistration": prefixedInputs("field:", caseFields.registration),
     "case.recordPayment": { "field:paidCurrency": "EUR" },
   };
+  const target = { kind: "ID" as const, caseId: "20000000-0000-4000-8000-000000000001" };
+  let binding: CaseInput["binding"];
+  if (kind === "case.removePayment" || kind === "case.correctPayment") {
+    binding = { kind: "PAYMENT", target, paymentId: "10000000-0000-7000-8000-000000000003" };
+  } else if (kind === "case.recordPayment") {
+    binding = { kind: "PAYMENT", target };
+  } else {
+    binding = {
+      kind: "CASE",
+      target,
+      expectedRevision: 1,
+      ...(kind === "case.erase" ? { erasureReviewToken: "synthetic-review-1" } : {}),
+    };
+  }
   const action = operationAffordance(
     kind,
-    kind === "case.removePayment" || kind === "case.correctPayment"
-      ? {
-          kind: "PAYMENT",
-          target: { kind: "ID", caseId: "20000000-0000-4000-8000-000000000001" },
-          paymentId: "10000000-0000-7000-8000-000000000003",
-        }
-      : kind === "case.recordPayment"
-        ? {
-            kind: "PAYMENT",
-            target: { kind: "ID", caseId: "20000000-0000-4000-8000-000000000001" },
-          }
-        : {
-            kind: "CASE",
-            target: { kind: "ID", caseId: "20000000-0000-4000-8000-000000000001" },
-            expectedRevision: 1,
-            ...(kind === "case.erase" ? { erasureReviewToken: "synthetic-review-1" } : {}),
-          },
+    binding,
     seedsByAct[kind] ?? {},
     undefined,
     kind === "case.correct"
@@ -457,7 +455,7 @@ it.each(examples)(
     ]);
     expect(calls[1]!.bytes).toBe(calls[0]!.bytes);
     expect(calls[1]!.input.task).toBe(act.kind);
-    const binding = calls[1]!.input.binding;
+    const { binding } = calls[1]!.input;
     if (binding.kind === "PAYMENT") {
       expect(binding).not.toHaveProperty("expectedRevision");
     } else {

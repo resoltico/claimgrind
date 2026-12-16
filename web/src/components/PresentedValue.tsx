@@ -30,6 +30,34 @@ type Scalar = Extract<
       | "CURRENCY";
   }
 >;
+const Timestamp = ({
+  value,
+  timeZone,
+  seconds = false,
+}: {
+  value: string;
+  timeZone: string;
+  seconds?: boolean;
+}) => {
+  const p = usePresentation();
+  return (
+    <time dateTime={value} title={value}>
+      {p.recordedTime(value, timeZone, seconds)}
+    </time>
+  );
+};
+
+type TextLike = Extract<Value, { kind: "PARTY" | "PARTY_NAMES" | "TEXT" | "NARRATIVE" }>;
+
+const PlainTextValue = ({ value }: { value: TextLike }) => (
+  <>
+    <bdi dir="auto" className="plain-text-value">
+      {breakAfter(value.value, /[-‐–—/._:@]+/gu)}
+    </bdi>
+    <CharacterWarning value={value.value} allowLineFeed={value.kind === "NARRATIVE"} />
+  </>
+);
+
 const ScalarValue = ({ value, timeZone }: { value: Scalar; timeZone: string }) => {
   const p = usePresentation();
   switch (value.kind) {
@@ -38,9 +66,11 @@ const ScalarValue = ({ value, timeZone }: { value: Scalar; timeZone: string }) =
     case "INSTANT":
     case "PRECISE_INSTANT":
       return (
-        <time dateTime={value.value} title={value.value}>
-          {p.recordedTime(value.value, timeZone, value.kind === "PRECISE_INSTANT")}
-        </time>
+        <Timestamp
+          value={value.value}
+          timeZone={timeZone}
+          seconds={value.kind === "PRECISE_INSTANT"}
+        />
       );
     case "COUNT":
       return <bdi>{p.integer(value.value)}</bdi>;
@@ -55,18 +85,8 @@ const ScalarValue = ({ value, timeZone }: { value: Scalar; timeZone: string }) =
       return <IdentifierValue value={value.value} />;
     case "COUNTRY":
       return <CountryValue value={value.value} />;
-    case "PARTY":
-    case "PARTY_NAMES":
-    case "TEXT":
-    case "NARRATIVE":
-      return (
-        <>
-          <bdi dir="auto" className="plain-text-value">
-            {breakAfter(value.value, /[-‐–—/._:@]+/gu)}
-          </bdi>
-          <CharacterWarning value={value.value} allowLineFeed={value.kind === "NARRATIVE"} />
-        </>
-      );
+    default:
+      return <PlainTextValue value={value} />;
   }
 };
 

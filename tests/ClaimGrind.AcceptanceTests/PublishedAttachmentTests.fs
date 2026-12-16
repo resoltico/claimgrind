@@ -206,7 +206,7 @@ let private qualify () =
 
         for occupied in [ destination; directory; dangling; symlink ] do
             let result =
-                cli [ "attachment"; "download"; reference; add; "--output"; occupied ] 3
+                cli [ "attachment"; "download"; reference; add; "--output"; occupied ] 64
 
             Expect.stringContains
                 (Encoding.UTF8.GetString result.StandardError)
@@ -217,7 +217,7 @@ let private qualify () =
         let directoryForm = missing + string Path.DirectorySeparatorChar
 
         let invalid =
-            cli [ "attachment"; "download"; reference; add; "--output"; directoryForm ] 3
+            cli [ "attachment"; "download"; reference; add; "--output"; directoryForm ] 64
 
         Expect.stringContains
             (Encoding.UTF8.GetString invalid.StandardError)

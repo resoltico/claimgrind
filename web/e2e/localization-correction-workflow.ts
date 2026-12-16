@@ -226,22 +226,25 @@ export const paidCase = async (page: Page, status: "OPENED" | "CLOSED") => {
   let revision = 0;
   let reference: string | undefined;
   for (const step of paidCaseSteps(status)) {
+    let binding: CaseSubmission["binding"];
+    if (step.task === "case.open") {
+      binding = { kind: "CASE", expectedRevision: 0 };
+    } else if (step.task === "case.recordPayment") {
+      binding = { kind: "PAYMENT", target: { kind: "REFERENCE", caseReference: reference! } };
+    } else {
+      binding = {
+        kind: "CASE",
+        target: { kind: "REFERENCE", caseReference: reference! },
+        expectedRevision: revision,
+      };
+    }
     const receipt = await acceptSetup(
       page,
       token,
       {
         operationId: step.operationId ?? mintOperationId(),
         task: step.task,
-        binding:
-          step.task === "case.open"
-            ? { kind: "CASE", expectedRevision: 0 }
-            : step.task === "case.recordPayment"
-              ? { kind: "PAYMENT", target: { kind: "REFERENCE", caseReference: reference! } }
-              : {
-                  kind: "CASE",
-                  target: { kind: "REFERENCE", caseReference: reference! },
-                  expectedRevision: revision,
-                },
+        binding,
         inputs: step.inputs,
       } as CaseSubmission,
       step.fields,

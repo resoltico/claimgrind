@@ -82,6 +82,19 @@ const caseAct = async (
     }
     family = observed.outcome.data.erasureReviewToken;
   }
+  let binding: CaseSubmission["binding"];
+  if (authored.task === "case.open") {
+    binding = { kind: "CASE", expectedRevision: 0 };
+  } else if (authored.task === "case.recordPayment") {
+    binding = { kind: "PAYMENT", target };
+  } else {
+    binding = {
+      kind: "CASE",
+      target,
+      expectedRevision: revision,
+      ...(family === undefined ? {} : { erasureReviewToken: family }),
+    };
+  }
   return execute(page, {
     ...authored,
     operationId: mintOperationId(),
@@ -89,17 +102,7 @@ const caseAct = async (
       authored.task === "case.open"
         ? { "field:policyNumber": reference, ...authored.inputs }
         : authored.inputs,
-    binding:
-      authored.task === "case.open"
-        ? { kind: "CASE", expectedRevision: 0 }
-        : authored.task === "case.recordPayment"
-          ? { kind: "PAYMENT", target }
-          : {
-              kind: "CASE",
-              target,
-              expectedRevision: revision,
-              ...(family === undefined ? {} : { erasureReviewToken: family }),
-            },
+    binding,
   } as CaseSubmission);
 };
 const workAct = (

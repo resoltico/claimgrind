@@ -472,7 +472,7 @@ let installationBindingTests =
                     |}
 
         for malformed in [ None; Some "invalid"; Some(Guid.Empty.ToString("D")) ] do
-            let rejected = invoke (raw malformed) 2
+            let rejected = invoke (raw malformed) 64
 
             Expect.equal
                 rejected.Delivery

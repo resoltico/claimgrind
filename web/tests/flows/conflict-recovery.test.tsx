@@ -408,7 +408,7 @@ it("prefills decision edits and keeps money and the Before panel current through
       if (typeof path === "string" && path.endsWith("case.get")) {
         return Promise.resolve(response("case.get", "SUCCEEDED", latest));
       }
-      throw new Error(`Unexpected decision request: ${path}`);
+      throw new Error("Unexpected request during decision review");
     }),
   );
   const user = userEvent.setup();

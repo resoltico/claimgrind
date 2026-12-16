@@ -124,7 +124,7 @@ let private interruptedRetries fixture source operationId =
     Expect.equal (field "operationId" lost) operationId "Original operation ID survives loss"
     let invalid = Dictionary<string, string>(fixture.Environment)
     invalid.Remove("CLAIMGRIND_SERVICE_URL") |> ignore
-    let notSent = run fixture invalid retryFrame 3
+    let notSent = run fixture invalid retryFrame 64
     Expect.equal (field "delivery" notSent) "NOT_SENT" "Only this attempt is classified"
     arm fixture RedirectControl.beforeDispatchFailure
     let host = run fixture fixture.Environment retryFrame 3

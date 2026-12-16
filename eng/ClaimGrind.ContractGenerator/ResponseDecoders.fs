@@ -378,6 +378,7 @@ export const isResponseStructure = (
       return responseCompound(schema, value, admit, child);
   }
 };
+export const isHostFailure = (value:unknown,status:number):value is {readonly hostFailure:HostFailure} => { if(typeof value!=="object"||value===null||Array.isArray(value)||Object.keys(value).length!==1||!("hostFailure" in value)) { return false; } const fault=value.hostFailure; return typeof fault==="object"&&fault!==null&&!Array.isArray(fault)&&"code" in fault&&"phase" in fault&&hostFailures.some(candidate=>candidate.status===status&&candidate.code===fault.code&&candidate.phase===fault.phase)&&isResponseStructure(["ref","HostFailure"],fault); };
 const caseSelectionName = "CaseListSelection";
 const reportSelectionName = "CaseSummarySelection";
 export const caseSelectionMember = (key: string, report = false): ResponseSchema | undefined => {

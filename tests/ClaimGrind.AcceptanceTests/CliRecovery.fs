@@ -78,7 +78,7 @@ let private relativeRoot (fixture: PublishedFixture.Fixture) =
 
     environment["XDG_STATE_HOME"] <- privatePath
 
-    let failed = 3
+    let failed = 64
 
     let verify (failureOf: JsonElement -> JsonElement) (result: ProcessRunner.Result) =
         let frame = parse failed result

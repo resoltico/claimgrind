@@ -56,10 +56,10 @@ let private verbArguments verb (bytes: byte array) =
     let details = values (input.GetProperty "inputs")
 
     let revision =
-        if verb = "open" then
-            []
-        else
-            [ "--expected-revision"; binding.GetProperty("expectedRevision").GetRawText() ]
+        match verb, binding.TryGetProperty "expectedRevision" with
+        | "open", _ -> []
+        | _, (true, value) -> [ "--expected-revision"; value.GetRawText() ]
+        | _, _ -> []
 
     [ "case"; verb ]
     @ (match binding.TryGetProperty "target" with
@@ -541,7 +541,7 @@ let private inputBoundaries fixture =
     let malformed =
         Encoding.UTF8.GetBytes "{\"endpoint\":\"case.list\",\"input\":{\"limit\":1},\"extra\":true}"
 
-    let reply = run fixture fixture.Environment malformed 2
+    let reply = run fixture fixture.Environment malformed 64
 
     Expect.equal
         (reply.GetProperty("result").GetProperty("localFailure").GetProperty("code").GetString())

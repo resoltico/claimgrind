@@ -922,7 +922,10 @@ const caseDisclosure = (state: OperationState, disclosureCurrent: boolean) => {
   const { conflict, caseObservation } = state.disclosed;
   const { caseBasis, binding } = state.draft;
   const latest = conflict?.latest?.current;
-  const editorCase = latest === undefined ? caseBasis : isCurrentCase(latest) ? latest : null;
+  let editorCase = caseBasis;
+  if (latest !== undefined) {
+    editorCase = isCurrentCase(latest) ? latest : null;
+  }
 
   return {
     currentCase: disclosureCurrent ? caseObservation : null,

@@ -470,11 +470,11 @@ let qualify (fixture: PublishedFixture.Fixture) =
     |> ignore
 
     let first =
-        reminder "create" [ "--action"; "Contact insurer"; "--due"; "2027-12-31" ]
+        reminder "add" [ "--action"; "Contact insurer"; "--due"; "2027-12-31" ]
         |> reminderId
 
     let second =
-        reminder "create" [ "--action"; "=2+3"; "--due"; "2027-12-30" ] |> reminderId
+        reminder "add" [ "--action"; "=2+3"; "--due"; "2027-12-30" ] |> reminderId
 
     let queue =
         verb
@@ -795,7 +795,7 @@ let qualify (fixture: PublishedFixture.Fixture) =
             let due = businessDate.AddDays(offset).ToString("yyyy-MM-dd")
 
             let identity =
-                reminder "create" [ "--action"; "Timing " + timing; "--due"; due ] |> reminderId
+                reminder "add" [ "--action"; "Timing " + timing; "--due"; due ] |> reminderId
 
             identity, timing, label, due)
 

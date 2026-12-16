@@ -31,7 +31,7 @@ let private configurationRefusals (fixture: PublishedFixture.Fixture) =
             yield privateFile, "CLAIMGRIND_OIDC_CLIENT_SECRET_FILE", "PRIVATE_INPUT_REFUSED"
         ] do
         let result = ProcessRunner.dotnet 8_000 fixture.Cli [ "call" ] environment source
-        Expect.equal result.ExitCode 3 "Known configuration refusal"
+        Expect.equal result.ExitCode 64 "Known configuration refusal"
         Expect.equal result.StandardError.Length 0 "One machine frame without prose"
 
         Expect.isFalse
@@ -63,7 +63,7 @@ let private configurationGuidance (fixture: PublishedFixture.Fixture) =
             environment
             (Some(Encoding.UTF8.GetBytes "{\"endpoint\":\"context\",\"input\":{}}"))
 
-    Expect.equal result.ExitCode 3 "Invalid service form remains a safe definite local failure"
+    Expect.equal result.ExitCode 64 "Invalid service form is refused before dispatch"
     Expect.equal result.StandardError.Length 0 "One machine stdout frame"
     use frame = JsonDocument.Parse result.StandardOutput
 
@@ -97,7 +97,7 @@ let private missingConfiguration
     let configured =
         invoke [ "call" ] (Some(Encoding.UTF8.GetBytes "{\"endpoint\":\"context\",\"input\":{}}"))
 
-    Expect.equal configured.ExitCode 3 "Missing configuration is definite"
+    Expect.equal configured.ExitCode 64 "Missing configuration is a local precondition failure"
     use document = JsonDocument.Parse configured.StandardOutput
 
     let parameters =
