@@ -773,5 +773,10 @@
     "text": "Izmantojiet --confirm {value}.",
     "source": "32a82133bf0d",
     "machineMade": true
+  },
+  "cli.help.option.erasureTokenFile": {
+    "text": "Ielādējiet pārskatīšanas marķieri no UTF-8 faila. Interaktīvā pārskatīšana un priekšskatījums nolasa pašreizējo lietu.",
+    "source": "e930fbd5e0d5",
+    "machineMade": true
   }
 }

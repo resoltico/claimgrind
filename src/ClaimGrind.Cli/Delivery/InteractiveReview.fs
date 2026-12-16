@@ -26,12 +26,14 @@ type internal InteractiveDraft =
         {
             Input: SubmissionEnvelope<int64 option, Guid option>
             Rendering: RenderingContext
+            Format: VerbFormat
             PreviewOnly: bool
             Details: bool
             Upload: byte array option
         }
 
     member this.Language = this.Rendering.Language
+    member this.OutputFormat = this.Format
 
 module internal InteractiveReview =
     let private hasOption = VerbOptions.hasOption
@@ -51,35 +53,48 @@ module internal InteractiveReview =
             words = List.truncate words.Length arguments)
 
     let prepare console arguments =
-        if
-            not console.IsInteractive
-            || not (requestedText arguments)
-            || (operation arguments
-                |> Option.exists (fun task ->
-                    CommandGrammar.inputs task
-                    |> List.exists (fun input ->
-                        input.Declaration.Source = InputSource.ExpectedRevision
-                        && hasOption
-                            ("--" + CommandGrammar.kebab (CommandGrammar.inputName input.Name))
-                            arguments)))
-            || hasOption "--dry-run" arguments
-            || hasOption "--confirm" arguments
-        then
-            Ok None
-        else
-            match operation arguments with
-            | None -> Ok None
-            | Some _ ->
+        match operation arguments with
+        | None -> Ok None
+        | Some _ when hasOption "--dry-run" arguments -> Ok None
+        | Some task ->
+            let interactive =
+                console.IsInteractive
+                && requestedText arguments
+                && not (hasOption "--confirm" arguments)
+
+            let erasure = (TaskRouting.operationDeclaration (TaskId.ofLiteral task)).RequiresErasureReview
+            let acquireErasure = erasure && (interactive || hasOption "--preview" arguments)
+
+            let explicitRevision =
+                CommandGrammar.inputs task
+                |> List.exists (fun input ->
+                    input.Declaration.Source = InputSource.ExpectedRevision
+                    && hasOption
+                        ("--" + CommandGrammar.kebab (CommandGrammar.inputName input.Name))
+                        arguments)
+
+            if acquireErasure && hasOption "--erasure-review-token" arguments then
+                Error
+                    [
+                        UsageError.NotApplicable(
+                            "--erasure-review-token",
+                            "erasure preview or interactive review"
+                        )
+                    ]
+            elif acquireErasure || (interactive && not explicitRevision) then
                 Grammar.draft arguments
-                |> Result.map (fun (input, language, preview, upload) ->
+                |> Result.map (fun (input, format, language, preview, upload) ->
                     Some
                         {
                             Input = input
+                            Format = format
                             Rendering = language
                             PreviewOnly = preview
                             Details = hasOption "--details" arguments
                             Upload = upload
                         })
+            else
+                Ok None
 
     let private invocation (endpoint: Endpoint<'Input, 'Output>) input =
         Frames.create endpoint input
@@ -103,9 +118,15 @@ module internal InteractiveReview =
         token
         =
         task {
+            let representation =
+                if draft.Format = VerbFormat.Json && draft.PreviewOnly then
+                    Representation.Data
+                else
+                    Representation.Human
+
             let preview =
                 invocation Api.operationPreview input
-                |> Frames.withRepresentation Representation.Human
+                |> Frames.withRepresentation representation
                 |> Frames.bindInstallation installation
                 |> Result.defaultWith (fun _ ->
                     invalidOp "Preview must retain the observed installation.")

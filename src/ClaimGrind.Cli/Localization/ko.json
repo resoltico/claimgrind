@@ -773,5 +773,10 @@
     "text": "--confirm {value}를 사용하세요.",
     "source": "32a82133bf0d",
     "machineMade": true
+  },
+  "cli.help.option.erasureTokenFile": {
+    "text": "검토 토큰을 UTF-8 파일에서 불러오세요. 대화형 검토와 미리보기는 현재 청구 건을 읽습니다.",
+    "source": "e930fbd5e0d5",
+    "machineMade": true
   }
 }

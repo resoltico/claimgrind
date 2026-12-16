@@ -374,6 +374,9 @@ module CommandGrammar =
                 if TaskRouting.requiresExactConfirmation operation then
                     "--confirm", "TARGET", CliMessage.ConfirmOption
 
+                if operationHas _.RequiresErasureReview operation then
+                    "--erasure-review-token-file", "PATH", CliMessage.ErasureTokenFileOption
+
                 if attachmentTransfer operation then
                     "--confirm", "yes", CliMessage.ConfirmOption
 

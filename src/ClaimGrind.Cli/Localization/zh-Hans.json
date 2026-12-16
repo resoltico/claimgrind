@@ -773,5 +773,10 @@
     "text": "请使用 --confirm {value}。",
     "source": "32a82133bf0d",
     "machineMade": true
+  },
+  "cli.help.option.erasureTokenFile": {
+    "text": "从 UTF-8 文件加载审核令牌。交互式审核和预览会读取当前案件。",
+    "source": "e930fbd5e0d5",
+    "machineMade": true
   }
 }

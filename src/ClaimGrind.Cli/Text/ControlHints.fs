@@ -48,11 +48,7 @@ module internal ControlHints =
         | Binding.CasePayment(value, payment) ->
             selection value @ [ target InputTarget.PaymentId, OperationId.format payment ]
         | Binding.CaseErase(value, revision, ErasureReview.Token _) ->
-            selection value
-            @ [
-                version InputTarget.ExpectedRevision revision
-                target InputTarget.ErasureReviewToken, "<review-token>"
-            ]
+            selection value @ [ version InputTarget.ExpectedRevision revision ]
         | Binding.CaseErase(_, _, ErasureReview.Accepted _) -> []
         | Binding.Work(value, revision) ->
             selection value @ [ version InputTarget.ExpectedWorkRevision revision ]
@@ -101,6 +97,7 @@ module internal ControlHints =
                 (fun values input ->
                     if
                         input.Required
+                        && input.Name <> target InputTarget.ErasureReviewToken
                         && not (Map.containsKey input.Name values)
                         && not (
                             input.Name = reference && Map.containsKey TaskInputId.CaseId values

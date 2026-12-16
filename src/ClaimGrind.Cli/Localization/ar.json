@@ -773,5 +773,10 @@
     "text": "استخدم --confirm {value}.",
     "source": "32a82133bf0d",
     "machineMade": true
+  },
+  "cli.help.option.erasureTokenFile": {
+    "text": "حمّل رمز المراجعة من ملف UTF-8. تقرأ المراجعة التفاعلية والمعاينة الملف الحالي.",
+    "source": "e930fbd5e0d5",
+    "machineMade": true
   }
 }

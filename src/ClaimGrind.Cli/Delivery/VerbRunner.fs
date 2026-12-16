@@ -712,12 +712,15 @@ module internal VerbRunner =
                             fun frame reply ->
                                 processor.Deliver(
                                     (fun response ->
-                                        ReplyText.bytesWithHostIdentity
-                                            draft.Details
-                                            draft.Rendering
-                                            (Some frame)
-                                            response.Frame
-                                            response.HostContractIdentity),
+                                        if draft.OutputFormat = VerbFormat.Json then
+                                            response.Bytes
+                                        else
+                                            ReplyText.bytesWithHostIdentity
+                                                draft.Details
+                                                draft.Rendering
+                                                (Some frame)
+                                                response.Frame
+                                                response.HostContractIdentity),
                                     reply
                                 )
                     }

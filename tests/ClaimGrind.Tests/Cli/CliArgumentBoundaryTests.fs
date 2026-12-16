@@ -117,21 +117,8 @@ let tests =
                             [ TaskAffordances.input InputTarget.LinkTarget ],
                         [ "<related-case-reference>", related ],
                         "link.add"
-                        action
-                            "case.erase"
-                            (Binding.CaseErase(target, revision, ErasureReview.Token token))
-                            [],
-                        [
-                            "<review-token>", "separately-reviewed-token"
-                            "<erasure-review-token>", "separately-reviewed-token"
-                        ],
-                        "case.erase"
                     ] do
                     let line = ControlHints.commandLines rendering affordance |> List.exactlyOne
-
-                    Expect.isFalse
-                        (line.Contains token)
-                        "The offered erasure token is never copied"
 
                     let filled =
                         (line, authored)
@@ -149,6 +136,62 @@ let tests =
                         (TaskId.token request.Task)
                         expected
                         "The command admits its intended task offline"
+
+                let erasure =
+                    action
+                        "case.erase"
+                        (Binding.CaseErase(target, revision, ErasureReview.Token token))
+                        []
+                    |> ControlHints.commandLines rendering
+                    |> List.exactlyOne
+
+                Expect.stringContains
+                    erasure
+                    "--preview"
+                    "The copied erasure command requests review"
+
+                Expect.isFalse
+                    (erasure.Contains token)
+                    "The copied command omits the private token"
+
+                Expect.isFalse
+                    (erasure.Contains "--erasure-review-token")
+                    "Preview acquires its own token"
+
+                let path = System.IO.Path.GetTempFileName()
+
+                try
+                    System.IO.File.WriteAllText(path, token + "\n")
+
+                    let arguments =
+                        [
+                            "case"
+                            "erase"
+                            "CC-5NRH-CGNQ-4TR4-80B2-30"
+                            "--expected-revision"
+                            "1"
+                            "--operation-id"
+                            operationId
+                            "--confirm"
+                            "CC-5NRH-CGNQ-4TR4-80B2-30"
+                            "--erasure-review-token-file"
+                            path
+                        ]
+                        |> TextInputs.expand false
+                        |> CaseBuilders.accepted
+
+                    let frame = (prepare arguments).Invocation
+                    let operation = Frames.value Api.operationExecute frame |> Option.get
+
+                    match (ClaimGrind.TestSupport.Submissions.command operation).Binding with
+                    | Binding.CaseErase(_, _, ErasureReview.Token actual) ->
+                        Expect.equal
+                            actual
+                            token
+                            "A token file supplies the exact automation token"
+                    | _ -> failtest "Expected a completed automation erasure binding"
+                finally
+                    System.IO.File.Delete path
 
                 let terminate =
                     Affordance.command CommandRequest.TerminateOwnSessions

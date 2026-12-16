@@ -160,7 +160,29 @@ module internal TextInputs =
         match operation with
         | None -> Ok arguments
         | Some operation ->
-            let inputs = CommandGrammar.plainTextInputs operation
+            let inputs =
+                [
+                    for input, constraints in CommandGrammar.plainTextInputs operation do
+                        let flag = "--" + CommandGrammar.kebab (CommandGrammar.inputName input.Name)
+
+                        yield
+                            flag,
+                            CommandGrammar.textSourceSuffixes,
+                            constraints.MaximumUtf8Bytes,
+                            id
+
+                    if
+                        TaskRouting.act operation
+                        |> Option.exists (
+                            TaskRouting.operationDeclaration >> _.RequiresErasureReview
+                        )
+                    then
+                        yield
+                            "--erasure-review-token",
+                            [ "-file" ],
+                            4 * ErasureReview.MaximumTokenCharacters,
+                            (fun (text: string) -> text.TrimEnd('\r', '\n'))
+                ]
 
             let rec collect completed remaining =
                 match remaining with
@@ -169,18 +191,15 @@ module internal TextInputs =
                 | argument :: rest ->
                     let selected =
                         inputs
-                        |> List.tryPick (fun (input, constraints) ->
-                            let flag =
-                                "--" + CommandGrammar.kebab (CommandGrammar.inputName input.Name)
-
-                            CommandGrammar.textSourceSuffixes
+                        |> List.tryPick (fun (flag, suffixes, maximum, prepare) ->
+                            suffixes
                             |> List.tryPick (fun suffix ->
                                 source (flag + suffix) argument
-                                |> Option.map (fun value -> flag, suffix, value, constraints)))
+                                |> Option.map (fun value -> flag, suffix, value, maximum, prepare)))
 
                     match selected with
                     | None -> collect (argument :: completed) rest
-                    | Some(flag, suffix, value, constraints) ->
+                    | Some(flag, suffix, value, maximum, prepare) ->
                         let operand, tail = sourceOperand suffix value rest
 
                         if CommandGrammar.sourceHasOperand suffix && operand.IsNone then
@@ -215,17 +234,17 @@ module internal TextInputs =
                                 ]
                         else
                             try
-                                let maximum = constraints.MaximumUtf8Bytes * 2
+                                let readLimit = maximum * 2
 
                                 let authored =
                                     match suffix with
-                                    | "-file" -> file maximum operand.Value
-                                    | "-editor" -> editor maximum language (configuredEditor ())
-                                    | _ -> bounded maximum (Console.OpenStandardInput())
+                                    | "-file" -> file readLimit operand.Value
+                                    | "-editor" -> editor readLimit language (configuredEditor ())
+                                    | _ -> bounded readLimit (Console.OpenStandardInput())
 
-                                let prepared = authored.Replace("\r\n", "\n")
+                                let prepared = authored.Replace("\r\n", "\n") |> prepare
 
-                                if utf8.GetByteCount prepared > constraints.MaximumUtf8Bytes then
+                                if utf8.GetByteCount prepared > maximum then
                                     raise (
                                         IOException
                                             "Normalized text exceeds its retained byte limit."

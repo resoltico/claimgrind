@@ -773,5 +773,10 @@
     "text": "請使用 --confirm {value}。",
     "source": "32a82133bf0d",
     "machineMade": true
+  },
+  "cli.help.option.erasureTokenFile": {
+    "text": "從 UTF-8 檔案載入審閱權杖。互動式審閱與預覽會讀取目前的案件。",
+    "source": "e930fbd5e0d5",
+    "machineMade": true
   }
 }

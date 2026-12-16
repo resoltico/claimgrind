@@ -524,6 +524,58 @@ let tests =
                         (String.concat "" h.Prompts)
                         "Type CC-5NRH-CGNQ-4TR4-80B2-30 to confirm: "
                         "Typed target prompt")
+            testCase
+                "noninteractive erasure preview acquires a token at the current case read"
+                (fun () ->
+                    let interactive =
+                        harness (RenderingContext.forLanguage "en") None Scenario.Accepted
+
+                    let h =
+                        { interactive with
+                            Console =
+                                { interactive.Console with
+                                    IsInteractive = false
+                                }
+                        }
+
+                    let args =
+                        [
+                            "case"
+                            "erase"
+                            "CC-5NRH-CGNQ-4TR4-80B2-30"
+                            "--expected-revision"
+                            "7"
+                            "--preview"
+                        ]
+
+                    Expect.equal (run args h) 0 "Preview succeeds without a pre-fetched token"
+
+                    Expect.equal
+                        (endpoints h)
+                        [ "context"; "case.get"; "operation.preview" ]
+                        "Preview cannot execute"
+
+                    match (Submissions.command (caseInput h.Calls[2])).Binding with
+                    | Binding.CaseErase(_, revision, ErasureReview.Token token) ->
+                        Expect.equal
+                            (Revision.value revision)
+                            7L
+                            "Supplied reviewed revision is retained"
+
+                        Expect.equal token "synthetic-review" "The case read supplies the token"
+                    | _ -> failtest "Expected a completed erasure review binding"
+
+                    let offline =
+                        Grammar.prepareOffline (args @ [ "--dry-run" ])
+                        |> CaseBuilders.accepted
+                        |> Option.get
+
+                    Expect.isNone offline.Issues "Offline preview can draft without a token"
+
+                    Expect.isFalse
+                        (System.Text.Encoding.UTF8.GetString(offline.Bytes).Contains
+                            "erasureReviewToken")
+                        "Offline preview acquires no token")
             testCase "decline never dispatches execute" (fun () ->
                 let h = harness (RenderingContext.forLanguage "en") (Some "n") Scenario.Accepted
 
@@ -835,7 +887,7 @@ let reminderReviewDetails =
         "reminder interactive review hides technical changes"
         [
             for compound in [ false; true ] do
-                testCase (if compound then "complete and plan next" else "create") (fun () ->
+                testCase (if compound then "complete and plan next" else "add") (fun () ->
                     for details in [ false; true ] do
                         for consent in [ false; true ] do
                             let reminderId number =
@@ -1105,7 +1157,7 @@ let reminderReviewDetails =
                             let words =
                                 [
                                     "reminder"
-                                    (if compound then "complete-and-plan-next" else "create")
+                                    (if compound then "complete-and-plan-next" else "add")
                                     "CC-5NRH-CGNQ-4TR4-80B2-30"
                                 ]
                                 @ (if compound then

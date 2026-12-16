@@ -773,5 +773,10 @@
     "text": "Usa --confirm {value}.",
     "source": "32a82133bf0d",
     "machineMade": true
+  },
+  "cli.help.option.erasureTokenFile": {
+    "text": "Cargue el token de comprobación desde un archivo UTF-8. La comprobación interactiva y la vista previa leen el expediente actual.",
+    "source": "e930fbd5e0d5",
+    "machineMade": true
   }
 }

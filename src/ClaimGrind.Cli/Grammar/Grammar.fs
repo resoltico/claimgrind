@@ -477,7 +477,8 @@ module Grammar =
                         Reason = "An operation draft is required."
                     }
 
-        let finish input _ _ _ language preview _ upload _ _ = Ok(input, language, preview, upload)
+        let finish input _ format _ language preview _ upload _ _ =
+            Ok(input, format, language, preview, upload)
 
         prepareWith
             true

@@ -773,8 +773,9 @@ Text reads show the data, any core recommendation and a command for the next pag
 Use `--actions` to print the available commands with a case reference or row number in a shell comment.
 Supply the requested values for placeholders. Use `--dry-run` to check authored values without
 sending a request. The service checks the installation business date and current state. An incomplete
-amount and currency pair is a field refusal with exit code 2. Erasure requires its normal review or a
-token obtained through a separate preview.
+amount and currency pair is a field refusal with exit code 2. Online erasure preview and interactive
+review acquire the token from the current case. Automation can supply it from a file with
+`--erasure-review-token-file PATH`, or supply it directly with `--erasure-review-token`.
 For structured calls, inspect the invocation and response schemas before writing an adapter. Keep
 stdout machine frames separate from stderr guidance. Each machine reply ends with LF. Batch input
 has a 131,072-byte allocation per frame excluding LF. A preceding CR counts, and EOF may end the
@@ -833,8 +834,8 @@ the opening records must fit together within the [32,768-byte canonical compartm
 Preview and execute report `OPENING_CONTENT_TOO_LARGE` on `parties` when they exceed that bound.
 Shorten the party names or details, or record additional parties after opening the case.
 
-ID-based erasure previews the authoritative reference and confirms it
-before sending the identical prepared operation.
+Erasure review reads the case, shows the consequences and confirms the authoritative reference
+before sending the identical prepared operation. `case erase REF --preview` stops after review.
 
 Copied ledger action hints use `--preview`; operational hints use `--dry-run`. Hints retain the
 supplied binding and do not allocate an operation ID or refresh a reviewed version. Private text is

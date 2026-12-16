@@ -32,6 +32,7 @@ type CliMessage =
     | [<MessageKey("cli.help.option.file")>] FileOption
     | [<MessageKey("cli.help.option.confirm")>] ConfirmOption
     | [<MessageKey("cli.help.option.output")>] OutputOption
+    | [<MessageKey("cli.help.option.erasureTokenFile")>] ErasureTokenFileOption
     | [<MessageKey("cli.help.option.all")>] AllOption
     | [<MessageKey("cli.help.option.preview")>] PreviewOption
     | [<MessageKey("cli.help.option.dryRun")>] DryRunOption

@@ -723,5 +723,11 @@
   "cli.usage.confirmationRequired": {
     "text": "Use --confirm {value}.",
     "terms": []
+  },
+  "cli.help.option.erasureTokenFile": {
+    "text": "Load the review token from a UTF-8 file. Interactive review and preview read the current case.",
+    "terms": [
+      "case"
+    ]
   }
 }

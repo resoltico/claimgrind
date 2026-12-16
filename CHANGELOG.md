@@ -18,6 +18,7 @@
 - Grant refusals name the role that requires a human account. Reviews and receipts show any capabilities the receiving account cannot use.
 - Actor API input failures identify the invalid header or body location and provide a coded reason without exposing submitted values.
 - CLI and Web diagnostics use localized role lists, date and currency guidance, and consistent account terms.
+- CLI erasure preview and interactive review retrieve the review token from the case. Automation accepts a token file.
 - The Web editor labels stale draft comparison separately from fresh review and identifies the original value as the one your draft was based on.
 - Conflict comparisons show when an authorized field has no recorded value and keep the draft column in sync with the values sent for fresh review.
 - CLI help groups amount and currency where they must be set or cleared together and explains which updates can accompany clearing a decision.

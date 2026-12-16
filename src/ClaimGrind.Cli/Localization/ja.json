@@ -773,5 +773,10 @@
     "text": "--confirm {value} を指定してください。",
     "source": "32a82133bf0d",
     "machineMade": true
+  },
+  "cli.help.option.erasureTokenFile": {
+    "text": "確認トークンを UTF-8 ファイルから読み込みます。対話式の確認とプレビューは現在の案件を読み取ります。",
+    "source": "e930fbd5e0d5",
+    "machineMade": true
   }
 }
