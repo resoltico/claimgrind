@@ -583,7 +583,7 @@ let private principalAdmission () =
         let target kind issuer subject =
             System.Text.Json.JsonSerializer.SerializeToUtf8Bytes
                 {|
-                    operationId = operationId
+                    operationId = Guid.CreateVersion7().ToString("D")
                     task = "people.register"
                     binding =
                         {|

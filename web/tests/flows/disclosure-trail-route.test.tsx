@@ -144,7 +144,7 @@ it("shows a refusal for an unoffered trail and sends no query", async () => {
   vi.stubGlobal("fetch", fetch);
   showTrail(false);
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "You need the Auditor role to use this feature. Ask an owner for access.",
+    "You need one of these roles: Auditor. Ask an owner for access.",
   );
   expect(screen.queryByRole("link", { name: "Access and export log" })).toBeNull();
   expect(fetch).not.toHaveBeenCalled();

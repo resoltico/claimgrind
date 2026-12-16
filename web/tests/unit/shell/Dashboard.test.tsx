@@ -143,7 +143,7 @@ it("preserves explicit unavailable deep links and discloses no alternative resou
   });
   render(<Dashboard />);
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "You need the Case reader role to use this feature. Ask an owner for access.",
+    "You need one of these roles: Case reader. Ask an owner for access.",
   );
   expect(window.location.pathname + window.location.search).toBe("/cases?view=recent");
   expect(globalThis.fetch).not.toHaveBeenCalled();
@@ -175,7 +175,7 @@ it("keeps a Case Reader on the known creation route and displays Core advice", a
   });
   render(<Dashboard />);
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "You need the Case registrar role to use this feature. Ask an owner for access.",
+    "You need one of these roles: Case registrar. Ask an owner for access.",
   );
   expect(window.location.pathname).toBe("/cases/new");
   expect(screen.queryByText("Page not found")).not.toBeInTheDocument();
@@ -264,7 +264,7 @@ it("keeps distinct creation role advice visible during workspace maintenance", a
   });
   render(<Dashboard />);
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "You need the Case registrar role to use this feature. Ask an owner for access.",
+    "You need one of these roles: Case registrar. Ask an owner for access.",
   );
   expect(await screen.findAllByText(/Changes are paused for maintenance/u)).toHaveLength(1);
   expect(screen.queryByRole("button", { name: "Review changes" })).not.toBeInTheDocument();

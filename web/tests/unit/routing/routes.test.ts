@@ -159,7 +159,7 @@ const target = { kind: "ID", caseId: selectedCase } as const;
 
 it.each([
   ["party.update", "PARTY", "partyId"],
-  ["case.removePayment", "CASE", "paymentId"],
+  ["case.removePayment", "PAYMENT", "paymentId"],
 ] as const)("carries only the declared identity for %s", (act, kind, key) => {
   const path = actPath(target, act, {
     kind,
@@ -190,7 +190,7 @@ it("keeps reviewed erasure facts out of the URL", () => {
 
 it.each([
   ["party.remove", "PARTY", "partyId"],
-  ["case.removePayment", "CASE", "paymentId"],
+  ["case.removePayment", "PAYMENT", "paymentId"],
 ] as const)(
   "refuses conflicting selectors for %s without treating them as omitted",
   (act, kind, key) => {

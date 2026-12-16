@@ -271,15 +271,20 @@ let private bounded (database: PostgresFixture.Database) =
                 | ExecuteResult.Accepted receipt -> Some receipt
                 | _ -> None)
 
-        let conflicts =
+        let removedEntries =
             outcomes
             |> Array.choose (fun value ->
                 match value.Outcome with
-                | ExecuteResult.Rejected(Refusal.RevisionConflict _) -> Some()
+                | ExecuteResult.Rejected(Refusal.Case CaseRefusal.PaymentNotFound) -> Some()
                 | _ -> None)
 
-        Expect.equal winners.Length 1 "Competing stale corrections cannot both be accepted"
-        Expect.equal conflicts.Length 1 "The loser observes a real revision conflict"
+        Expect.equal winners.Length 1 "Competing corrections cannot both replace the same entry"
+
+        Expect.equal
+            removedEntries.Length
+            1
+            "The loser observes that the selected entry has been removed"
+
         let winner = winners[0]
 
         let winningInput =
