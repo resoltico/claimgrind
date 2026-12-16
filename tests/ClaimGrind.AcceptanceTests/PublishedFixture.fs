@@ -71,16 +71,19 @@ let private awaitReady (http: HttpClient) (origin: string) (web: PublishedProces
             if web.HasExited then
                 failtest "Published Web exited before readiness; see private fixture logs."
 
-            deadline.Token.ThrowIfCancellationRequested()
+            if deadline.IsCancellationRequested then
+                failtest
+                    "Published Web readiness timed out after 90 seconds. See private fixture logs."
 
             try
                 use! response = http.GetAsync(origin + "/health/ready", deadline.Token)
                 ready <- response.IsSuccessStatusCode
-            with :? HttpRequestException ->
-                ()
+            with
+            | :? HttpRequestException
+            | :? OperationCanceledException -> ()
 
             if not ready then
-                do! Task.Delay(250, deadline.Token)
+                do! Task.Delay(250)
     }
 
 let private webEnvironment
