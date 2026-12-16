@@ -1079,7 +1079,7 @@ let tests =
                     Expect.equal contexts 2 "Fresh execution context is checked"
                     Expect.equal previews 1 "Reference comes from exactly one preview"
                     Expect.equal executions 0 "No retargeted execute HTTP"
-                    Expect.equal code 64 "Visible installation mismatch refusal")
+                    Expect.equal code 3 "An installation mismatch is a definite failure")
             testCase
                 "ID erasure preserves the previewed selector and bytes through confirmation and final outcomes"
                 (fun () ->
