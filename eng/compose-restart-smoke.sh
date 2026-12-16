@@ -407,11 +407,14 @@ YAML
 
 # Exercise a source offer extracted under a private file-creation mask.
 bash "${root}/eng/source-archive.sh" "${work}/source.tar.gz"
-mkdir "${build_source}"
-(umask 077; tar -xzf "${work}/source.tar.gz" -C "${build_source}")
-public_license="$(find "${build_source}/LICENSE-COMMERCIAL.md" -perm -004 -print)"
-if [[ -n "${public_license}" ]]; then
-  printf 'The extracted license must exercise private source permissions.\n' >&2
+mkdir "${build_source}" "${work}/public-extraction"
+(umask 022; tar --no-same-permissions -xzf "${work}/source.tar.gz" \
+  -C "${work}/public-extraction" LICENSE-COMMERCIAL.md)
+(umask 077; tar --no-same-permissions -xzf "${work}/source.tar.gz" -C "${build_source}")
+public_license="$(find "${work}/public-extraction/LICENSE-COMMERCIAL.md" -perm 0644 -print)"
+private_license="$(find "${build_source}/LICENSE-COMMERCIAL.md" -perm 0600 -print)"
+if [[ -z "${public_license}" || -z "${private_license}" ]]; then
+  printf 'The source-offer license must extract as 0644 under umask 022 and 0600 under umask 077.\n' >&2
   exit 1
 fi
 bash "${build_source}/eng/source-archive.sh" "${build_source}/SOURCE.tar.gz"
