@@ -134,8 +134,9 @@ let private principalRefusals fixture =
             "secret-canary", "synthetic", [ "principal.issuer", "PRINCIPAL_FORMAT" ]
         ] do
         let reply =
-            automation
+            human
                 fixture
+                "synthetic-owner"
                 "operation.execute"
                 {|
                     operationId = id ()
