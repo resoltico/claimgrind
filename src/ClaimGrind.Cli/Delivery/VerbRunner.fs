@@ -237,7 +237,10 @@ module internal VerbRunner =
             Frames.value Api.operationPreview invocation
         ]
         |> List.tryPick id
-        |> Option.bind OperationSubmission.framing
+        |> Option.bind (fun submission ->
+            match (TaskRouting.operationDeclaration submission.Task).Execution with
+            | TaskExecution.AttachmentUpload -> OperationSubmission.syntax submission
+            | TaskExecution.Structured -> OperationSubmission.framing submission)
 
     let private syntaxReply invocation issues =
         let refusal = Refusal.InvalidInput issues
