@@ -888,7 +888,7 @@ let private caseExportWitnessWork (database: PostgresFixture.Database) =
         Expect.isOk refreshed "An unrelated register change may leave the selection unchanged"
         Expect.equal calls 2 "A changed generation requires a new witness"
 
-        let! opened = openCase database.Fixture owner 190 "2025-01-01" "1"
+        let! opened = openCase database.Fixture owner 190 None None
         accepted opened |> ignore
         currentWitness <- "changed-case-witness"
         let! changed = nextPage cursor
