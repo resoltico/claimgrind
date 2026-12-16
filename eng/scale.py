@@ -21,6 +21,9 @@ from urllib.parse import urlencode, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 BATCH = 200
 REPEATS = 5
+# The stdlib reader accepts quotes inside unquoted fields even in strict mode.
+CSV_FIELD = rb'(?:[^",\r\n]*|"(?:[^"]|"")*")'
+CSV_RECORD = re.compile(CSV_FIELD + rb'(?:,' + CSV_FIELD + rb')*(?:\r\n|[\r\n]|\Z)')
 
 
 def encoded(value):
@@ -230,6 +233,13 @@ def growth_failures(low, high):
 
 def check_csv_cases(content, size):
     """Both export paths must contain each seeded policy number exactly once."""
+    offset = 0
+    while offset < len(content):
+        record = CSV_RECORD.match(content, offset)
+        if record is None:
+            raise ValueError("The case CSV has malformed quoting.")
+        offset = record.end()
+
     try:
         rows = csv.reader(io.StringIO(content.decode(), newline=""), strict=True)
         header = next(rows, [])

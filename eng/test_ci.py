@@ -66,9 +66,10 @@ class QualificationTests(unittest.TestCase):
             check_csv_cases(b"policyNumber\nSYN-0000000\n", 2)
 
     def test_scale_csv_requires_well_formed_records_with_the_header_width(self):
-        check_csv_cases(b'policyNumber,claimant\r\nSYN-0000000,"First line\r\nSecond line"\r\n', 1)
+        check_csv_cases(b'policyNumber,claimant\r\nSYN-0000000,"First ""quoted"" line\r\nSecond line"\r\n', 1)
         for record, failure in (
             (b'SYN-0000000,"unterminated', "malformed"),
+            (b'SYN-0000000,Alpha"Beta\r\n', "malformed"),
             (b'SYN-0000000,Alpha,EXTRA\n', "different width"),
             (b'SYN-0000000\n', "different width"),
         ):
