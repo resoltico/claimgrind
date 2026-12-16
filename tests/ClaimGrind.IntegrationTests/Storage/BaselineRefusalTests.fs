@@ -146,6 +146,30 @@ let private differentChecksum () =
 
     Array.append baseline (Encoding.UTF8.GetBytes "\n-- Synthetic checksum control.\n")
 
+let private baselineWithIdentity identity =
+    let source =
+        File.ReadAllText(Path.Combine(RepositoryRoot.find (), "db/baseline.sql"))
+
+    let changed =
+        source.Replace(Baseline.identifier, identity, StringComparison.Ordinal)
+
+    Expect.isTrue (changed <> source) "The negative control changes the baseline identity"
+    changed
+
+let private historicalBaseline identity format () =
+    let replace before after (source: string) =
+        let changed = source.Replace(before, after, StringComparison.Ordinal)
+        Expect.isTrue (changed <> source) ($"The negative control changes {before}")
+        changed
+
+    let current = InstallationFormat.Current
+
+    baselineWithIdentity identity
+    |> replace $"CHECK (installation_format = {current})" $"CHECK (installation_format = {format})"
+    |> replace $"CHECK (installation_format={current})" $"CHECK (installation_format={format})"
+    |> replace $"OR p_format<>{current}\n" $"OR p_format<>{format}\n"
+    |> Encoding.UTF8.GetBytes
+
 let private incompatibleWitness identity =
     async {
         let! database = PostgresFixture.createDurableWithOwner () |> Async.AwaitTask
@@ -255,15 +279,13 @@ let tests =
                     (int16 InstallationFormat.Current)
                     alteredBaseline)
             testCaseAsync
+                "the previous canonical-scalar format 1 refuses without mutation"
+                (let identity = "claimgrind-format-1-canonical-scalars"
+                 refusedInstallation identity 1s (historicalBaseline identity 1s))
+            testCaseAsync
                 "format 12 refuses without mutation"
-                (refusedInstallation "claimgrind-format-12-payment-corrections" 12s (fun () ->
-                    File
-                        .ReadAllText(Path.Combine(RepositoryRoot.find (), "db/baseline.sql"))
-                        .Replace(Baseline.identifier, "claimgrind-format-12-payment-corrections")
-                        .Replace("installation_format = 1", "installation_format = 12")
-                        .Replace("installation_format=1", "installation_format=12")
-                        .Replace("p_format<>1", "p_format<>12")
-                    |> Encoding.UTF8.GetBytes))
+                (let identity = "claimgrind-format-12-payment-corrections"
+                 refusedInstallation identity 12s (historicalBaseline identity 12s))
             for identity in
                 [
                     "claimgrind-format-13-case-identity"
@@ -272,35 +294,18 @@ let tests =
                 ] do
                 testCaseAsync
                     ($"register identity {identity} refuses without mutation")
-                    (refusedInstallation identity 13s (fun () ->
-                        File
-                            .ReadAllText(Path.Combine(RepositoryRoot.find (), "db/baseline.sql"))
-                            .Replace(Baseline.identifier, identity)
-                            .Replace("installation_format = 1", "installation_format = 13")
-                            .Replace("installation_format=1", "installation_format=13")
-                            .Replace("p_format<>1", "p_format<>13")
-                        |> Encoding.UTF8.GetBytes))
+                    (refusedInstallation identity 13s (historicalBaseline identity 13s))
             testCaseAsync
                 "the earlier attachment-preview format 14 identity refuses without mutation"
-                (let earlier = "claimgrind-format-14-attachment-preview-projection"
-
-                 refusedInstallation earlier 14s (fun () ->
-                     File
-                         .ReadAllText(Path.Combine(RepositoryRoot.find (), "db/baseline.sql"))
-                         .Replace(Baseline.identifier, earlier)
-                         .Replace("installation_format = 1", "installation_format = 14")
-                         .Replace("installation_format=1", "installation_format=14")
-                         .Replace("p_format<>1", "p_format<>14")
-                     |> Encoding.UTF8.GetBytes))
+                (let identity = "claimgrind-format-14-attachment-preview-projection"
+                 refusedInstallation identity 14s (historicalBaseline identity 14s))
             testCaseAsync
-                "format 1 with a different installation identity refuses without mutation"
-                (let incompatible = "claimgrind-format-1-incompatible-grammar"
+                "the current format with a different installation identity refuses without mutation"
+                (let format = InstallationFormat.Current
+                 let incompatible = $"claimgrind-format-{format}-incompatible-grammar"
 
-                 refusedInstallation incompatible 1s (fun () ->
-                     File
-                         .ReadAllText(Path.Combine(RepositoryRoot.find (), "db/baseline.sql"))
-                         .Replace(Baseline.identifier, incompatible)
-                     |> Encoding.UTF8.GetBytes))
+                 refusedInstallation incompatible (int16 format) (fun () ->
+                     baselineWithIdentity incompatible |> Encoding.UTF8.GetBytes))
             testCaseAsync
                 "an earlier development baseline with the same format and a different checksum refuses untouched"
                 (refusedInstallation

@@ -377,6 +377,12 @@ let internal stateEvidence () =
                         taskName
                         values)
 
+            if taskName = "case.reopen" then
+                match outcome.Outcome with
+                | ExecuteResult.Rejected(Refusal.Case(CaseRefusal.NotOffered CaseRequirement.Closed)) ->
+                    ()
+                | _ -> failtest "Reopening an open case requires a closed case."
+
             evidence.Add(refused outcome)
 
         return List.ofSeq evidence
@@ -564,6 +570,12 @@ let internal peopleEvidence fixture actor =
                     Scope = GrantTarget.Installation
                 }
                 true
+
+        match human.Outcome with
+        | ExecuteResult.Rejected(Refusal.People(PeopleRefusal.HumanPrincipalRequired grant)) ->
+            Expect.equal grant.Role Role.DataSteward "Refusal names the restricted role"
+            Expect.equal grant.Scope Scope.Installation "Refusal names the requested scope"
+        | _ -> failtest "The service-account grant must refuse with its typed role and scope."
 
         let! scope =
             grant

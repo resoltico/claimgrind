@@ -191,6 +191,19 @@ let internal textRequests fixture () =
 
 let internal registrationRequests fixture () =
     [
+        for field, value in
+            [ BusinessField.ClaimedAmount, "1"; BusinessField.ClaimedCurrency, "EUR" ] do
+            Submissions.createRaw
+                "case.open"
+                (id fixture 10)
+                (OperationBinding.CaseNew 0L)
+                (Submissions.fields [ field, value ])
+
+        opening
+            fixture
+            (DomainInputs.registrationWith
+                [ BusinessField.ClaimedAmount, "1.5"; BusinessField.ClaimedCurrency, "JPY" ]
+                registration)
         opening
             fixture
             (DomainInputs.registrationWith

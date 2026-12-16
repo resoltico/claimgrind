@@ -17,6 +17,7 @@ open ClaimGrind.Application.Execution
 open ClaimGrind.Application.Verification
 open ClaimGrind.Wire
 open ClaimGrind.Presentation
+open ClaimGrind.RecordFormat
 open ClaimGrind.TestSupport
 
 let private publishedFaults () =
@@ -354,7 +355,12 @@ let private publishedFaults () =
 
             do!
                 sql
-                    "UPDATE claimgrind.installation SET installation_format=1; ALTER TABLE claimgrind.installation ADD CONSTRAINT installation_installation_format_check CHECK(installation_format=1)"
+                    "UPDATE claimgrind.installation SET installation_format=$1"
+                    [| box (int16 InstallationFormat.Current) |]
+
+            do!
+                sql
+                    $"ALTER TABLE claimgrind.installation ADD CONSTRAINT installation_installation_format_check CHECK(installation_format={InstallationFormat.Current})"
                     [||]
 
             let! wrapped =
@@ -377,8 +383,12 @@ let private publishedFaults () =
 
             do!
                 sql
-                    "INSERT INTO claimgrind.installation(installation_format,installation_id,business_time_zone,wrapped_data_key) VALUES(1,$1,'Etc/UTC',$2)"
-                    [| box database.Fixture.InstallationId; box wrapped |]
+                    "INSERT INTO claimgrind.installation(installation_format,installation_id,business_time_zone,wrapped_data_key) VALUES($1,$2,'Etc/UTC',$3)"
+                    [|
+                        box (int16 InstallationFormat.Current)
+                        box database.Fixture.InstallationId
+                        box wrapped
+                    |]
 
             do! sql "DELETE FROM claimgrind.ledger_head" [||]
             do! fault connection [ "head" ] "INTEGRITY_FAILURE" ExitCode.Failed

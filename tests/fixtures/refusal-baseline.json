@@ -48,6 +48,18 @@
         {
           "field": "claimedAmount",
           "code": "MONEY_FRACTION_DIGITS"
+        },
+        {
+          "field": "claimedAmount",
+          "code": "MONEY_WHOLE_NUMBERS"
+        },
+        {
+          "field": "claimedAmount",
+          "code": "AMOUNT_CURRENCY_PAIR_REQUIRED"
+        },
+        {
+          "field": "claimedCurrency",
+          "code": "AMOUNT_CURRENCY_PAIR_REQUIRED"
         }
       ]
     },
@@ -220,7 +232,7 @@
         },
         {
           "field": "receivedDate",
-          "code": "FUTURE_DATE"
+          "code": "RECEIVED_DATE_FUTURE"
         }
       ]
     },
@@ -716,6 +728,10 @@
         {
           "field": "payee",
           "code": "PAYEE_UNAVAILABLE"
+        },
+        {
+          "field": "payee",
+          "code": "PAYEE_ID_REQUIRED"
         },
         {
           "field": "paidAmount",

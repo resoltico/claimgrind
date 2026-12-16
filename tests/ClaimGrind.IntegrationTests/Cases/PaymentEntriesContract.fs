@@ -125,13 +125,7 @@ let internal crossCurrency fixture =
         let! stale =
             Service.previewSubmission
                 owner
-                (request
-                    fixture
-                    14
-                    reference
-                    2L
-                    "case.recordPayment"
-                    (payment "2026-08-22" "10" "EUR"))
+                (request fixture 14 reference 2L "case.reviseDecision" (decision "120" "EUR"))
                 token
 
         let entries =
@@ -140,7 +134,7 @@ let internal crossCurrency fixture =
                 match conflict.Changes with
                 | Some(ConflictChanges.Page page) -> page.Entries
                 | other -> failtestf "Expected disclosed conflict history, got %A" other
-            | other -> failtestf "Expected a stale payment review, got %A" other
+            | other -> failtestf "Expected a stale decision review, got %A" other
 
         let summaries =
             entries

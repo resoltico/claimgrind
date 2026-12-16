@@ -477,6 +477,12 @@ let authoredIdentityAndClosureEvidence () =
                 |> Map.add
                     (Submissions.input InputTarget.PaymentPayee)
                     (SubmissionValue.Text((id fixture 8612).ToString("D")))
+                8617,
+                "case.recordPayment",
+                money
+                |> Map.add
+                    (Submissions.input InputTarget.PaymentPayee)
+                    (SubmissionValue.Text "not-a-party-id")
             ] do
             let! rejected = requestCase number taskName values
             witnesses.Add(refused rejected)
