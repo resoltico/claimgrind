@@ -758,7 +758,11 @@ const qualify = async (origin, provider, ca) => {
       });
       expect(denied.status()).toBe(400);
       expect(await denied.json()).toEqual({
-        hostFailure: { code: "INPUT_INVALID", phase: "NOT_STARTED" },
+        hostFailure: {
+          code: "INPUT_INVALID",
+          phase: "NOT_STARTED",
+          problem: { location: "BODY", pointer: "/inputs", reason: "MEMBER_UNKNOWN" },
+        },
       });
     }
     const acceptance = (await write("operation.execute")).outcome;
