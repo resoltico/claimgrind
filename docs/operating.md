@@ -112,6 +112,15 @@ Start PostgreSQL, initialize through the administration profile, and then start 
 Substitute your business zone, issuer, owner subject and owner name. Run these from the extracted
 source directory with your environment file path.
 
+If the source offer was extracted with private file permissions, restore the modes of the
+public inputs that the Compose database bind-mounts. Leave configuration and credential files
+at their documented private modes.
+
+```sh
+chmod 0644 deployment/postgres-hba.conf db/restore-provider.sql
+chmod 0755 deployment/postgres-roles.sh
+```
+
 ```sh
 docker compose --env-file /PRIVATE/production.env -f deployment/production/compose.yaml up -d --wait postgres
 docker compose --env-file /PRIVATE/production.env -f deployment/production/compose.yaml \

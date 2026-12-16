@@ -330,6 +330,8 @@ wait_for_control_database() {
     fi
     sleep 1
   done
+  printf 'The PostgreSQL control database did not start listening.\n' >&2
+  "${stack[@]}" logs --tail 25 postgres >&2 || true
   return 1
 }
 
@@ -421,6 +423,11 @@ if [[ -z "${public_license}" || -z "${private_license}" ]]; then
   exit 1
 fi
 cp "${work}/re-offer.tar.gz" "${build_source}/SOURCE.tar.gz"
+# Compose bind-mounts these public inputs outside the image. Keep the archived
+# bytes and modes, including the private license, for the image build witness.
+chmod 0644 "${build_source}/deployment/postgres-hba.conf" \
+  "${build_source}/db/restore-provider.sql" "${build_source}/db/witness.sql"
+chmod 0755 "${build_source}/deployment/postgres-roles.sh" "${build_source}/deployment/witness-roles.sh"
 bash "${build_source}/deployment/configure-local.sh" "${config}" "Smoke owner" Etc/UTC "${web_port}" "${identity_port}"
 
 evaluation_project="$(sed -n 's/^CLAIMGRIND_COMPOSE_PROJECT=//p' "${config}/compose.env")"
