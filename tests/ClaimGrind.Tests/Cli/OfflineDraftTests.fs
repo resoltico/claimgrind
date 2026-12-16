@@ -125,7 +125,7 @@ let tests =
                             ]
                             [
                                 "reminder"
-                                "create"
+                                "add"
                                 "CC-BGYE-HN4P-W9H6-QPV6-64"
                                 "--action"
                                 "Authored action"

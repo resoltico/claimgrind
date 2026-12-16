@@ -325,7 +325,7 @@ let internal replies () : IEndpointOutput list =
                     {
                         Basis = basis
                         CaseId = snapshot.CaseId
-                        Reference = snapshot.Reference
+                        CaseReference = snapshot.Reference
                         Disclosure = Sequence.first
                         Items = []
                         CanAdd = false

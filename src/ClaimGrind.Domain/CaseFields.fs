@@ -431,8 +431,8 @@ module Registration =
 
         let paired =
             match supplied BusinessField.ClaimedAmount, supplied BusinessField.ClaimedCurrency with
-            | true, false -> [ BusinessField.ClaimedCurrency, Violation.TextRequired ]
-            | false, true -> [ BusinessField.ClaimedAmount, Violation.TextRequired ]
+            | true, false -> [ BusinessField.ClaimedCurrency, Violation.AmountCurrencyPairRequired ]
+            | false, true -> [ BusinessField.ClaimedAmount, Violation.AmountCurrencyPairRequired ]
             | _ -> []
 
         let errors = GroupValues.errors admitted @ GroupValues.moneyIssues admitted @ paired

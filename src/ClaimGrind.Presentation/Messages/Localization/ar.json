@@ -520,13 +520,13 @@
     "machineMade": true
   },
   "diagnostic.COUNTRY_FORMAT": {
-    "text": "استخدم رمز بلد معيّنًا رسميًا وفق ISO 3166-1 أو XK. راجع مخطط المساعدة للرموز المدعومة.",
-    "source": "2b5cbb97f5f0",
+    "text": "استخدم رمز بلد مخصصًا رسميًا وفق ISO 3166-1 أو الرمز XK.",
+    "source": "d7299bf35d3f",
     "machineMade": true
   },
   "diagnostic.CURRENCY_FORMAT": {
-    "text": "استخدم رمز عملة نشطًا ومدعومًا وفق ISO 4217. لا تُقبل رموز الصناديق أو الرموز غير الوطنية. راجع help schema.",
-    "source": "b7b6bcfa5ddb",
+    "text": "استخدم رمز عملة نشطًا ومدعومًا وفق ISO 4217.",
+    "source": "c2737ee57009",
     "machineMade": true
   },
   "diagnostic.DECIMAL_FORMAT": {
@@ -580,8 +580,8 @@
     "machineMade": true
   },
   "diagnostic.NOT_AUTHORIZED": {
-    "text": "تحتاج إلى دور {required} لاستخدام هذه الميزة. اطلب من المالك منحك حق الوصول.",
-    "source": "b1b6fc7322fa",
+    "text": "تحتاج إلى أحد هذه الأدوار: {required}. اطلب الوصول من مالك.",
+    "source": "4adee7dfb5d8",
     "machineMade": true
   },
   "diagnostic.OPERATION_ID_REQUIRED": {
@@ -2255,8 +2255,8 @@
     "machineMade": true
   },
   "field.expectedRevision.rule": {
-    "text": "استخدم إصدار العنصر الذي راجعته. يتطلب إنشاء الحساب صفرًا.",
-    "source": "571e2d58954c",
+    "text": "استخدم الإصدار الذي راجعته.",
+    "source": "c967bd3697e6",
     "machineMade": true
   },
   "field.expectedRevision.hint": {
@@ -6442,6 +6442,51 @@
   "label.count.fieldsToCheck.other": {
     "text": "{count} حقل للتحقق.",
     "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "diagnostic.RECEIVED_DATE_FUTURE": {
+    "text": "لا يمكن أن يكون تاريخ الاستلام في المستقبل.",
+    "source": "7830dc9ec2b1",
+    "machineMade": true
+  },
+  "diagnostic.MONEY_WHOLE_NUMBERS": {
+    "text": "استخدم أعدادًا صحيحة للعملة {currency}.",
+    "source": "354eb73dfbd8",
+    "machineMade": true
+  },
+  "diagnostic.AMOUNT_CURRENCY_PAIR_REQUIRED": {
+    "text": "أدخل المبلغ وعملته معًا.",
+    "source": "63ba5734544d",
+    "machineMade": true
+  },
+  "field.expectedRevision.newCase": {
+    "text": "استخدم صفرًا عند فتح ملف.",
+    "source": "497c5c63e9e9",
+    "machineMade": true
+  },
+  "field.expectedRevision.newAccount": {
+    "text": "استخدم صفرًا عند إضافة حساب.",
+    "source": "c13edc3708d8",
+    "machineMade": true
+  },
+  "requesterState.NOT_REGISTERED.status": {
+    "text": "لم يُمنح الوصول بعد",
+    "source": "3c07f4c9edd9",
+    "machineMade": true
+  },
+  "requesterState.SIGN_IN_REQUIRED.status": {
+    "text": "يلزم تسجيل الدخول",
+    "source": "288685d3684c",
+    "machineMade": true
+  },
+  "list.disjunction.pair": {
+    "text": "{before} أو {after}",
+    "source": "b7f0d125aeb6",
+    "machineMade": true
+  },
+  "list.disjunction.end": {
+    "text": "{before} أو {after}",
+    "source": "22e8d0be132c",
     "machineMade": true
   }
 }

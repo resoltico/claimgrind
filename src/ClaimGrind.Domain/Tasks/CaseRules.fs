@@ -51,7 +51,11 @@ module internal CaseRules =
             | Ok _ -> true
             | Error(Refusal.InvalidInput issues) ->
                 InputIssues.toList issues
-                |> List.forall (fun issue -> issue.Violation = Violation.FutureDate)
+                |> List.forall (fun issue ->
+                    match issue.Violation with
+                    | Violation.FutureDate
+                    | Violation.ReceivedDateFuture -> true
+                    | _ -> false)
             | Error _ -> false
 
         FamilyRules.admitPermission context environment state binding permitted (fun state ->

@@ -75,7 +75,7 @@ module internal CaseParsing =
                     | Some(Ok None) when not (BusinessField.describe field).AllowsAbsence ->
                         Error Violation.TextRequired
                     | Some value -> value
-                    | None -> Error Violation.TextRequired
+                    | None -> Error Violation.AmountCurrencyPairRequired
 
                 Some(field, parsed))
 

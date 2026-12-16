@@ -21,6 +21,7 @@ type PresentedValue =
     | Date of CalendarDate
     | DateWithCode of CalendarDate * code: (string * string)
     | Instant of DateTimeOffset
+    | PreciseInstant of DateTimeOffset
     | Party of PartyName
     | PartyNames of string
     | Text of string
@@ -143,6 +144,36 @@ type PresentedMessage =
         MessageId: string
         Arguments: Map<string, PresentedValue>
     }
+
+module PresentedMessage =
+    let private authorizationId = "diagnostic.NOT_AUTHORIZED"
+    let private required = "required"
+    let listArguments = Map.ofList [ authorizationId, Set.singleton required ]
+
+    let authorization capability =
+        {
+            MessageId = authorizationId
+            Arguments =
+                Map.ofList
+                    [
+                        required,
+                        PresentedValue.Codes(
+                            Vocabulary.name Role.vocabulary,
+                            Access.rolesFor capability |> List.map Role.token
+                        )
+                    ]
+        }
+
+    let validArgumentKinds message =
+        let lists =
+            message.Arguments
+            |> Map.toList
+            |> List.choose (function
+                | key, PresentedValue.Codes _ -> Some key
+                | _ -> None)
+            |> Set.ofList
+
+        lists = (Map.tryFind message.MessageId listArguments |> Option.defaultValue Set.empty)
 
 type HumanAdvice =
     {

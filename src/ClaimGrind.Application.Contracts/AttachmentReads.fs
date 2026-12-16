@@ -35,7 +35,7 @@ type AttachmentPage =
     {
         Basis: WorkDateBasis
         CaseId: CaseId
-        Reference: CaseReference
+        CaseReference: CaseReference
         Disclosure: Sequence
         Items: AttachmentRow list
         CanAdd: bool

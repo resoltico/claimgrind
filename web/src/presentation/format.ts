@@ -75,10 +75,15 @@ export const moneyGroups = (
   return groups;
 };
 
-export const recordedTime = (value: string, zone: string, locale: DisplayLocale): string =>
+export const recordedTime = (
+  value: string,
+  zone: string,
+  locale: DisplayLocale,
+  seconds = false,
+): string =>
   new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
-    timeStyle: "short",
+    timeStyle: seconds ? "medium" : "short",
     timeZone: zone,
   }).format(new Date(value));
 

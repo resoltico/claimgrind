@@ -131,7 +131,7 @@ module internal AttachmentReads =
                             {
                                 AttachmentPage.Basis = ServiceContext.basis services tx.ObservedAt
                                 CaseId = parent.CaseId
-                                Reference = parent.Snapshot.Reference
+                                CaseReference = parent.Snapshot.Reference
                                 Disclosure = basis
                                 Items = rows
                                 CanAdd = canEdit

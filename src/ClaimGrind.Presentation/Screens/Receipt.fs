@@ -130,7 +130,9 @@ module ReceiptScreen =
                @ (live.Disposition
                   |> Option.map (fun disposition ->
                       section
-                          "field.reason.label"
+                          (match disposition with
+                           | CaseDisposition.Voided _ -> "task.case.void.activity"
+                           | CaseDisposition.Reinstated _ -> "task.case.reinstate.activity")
                           [
                               value
                                   "reason"

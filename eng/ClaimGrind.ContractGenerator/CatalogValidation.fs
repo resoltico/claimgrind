@@ -148,6 +148,10 @@ module CatalogValidation =
                     | Some memberTemplate when Template.arguments memberTemplate = arguments -> ()
                     | _ -> invalidOp ("Incomplete count plural family: " + memberId)
 
+    let validateArgumentKinds message =
+        if not (PresentedMessage.validArgumentKinds message) then
+            invalidOp ("Template arguments require their declared list shape: " + message.MessageId)
+
     let validateCatalogs (authored: Map<string, (string * string) list>) =
         MessageRegisters.validateCopy authored
         authored |> Map.iter validateConceptLabels
@@ -167,6 +171,13 @@ module CatalogValidation =
         let keys = english |> Map.keys |> Set.ofSeq
 
         validateCountFamilies english
+
+        for KeyValue(id, listArguments) in PresentedMessage.listArguments do
+            if not (Set.isSubset listArguments (Template.arguments english[id])) then
+                invalidOp ("Missing list parameter in " + id)
+
+        for capability in Capability.all do
+            PresentedMessage.authorization capability |> validateArgumentKinds
 
         let referenceKeys =
             english
@@ -226,6 +237,7 @@ module CatalogValidation =
                 "change"
                 "collection"
                 "empty"
+                "list"
             ]
             @ (Terms.all |> List.map _.Name)
 

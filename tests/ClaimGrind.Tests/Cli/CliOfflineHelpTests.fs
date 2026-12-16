@@ -230,3 +230,44 @@ let destinationPreflight =
             Expect.isTrue (System.IO.File.Exists file) "The existing file is kept"
         finally
             System.IO.File.Delete file)
+
+[<Tests>]
+let wording =
+    testCase "CLI help and decimal refusal use binding and currency guidance" (fun () ->
+        let close = invoke [ "case"; "close"; "--help" ] None
+        let help = Encoding.UTF8.GetString close.StandardOutput
+
+        Expect.stringContains
+            help
+            "Use the subject version you reviewed."
+            "Case close uses the reviewed revision"
+
+        Expect.isFalse
+            (help.Contains("account creation", System.StringComparison.OrdinalIgnoreCase))
+            "Account creation guidance is not shared"
+
+        let reminder = invoke [ "help"; "reminder"; "add" ] None
+        Expect.equal reminder.ExitCode 0 "The add verb has help"
+
+        let former = invoke [ "reminder"; "create"; "--dry-run" ] None
+        Expect.equal former.ExitCode 64 "The former verb has no alias"
+
+        let jpy =
+            invoke
+                [
+                    "case"
+                    "open"
+                    "--claimed-amount"
+                    "1.5"
+                    "--claimed-currency"
+                    "JPY"
+                    "--dry-run"
+                ]
+                None
+
+        Expect.equal jpy.ExitCode 2 "JPY fractions are refused"
+
+        Expect.stringContains
+            (Encoding.UTF8.GetString jpy.StandardError)
+            "Use whole numbers for JPY."
+            "The diagnostic names the currency")

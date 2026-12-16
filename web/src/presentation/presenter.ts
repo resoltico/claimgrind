@@ -119,8 +119,8 @@ export const createPresenter = (
     exactAmount(value, preferences.displayLocale, currency),
   money: (value: string, currency: string) =>
     exactMoney(value, currency, preferences.displayLocale),
-  recordedTime: (value: string, zone: string) =>
-    recordedTime(value, zone, preferences.displayLocale),
+  recordedTime: (value: string, zone: string, seconds = false) =>
+    recordedTime(value, zone, preferences.displayLocale, seconds),
   date: (value: string) => calendarDate(value, preferences.displayLocale),
   dateParts: (value: string) => calendarDateParts(value, preferences.displayLocale),
   fieldValue: (value: string | null, field: FieldCatalogEntry) =>

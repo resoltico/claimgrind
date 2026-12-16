@@ -187,7 +187,11 @@ module Discovery =
                            + "]"
                        | _ -> ""
 
-                   let guidance = ScalarGuidance.forInput input.Name
+                   let binding =
+                       (TaskDeclarations.describe operation).Ledger
+                       |> Option.map TaskDeclaration.bindingShape
+
+                   let guidance = ScalarGuidance.forBinding binding input.Name
 
                    let arguments =
                        guidance.Arguments

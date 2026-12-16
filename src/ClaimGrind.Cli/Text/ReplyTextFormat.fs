@@ -127,6 +127,20 @@ module internal ReplyTextFormat =
             (LocalizationPolicy.displayOption rendering.DisplayLocale).listSeparator
             values
 
+    let disjunction (rendering: RenderingContext) values =
+        let join pattern before after =
+            MessageCatalogs.render
+                rendering.Language
+                pattern
+                (Map.ofList [ "before", before; "after", after ])
+
+        match List.rev values with
+        | [] -> ""
+        | [ item ] -> item
+        | [ last; first ] -> join "list.disjunction.pair" first last
+        | last :: preceding ->
+            join "list.disjunction.end" (preceding |> List.rev |> list rendering) last
+
     let date (rendering: RenderingContext) value =
         CalendarDate.value value |> calendarDate rendering
 
@@ -142,18 +156,34 @@ module internal ReplyTextFormat =
     let instant (value: DateTimeOffset) =
         value.ToUniversalTime().ToString(JsonFormats.InstantFormat, CultureInfo.InvariantCulture)
 
-    let instantIn (rendering: RenderingContext) timeZone (value: DateTimeOffset) =
+    let private localInstant
+        includeSeconds
+        (rendering: RenderingContext)
+        timeZone
+        (value: DateTimeOffset)
+        =
         let local =
             TimeZoneInfo.ConvertTime(value, TimeZoneInfo.FindSystemTimeZoneById timeZone)
 
+        let patterns = (displayCulture rendering).DateTimeFormat
+
+        let pattern =
+            if includeSeconds then
+                patterns.LongTimePattern
+            else
+                patterns.ShortTimePattern
+
         let time =
-            local.ToString(
-                " " + (displayCulture rendering).DateTimeFormat.ShortTimePattern + " zzz",
-                displayCulture rendering
-            )
+            local.ToString(" " + pattern + " zzz", displayCulture rendering)
             |> digits rendering
 
         calendarDate rendering (DateOnly.FromDateTime local.DateTime) + time
+
+    let instantIn rendering timeZone value =
+        localInstant false rendering timeZone value
+
+    let instantWithSeconds rendering timeZone value =
+        localInstant true rendering timeZone value
 
     let displayed (rendering: RenderingContext) =
         function

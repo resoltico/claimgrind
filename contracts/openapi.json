@@ -18924,7 +18924,7 @@
           "caseId": {
             "$ref": "#/components/schemas/Uuid"
           },
-          "reference": {
+          "caseReference": {
             "type": "string",
             "pattern": "^(?:[Cc][Cc]-[0-9ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz]{4}(-[0-9ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz]{4}){3}-[0-9]{2})(?![\\s\\S])",
             "minLength": 1,
@@ -18950,7 +18950,7 @@
         "required": [
           "basis",
           "caseId",
-          "reference",
+          "caseReference",
           "disclosure",
           "items",
           "canAdd"
@@ -28556,6 +28556,9 @@
             "$ref": "#/components/schemas/InputIssue.MONEY_FRACTION_DIGITS"
           },
           {
+            "$ref": "#/components/schemas/InputIssue.MONEY_WHOLE_NUMBERS"
+          },
+          {
             "$ref": "#/components/schemas/InputIssue.GRANT_COUNT_RANGE"
           },
           {
@@ -28596,6 +28599,8 @@
             "UPDATE_REQUIRED": "#/components/schemas/InputIssue.TEXT_REQUIRED",
             "CALENDAR_DATE_REQUIRED": "#/components/schemas/InputIssue.TEXT_REQUIRED",
             "FUTURE_DATE": "#/components/schemas/InputIssue.TEXT_REQUIRED",
+            "RECEIVED_DATE_FUTURE": "#/components/schemas/InputIssue.TEXT_REQUIRED",
+            "AMOUNT_CURRENCY_PAIR_REQUIRED": "#/components/schemas/InputIssue.TEXT_REQUIRED",
             "CURRENCY_FORMAT": "#/components/schemas/InputIssue.TEXT_REQUIRED",
             "OPERATION_ID_REQUIRED": "#/components/schemas/InputIssue.TEXT_REQUIRED",
             "EXPECTED_REVISION_RANGE": "#/components/schemas/InputIssue.TEXT_REQUIRED",
@@ -28610,6 +28615,7 @@
             "TOO_LONG": "#/components/schemas/InputIssue.TOO_LONG",
             "DECIMAL_FORMAT": "#/components/schemas/InputIssue.DECIMAL_FORMAT",
             "MONEY_FRACTION_DIGITS": "#/components/schemas/InputIssue.MONEY_FRACTION_DIGITS",
+            "MONEY_WHOLE_NUMBERS": "#/components/schemas/InputIssue.MONEY_WHOLE_NUMBERS",
             "GRANT_COUNT_RANGE": "#/components/schemas/InputIssue.GRANT_COUNT_RANGE",
             "PAGE_LIMIT_RANGE": "#/components/schemas/InputIssue.PAGE_LIMIT_RANGE"
           }
@@ -28726,6 +28732,56 @@
           "maximumFractionalDigits"
         ]
       },
+      "InputIssue.MONEY_WHOLE_NUMBERS": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "const": "MONEY_WHOLE_NUMBERS"
+          },
+          "input": {
+            "$ref": "#/components/schemas/InputIssueTarget"
+          },
+          "row": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 47
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "enum": [
+              "BIF",
+              "CLP",
+              "DJF",
+              "GNF",
+              "ISK",
+              "JPY",
+              "KMF",
+              "KRW",
+              "PYG",
+              "RWF",
+              "UGX",
+              "VND",
+              "VUV",
+              "XAF",
+              "XOF",
+              "XPF"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "input",
+          "row",
+          "currency"
+        ]
+      },
       "InputIssue.PAGE_LIMIT_RANGE": {
         "type": "object",
         "additionalProperties": false,
@@ -28798,6 +28854,8 @@
               "UPDATE_REQUIRED",
               "CALENDAR_DATE_REQUIRED",
               "FUTURE_DATE",
+              "RECEIVED_DATE_FUTURE",
+              "AMOUNT_CURRENCY_PAIR_REQUIRED",
               "CURRENCY_FORMAT",
               "OPERATION_ID_REQUIRED",
               "EXPECTED_REVISION_RANGE",
@@ -35956,6 +36014,9 @@
             "$ref": "#/components/schemas/PresentedScalar.INSTANT"
           },
           {
+            "$ref": "#/components/schemas/PresentedScalar.PRECISE_INSTANT"
+          },
+          {
             "$ref": "#/components/schemas/PresentedScalar.PARTY"
           },
           {
@@ -36006,6 +36067,7 @@
             "DATE": "#/components/schemas/PresentedScalar.DATE",
             "DATE_WITH_CODE": "#/components/schemas/PresentedScalar.DATE_WITH_CODE",
             "INSTANT": "#/components/schemas/PresentedScalar.INSTANT",
+            "PRECISE_INSTANT": "#/components/schemas/PresentedScalar.PRECISE_INSTANT",
             "PARTY": "#/components/schemas/PresentedScalar.PARTY",
             "PARTY_NAMES": "#/components/schemas/PresentedScalar.PARTY_NAMES",
             "TEXT": "#/components/schemas/PresentedScalar.TEXT",
@@ -36350,6 +36412,26 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 20518
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ]
+      },
+      "PresentedScalar.PRECISE_INSTANT": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "PRECISE_INSTANT"
+          },
+          "value": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z$",
+            "format": "date-time",
+            "minLength": 27,
+            "maxLength": 27
           }
         },
         "required": [

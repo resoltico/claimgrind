@@ -176,7 +176,7 @@ module internal ControlHints =
         | Some advice ->
             let args =
                 advice.Message.Arguments
-                |> Map.map (fun _ -> TextDescriptorValue.render rendering)
+                |> Map.map (fun _ -> TextDescriptorValue.argument rendering)
 
             [
                 label

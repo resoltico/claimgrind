@@ -50,7 +50,7 @@ let qualify (fixture: PublishedFixture.Fixture) source (readHead: unit -> int64)
         CliCalls.verb
             fixture
             owner
-            [ "reminder"; "create"; reference; "--action"; formula; "--due"; "2027-12-31" ]
+            [ "reminder"; "add"; reference; "--action"; formula; "--due"; "2027-12-31" ]
             0
         |> require "ACCEPTED"
 

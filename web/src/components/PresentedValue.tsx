@@ -18,6 +18,7 @@ type Scalar = Extract<
     kind:
       | "DATE"
       | "INSTANT"
+      | "PRECISE_INSTANT"
       | "PARTY"
       | "PARTY_NAMES"
       | "TEXT"
@@ -35,9 +36,10 @@ const ScalarValue = ({ value, timeZone }: { value: Scalar; timeZone: string }) =
     case "DATE":
       return <time dateTime={value.value}>{p.date(value.value)}</time>;
     case "INSTANT":
+    case "PRECISE_INSTANT":
       return (
         <time dateTime={value.value} title={value.value}>
-          {p.recordedTime(value.value, timeZone)}
+          {p.recordedTime(value.value, timeZone, value.kind === "PRECISE_INSTANT")}
         </time>
       );
     case "COUNT":

@@ -36,7 +36,7 @@ work update CC-NVJN-9VCD-PZVY-CKAX-07 --expected-work-revision 4 --responsible-a
 work update CC-NVJN-9VCD-PZVY-CKAX-07 --expected-work-revision 4 --clear-handling-summary --operation-id 11111111-2222-7333-8444-555555555555 --clear-responsible-actor
 case assignees CC-NVJN-9VCD-PZVY-CKAX-07 --limit 1
 case parties CC-NVJN-9VCD-PZVY-CKAX-07 --limit 1
-reminder create CC-NVJN-9VCD-PZVY-CKAX-07 --action Call --due 2027-12-31 --operation-id 11111111-2222-7333-8444-555555555555
+reminder add CC-NVJN-9VCD-PZVY-CKAX-07 --action Call --due 2027-12-31 --operation-id 11111111-2222-7333-8444-555555555555
 reminder update CC-NVJN-9VCD-PZVY-CKAX-07 --reminder-id 10000000-0000-4000-8000-000000000007 --expected-reminder-revision 3 --action Review --due 2027-12-30 --operation-id 11111111-2222-7333-8444-555555555555
 reminder complete CC-NVJN-9VCD-PZVY-CKAX-07 --reminder-id 10000000-0000-4000-8000-000000000007 --expected-reminder-revision 3 --operation-id 11111111-2222-7333-8444-555555555555
 reminder cancel CC-NVJN-9VCD-PZVY-CKAX-07 --reminder-id 10000000-0000-4000-8000-000000000007 --expected-reminder-revision 3 --operation-id 11111111-2222-7333-8444-555555555555

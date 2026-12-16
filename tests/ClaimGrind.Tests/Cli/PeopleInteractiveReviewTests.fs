@@ -443,7 +443,7 @@ let tests =
                             ]
                             [
                                 "reminder"
-                                "create"
+                                "add"
                                 "CC-NVJN-9VCD-PZVY-CKAX-07"
                                 "--action"
                                 ""

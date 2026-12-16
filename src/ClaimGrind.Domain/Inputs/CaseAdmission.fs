@@ -27,3 +27,7 @@ module internal CaseAdmission =
                 Ok value
             else
                 admit value
+                |> Result.mapError (function
+                    | Violation.FutureDate when field = BusinessField.ReceivedDate ->
+                        Violation.ReceivedDateFuture
+                    | violation -> violation)

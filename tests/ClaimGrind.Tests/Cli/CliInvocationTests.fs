@@ -406,7 +406,10 @@ let grammarTests =
             testCase "offline amount pairing reports a field issue" (fun () ->
                 Expect.equal
                     (offlineIssues [ "case"; "open"; "--claimed-amount"; "10" ])
-                    [ InputTarget.Field BusinessField.ClaimedCurrency, Violation.TextRequired ]
+                    [
+                        InputTarget.Field BusinessField.ClaimedCurrency,
+                        Violation.AmountCurrencyPairRequired
+                    ]
                     "Grammar admits the option and the domain checks the pair")
         ]
 

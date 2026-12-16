@@ -386,7 +386,8 @@ module private FrameInvocation =
                     | CaseSelector.Reference reference ->
                         CaseReference.parse reference
                         |> Result.exists (fun selected ->
-                            CaseReference.identity selected = CaseReference.identity page.Reference)
+                            CaseReference.identity selected =
+                                CaseReference.identity page.CaseReference)
 
                 if not caseMatches then
                     Error(AttachmentDownloadFailure.Local CliFailure.InvalidResponse)

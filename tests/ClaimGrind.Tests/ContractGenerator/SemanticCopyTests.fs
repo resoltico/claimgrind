@@ -15,6 +15,19 @@ let tests =
     testList
         "semantic catalog guidance"
         [
+            testCase "list arguments must be declared by their template" (fun () ->
+                let declared =
+                    PresentedMessage.authorization ClaimGrind.Domain.Capability.ReadAccess
+
+                CatalogValidation.validateArgumentKinds declared
+
+                Expect.throws
+                    (fun () ->
+                        CatalogValidation.validateArgumentKinds
+                            { declared with
+                                MessageId = "field.role.label"
+                            })
+                    "A scalar template refuses the same typed list")
             testCase
                 "payment guidance describes entry currency and the exact total limit"
                 (fun () ->

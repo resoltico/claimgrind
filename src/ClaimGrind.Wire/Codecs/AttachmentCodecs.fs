@@ -105,7 +105,7 @@ module AttachmentCodecs =
             {
                 AttachmentPage.Basis = basis
                 CaseId = caseId
-                Reference = reference
+                CaseReference = reference
                 Disclosure = disclosure
                 Items = items
                 CanAdd = canAdd
@@ -113,7 +113,7 @@ module AttachmentCodecs =
         : Fields<AttachmentPage, _>)
         |> field "basis" _.Basis workDateBasis
         |> field "caseId" _.CaseId caseId
-        |> field "reference" _.Reference caseReference
+        |> field "caseReference" _.CaseReference caseReference
         |> field "disclosure" _.Disclosure sequence
         |> field "items" _.Items (list (int AttachmentLimits.RetainedFiles) row)
         |> field "canAdd" _.CanAdd boolean

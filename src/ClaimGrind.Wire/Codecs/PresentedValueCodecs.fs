@@ -196,6 +196,13 @@ module PresentedValueCodecs =
                     | _ -> None)
                     (record id |> field "value" id instant)
                 variant
+                    "PRECISE_INSTANT"
+                    PresentedValue.PreciseInstant
+                    (function
+                    | PresentedValue.PreciseInstant value -> Some value
+                    | _ -> None)
+                    (record id |> field "value" id instant)
+                variant
                     "PARTY"
                     PresentedValue.Party
                     (function

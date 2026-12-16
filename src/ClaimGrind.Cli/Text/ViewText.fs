@@ -8,7 +8,7 @@ open ClaimGrind.Presentation
 module internal ViewText =
     let private message (rendering: RenderingContext) (message: PresentedMessage) =
         message.Arguments
-        |> Map.map (fun _ value -> TextDescriptorValue.render rendering value)
+        |> Map.map (fun _ value -> TextDescriptorValue.argument rendering value)
         |> MessageCatalogs.render rendering.Language message.MessageId
 
     let private renderWithHeader

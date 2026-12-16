@@ -32,6 +32,7 @@ module PresentedMessageCodecs =
         |> field "messageId" _.MessageId messageId
         |> field "arguments" _.Arguments messageArguments
         |> build
+        |> refine PresentedMessage.validArgumentKinds
         |> named "PresentedMessage"
 
     let advice =

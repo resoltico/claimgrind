@@ -63,12 +63,15 @@ let tests =
                         BusinessField.ClaimedCurrency
                         { Amount = amount; Currency = currency }
 
-                for amount, currency, maximum in
-                    [ "1.234", "EUR", 2; "1.5", "JPY", 0; "0.001", "EUR", 2 ] do
+                for amount, currency, violation in
+                    [
+                        "1.234", "EUR", Violation.MoneyFractionDigits 2
+                        "1.5", "JPY", Violation.MoneyWholeNumbers "JPY"
+                        "0.001", "EUR", Violation.MoneyFractionDigits 2
+                    ] do
                     Expect.equal
                         (parse amount currency)
-                        (Error
-                            [ BusinessField.ClaimedAmount, Violation.MoneyFractionDigits maximum ])
+                        (Error [ BusinessField.ClaimedAmount, violation ])
                         "The amount issue carries the maximum for its currency"
 
                 Expect.isOk (parse "1.234" "KWD") "Three minor digits are usable"

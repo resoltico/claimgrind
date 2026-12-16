@@ -4,6 +4,7 @@
 
 ### Action required
 
+- Use `reminder add` in CLI commands and read `caseReference` from `case.attachments` DATA replies.
 - Handle exit code 2 for an incomplete amount and currency pair in the CLI. This input now produces a field refusal.
 - Handle exit code 64 for CLI precondition failures, including malformed frames and invalid download paths. Use a file path for attachment downloads.
 
@@ -15,6 +16,7 @@
 - Batch labels assigned operation IDs on stderr. CLI help describes exit 3 as a definite failure, including when a request could not be sent.
 - Grant refusals name the role that requires a human account. Reviews and receipts show any capabilities the receiving account cannot use.
 - Actor API input failures identify the invalid header or body location and provide a coded reason without exposing submitted values.
+- CLI and Web diagnostics use localized role lists, date and currency guidance, and consistent account terms.
 - The Web editor labels stale draft comparison separately from fresh review and identifies the original value as the one your draft was based on.
 - Conflict comparisons show when an authorized field has no recorded value and keep the draft column in sync with the values sent for fresh review.
 - CLI help groups amount and currency where they must be set or cleared together and explains which updates can accompany clearing a decision.

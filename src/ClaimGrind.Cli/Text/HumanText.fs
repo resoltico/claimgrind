@@ -8,7 +8,7 @@ open ClaimGrind.Presentation
 module internal HumanText =
     let private message (rendering: RenderingContext) (value: PresentedMessage) =
         value.Arguments
-        |> Map.map (fun _ value -> TextDescriptorValue.render rendering value)
+        |> Map.map (fun _ value -> TextDescriptorValue.argument rendering value)
         |> MessageCatalogs.render rendering.Language value.MessageId
 
     let advice (rendering: RenderingContext) (value: HumanAdvice) =

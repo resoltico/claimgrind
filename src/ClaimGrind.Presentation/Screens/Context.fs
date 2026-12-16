@@ -1,7 +1,6 @@
 namespace ClaimGrind.Presentation
 
 open System
-open System.Globalization
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Tasks
 open ClaimGrind.Application.Contracts
@@ -9,6 +8,14 @@ open ScreenEntries
 open PeopleScreen
 
 module ContextScreen =
+    let private status =
+        function
+        | RequesterKind.NotRegistered ->
+            PresentedValue.Message "requesterState.NOT_REGISTERED.status"
+        | RequesterKind.SignInRequired ->
+            PresentedValue.Message "requesterState.SIGN_IN_REQUIRED.status"
+        | state -> code RequesterKind.vocabulary state
+
     let private unregisteredKind =
         function
         | RequesterState.AccessPending _ -> RequesterKind.AccessPending
@@ -102,11 +109,7 @@ module ContextScreen =
             section
                 "label.account"
                 ([
-                    value
-                        "state"
-                        "label.accountState"
-                        Prominence.Primary
-                        (code RequesterKind.vocabulary state)
+                    value "state" "label.accountState" Prominence.Primary (status state)
                     if state <> RequesterKind.Active then
                         value
                             "guidance"
@@ -263,11 +266,7 @@ module ContextScreen =
 
         let identity =
             [
-                value
-                    "state"
-                    "label.accountState"
-                    Prominence.Primary
-                    (code RequesterKind.vocabulary state)
+                value "state" "label.accountState" Prominence.Primary (status state)
                 if state <> RequesterKind.Active then
                     value
                         "guidance"
@@ -281,9 +280,9 @@ module ContextScreen =
             match state with
             | RequesterKind.Active -> None
             | RequesterKind.Disabled -> Some "label.accessDisabled"
-            | RequesterKind.SignInRequired -> Some "requesterState.SIGN_IN_REQUIRED.label"
+            | RequesterKind.SignInRequired -> None
             | RequesterKind.FormerIdentity -> Some "requesterState.FORMER_IDENTITY.label"
-            | RequesterKind.NotRegistered -> Some "requesterState.NOT_REGISTERED.label"
+            | RequesterKind.NotRegistered -> None
             | _ -> Some "label.accessPending"
 
         Screen.create
@@ -302,13 +301,7 @@ module ContextScreen =
                                     Tone = NoticeTone.Info
                                     Reason =
                                         reply.SignInRetryAt
-                                        |> Option.map (fun timestamp ->
-                                            // The retry window lasts seconds. The usual minute display loses the cutoff.
-                                            timestamp.UtcDateTime.ToString(
-                                                "yyyy-MM-dd'T'HH:mm:ss'Z'",
-                                                CultureInfo.InvariantCulture
-                                            )
-                                            |> PresentedValue.Text)
+                                        |> Option.map PresentedValue.PreciseInstant
                                 }
                             ])
                 | RequesterState.AccessPending _ ->

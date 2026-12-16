@@ -97,7 +97,7 @@ module AttachmentsScreen =
                             "caseReference"
                             "field.caseReference.label"
                             Prominence.Primary
-                            (PresentedValue.Reference page.Reference)
+                            (PresentedValue.Reference page.CaseReference)
                     ]
                 region
                     RegionRole.Attachments

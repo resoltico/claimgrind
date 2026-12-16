@@ -520,13 +520,13 @@
     "machineMade": true
   },
   "diagnostic.COUNTRY_FORMAT": {
-    "text": "Izmantojiet oficiāli piešķirtu ISO 3166-1 valsts kodu vai XK. Atbalstītie kodi ir norādīti palīdzības shēmā.",
-    "source": "2b5cbb97f5f0",
+    "text": "Izmantojiet oficiāli piešķirtu ISO 3166-1 valsts kodu vai XK.",
+    "source": "d7299bf35d3f",
     "machineMade": true
   },
   "diagnostic.CURRENCY_FORMAT": {
-    "text": "Izmantojiet atbalstītu aktīvu ISO 4217 valūtas kodu. Fondu un citi ar valstu valūtām nesaistīti kodi netiek pieņemti. Skatiet help schema.",
-    "source": "b7b6bcfa5ddb",
+    "text": "Izmantojiet atbalstītu aktīvu ISO 4217 valūtas kodu.",
+    "source": "c2737ee57009",
     "machineMade": true
   },
   "diagnostic.DECIMAL_FORMAT": {
@@ -580,8 +580,8 @@
     "machineMade": true
   },
   "diagnostic.NOT_AUTHORIZED": {
-    "text": "Lai izmantotu šo iespēju, nepieciešama loma {required}. Lūdziet īpašniekam piešķirt piekļuvi.",
-    "source": "b1b6fc7322fa",
+    "text": "Nepieciešama viena no šīm lomām: {required}. Lūdziet īpašniekam piekļuvi.",
+    "source": "4adee7dfb5d8",
     "machineMade": true
   },
   "diagnostic.OPERATION_ID_REQUIRED": {
@@ -2255,8 +2255,8 @@
     "machineMade": true
   },
   "field.expectedRevision.rule": {
-    "text": "Izmantojiet pārskatītā objekta versiju. Konta izveidei nepieciešama nulle.",
-    "source": "571e2d58954c",
+    "text": "Izmantojiet pārskatīto objekta versiju.",
+    "source": "c967bd3697e6",
     "machineMade": true
   },
   "field.expectedRevision.hint": {
@@ -6442,6 +6442,51 @@
   "label.count.fieldsToCheck.other": {
     "text": "Jāpārbauda {count} lauki.",
     "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "diagnostic.RECEIVED_DATE_FUTURE": {
+    "text": "Saņemšanas datums nedrīkst būt nākotnē.",
+    "source": "7830dc9ec2b1",
+    "machineMade": true
+  },
+  "diagnostic.MONEY_WHOLE_NUMBERS": {
+    "text": "Valūtai {currency} izmantojiet veselus skaitļus.",
+    "source": "354eb73dfbd8",
+    "machineMade": true
+  },
+  "diagnostic.AMOUNT_CURRENCY_PAIR_REQUIRED": {
+    "text": "Ievadiet summu un tās valūtu kopā.",
+    "source": "63ba5734544d",
+    "machineMade": true
+  },
+  "field.expectedRevision.newCase": {
+    "text": "Atverot lietu, izmantojiet nulli.",
+    "source": "497c5c63e9e9",
+    "machineMade": true
+  },
+  "field.expectedRevision.newAccount": {
+    "text": "Pievienojot kontu, izmantojiet nulli.",
+    "source": "c13edc3708d8",
+    "machineMade": true
+  },
+  "requesterState.NOT_REGISTERED.status": {
+    "text": "Piekļuve vēl nav piešķirta",
+    "source": "3c07f4c9edd9",
+    "machineMade": true
+  },
+  "requesterState.SIGN_IN_REQUIRED.status": {
+    "text": "Jāpierakstās",
+    "source": "288685d3684c",
+    "machineMade": true
+  },
+  "list.disjunction.pair": {
+    "text": "{before} vai {after}",
+    "source": "b7f0d125aeb6",
+    "machineMade": true
+  },
+  "list.disjunction.end": {
+    "text": "{before} vai {after}",
+    "source": "22e8d0be132c",
     "machineMade": true
   }
 }

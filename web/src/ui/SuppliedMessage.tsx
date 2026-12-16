@@ -1,10 +1,15 @@
 import type { PresentedMessage } from "@contracts/client";
-import { diagnosticMessageKeys, diagnosticGuiMessageKeys } from "@contracts/messages";
+import {
+  diagnosticMessageKeys,
+  diagnosticGuiMessageKeys,
+  messageListArguments,
+} from "@contracts/messages";
 import { PresentedValue } from "../components/PresentedValue";
 import { usePresentation } from "../presentation/context";
 import { hasMessage, renderIsolatedValues } from "../presentation/messages";
 
 const primaryMessages: Readonly<Record<string, string>> = diagnosticMessageKeys;
+const listArguments: Readonly<Record<string, ReadonlyArray<string>>> = messageListArguments;
 const inputVariants: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(diagnosticGuiMessageKeys).flatMap(([code, variant]) => {
     const primary = primaryMessages[code];
@@ -31,9 +36,17 @@ export const SuppliedMessage = ({
   }
   const values = Object.fromEntries(message.arguments.map((argument) => [argument.key, ""]));
   const references = Object.fromEntries(
-    message.arguments.map((argument) => [
-      argument.key,
-      <PresentedValue key={argument.key} value={argument.value} timeZone={timeZone} />,
+    message.arguments.map(({ key, value }) => [
+      key,
+      value.kind === "CODES" && listArguments[identity]?.includes(key) ? (
+        <span key={key}>
+          {new Intl.ListFormat(p.language, { type: "disjunction" }).format(
+            value.tokens.map((token) => p.term(value.vocabulary, token)),
+          )}
+        </span>
+      ) : (
+        <PresentedValue key={key} value={value} timeZone={timeZone} />
+      ),
     ]),
   );
   return renderIsolatedValues(p, identity, values, references);

@@ -34,8 +34,11 @@ type Violation =
     | UpdateRequired
     | CalendarDateRequired
     | FutureDate
+    | ReceivedDateFuture
     | DecimalFormat of integerDigits: int * fractionDigits: int
     | MoneyFractionDigits of maximumFractionalDigits: int
+    | MoneyWholeNumbers of currency: string
+    | AmountCurrencyPairRequired
     | CurrencyFormat
     | OperationIdRequired
     | ExpectedRevisionRange

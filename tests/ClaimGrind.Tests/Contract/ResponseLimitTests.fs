@@ -482,7 +482,7 @@ let private attachmentListLimit () =
         {
             AttachmentPage.Basis = DomainInputs.workBasis
             CaseId = CaseFixtures.caseId id
-            Reference = CaseFixtures.reference reference
+            CaseReference = CaseFixtures.reference reference
             Disclosure = CaseFixtures.sequence maximum
             CanAdd = true
             // Overestimate the row cost with a full filename, repeated escaped recorder, both

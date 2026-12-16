@@ -520,13 +520,13 @@
     "machineMade": true
   },
   "diagnostic.COUNTRY_FORMAT": {
-    "text": "ISO 3166-1で正式に割り当てられた国コード、またはXKを使用してください。対応コードはヘルプのスキーマを参照してください。",
-    "source": "2b5cbb97f5f0",
+    "text": "ISO 3166-1 で公式に割り当てられた国コード、または XK を使用してください。",
+    "source": "d7299bf35d3f",
     "machineMade": true
   },
   "diagnostic.CURRENCY_FORMAT": {
-    "text": "対応する有効なISO 4217通貨コードを使用してください。ファンドや非国家通貨のコードは使用できません。help schemaを参照してください。",
-    "source": "b7b6bcfa5ddb",
+    "text": "対応している有効な ISO 4217 通貨コードを使用してください。",
+    "source": "c2737ee57009",
     "machineMade": true
   },
   "diagnostic.DECIMAL_FORMAT": {
@@ -580,8 +580,8 @@
     "machineMade": true
   },
   "diagnostic.NOT_AUTHORIZED": {
-    "text": "この機能を使うには {required} の役割が必要です。所有者にアクセスを依頼してください。",
-    "source": "b1b6fc7322fa",
+    "text": "次のいずれかの役割が必要です: {required}。所有者にアクセス権を依頼してください。",
+    "source": "4adee7dfb5d8",
     "machineMade": true
   },
   "diagnostic.OPERATION_ID_REQUIRED": {
@@ -2120,8 +2120,8 @@
     "machineMade": true
   },
   "field.expectedRevision.rule": {
-    "text": "確認した対象の版を使用してください。アカウント作成にはゼロが必要です。",
-    "source": "571e2d58954c",
+    "text": "確認した対象の版を使用してください。",
+    "source": "c967bd3697e6",
     "machineMade": true
   },
   "field.expectedRevision.hint": {
@@ -6442,6 +6442,51 @@
   "label.count.fieldsToCheck.other": {
     "text": "確認する項目は{count}件です。",
     "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "diagnostic.RECEIVED_DATE_FUTURE": {
+    "text": "受付日は未来の日付にできません。",
+    "source": "7830dc9ec2b1",
+    "machineMade": true
+  },
+  "diagnostic.MONEY_WHOLE_NUMBERS": {
+    "text": "{currency}には整数を使用してください。",
+    "source": "354eb73dfbd8",
+    "machineMade": true
+  },
+  "diagnostic.AMOUNT_CURRENCY_PAIR_REQUIRED": {
+    "text": "金額とその通貨を一緒に入力してください。",
+    "source": "63ba5734544d",
+    "machineMade": true
+  },
+  "field.expectedRevision.newCase": {
+    "text": "案件を開くときはゼロを使用してください。",
+    "source": "497c5c63e9e9",
+    "machineMade": true
+  },
+  "field.expectedRevision.newAccount": {
+    "text": "アカウントを追加するときはゼロを使用してください。",
+    "source": "c13edc3708d8",
+    "machineMade": true
+  },
+  "requesterState.NOT_REGISTERED.status": {
+    "text": "アクセス権はまだ付与されていません",
+    "source": "3c07f4c9edd9",
+    "machineMade": true
+  },
+  "requesterState.SIGN_IN_REQUIRED.status": {
+    "text": "サインインが必要です",
+    "source": "288685d3684c",
+    "machineMade": true
+  },
+  "list.disjunction.pair": {
+    "text": "{before}または{after}",
+    "source": "b7f0d125aeb6",
+    "machineMade": true
+  },
+  "list.disjunction.end": {
+    "text": "{before}、または{after}",
+    "source": "22e8d0be132c",
     "machineMade": true
   }
 }

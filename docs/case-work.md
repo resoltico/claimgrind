@@ -56,7 +56,7 @@ and remain separate by currency. **Load more** adds a page from the same registe
 
 ```sh
 claimgrind case list --view needs-attention
-claimgrind case list --responsible-actor ACTOR-ID
+claimgrind case list --responsible-actor ACCOUNT-ID
 claimgrind case list --view closed --assignment assigned-to-me
 claimgrind case list --view due-today --next-reminder-timing overdue
 claimgrind case summary --view mine

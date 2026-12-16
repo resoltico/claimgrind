@@ -47,13 +47,8 @@ module PeopleScreen =
         roles
         |> List.map (fun role ->
             section
-                "field.role.label"
+                (Vocabulary.messageKey Role.vocabulary role.Role "label")
                 [
-                    value
-                        "role"
-                        "field.role.label"
-                        Prominence.Primary
-                        (code Role.vocabulary role.Role)
                     value
                         "installation"
                         "label.installationRoleAssigned"

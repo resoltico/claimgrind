@@ -160,6 +160,15 @@ module MessageGeneration =
                 "export const diagnosticParameters = " + json requirements + " as const;"
                 "export const diagnosticMessageKeys = " + json diagnosticKeys + " as const;"
 
+                "export const messageListArguments = "
+                + (PresentedMessage.listArguments
+                   |> Map.toList
+                   |> List.map (fun (key, names) ->
+                       key, JsonValue.Array(names |> Set.toList |> List.map JsonValue.String))
+                   |> JsonValue.Object
+                   |> json)
+                + " as const;"
+
                 "export const diagnosticGuiMessageKeys = "
                 + json guiDiagnosticKeys
                 + " as const;"

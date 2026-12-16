@@ -110,6 +110,8 @@ module Money =
 
         if Decimal.Round(value, maximum) = value then
             Ok(Money(amount, currency))
+        elif maximum = 0 then
+            Error(Violation.MoneyWholeNumbers(Currency.format currency))
         else
             Error(Violation.MoneyFractionDigits maximum)
 

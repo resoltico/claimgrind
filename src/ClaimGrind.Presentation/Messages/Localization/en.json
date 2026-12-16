@@ -654,11 +654,11 @@
     ]
   },
   "diagnostic.COUNTRY_FORMAT": {
-    "text": "Use an officially assigned ISO 3166-1 country code or XK. See help schema for supported codes.",
+    "text": "Use an officially assigned ISO 3166-1 country code or XK.",
     "terms": []
   },
   "diagnostic.CURRENCY_FORMAT": {
-    "text": "Use a supported active ISO 4217 currency code. Fund and non-national codes are not accepted. See help schema.",
+    "text": "Use a supported active ISO 4217 currency code. Fund and non-national codes are not accepted.",
     "terms": []
   },
   "diagnostic.DECIMAL_FORMAT": {
@@ -716,7 +716,7 @@
     "terms": []
   },
   "diagnostic.NOT_AUTHORIZED": {
-    "text": "You need the {required} role to use this feature. Ask an owner for access.",
+    "text": "You need one of these roles: {required}. Ask an owner for access.",
     "terms": [
       "owner"
     ]
@@ -2508,9 +2508,8 @@
     ]
   },
   "field.expectedRevision.rule": {
-    "text": "Use the subject version you reviewed. Account creation requires zero.",
+    "text": "Use the subject version you reviewed.",
     "terms": [
-      "account",
       "version"
     ]
   },
@@ -7138,5 +7137,52 @@
     "text": "{count} fields to check.",
     "terms": [],
     "context": "Used for the other plural category in the display language."
+  },
+  "diagnostic.RECEIVED_DATE_FUTURE": {
+    "text": "The received date cannot be in the future.",
+    "terms": [
+      "receivedDate"
+    ],
+    "context": "The date the office received the claim."
+  },
+  "diagnostic.MONEY_WHOLE_NUMBERS": {
+    "text": "Use whole numbers for {currency}.",
+    "terms": []
+  },
+  "diagnostic.AMOUNT_CURRENCY_PAIR_REQUIRED": {
+    "text": "Enter the amount and its currency together.",
+    "terms": []
+  },
+  "field.expectedRevision.newCase": {
+    "text": "Use zero when opening a case.",
+    "terms": [
+      "case"
+    ]
+  },
+  "field.expectedRevision.newAccount": {
+    "text": "Use zero when adding an account.",
+    "terms": [
+      "account"
+    ]
+  },
+  "requesterState.NOT_REGISTERED.status": {
+    "text": "Access not yet granted",
+    "terms": [],
+    "context": "State shown in account status."
+  },
+  "requesterState.SIGN_IN_REQUIRED.status": {
+    "text": "Sign-in required",
+    "terms": [],
+    "context": "State shown in account status."
+  },
+  "list.disjunction.pair": {
+    "text": "{before} or {after}",
+    "terms": [],
+    "context": "Use for two role alternatives."
+  },
+  "list.disjunction.end": {
+    "text": "{before}, or {after}",
+    "terms": [],
+    "context": "Join the last role to a list of at least two alternatives."
   }
 }

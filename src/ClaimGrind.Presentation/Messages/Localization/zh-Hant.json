@@ -520,13 +520,13 @@
     "machineMade": true
   },
   "diagnostic.COUNTRY_FORMAT": {
-    "text": "請使用 ISO 3166-1 正式分配的國家代碼或 XK。支援的代碼請參閱說明結構描述。",
-    "source": "2b5cbb97f5f0",
+    "text": "請使用正式分配的 ISO 3166-1 國家代碼或 XK。",
+    "source": "d7299bf35d3f",
     "machineMade": true
   },
   "diagnostic.CURRENCY_FORMAT": {
-    "text": "請使用受支援的現行 ISO 4217 貨幣代碼。不接受基金代碼及非國家貨幣代碼。請參閱 help schema。",
-    "source": "b7b6bcfa5ddb",
+    "text": "請使用受支援的有效 ISO 4217 貨幣代碼。",
+    "source": "c2737ee57009",
     "machineMade": true
   },
   "diagnostic.DECIMAL_FORMAT": {
@@ -580,8 +580,8 @@
     "machineMade": true
   },
   "diagnostic.NOT_AUTHORIZED": {
-    "text": "使用此功能需要 {required} 角色。請向擁有者申請存取權限。",
-    "source": "b1b6fc7322fa",
+    "text": "需要下列角色之一：{required}。請向擁有者申請存取權限。",
+    "source": "4adee7dfb5d8",
     "machineMade": true
   },
   "diagnostic.OPERATION_ID_REQUIRED": {
@@ -2120,8 +2120,8 @@
     "machineMade": true
   },
   "field.expectedRevision.rule": {
-    "text": "請使用你審閱過的對象版本。建立帳戶時必須為零。",
-    "source": "571e2d58954c",
+    "text": "請使用您審閱過的對象版本。",
+    "source": "c967bd3697e6",
     "machineMade": true
   },
   "field.expectedRevision.hint": {
@@ -6442,6 +6442,51 @@
   "label.count.fieldsToCheck.other": {
     "text": "有 {count} 個欄位需要檢查。",
     "source": "54bd5fdf23a1",
+    "machineMade": true
+  },
+  "diagnostic.RECEIVED_DATE_FUTURE": {
+    "text": "收到日期不可晚於今天。",
+    "source": "7830dc9ec2b1",
+    "machineMade": true
+  },
+  "diagnostic.MONEY_WHOLE_NUMBERS": {
+    "text": "請為 {currency} 使用整數。",
+    "source": "354eb73dfbd8",
+    "machineMade": true
+  },
+  "diagnostic.AMOUNT_CURRENCY_PAIR_REQUIRED": {
+    "text": "請同時輸入金額及其貨幣。",
+    "source": "63ba5734544d",
+    "machineMade": true
+  },
+  "field.expectedRevision.newCase": {
+    "text": "建立案件時請使用零。",
+    "source": "497c5c63e9e9",
+    "machineMade": true
+  },
+  "field.expectedRevision.newAccount": {
+    "text": "新增帳戶時請使用零。",
+    "source": "c13edc3708d8",
+    "machineMade": true
+  },
+  "requesterState.NOT_REGISTERED.status": {
+    "text": "尚未授予存取權限",
+    "source": "3c07f4c9edd9",
+    "machineMade": true
+  },
+  "requesterState.SIGN_IN_REQUIRED.status": {
+    "text": "需要登入",
+    "source": "288685d3684c",
+    "machineMade": true
+  },
+  "list.disjunction.pair": {
+    "text": "{before}或{after}",
+    "source": "b7f0d125aeb6",
+    "machineMade": true
+  },
+  "list.disjunction.end": {
+    "text": "{before}或{after}",
+    "source": "22e8d0be132c",
     "machineMade": true
   }
 }

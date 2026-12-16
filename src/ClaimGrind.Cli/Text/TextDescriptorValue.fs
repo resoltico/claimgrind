@@ -45,6 +45,8 @@ module internal TextDescriptorValue =
                 " · "
                 [ ReplyTextFormat.date rendering value; code rendering vocabulary token ]
         | PresentedValue.Instant value -> ReplyTextFormat.instantIn rendering timeZone value
+        | PresentedValue.PreciseInstant value ->
+            ReplyTextFormat.instantWithSeconds rendering timeZone value
         | PresentedValue.Party value -> PartyName.format value |> text rendering
         | PresentedValue.PartyNames value
         | PresentedValue.Text value -> text rendering value
@@ -74,6 +76,14 @@ module internal TextDescriptorValue =
                 (Map.ofList [ "currency", Currency.format currency ])
 
     let render (rendering: RenderingContext) value = renderIn "UTC" rendering value
+
+    let argument (rendering: RenderingContext) =
+        function
+        | PresentedValue.Codes(vocabulary, tokens) ->
+            tokens
+            |> List.map (code rendering vocabulary)
+            |> ReplyTextFormat.disjunction rendering
+        | value -> render rendering value
 
     /// Tables keep admitted paragraph breaks visible as data inside a single cell.
     let cellIn timeZone (rendering: RenderingContext) =

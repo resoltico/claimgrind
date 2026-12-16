@@ -32,6 +32,8 @@ module HumanReplies =
     let private refusalAdvice refusal =
         let message =
             match refusal with
+            | Refusal.Access(AccessRefusal.NotAuthorized required) ->
+                PresentedMessage.authorization required
             | Refusal.Access(AccessRefusal.RequesterNotActive state) ->
                 {
                     MessageId = RequesterGuidance.meaningId state
@@ -43,14 +45,8 @@ module HumanReplies =
 
         let parameters =
             match refusal with
-            | Refusal.Access(AccessRefusal.NotAuthorized required) ->
-                Map.add
-                    "required"
-                    (PresentedValue.Codes(
-                        Vocabulary.name Role.vocabulary,
-                        Access.rolesFor required |> List.map Role.token
-                    ))
-                    message.Arguments
+            | Refusal.People(PeopleRefusal.HumanPrincipalRequired grant) ->
+                Map.add "role" (ScreenEntries.code Role.vocabulary grant.Role) message.Arguments
             | Refusal.Access(AccessRefusal.HumanAccountRequired capability) ->
                 Map.add
                     "capability"

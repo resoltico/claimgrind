@@ -57,6 +57,22 @@ module DiagnosticCodecs =
                 | _ -> None)
                 (record id |> field "maximumFractionalDigits" id (count 0L))
             variant
+                (codeName (nameof Violation.MoneyWholeNumbers))
+                Violation.MoneyWholeNumbers
+                (function
+                | Violation.MoneyWholeNumbers currency -> Some currency
+                | _ -> None)
+                (record id
+                 |> field
+                     "currency"
+                     id
+                     (Vocabulary.define
+                         "currency"
+                         (CodeVocabularies.currencies
+                          |> List.filter (fun currency -> CurrencyMinorUnits.all[currency] = 0))
+                         id
+                      |> VocabularyCodec.create))
+            variant
                 (codeName (nameof Violation.GrantCountRange))
                 Violation.GrantCountRange
                 (function

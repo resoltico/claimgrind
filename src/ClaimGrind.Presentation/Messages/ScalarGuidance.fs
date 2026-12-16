@@ -165,6 +165,14 @@ module ScalarGuidance =
             message key [ "maximumGrants", GuidanceArgument.Count PeopleAdmission.MaximumGrants ]
         | _ -> message key []
 
+    let forBinding shape input =
+        match shape, input with
+        | Some BindingShape.CaseNew, TaskInputId.Target InputTarget.ExpectedRevision ->
+            message "field.expectedRevision.newCase" []
+        | Some BindingShape.PeopleNew, TaskInputId.Target InputTarget.ExpectedRevision ->
+            message "field.expectedRevision.newAccount" []
+        | _ -> forInput input
+
     let byInput =
         (CaseFields.declarations
          |> List.map (fun field -> TaskInputId.Target(InputTarget.Field field.Field)))

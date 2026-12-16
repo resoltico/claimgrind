@@ -223,36 +223,33 @@ module TaskAffordances =
             choices
 
     let availability refusal =
-        let message, args =
+        let diagnostic code arguments =
+            {
+                PresentedMessage.MessageId = "diagnostic." + code
+                Arguments = arguments
+            }
+
+        let message =
             match refusal with
-            | Refusal.Access AccessRefusal.ResourceUnavailable -> "RESOURCE_UNAVAILABLE", Map.empty
+            | Refusal.Access AccessRefusal.ResourceUnavailable ->
+                diagnostic "RESOURCE_UNAVAILABLE" Map.empty
             | Refusal.Access(AccessRefusal.NotAuthorized capability) ->
-                "NOT_AUTHORIZED",
-                Map.ofList
-                    [
-                        "required",
-                        PresentedValue.Codes(
-                            Vocabulary.name Role.vocabulary,
-                            Access.rolesFor capability |> List.map Role.token
-                        )
-                    ]
+                PresentedMessage.authorization capability
             | Refusal.Access(AccessRefusal.HumanAccountRequired capability) ->
-                "HUMAN_ACCOUNT_REQUIRED",
-                Map.ofList [ "capability", ScreenEntries.code Capability.vocabulary capability ]
+                diagnostic
+                    "HUMAN_ACCOUNT_REQUIRED"
+                    (Map.ofList
+                        [ "capability", ScreenEntries.code Capability.vocabulary capability ])
             | Refusal.Case(CaseRefusal.NotOffered state) ->
-                "NOT_OFFERED", Map.ofList [ "state", PresentedValue.State(state, None) ]
-            | Refusal.RegisterMaintenance -> "REGISTER_MAINTENANCE", Map.empty
+                diagnostic "NOT_OFFERED" (Map.ofList [ "state", PresentedValue.State(state, None) ])
+            | Refusal.RegisterMaintenance -> diagnostic "REGISTER_MAINTENANCE" Map.empty
             | _ ->
                 invalidArg
                     (nameof refusal)
                     "Case availability needs a permission, state or maintenance reason."
 
         {
-            HumanAdvice.Message =
-                {
-                    MessageId = "diagnostic." + message
-                    Arguments = args
-                }
+            HumanAdvice.Message = message
             Action = Refusals.action refusal
         }
 

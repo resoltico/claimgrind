@@ -108,14 +108,18 @@ module CommandGrammar =
         | input -> TaskInputId.key input
 
     /// The one display name of an operand, in usage lines, help and usage errors (X6).
-    let operandName input =
-        (kebab (inputName input)).ToUpperInvariant()
+    let operandName =
+        function
+        | TaskInputId.ActorId -> "ACCOUNT-ID"
+        | input -> (kebab (inputName input)).ToUpperInvariant()
 
     let caseReferenceOperand =
         operandName (TaskInputId.Target(InputTarget.Field BusinessField.CaseReference))
 
     let words (entry: string) =
-        entry.Split('.') |> Array.map kebab |> List.ofArray
+        match entry with
+        | "reminder.create" -> [ "reminder"; "add" ]
+        | _ -> entry.Split('.') |> Array.map kebab |> List.ofArray
 
     let formats operation =
         if EndpointDeclarations.find operation |> Option.exists _.Csv then
