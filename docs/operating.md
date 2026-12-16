@@ -456,7 +456,7 @@ profiles only after an owner enters and confirms them.
 ## Disclosure trail
 
 An Auditor with an installation-wide grant can open **Access and export log** in Web or run
-`claimgrind disclosure trail`. Filter by actor ID, case reference or ID, event kind, and the
+`claimgrind disclosure trail`. Filter by account ID, case reference or ID, event kind, and the
 register’s business dates. These date filters use the time-zone rules admitted at runtime startup.
 The Web account picker searches while you type and retains the
 selected account without searching its display label again. Follow the continuation to review

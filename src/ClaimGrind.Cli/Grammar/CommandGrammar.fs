@@ -372,7 +372,13 @@ module CommandGrammar =
                     "--installation-id", "UUID", CliMessage.InstallationIdOption
 
                 if TaskRouting.requiresExactConfirmation operation then
-                    "--confirm", "TARGET", CliMessage.ConfirmOption
+                    let value =
+                        if operationHas _.RequiresErasureReview operation then
+                            caseReferenceOperand
+                        else
+                            "TARGET"
+
+                    "--confirm", value, CliMessage.ConfirmOption
 
                 if operationHas _.RequiresErasureReview operation then
                     "--erasure-review-token-file", "PATH", CliMessage.ErasureTokenFileOption
@@ -468,7 +474,16 @@ module CommandGrammar =
                 @ rows
         }
 
-    let synopsisForDraft draft (operation: string) =
+    type private SynopsisMode =
+        | Execute
+        | DryRun
+        | Preview
+        | Interactive
+
+    let private synopsisFor mode (operation: string) =
+        let erasure = operationHas _.RequiresErasureReview operation
+        let tokenInput = TaskInputId.Target InputTarget.ErasureReviewToken
+
         let placeholder =
             function
             | CommandAtom.Text -> "VALUE"
@@ -502,6 +517,7 @@ module CommandGrammar =
             declarations
             |> List.filter (fun input ->
                 input.Argument = CommandArgument.Named
+                && not (erasure && input.Name = tokenInput)
                 && not (input.Name = TaskInputId.CaseId && positionalCaseAlternative)
                 && not (List.contains input relatedFlags)
                 && not (
@@ -524,7 +540,7 @@ module CommandGrammar =
 
         let required input =
             input.Required
-            && not (draft && input.Declaration.Source = InputSource.ExpectedRevision)
+            && not (mode <> Execute && input.Declaration.Source = InputSource.ExpectedRevision)
 
         let clearFlag (input: CommandInput) =
             "--clear-" + kebab (inputName input.Name)
@@ -591,13 +607,20 @@ module CommandGrammar =
 
         let options =
             commandOptions operation
+            |> List.filter (fun (flag, _, _) ->
+                not (
+                    erasure
+                    && (flag = "--preview"
+                        || flag = "--erasure-review-token-file"
+                        || (flag = "--confirm" && mode <> Execute))
+                ))
             |> List.map (fun (flag, value, _) ->
                 let text = flag + (if value = "" then "" else " " + value)
 
                 if
                     flag = "--file"
                     || flag = "--output"
-                    || (flag = "--confirm" && not draft && not (attachmentTransfer operation))
+                    || (flag = "--confirm" && mode = Execute && not (attachmentTransfer operation))
                 then
                     text
                 else
@@ -623,6 +646,14 @@ module CommandGrammar =
                 $"(--case-id UUID | [--] {caseReferenceOperand})" :: rest
             | values -> "[--]" :: values
 
+        let modes =
+            match mode with
+            | Execute when erasure ->
+                [ "(--erasure-review-token VALUE | --erasure-review-token-file PATH)" ]
+            | Preview -> [ "--preview" ]
+            | Interactive -> [ "--format text" ]
+            | _ -> []
+
         String.concat
             " "
             (words operation
@@ -642,7 +673,17 @@ module CommandGrammar =
              @ repeated
              @ textSources
              @ clears
+             @ modes
              @ options
              @ operands)
 
-    let synopsis operation = synopsisForDraft false operation
+    let synopsisForDraft draft operation =
+        synopsisFor (if draft then DryRun else Execute) operation
+
+    let synopsis operation = synopsisFor Execute operation
+
+    let reviewSynopses operation =
+        if operationHas _.RequiresErasureReview operation then
+            [ synopsisFor Preview operation; synopsisFor Interactive operation ]
+        else
+            []

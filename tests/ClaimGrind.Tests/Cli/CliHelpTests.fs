@@ -268,7 +268,44 @@ let usageRequiredness =
             "[--expected-revision N]"
             "Dry-run admits an incomplete revision"
 
-        Expect.stringContains draft "[--confirm TARGET]" "Dry-run does not execute"
+        Expect.isFalse (draft.Contains "--confirm") "Dry-run does not acquire consent"
+
+        let helpText =
+            Discovery.commandHelp (RenderingContext.forLanguage "en") [ "case"; "erase" ]
+            |> Option.get
+
+        let publishedForms =
+            helpText.Split '\n'
+            |> Array.filter (fun line ->
+                line.StartsWith("claimgrind case erase ", System.StringComparison.Ordinal))
+
+        Expect.hasLength
+            publishedForms
+            3
+            "Help shows separate automation, preview and interactive forms"
+
+        let preview = publishedForms |> Array.find _.Contains("--preview")
+        let interactive = publishedForms |> Array.find _.Contains("--format text")
+        let automation = publishedForms |> Array.find _.Contains("--confirm CASE-REFERENCE")
+
+        for form in [ preview; interactive ] do
+            Expect.stringContains
+                form
+                "[--expected-revision N]"
+                "Explicit revisions remain available"
+
+            Expect.isFalse
+                (form.Contains "--confirm")
+                "The review form has no command-line consent"
+
+            Expect.isFalse
+                (form.Contains "--erasure-review-token")
+                "The review form acquires its token"
+
+        Expect.stringContains
+            automation
+            "(--erasure-review-token VALUE | --erasure-review-token-file PATH)"
+            "Automation requires one token source"
 
         let usage =
             UsageText.renderHost "en" [ "schema" ] (UsageError.MissingOperand "SCHEMA")

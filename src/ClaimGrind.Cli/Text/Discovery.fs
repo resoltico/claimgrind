@@ -157,6 +157,8 @@ module Discovery =
                 message (TaskRouting.meaningId operation)
                 CliIdentity.programName + " " + CommandGrammar.synopsis operation
             ]
+            @ (CommandGrammar.reviewSynopses operation
+               |> List.map (fun synopsis -> CliIdentity.programName + " " + synopsis))
             @ (let execution = CommandGrammar.synopsis operation
                let draft = CommandGrammar.synopsisForDraft true operation
 

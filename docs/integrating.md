@@ -170,7 +170,7 @@ requester and the unexpired membership and last-seen order. A refresh that moves
 a new or dismissed request, or expiry that changes membership returns `TRAVERSAL_CHANGED`.
 Use Try again in Web or start the CLI traversal without the cursor.
 
-The people directory orders by immutable actor ID. Grants order by role and scope, and case
+The people directory orders by immutable account ID. Grants order by role and scope, and case
 lookups use immutable IDs. These remain live selections for choosing a currently eligible item.
 A row that continues to match retains its position. An item that becomes eligible behind the
 cursor can appear on a fresh traversal. Case history, disclosure history, payments, notes and attachments
@@ -323,7 +323,7 @@ The query uses `reminderStateSelection`. Each recorded reminder is Pending, Comp
 Start with the task's help and the current target. Use the offered versions and identities, and author
 only the fields that the task declares. Send `{operationId, task, binding, inputs}` with verbatim input
 tokens. Omit Update inputs to keep values; use `null` only where `clearable` permits it. Existing-person
-changes select an actor ID and require `binding.expectedRevision`. Acquire the positive account
+changes select an account ID and require `binding.expectedRevision`. Acquire the positive account
 `revision` from the DATA `people.grants` reply (or use the supplied HUMAN action binding). Creation
 of a case or person uses an explicit zero revision and no new-target selector. ClaimGrind assigns
 the permanent case reference at acceptance. Record external identifiers in business fields such as
@@ -335,7 +335,8 @@ CLI automation supplies reviewed version flags where the task declares them; int
 acquire and freeze those preconditions for review.
 
 Case erasure requires `binding.erasureReviewToken` from the authorized DATA `case.get` reply or
-HUMAN erase control. CLI automation supplies `--erasure-review-token` alongside `--expected-revision`.
+HUMAN erase control. CLI automation supplies `--expected-revision`, `--confirm CASE-REFERENCE`,
+and one token source, `--erasure-review-token` or `--erasure-review-token-file PATH`.
 Freeze the selection, case revision and token through preview and confirmation. Each read issues a
 fresh token bound to the requester, installation and case. Treat tokens as opaque and keep them out
 of URLs and logs. `REFRESH_PRECONDITION` calls for a fresh read and explicit review.
@@ -751,7 +752,7 @@ expected media, filename, identity encoding and installation on every page befor
 Each page has its own authorized release cut and audit event. Cases validate selected IDs,
 sort keys and whether case contents remain present. Reminders validate selected reminder IDs
 and due order. Case reports validate membership, facets, contributions, groups and responsible
-account captions. The CSV group key for a responsible person is its stable Actor ID. An
+account captions. The CSV group key for a responsible person is its stable account ID. An
 insertion before the cursor, a change in order, a report change or a change to the authorized
 selection can refuse even the final page with `TRAVERSAL_CHANGED`. Start a fresh traversal
 after this refusal. Loss of access can also refuse the request.
@@ -801,8 +802,9 @@ observed requester state and action, Core refusal, Core fault, host failure with
 local admission or transport failure. A direct context read can successfully report a requester
 who cannot send the attempted action. The selected requester is checked again at execution.
 Routine named verbs can run without a terminal, including `note add`. An attachment add or withdrawal
-requires `--confirm yes` when you have no terminal. Case and profile erasure require `--confirm TARGET`
-without a terminal. The CLI exits 64 before any request when required consent is unavailable.
+requires `--confirm yes` when you have no terminal. Case erasure uses `--confirm CASE-REFERENCE`
+and profile erasure uses `--confirm TARGET`. The CLI exits 64 before any request when required
+consent is unavailable.
 Declining a text review exits 130. For named JSON verbs, confirmation guidance goes to stderr. Declining or abandoning consent emits
 one correlated `NOT_SENT` frame with step `CONFIRMATION` and exits 130. This includes handled SIGINT and SIGTERM while the confirmation prompt is active.
 In the shell, Ctrl-C returns to the command prompt after publishing the frame. SIGTERM publishes the
@@ -843,8 +845,9 @@ the opening records must fit together within the [32,768-byte canonical compartm
 Preview and execute report `OPENING_CONTENT_TOO_LARGE` on `parties` when they exceed that bound.
 Shorten the party names or details, or record additional parties after opening the case.
 
-Erasure review reads the case, shows the consequences and confirms the authoritative reference
-before sending the identical prepared operation. `case erase REF --preview` stops after review.
+In a terminal, `case erase REF` reads the case, shows the consequences and asks you to type the
+authoritative reference before sending the prepared operation. `case erase REF --preview` stops
+after review. Both forms acquire the current token and honor any supplied `--expected-revision`.
 
 Copied ledger action hints use `--preview`; operational hints use `--dry-run`. Hints retain the
 supplied binding and do not allocate an operation ID or refresh a reviewed version. Private text is

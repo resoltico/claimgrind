@@ -99,12 +99,12 @@ Enter a name or contact detail in **Search accounts** and press Enter. The **Rol
 selected role.
 Use the returned account ID with `people grants ACCOUNT-ID` and the person-change verbs (grant, revoke,
 set-profile, enable, disable and erase-profile); do not guess IDs or use a sign-in subject as
-an actor ID.
+an account ID.
 
 ## Change a sign-in identity
 
 An owner can use **Change sign-in identity** to enter a person's new issuer and subject. Keep the
-same account type. The person keeps their actor ID, roles, case responsibilities and recorded work.
+same account type. The person keeps their account ID, roles, case responsibilities and recorded work.
 Earlier identities remain reserved to the same person and can only be returned to that account.
 An earlier identity receives private sign-in guidance and cannot create an access request.
 Rebinding retires the account's protected credentials. The person must sign in with the new identity.

@@ -9,7 +9,9 @@
 - Use `configure --show --format json` in scripts that read settings. `configure --show` defaults to text.
 - Read `requirement` in DATA `NOT_OFFERED` replies for case actions. Messages give the unmet requirement, such as a closed case for reopening.
 - Handle exit code 2 for an incomplete amount and currency pair in the CLI. This input now produces a field refusal.
-- Handle exit code 64 for CLI precondition failures, including malformed frames and invalid download paths. Use a file path for attachment downloads.
+- Handle exit code 64 for CLI precondition failures. A mixed batch with malformed frames now exits 64 even when another frame is refused. Pending or unresolved results still take precedence.
+- Use an unused file path for attachment downloads. An invalid or occupied path exits 64.
+- Update strict Actor API consumers to accept `hostFailure.problem` on `INPUT_INVALID` replies. It contains a coded header or body location and reason without submitted values.
 
 ### Changes
 
@@ -30,9 +32,8 @@
 - CLI verbs accept global options before or after their command words, and `-h` or `--help` works beside operands.
 - `call` and `batch` label assigned operation IDs on stderr. CLI help describes exit 3 as a definite failure, including when a request could not be sent.
 - Grant refusals name the role that requires a human account. Reviews and receipts show any capabilities the receiving account cannot use.
-- Actor API input failures identify the invalid header or body location and provide a coded reason without exposing submitted values.
 - CLI and Web diagnostics use localized role lists, date and currency guidance, and consistent account terms.
-- CLI erasure preview and interactive review retrieve the review token from the case. Automation accepts a token file.
+- CLI erasure preview and interactive review retrieve the review token from the case. Automation accepts a token file. Help shows the requirements for each form.
 - The Web editor labels stale draft comparison separately from fresh review and identifies the original value as the one your draft was based on.
 - Conflict comparisons show when an authorized field has no recorded value and keep the draft column in sync with the values sent for fresh review.
 - CLI help groups amount and currency where they must be set or cleared together and explains which updates can accompany clearing a decision.
