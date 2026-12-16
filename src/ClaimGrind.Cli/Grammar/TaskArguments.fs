@@ -231,10 +231,15 @@ module internal TaskArguments =
                         with
                         | Error failure ->
                             match failure.Kind with
-                            | JsonFailureReason.NotJson -> denied CollectionProblem.MalformedJson
+                            | JsonFailureReason.NotJson
+                            | JsonFailureReason.Bom
+                            | JsonFailureReason.Encoding
+                            | JsonFailureReason.Depth -> denied CollectionProblem.MalformedJson
                             | JsonFailureReason.DuplicateKey ->
                                 denied CollectionProblem.DuplicateMember
                             | JsonFailureReason.TooLarge -> denied CollectionProblem.TooLarge
+                            | JsonFailureReason.Number
+                            | JsonFailureReason.Unicode
                             | JsonFailureReason.Schema -> denied CollectionProblem.InvalidMember
                         | Ok(JsonValue.Object values) ->
                             if values |> List.exists (fst >> fields.ContainsKey >> not) then

@@ -289,14 +289,12 @@ module internal ApiRoutes =
             match! HttpBody.readRequest Limits.MaximumRequestBytes context with
             | Error problem -> return Error(RouteSupport.inputFailure context problem)
             | Ok bytes ->
-                match StrictJson.read Limits.MaximumRequestBytes bytes with
-                | Error _ ->
-                    return Error(RouteSupport.hostFailure context HostFailureReason.InputInvalid)
+                match StrictJson.readClassified Limits.MaximumRequestBytes bytes with
+                | Error problem -> return Error(RouteSupport.malformedJson context problem)
                 | Ok value ->
                     match handler.Prepare value with
-                    | Error _ ->
-                        return
-                            Error(RouteSupport.hostFailure context HostFailureReason.InputInvalid)
+                    | Error problem ->
+                        return Error(RouteSupport.invalidStructure context value problem)
                     | Ok _ when context.RequestAborted.IsCancellationRequested ->
                         return Error(RouteSupport.inputFailure context BodyProblem.BodyCancelled)
                     | Ok prepared -> return Ok prepared
@@ -339,9 +337,9 @@ module internal ApiRoutes =
             match selection with
             | _ when not (handshake context) ->
                 return RouteSupport.hostFailure context HostFailureReason.ContractMismatch
-            | Error() -> return RouteSupport.hostFailure context HostFailureReason.InputInvalid
+            | Error() -> return RouteSupport.headerProblem context HostInputHeader.Representation
             | Ok _ when requiresBinding && binding.IsNone ->
-                return RouteSupport.hostFailure context HostFailureReason.InputInvalid
+                return RouteSupport.headerProblem context HostInputHeader.Installation
             | Ok representation ->
                 match! admit configuration context with
                 | Error reason -> return RouteSupport.gateFailure context reason

@@ -12,8 +12,13 @@ type Problem = { Path: string; Reason: string }
 [<RequireQualifiedAccess>]
 type JsonFailureReason =
     | NotJson
+    | Bom
+    | Encoding
     | DuplicateKey
     | TooLarge
+    | Depth
+    | Number
+    | Unicode
     | Schema
 
 type JsonReadFailure =
@@ -31,7 +36,7 @@ module StrictJson =
     let private integerToken =
         Regex("\\A" + integerGrammar + "\\z", RegexOptions.CultureInvariant)
 
-    exception private ProfileViolation of string
+    exception private ProfileViolation of JsonFailureReason
     exception private DuplicateMember
 
     let private reject reason = raise (ProfileViolation reason)
@@ -40,7 +45,7 @@ module StrictJson =
         let value = read ()
 
         if not (JsonValue.isText value) then
-            reject "text is not Unicode scalar interchange text"
+            reject JsonFailureReason.Unicode
 
         value
 
@@ -55,7 +60,7 @@ module StrictJson =
             && value <= JsonValue.MaximumInteger
             ->
             JsonValue.Integer value
-        | _ -> reject "number is not a safe integer lexeme"
+        | _ -> reject JsonFailureReason.Number
 
     let rec private ofElement (element: JsonElement) =
         match element.ValueKind with
@@ -80,7 +85,24 @@ module StrictJson =
         | JsonValueKind.True -> JsonValue.Boolean true
         | JsonValueKind.False -> JsonValue.Boolean false
         | JsonValueKind.Null -> JsonValue.Null
-        | _ -> reject "unsupported JSON value"
+        | _ -> reject JsonFailureReason.Schema
+
+    let private depthExceeded maximumDepth (bytes: byte array) =
+        let mutable reader =
+            Utf8JsonReader(ReadOnlySpan bytes, JsonReaderOptions(MaxDepth = maximumDepth + 1))
+
+        let mutable exceeded = false
+
+        try
+            while not exceeded && reader.Read() do
+                exceeded <-
+                    reader.CurrentDepth >= maximumDepth
+                    && (reader.TokenType = JsonTokenType.StartArray
+                        || reader.TokenType = JsonTokenType.StartObject)
+
+            exceeded
+        with :? JsonException ->
+            false
 
     let private readProfile maximumDepth maximumBytes admitRoot (bytes: byte array) =
         let fail kind reason =
@@ -92,6 +114,8 @@ module StrictJson =
 
         if obj.ReferenceEquals(bytes, null) || bytes.Length > maximumBytes then
             fail JsonFailureReason.TooLarge "document exceeds its byte limit"
+        elif bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) then
+            fail JsonFailureReason.Bom "document starts with a byte order mark"
         else
             try
                 UTF8Encoding(false, true).GetCharCount bytes |> ignore
@@ -109,14 +133,15 @@ module StrictJson =
                 fail
                     JsonFailureReason.DuplicateKey
                     "document violates the integer-only I-JSON profile"
-            | ProfileViolation _ ->
-                fail JsonFailureReason.Schema "document violates the integer-only I-JSON profile"
-            | :? DecoderFallbackException -> fail JsonFailureReason.NotJson "document is not UTF-8"
+            | ProfileViolation kind -> fail kind "document violates the integer-only I-JSON profile"
+            | :? DecoderFallbackException -> fail JsonFailureReason.Encoding "document is not UTF-8"
+            | :? JsonException when depthExceeded maximumDepth bytes ->
+                fail JsonFailureReason.Depth "document exceeds its nesting limit"
             | :? JsonException -> fail JsonFailureReason.NotJson "document is not one JSON value"
             | :? ArgumentException ->
                 fail JsonFailureReason.Schema "document violates the integer-only I-JSON profile"
             | :? InvalidOperationException ->
-                fail JsonFailureReason.Schema "document contains malformed Unicode"
+                fail JsonFailureReason.Unicode "document contains malformed Unicode"
 
     let readClassifiedWithDepth maximumDepth maximumBytes =
         readProfile maximumDepth maximumBytes ignore
@@ -135,7 +160,7 @@ module StrictJson =
                 | true, memberValue when
                     Encoding.UTF8.GetByteCount(memberValue.GetRawText()) > maximumMemberBytes
                     ->
-                    reject "wrapped JSON payload exceeds its byte limit"
+                    reject JsonFailureReason.Schema
                 | _ -> ()
 
         readProfile maximumDepth maximumBytes admitMember bytes

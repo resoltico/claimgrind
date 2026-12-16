@@ -736,10 +736,11 @@ let installationBinding =
                     "ClaimGrind-Contract", ContractIdentity.value
                 ]
 
-            for supplied in
+            for supplied, expected in
                 [
-                    [ "not-a-uuid" ]
-                    [ fixture.InstallationId.ToString("D"); fixture.InstallationId.ToString("D") ]
+                    [ "not-a-uuid" ], HeaderProblemReason.Invalid
+                    [ fixture.InstallationId.ToString("D"); fixture.InstallationId.ToString("D") ],
+                    HeaderProblemReason.Duplicate
                 ] do
                 let! status, bytes =
                     host.Send(
@@ -756,12 +757,13 @@ let installationBinding =
                     400
                     "Malformed or duplicate optional installation binding refuses"
 
-                use payload = JsonDocument.Parse bytes
-
-                Expect.equal
-                    (payload.RootElement.GetProperty("hostFailure").GetProperty("code").GetString())
-                    "INPUT_INVALID"
-                    "Malformed binding is a host input failure"
+                match HostFailureCodecs.decode bytes with
+                | Ok failure ->
+                    Expect.equal
+                        failure.Problem
+                        (Some(HostInputProblem.Header(HostInputHeader.Installation, expected)))
+                        "The installation header has its own closed problem"
+                | Error problem -> failtestf "Couldn't decode the header problem: %A" problem
 
             let! absent, _ =
                 host.Send(
@@ -787,6 +789,93 @@ let installationBinding =
                 |> Async.AwaitTask
 
             Expect.equal matching 200 "Explicit matching preview binding reaches the core"
+
+            let problem endpoint headers bytes =
+                async {
+                    let! status, response =
+                        host.Send(HttpMethod.Post, "/api/" + endpoint, Some bytes, headers)
+                        |> Async.AwaitTask
+
+                    Expect.equal status 400 "The host refuses structural input"
+
+                    Expect.isFalse
+                        ((Encoding.UTF8.GetString response).Contains "synthetic-private")
+                        "Diagnostic data excludes submitted names and values"
+
+                    match HostFailureCodecs.decode response with
+                    | Ok failure ->
+                        Expect.equal failure.Code HostFailureCode.InputInvalid "Stable failure code"
+
+                        Expect.equal
+                            failure.Phase
+                            (Some ExecutionPhase.NotStarted)
+                            "No action started"
+
+                        return failure.Problem
+                    | Error error -> return failtestf "Host diagnostic: %A" error
+                }
+
+            let! missing = problem "operation.execute" headers (body "operation.execute")
+
+            Expect.equal
+                missing
+                (Some(
+                    HostInputProblem.Header(
+                        HostInputHeader.Installation,
+                        HeaderProblemReason.Missing
+                    )
+                ))
+                "A required header is identified before request-body admission"
+
+            let! representation =
+                problem
+                    "operation.preview"
+                    (headers @ [ "ClaimGrind-Representation", "synthetic-private" ])
+                    (body "operation.preview")
+
+            Expect.equal
+                representation
+                (Some(
+                    HostInputProblem.Header(
+                        HostInputHeader.Representation,
+                        HeaderProblemReason.Invalid
+                    )
+                ))
+                "An invalid representation header is identified by its declared name"
+
+            let boundHeaders =
+                headers @ [ "ClaimGrind-Installation", fixture.InstallationId.ToString("D") ]
+
+            let utf8 (text: string) = Encoding.UTF8.GetBytes text
+
+            for input, pointer, reason in
+                [
+                    utf8 "{", "", BodyProblemReason.NotJson
+                    utf8 "\uFEFF{}", "", BodyProblemReason.Bom
+                    [| 0xffuy |], "", BodyProblemReason.Encoding
+                    utf8 "{\"synthetic-private\":1,\"synthetic-private\":2}",
+                    "",
+                    BodyProblemReason.Duplicate
+                    utf8 (String.replicate 33 "[" + "0" + String.replicate 33 "]"),
+                    "",
+                    BodyProblemReason.Depth
+                    utf8 "1.5", "", BodyProblemReason.Number
+                    utf8 "\"\\uD800\"", "", BodyProblemReason.Unicode
+                    utf8 "{\"synthetic-private\":\"synthetic-private\"}",
+                    "",
+                    BodyProblemReason.MemberUnknown
+                    utf8 "{}", "", BodyProblemReason.MemberMissing
+                    utf8 "{\"operationId\":\"synthetic-private\"}",
+                    "/operationId",
+                    BodyProblemReason.Schema
+                ] do
+                let! actual = problem "operation.get" boundHeaders input
+
+                Expect.equal
+                    actual
+                    (Some(HostInputProblem.Body(pointer, reason)))
+                    "Classified authenticated body problem"
+
             Expect.equal fixture.EntryCount before "No preview path can append an acceptance"
 
         })

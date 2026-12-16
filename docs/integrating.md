@@ -71,6 +71,11 @@ sends `Connection: close`. This includes an upload refused before the larger mul
 effect. Host shutdown during a body read returns `503 RUNTIME_STOPPING` with `NOT_STARTED` while the
 reply connection remains available. An oversized reply cannot settle the request.
 
+Actor API `INPUT_INVALID` replies can carry a `problem` with a closed reason. A `HEADER` problem
+names the declared header. A `BODY` problem supplies a JSON pointer, with the empty pointer denoting
+the whole body. Header checks can run before authentication. Body diagnostics require authentication.
+They omit submitted values and undeclared member names.
+
 Send an uncompressed request. Any `Content-Encoding` other than `identity` returns HTTP 415.
 Send one UTF-8 JSON document with no leading BOM. Objects and arrays count toward the 32-container
 depth limit, including the root container and empty containers. An attempted 33rd container is

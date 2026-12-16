@@ -94,7 +94,7 @@ let private byteProfile () =
                     | Error failure ->
                         Expect.equal
                             failure.Kind
-                            JsonFailureReason.NotJson
+                            JsonFailureReason.Depth
                             $"Container depth {depth} refuses"
                     | Ok _ -> failtestf "Container depth %d unexpectedly admitted" depth
 

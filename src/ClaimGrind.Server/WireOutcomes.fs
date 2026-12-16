@@ -180,5 +180,9 @@ module internal WebWire =
 
         result (ApplicationReplyHttp.statusFor value) bytes
 
-    let hostFailure reason =
-        HostFailureCodecs.encode reason |> result (HostFailureReason.status reason)
+    let hostFailure reason problem =
+        { HostFailureCodecs.ofReason reason with
+            Problem = problem
+        }
+        |> Codec.encode HostFailureCodecs.reply
+        |> result (HostFailureReason.status reason)

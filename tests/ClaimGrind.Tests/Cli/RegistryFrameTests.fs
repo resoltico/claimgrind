@@ -163,6 +163,7 @@ let private results () =
                     {
                         Code = HostFailureCode.Internal
                         Phase = phase
+                        Problem = None
                     })
                 DeliveryState.Uncertain
         )

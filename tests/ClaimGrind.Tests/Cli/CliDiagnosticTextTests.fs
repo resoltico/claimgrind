@@ -597,7 +597,12 @@ let hostFailures =
             ReplyText.resultLines
                 language
                 None
-                (FrameResult.HostFailure { Code = code; Phase = None })
+                (FrameResult.HostFailure
+                    {
+                        Code = code
+                        Phase = None
+                        Problem = None
+                    })
             |> String.concat "\n"
 
         Expect.stringContains

@@ -189,7 +189,7 @@ module TypeScript =
                    |})
                |> JsonSerializer.Serialize)
             + " as const;"
-            """export const isHostFailure = (value:unknown,status:number):value is {readonly hostFailure:HostFailure} => { if(typeof value!=="object"||value===null||Array.isArray(value)||Object.keys(value).length!==1||!("hostFailure" in value)) { return false; } const fault=value.hostFailure; return typeof fault==="object"&&fault!==null&&!Array.isArray(fault)&&Object.keys(fault).length===2&&"code" in fault&&"phase" in fault&&hostFailures.some(candidate=>candidate.status===status&&candidate.code===fault.code&&candidate.phase===fault.phase); };"""
+            """export const isHostFailure = (value:unknown,status:number):value is {readonly hostFailure:HostFailure} => { if(typeof value!=="object"||value===null||Array.isArray(value)||Object.keys(value).length!==1||!("hostFailure" in value)) { return false; } const fault=value.hostFailure; return typeof fault==="object"&&fault!==null&&!Array.isArray(fault)&&"code" in fault&&"phase" in fault&&hostFailures.some(candidate=>candidate.status===status&&candidate.code===fault.code&&candidate.phase===fault.phase)&&isResponseStructure(["ref","HostFailure"],fault); };"""
             endpointMap "RequestByEndpoint" false
             endpointMap "ResponseByEndpoint" true
             "export type ResponseFor<E extends EndpointId,R extends Representation> = Exclude<ResponseByEndpoint[E],{readonly representation:Exclude<Representation,R>}>;"

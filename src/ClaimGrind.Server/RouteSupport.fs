@@ -26,7 +26,7 @@ module internal RouteSupport =
     let markDispatched (context: HttpContext) = context.Items[dispatchKey] <- Invoked
     let markCompleted (context: HttpContext) = context.Items[dispatchKey] <- Settled
 
-    let private failure context reason =
+    let private failure context reason problem =
         HttpHeaders.noStore context
         HttpBody.closeIfDeclaredOverTransportLimit context
 
@@ -38,13 +38,100 @@ module internal RouteSupport =
                 ContractIdentity.value
 
         RequestLog.hostReason reason context
-        WebWire.hostFailure reason
+        WebWire.hostFailure reason problem
 
     let hostFailure context reason =
         if reason = HostFailureReason.MethodRejected then
             invalidArg (nameof reason) "Method refusals require an Allow header."
 
-        failure context reason
+        failure context reason None
+
+    let private inputProblem context details =
+        failure context HostFailureReason.InputInvalid (Some details)
+
+    let headerProblem (context: HttpContext) header =
+        let reason =
+            match context.Request.Headers.TryGetValue(HostInputHeader.name header) with
+            | false, _ -> HeaderProblemReason.Missing
+            | true, values when values.Count > 1 -> HeaderProblemReason.Duplicate
+            | _ -> HeaderProblemReason.Invalid
+
+        inputProblem context (HostInputProblem.Header(header, reason))
+
+    let malformedJson context (failure: JsonReadFailure) =
+        let reason =
+            match failure.Kind with
+            | JsonFailureReason.NotJson -> BodyProblemReason.NotJson
+            | JsonFailureReason.Bom -> BodyProblemReason.Bom
+            | JsonFailureReason.Encoding -> BodyProblemReason.Encoding
+            | JsonFailureReason.DuplicateKey -> BodyProblemReason.Duplicate
+            | JsonFailureReason.Depth -> BodyProblemReason.Depth
+            | JsonFailureReason.Number -> BodyProblemReason.Number
+            | JsonFailureReason.Unicode -> BodyProblemReason.Unicode
+            | JsonFailureReason.Schema
+            | JsonFailureReason.TooLarge -> BodyProblemReason.Schema
+
+        inputProblem context (HostInputProblem.Body("", reason))
+
+    let private pointerFor path value =
+        // Codec paths contain declared names, never a property the codec rejected as unknown.
+        let rec follow (remaining: string) value segments =
+            if remaining = "" then
+                String.concat "" (List.rev segments)
+            else
+                match value with
+                | JsonValue.Object members ->
+                    let matching =
+                        members
+                        |> List.filter (fun (name, _) ->
+                            let prefix = "." + name
+
+                            remaining = prefix
+                            || remaining.StartsWith(prefix + ".", StringComparison.Ordinal)
+                            || remaining.StartsWith(prefix + "[", StringComparison.Ordinal))
+
+                    match matching with
+                    | [] -> ""
+                    | values ->
+                        let name, child = values |> List.maxBy (fun (name, _) -> name.Length)
+                        let segment = "/" + name.Replace("~", "~0").Replace("/", "~1")
+                        follow (remaining.Substring(name.Length + 1)) child (segment :: segments)
+                | JsonValue.Array items when remaining.StartsWith("[", StringComparison.Ordinal) ->
+                    let ending = remaining.IndexOf ']'
+
+                    if ending < 2 then
+                        ""
+                    else
+                        let index = remaining.Substring(1, ending - 1)
+
+                        match Int32.TryParse index with
+                        | true, at when at >= 0 ->
+                            items
+                            |> List.tryItem at
+                            |> Option.map (fun child ->
+                                follow
+                                    (remaining.Substring(ending + 1))
+                                    child
+                                    (("/" + index) :: segments))
+                            |> Option.defaultValue ""
+                        | _ -> ""
+                | _ -> ""
+
+        if String.IsNullOrEmpty path || path[0] <> '$' || path.Length > 256 then
+            ""
+        else
+            follow (path.Substring 1) value []
+
+    let invalidStructure context value (problem: Problem) =
+        let reason =
+            match problem.Reason with
+            | "unexpected object member" -> BodyProblemReason.MemberUnknown
+            | reason when reason.StartsWith("missing member ", StringComparison.Ordinal) ->
+                BodyProblemReason.MemberMissing
+            | "missing or duplicate member" -> BodyProblemReason.MemberMissing
+            | _ -> BodyProblemReason.Schema
+
+        inputProblem context (HostInputProblem.Body(pointerFor problem.Path value, reason))
 
     let actorAdmission context =
         function
@@ -57,7 +144,7 @@ module internal RouteSupport =
 
     let methodRejected (context: HttpContext) first remaining =
         context.Response.Headers.Allow <- String.concat ", " (first :: remaining)
-        failure context HostFailureReason.MethodRejected
+        failure context HostFailureReason.MethodRejected None
 
     let bodyFailureReason (context: HttpContext) =
         function

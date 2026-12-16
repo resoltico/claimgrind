@@ -121,7 +121,8 @@ module internal CodecRecords =
             && (values |> List.map fst |> List.distinct |> List.length) = values.Length
             ->
             Ok()
-        | _ -> fail path "expected a closed object"
+        | JsonValue.Object _ -> fail path "unexpected object member"
+        | _ -> fail path "expected an object"
 
     let build (fields: Fields<'Whole, 'Whole>) : Codec<'Whole> =
         let members = fields.MemberShapes |> List.map fst

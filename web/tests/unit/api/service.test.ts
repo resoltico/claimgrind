@@ -1,4 +1,5 @@
 import { mutationUncertain } from "../../../src/protocol/delivery";
+import { isHostFailure } from "../../../src/protocol/client";
 import { afterEach, it, expect, vi } from "vitest";
 import {
   type ApiResult,
@@ -6,6 +7,33 @@ import {
   service,
   requestEndpoint,
 } from "../../../src/api/service";
+
+it("admits typed host input problems only for an input failure and its HTTP status", () => {
+  const failure = {
+    code: "INPUT_INVALID",
+    phase: "NOT_STARTED",
+    problem: { location: "HEADER", name: "ClaimGrind-Installation", reason: "MISSING" },
+  };
+  expect(isHostFailure({ hostFailure: failure }, 400)).toBe(true);
+  expect(isHostFailure({ hostFailure: failure }, 403)).toBe(false);
+  expect(
+    isHostFailure(
+      { hostFailure: { ...failure, problem: { ...failure.problem, value: "x" } } },
+      400,
+    ),
+  ).toBe(false);
+  expect(
+    isHostFailure(
+      {
+        hostFailure: {
+          ...failure,
+          problem: { location: "BODY", pointer: "/binding", reason: "SCHEMA" },
+        },
+      },
+      400,
+    ),
+  ).toBe(true);
+});
 
 it("explicit uncertainty is retained while definite rejection and cancellation remain definite", () => {
   const unknown: ApiResult<EndpointOutcome> = {

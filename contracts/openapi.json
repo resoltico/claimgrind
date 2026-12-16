@@ -13748,6 +13748,9 @@
                         },
                         "phase": {
                           "const": "NOT_STARTED"
+                        },
+                        "problem": {
+                          "$ref": "#/components/schemas/HostInputProblem"
                         }
                       },
                       "required": [
@@ -27841,6 +27844,9 @@
               },
               "phase": {
                 "const": "NOT_STARTED"
+              },
+              "problem": {
+                "$ref": "#/components/schemas/HostInputProblem"
               }
             },
             "required": [
@@ -27896,6 +27902,84 @@
               "phase"
             ]
           }
+        ]
+      },
+      "HostInputProblem": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/HostInputProblem.HEADER"
+          },
+          {
+            "$ref": "#/components/schemas/HostInputProblem.BODY"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "location",
+          "mapping": {
+            "HEADER": "#/components/schemas/HostInputProblem.HEADER",
+            "BODY": "#/components/schemas/HostInputProblem.BODY"
+          }
+        }
+      },
+      "HostInputProblem.BODY": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "location": {
+            "const": "BODY"
+          },
+          "pointer": {
+            "type": "string",
+            "pattern": "^(?:/(?:[^/~]|~[01])*)*$",
+            "minLength": 0,
+            "maxLength": 256
+          },
+          "reason": {
+            "enum": [
+              "NOT_JSON",
+              "BOM",
+              "ENCODING",
+              "DUPLICATE",
+              "DEPTH",
+              "NUMBER",
+              "UNICODE",
+              "MEMBER_UNKNOWN",
+              "MEMBER_MISSING",
+              "SCHEMA"
+            ]
+          }
+        },
+        "required": [
+          "location",
+          "pointer",
+          "reason"
+        ]
+      },
+      "HostInputProblem.HEADER": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "location": {
+            "const": "HEADER"
+          },
+          "name": {
+            "enum": [
+              "ClaimGrind-Installation",
+              "ClaimGrind-Representation"
+            ]
+          },
+          "reason": {
+            "enum": [
+              "MISSING",
+              "DUPLICATE",
+              "INVALID"
+            ]
+          }
+        },
+        "required": [
+          "location",
+          "name",
+          "reason"
         ]
       },
       "HumanAdvice": {

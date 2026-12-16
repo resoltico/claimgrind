@@ -58,9 +58,51 @@ type LogoutHandoff =
     | Provider of location: string
     | LocalOnly of reason: LocalSignOutReason
 
-/// The public host failure carries no server prose or transport status.
+[<RequireQualifiedAccess>]
+type HostInputHeader =
+    | Installation
+    | Representation
+
+module HostInputHeader =
+    let name =
+        function
+        | HostInputHeader.Installation -> "ClaimGrind-Installation"
+        | HostInputHeader.Representation -> Representation.HeaderName
+
+    let vocabulary =
+        Vocabulary.define
+            "hostInputHeader"
+            [ HostInputHeader.Installation; HostInputHeader.Representation ]
+            name
+
+[<RequireQualifiedAccess>]
+type HeaderProblemReason =
+    | Missing
+    | Duplicate
+    | Invalid
+
+[<RequireQualifiedAccess>]
+type BodyProblemReason =
+    | NotJson
+    | Bom
+    | Encoding
+    | Duplicate
+    | Depth
+    | Number
+    | Unicode
+    | MemberUnknown
+    | MemberMissing
+    | Schema
+
+[<RequireQualifiedAccess>]
+type HostInputProblem =
+    | Header of HostInputHeader * HeaderProblemReason
+    | Body of pointer: string * BodyProblemReason
+
+/// A host failure reports closed protocol facts without submitted values.
 type HostFailure =
     {
         Code: HostFailureCode
         Phase: ExecutionPhase option
+        Problem: HostInputProblem option
     }

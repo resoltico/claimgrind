@@ -328,9 +328,14 @@ module Frames =
         StrictJson.readClassifiedWithDepth maximumDepth FrameReader.MaximumBytes bytes
         |> Result.mapError (fun failure ->
             match failure.Kind with
-            | JsonFailureReason.NotJson -> InvalidFrameReason.NotJson
+            | JsonFailureReason.NotJson
+            | JsonFailureReason.Bom
+            | JsonFailureReason.Encoding
+            | JsonFailureReason.Depth -> InvalidFrameReason.NotJson
             | JsonFailureReason.DuplicateKey -> InvalidFrameReason.DuplicateKey
             | JsonFailureReason.TooLarge -> InvalidFrameReason.TooLarge
+            | JsonFailureReason.Number
+            | JsonFailureReason.Unicode
             | JsonFailureReason.Schema -> InvalidFrameReason.Schema)
         |> Result.bind (fun document ->
             admitDocument document

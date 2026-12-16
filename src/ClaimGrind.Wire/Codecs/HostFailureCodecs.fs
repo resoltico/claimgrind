@@ -13,9 +13,54 @@ module HostFailureCodecs =
         {
             Code = HostFailureReason.codeKind reason
             Phase = HostFailureReason.phase reason
+            Problem = None
         }
 
+    let private problem =
+        let headerReason =
+            Vocabulary.ofUnion<HeaderProblemReason>
+                "headerProblemReason"
+                TokenCasing.ScreamingSnake
+                None
+            |> VocabularyCodec.create
+
+        let bodyReason =
+            Vocabulary.ofUnion<BodyProblemReason>
+                "bodyProblemReason"
+                TokenCasing.ScreamingSnake
+                None
+            |> VocabularyCodec.create
+
+        Codec.taggedOn
+            "location"
+            "HostInputProblem"
+            [
+                Codec.variant
+                    "HEADER"
+                    HostInputProblem.Header
+                    (function
+                    | HostInputProblem.Header(header, reason) -> Some(header, reason)
+                    | _ -> None)
+                    (Codec.record (fun name reason -> name, reason)
+                     |> Codec.field "name" fst (VocabularyCodec.create HostInputHeader.vocabulary)
+                     |> Codec.field "reason" snd headerReason)
+                Codec.variant
+                    "BODY"
+                    HostInputProblem.Body
+                    (function
+                    | HostInputProblem.Body(pointer, reason) -> Some(pointer, reason)
+                    | _ -> None)
+                    (Codec.record (fun pointer reason -> pointer, reason)
+                     |> Codec.field
+                         "pointer"
+                         fst
+                         (Codec.patternedText 0 256 "^(?:/(?:[^/~]|~[01])*)*$" None)
+                     |> Codec.field "reason" snd bodyReason)
+            ]
+
     let private shape reason =
+        let specific = HostFailureReason.codeKind reason = HostFailureCode.InputInvalid
+
         Schema.Object(
             [
                 "code", Schema.Const(HostFailureReason.code reason)
@@ -23,26 +68,39 @@ module HostFailureCodecs =
                 (match HostFailureReason.phase reason with
                  | None -> Schema.Null
                  | Some phase -> Schema.Const(ExecutionPhase.phase phase))
+                if specific then
+                    "problem", problem.Schema
             ],
-            []
+            if specific then [ "problem" ] else []
         )
 
+    let private matches reason (failure: HostFailure) =
+        (failure.Problem.IsNone || failure.Code = HostFailureCode.InputInvalid)
+        && ofReason reason = { failure with Problem = None }
+
     let private allowed failure =
-        HostFailureReason.all |> List.exists (fun reason -> ofReason reason = failure)
+        HostFailureReason.all |> List.exists (fun reason -> matches reason failure)
 
     let matchesStatus status failure =
         HostFailureReason.all
         |> List.exists (fun reason ->
-            HostFailureReason.status reason = status && ofReason reason = failure)
+            HostFailureReason.status reason = status && matches reason failure)
 
     let failure =
         let fields =
-            (Codec.record (fun code phase -> { Code = code; Phase = phase }): Fields<HostFailure, _>)
+            (Codec.record (fun code phase problem ->
+                {
+                    Code = code
+                    Phase = phase
+                    Problem = problem
+                })
+            : Fields<HostFailure, _>)
             |> Codec.field "code" _.Code (VocabularyCodec.create HostFailureCode.vocabulary)
             |> Codec.field
                 "phase"
                 _.Phase
                 (Codec.nullable (VocabularyCodec.create ExecutionPhase.vocabulary))
+            |> Codec.optionalField "problem" _.Problem problem
             |> Codec.build
 
         fields
