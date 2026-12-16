@@ -769,16 +769,17 @@ requires clients to start cursor traversals again.
 The sizing probe covers up to 20,200 case records for registers comparable to the test workload.
 It used synthetic case facts, installation-wide access and no attachments on an Apple M4 Mac
 with 32 GiB of RAM and 7.75 GiB assigned to Docker Desktop. Retained effects, grant distribution,
-reminder density, attachment bytes and concurrent work affect these costs.
+reminder density, attachment bytes and concurrent work affect these costs. The table shows
+the full three-size run with local verification activity overlapping the 2,000-case sample.
 
 | Cases | Writes/s | First-page case reads | Case summary | Work views | First signed-in worklist navigation | Bounded CSV | Paged CSV | Verify |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2,000 | 23.3 | 13–29 ms | 18 ms | 14 ms | 0.26 s | 0.54 s | 2.73 s | 5.07 s |
-| 12,000 | 12.6 | 30–115 ms | 135 ms | 29 ms | 0.37 s | 5.11 s | 12.95 s | 31.48 s |
-| 20,200 | 25.0 | 29–68 ms | 84 ms | 33 ms | 0.27 s | Limit exceeded | 8.23 s | 26.51 s |
+| 2,000 | 8.0 | 35–54 ms | 32 ms | 34 ms | 1.18 s | 1.36 s | 4.32 s | 14.10 s |
+| 12,000 | 11.4 | 39–84 ms | 88 ms | 38 ms | 0.46 s | 7.71 s | 10.98 s | 41.11 s |
+| 20,200 | 12.3 | 45–108 ms | 135 ms | 54 ms | 0.53 s | Limit exceeded | 17.38 s | 84.29 s |
 
 API read timings are medians after sign-in. Browser timing covers the first worklist navigation
-after sign-in in a fresh Firefox profile. Browser sign-in took 1.17–1.67 s separately.
+after sign-in in a fresh Firefox profile. Browser sign-in took 1.94–4.10 s separately in this run.
 Write rate includes the CLI, authentication and recording a 200-case batch. Verification and
 paged CSV include command startup. Across sizing runs at 20,200 cases, verification took
 27–84 s and paged CSV took 8–17 s.

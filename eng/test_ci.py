@@ -9,10 +9,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from acceptance_shards import BROWSER_CASE, JOB_MINUTES, SESSION_MINUTES, manifest, plan as check_shards
-from scale import check_csv_cases, check_growth, deep_page_rows, growth_failures, page_scan_rows
+from scale import check_csv_cases, check_growth, deep_page_rows, growth_failures, main as scale_main, page_scan_rows
 
 from ci_policy import (
     browser_matrix, check_dotnet_servicing, gate_failures, native_platforms, platform_failures,
@@ -75,6 +76,23 @@ class QualificationTests(unittest.TestCase):
         ):
             with self.subTest(record=record), self.assertRaisesRegex(ValueError, failure):
                 check_csv_cases(b"policyNumber,claimant\n" + record, 1)
+
+    def test_scale_rejects_unqualified_samples_before_accessing_storage(self):
+        for sizes in (["200", "2000"], ["2000", "20200"]):
+            arguments = ["scale", "--config", "config", "--cli", "claimgrind", "--sizes", *sizes]
+            with (self.subTest(sizes=sizes), patch.object(sys, "argv", arguments),
+                  patch("scale.benchmark") as benchmark, contextlib.redirect_stderr(io.StringIO()) as errors,
+                  self.assertRaises(SystemExit) as failure):
+                scale_main()
+            self.assertEqual(failure.exception.code, 2)
+            self.assertIn("unrecognized arguments: --sizes", errors.getvalue())
+            benchmark.assert_not_called()
+
+    def test_scale_can_seed_one_case_without_benchmarking(self):
+        args = ["scale", "--config", "config", "--cli", "claimgrind", "--seed-only", "1"]
+        with patch.object(sys, "argv", args), patch("scale.benchmark") as benchmark:
+            scale_main()
+        benchmark.assert_called_once_with(Path("config").resolve(), Path("claimgrind").resolve(), False, 1)
 
     def test_scale_checks_indexed_work_separately_from_aggregate_growth(self):
         def sample(cases, requests, page_rows=51, paged=3, bounded=2):

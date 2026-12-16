@@ -20,6 +20,7 @@ from urllib.parse import urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 BATCH = 200
+SCALE_SIZES = (2000, 12000, 20200)
 REPEATS = 5
 # The stdlib reader accepts quotes inside unquoted fields even in strict mode.
 CSV_FIELD = rb'(?:[^",\r\n]*|"(?:[^"]|"")*")'
@@ -191,12 +192,21 @@ def page_plans(compose, sql, environment):
 
 def page_sql():
     project = "tests/ClaimGrind.IntegrationTests"
-    run(["dotnet", "restore", project, "--locked-mode"])
+    # This producer uses only local source and fixed synthetic inputs. Let the
+    # compiler and test runner print diagnostics without passing profile settings.
+    environment = {key: value for key, value in os.environ.items() if not key.startswith("CLAIMGRIND_")}
     with tempfile.TemporaryDirectory(prefix="claimgrind-scale-plan-") as directory:
         path = Path(directory) / "probe.sql"
-        run(["dotnet", "test", "--project", project, "--configuration", "Release", "--no-restore",
-             "--zero-tests-policy=strict", "--filter", "FullyQualifiedName=write the scale page plan probe"],
-            env={**os.environ, "CLAIMGRIND_SCALE_PLAN_FILE": str(path)})
+        try:
+            subprocess.run(["dotnet", "restore", project, "--locked-mode"],
+                           env=environment, check=True, timeout=300)
+            subprocess.run(
+                ["dotnet", "test", "--project", project, "--configuration", "Release", "--no-restore",
+                 "--zero-tests-policy=strict", "--filter", "FullyQualifiedName=write the scale page plan probe"],
+                env={**environment, "CLAIMGRIND_SCALE_PLAN_FILE": str(path)}, check=True, timeout=300,
+            )
+        except subprocess.CalledProcessError:
+            raise ValueError("The scale page plan could not be generated. See the local .NET diagnostics above.") from None
         return path.read_bytes()
 
 
@@ -309,7 +319,7 @@ def measure(config, cli, profile, environment, public_environment, size, write_s
     return row
 
 
-def benchmark(config, cli, sizes, browser, seed_only):
+def benchmark(config, cli, browser, seed_only):
     public_environment = {
         key: value for key, value in os.environ.items()
         if not key.startswith(("CLAIMGRIND_", "COMPOSE_"))
@@ -334,7 +344,7 @@ def benchmark(config, cli, sizes, browser, seed_only):
     sql = page_sql()
     previous = 0
     measurements = []
-    for size in sizes:
+    for size in SCALE_SIZES:
         seed(cli, environment, previous, size - previous - BATCH)
         _, write_seconds = elapsed(lambda: seed(cli, environment, size - BATCH, BATCH))
         previous = size
@@ -357,21 +367,18 @@ def check_growth(measurements):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    sizes = ", ".join(f"{size:,}" for size in SCALE_SIZES)
+    parser = argparse.ArgumentParser(description=f"Measure a fresh synthetic register at {sizes} cases.")
     parser.add_argument("--config", type=Path, required=True, help="Disposable evaluation configuration.")
     parser.add_argument("--cli", type=Path, required=True, help="Path to the corresponding claimgrind apphost.")
-    parser.add_argument("--sizes", type=int, nargs="+", default=[2000, 12000, 20200])
-    parser.add_argument("--seed-only", type=int, help="Record this many synthetic cases without timing reads.")
-    parser.add_argument("--browser", action="store_true", help="Measure the signed-in Firefox worklist.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--seed-only", type=int, help="Record any positive number of synthetic cases without timing.")
+    mode.add_argument("--browser", action="store_true", help="Measure the signed-in Firefox worklist.")
     args = parser.parse_args()
     if args.seed_only is not None and args.seed_only < 1:
         parser.error("Provide a positive number of cases.")
-    if args.seed_only is None and (len(args.sizes) < 2
-            or args.sizes[-1] < 10 * args.sizes[0]
-            or any(next_size - size < BATCH for size, next_size in zip([0, *args.sizes], args.sizes))):
-        parser.error("Provide increasing sizes with a tenfold span and at least 200 new cases per size.")
     try:
-        benchmark(args.config.resolve(), args.cli.resolve(), args.sizes, args.browser, args.seed_only)
+        benchmark(args.config.resolve(), args.cli.resolve(), args.browser, args.seed_only)
     except (ValueError, KeyError, OSError, subprocess.TimeoutExpired) as error:
         # Avoid printing arbitrary reply text or configuration contents.
         if type(error) is ValueError:
