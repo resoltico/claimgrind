@@ -165,8 +165,8 @@
     "machineMade": true
   },
   "cli.help.commands": {
-    "text": "Ejecuta {command} para consultar los comandos.\nColoque --language y --display-locale antes o después de las palabras del comando. Tras -- se tratan como argumentos ordinarios.",
-    "source": "1e72a3c0be4c",
+    "text": "Ejecute {command} para ver los comandos.\nColoque las opciones globales antes o después de las palabras del comando. Después de -- son argumentos normales.",
+    "source": "8d24d1ced9b6",
     "machineMade": true
   },
   "cli.help.dryRunUsage": {

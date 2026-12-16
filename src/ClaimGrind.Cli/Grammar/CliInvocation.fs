@@ -45,7 +45,7 @@ type CliInvocation =
     | Verb of string list
 
 module CliInvocations =
-    let private hostChoices = Map [ "--format", [ "json"; "text" ] ]
+    let private hostChoices = Map [ "--format", CommandGrammar.formats "context" ]
 
     let private renderingChoices = Map.ofList CommandGrammar.renderingOptions
 
@@ -238,44 +238,77 @@ module CliInvocations =
             | CliCommand.Shell -> noArguments CliInvocation.Shell tail
             | CliCommand.Batch -> noArguments CliInvocation.Batch tail
 
-    let private wantsCommandHelp (arguments: string list) =
-        let switches =
-            CommandGrammar.tryOperation arguments
-            |> Option.map (fun operation ->
-                (CommandGrammar.optionGrammar operation).Switches
-                @ CommandGrammar.textSourceSwitches operation)
-            |> Option.defaultValue CommandGrammar.specialSwitches
+    let private requestedHelp arguments =
+        let prefix = VerbOptions.beforeTerminator arguments
 
-        let helpRequested =
-            VerbOptions.beforeTerminator arguments
-            |> VerbOptions.classify (switches @ CliCommands.aliases)
+        let withoutHelp =
+            prefix
+            |> List.filter (fun token -> not (List.contains token CliCommands.aliases))
+
+        let operation =
+            CommandGrammar.tryOperation withoutHelp
+            |> Option.orElseWith (fun () -> CommandGrammar.tryBinaryRead withoutHelp)
+
+        let switches =
+            operation
+            |> Option.map (fun entry ->
+                (CommandGrammar.optionGrammar entry).Switches
+                @ CommandGrammar.textSourceSwitches entry)
+            |> Option.defaultValue ("--show" :: "--json" :: CommandGrammar.specialSwitches)
+
+        let tokens = VerbOptions.classify (switches @ CliCommands.aliases) prefix
+
+        let requested =
+            tokens
             |> List.exists (function
-                | VerbOptions.Argument.Option(name, VerbOptions.OptionValue.Switch) ->
-                    List.contains name CliCommands.aliases
-                | VerbOptions.Argument.Operand value -> List.contains value CliCommands.aliases
+                | VerbOptions.Argument.Option(name, VerbOptions.OptionValue.Switch)
+                | VerbOptions.Argument.Operand name -> List.contains name CliCommands.aliases
                 | _ -> false)
 
-        let commandPath =
-            arguments
-            |> List.takeWhile (fun word ->
-                not (word.StartsWith("-", System.StringComparison.Ordinal)))
+        if not requested then
+            None
+        else
+            let operands =
+                tokens
+                |> List.choose (function
+                    | VerbOptions.Argument.Operand name when
+                        not (List.contains name CliCommands.aliases)
+                        ->
+                        Some name
+                    | _ -> None)
 
-        let family =
-            CommandGrammar.verbs
-            |> List.exists (fun entry ->
-                let words = CommandGrammar.words entry
-                not commandPath.IsEmpty && List.truncate commandPath.Length words = commandPath)
+            let formats =
+                tokens
+                |> List.choose (function
+                    | VerbOptions.Argument.Option("--format", value) ->
+                        match suppliedValue value with
+                        | Some value -> Some("--format=" + value)
+                        | None -> Some "--format"
+                    | _ -> None)
 
-        let complete =
-            CommandGrammar.verbs
-            |> List.exists (fun operation -> CommandGrammar.words operation = commandPath)
-
-        (family || (CommandGrammar.tryBinaryRead arguments).IsSome)
-        && (helpRequested || commandPath.Length = 1 && not complete)
+            match operation, operands with
+            | Some entry, _ -> Some(admitHelp (CommandGrammar.words entry @ formats))
+            | None, [ head ] ->
+                match CliCommand.parse head with
+                | Some command ->
+                    Some(
+                        options formats
+                        |> Result.map (fun (_, format) ->
+                            CliInvocation.Help(
+                                CliCommands.commandTopic command,
+                                RenderingContext.forLanguage "en",
+                                (format = Some "json")
+                            ))
+                    )
+                | None when List.contains head CommandGrammar.families ->
+                    Some(admitHelp (head :: formats))
+                | None -> None
+            | None, _ -> None
 
     let private admitCommandLine (arguments: string list) =
-        match arguments with
-        | [] ->
+        match requestedHelp arguments, arguments with
+        | Some help, _ -> help
+        | None, [] ->
             Ok(
                 CliInvocation.Help(
                     CliTopic.Help HelpTopic.Overview,
@@ -283,7 +316,7 @@ module CliInvocations =
                     false
                 )
             )
-        | [ flag ] when List.contains flag CliCommands.aliases ->
+        | None, [ flag ] when List.contains flag CliCommands.aliases ->
             Ok(
                 CliInvocation.Help(
                     CliTopic.Help HelpTopic.Overview,
@@ -291,24 +324,19 @@ module CliInvocations =
                     false
                 )
             )
-        | flag :: tail when List.contains flag CliCommands.aliases -> admitHelp tail
-        | head :: tail ->
+        | None, flag :: tail when List.contains flag CliCommands.aliases -> admitHelp tail
+        | None, head :: tail ->
             // Declared multiword tasks may share a family with an executable command.
-            match
-                (if CommandGrammar.tryOperation arguments |> Option.isSome then
-                     None
-                 else
-                     CliCommand.parse head)
-            with
+            let operation = CommandGrammar.tryOperation arguments
+
+            match (if operation.IsSome then None else CliCommand.parse head) with
             | Some command -> admitCommand command tail
-            | None when wantsCommandHelp arguments ->
-                options (
-                    arguments
-                    |> List.filter (fun argument ->
-                        not (List.contains argument CliCommands.aliases))
-                )
-                |> Result.bind (fun (words, format) ->
-                    commandHelp words "en" (format = Some "json"))
+            | None when
+                operation.IsNone
+                && List.contains head CommandGrammar.families
+                && (tail |> List.tryHead |> Option.forall (fun token -> token.StartsWith "-"))
+                ->
+                admitHelp arguments
             | None -> Ok(CliInvocation.Verb arguments)
 
     let private applyRendering context =
@@ -323,6 +351,8 @@ module CliInvocations =
     let private admitRendering arguments =
         renderOptions arguments
         |> Result.bind (fun (command, rendering) ->
+            let command = CommandGrammar.normalizeGlobalPrefix command
+
             let flags =
                 rendering |> Map.toList |> List.collect (fun (name, value) -> [ name; value ])
 

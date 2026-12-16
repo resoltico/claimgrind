@@ -824,7 +824,8 @@ supplied binding and do not allocate an operation ID or refresh a reviewed versi
 represented by acquisition placeholders. The CLI renders the supplied semantic receipt. Use
 `--details` to include supporting receipt details and any linked current case view.
 
-Named option values can use `--flag=value`. Use this spelling when a value begins with `--`;
+Put `--format`, `--language`, `--display-locale`, `--details`, `--actions` and `--dry-run`
+before or after the verb where supported. Named option values can use `--flag=value`. Use this spelling when a value begins with `--`;
 shell quoting alone does not change option classification. A separate named value such as
 `--text -h` remains text; `-h` and `--help` request command help only when not consumed as a
 value and before the `--` marker. For example,
@@ -836,7 +837,7 @@ operand still has to satisfy its normal validation. The CLI inserts profile defa
 marker. These dry runs build a read request and a close preview without contacting the service.
 
 ```sh
-claimgrind case get --format=json --dry-run -- CC-7K3M-Q8T2-PW6D-X9HR-49
+claimgrind --format=json case get --dry-run -- CC-7K3M-Q8T2-PW6D-X9HR-49
 claimgrind case close --expected-revision=7 --outcome settled --preview --dry-run -- CC-7K3M-Q8T2-PW6D-X9HR-49
 ```
 

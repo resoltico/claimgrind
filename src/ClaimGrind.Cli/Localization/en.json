@@ -197,7 +197,7 @@
     ]
   },
   "cli.help.commands": {
-    "text": "Run {command} for commands.\nPut --language and --display-locale before or after the command words. After -- they are ordinary arguments.",
+    "text": "Run {command} for commands.\nPut global options before or after the command words. After -- they are ordinary arguments.",
     "terms": []
   },
   "cli.help.dryRunUsage": {

@@ -165,8 +165,8 @@
     "machineMade": true
   },
   "cli.help.commands": {
-    "text": "运行 {command} 查看命令。\n可在命令词前后指定 --language 和 --display-locale。在 -- 之后，它们作为普通参数处理。",
-    "source": "1e72a3c0be4c",
+    "text": "运行 {command} 查看命令。\n全局选项可以放在命令词之前或之后。-- 之后的内容作为普通参数处理。",
+    "source": "8d24d1ced9b6",
     "machineMade": true
   },
   "cli.help.dryRunUsage": {

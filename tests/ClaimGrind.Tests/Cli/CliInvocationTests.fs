@@ -312,12 +312,85 @@ let private offlineIssues arguments =
     |> InputIssues.toList
     |> List.map (fun issue -> issue.Target, issue.Violation)
 
+let private globalOptionsAndHelp () =
+    let reference = "CC-DZXV-W4P3-TR4W-QN99-83"
+
+    for options in
+        [
+            [ "--format"; "json" ]
+            [ "--language=de" ]
+            [ "--display-locale"; "de-DE" ]
+            [ "--details" ]
+            [ "--actions" ]
+            [ "--dry-run" ]
+        ] do
+        let command = [ "case"; "get"; reference ]
+        let leading = prepared (options @ command)
+        let trailing = prepared (command @ options)
+        Expect.equal leading.Bytes trailing.Bytes "Global option position preserves the request"
+
+        Expect.equal
+            leading.Rendering
+            trailing.Rendering
+            "Global option position preserves rendering"
+
+        Expect.equal leading.Details trailing.Details "Details apply on either side"
+        Expect.equal leading.DryRun trailing.DryRun "Dry run applies on either side"
+        Expect.equal leading.Format trailing.Format "Format applies on either side"
+
+    for arguments in
+        [
+            [ "case"; "get"; reference; "--help" ]
+            [ "case"; "get"; reference; "-h" ]
+            [ "case"; "get"; "-h"; reference ]
+            [ "case"; "-h"; "get"; reference ]
+        ] do
+        Expect.equal
+            (CliInvocations.admit arguments)
+            (Ok(
+                CliInvocation.CommandHelp(
+                    [ "case"; "get" ],
+                    RenderingContext.forLanguage "en",
+                    false
+                )
+            ))
+            "An operand is not part of the command help path"
+
+    for source, text in [ [ "--text"; "-h" ], "-h"; [ "--text=--urgent" ], "--urgent" ] do
+        let arguments = [ "note"; "add"; reference ] @ source @ [ "--dry-run" ]
+
+        Expect.equal
+            (CliInvocations.admit arguments)
+            (Ok(CliInvocation.Verb arguments))
+            "Text stays literal"
+
+        let draft = Grammar.prepareOffline arguments |> CaseBuilders.accepted |> Option.get
+        let json = StrictJson.read 4096 draft.Bytes |> CaseBuilders.accepted
+
+        let value =
+            JsonValue.tryMember "input" json |> Option.bind (JsonValue.tryMember "inputs")
+
+        Expect.equal
+            (value |> Option.bind (JsonValue.tryMember "input:noteText"))
+            (Some(JsonValue.String text))
+            "The authored string survives argument classification"
+
+    let terminated = [ "case"; "get"; "--"; "-h" ]
+
+    Expect.equal
+        (CliInvocations.admit terminated)
+        (Ok(CliInvocation.Verb terminated))
+        "The sentinel stops help detection"
+
 [<Tests>]
 let grammarTests =
     testList
         "derived CLI verbs"
         [
             testCase "preparation is exact and malformed flags fail" verbPreparation
+            testCase
+                "global option position and unconsumed help are independent"
+                globalOptionsAndHelp
             testCase "offline notes enforce current scalar admission" (fun () ->
                 for text, expected in
                     [

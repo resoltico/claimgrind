@@ -195,8 +195,8 @@
     "machineMade": true
   },
   "cli.help.commands": {
-    "text": "Komandām izmantojiet {command}.\nLietojiet --language un --display-locale pirms vai pēc komandas vārdiem. Pēc -- tie ir parasti argumenti.",
-    "source": "1e72a3c0be4c",
+    "text": "Lai skatītu komandas, palaidiet {command}.\nGlobālās opcijas lieciet pirms vai pēc komandas vārdiem. Pēc -- tās ir parasti argumenti.",
+    "source": "8d24d1ced9b6",
     "machineMade": true
   },
   "cli.help.dryRunUsage": {

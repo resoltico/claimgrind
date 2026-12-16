@@ -165,8 +165,8 @@
     "machineMade": true
   },
   "cli.help.commands": {
-    "text": "Führen Sie {command} aus, um Befehle anzuzeigen.\nSetzen Sie --language und --display-locale vor oder nach die Befehlswörter. Nach -- gelten sie als gewöhnliche Argumente.",
-    "source": "1e72a3c0be4c",
+    "text": "Rufen Sie {command} für eine Befehlsübersicht auf.\nGlobale Optionen stehen vor oder nach den Befehlswörtern. Nach -- gelten sie als gewöhnliche Argumente.",
+    "source": "8d24d1ced9b6",
     "machineMade": true
   },
   "cli.help.dryRunUsage": {

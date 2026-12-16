@@ -113,6 +113,8 @@ module Grammar =
             | ActorEndpoint.Operation _ -> invalidOp "An operation verb requires its semantic task."
 
     let private prepareWith incomplete admit finish newId arguments =
+        let arguments = CommandGrammar.normalizeGlobalPrefix arguments
+
         let found =
             CommandGrammar.tryOperation arguments
             |> Option.map (fun entry ->

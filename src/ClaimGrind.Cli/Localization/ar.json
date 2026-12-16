@@ -195,8 +195,8 @@
     "machineMade": true
   },
   "cli.help.commands": {
-    "text": "استخدم {command} لعرض الأوامر.\nضع --language و--display-locale قبل كلمات الأمر أو بعدها. وبعد -- تُعامل هذه الخيارات كمعاملات عادية.",
-    "source": "1e72a3c0be4c",
+    "text": "شغّل {command} لعرض الأوامر.\nضع الخيارات العامة قبل كلمات الأمر أو بعدها. بعد -- تُعامل كوسائط عادية.",
+    "source": "8d24d1ced9b6",
     "machineMade": true
   },
   "cli.help.dryRunUsage": {

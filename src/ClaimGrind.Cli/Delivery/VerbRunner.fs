@@ -811,6 +811,8 @@ module internal VerbRunner =
         }
 
     let runWithCompletion saveAttachment io processor arguments token =
+        let arguments = CommandGrammar.normalizeGlobalPrefix arguments
+
         match CommandGrammar.tryBinaryRead arguments with
         | Some operation -> download saveAttachment io processor operation arguments token
         | None ->

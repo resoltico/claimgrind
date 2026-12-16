@@ -117,7 +117,62 @@ module CommandGrammar =
     let words (entry: string) =
         entry.Split('.') |> Array.map kebab |> List.ofArray
 
+    let formats operation =
+        if EndpointDeclarations.find operation |> Option.exists _.Csv then
+            [ "text"; "json"; "csv" ]
+        else
+            [ "text"; "json" ]
+
+    let private globals operation =
+        [
+            "--format", false, formats operation
+            "--language", true, LocalizationPolicy.languages
+            "--display-locale", true, LocalizationPolicy.displayLocales
+            "--dry-run", false, []
+            "--details", false, []
+            "--actions", false, []
+        ]
+
+    let renderingOptions =
+        globals ""
+        |> List.choose (fun (flag, forBinary, choices) ->
+            if forBinary then Some(flag, choices) else None)
+
+    let globalOptions operation =
+        let binary = List.contains operation binaryOperations
+
+        globals operation
+        |> List.choose (fun (flag, forBinary, choices) ->
+            if binary && not forBinary then
+                None
+            else
+                Some(flag, String.concat "|" choices))
+
+    let internal normalizeGlobalPrefix arguments =
+        let declarations = globals ""
+        let names = declarations |> List.map (fun (flag, _, _) -> flag)
+
+        let switches =
+            declarations
+            |> List.choose (fun (flag, _, choices) -> if choices.IsEmpty then Some flag else None)
+
+        let rec take prefix =
+            function
+            | token :: rest as arguments ->
+                match VerbOptions.classify switches (token :: List.truncate 1 rest) with
+                | VerbOptions.Argument.Option(name, value) :: _ when List.contains name names ->
+                    match value, rest with
+                    | VerbOptions.OptionValue.Supplied _, supplied :: tail ->
+                        take (supplied :: token :: prefix) tail
+                    | _ -> take (token :: prefix) rest
+                | _ -> VerbOptions.insertOptions (List.rev prefix) arguments
+            | [] -> List.rev prefix
+
+        take [] arguments
+
     let tryBinaryRead arguments =
+        let arguments = normalizeGlobalPrefix arguments
+
         binaryOperations
         |> List.tryFind (fun operation ->
             let path = words operation
@@ -125,6 +180,8 @@ module CommandGrammar =
 
     /// Prefer the complete command when one command is also a prefix of another.
     let tryOperation arguments =
+        let arguments = normalizeGlobalPrefix arguments
+
         operations
         |> List.sortByDescending (words >> List.length)
         |> List.tryFind (fun operation ->
@@ -299,33 +356,6 @@ module CommandGrammar =
 
     let supportsAll operation =
         EndpointDeclarations.find operation |> Option.exists _.Paged
-
-    let formats operation =
-        if EndpointDeclarations.find operation |> Option.exists _.Csv then
-            [ "text"; "json"; "csv" ]
-        else
-            [ "text"; "json" ]
-
-    let renderingOptions =
-        [
-            "--language", LocalizationPolicy.languages
-            "--display-locale", LocalizationPolicy.displayLocales
-        ]
-
-    let globalOptions operation =
-        let binary = List.contains operation binaryOperations
-
-        [
-            if not binary then
-                "--format", String.concat "|" (formats operation)
-            yield!
-                renderingOptions
-                |> List.map (fun (name, choices) -> name, String.concat "|" choices)
-            if not binary then
-                "--dry-run", ""
-                "--details", ""
-                "--actions", ""
-        ]
 
     let commandOptions operation =
         let binary = List.contains operation binaryOperations

@@ -10,6 +10,7 @@
 
 - Operation lookup returns `RESOURCE_UNAVAILABLE` for hidden recorded operations. Browser recovery pauses resend when lookup refuses access.
 - Offline CLI checks enforce current authoring limits. Online validation reports independent field problems together, including business-date problems.
+- CLI verbs accept global options before or after their command words, and `-h` or `--help` works beside operands.
 - The Web editor labels stale draft comparison separately from fresh review and identifies the original value as the one your draft was based on.
 - Conflict comparisons show when an authorized field has no recorded value and keep the draft column in sync with the values sent for fresh review.
 - CLI help groups amount and currency where they must be set or cleared together and explains which updates can accompany clearing a decision.

@@ -18,6 +18,7 @@
     <Compile Include="Grammar/CliIdentity.fs" />
     <Compile Include="Grammar/CliCommands.fs" />
     <Compile Include="Grammar/TaskRouting.fs" />
+    <Compile Include="Grammar/VerbOptions.fs" />
     <Compile Include="Grammar/CommandGrammar.fs" />
     <Compile Include="Authentication/CliProfile.fs" />
     <Compile Include="Authentication/CliLanguage.fs" />
@@ -29,7 +30,6 @@
     <Compile Include="Delivery/Frames.fs" />
     <Compile Include="Recovery/RecoveryJournal.fs" />
     <Compile Include="Grammar/Schemas.fs" />
-    <Compile Include="Grammar/VerbOptions.fs" />
     <Compile Include="Grammar/TaskArguments.fs" />
     <Compile Include="Grammar/QueryArguments.fs" />
     <Compile Include="Grammar/Grammar.fs" />
