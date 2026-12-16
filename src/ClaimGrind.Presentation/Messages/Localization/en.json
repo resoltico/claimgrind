@@ -6863,6 +6863,13 @@
     "text": "Stored as {stored} (from {supplied}).",
     "terms": []
   },
+  "notice.receivedBeforeIncident": {
+    "text": "The received date is before the incident date. Check that the dates are not swapped.",
+    "terms": [
+      "receivedDate",
+      "incident"
+    ]
+  },
   "notice.paymentCurrencyMismatch": {
     "text": "This payment is in {entry} and the payment decision is in {decision}. It does not count toward the payable amount.",
     "terms": [

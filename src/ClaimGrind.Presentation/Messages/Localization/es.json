@@ -6194,6 +6194,11 @@
     "source": "34762937277c",
     "machineMade": true
   },
+  "notice.receivedBeforeIncident": {
+    "text": "La fecha de recepción es anterior a la fecha del incidente. Compruebe que no ha intercambiado las fechas.",
+    "source": "d3573418c4c2",
+    "machineMade": true
+  },
   "notice.paymentCurrencyMismatch": {
     "text": "Este pago está en {entry} y la decisión de pago en {decision}. No se computa para el importe pagadero.",
     "source": "f7953cf4601a",

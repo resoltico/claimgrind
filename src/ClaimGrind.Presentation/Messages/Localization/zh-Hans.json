@@ -6194,6 +6194,11 @@
     "source": "34762937277c",
     "machineMade": true
   },
+  "notice.receivedBeforeIncident": {
+    "text": "收到日期早于事故日期。请检查两个日期是否填反。",
+    "source": "d3573418c4c2",
+    "machineMade": true
+  },
   "notice.paymentCurrencyMismatch": {
     "text": "此付款使用 {entry}，赔付决定使用 {decision}。此付款不计入应付金额。",
     "source": "f7953cf4601a",

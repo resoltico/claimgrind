@@ -6194,6 +6194,11 @@
     "source": "34762937277c",
     "machineMade": true
   },
+  "notice.receivedBeforeIncident": {
+    "text": "접수일이 사고일보다 앞섭니다. 두 날짜를 바꾸어 입력하지 않았는지 확인하세요.",
+    "source": "d3573418c4c2",
+    "machineMade": true
+  },
   "notice.paymentCurrencyMismatch": {
     "text": "이 지급은 {entry}이고 지급 결정은 {decision}입니다. 이 지급은 지급 예정 금액에 반영되지 않습니다.",
     "source": "f7953cf4601a",

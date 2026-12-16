@@ -82,6 +82,57 @@ let closeReviewAttention =
         Expect.isFalse (notices [] |> List.contains key) "No warning without the core fact")
 
 [<Tests>]
+let receivedDateNotice =
+    testCase "date ordering stays a non-blocking review notice and a coded DATA fact" (fun () ->
+        let snapshot = ResponseExamples.snapshot
+        let task = TaskId.ofLiteral "case.amendRegistration"
+        let binding = Binding.Case(CaseSelector.Id snapshot.CaseId, snapshot.Revision)
+
+        let context =
+            {
+                RuntimeContext.ProductVersion = "synthetic"
+                Basis = DomainInputs.workBasis
+            }
+
+        let review = Reviews.caseReview task binding (Some snapshot) snapshot context
+
+        let review =
+            { review with
+                ReviewFacts = [ ReviewFact.ReceivedBeforeIncident ]
+            }
+
+        let submission =
+            Submissions.create
+                "case.amendRegistration"
+                id
+                binding
+                (Submissions.fields [ BusinessField.ReceivedDate, "2026-04-04" ])
+
+        let document = (HumanReviewDocument.ofSubmission submission review).Document
+
+        let messages =
+            document.Screen.Regions
+            |> List.collect (fun region ->
+                match region.Content with
+                | RegionContent.Notice notices -> List.map _.MessageId notices
+                | _ -> [])
+
+        Expect.contains messages "notice.receivedBeforeIncident" "HUMAN review carries the notice"
+
+        match document.Subject with
+        | DocumentSubject.Review(ConfirmationTarget.Acknowledgement, _, _) -> ()
+        | _ -> failtest "The date notice leaves confirmation unchanged."
+
+        let data =
+            ClaimGrind.Json.Codec.encode ClaimGrind.Wire.ReplyCodecs.review review
+            |> System.Text.Encoding.UTF8.GetString
+
+        Expect.stringContains
+            data
+            "\"reviewFacts\":[\"RECEIVED_BEFORE_INCIDENT\"]"
+            "DATA review carries a code")
+
+[<Tests>]
 let reminderCreationReview =
     testCase "reminder creation omits a defaulted kind and includes an entered kind" (fun () ->
         let snapshot = ResponseExamples.snapshot

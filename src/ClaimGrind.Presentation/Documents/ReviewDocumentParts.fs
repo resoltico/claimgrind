@@ -169,6 +169,13 @@ module internal ReviewDocumentParts =
                             Reason = None
                             Tone = NoticeTone.Warning
                         }
+                    | ReviewFact.ReceivedBeforeIncident ->
+                        {
+                            MessageId = "notice.receivedBeforeIncident"
+                            Arguments = Map.empty
+                            Reason = None
+                            Tone = NoticeTone.Warning
+                        }
                 match review.PaymentCurrencyMismatch with
                 | Some currency ->
                     {

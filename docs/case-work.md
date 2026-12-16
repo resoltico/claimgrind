@@ -78,7 +78,8 @@ shows the assigned value. Use the policy number or insurer claim reference to re
 You can add the incident date and country, Received
 date, narrative, policy number, insurer claim reference and claimed amount with its currency. Received
 means the date your office received the claim. Each observed date must be a valid calendar date at
-or before the business date. Record the actual dates even when they arrived out of order.
+or before the business date. If the received date is earlier than the incident date, the review
+asks you to check that the dates are not swapped. You can still record the actual dates.
 
 Case pages and receipts leave out facts that are not recorded; tables and correction forms show
 **Not recorded**. An unrecorded country represents an unknown country. Explicit

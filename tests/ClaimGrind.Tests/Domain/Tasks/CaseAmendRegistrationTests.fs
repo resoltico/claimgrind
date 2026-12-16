@@ -4,6 +4,7 @@ open Expecto
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Changes
 open ClaimGrind.Domain.Aggregates
+open ClaimGrind.Domain.Tasks
 open ClaimGrind.Tests.TaskBuilders
 
 module Amend = ClaimGrind.Domain.Tasks.Case.AmendRegistration
@@ -13,6 +14,60 @@ let tests =
     testList
         "task case.amendRegistration"
         [
+            testCase
+                "registration review warns only when it sets a changed date and the dates are out of order"
+                (fun () ->
+                    let incident = InputTarget.Field BusinessField.IncidentDate
+                    let received = InputTarget.Field BusinessField.ReceivedDate
+
+                    let state =
+                        openCase
+                            (context 1)
+                            environment
+                            None
+                            (Binding.CaseNew Revision.zero)
+                            (inputs [ text incident "2026-04-05"; text received "2026-04-04" ])
+                        |> accepted
+                        |> List.head
+                        |> ClaimGrind.Domain.Aggregates.CaseFamily.apply None
+                        |> accepted
+
+                    let before = Some(DecisionFacts.fromReplay state)
+
+                    let policy =
+                        text (InputTarget.Field BusinessField.PolicyNumber) "Synthetic policy"
+
+                    let warn = [ ClaimGrind.Domain.Changes.ReviewFact.ReceivedBeforeIncident ]
+
+                    for authored, expected in
+                        [
+                            [ text incident "2026-04-06" ], warn
+                            [ text received "2026-04-03" ], warn
+                            [ text incident "2026-04-04" ], []
+                            [ text received "2026-04-06" ], []
+                            [ TaskInputId.Target received, InputValue.Null ], []
+                            [ text received "2026-04-04"; policy ], []
+                            [ policy ], []
+                        ] do
+                        let changes =
+                            Amend.decide
+                                (context 2)
+                                environment
+                                before
+                                (caseBinding state)
+                                (inputs authored)
+                            |> accepted
+
+                        let described =
+                            match Amend.task with
+                            | Task.Family task ->
+                                task.Describe before Map.empty changes |> accepted
+                            | _ -> failtest "Expected a case-family task."
+
+                        Expect.equal
+                            (Registry.reviewFacts Amend.declaration.Id described)
+                            expected
+                            "Warning depends on the changed facts and the resulting dates")
             testCase
                 "retained nonconforming text is reaffirmed, while changed text uses current policy"
                 (fun () ->

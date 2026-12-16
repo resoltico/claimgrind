@@ -26,7 +26,9 @@ Choose the roles they need and where each role applies. Review the complete plan
 The account, profile and selected roles are recorded together: a refused change adds none of them.
 
 Use the person's exact issuer and subject from the sign-in provider. A service account also needs its
-explicit service identity. A name or email address is not a sign-in identity. ClaimGrind keeps the name
+explicit service identity. Service accounts cannot manage case work, steward case data, or
+manage access because unattended credentials must never reassign work or change evidence.
+A name or email address is not a sign-in identity. ClaimGrind keeps the name
 you enter; it does not take a profile name from sign-in claims.
 
 Confirm the exact sign-in ID shown in the Web review. In an interactive CLI review, type that same

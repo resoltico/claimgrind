@@ -31438,10 +31438,13 @@
           "reviewFacts": {
             "type": "array",
             "items": {
-              "const": "PAYMENTS_NEED_REVIEW"
+              "enum": [
+                "PAYMENTS_NEED_REVIEW",
+                "RECEIVED_BEFORE_INCIDENT"
+              ]
             },
             "minItems": 0,
-            "maxItems": 1
+            "maxItems": 2
           },
           "context": {
             "$ref": "#/components/schemas/RuntimeContext"

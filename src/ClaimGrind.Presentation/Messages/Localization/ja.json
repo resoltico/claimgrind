@@ -6194,6 +6194,11 @@
     "source": "34762937277c",
     "machineMade": true
   },
+  "notice.receivedBeforeIncident": {
+    "text": "受付日が事故日より前です。日付を逆にしていないか確認してください。",
+    "source": "d3573418c4c2",
+    "machineMade": true
+  },
   "notice.paymentCurrencyMismatch": {
     "text": "この支払いは{entry}で、支払決定は{decision}です。この支払いは支払予定額に算入されません。",
     "source": "f7953cf4601a",

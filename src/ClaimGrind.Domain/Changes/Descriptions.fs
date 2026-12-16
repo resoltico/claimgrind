@@ -5,11 +5,19 @@ open ClaimGrind.Domain
 
 /// Consequences of reviewed facts, independent of receipt and history.
 [<RequireQualifiedAccess>]
-type ReviewFact = | PaymentsNeedReview
+type ReviewFact =
+    | PaymentsNeedReview
+    | ReceivedBeforeIncident
 
 module ReviewFact =
     let vocabulary =
         Vocabulary.ofUnion<ReviewFact> "reviewFact" TokenCasing.ScreamingSnake None
+
+    let registration registration =
+        match Registration.receivedDate registration, Registration.incidentDate registration with
+        | Some received, Some incident when received < incident ->
+            [ ReviewFact.ReceivedBeforeIncident ]
+        | _ -> []
 
 type CasePartDescription =
     {
@@ -20,6 +28,21 @@ type CasePartDescription =
         Balances: BalanceDifference list
         Disposition: CaseDisposition option
     }
+
+module CaseReviewFacts =
+    let registrationCorrection (description: CasePartDescription) =
+        let setsDate (change: CaseFieldDifference) =
+            match change.FieldName with
+            | BusinessField.ReceivedDate
+            | BusinessField.IncidentDate -> change.After.IsSome
+            | _ -> false
+
+        if List.exists setsDate description.Fields then
+            description.Values.After
+            |> Option.map (_.Registration >> ReviewFact.registration)
+            |> Option.defaultValue []
+        else
+            []
 
 type PaymentPartDescription =
     {

@@ -6194,6 +6194,11 @@
     "source": "34762937277c",
     "machineMade": true
   },
+  "notice.receivedBeforeIncident": {
+    "text": "Das Eingangsdatum liegt vor dem Vorfallsdatum. Prüfen Sie, ob die Daten vertauscht wurden.",
+    "source": "d3573418c4c2",
+    "machineMade": true
+  },
   "notice.paymentCurrencyMismatch": {
     "text": "Diese Zahlung lautet auf {entry} und der Zahlungsentscheidung auf {decision}. Sie wird nicht auf den zahlbaren Betrag angerechnet.",
     "source": "f7953cf4601a",

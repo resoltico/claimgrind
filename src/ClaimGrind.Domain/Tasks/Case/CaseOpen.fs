@@ -142,6 +142,9 @@ let admit (context: TaskContext) (environment: FamilyEnvironment) state binding 
     | _, None -> Error(Rejection.InvalidState RecordViolation.InvalidSubjectState)
     | _ -> Error(Rejection.Refused FamilyRules.unavailable)
 
+let reviewFacts (opening: AdmittedOpening) =
+    ReviewFact.registration opening.Registration
+
 let preview (opening: AdmittedOpening) =
     {
         OpeningReview.Case = CaseDescription.opening opening.Registration

@@ -11,6 +11,10 @@
 - Handle exit code 2 for an incomplete amount and currency pair in the CLI. This input now produces a field refusal.
 - Handle exit code 64 for CLI precondition failures, including malformed frames and invalid download paths. Use a file path for attachment downloads.
 
+### Changes
+
+- Review flags a received date before the incident date when opening a case or changing either date. You can still record the actual dates.
+
 ### Fixed
 
 - Close review shows resulting payment attention. Close and reopen receipts show the note or reason recorded by the operation.

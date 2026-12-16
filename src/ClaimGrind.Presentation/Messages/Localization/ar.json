@@ -6194,6 +6194,11 @@
     "source": "34762937277c",
     "machineMade": true
   },
+  "notice.receivedBeforeIncident": {
+    "text": "تاريخ الاستلام أسبق من تاريخ الواقعة. تحقق من أنك لم تعكس التاريخين.",
+    "source": "d3573418c4c2",
+    "machineMade": true
+  },
   "notice.paymentCurrencyMismatch": {
     "text": "هذه الدفعة بعملة {entry} وقرار الدفع بعملة {decision}. لا تُحتسب ضمن المبلغ المستحق.",
     "source": "f7953cf4601a",
