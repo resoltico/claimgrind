@@ -508,11 +508,13 @@ let internal createDurableWithOwner () =
 let internal createWithOwner () =
     createInZone true defaults owner "Etc/UTC" None true
 
-let internal createWithStatementCounts () =
+let internal createForWithStatementCounts principal =
     let configure (builder: PostgreSqlBuilder) =
         builder.WithCommand("-c", "shared_preload_libraries=pg_stat_statements")
 
-    createInZone false configure owner "Etc/UTC" None false
+    createInZone false configure principal "Etc/UTC" None false
+
+let internal createWithStatementCounts () = createForWithStatementCounts owner
 
 /// The two additional ports belong to independent, promoted physical restores inside the
 /// owned fixture. The primary archives to an atomic, test-only sibling of its data directory.

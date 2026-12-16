@@ -2,8 +2,6 @@ namespace ClaimGrind.Cli
 
 open ClaimGrind.CommandLine
 open ClaimGrind.Application.Contracts
-
-open ClaimGrind.Application.Contracts
 open ClaimGrind.Domain
 open ClaimGrind.Wire
 open ClaimGrind.Presentation
@@ -157,7 +155,11 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
             if Frames.reportsIdentity frame && not dispatched then
                 Frames.operationId frame
                 |> Option.iter (fun operation ->
-                    let bytes = System.Text.Encoding.UTF8.GetBytes(operation.ToString("D") + "\n")
+                    let bytes =
+                        System.Text.Encoding.UTF8.GetBytes(
+                            "operation-id " + operation.ToString("D") + "\n"
+                        )
+
                     errors.Write bytes
                     errors.Flush())
 

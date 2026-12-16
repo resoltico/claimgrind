@@ -30,13 +30,6 @@ module HistoryDisclosure =
         else HistoryDisclosure.Summary
 
 [<RequireQualifiedAccess>]
-type CaseListOrder =
-    | Reference
-    | Recent
-    | Received
-    | NextReminder
-
-[<RequireQualifiedAccess>]
 type CaseAssignment =
     | AssignedToMe
     | Unassigned
@@ -133,7 +126,7 @@ type CaseListFilter<'text> =
         Statuses: CaseStatus list
         Progress: CaseProgress list
         Text: 'text option
-        Order: CaseListOrder
+        Order: CaseListOrder option
         View: CaseView option
         ResponsibleActor: ActorId option
         Assignment: CaseAssignment option
@@ -147,6 +140,11 @@ type CaseSelectionIssue =
     | ReversedRange of CaseDateFilter
 
 module CaseListFilter =
+    let effectiveOrder (filter: CaseListFilter<'text>) =
+        filter.Order
+        |> Option.defaultWith (fun () ->
+            filter.View |> Option.defaultValue CaseView.All |> CaseView.defaultOrder)
+
     /// Independent supplied filters intersect; members of one filter are alternatives.
     let selection (filter: CaseListFilter<'text>) =
         let alternatives fact values =
@@ -188,13 +186,12 @@ module CaseListFilter =
             Dates = Map.empty
         }
 
-    let empty<'text> : CaseListFilter<'text> =
-        create [] [] [] None CaseListOrder.Reference
+    let empty<'text> : CaseListFilter<'text> = create [] [] [] None None
 
     /// The person responsibility count and its offered list selection share this domain meaning.
     let activeOpen<'text> : CaseListFilter<'text> =
         let lifecycle, status = CaseState.actionable
-        create [ lifecycle ] [ status ] [] None CaseListOrder.Reference
+        create [ lifecycle ] [ status ] [] None None
 
     let admit (input: CaseListFilter<string>) =
         let text =

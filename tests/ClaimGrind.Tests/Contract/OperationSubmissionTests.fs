@@ -25,6 +25,100 @@ let tests =
         "declared operation submissions"
         [
             testCase
+                "missing declared choices use a choice violation through submission admission"
+                (fun () ->
+                    let needsChoice (input: TaskInputDeclaration) =
+                        input.Source = InputSource.Authored
+                        && (input.Mode = TaskInputMode.Required || not input.Clearable)
+                        && ((TaskChoiceId.ofInput input.Input).IsSome
+                            || input.ChoicesFrom.IsSome
+                            || input.Atom = TaskAtom.Boolean)
+
+                    let mutable checkedInputs = 0
+
+                    for task in TaskDeclarations.all |> List.choose _.Ledger do
+                        let check (declared: TaskInputDeclaration) values =
+                            match
+                                OperationSubmission.assemble
+                                    {
+                                        OperationId = System.Guid.CreateVersion7()
+                                        Task = task.Id
+                                        Binding = OperationBinding.CaseNew 0L
+                                        Inputs = values
+                                    }
+                            with
+                            | Error(SubmissionProblem.Rejected(Refusal.InvalidInput issues)) ->
+                                let target =
+                                    match declared.Input with
+                                    | TaskInputId.Target target -> target
+                                    | TaskInputId.Scope -> InputTarget.Scope
+                                    | input -> failtestf "Unexpected choice input %A" input
+
+                                let actual =
+                                    issues
+                                    |> InputIssues.toList
+                                    |> List.filter (fun issue -> issue.Target = target)
+
+                                Expect.isNonEmpty
+                                    actual
+                                    $"A cleared choice is refused for {task.Id} and {declared.Input}"
+
+                                for issue in actual do
+                                    Expect.equal
+                                        issue.Violation
+                                        Violation.ChoiceRequired
+                                        "Choice-specific refusal"
+
+                                checkedInputs <- checkedInputs + 1
+                            | result ->
+                                failtestf
+                                    "Expected a declared choice refusal for %A: %A"
+                                    task.Id
+                                    result
+
+                        for input in task.Inputs |> List.filter needsChoice do
+                            check input (Map.ofList [ input.Input, SubmissionValue.Clear ])
+
+                        for collection in task.Collections do
+                            for input in collection.Inputs |> List.filter needsChoice do
+                                let row = Map.ofList [ input.Input, SubmissionValue.Clear ]
+
+                                check
+                                    input
+                                    (Map.ofList
+                                        [
+                                            TaskCollectionId.input collection.Collection,
+                                            SubmissionValue.Rows [ row ]
+                                        ])
+
+                    Expect.isGreaterThan
+                        checkedInputs
+                        0
+                        "The gate inspected actual declared choices")
+            testCase "case list wire order preserves omission and explicit reference" (fun () ->
+                let read text =
+                    Codec.decode
+                        65536
+                        RequestCodecs.caseListRequest
+                        (Encoding.UTF8.GetBytes(text: string))
+                    |> accepted
+                    |> _.Filter
+
+                let omitted = read """{"limit":50,"view":"DUE_TODAY"}"""
+                let specified = read """{"limit":50,"view":"DUE_TODAY","order":"REFERENCE"}"""
+                Expect.isNone omitted.Order "The decoder leaves omission intact"
+
+                Expect.equal
+                    (CaseListFilter.effectiveOrder omitted)
+                    CaseListOrder.NextReminder
+                    "The view owns its default"
+
+                Expect.equal
+                    (CaseListFilter.effectiveOrder specified)
+                    CaseListOrder.Reference
+                    "An explicit reference order wins")
+
+            testCase
                 "noneditable UPDATE seeds remain dormant while required fixed selections stay exact"
                 (fun () ->
                     let work = (TaskDeclarations.describe "work.update").Ledger |> Option.get

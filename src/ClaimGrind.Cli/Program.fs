@@ -118,7 +118,12 @@ let private configure output errors action json preferences =
     match result with
     | Ok bytes ->
         if bytes.Length > 0 then
-            writeOutputBytes output bytes
+            let destination =
+                match action with
+                | ConfigureAction.Save _ -> errors
+                | _ -> output
+
+            writeOutputBytes destination bytes
 
         ExitCode.value ExitCode.Success
     | Error reason ->

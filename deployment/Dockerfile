@@ -49,13 +49,14 @@ WORKDIR /source
 COPY --from=source /source/ ./
 COPY --from=frontend /source/web/dist ./web/dist
 # The runtime starts the DLL with dotnet, so the payload carries no native host.
-# Public assets can inherit checkout modes. Package them for non-root readers.
+# The published server payload is public and can inherit private source modes.
+# Normalize only the publish directory for the non-root runtime user.
 RUN --mount=type=cache,target=/root/.nuget/packages \
     dotnet restore ClaimGrind.slnx --locked-mode \
     && dotnet publish src/ClaimGrind.Server/ClaimGrind.Server.fsproj --configuration Release --no-restore \
        --self-contained false -p:UseAppHost=false --output /published/server \
-    && find /published/server/wwwroot -type d -exec chmod 0755 {} + \
-    && find /published/server/wwwroot -type f -exec chmod 0644 {} +
+    && find /published/server -type d -exec chmod 0755 {} + \
+    && find /published/server -type f -exec chmod 0644 {} +
 
 # Alpine (musl) ASP.NET runtime with full ICU data, time-zone data and CA certificates.
 FROM mcr.microsoft.com/dotnet/aspnet:11.0.1-alpine3.24-extra@sha256:94bb4a3886fabfaa6568994feefe2f87d4a12f9ff3886d73cc30b92ce58467f9 AS runtime

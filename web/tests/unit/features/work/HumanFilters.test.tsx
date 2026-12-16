@@ -73,3 +73,26 @@ it("takes role choices from the semantic people query and sends only authored fi
     });
   });
 });
+
+it("does not display the previous selection's applied order while editing the view", async () => {
+  const change = vi.fn();
+  render(
+    <WorklistFilters
+      query={{ view: "ALL" }}
+      effectiveOrder="RECENT"
+      allInDialog
+      onChange={change}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: /filters/iu }));
+  const order = screen.getByRole("combobox", { name: /order/iu });
+  expect(order).toHaveTextContent("Recently changed");
+  await userEvent.click(screen.getByRole("combobox", { name: /case view/iu }));
+  await userEvent.click(screen.getByRole("option", { name: "Needs attention" }));
+  expect(order).toHaveTextContent("View default");
+  await userEvent.click(order);
+  await userEvent.click(screen.getByRole("option", { name: "Case reference" }));
+  expect(order).toHaveTextContent("Case reference");
+  await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+  expect(change).toHaveBeenCalledExactlyOnceWith({ view: "NEEDS_ATTENTION", order: "REFERENCE" });
+});

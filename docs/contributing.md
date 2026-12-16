@@ -296,6 +296,29 @@ and rerun the affected paths; preserve earlier failures in the report. Passing f
 establish that unrun stages passed. Avoid duplicate full runs solely because both local and CI are available.
 
 Run `bash eng/verify.sh --help` for stage names and supported acceptance selectors.
+
+Native shards are declared in [native-acceptance-shards.json](../eng/native-acceptance-shards.json).
+Current runner discovery must assign every native test exactly once. Add a new test to the
+shard with enough measured room. The acceptance stages report per-test timings and elapsed
+session time and issue a CI warning above 75% of the session limit. Published fixtures share one
+augmented Keycloak image and keep independent identity containers, realms and credentials. Use a single shard to reproduce
+a CI job, or omit `CLAIMGRIND_ACCEPTANCE_SHARD` to run all native shards.
+
+The opt-in `scale` stage uses a fresh [evaluation installation](getting-started.md) and its
+admitted automation profile with permission to open and read cases at installation scope. Point
+`CLAIMGRIND_SCALE_CONFIG` at that installation’s configuration and `CLAIMGRIND_SCALE_CLI` at the
+matching CLI apphost. Run `bash eng/verify.sh scale` before qualifying a release for larger
+installations. It measures the fixed workload at 2,000, 12,000 and 20,200 synthetic cases.
+Set `CLAIMGRIND_SCALE_BROWSER=1` to time the first worklist navigation after sign-in in a fresh
+Firefox profile. Browser sign-in is timed separately.
+The stage inspects indexed first pages and deep continuations through tied and missing dates.
+It bounds their candidate row work separately from request timings that include counts,
+summaries and snapshot witnesses. It times the same paged CSV command at each size and compares
+bounded CSV responses that fit the response limit. Both paths check CSV structure and require
+every seeded policy number exactly once. Use
+`python3 eng/scale.py --config CONFIG --cli CLI --seed-only N` to seed a fresh register
+without timing it. Dispose of the evaluation installation after collecting the results.
+
 The [engineering guide](../eng/README.md) describes the verification tools and hosted checks.
 Run the focused independent consumer with `bash eng/verify.sh automation-contract` from a clean
 checkout. It requires Docker, the pinned .NET, Node and npm toolchains, and Python 3.14.11.

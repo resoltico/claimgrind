@@ -51,7 +51,15 @@ let private capability = Capability.RecordPayment
 let private requiredUpdate input parse inputs =
     Parsing.workValue input parse inputs
     |> Result.bind (function
-        | WorkValue.Clear -> Error(Parsing.issue input Violation.TextRequired)
+        | WorkValue.Clear ->
+            Error(
+                Parsing.issue
+                    input
+                    (if input = InputTarget.PaymentDirection then
+                         Violation.ChoiceRequired
+                     else
+                         Violation.TextRequired)
+            )
         | WorkValue.Keep -> Ok None
         | WorkValue.Set value -> Ok(Some value))
 

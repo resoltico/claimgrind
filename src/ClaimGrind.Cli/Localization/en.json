@@ -759,5 +759,9 @@
   "cli.usage.confirmationRequired": {
     "text": "Use --confirm {value}.",
     "terms": []
+  },
+  "cli.configuration.saved": {
+    "text": "Saved {settings} in {profile}.",
+    "terms": []
   }
 }

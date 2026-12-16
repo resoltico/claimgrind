@@ -1340,7 +1340,7 @@ let tests =
                             [ CaseStatus.Opened; CaseStatus.Closed ]
                             [ CaseProgress.Decided; CaseProgress.PartlyPaid ]
                             None
-                            CaseListOrder.Reference
+                            (Some CaseListOrder.Reference)
 
                     let hint =
                         ControlHints.link (

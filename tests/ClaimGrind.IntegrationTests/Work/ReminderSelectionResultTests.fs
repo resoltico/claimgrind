@@ -453,6 +453,7 @@ let private queueSnapshots (database: PostgresFixture.Database) service =
                 Filter =
                     { CaseListFilter.empty with
                         View = Some CaseView.All
+                        Order = Some CaseListOrder.Reference
                     }
                 Page = { AfterCursor = None; Limit = 1 }
                 ConsistentSnapshot = Some true

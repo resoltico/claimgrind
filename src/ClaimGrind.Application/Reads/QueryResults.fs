@@ -102,6 +102,38 @@ module internal ScopedTraversal =
                 }
         }
 
+    // A continuation from a different build is re-observed before its witness can be reused.
+    let private caseWitnessBuild =
+        [
+            typeof<ReadTx>.Module.ModuleVersionId.ToString("N")
+            typeof<CaseView>.Module.ModuleVersionId.ToString("N")
+        ]
+        |> String.concat "."
+
+    // Selection inputs change through ledger acceptance or fenced projection publication.
+    // Bind export witness reuse to the prefix hash as well as the publication generation.
+    let private exportCaseBasis (tx: ReadTx) () =
+        task {
+            let! rows =
+                DatabaseSession.rows
+                    tx.Connection
+                    "SELECT h.sequence,h.entry_hash,m.publication_generation FROM claimgrind.ledger_head h CROSS JOIN claimgrind.register_maintenance m"
+                    [||]
+                    tx.CancellationToken
+
+            let row = List.exactlyOne rows
+            let hash = DatabaseSession.value<byte array> 1 row |> Convert.ToHexStringLower
+
+            return
+                {
+                    Generation =
+                        FormattableString.Invariant(
+                            $"case-export.{caseWitnessBuild}.{DatabaseSession.value<int64> 0 row}.{hash}.{DatabaseSession.value<int64> 2 row}"
+                        )
+                    ValidUntil = DateTimeOffset.MaxValue
+                }
+        }
+
     let private ticks (value: string) =
         match
             Int64.TryParse(
@@ -126,6 +158,7 @@ module internal ScopedTraversal =
         readPage
         proveFirst
         pinGeneration
+        caseSelection
         next
         after
         =
@@ -168,7 +201,9 @@ module internal ScopedTraversal =
             | Error refusal -> return Error refusal
             | Ok continuation ->
                 let! basis =
-                    if tx.ExportSnapshot then
+                    if tx.PagedExport && Option.isSome caseSelection then
+                        exportCaseBasis tx ()
+                    elif tx.ExportSnapshot then
                         System.Threading.Tasks.Task.FromResult
                             {
                                 Generation = tx.Cipher.Generation.ToString("N")
@@ -183,26 +218,58 @@ module internal ScopedTraversal =
                         |> Option.exists (fun ((generation, _, _, _), _) ->
                             generation <> basis.Generation))
 
+                let cachedWitness =
+                    continuation
+                    |> Option.bind (fun ((generation, observed, validUntil, witness), _) ->
+                        let now = tx.ObservedAt.UtcTicks
+
+                        if
+                            generation = basis.Generation && observed <= now && now < validUntil
+                        then
+                            Some witness
+                        else
+                            None)
+
+                let releaseWitness =
+                    match caseSelection, continuation, tx.PreparedCaseWitness with
+                    | Some selected, Some((_, _, _, digest), _), Some prepared ->
+                        let observedSelection =
+                            { prepared.Selection with
+                                DateBasis =
+                                    { prepared.Selection.DateBasis with
+                                        ObservedAt = tx.ObservedAt
+                                    }
+                            }
+
+                        if
+                            prepared.Generation = basis.Generation
+                            && prepared.Digest = digest
+                            && prepared.Selection.DateBasis.ObservedAt <= tx.ObservedAt
+                            && observedSelection = selected
+                        then
+                            Some prepared.Digest
+                        else
+                            None
+                    | _ -> None
+
                 let! witness =
                     task {
                         match continuation with
                         | _ when tx.PagedExport ->
-                            let! current = readWitness ()
+                            let! current =
+                                match cachedWitness |> Option.orElse releaseWitness with
+                                | Some witness when Option.isSome caseSelection ->
+                                    System.Threading.Tasks.Task.FromResult witness
+                                | _ -> readWitness ()
+
                             tx.ObserveExportTraversal current
                             return Some current
                         | Some _ when generationChanged -> return None
-                        | None when proveFirst ->
-                            let! current = readWitness ()
-                            return Some current
-                        | None -> return None
-                        | Some((generation, observed, validUntil, witness), _) ->
-                            let now = tx.ObservedAt.UtcTicks
-
-                            if
-                                generation = basis.Generation && observed <= now && now < validUntil
-                            then
-                                return Some witness
-                            else
+                        | None when not proveFirst -> return None
+                        | _ ->
+                            match cachedWitness with
+                            | Some witness -> return Some witness
+                            | None ->
                                 let! current = readWitness ()
                                 return Some current
                     }
@@ -214,6 +281,19 @@ module internal ScopedTraversal =
                 then
                     return Error Refusal.TraversalChanged
                 else
+                    match caseSelection, continuation, witness with
+                    | Some selected, Some _, Some digest when
+                        tx.PagedExport && cachedWitness.IsNone && releaseWitness.IsNone
+                        ->
+                        tx.ObservedCaseWitness <-
+                            Some
+                                {
+                                    Generation = basis.Generation
+                                    Selection = selected
+                                    Digest = digest
+                                }
+                    | _ -> ()
+
                     let! page = readPage witness (Option.map snd continuation)
 
                     match next page with
@@ -253,6 +333,7 @@ module internal ScopedTraversal =
 
     let pageByGeneration
         pin
+        caseSelection
         tx
         purpose
         requester
@@ -277,12 +358,14 @@ module internal ScopedTraversal =
             (fun _ -> readPage)
             false
             pin
+            caseSelection
             next
             after
 
     let page tx purpose requester date decode encode readWitness readPage next after =
         pageByGeneration
             false
+            None
             tx
             purpose
             requester
@@ -315,6 +398,7 @@ module internal ScopedTraversal =
                     readPage
                     true
                     false
+                    None
                     next
                     after
         }

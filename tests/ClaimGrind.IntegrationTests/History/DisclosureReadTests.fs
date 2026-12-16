@@ -166,7 +166,7 @@ let private disclosureReads (database: PostgresFixture.Database) =
                     owner
                     {
                         ConsistentSnapshot = None
-                        Filter = CaseListFilter.create [] [] [] text CaseListOrder.Reference
+                        Filter = CaseListFilter.create [] [] [] text (Some CaseListOrder.Reference)
                         Page = { AfterCursor = None; Limit = 5 }
                     }
                     token

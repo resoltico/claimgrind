@@ -886,7 +886,16 @@ module ResponseCodecs =
 
     let casesPage =
         (record
-            (fun items next offers basis exact wrongReferenceCheckDigits authorizedScopeEmpty counts ->
+            (fun
+                items
+                next
+                offers
+                basis
+                exact
+                wrongReferenceCheckDigits
+                authorizedScopeEmpty
+                order
+                counts ->
                 {
                     Basis = basis
                     Items = items
@@ -894,6 +903,7 @@ module ResponseCodecs =
                     Offers = offers
                     ExactReference = exact
                     WrongReferenceCheckDigits = wrongReferenceCheckDigits
+                    Order = order
                     AuthorizedScopeEmpty = authorizedScopeEmpty
                     ViewCounts = counts
                 })
@@ -908,6 +918,7 @@ module ResponseCodecs =
         |> field "exactReference" _.ExactReference (nullable exactCaseReference)
         |> field "wrongReferenceCheckDigits" _.WrongReferenceCheckDigits boolean
         |> field "authorizedScopeEmpty" _.AuthorizedScopeEmpty boolean
+        |> field "order" _.Order (VocabularyCodec.create CaseListOrder.vocabulary)
         |> field "viewCounts" _.ViewCounts (list CaseView.all.Length ViewCountCodecs.caseCount)
         |> build
         |> named "CasesPage"

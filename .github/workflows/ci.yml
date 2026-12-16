@@ -28,6 +28,8 @@ jobs:
     outputs:
       platforms: ${{ steps.inputs.outputs.platforms }}
       engines: ${{ steps.inputs.outputs.engines }}
+      native_acceptance: ${{ steps.inputs.outputs.native_acceptance }}
+      native_acceptance_job_minutes: ${{ steps.inputs.outputs.native_acceptance_job_minutes }}
       docs_only: ${{ steps.inputs.outputs.docs_only }}
       advisories: ${{ steps.inputs.outputs.advisories }}
       compose_restart: ${{ steps.inputs.outputs.compose_restart }}
@@ -208,9 +210,8 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix:
-        shard: [walkthrough, remaining]
-    timeout-minutes: 50
+      matrix: ${{ fromJSON(needs.configuration.outputs.native_acceptance) }}
+    timeout-minutes: ${{ fromJSON(needs.configuration.outputs.native_acceptance_job_minutes) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

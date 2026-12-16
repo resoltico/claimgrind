@@ -38,8 +38,9 @@ packages use the matching .NET patch. Gate also checks the native platform matri
 project's release targets. The [release workflow](../.github/workflows/release.yml) qualifies its
 built archives the same way before a separate job publishes those files and the built image.
 
-CI splits native acceptance into `walkthrough` and `remaining` via `CLAIMGRIND_ACCEPTANCE_SHARD`.
-An unset selector runs all native cases. The [CI policy](ci_policy.py) builds the browser shard
+CI selects a [declared native acceptance shard](native-acceptance-shards.json) via
+`CLAIMGRIND_ACCEPTANCE_SHARD`. An unset selector runs every shard. Runner discovery checks
+coverage before execution, and the stage reports per-test timings and session headroom. The [CI policy](ci_policy.py) builds the browser shard
 matrix for `CLAIMGRIND_ACCEPTANCE_BROWSER_SHARD` and owns the shard count for each engine. Its
 Chromium allocation puts attachment transport and the design matrix in separate suite budgets.
 Firefox and WebKit select `@engine` cases.

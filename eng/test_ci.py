@@ -9,7 +9,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
+
+from acceptance_shards import BROWSER_CASE, JOB_MINUTES, SESSION_MINUTES, manifest, plan as check_shards
+from scale import check_csv_cases, check_growth, deep_page_rows, growth_failures, main as scale_main, page_scan_rows
 
 from ci_policy import (
     browser_matrix, check_dotnet_servicing, gate_failures, native_platforms, platform_failures,
@@ -35,6 +39,105 @@ class QualificationTests(unittest.TestCase):
         self.assertRegex(outputs["node_image"], rf"^node:{re.escape(version)}(?:-[^@]+)?@sha256:[0-9a-f]{{64}}$")
         self.assertIn(outputs["node_image"], (root / "deployment/Dockerfile").read_text(encoding="utf-8"))
         self.assertEqual(outputs["compose_restart"], "true")
+        self.assertEqual(json.loads(outputs["native_acceptance"]), {"shard": list(manifest())})
+        self.assertEqual(int(outputs["native_acceptance_job_minutes"]), JOB_MINUTES)
+
+    def test_native_acceptance_matrix_matches_manifest(self):
+        shards = manifest()
+        self.assertEqual(len(shards), 4)
+        self.assertGreaterEqual(JOB_MINUTES - SESSION_MINUTES, 5)
+
+    def test_native_coverage_rejects_missing_overlapping_and_stale_tests(self):
+        tests = ["one", "two", BROWSER_CASE]
+        check_shards({"a": ["one"], "b": ["two"]}, tests)
+        for assignments, failure in (
+            ({"a": ["one"]}, r"Unassigned=\['two'"),
+            ({"a": ["one", "two"], "b": ["one"]}, r"multiply assigned=\['one'"),
+            ({"a": ["one", "two", "retired"]}, r"undiscovered=\['retired'"),
+        ):
+            with self.subTest(assignments=assignments):
+                with self.assertRaisesRegex(ValueError, failure):
+                    check_shards(assignments, tests)
+
+    def test_scale_csv_rejects_a_duplicate_and_an_omission_at_the_correct_row_count(self):
+        check_csv_cases(b"policyNumber\r\nSYN-0000001\r\nSYN-0000000\r\n", 2)
+        with self.assertRaisesRegex(ValueError, "duplicate or unexpected"):
+            check_csv_cases(b"policyNumber\nSYN-0000000\nSYN-0000000\n", 2)
+        with self.assertRaisesRegex(ValueError, "missing"):
+            check_csv_cases(b"policyNumber\nSYN-0000000\n", 2)
+
+    def test_scale_csv_requires_well_formed_records_with_the_header_width(self):
+        check_csv_cases(b'policyNumber,claimant\r\nSYN-0000000,"First ""quoted"" line\r\nSecond line"\r\n', 1)
+        for record, failure in (
+            (b'SYN-0000000,"unterminated', "malformed"),
+            (b'SYN-0000000,Alpha"Beta\r\n', "malformed"),
+            (b'SYN-0000000,Alpha,EXTRA\n', "different width"),
+            (b'SYN-0000000\n', "different width"),
+        ):
+            with self.subTest(record=record), self.assertRaisesRegex(ValueError, failure):
+                check_csv_cases(b"policyNumber,claimant\n" + record, 1)
+
+    def test_scale_rejects_unqualified_samples_before_accessing_storage(self):
+        for sizes in (["200", "2000"], ["2000", "20200"]):
+            arguments = ["scale", "--config", "config", "--cli", "claimgrind", "--sizes", *sizes]
+            with (self.subTest(sizes=sizes), patch.object(sys, "argv", arguments),
+                  patch("scale.benchmark") as benchmark, contextlib.redirect_stderr(io.StringIO()) as errors,
+                  self.assertRaises(SystemExit) as failure):
+                scale_main()
+            self.assertEqual(failure.exception.code, 2)
+            self.assertIn("unrecognized arguments: --sizes", errors.getvalue())
+            benchmark.assert_not_called()
+
+    def test_scale_can_seed_one_case_without_benchmarking(self):
+        args = ["scale", "--config", "config", "--cli", "claimgrind", "--seed-only", "1"]
+        with patch.object(sys, "argv", args), patch("scale.benchmark") as benchmark:
+            scale_main()
+        benchmark.assert_called_once_with(Path("config").resolve(), Path("claimgrind").resolve(), False, 1)
+
+    def test_scale_checks_indexed_work_separately_from_aggregate_growth(self):
+        def sample(cases, requests, page_rows=51, paged=3, bounded=2):
+            return {"cases": cases, "writeSeconds": 10, "verifySeconds": 6 * cases / 2000,
+                    "pagePlans": {"ALL": {"rowsVisited": page_rows}},
+                    "requestSeconds": {"list/ALL": requests, "summary": requests},
+                    "pagedCsvSeconds": paged, "csvSeconds": bounded}
+
+        small = sample(2000, .1)
+        middle = sample(12000, .6, paged=18, bounded=12)
+        large = sample(20200, 1, paged=30, bounded=None)
+        check_growth([small, middle, large])
+        with self.assertRaisesRegex(ValueError, "ALL page rows"):
+            check_growth([small, middle, {**large, "pagePlans": {"ALL": {"rowsVisited": 510}}}])
+        with self.assertRaisesRegex(ValueError, "pagedCsvSeconds"):
+            check_growth([small, middle, {**large, "pagedCsvSeconds": 2500}])
+        with self.assertRaisesRegex(ValueError, "csvSeconds"):
+            check_growth([small, {**middle, "csvSeconds": 72}, large])
+        with self.assertRaisesRegex(ValueError, "two sizes"):
+            check_growth([small, large])
+
+    def test_scale_page_plan_checks_actual_scan_work(self):
+        index_scan = {"Node Type": "Index Scan", "Relation Name": "cases",
+                      "Index Name": "cases_recent", "Actual Rows": 51,
+                      "Rows Removed by Filter": 8, "Actual Loops": 1}
+        self.assertEqual(page_scan_rows({"Node Type": "Limit", "Plans": [index_scan]}, "cases_recent"), 59)
+        with self.assertRaisesRegex(ValueError, "without sorting"):
+            page_scan_rows({"Node Type": "Sort", "Plans": [index_scan]}, "cases_recent")
+        with self.assertRaisesRegex(ValueError, "must use cases_recent"):
+            page_scan_rows({**index_scan, "Node Type": "Seq Scan"}, "cases_recent")
+
+    def test_scale_deep_page_allows_a_bounded_sort_and_rejects_prefix_scanning(self):
+        scan = {"Node Type": "Index Scan", "Relation Name": "cases",
+                "Actual Rows": 51, "Actual Loops": 1}
+        sort = {"Node Type": "Sort", "Actual Rows": 51, "Actual Loops": 1, "Plans": [scan]}
+        page = {"Node Type": "Limit", "Actual Rows": 51, "Actual Loops": 1, "Plans": [sort]}
+        self.assertEqual(deep_page_rows(page, 50), 51)
+        with self.assertRaisesRegex(ValueError, "exceeds .* candidate"):
+            deep_page_rows({**page, "Plans": [{**sort, "Plans": [
+                {**scan, "Rows Removed by Filter": 20000},
+            ]}]}, 50)
+        with self.assertRaisesRegex(ValueError, "exceeds .* candidate"):
+            deep_page_rows({**page, "Plans": [{**sort, "Plans": [
+                {"Node Type": "Nested Loop", "Actual Rows": 20000, "Actual Loops": 1, "Plans": [scan]},
+            ]}]}, 50)
 
     def test_node_image_requires_one_digest_pinned_stage(self):
         digest = "a" * 64

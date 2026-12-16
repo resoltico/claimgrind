@@ -156,16 +156,12 @@ module internal CliConfigure =
             let row label value source =
                 label
                 + "\t"
-                + (value
-                   |> Option.map (
-                       JsonValue.String >> WireWriter.bytes >> System.Text.Encoding.UTF8.GetString
-                   )
-                   |> Option.defaultValue "—")
+                + (value |> Option.map TerminalText.data |> Option.defaultValue "—")
                 + "\t"
                 + source
 
             [
-                row "profile.json" (Some path) ""
+                row "profile.json" (Some path) "profile"
                 row "CLAIMGRIND_LANGUAGE" (Some(fst effective)) (snd effective)
                 row "CLAIMGRIND_DISPLAY_LOCALE" (Some(fst display)) (snd display)
                 for setting, name in InputDiagnostics.settings do
@@ -173,7 +169,7 @@ module internal CliConfigure =
 
                     if setting <> CliSetting.Language && setting <> CliSetting.DisplayLocale then
                         if setting = CliSetting.SecretFile then
-                            row name None source
+                            row name (value |> Option.map (fun _ -> "present")) source
                         else
                             row name value source
             ]
@@ -222,10 +218,31 @@ module internal CliConfigure =
                             path
                             (RemoteConfiguration.settingSources environment profile))
                 | ConfigureAction.Save updates ->
-                    Map.fold (fun values key value -> Map.add key value values) profile updates
+                    let updated =
+                        Map.fold (fun values key value -> Map.add key value values) profile updates
+
+                    updated
                     |> RemoteConfiguration.validatePublic
                     |> Result.bind (CliProfile.write path)
-                    |> Result.map (fun () -> [||])
+                    |> Result.map (fun () ->
+                        let (savedLanguage, _), _ =
+                            CliLanguage.resolve environment updated preferences
+
+                        let settings =
+                            updates
+                            |> Map.keys
+                            |> Seq.map InputDiagnostics.settingName
+                            |> String.concat
+                                (LocalizationPolicy.displayOption
+                                    (RenderingContext.forLanguage savedLanguage).DisplayLocale)
+                                    .listSeparator
+
+                        let message =
+                            MessageCatalogs.renderCli
+                                savedLanguage
+                                (CliMessage.ConfigurationSaved(TerminalText.data path, settings))
+
+                        System.Text.Encoding.UTF8.GetBytes(message + "\n"))
                 | ConfigureAction.CopyWithSystemTrust(directory, endpoint) ->
                     (match endpoint with
                      | Some selected -> Map.remove (trustSetting selected) profile

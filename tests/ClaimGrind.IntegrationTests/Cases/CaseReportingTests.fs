@@ -841,6 +841,80 @@ let private cacheEvidence () =
             database.Fixture.Dispose()
     }
 
+let private caseExportWitnessWork (database: PostgresFixture.Database) =
+    task {
+        let stamp = DateTimeOffset(2026, 3, 8, 7, 30, 0, TimeSpan.Zero)
+        let actor = CaseFixtures.actorId (id database.Fixture 1)
+        use! connection = database.RuntimeSource.OpenConnectionAsync token
+        let observations = ResizeArray<string>()
+        let tx = ReadTx(connection, database.Installation, database.Cipher, stamp, token)
+        let export = tx.ForExport(true, observations.Add)
+        let mutable calls = 0
+        let mutable currentWitness = "case-witness"
+
+        let selection: CaseSelection =
+            {
+                DateBasis =
+                    { DomainInputs.workBasis with
+                        ObservedAt = stamp
+                        BusinessDate = DateOnly(2026, 3, 8)
+                    }
+                Visibility = CaseVisibility.Every
+                ActorId = actor
+                ReadRoles = [ Role.CaseHandler ]
+                ForbiddenRoles = []
+                Filter = CaseListFilter.empty
+            }
+
+        let nextPage after =
+            ScopedTraversal.pageByGeneration
+                false
+                (Some selection)
+                export
+                "qualification-case-export"
+                actor
+                (DateOnly(2026, 3, 8))
+                Ok
+                (fun value -> value)
+                (fun () ->
+                    calls <- calls + 1
+                    System.Threading.Tasks.Task.FromResult(currentWitness))
+                (fun _ -> System.Threading.Tasks.Task.FromResult(Some "position"))
+                (fun value -> value)
+                after
+
+        let! first = nextPage None
+        let cursor = first |> Result.defaultWith (string >> failtest) |> snd
+
+        for _ in 1..10 do
+            let! subsequent = nextPage cursor
+            Expect.isOk subsequent "The same snapshot generation admits the same traversal"
+
+        Expect.equal calls 1 "Only the first explicit page scans the case traversal witness"
+
+        Expect.equal
+            (List.ofSeq observations)
+            (List.replicate 11 "case-witness")
+            "Every page still supplies its witness for release comparison"
+
+        let! owner = caseWorker database.Fixture
+        let! refreshed = nextPage cursor
+        Expect.isOk refreshed "An unrelated register change may leave the selection unchanged"
+        Expect.equal calls 2 "A changed generation requires a new witness"
+
+        let! opened = openCase database.Fixture owner 190 None None
+        accepted opened |> ignore
+        currentWitness <- "changed-case-witness"
+        let! changed = nextPage cursor
+
+        Expect.equal
+            changed
+            (Error Refusal.TraversalChanged)
+            "A changed witness refuses the continuation"
+
+        Expect.equal calls 3 "The witness is rechecked after a selection change"
+    }
+
 let private maximumEnvelope (database: PostgresFixture.Database) =
     task {
         let stamp = DateTimeOffset(2026, 3, 8, 7, 30, 0, TimeSpan.Zero)
@@ -869,6 +943,7 @@ let private maximumEnvelope (database: PostgresFixture.Database) =
                 (fun _ _ -> System.Threading.Tasks.Task.FromResult(String('a', length)))
                 false
                 false
+                None
                 Some
                 None
 
@@ -1226,6 +1301,9 @@ let tests =
             testCaseAsync
                 "actual maximum outer continuation fits HUMAN and DATA receivers and the request boundary"
                 (run maximumEnvelope)
+            testCaseAsync
+                "paged case exports reuse a witness only within the observed register generation"
+                (run caseExportWitnessWork)
             testCase "Europe/Riga business date crosses midnight before UTC" (fun () ->
                 let instant = DateTimeOffset(2026, 11, 30, 22, 30, 0, TimeSpan.Zero)
 

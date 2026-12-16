@@ -506,7 +506,7 @@ let private dates database =
 
         let filter =
             { CaseListFilter.empty with
-                Order = CaseListOrder.NextReminder
+                Order = Some CaseListOrder.NextReminder
             }
 
         let! page =
@@ -544,7 +544,7 @@ let private dates database =
 
         let notified =
             { CaseListFilter.empty with
-                Order = CaseListOrder.Received
+                Order = Some CaseListOrder.Received
             }
 
         let! oldest =

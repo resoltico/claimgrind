@@ -284,7 +284,7 @@ it("keeps tagged selectors closed in the generated client", () => {
 it("uses Core input keys for invalid standalone scopes and stable admission rows", () => {
   const binding = { kind: "PEOPLE", actorId: operationId, expectedRevision: 3 } as const;
   const scenarios = [
-    [{ kind: "UNSELECTED" }, "input:scope", "TEXT_REQUIRED"],
+    [{ kind: "UNSELECTED" }, "input:scope", "CHOICE_REQUIRED"],
     [{ kind: "ID", text: "" }, "input:caseId", "CASE_ID_REQUIRED"],
     [{ kind: "ID", text: "bad-id" }, "input:caseId", "CASE_ID_REQUIRED"],
     [{ kind: "REFERENCE", text: "" }, "field:caseReference", "REFERENCE_FORMAT.gui"],
@@ -359,7 +359,7 @@ it("reports all invalid admission selectors in draft order with the original row
         {
           input: "input:scope",
           row: 0,
-          message: { messageId: "diagnostic.TEXT_REQUIRED", arguments: [] },
+          message: { messageId: "diagnostic.CHOICE_REQUIRED", arguments: [] },
         },
         {
           input: "input:caseId",

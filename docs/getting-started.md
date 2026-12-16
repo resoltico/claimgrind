@@ -33,6 +33,15 @@ Choose an absolute configuration path that does not exist, an IANA business zone
 ports. This example uses 7443 and 7444. The zone becomes immutable at initialization. Do not reuse an
 existing database, configuration directory or volume.
 
+If you are working from a source offer extracted with private file permissions, apply the
+[production database input modes](operating.md#install-from-release-artifacts) and restore the
+evaluation witness input modes before running Compose.
+
+```sh
+chmod 0644 db/witness.sql
+chmod 0755 deployment/witness-roles.sh
+```
+
 ```sh
 claimgrind_config="$HOME/claimgrind-first-run-config"
 bash deployment/configure-local.sh "$claimgrind_config" "Evaluation owner" Etc/UTC 7443 7444

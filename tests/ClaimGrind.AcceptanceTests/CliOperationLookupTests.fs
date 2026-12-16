@@ -192,8 +192,8 @@ let private idlessCall (fixture: PublishedFixture.Fixture) =
 
     Expect.equal
         (Encoding.UTF8.GetString result.StandardError)
-        (operation + "\n")
-        "Dispatch publishes its final UUID on stderr"
+        ("operation-id " + operation + "\n")
+        "Dispatch publishes the labelled operation ID on stderr"
 
     Expect.isSome
         (ClaimGrind.Domain.OperationId.create (Guid.Parse operation))

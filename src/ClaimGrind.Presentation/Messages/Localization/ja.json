@@ -2350,8 +2350,8 @@
     "machineMade": true
   },
   "input.order.rule": {
-    "text": "参照番号、案件情報の最終変更、受付日、または未完了の最も早いリマインダー日で並べ替えます。変更は新しい順、受付日とリマインダー日は古い順で、日付がないものは最後です。同順位は参照番号順です。",
-    "source": "9bf08ffbeef7",
+    "text": "参照番号、案件情報の最終変更、受付日、または未完了の最も早いリマインダー日で並べ替えます。変更は新しい順、受付日とリマインダー日は古い順で、日付がないものは最後です。同順位は参照番号順です。順序を選択しない場合は、選択したビューの既定順を使用します。",
+    "source": "9a919648bf83",
     "machineMade": true
   },
   "input.order.hint": {
@@ -6482,6 +6482,16 @@
   "notice.next.refreshPrecondition": {
     "text": "現在の記録を読み、変更内容をもう一度確認してください。",
     "source": "3592557ebc93",
+    "machineMade": true
+  },
+  "diagnostic.CHOICE_REQUIRED": {
+    "text": "選択肢を選んでください。",
+    "source": "0a2d6b586843",
+    "machineMade": true
+  },
+  "input.order.default": {
+    "text": "ビューの既定順",
+    "source": "eba66bc69b62",
     "machineMade": true
   }
 }

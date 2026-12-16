@@ -828,5 +828,10 @@
     "text": "Usa --confirm {value}.",
     "source": "32a82133bf0d",
     "machineMade": true
+  },
+  "cli.configuration.saved": {
+    "text": "Se guardó la configuración de {settings} en {profile}.",
+    "source": "3b16de1c295b",
+    "machineMade": true
   }
 }

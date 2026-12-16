@@ -120,7 +120,7 @@ let tests =
                     (Some "Rīga%_\\")
                     "Authored search is retained for Domain admission"
 
-                Expect.equal request.Filter.Order CaseListOrder.Recent "Recent order")
+                Expect.equal request.Filter.Order (Some CaseListOrder.Recent) "Recent order")
             testCase
                 "repeated selections form a set and scalar flags still reject repeats"
                 (fun () ->

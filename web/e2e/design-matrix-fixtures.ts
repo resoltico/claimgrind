@@ -947,7 +947,11 @@ export const prepareDesignDataset = async (
 };
 
 /** Ordinary list rows for the density requirements. The design matrix separately seeds stress cases. */
-export const prepareWorklistDensity = async (browser: Browser, baseURL: string) => {
+export const prepareWorklistDensity = async (
+  browser: Browser,
+  baseURL: string,
+  claimant = "Sample claimant",
+) => {
   const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
   try {
     const page = await context.newPage();
@@ -980,9 +984,7 @@ export const prepareWorklistDensity = async (browser: Browser, baseURL: string) 
           ...prefixedInputs("field:", registration, true),
           ...(number === 1
             ? {
-                "input:parties": [
-                  { "input:partyRole": "CLAIMANT", "input:partyName": "Sample claimant" },
-                ],
+                "input:parties": [{ "input:partyRole": "CLAIMANT", "input:partyName": claimant }],
               }
             : {}),
         },

@@ -62,13 +62,13 @@ let private controlClient certificate observe =
 let browserRelay origin backend certificate directory =
     new HttpsProxy.Proxy(origin, backend, certificate, pinnedHandler certificate ignore, directory)
 
-let private awaitReady (http: HttpClient) (origin: string) (web: PublishedProcesses.Web) =
+let internal awaitReady (http: HttpClient) (origin: string) hasExited =
     task {
         use deadline = new CancellationTokenSource(TimeSpan.FromSeconds(90.))
         let mutable ready = false
 
         while not ready do
-            if web.HasExited then
+            if hasExited () then
                 failtest "Published Web exited before readiness; see private fixture logs."
 
             deadline.Token.ThrowIfCancellationRequested()
@@ -76,8 +76,9 @@ let private awaitReady (http: HttpClient) (origin: string) (web: PublishedProces
             try
                 use! response = http.GetAsync(origin + "/health/ready", deadline.Token)
                 ready <- response.IsSuccessStatusCode
-            with :? HttpRequestException ->
-                ()
+            with
+            | :? HttpRequestException -> ()
+            | :? OperationCanceledException when not deadline.IsCancellationRequested -> ()
 
             if not ready then
                 do! Task.Delay(250, deadline.Token)
@@ -179,18 +180,25 @@ let private startPrerequisites
         use identityHttp = controlClient identity.Root ignore
         identityHttp.MaxResponseContentBufferSize <- 65536L
 
-        let ready (start: CancellationToken -> Task) =
+        let ready name (start: CancellationToken -> Task) =
             task {
                 try
+                    let timer = System.Diagnostics.Stopwatch.StartNew()
                     do! start startup.Token
+
+                    Console.WriteLine(
+                        $"Acceptance prerequisite {name}: {timer.Elapsed.TotalSeconds:F2}s"
+                    )
                 with error ->
                     startup.Cancel()
                     return raise error
             }
 
-        let databaseReady = ready (fun token -> postgres.StartAsync token)
-        let witnessReady = ready (fun token -> witness.StartAsync token)
-        let identityReady = ready (fun token -> identity.Start(identityHttp, token) :> Task)
+        let databaseReady = ready "PostgreSQL" (fun token -> postgres.StartAsync token)
+        let witnessReady = ready "witness" (fun token -> witness.StartAsync token)
+
+        let identityReady =
+            ready "identity" (fun token -> identity.Start(identityHttp, token) :> Task)
         // Await both tasks even on refusal before fixture teardown disposes their containers.
         do! Task.WhenAll([| databaseReady :> Task; witnessReady :> Task; identityReady :> Task |])
     }
@@ -388,7 +396,12 @@ type Fixture(?corePermits: int) =
             let backendPort = hold (FixtureFiles.port ())
 
             let identity =
-                new IdentityServer.Identity(originPort.Https, 300, IdentityRealm.workflowAccounts)
+                new IdentityServer.Identity(
+                    originPort.Https,
+                    300,
+                    IdentityRealm.workflowAccounts,
+                    optimized = true
+                )
 
             owned.Insert(
                 0,
@@ -487,7 +500,7 @@ type Fixture(?corePermits: int) =
                 )
 
             web <- Some replacement
-            do! awaitReady http origin replacement
+            do! awaitReady http origin (fun () -> replacement.HasExited)
         }
 
     member this.ReplaceWebCertificate() =
@@ -558,7 +571,7 @@ type Fixture(?corePermits: int) =
                 task {
                     try
                         secondary ()
-                        do! awaitReady http origin additional
+                        do! awaitReady http origin (fun () -> additional.HasExited)
                         let! result = action (primary, secondary)
                         return Ok result
                     with error ->
@@ -696,8 +709,10 @@ type Fixture(?corePermits: int) =
 
     member _.Start() =
         task {
-            cli <- PublishedProcesses.publish root directory "ClaimGrind.Cli"
-            webBinary <- PublishedProcesses.publish root directory "ClaimGrind.Server"
+            let timer = System.Diagnostics.Stopwatch.StartNew()
+            let cliPayload, serverPayload = PublishedProcesses.fixturePayload directory
+            cli <- cliPayload
+            webBinary <- serverPayload
             admin <- webBinary
             do! startPrerequisites postgres witness identity
             adminEnvironment["CLAIMGRIND_DATA_KEY_FILE"] <- dataKeyFile
@@ -736,7 +751,7 @@ type Fixture(?corePermits: int) =
             let host = new PublishedProcesses.Web(webBinary, values, directory)
             web <- Some host
             do! proxy.Start()
-            do! awaitReady http origin host
+            do! awaitReady http origin (fun () -> host.HasExited)
             serviceEnvironment["CLAIMGRIND_SERVICE_URL"] <- origin + "/"
             serviceEnvironment["CLAIMGRIND_OIDC_ISSUER"] <- identity.Issuer
             serviceEnvironment["CLAIMGRIND_OIDC_CLIENT_ID"] <- "service"
@@ -765,6 +780,8 @@ type Fixture(?corePermits: int) =
                         serviceClientId = "service"
                     |})
             |> ignore
+
+            Console.WriteLine($"Acceptance fixture start: {timer.Elapsed.TotalSeconds:F2}s")
         }
 
     interface IAsyncDisposable with

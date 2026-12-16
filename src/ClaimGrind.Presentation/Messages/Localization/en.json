@@ -2773,7 +2773,7 @@
     ]
   },
   "input.order.rule": {
-    "text": "Order by reference, latest case-fact change, received date or earliest pending reminder date. Fact changes sort newest first. Received and reminder dates sort oldest first, with missing dates last. Reference breaks ties.",
+    "text": "Order by reference, latest case-fact change, received date or earliest pending reminder date. Fact changes sort newest first. Received and reminder dates sort oldest first, with missing dates last. Reference breaks ties. When no order is chosen, results use the selected view’s default.",
     "terms": [
       "case",
       "change",
@@ -7178,5 +7178,13 @@
     "terms": [
       "change"
     ]
+  },
+  "diagnostic.CHOICE_REQUIRED": {
+    "text": "Choose an option.",
+    "terms": []
+  },
+  "input.order.default": {
+    "text": "View default",
+    "terms": []
   }
 }

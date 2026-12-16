@@ -828,5 +828,10 @@
     "text": "--confirm {value} を指定してください。",
     "source": "32a82133bf0d",
     "machineMade": true
+  },
+  "cli.configuration.saved": {
+    "text": "{settings} を {profile} に保存しました。",
+    "source": "3b16de1c295b",
+    "machineMade": true
   }
 }

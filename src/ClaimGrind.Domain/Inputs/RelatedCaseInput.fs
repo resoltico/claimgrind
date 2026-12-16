@@ -6,7 +6,7 @@ module GrantScopeInput =
     let parse values =
         match Map.tryFind TaskInputId.Scope values with
         | Some(InputValue.GrantScope scope) -> Ok scope
-        | _ -> Error(Parsing.issue InputTarget.Scope Violation.TextRequired)
+        | _ -> Error(Parsing.issue InputTarget.Scope Violation.ChoiceRequired)
 
 module RelatedCaseInput =
     let selector (inputs: InputMap) =

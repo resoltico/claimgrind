@@ -24,6 +24,14 @@ module internal Parsing =
         | Some(InputValue.Text value) -> Ok(Some value)
         | _ -> Error(issue input Violation.TextRequired)
 
+    let choice input (parse: string -> 'value option) (values: InputMap) =
+        match Map.tryFind (target input) values.Values with
+        | Some(InputValue.Text value) when not (System.String.IsNullOrWhiteSpace value) ->
+            parse value
+            |> Option.map Ok
+            |> Option.defaultValue (Error(issue input Violation.ChoiceRequired))
+        | _ -> Error(issue input Violation.ChoiceRequired)
+
     let scalar input parse values =
         text input values |> Result.bind (parse >> at input)
 

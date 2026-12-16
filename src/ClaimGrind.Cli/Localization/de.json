@@ -828,5 +828,10 @@
     "text": "Verwenden Sie --confirm {value}.",
     "source": "32a82133bf0d",
     "machineMade": true
+  },
+  "cli.configuration.saved": {
+    "text": "Die Änderungen an {settings} wurden in {profile} gespeichert.",
+    "source": "3b16de1c295b",
+    "machineMade": true
   }
 }

@@ -112,6 +112,15 @@ Start PostgreSQL, initialize through the administration profile, and then start 
 Substitute your business zone, issuer, owner subject and owner name. Run these from the extracted
 source directory with your environment file path.
 
+If the source offer was extracted with private file permissions, restore the modes of the
+public inputs that the Compose database bind-mounts. Leave configuration and credential files
+at their documented private modes.
+
+```sh
+chmod 0644 deployment/postgres-hba.conf db/restore-provider.sql
+chmod 0755 deployment/postgres-roles.sh
+```
+
 ```sh
 docker compose --env-file /PRIVATE/production.env -f deployment/production/compose.yaml up -d --wait postgres
 docker compose --env-file /PRIVATE/production.env -f deployment/production/compose.yaml \
@@ -763,6 +772,43 @@ Older generations decrypt retained data and same-format backups. Store backups a
 wrapping keys together under your recovery policy. Rewrapping the installation root and rotating
 the active encryption generation are separate owner operations. Rotating the active generation
 requires clients to start cursor traversals again.
+
+## Installation sizing
+
+The sizing probe covers up to 20,200 case records for registers comparable to the test workload.
+It used synthetic case facts, installation-wide access and no attachments on an Apple M4 Mac
+with 32 GiB of RAM and 7.75 GiB assigned to Docker Desktop. Retained effects, grant distribution,
+reminder density, attachment bytes and concurrent work affect these costs. The table shows
+the full three-size run with local verification activity overlapping the 2,000-case sample.
+
+| Cases | Writes/s | First-page case reads | Case summary | Work views | First signed-in worklist navigation | Bounded CSV | Paged CSV | Verify |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2,000 | 8.0 | 35–54 ms | 32 ms | 34 ms | 1.18 s | 1.36 s | 4.32 s | 14.10 s |
+| 12,000 | 11.4 | 39–84 ms | 88 ms | 38 ms | 0.46 s | 7.71 s | 10.98 s | 41.11 s |
+| 20,200 | 12.3 | 45–108 ms | 135 ms | 54 ms | 0.53 s | Limit exceeded | 17.38 s | 84.29 s |
+
+API read timings are medians after sign-in. Browser timing covers the first worklist navigation
+after sign-in in a fresh Firefox profile. Browser sign-in took 1.94–4.10 s separately in this run.
+Write rate includes the CLI, authentication and recording a 200-case batch. Verification and
+paged CSV include command startup. Across sizing runs at 20,200 cases, verification took
+27–84 s and paged CSV took 8–17 s.
+
+The three broad indexed selections each visited 51 rows for a 50-row page at every size. Queue
+counts and summary aggregates visit the authorized selection. A snapshot continuation also checks
+its selection witness. Full CSV export processes every selected row, and verification reads
+retained effects and checks their projections and attachments. A bounded CSV response has a 4 MiB
+limit. For a full selection that exceeds that limit, run
+`claimgrind case list --all --format csv` for [paged traversal](integrating.md#csv-downloads).
+A paged case export computes a full-selection witness on its first page and reuses it
+while the build, business date, ledger prefix and recovery publication generation match.
+If a continuation recomputes its witness during preparation, release can reuse that
+request's witness when it observes the same generation and authorized selection. Each
+page still checks authorization and compares its prepared rows with a fresh observation
+before release. A generation change can require another selection-wide scan. Frequent
+writes can increase export costs even when they leave the selected cases unchanged.
+
+Use the [scale stage](contributing.md#verification) to measure larger or different workloads on
+representative infrastructure.
 
 ## Monitoring
 

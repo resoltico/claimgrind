@@ -206,7 +206,7 @@ module Service =
         }
 
     /// Run a bounded traversal or one explicit page through a read-only provider snapshot.
-    let private readExportSnapshot (services: ServiceContext) continuation token work =
+    let private readExportSnapshot (services: ServiceContext) continuation prepared token work =
         task {
             let! result =
                 services.Store.Read
@@ -230,10 +230,38 @@ module Service =
                                         | Ok(after, seal) ->
                                             let mutable traversal = None
 
+                                            let current =
+                                                {
+                                                    Installation = tx.InstallationId
+                                                    Actor = requester.ActorId
+                                                    Credential = tx.Credential
+                                                    EncryptionGeneration = tx.Cipher.Generation
+                                                    TraversalWitness = None
+                                                    PageDate =
+                                                        continuation
+                                                        |> Option.map (fun _ ->
+                                                            (ServiceContext.basis
+                                                                services
+                                                                tx.ObservedAt)
+                                                                .BusinessDate)
+                                                }
+
+                                            let preparedCaseWitness =
+                                                prepared
+                                                |> Option.bind (fun (basis, witness) ->
+                                                    if
+                                                        { basis with TraversalWitness = None } =
+                                                            current
+                                                    then
+                                                        witness
+                                                    else
+                                                        None)
+
                                             let exportTx =
                                                 tx.ForExport(
                                                     continuation.IsSome,
-                                                    fun witness -> traversal <- Some witness
+                                                    (fun witness -> traversal <- Some witness),
+                                                    ?preparedCaseWitness = preparedCaseWitness
                                                 )
 
                                             let snapshot =
@@ -274,20 +302,10 @@ module Service =
                                             return
                                                 Outcome.Succeeded(
                                                     rendered,
-                                                    {
-                                                        Installation = tx.InstallationId
-                                                        Actor = requester.ActorId
-                                                        Credential = tx.Credential
-                                                        EncryptionGeneration = tx.Cipher.Generation
+                                                    { current with
                                                         TraversalWitness = traversal
-                                                        PageDate =
-                                                            continuation
-                                                            |> Option.map (fun _ ->
-                                                                (ServiceContext.basis
-                                                                    services
-                                                                    tx.ObservedAt)
-                                                                    .BusinessDate)
-                                                    }
+                                                    },
+                                                    exportTx.ObservedCaseWitness
                                                 ),
                                                 Some requester.ActorId
                                     | _ ->
@@ -352,8 +370,8 @@ module Service =
         token
         materialize
         =
-        let read () =
-            readExportSnapshot services continuation token materialize
+        let read prepared =
+            readExportSnapshot services continuation prepared token materialize
 
         let refuse actor outcome =
             let event =
@@ -372,10 +390,10 @@ module Service =
             }
 
         task {
-            match! read () with
-            | (Outcome.Succeeded(Ok prepared, before), _) ->
-                match! read () with
-                | (Outcome.Succeeded(Ok current, after), _) ->
+            match! read None with
+            | (Outcome.Succeeded(Ok prepared, before, witness), _) ->
+                match! read (Some(before, witness)) with
+                | (Outcome.Succeeded(Ok current, after, _), _) ->
                     let disclosure =
                         ExportSelection.disclosure prepared.RowCount continuation.IsSome selection
 
@@ -397,7 +415,7 @@ module Service =
                             Outcome.Rejected
                             Outcome.Failed
                             (DisclosureReads.content released)
-                | (Outcome.Succeeded(Error _, after), actor) ->
+                | (Outcome.Succeeded(Error _, after, _), actor) ->
                     let outcome =
                         if changedTraversal before after then
                             Outcome.Rejected Refusal.TraversalChanged
@@ -408,7 +426,7 @@ module Service =
                 | (Outcome.Rejected refusal, actor) ->
                     return! refuse actor (Outcome.Rejected refusal)
                 | (Outcome.Failed fault, _) -> return Outcome.Failed fault
-            | (Outcome.Succeeded(Error failure, _), actor) ->
+            | (Outcome.Succeeded(Error failure, _, _), actor) ->
                 match actor with
                 | None -> return Outcome.Failed CoreFault.StoreIntegrityError
                 | Some id ->

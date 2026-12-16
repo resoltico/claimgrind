@@ -18,6 +18,9 @@ type ProducedMessage =
 
 [<RequireQualifiedAccess>]
 type CliMessage =
+    | [<MessageKey("cli.configuration.saved")>] ConfigurationSaved of
+        profile: string *
+        settings: string
     | [<MessageKey("cli.help.exitCodes")>] HelpExitCodes of
         success: string *
         rejected: string *

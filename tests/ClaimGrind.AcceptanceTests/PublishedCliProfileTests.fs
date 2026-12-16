@@ -55,7 +55,12 @@ let private profile directory cli =
     let initial = invoke cli environment configurationArguments
     Expect.equal initial.ExitCode 0 "Published configure writes public settings"
     Expect.isEmpty initial.StandardOutput "Successful write has no token or secret output"
-    Expect.isEmpty initial.StandardError "Successful write has no diagnostics"
+
+    Expect.stringContains
+        (Encoding.UTF8.GetString initial.StandardError)
+        path
+        "Successful guidance identifies the written profile on stderr"
+
     Expect.equal (File.GetUnixFileMode path) privateMode "Published writer creates 0600 profile"
 
     Expect.equal
