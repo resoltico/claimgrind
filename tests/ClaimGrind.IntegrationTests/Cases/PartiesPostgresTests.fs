@@ -269,7 +269,7 @@ let private integration (database: PostgresFixture.Database) =
             changePayment
                 680
                 "case.recordPayment"
-                (OperationBinding.Case(other, 1L, None))
+                (OperationBinding.Payment(other, None))
                 (payment Map.empty)
 
         match foreignPayee.Outcome with
@@ -284,7 +284,7 @@ let private integration (database: PostgresFixture.Database) =
             changePayment
                 676
                 "case.recordPayment"
-                (OperationBinding.Case(target, 1L, None))
+                (OperationBinding.Payment(target, None))
                 (payment Map.empty)
 
         accepted paymentReceipt |> ignore
@@ -338,11 +338,7 @@ let private integration (database: PostgresFixture.Database) =
             changePayment
                 677
                 "case.recordPayment"
-                (OperationBinding.Case(
-                    target,
-                    Revision.value currentPayment.Snapshot.Revision,
-                    None
-                ))
+                (OperationBinding.Payment(target, None))
                 (payment Map.empty)
 
         Expect.equal

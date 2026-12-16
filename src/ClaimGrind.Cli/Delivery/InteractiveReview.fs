@@ -62,7 +62,9 @@ module internal InteractiveReview =
                 && requestedText arguments
                 && not (hasOption "--confirm" arguments)
 
-            let erasure = (TaskRouting.operationDeclaration (TaskId.ofLiteral task)).RequiresErasureReview
+            let erasure =
+                (TaskRouting.operationDeclaration (TaskId.ofLiteral task)).RequiresErasureReview
+
             let acquireErasure = erasure && (interactive || hasOption "--preview" arguments)
 
             let explicitRevision =

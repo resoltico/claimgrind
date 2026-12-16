@@ -136,21 +136,16 @@ let private bounded (database: PostgresFixture.Database) =
                     ])
 
         let addPayment number =
-            task {
-                let! record = current database caseId
-
-                return!
-                    execute
-                        number
-                        "case.recordPayment"
-                        (Binding.Case(target, record.Snapshot.Revision))
-                        (Submissions.fields
-                            [
-                                BusinessField.PaymentDate, "2026-08-20"
-                                BusinessField.PaidAmount, "1"
-                                BusinessField.PaidCurrency, "EUR"
-                            ])
-            }
+            execute
+                number
+                "case.recordPayment"
+                (Binding.PaymentNew target)
+                (Submissions.fields
+                    [
+                        BusinessField.PaymentDate, "2026-08-20"
+                        BusinessField.PaidAmount, "1"
+                        BusinessField.PaidCurrency, "EUR"
+                    ])
 
         for number in [ 20; 21 ] do
             let! _ = addNote number in ()
