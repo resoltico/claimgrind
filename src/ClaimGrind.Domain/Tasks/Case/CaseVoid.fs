@@ -33,7 +33,7 @@ let private gate (state: DecisionFacts) =
     if state.Case.Value.Lifecycle = Lifecycle.Active then
         None
     else
-        Some(FamilyRules.notOffered state)
+        Some(FamilyRules.notOffered CaseRequirement.Active)
 
 let availability environment state binding =
     CaseRules.availability declaration environment state binding capability gate

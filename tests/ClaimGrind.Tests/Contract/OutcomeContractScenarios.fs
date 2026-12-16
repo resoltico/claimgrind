@@ -337,6 +337,16 @@ let internal diagnostics () =
             expectedCode
             "The refusal carries its stable code"
 
+    let requiresClosure = Refusal.Case(CaseRefusal.NotOffered CaseRequirement.Closed)
+
+    let result =
+        admitted Api.caseGet.Output (RepresentationReply.Data(Outcome.Rejected requiresClosure))
+
+    let refusal = result.GetProperty("outcome").GetProperty("rejection")
+    Expect.equal (refusal.GetProperty("code").GetString()) "NOT_OFFERED" "Stable refusal code"
+    Expect.equal (refusal.GetProperty("requirement").GetString()) "CLOSED" "The case must be closed"
+    Expect.isFalse (refusal.TryGetProperty("state") |> fst) "The wire omits the payment headline"
+
 let internal actionExpectations =
     [
         {

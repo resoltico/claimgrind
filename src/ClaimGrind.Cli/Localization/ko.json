@@ -24,6 +24,36 @@
     "source": "b52b0a24f7df",
     "machineMade": true
   },
+  "cli.configuration.saved": {
+    "text": "설정을 저장했습니다.",
+    "source": "6b5b3c69e02d",
+    "machineMade": true
+  },
+  "cli.configuration.profileFile": {
+    "text": "프로필 파일: {path}",
+    "source": "11665a7c5694",
+    "machineMade": true
+  },
+  "cli.configuration.language": {
+    "text": "적용된 언어: {value} ({source})",
+    "source": "eefa4bb59ba1",
+    "machineMade": true
+  },
+  "cli.configuration.displayLocale": {
+    "text": "적용된 표시 로캘: {value} ({source})",
+    "source": "f69657508c3e",
+    "machineMade": true
+  },
+  "cli.configuration.present": {
+    "text": "있음",
+    "source": "43f9b89c0b9d",
+    "machineMade": true
+  },
+  "cli.configuration.unset": {
+    "text": "설정되지 않음",
+    "source": "8d2dd4e8c7ca",
+    "machineMade": true
+  },
   "cli.configurationIssue": {
     "text": "{setting}: {issue}.",
     "source": "400400a0cc9b",
@@ -777,6 +807,16 @@
   "cli.help.option.erasureTokenFile": {
     "text": "검토 토큰을 UTF-8 파일에서 불러오세요. 대화형 검토와 미리보기는 현재 청구 건을 읽습니다.",
     "source": "e930fbd5e0d5",
+    "machineMade": true
+  },
+  "cli.help.choices": {
+    "text": "ClaimGrind에서 허용하는 국가 및 통화 코드.",
+    "source": "a85512039b7f",
+    "machineMade": true
+  },
+  "cli.help.codeChoices": {
+    "text": "지원되는 코드는 {command}에서 확인하세요.",
+    "source": "3d518cbe23e8",
     "machineMade": true
   }
 }

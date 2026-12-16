@@ -58,7 +58,7 @@ let tests =
                     (Some(DecisionFacts.fromReplay blocked))
                     (reminderBinding blocked id Revision.first)
                     InputMap.empty
-                |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Voided))
+                |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered CaseRequirement.Active))
 
                 Cancel.decide
                     (context 3)

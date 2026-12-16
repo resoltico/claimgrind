@@ -111,7 +111,7 @@ versions and copy controls.
 
 Payable coverage uses current net payments in the decision currency. The tracker gives closure its own step.
 Voided and erased cases show their disposition. A reinstatement notice remains until the next fact change.
-A blocked task link explains the current reason and any offered alternative while preserving the workspace.
+A blocked task link explains what the action requires and shows any offered alternative while preserving the workspace.
 
 An authorized reference bookmark opens the canonical Case ID URL and keeps its selected reminder
 or editor. A malformed reference stays on its original URL with input guidance. A valid unavailable

@@ -181,11 +181,11 @@ module DiagnosticCodecs =
                 "NOT_OFFERED"
                 (CaseRefusal.NotOffered >> Refusal.Case)
                 (function
-                | Refusal.Case(CaseRefusal.NotOffered state) -> Some state
+                | Refusal.Case(CaseRefusal.NotOffered requirement) -> Some requirement
                 | _ -> None)
                 (record id
                  |> actionField RecommendedAction.ReviewLatest
-                 |> field "state" id (VocabularyCodec.create CaseHeadline.vocabulary))
+                 |> field "requirement" id (VocabularyCodec.create CaseRequirement.vocabulary))
         ]
 
     let private peopleVariants =

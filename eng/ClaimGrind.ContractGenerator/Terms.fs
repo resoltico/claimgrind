@@ -165,6 +165,7 @@ module Terms =
             rendered PaymentDirection.vocabulary
             rendered CaseStageKind.vocabulary
             rendered CaseHeadline.vocabulary
+            rendered CaseRequirement.vocabulary
             rendered CaseAttention.vocabulary
             rendered TimelineFilter.vocabulary
             {

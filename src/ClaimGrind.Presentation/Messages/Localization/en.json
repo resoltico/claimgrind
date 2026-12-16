@@ -1208,6 +1208,10 @@
     "text": "Requests from this address are not allowed.",
     "terms": []
   },
+  "host.recoveryReload": {
+    "text": "Reload ClaimGrind",
+    "terms": []
+  },
   "host.RATE_LIMITED": {
     "text": "ClaimGrind is busy. Try again in a moment.",
     "terms": []
@@ -2264,9 +2268,68 @@
     ]
   },
   "diagnostic.NOT_OFFERED": {
-    "text": "This action is not available. Case state: {state}. Review the latest case.",
+    "text": "This action is unavailable. {requirement} Review the latest case.",
     "terms": [
       "case"
+    ]
+  },
+  "caseRequirement.ACTIVE.label": {
+    "text": "The case must be active.",
+    "terms": [
+      "case"
+    ]
+  },
+  "caseRequirement.NOT_ERASED.label": {
+    "text": "The case must still have its data.",
+    "terms": [
+      "case"
+    ]
+  },
+  "caseRequirement.VOIDED.label": {
+    "text": "The case must be voided.",
+    "terms": [
+      "case",
+      "void"
+    ]
+  },
+  "caseRequirement.OPEN.label": {
+    "text": "The case must be open.",
+    "terms": [
+      "case"
+    ]
+  },
+  "caseRequirement.CLOSED.label": {
+    "text": "The case must be closed.",
+    "terms": [
+      "case"
+    ]
+  },
+  "caseRequirement.WITHOUT_DECISION.label": {
+    "text": "The case must have no payment decision.",
+    "terms": [
+      "case",
+      "paymentDecision"
+    ]
+  },
+  "caseRequirement.WITH_DECISION.label": {
+    "text": "The case needs a recorded payment decision.",
+    "terms": [
+      "case",
+      "paymentDecision"
+    ]
+  },
+  "caseRequirement.CLOSED_OR_DECIDED.label": {
+    "text": "The case must be closed or have a recorded payment decision.",
+    "terms": [
+      "case",
+      "paymentDecision"
+    ]
+  },
+  "caseRequirement.WITH_PAYMENT.label": {
+    "text": "The case needs a recorded payment.",
+    "terms": [
+      "case",
+      "payment"
     ]
   },
   "diagnostic.REMINDER_NOT_OFFERED": {
@@ -7184,5 +7247,17 @@
     "text": "{before}, or {after}",
     "terms": [],
     "context": "Join the last role to a list of at least two alternatives."
+  },
+  "diagnostic.PAYEE_ID_REQUIRED": {
+    "text": "Use a Party ID from `claimgrind case parties REF`.",
+    "terms": [
+      "party"
+    ],
+    "not": [
+      {
+        "term": "case",
+        "sense": "Literal word in the command syntax that the user enters unchanged."
+      }
+    ]
   }
 }

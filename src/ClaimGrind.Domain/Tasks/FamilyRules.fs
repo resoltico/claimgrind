@@ -17,28 +17,16 @@ module internal FamilyRules =
     let permission (environment: FamilyEnvironment) scope capability =
         permissionFor environment.RequesterPrincipal environment.Requester scope capability
 
-    let notOffered (state: DecisionFacts) =
-        match state.Case.Value.Lifecycle with
-        | Lifecycle.Erased -> Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Erased)
-        | Lifecycle.Voided -> Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Voided)
-        | Lifecycle.Active when state.Case.Value.Status = CaseStatus.Closed ->
-            Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Closed)
-        | Lifecycle.Active ->
-            match state.Case.Value.Content with
-            | None -> unavailable
-            | Some content ->
-                CaseHeadline.ofState (CaseState.Active(state.Case.Value.Status, content.Finance))
-                |> CaseRefusal.NotOffered
-                |> Refusal.Case
+    let notOffered requirement =
+        Refusal.Case(CaseRefusal.NotOffered requirement)
 
     let active requireOpen (state: DecisionFacts) =
-        if
-            state.Case.Value.Lifecycle <> Lifecycle.Active
-            || (requireOpen && state.Case.Value.Status <> CaseStatus.Opened)
-        then
-            Some(notOffered state)
-        else
-            None
+        match state.Case.Value.Lifecycle with
+        | Lifecycle.Erased -> Some(notOffered CaseRequirement.NotErased)
+        | Lifecycle.Voided -> Some(notOffered CaseRequirement.Active)
+        | Lifecycle.Active when requireOpen && state.Case.Value.Status <> CaseStatus.Opened ->
+            Some(notOffered CaseRequirement.Open)
+        | Lifecycle.Active -> None
 
     let target (state: DecisionFacts) binding =
         let selected =

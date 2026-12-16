@@ -143,37 +143,71 @@ module internal RateLimits =
     let private rateLimited = HostFailureReason.RateLimited
     let private recoveryKey = "host." + HostFailureReason.code rateLimited
 
-    let private recoveryHeading =
-        lazy
-            (let messages, _ = LocalizationPolicy.load "en" [ NativeCatalog.core "en" ] []
-             HtmlEncoder.Default.Encode messages[recoveryKey])
+    let private recoveryLanguage (context: HttpContext) =
+        let requested = context.Request.Query["language"]
+
+        let explicit =
+            if requested.Count = 1 then
+                LocalizationPolicy.tryLanguage (string requested[0])
+            else
+                None
+
+        explicit
+        |> Option.orElseWith (fun () ->
+            context.Request.GetTypedHeaders().AcceptLanguage
+            |> Seq.filter (fun entry -> entry.Quality.GetValueOrDefault(1.) > 0.)
+            |> Seq.sortByDescending (fun entry -> entry.Quality.GetValueOrDefault(1.))
+            |> Seq.tryPick (fun entry -> LocalizationPolicy.tryLanguage (string entry.Value)))
+        |> Option.defaultValue LocalizationPolicy.defaultLanguage
+
+    let private recoveryDocuments =
+        let english = lazy (NativeCatalog.core LocalizationPolicy.defaultLanguage)
+
+        LocalizationPolicy.languageOptions
+        |> List.map (fun option ->
+            option.value,
+            lazy
+                (let messages, _ =
+                    LocalizationPolicy.load
+                        option.value
+                        [ english.Value ]
+                        [ NativeCatalog.core option.value ]
+
+                 let text key =
+                     HtmlEncoder.Default.Encode messages[key]
+
+                 let language = HtmlEncoder.Default.Encode option.value
+                 let direction = HtmlEncoder.Default.Encode option.direction
+
+                 $"""<!doctype html>
+<html lang="{language}" dir="{direction}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ClaimGrind</title>
+  </head>
+  <body>
+    <main>
+      <h1 id="sign-in-incomplete" data-sign-in-rate-limited>{text recoveryKey}</h1>
+      <a id="restart-sign-in" href="{AuthMiddleware.loginPath}?language={language}">{text "requesterState.SIGN_IN_REQUIRED.label"}</a>
+      <a href="/">{text "host.recoveryReload"}</a>
+    </main>
+  </body>
+</html>"""
+                 |> Encoding.UTF8.GetBytes))
+        |> Map.ofList
 
     let private busyWithRetry (seconds: string) (context: HttpContext) : Task =
         if
             AuthMiddleware.loginRequest context.Request.Path
             && HttpMethods.IsGet context.Request.Method
         then
+            let language = recoveryLanguage context
             context.Response.StatusCode <- HostFailureReason.status rateLimited
+            context.Response.Headers.ContentLanguage <- StringValues language
             context.Response.Headers.RetryAfter <- StringValues seconds
             RequestLog.hostReason rateLimited context
-
-            let assets = context.RequestServices.GetRequiredService<PublicAssets.Inventory>()
-            let document = Encoding.UTF8.GetString assets.Recovery
-            let start = "<h1 id=\"sign-in-incomplete\">"
-            let heading = document.IndexOf(start, StringComparison.Ordinal)
-
-            let recovery =
-                if heading < 0 then
-                    invalidOp "The sign-in recovery document is missing its heading."
-
-                let finish = document.IndexOf("</h1>", heading, StringComparison.Ordinal)
-
-                document[.. heading - 1]
-                + "<h1 id=\"sign-in-incomplete\" data-sign-in-rate-limited>"
-                + recoveryHeading.Value
-                + document[finish..]
-
-            AuthMiddleware.writeRecovery context (Encoding.UTF8.GetBytes recovery)
+            AuthMiddleware.writeRecovery context recoveryDocuments[language].Value
         else
             (RouteSupport.hostFailure context rateLimited).ExecuteAsync context
 

@@ -1434,7 +1434,7 @@ let tests =
                     changesBeforeAdmission
                         sameRequester
                         voidCase
-                        (Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Voided))
+                        (Refusal.Case(CaseRefusal.NotOffered CaseRequirement.Active))
                 ))
             testCaseAsync
                 "verified upload rechecks erasure"
@@ -1442,7 +1442,7 @@ let tests =
                     changesBeforeAdmission
                         sameRequester
                         eraseCase
-                        (Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Erased))
+                        (Refusal.Case(CaseRefusal.NotOffered CaseRequirement.NotErased))
                 ))
             testCaseAsync
                 "verified upload rechecks expiry and final absence"

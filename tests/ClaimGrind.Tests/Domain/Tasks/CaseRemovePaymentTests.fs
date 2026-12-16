@@ -87,5 +87,7 @@ let tests =
                         (Some(DecisionFacts.fromReplay state))
                         (Binding.CasePayment(target state, operation 9))
                         InputMap.empty
-                    |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Decided)))
+                    |> expectRefusal (
+                        Refusal.Case(CaseRefusal.NotOffered CaseRequirement.WithPayment)
+                    ))
         ]

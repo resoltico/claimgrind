@@ -141,7 +141,7 @@ let private decide context environment (state: DecisionFacts option) binding inp
                         after.Responsible <> before.Responsible
                         && state.Case.Value.Status <> CaseStatus.Opened
                     then
-                        Error(FamilyRules.notOffered state)
+                        Error(FamilyRules.notOffered CaseRequirement.Open)
                     elif
                         (match command.Update.Responsible with
                          | WorkValue.Set id -> not (environment.AssigneeEligible id)

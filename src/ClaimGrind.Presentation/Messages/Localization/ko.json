@@ -1044,6 +1044,11 @@
     "source": "89e09d7f5a5b",
     "machineMade": true
   },
+  "host.recoveryReload": {
+    "text": "ClaimGrind 새로고침",
+    "source": "a8d67083574f",
+    "machineMade": true
+  },
   "host.RATE_LIMITED": {
     "text": "ClaimGrind가 처리 중입니다. 잠시 후 다시 시도하세요.",
     "source": "40db932ff8d4",
@@ -1875,8 +1880,53 @@
     "machineMade": true
   },
   "diagnostic.NOT_OFFERED": {
-    "text": "이 작업을 수행할 수 없습니다. 청구 건 상태: {state}. 최신 청구 건을 검토하세요.",
-    "source": "73e12fd5253c",
+    "text": "이 작업을 수행할 수 없습니다. {requirement} 청구 건의 최신 내용을 확인하세요.",
+    "source": "147ccbcb5694",
+    "machineMade": true
+  },
+  "caseRequirement.ACTIVE.label": {
+    "text": "청구 건이 활성 상태여야 합니다.",
+    "source": "75fe5786fd68",
+    "machineMade": true
+  },
+  "caseRequirement.NOT_ERASED.label": {
+    "text": "청구 건의 데이터가 남아 있어야 합니다.",
+    "source": "b46550588d89",
+    "machineMade": true
+  },
+  "caseRequirement.VOIDED.label": {
+    "text": "청구 건이 무효 상태여야 합니다.",
+    "source": "f960859a6202",
+    "machineMade": true
+  },
+  "caseRequirement.OPEN.label": {
+    "text": "청구 건이 열린 상태여야 합니다.",
+    "source": "339ac70ea61e",
+    "machineMade": true
+  },
+  "caseRequirement.CLOSED.label": {
+    "text": "청구 건이 종료된 상태여야 합니다.",
+    "source": "8c0d2e75fd57",
+    "machineMade": true
+  },
+  "caseRequirement.WITHOUT_DECISION.label": {
+    "text": "청구 건에 지급 결정이 없어야 합니다.",
+    "source": "9e9f2387a6b4",
+    "machineMade": true
+  },
+  "caseRequirement.WITH_DECISION.label": {
+    "text": "청구 건에 지급 결정이 기록되어 있어야 합니다.",
+    "source": "f8c7ffcb5425",
+    "machineMade": true
+  },
+  "caseRequirement.CLOSED_OR_DECIDED.label": {
+    "text": "청구 건이 종료되었거나 지급 결정이 기록되어 있어야 합니다.",
+    "source": "21a05510ab91",
+    "machineMade": true
+  },
+  "caseRequirement.WITH_PAYMENT.label": {
+    "text": "청구 건에 지급 내역이 기록되어 있어야 합니다.",
+    "source": "e6cf7906a578",
     "machineMade": true
   },
   "diagnostic.REMINDER_NOT_OFFERED": {
@@ -6487,6 +6537,11 @@
   "list.disjunction.end": {
     "text": "{before} 또는 {after}",
     "source": "22e8d0be132c",
+    "machineMade": true
+  },
+  "diagnostic.PAYEE_ID_REQUIRED": {
+    "text": "`claimgrind case parties REF`에서 확인한 당사자 ID를 사용하세요.",
+    "source": "31cdc5304625",
     "machineMade": true
   }
 }

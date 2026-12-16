@@ -48,7 +48,12 @@ let private profile directory cli =
     let path = Path.Combine(config, "claimgrind", "profile.json")
     let initial = invoke cli environment configurationArguments
     Expect.equal initial.ExitCode 0 "Published configure writes public settings"
-    Expect.isEmpty initial.StandardOutput "Successful write has no token or secret output"
+
+    Expect.equal
+        (Encoding.UTF8.GetString(initial.StandardOutput).Trim())
+        "Configuration saved."
+        "Successful write reports one confirmation line"
+
     Expect.isEmpty initial.StandardError "Successful write has no diagnostics"
     Expect.equal (File.GetUnixFileMode path) privateMode "Published writer creates 0600 profile"
 
@@ -62,14 +67,25 @@ let private profile directory cli =
     let invalid =
         invoke cli environment [ "configure"; "--service-url"; "http://claims.example.test/" ]
 
-    Expect.equal invalid.ExitCode 3 "Insecure URL is refused"
+    Expect.equal invalid.ExitCode 64 "Insecure URL is refused"
     Expect.sequenceEqual (File.ReadAllBytes path) original "Refused write preserves prior profile"
     let secret = Path.Combine(directory, "secret")
     File.WriteAllText(secret, "SECRET-CONTENT-MUST-NOT-APPEAR")
     File.SetUnixFileMode(secret, UnixFileMode.None)
     environment["CLAIMGRIND_OIDC_CLIENT_SECRET_FILE"] <- secret
     environment["CLAIMGRIND_SERVICE_URL"] <- "https://override.example.test/"
-    let shown = invoke cli environment [ "configure"; "--show" ]
+    let text = invoke cli environment [ "configure"; "--show" ]
+    Expect.equal text.ExitCode 0 "Default text display succeeds"
+    let rendered = Encoding.UTF8.GetString text.StandardOutput
+    Expect.stringContains rendered "Effective language:" "Text identifies the current language"
+
+    Expect.stringContains
+        rendered
+        "https://override.example.test/ (environment)"
+        "Text identifies effective settings and their sources"
+
+    Expect.isFalse (rendered.Contains secret) "Text never exposes the secret-file path"
+    let shown = invoke cli environment [ "configure"; "--show"; "--format"; "json" ]
     Expect.equal shown.ExitCode 0 "Published show needs neither network nor secret-file read"
     let source = Encoding.UTF8.GetString shown.StandardOutput
     Expect.isFalse (source.Contains "SECRET-CONTENT-MUST-NOT-APPEAR") "No secret content in show"
@@ -98,8 +114,8 @@ let private profile directory cli =
             privateMode ||| UnixFileMode.OtherWrite
         ] do
         File.SetUnixFileMode(path, mode)
-        let result = invoke cli environment [ "configure"; "--show" ]
-        Expect.equal result.ExitCode 3 "Writable profile is refused by published reader"
+        let result = invoke cli environment [ "configure"; "--show"; "--format"; "json" ]
+        Expect.equal result.ExitCode 64 "Writable profile is refused by published reader"
         Expect.isOk (Frames.decode result.StandardOutput) "Closed safe configuration failure"
 
     File.SetUnixFileMode(path, privateMode)
@@ -107,8 +123,8 @@ let private profile directory cli =
     environment["CLAIMGRIND_OIDC_ISSUER"] <- "https://identity.example.test/realm"
     environment["CLAIMGRIND_OIDC_CLIENT_ID"] <- "synthetic-cli"
     environment["CLAIMGRIND_CLI_AUTH_MODE"] <- "interactive"
-    let rejected = invoke cli environment [ "configure"; "--show" ]
-    Expect.equal rejected.ExitCode 3 "Complete environment cannot bypass refused profile members"
+    let rejected = invoke cli environment [ "configure"; "--show"; "--format"; "json" ]
+    Expect.equal rejected.ExitCode 64 "Complete environment cannot bypass refused profile members"
 
     Expect.isFalse
         (Encoding.UTF8.GetString(rejected.StandardOutput).Contains "FORBIDDEN-PROFILE-CONTENT")

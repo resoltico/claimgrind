@@ -21,6 +21,7 @@ type HelpTopic =
     | Help
     | Version
     | Schema
+    | Choices
     | Call
     | Batch
     | Shell
@@ -123,7 +124,7 @@ module CliCommands =
             ]
         | CliCommand.Configure ->
             [
-                "configure --show"
+                "configure --show [--format text|json]"
                 "configure --language " + languageChoices
                 "configure --display-locale " + displayChoices
                 "configure --service-url URL --issuer URL --client-id ID --auth-mode interactive|automation [--service-trust-root-file PATH] [--oidc-trust-root-file PATH] [--language "
@@ -140,6 +141,7 @@ module CliCommands =
     let private helpSynopses =
         function
         | HelpTopic.Schema -> synopses CliCommand.Schema
+        | HelpTopic.Choices -> [ "help choices" ]
         | HelpTopic.Version -> synopses CliCommand.Version
         | HelpTopic.Help -> synopses CliCommand.Help
         | HelpTopic.Call -> synopses CliCommand.Call @ protocolSynopses

@@ -71,10 +71,29 @@ module InputIssues =
         |> Option.get
 
 [<RequireQualifiedAccess>]
+type CaseRequirement =
+    | Active
+    | NotErased
+    | Voided
+    | Open
+    | Closed
+    | WithoutDecision
+    | WithDecision
+    | ClosedOrDecided
+    | WithPayment
+
+module CaseRequirement =
+    let vocabulary =
+        Vocabulary.ofUnion<CaseRequirement> "caseRequirement" TokenCasing.ScreamingSnake None
+
+    let messageId requirement =
+        Vocabulary.messageKey vocabulary requirement "label"
+
+[<RequireQualifiedAccess>]
 type CaseRefusal =
     | AssigneeUnavailable
     | FamilyChanged
-    | NotOffered of state: CaseHeadline
+    | NotOffered of requirement: CaseRequirement
     | CorrectionRequiresExistingValue
     | PaymentNotFound
     | PartyLimit

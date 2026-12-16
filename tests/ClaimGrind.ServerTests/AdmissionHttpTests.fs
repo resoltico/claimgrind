@@ -10,6 +10,9 @@ open ClaimGrind.Server
 open Microsoft.AspNetCore.Http
 open Microsoft.AspNetCore.Http.Features
 open System.Reflection
+open System.Net.Http
+open Microsoft.AspNetCore.Builder
+open Microsoft.AspNetCore.TestHost
 open System.Threading.RateLimiting
 open Microsoft.Extensions.DependencyInjection
 open ClaimGrind.Application
@@ -18,6 +21,7 @@ open ClaimGrind.Application.Reads
 open ClaimGrind.Application.Execution
 open ClaimGrind.Application.Verification
 open ClaimGrind.Domain
+open ClaimGrind.Presentation
 open ClaimGrind.TestSupport
 open ClaimGrind.TestSupport.TestServerFixture
 
@@ -562,11 +566,94 @@ let private promotedCookieTransfer () =
                 Expect.isNone closed "Disposed admission remains closed"
     }
 
+let private localizedLoginSaturation () =
+    task {
+        let builder = WebApplication.CreateBuilder()
+        builder.WebHost.UseTestServer() |> ignore
+
+        RateLimits.configure
+            {
+                CorePermitLimit = 1
+                CoreQueueLimit = 0
+                LoginPermitLimit = 1
+            }
+            builder.Services
+
+        use application = builder.Build()
+        application.UseRateLimiter() |> ignore
+
+        application
+            .MapGet(AuthMiddleware.loginPath, Func<string>(fun () -> "login admitted"))
+            .RequireRateLimiting("login")
+        |> ignore
+
+        do! application.StartAsync()
+        use browser = application.GetTestClient()
+        use! admitted = browser.GetAsync AuthMiddleware.loginPath
+        Expect.equal (int admitted.StatusCode) 200 "The first login consumes the available permit"
+
+        for path, acceptedLanguages, language, direction in
+            [
+                "/auth/login?language=ar", "de;q=1.0", "ar", "rtl"
+                "/auth/login?language=%3Cimg%3E", "ja;q=0.2, de-DE;q=0.8, ar;q=0", "de", "ltr"
+            ] do
+            use request = new HttpRequestMessage(HttpMethod.Get, path)
+            request.Headers.AcceptLanguage.ParseAdd acceptedLanguages
+            use! response = browser.SendAsync request
+            let! document = response.Content.ReadAsStringAsync()
+
+            Expect.equal
+                (int response.StatusCode)
+                429
+                "The login policy serves a temporary recovery document"
+
+            Expect.isSome (Option.ofObj response.Headers.RetryAfter) "The retry window is preserved"
+
+            Expect.isTrue
+                (nonNull response.Headers.CacheControl).NoStore
+                "Recovery cannot be cached"
+
+            Expect.equal
+                (Seq.toList response.Content.Headers.ContentLanguage)
+                [ language ]
+                "The response declares its negotiated language"
+
+            Expect.stringContains
+                document
+                $"<html lang=\"{language}\" dir=\"{direction}\">"
+                "Language and direction work without client JavaScript"
+
+            let english = NativeCatalog.core LocalizationPolicy.defaultLanguage
+
+            let messages, _ =
+                LocalizationPolicy.load language [ english ] [ NativeCatalog.core language ]
+
+            let heading =
+                System.Text.Encodings.Web.HtmlEncoder.Default.Encode messages["host.RATE_LIMITED"]
+
+            Expect.stringContains
+                document
+                ($"<h1 id=\"sign-in-incomplete\" data-sign-in-rate-limited>{heading}</h1>")
+                "The localized heading keeps the rate-limit marker"
+
+            Expect.stringContains
+                document
+                $"href=\"/auth/login?language={language}\""
+                "The restart link retains the selected language"
+
+            Expect.isFalse
+                (document.Contains "<img>")
+                "An unsupported query value is omitted from the template"
+    }
+
 [<Tests>]
 let tests =
     testList
         "HTTP admission pressure"
         [
+            testCaseAsync
+                "rate-limited sign-in renders localized recovery without browser assets"
+                (async { do! localizedLoginSaturation () |> Async.AwaitTask })
             testCaseAsync
                 "promoted cookie acquisition rechecks cancellation before callback transfer"
                 (async { do! promotedCookieTransfer () |> Async.AwaitTask })

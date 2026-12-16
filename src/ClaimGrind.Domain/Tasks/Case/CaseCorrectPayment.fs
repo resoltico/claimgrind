@@ -125,7 +125,7 @@ let private replace entry ((date, money), (direction, reference, payee)) =
     |> Result.defaultWith invalidOp
 
 let private gate =
-    CaseRules.gate false (fun state ->
+    CaseRules.gate false CaseRequirement.WithPayment (fun state ->
         state.Case.Value.Content
         |> Option.exists (fun content -> content.Finance.PaymentCount > 0L))
     |> CaseRules.writable

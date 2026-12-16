@@ -119,12 +119,15 @@ let private boundaries () =
     add 22 environment state details
     |> expectRefusal (Refusal.Case CaseRefusal.PartyLimit)
 
-    for lifecycle, headline in
-        [ Lifecycle.Voided, CaseHeadline.Voided; Lifecycle.Erased, CaseHeadline.Erased ] do
+    for lifecycle, requirement in
+        [
+            Lifecycle.Voided, CaseRequirement.Active
+            Lifecycle.Erased, CaseRequirement.NotErased
+        ] do
         let inactive = setCase lifecycle CaseStatus.Opened openCase
 
         add 3 environment inactive details
-        |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered headline))
+        |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered requirement))
 
     let closed = setCase Lifecycle.Active CaseStatus.Closed openCase
     add 3 environment closed details |> accepted |> ignore

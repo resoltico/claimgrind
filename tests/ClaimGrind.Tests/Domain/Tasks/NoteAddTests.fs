@@ -41,10 +41,10 @@ let tests =
 
                     Expect.equal after.Notes.Count 1 "Aggregate tracks note identity")
             testCase "voided and erased parents refuse at the selected state" (fun () ->
-                for lifecycle, headline in
+                for lifecycle, requirement in
                     [
-                        Lifecycle.Voided, CaseHeadline.Voided
-                        Lifecycle.Erased, CaseHeadline.Erased
+                        Lifecycle.Voided, CaseRequirement.Active
+                        Lifecycle.Erased, CaseRequirement.NotErased
                     ] do
                     let state = family () |> setCase lifecycle CaseStatus.Opened
 
@@ -54,7 +54,7 @@ let tests =
                         (Some(DecisionFacts.fromReplay state))
                         (Binding.NoteNew(target state))
                         (inputs [ text InputTarget.NoteText "note" ])
-                    |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered headline)))
+                    |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered requirement)))
             testCase "text admission and identity reuse are enforced" (fun () ->
                 let state = family ()
                 let binding = Binding.NoteNew(target state)

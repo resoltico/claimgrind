@@ -22,10 +22,7 @@ module CaseTotalsScreen =
         |> Option.defaultValue (PresentedValue.Absent "label.notRecorded")
 
     let private count (item: CurrencyTotal option) =
-        item
-        |> Option.map _.Cases
-        |> Option.map PresentedValue.Count
-        |> Option.defaultValue (PresentedValue.Absent "label.notRecorded")
+        item |> Option.map _.Cases |> Option.defaultValue 0L |> PresentedValue.Count
 
     type private PresentedCurrency =
         {

@@ -81,7 +81,7 @@ let private caseReply =
                 |> List.map (fun kind ->
                     {
                         CaseTaskRefusal.Act = kind
-                        Reason = Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Undecided)
+                        Reason = Refusal.Case(CaseRefusal.NotOffered CaseRequirement.Closed)
                     })
 
             CaseAdvice.create offers HistoryAccess.None blocked

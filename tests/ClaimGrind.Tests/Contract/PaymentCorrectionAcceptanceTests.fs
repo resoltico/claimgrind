@@ -255,7 +255,16 @@ let tests =
                         let state = paid |> setCase lifecycle status
 
                         correct 5 3 "2026-02-03" "20" "EUR" state
-                        |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered headline)))
+                        |> expectRefusal (
+                            Refusal.Case(
+                                CaseRefusal.NotOffered(
+                                    if headline = CaseHeadline.Erased then
+                                        CaseRequirement.NotErased
+                                    else
+                                        CaseRequirement.Active
+                                )
+                            )
+                        ))
             testCase
                 "saturated case and selected payment revisions refuse before increment"
                 (fun () ->

@@ -78,7 +78,7 @@ let check inputs =
         inputs
 
 let private gate =
-    CaseRules.gate false (fun state ->
+    CaseRules.gate false CaseRequirement.ClosedOrDecided (fun state ->
         state.Case.Value.Status = CaseStatus.Closed
         || (state.Case.Value.Content
             |> Option.exists (fun content -> content.Finance.Decision.IsSome)))

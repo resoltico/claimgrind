@@ -240,8 +240,14 @@ module TaskAffordances =
                     "HUMAN_ACCOUNT_REQUIRED"
                     (Map.ofList
                         [ "capability", ScreenEntries.code Capability.vocabulary capability ])
-            | Refusal.Case(CaseRefusal.NotOffered state) ->
-                diagnostic "NOT_OFFERED" (Map.ofList [ "state", PresentedValue.State(state, None) ])
+            | Refusal.Case(CaseRefusal.NotOffered requirement) ->
+                diagnostic
+                    "NOT_OFFERED"
+                    (Map.ofList
+                        [
+                            "requirement",
+                            PresentedValue.Message(CaseRequirement.messageId requirement)
+                        ])
             | Refusal.RegisterMaintenance -> diagnostic "REGISTER_MAINTENANCE" Map.empty
             | _ ->
                 invalidArg

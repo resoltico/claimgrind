@@ -41,7 +41,7 @@ type CliInvocation =
     | Batch
     | Shell
     | Recovery of RecoveryInvocation
-    | Configure of Map<CliSetting, string> option
+    | Configure of ConfigurationInvocation
     | Verb of string list
 
 module CliInvocations =
@@ -217,6 +217,17 @@ module CliInvocations =
                     admitted (RecoveryAction.Attempt(RecoveryAttemptAction.Check, attempt)))
             | _ -> Error(UsageError.MissingOperand "list | check ATTEMPT_ID"))
 
+    let private admitConfigure arguments =
+        match List.partition ((=) "--show") arguments with
+        | [], _ -> CliConfigure.admit arguments
+        | [ _ ], formatArguments ->
+            options formatArguments
+            |> Result.bind (fun (operands, format) ->
+                match operands with
+                | [] -> Ok(ConfigurationInvocation.Show(format = Some "json"))
+                | argument :: _ -> Error(unexpectedArgument argument))
+        | _ -> Error(UsageError.DuplicateOption "--show")
+
     let private admitCommand command tail =
         match tail with
         | [ flag ] when List.contains flag CliCommands.aliases ->
@@ -234,7 +245,7 @@ module CliInvocations =
             | CliCommand.Schema -> admitSchema tail
             | CliCommand.Call -> noArguments CliInvocation.Call tail
             | CliCommand.Recovery -> admitRecovery tail
-            | CliCommand.Configure -> CliConfigure.admit tail |> Result.map CliInvocation.Configure
+            | CliCommand.Configure -> admitConfigure tail |> Result.map CliInvocation.Configure
             | CliCommand.Shell -> noArguments CliInvocation.Shell tail
             | CliCommand.Batch -> noArguments CliInvocation.Batch tail
 
@@ -358,10 +369,8 @@ module CliInvocations =
 
             let command =
                 match command with
-                | "configure" :: [ flag ] when
-                    flag = "--show" || List.contains flag CliCommands.aliases
-                    ->
-                    command
+                | "configure" :: tail when List.contains "--show" tail -> command
+                | "configure" :: [ flag ] when List.contains flag CliCommands.aliases -> command
                 | "configure" :: _ -> VerbOptions.insertOptions flags command
                 | _ -> command
 

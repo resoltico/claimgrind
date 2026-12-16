@@ -24,6 +24,36 @@
     "source": "b52b0a24f7df",
     "machineMade": true
   },
+  "cli.configuration.saved": {
+    "text": "Configuración guardada.",
+    "source": "6b5b3c69e02d",
+    "machineMade": true
+  },
+  "cli.configuration.profileFile": {
+    "text": "Archivo de perfil: {path}",
+    "source": "11665a7c5694",
+    "machineMade": true
+  },
+  "cli.configuration.language": {
+    "text": "Idioma efectivo: {value} ({source})",
+    "source": "eefa4bb59ba1",
+    "machineMade": true
+  },
+  "cli.configuration.displayLocale": {
+    "text": "Configuración regional de visualización efectiva: {value} ({source})",
+    "source": "f69657508c3e",
+    "machineMade": true
+  },
+  "cli.configuration.present": {
+    "text": "Presente",
+    "source": "43f9b89c0b9d",
+    "machineMade": true
+  },
+  "cli.configuration.unset": {
+    "text": "Sin definir",
+    "source": "8d2dd4e8c7ca",
+    "machineMade": true
+  },
   "cli.configurationIssue": {
     "text": "{setting}: {issue}.",
     "source": "400400a0cc9b",
@@ -777,6 +807,16 @@
   "cli.help.option.erasureTokenFile": {
     "text": "Cargue el token de comprobación desde un archivo UTF-8. La comprobación interactiva y la vista previa leen el expediente actual.",
     "source": "e930fbd5e0d5",
+    "machineMade": true
+  },
+  "cli.help.choices": {
+    "text": "Códigos de país y moneda que admite ClaimGrind.",
+    "source": "a85512039b7f",
+    "machineMade": true
+  },
+  "cli.help.codeChoices": {
+    "text": "Consulte {command} para ver los códigos admitidos.",
+    "source": "3d518cbe23e8",
     "machineMade": true
   }
 }

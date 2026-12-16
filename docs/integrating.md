@@ -190,6 +190,9 @@ An `Affordance` carries `task`, `labelId`, `binding`, scalar-or-null `seeds`, `e
 `choices` and `blocked`. The task-discriminated union associates each operation with its binding
 shape and its declared editable input IDs. A particular control may offer a subset. Read task kind,
 endpoint, consequence, creation and input metadata from `taskDefinitions`.
+A blocked case action can return `NOT_OFFERED` with a `requirement` code. For example, `CLOSED`
+means that the case must be closed before the action can run. HUMAN replies describe the same
+requirement in their advice message.
 Operation bindings, creation basis, revision bounds, fixed-seed policy, correction-field activation and
 scope-selection rules are supplied by shared declarations. Native acquisition uses the pure
 `SubmissionAssembly` facade; browser acquisition interprets generated `taskDefinitions.binding`,
@@ -773,6 +776,8 @@ claimgrind schema response
 ```
 
 Human verbs, `call`, `batch`, `shell` and recovery commands are documented by their own help topics.
+`configure --show` displays the effective settings and their sources in text. Use `--format json`
+when reading the settings from a script.
 Text reads show the data, any core recommendation and a command for the next page when available.
 Use `--actions` to print the available commands with a case reference or row number in a shell comment.
 Supply the requested values for placeholders. Use `--dry-run` to check authored values without
@@ -853,6 +858,7 @@ shell quoting alone does not change option classification. A separate named valu
 value and before the `--` marker. For example,
 `claimgrind people list --text='--urgent'` preserves the exact text filter. Repeated choices and
 collection rows use repeated assigned options, such as `--lifecycle=active --lifecycle=voided`.
+Run `claimgrind help choices` to list the supported country and currency codes.
 
 `--` ends option parsing. Put options before the marker. Tokens after it are operands, and each
 operand still has to satisfy its normal validation. The CLI inserts profile defaults before the
@@ -875,7 +881,7 @@ After `--` they are ordinary arguments. Use `--display-locale`, `CLAIMGRIND_DISP
 or `claimgrind configure --display-locale de-DE`. The finite shared display-locale catalog is printed
 in command help. Selection uses flag, environment, profile `displayLocale`, then the selected
 language's regional default. An explicit unsupported selected locale refuses visibly, including
-offline preparation. `claimgrind configure --show` reports the effective display locale and its source.
+offline preparation. `claimgrind configure --show` reports effective public settings and their sources, including the display locale. Use `claimgrind configure --show --format json` for machine-readable output.
 
 The wording selection uses `--language`, `CLAIMGRIND_LANGUAGE`, profile `language`, then `LC_ALL`,
 `LC_MESSAGES` and `LANG` through supported language matching. For example,

@@ -89,7 +89,8 @@ let tests =
                         "trailing dot.", "trailing dot"
                         "A (B), C & D's + E.txt", "A (B), C & D's + E.txt"
                         "a ? b.txt", "a b.txt"
-                        "dir/sub\\Arrival\u2003\u00A0Photo.jpg", "Arrival_Photo.jpg"
+                        "dir/sub\\Arrival\u2003\u00A0Photo.jpg", "subArrival_Photo.jpg"
+                        "back\\slash.txt", "backslash.txt"
                         "Re\u0301sume\u0301.txt", "Résumé.txt"
                         "safe\r\n\u202Ename.txt", "safename.txt"
                         "...", "attachment"
@@ -107,6 +108,17 @@ let tests =
                         (name expected)
                         canonical
                         "The canonical basename re-admits unchanged")
+
+            testCase "normalization alone does not produce an attachment rename notice" (fun () ->
+                let supplied = "Cafe\u0301.txt"
+
+                Expect.isNone
+                    (AttachmentName.change supplied (name supplied))
+                    "Canonically equivalent names are displayed once"
+
+                Expect.isSome
+                    (AttachmentName.change "back\\slash.txt" (name "back\\slash.txt"))
+                    "Removing a visible character still produces a rename notice")
 
             testCase "shortening preserves complete graphemes and usable extension" (fun () ->
                 let stem = String.replicate 39 "a\u0301\u0304"
@@ -434,7 +446,7 @@ let tests =
 
                     decide human handler false voided
                     |> TaskBuilders.expectRefusal (
-                        Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Voided)
+                        Refusal.Case(CaseRefusal.NotOffered CaseRequirement.Active)
                     )
 
                     decide human handler true openCase

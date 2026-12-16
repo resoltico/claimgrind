@@ -1044,6 +1044,11 @@
     "source": "89e09d7f5a5b",
     "machineMade": true
   },
+  "host.recoveryReload": {
+    "text": "ClaimGrind を再読み込み",
+    "source": "a8d67083574f",
+    "machineMade": true
+  },
   "host.RATE_LIMITED": {
     "text": "ClaimGrindが混み合っています。少し待ってから再試行してください。",
     "source": "40db932ff8d4",
@@ -1875,8 +1880,53 @@
     "machineMade": true
   },
   "diagnostic.NOT_OFFERED": {
-    "text": "この操作は利用できません。案件の状態：{state}。最新の案件を確認してください。",
-    "source": "73e12fd5253c",
+    "text": "この操作は利用できません。{requirement} 最新の案件を確認してください。",
+    "source": "147ccbcb5694",
+    "machineMade": true
+  },
+  "caseRequirement.ACTIVE.label": {
+    "text": "案件が有効である必要があります。",
+    "source": "75fe5786fd68",
+    "machineMade": true
+  },
+  "caseRequirement.NOT_ERASED.label": {
+    "text": "案件のデータが残っている必要があります。",
+    "source": "b46550588d89",
+    "machineMade": true
+  },
+  "caseRequirement.VOIDED.label": {
+    "text": "案件が無効になっている必要があります。",
+    "source": "f960859a6202",
+    "machineMade": true
+  },
+  "caseRequirement.OPEN.label": {
+    "text": "案件が対応中である必要があります。",
+    "source": "339ac70ea61e",
+    "machineMade": true
+  },
+  "caseRequirement.CLOSED.label": {
+    "text": "案件が終了している必要があります。",
+    "source": "8c0d2e75fd57",
+    "machineMade": true
+  },
+  "caseRequirement.WITHOUT_DECISION.label": {
+    "text": "案件に支払決定がないことが条件です。",
+    "source": "9e9f2387a6b4",
+    "machineMade": true
+  },
+  "caseRequirement.WITH_DECISION.label": {
+    "text": "案件に支払決定が記録されている必要があります。",
+    "source": "f8c7ffcb5425",
+    "machineMade": true
+  },
+  "caseRequirement.CLOSED_OR_DECIDED.label": {
+    "text": "案件が終了しているか、支払決定が記録されている必要があります。",
+    "source": "21a05510ab91",
+    "machineMade": true
+  },
+  "caseRequirement.WITH_PAYMENT.label": {
+    "text": "案件に支払が記録されている必要があります。",
+    "source": "e6cf7906a578",
     "machineMade": true
   },
   "diagnostic.REMINDER_NOT_OFFERED": {
@@ -6487,6 +6537,11 @@
   "list.disjunction.end": {
     "text": "{before}、または{after}",
     "source": "22e8d0be132c",
+    "machineMade": true
+  },
+  "diagnostic.PAYEE_ID_REQUIRED": {
+    "text": "`claimgrind case parties REF` で表示される関係者 ID を使用してください。",
+    "source": "31cdc5304625",
     "machineMade": true
   }
 }

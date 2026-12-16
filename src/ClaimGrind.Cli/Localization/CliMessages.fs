@@ -32,6 +32,8 @@ type CliMessage =
     | [<MessageKey("cli.help.option.file")>] FileOption
     | [<MessageKey("cli.help.option.confirm")>] ConfirmOption
     | [<MessageKey("cli.help.option.output")>] OutputOption
+    | [<MessageKey("cli.help.choices")>] HelpChoices
+    | [<MessageKey("cli.help.codeChoices")>] CodeChoices of command: string
     | [<MessageKey("cli.help.option.erasureTokenFile")>] ErasureTokenFileOption
     | [<MessageKey("cli.help.option.all")>] AllOption
     | [<MessageKey("cli.help.option.preview")>] PreviewOption
@@ -121,6 +123,16 @@ type CliMessage =
     | [<MessageKey("cli.delivery.unresolved")>] UnresolvedDelivery of
         retryCommand: string *
         statusCommand: string
+    | [<MessageKey("cli.configuration.saved")>] ConfigurationSaved
+    | [<MessageKey("cli.configuration.profileFile")>] ConfigurationProfileFile of path: string
+    | [<MessageKey("cli.configuration.language")>] ConfigurationLanguage of
+        value: string *
+        source: string
+    | [<MessageKey("cli.configuration.displayLocale")>] ConfigurationDisplayLocale of
+        value: string *
+        source: string
+    | [<MessageKey("cli.configuration.present")>] ConfigurationPresent
+    | [<MessageKey("cli.configuration.unset")>] ConfigurationUnset
     | [<MessageKey("cli.configurationIssue")>] ConfigurationIssue of setting: string * issue: string
     | [<MessageKey("label.characterWarning")>] CharacterWarning of characters: string
     | [<MessageKey("cli.help.call")>] HelpCall of documentation: string

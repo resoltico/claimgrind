@@ -117,7 +117,7 @@ let tests =
                                 (InputTarget.Field BusinessField.ResponsibleActor)
                                 (ActorId.format actorId)
                         ])
-                |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Closed))
+                |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered CaseRequirement.Open))
 
                 let offer =
                     Update.availability environment (Some(DecisionFacts.fromReplay state)) binding

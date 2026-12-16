@@ -1044,6 +1044,11 @@
     "source": "89e09d7f5a5b",
     "machineMade": true
   },
+  "host.recoveryReload": {
+    "text": "ClaimGrind neu laden",
+    "source": "a8d67083574f",
+    "machineMade": true
+  },
   "host.RATE_LIMITED": {
     "text": "ClaimGrind ist beschäftigt. Versuchen Sie es in einem Moment erneut.",
     "source": "40db932ff8d4",
@@ -1875,8 +1880,53 @@
     "machineMade": true
   },
   "diagnostic.NOT_OFFERED": {
-    "text": "Diese Aktion ist nicht verfügbar. Fallstatus: {state}. Prüfen Sie den neuesten Fallstand.",
-    "source": "73e12fd5253c",
+    "text": "Diese Aktion ist nicht verfügbar. {requirement} Prüfen Sie den aktuellen Fall.",
+    "source": "147ccbcb5694",
+    "machineMade": true
+  },
+  "caseRequirement.ACTIVE.label": {
+    "text": "Der Fall muss aktiv sein.",
+    "source": "75fe5786fd68",
+    "machineMade": true
+  },
+  "caseRequirement.NOT_ERASED.label": {
+    "text": "Die Daten des Falls müssen noch vorhanden sein.",
+    "source": "b46550588d89",
+    "machineMade": true
+  },
+  "caseRequirement.VOIDED.label": {
+    "text": "Der Fall muss storniert sein.",
+    "source": "f960859a6202",
+    "machineMade": true
+  },
+  "caseRequirement.OPEN.label": {
+    "text": "Der Fall muss offen sein.",
+    "source": "339ac70ea61e",
+    "machineMade": true
+  },
+  "caseRequirement.CLOSED.label": {
+    "text": "Der Fall muss geschlossen sein.",
+    "source": "8c0d2e75fd57",
+    "machineMade": true
+  },
+  "caseRequirement.WITHOUT_DECISION.label": {
+    "text": "Für den Fall darf keine Zahlungsentscheidung vorliegen.",
+    "source": "9e9f2387a6b4",
+    "machineMade": true
+  },
+  "caseRequirement.WITH_DECISION.label": {
+    "text": "Für den Fall muss eine Zahlungsentscheidung erfasst sein.",
+    "source": "f8c7ffcb5425",
+    "machineMade": true
+  },
+  "caseRequirement.CLOSED_OR_DECIDED.label": {
+    "text": "Der Fall muss geschlossen sein oder eine erfasste Zahlungsentscheidung haben.",
+    "source": "21a05510ab91",
+    "machineMade": true
+  },
+  "caseRequirement.WITH_PAYMENT.label": {
+    "text": "Für den Fall muss eine Zahlung erfasst sein.",
+    "source": "e6cf7906a578",
     "machineMade": true
   },
   "diagnostic.REMINDER_NOT_OFFERED": {
@@ -6487,6 +6537,11 @@
   "list.disjunction.end": {
     "text": "{before} oder {after}",
     "source": "22e8d0be132c",
+    "machineMade": true
+  },
+  "diagnostic.PAYEE_ID_REQUIRED": {
+    "text": "Verwenden Sie eine Partei-ID aus `claimgrind case parties REF`.",
+    "source": "31cdc5304625",
     "machineMade": true
   }
 }

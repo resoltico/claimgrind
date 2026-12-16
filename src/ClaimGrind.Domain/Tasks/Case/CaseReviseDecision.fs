@@ -30,7 +30,7 @@ let check inputs =
     Parsing.check (CaseParsing.values >> parse CaseAdmission.offline) inputs
 
 let private gate =
-    CaseRules.gate true (fun state ->
+    CaseRules.gate true CaseRequirement.WithDecision (fun state ->
         state.Case.Value.Content
         |> Option.exists (fun content -> content.Finance.Decision.IsSome))
 

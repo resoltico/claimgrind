@@ -59,7 +59,8 @@ let check inputs =
     Parsing.check (parse NoteText.admit) inputs
 
 let private gate =
-    CaseRules.gate false (fun state -> state.Case.Value.Handling = Handling.Open)
+    CaseRules.gate false CaseRequirement.Open (fun state ->
+        state.Case.Value.Handling = Handling.Open)
 
 let availability environment state binding =
     let offered =

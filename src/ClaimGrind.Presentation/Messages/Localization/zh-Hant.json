@@ -1044,6 +1044,11 @@
     "source": "89e09d7f5a5b",
     "machineMade": true
   },
+  "host.recoveryReload": {
+    "text": "重新載入 ClaimGrind",
+    "source": "a8d67083574f",
+    "machineMade": true
+  },
   "host.RATE_LIMITED": {
     "text": "ClaimGrind 正忙。請稍後重試。",
     "source": "40db932ff8d4",
@@ -1875,8 +1880,53 @@
     "machineMade": true
   },
   "diagnostic.NOT_OFFERED": {
-    "text": "此操作不可用。案件狀態：{state}。請審閱最新案件。",
-    "source": "73e12fd5253c",
+    "text": "無法執行此操作。{requirement} 請查看案件的最新狀態。",
+    "source": "147ccbcb5694",
+    "machineMade": true
+  },
+  "caseRequirement.ACTIVE.label": {
+    "text": "案件必須處於有效狀態。",
+    "source": "75fe5786fd68",
+    "machineMade": true
+  },
+  "caseRequirement.NOT_ERASED.label": {
+    "text": "案件資料必須仍然保留。",
+    "source": "b46550588d89",
+    "machineMade": true
+  },
+  "caseRequirement.VOIDED.label": {
+    "text": "案件必須已作廢。",
+    "source": "f960859a6202",
+    "machineMade": true
+  },
+  "caseRequirement.OPEN.label": {
+    "text": "案件必須處於開放狀態。",
+    "source": "339ac70ea61e",
+    "machineMade": true
+  },
+  "caseRequirement.CLOSED.label": {
+    "text": "案件必須已結案。",
+    "source": "8c0d2e75fd57",
+    "machineMade": true
+  },
+  "caseRequirement.WITHOUT_DECISION.label": {
+    "text": "案件必須尚無賠付決定。",
+    "source": "9e9f2387a6b4",
+    "machineMade": true
+  },
+  "caseRequirement.WITH_DECISION.label": {
+    "text": "案件必須已有記錄的賠付決定。",
+    "source": "f8c7ffcb5425",
+    "machineMade": true
+  },
+  "caseRequirement.CLOSED_OR_DECIDED.label": {
+    "text": "案件必須已結案或已有記錄的賠付決定。",
+    "source": "21a05510ab91",
+    "machineMade": true
+  },
+  "caseRequirement.WITH_PAYMENT.label": {
+    "text": "案件必須已有記錄的付款。",
+    "source": "e6cf7906a578",
     "machineMade": true
   },
   "diagnostic.REMINDER_NOT_OFFERED": {
@@ -6487,6 +6537,11 @@
   "list.disjunction.end": {
     "text": "{before}或{after}",
     "source": "22e8d0be132c",
+    "machineMade": true
+  },
+  "diagnostic.PAYEE_ID_REQUIRED": {
+    "text": "請使用 `claimgrind case parties REF` 列出的當事方 ID。",
+    "source": "31cdc5304625",
     "machineMade": true
   }
 }

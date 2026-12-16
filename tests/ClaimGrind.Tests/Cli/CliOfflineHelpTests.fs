@@ -271,3 +271,22 @@ let wording =
             (Encoding.UTF8.GetString jpy.StandardError)
             "Use whole numbers for JPY."
             "The diagnostic names the currency")
+
+[<Tests>]
+let choiceHelp =
+    testCase "case opening help links to a standalone CLI code list" (fun () ->
+        let openHelp = invoke [ "case"; "open"; "--help" ] None
+        let output = Encoding.UTF8.GetString openHelp.StandardOutput
+
+        Expect.stringContains
+            output
+            "claimgrind help choices"
+            "The command points to the code list"
+
+        Expect.isFalse (output.Contains "AED AFN ALL") "The command help stays compact"
+
+        let choices = invoke [ "help"; "choices" ] None
+        let output = Encoding.UTF8.GetString choices.StandardOutput
+        Expect.equal choices.ExitCode 0 "The listing is available offline"
+        Expect.stringContains output "ISO 3166-1" "Country codes have their own heading"
+        Expect.stringContains output "AED AFN ALL" "Currency codes are present")

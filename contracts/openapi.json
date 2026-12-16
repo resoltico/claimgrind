@@ -19751,24 +19751,24 @@
           "action": {
             "const": "REVIEW_LATEST"
           },
-          "state": {
+          "requirement": {
             "enum": [
-              "ERASED",
+              "ACTIVE",
+              "NOT_ERASED",
               "VOIDED",
+              "OPEN",
               "CLOSED",
-              "NO_PAYMENT_DUE",
-              "PAYABLE_COVERED",
-              "OVERPAID",
-              "PARTLY_PAID",
-              "DECIDED",
-              "UNDECIDED"
+              "WITHOUT_DECISION",
+              "WITH_DECISION",
+              "CLOSED_OR_DECIDED",
+              "WITH_PAYMENT"
             ]
           }
         },
         "required": [
           "code",
           "action",
-          "state"
+          "requirement"
         ]
       },
       "CaseActAvailabilityReason.REGISTER_MAINTENANCE": {
@@ -25300,24 +25300,24 @@
           "action": {
             "const": "REVIEW_LATEST"
           },
-          "state": {
+          "requirement": {
             "enum": [
-              "ERASED",
+              "ACTIVE",
+              "NOT_ERASED",
               "VOIDED",
+              "OPEN",
               "CLOSED",
-              "NO_PAYMENT_DUE",
-              "PAYABLE_COVERED",
-              "OVERPAID",
-              "PARTLY_PAID",
-              "DECIDED",
-              "UNDECIDED"
+              "WITHOUT_DECISION",
+              "WITH_DECISION",
+              "CLOSED_OR_DECIDED",
+              "WITH_PAYMENT"
             ]
           }
         },
         "required": [
           "code",
           "action",
-          "state"
+          "requirement"
         ]
       },
       "DataRejection.OPERATION_CLOCK_UNAVAILABLE": {
@@ -28622,6 +28622,7 @@
             "PAYMENT_AMOUNT_POSITIVE": "#/components/schemas/InputIssue.TEXT_REQUIRED",
             "PAYMENT_DIRECTION_FORMAT": "#/components/schemas/InputIssue.TEXT_REQUIRED",
             "PAYMENT_TOTAL_RANGE": "#/components/schemas/InputIssue.TEXT_REQUIRED",
+            "PAYEE_ID_REQUIRED": "#/components/schemas/InputIssue.TEXT_REQUIRED",
             "PAYEE_UNAVAILABLE": "#/components/schemas/InputIssue.TEXT_REQUIRED",
             "CLOSURE_OUTCOME_FORMAT": "#/components/schemas/InputIssue.TEXT_REQUIRED",
             "PAYMENT_ID_REQUIRED": "#/components/schemas/InputIssue.TEXT_REQUIRED",
@@ -28877,6 +28878,7 @@
               "PAYMENT_AMOUNT_POSITIVE",
               "PAYMENT_DIRECTION_FORMAT",
               "PAYMENT_TOTAL_RANGE",
+              "PAYEE_ID_REQUIRED",
               "PAYEE_UNAVAILABLE",
               "CLOSURE_OUTCOME_FORMAT",
               "PAYMENT_ID_REQUIRED"
@@ -40385,24 +40387,24 @@
           "action": {
             "const": "REVIEW_LATEST"
           },
-          "state": {
+          "requirement": {
             "enum": [
-              "ERASED",
+              "ACTIVE",
+              "NOT_ERASED",
               "VOIDED",
+              "OPEN",
               "CLOSED",
-              "NO_PAYMENT_DUE",
-              "PAYABLE_COVERED",
-              "OVERPAID",
-              "PARTLY_PAID",
-              "DECIDED",
-              "UNDECIDED"
+              "WITHOUT_DECISION",
+              "WITH_DECISION",
+              "CLOSED_OR_DECIDED",
+              "WITH_PAYMENT"
             ]
           }
         },
         "required": [
           "code",
           "action",
-          "state"
+          "requirement"
         ]
       },
       "ScopedDiagnostic.OPERATION_CLOCK_UNAVAILABLE": {

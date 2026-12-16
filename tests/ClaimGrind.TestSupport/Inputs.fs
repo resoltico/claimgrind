@@ -64,14 +64,18 @@ let workView (state: CaseState<CaseFields>) : CaseWorkView =
 
 /// A complete transport fixture; policy tests assert literal reasons from the actual service.
 let caseAdvice state =
-    let headline = CaseHeadline.ofCase state
+    let requirement =
+        match CaseState.lifecycle state with
+        | Lifecycle.Active -> CaseRequirement.Closed
+        | Lifecycle.Voided -> CaseRequirement.Active
+        | Lifecycle.Erased -> CaseRequirement.NotErased
 
     let blocked =
         CaseAdvice.taskIds
         |> List.map (fun act ->
             {
                 CaseTaskRefusal.Act = act
-                Reason = Refusal.Case(CaseRefusal.NotOffered headline)
+                Reason = Refusal.Case(CaseRefusal.NotOffered requirement)
             })
 
     CaseAdvice.create [] HistoryAccess.None blocked |> Result.defaultWith invalidOp

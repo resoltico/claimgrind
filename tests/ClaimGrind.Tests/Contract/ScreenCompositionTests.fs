@@ -338,7 +338,7 @@ let redesignDeclarations =
                             (Some refusal)
                         |> TaskOffer.forBinding declaration.Id binding
 
-                    match offer (Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Undecided)) with
+                    match offer (Refusal.Case(CaseRefusal.NotOffered CaseRequirement.Closed)) with
                     | TaskOffer.Declared task ->
                         Expect.equal task declaration.Id "The state makes the task inapplicable"
                     | _ -> failtest "Reopen on an open case must not become an affordance"
@@ -875,6 +875,14 @@ let tests =
                     | _ -> failtest "A case report requires a result table"
 
                 let grouped = table report
+
+                let paidCount =
+                    grouped.Columns |> List.findIndex (fun column -> column.Key = "netPaidCases")
+
+                Expect.equal
+                    (grouped.Rows |> List.map (fun row -> row.Values[paidCount]))
+                    [ PresentedValue.Count 0L; PresentedValue.Count 0L ]
+                    "No recorded payments means zero cases with payments"
 
                 let groups =
                     grouped.Groups

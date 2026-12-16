@@ -24,7 +24,7 @@ type private Command = { Content: CaseContent }
 let check (_: InputMap) = []
 
 let private gate =
-    CaseRules.gate true (fun state ->
+    CaseRules.gate true CaseRequirement.WithDecision (fun state ->
         state.Case.Value.Content
         |> Option.exists (fun content -> content.Finance.Decision.IsSome))
 

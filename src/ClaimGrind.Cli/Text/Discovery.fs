@@ -232,7 +232,11 @@ module Discovery =
                    let codes =
                        match publishedCodes input.Name with
                        | [] -> ""
-                       | values -> " [" + String.concat " " values + "]"
+                       | _ ->
+                           " "
+                           + MessageCatalogs.renderCli
+                               rendering.Language
+                               (CliMessage.CodeChoices(CliIdentity.programName + " help choices"))
 
                    (if input.Argument = CommandArgument.Operand then
                         CommandGrammar.operandName input.Name

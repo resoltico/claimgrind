@@ -6,6 +6,8 @@
 
 - Use `reminder add` in CLI commands and read `caseReference` from `case.attachments` DATA replies.
 - Start a fresh installation for the new ledger format. Use `PAYMENT` bindings for payment changes and omit `--expected-revision` from the three payment CLI commands.
+- Use `configure --show --format json` in scripts that read settings. `configure --show` defaults to text.
+- Read `requirement` in DATA `NOT_OFFERED` replies for case actions. Messages give the unmet requirement, such as a closed case for reopening.
 - Handle exit code 2 for an incomplete amount and currency pair in the CLI. This input now produces a field refusal.
 - Handle exit code 64 for CLI precondition failures, including malformed frames and invalid download paths. Use a file path for attachment downloads.
 
@@ -14,6 +16,11 @@
 - Close review shows resulting payment attention. Close and reopen receipts show the note or reason recorded by the operation.
 - Web conflict comparison formats values consistently and shows the latest case in Before. Revise-decision forms show the current decision values.
 - Redirected CLI tables keep one record per line. Table details stay with their record, and attachment IDs appear once.
+- Payment refusals distinguish malformed Party IDs from unavailable payees. Summary tables show zero for case counts with no matching amounts.
+- Attachment filenames keep text on both sides of a backslash. Normalization alone produces no rename notice.
+- Rate-limited sign-in shows recovery instructions and retry links in the requested language before browser scripts load.
+- CLI command help keeps country and currency code lists in `help choices`.
+- CLI configuration changes print a confirmation, and root help puts usage before the license notice.
 - Operation lookup returns `RESOURCE_UNAVAILABLE` for hidden recorded operations. Browser recovery pauses resend when lookup refuses access.
 - Offline CLI checks enforce current authoring limits. Online validation reports independent field problems together, including business-date problems.
 - CLI verbs accept global options before or after their command words, and `-h` or `--help` works beside operands.

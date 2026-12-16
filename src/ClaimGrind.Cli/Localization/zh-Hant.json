@@ -24,6 +24,36 @@
     "source": "b52b0a24f7df",
     "machineMade": true
   },
+  "cli.configuration.saved": {
+    "text": "設定已儲存。",
+    "source": "6b5b3c69e02d",
+    "machineMade": true
+  },
+  "cli.configuration.profileFile": {
+    "text": "設定檔: {path}",
+    "source": "11665a7c5694",
+    "machineMade": true
+  },
+  "cli.configuration.language": {
+    "text": "生效語言: {value} ({source})",
+    "source": "eefa4bb59ba1",
+    "machineMade": true
+  },
+  "cli.configuration.displayLocale": {
+    "text": "生效的顯示區域: {value} ({source})",
+    "source": "f69657508c3e",
+    "machineMade": true
+  },
+  "cli.configuration.present": {
+    "text": "已提供",
+    "source": "43f9b89c0b9d",
+    "machineMade": true
+  },
+  "cli.configuration.unset": {
+    "text": "未設定",
+    "source": "8d2dd4e8c7ca",
+    "machineMade": true
+  },
   "cli.configurationIssue": {
     "text": "{setting}：{issue}。",
     "source": "400400a0cc9b",
@@ -777,6 +807,16 @@
   "cli.help.option.erasureTokenFile": {
     "text": "從 UTF-8 檔案載入審閱權杖。互動式審閱與預覽會讀取目前的案件。",
     "source": "e930fbd5e0d5",
+    "machineMade": true
+  },
+  "cli.help.choices": {
+    "text": "ClaimGrind 接受的國家與貨幣代碼。",
+    "source": "a85512039b7f",
+    "machineMade": true
+  },
+  "cli.help.codeChoices": {
+    "text": "執行 {command} 查看受支援的代碼。",
+    "source": "3d518cbe23e8",
     "machineMade": true
   }
 }

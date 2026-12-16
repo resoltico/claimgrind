@@ -25,17 +25,17 @@ module internal CaseRules =
         | Some expected -> FamilyRules.revision expected state.Case.Revision
         | None -> Error FamilyRules.unavailable
 
-    let gate requireOpen predicate state =
+    let gate requireOpen requirement predicate state =
         FamilyRules.active requireOpen state
         |> Option.orElseWith (fun () ->
             if predicate state then
                 None
             else
-                Some(FamilyRules.notOffered state))
+                Some(FamilyRules.notOffered requirement))
 
     let reviewed binding (state: DecisionFacts) gate =
         if state.Case.Value.Lifecycle = Lifecycle.Erased then
-            Some(FamilyRules.notOffered state)
+            Some(FamilyRules.notOffered CaseRequirement.NotErased)
         else
             match revision binding state with
             | Error refusal -> Some refusal

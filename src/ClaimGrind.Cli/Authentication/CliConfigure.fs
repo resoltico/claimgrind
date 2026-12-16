@@ -8,6 +8,24 @@ open ClaimGrind.Wire
 open ClaimGrind.Presentation
 open ClaimGrind.Json
 
+[<RequireQualifiedAccess>]
+type ConfigurationInvocation =
+    | Show of json: bool
+    | Save of Map<CliSetting, string>
+
+[<RequireQualifiedAccess>]
+type internal ConfiguredValue =
+    | Public of string option
+    | SecretFilePresent of bool
+
+type internal ConfigurationReport =
+    {
+        ProfileFile: string
+        EffectiveLanguage: string * string
+        EffectiveDisplayLocale: string * string
+        Settings: (string * ConfiguredValue * string) list
+    }
+
 module internal CliConfigure =
     let private names =
         CliProfile.fields
@@ -34,41 +52,33 @@ module internal CliConfigure =
 
         loop Map.empty arguments
 
-    let private shown effective display path (values: Map<CliSetting, string option * string>) =
+    let private json (report: ConfigurationReport) =
         let fields =
-            InputDiagnostics.settings
-            |> List.map (fun (setting, name) ->
-                let value, source = values |> Map.find setting
-
+            report.Settings
+            |> List.map (fun (name, value, source) ->
                 let settingValue =
-                    if setting = CliSetting.SecretFile then
-                        "present", JsonValue.Boolean value.IsSome
-                    else
+                    match value with
+                    | ConfiguredValue.SecretFilePresent present ->
+                        "present", JsonValue.Boolean present
+                    | ConfiguredValue.Public value ->
                         "value",
                         value |> Option.map JsonValue.String |> Option.defaultValue JsonValue.Null
 
                 name, JsonValue.Object [ settingValue; "source", JsonValue.String source ])
 
+        let effective (value, source) =
+            JsonValue.Object [ "value", JsonValue.String value; "source", JsonValue.String source ]
+
         JsonValue.Object
             [
-                "profileFile", JsonValue.String path
-                "effectiveLanguage",
-                JsonValue.Object
-                    [
-                        "value", JsonValue.String(fst effective)
-                        "source", JsonValue.String(snd effective)
-                    ]
-                "effectiveDisplayLocale",
-                JsonValue.Object
-                    [
-                        "value", JsonValue.String(fst display)
-                        "source", JsonValue.String(snd display)
-                    ]
+                "profileFile", JsonValue.String report.ProfileFile
+                "effectiveLanguage", effective report.EffectiveLanguage
+                "effectiveDisplayLocale", effective report.EffectiveDisplayLocale
                 "settings", JsonValue.Object fields
             ]
         |> WireWriter.indentedBytes
 
-    let showWith environment =
+    let reportWith environment =
         RemoteConfiguration.sources environment
         |> Result.bind (fun (path, values) ->
             let profile =
@@ -86,7 +96,29 @@ module internal CliConfigure =
             CliLanguage.displayLocale environment profile (fst language) None
             |> Result.mapError (fun _ -> CliFailure.ConfigurationInvalid)
             |> Result.map (fun (context, source) ->
-                shown language (context.DisplayLocale, source) path values))
+                {
+                    ProfileFile = path
+                    EffectiveLanguage = language
+                    EffectiveDisplayLocale = context.DisplayLocale, source
+                    Settings =
+                        InputDiagnostics.settings
+                        |> List.map (fun (setting, name) ->
+                            let value, source = values[setting]
+
+                            let value =
+                                if setting = CliSetting.SecretFile then
+                                    ConfiguredValue.SecretFilePresent value.IsSome
+                                else
+                                    ConfiguredValue.Public value
+
+                            name, value, source)
+                }))
+
+    let report () =
+        reportWith RemoteConfiguration.environment
+
+    let showWith environment =
+        reportWith environment |> Result.map json
 
     let show () =
         showWith RemoteConfiguration.environment
@@ -100,10 +132,11 @@ module internal CliConfigure =
                     Map.fold (fun values key value -> Map.add key value values) existing updates
 
                 RemoteConfiguration.validatePublic values
-                |> Result.bind (fun () -> CliProfile.write path values)))
+                |> Result.bind (fun () -> CliProfile.write path values)
+                |> Result.map (fun () ->
+                    CliLanguage.choose RemoteConfiguration.environment values |> fst)))
 
     let admit arguments =
         match arguments with
-        | [ "--show" ] -> Ok None
         | [] -> Error(UsageError.MissingOption "--service-url")
-        | _ -> collect arguments |> Result.map Some
+        | _ -> collect arguments |> Result.map ConfigurationInvocation.Save

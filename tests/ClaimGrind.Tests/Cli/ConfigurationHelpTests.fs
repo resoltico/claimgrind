@@ -136,6 +136,38 @@ let private localizedExplanations () =
             "claimgrind configure --show"
             "The actionable command remains exact."
 
+let private configureFormats () =
+    for arguments in
+        [
+            [ "configure"; "--show"; "--format"; "json" ]
+            [ "configure"; "--format=json"; "--show" ]
+            [ "--format"; "json"; "configure"; "--show" ]
+        ] do
+        Expect.equal
+            (CliInvocations.admit arguments)
+            (Ok(CliInvocation.Configure(ConfigurationInvocation.Show true)))
+            "Configure accepts JSON selection before or after show"
+
+    Expect.equal
+        (CliInvocations.admit [ "configure"; "--show" ])
+        (Ok(CliInvocation.Configure(ConfigurationInvocation.Show false)))
+        "Configure show defaults to text"
+
+    Expect.isError
+        (CliInvocations.admit [ "configure"; "--show"; "--format"; "csv" ])
+        "A display format must be supported by this command"
+
+let private rootHelpOrder () =
+    let output =
+        CliOffline.invoke [ "-h" ] (Collections.Generic.Dictionary<string, string>()) None
+
+    Expect.equal output.ExitCode 0 "Root help succeeds offline"
+    let text = System.Text.Encoding.UTF8.GetString output.StandardOutput
+    let usage = text.IndexOf("claimgrind <command> [options]", StringComparison.Ordinal)
+    let license = text.IndexOf(LegalNotice.summary.Trim(), StringComparison.Ordinal)
+    Expect.isGreaterThan usage -1 "Root help shows the usage synopsis"
+    Expect.isGreaterThan license usage "The license follows usage"
+
 let private configureLines () =
     for language in [ "en"; "lv"; "ar"; "ko"; "zh-Hans"; "zh-Hant"; "ja"; "es"; "de" ] do
         let rendering = RenderingContext.forLanguage language
@@ -143,7 +175,10 @@ let private configureLines () =
         let rendered = ContractDiscovery.helpTopic rendering topic
 
         let firstCommand =
-            rendered.IndexOf("\nclaimgrind configure --show\n", StringComparison.Ordinal)
+            rendered.IndexOf(
+                "\nclaimgrind configure --show [--format text|json]\n",
+                StringComparison.Ordinal
+            )
 
         Expect.isGreaterThan firstCommand 0 "The configure synopsis follows its explanatory body"
         let body = rendered[.. firstCommand - 1]
@@ -424,6 +459,8 @@ let tests =
     testList
         "configuration repair help"
         [
+            testCase "configuration display format has one declared parser" configureFormats
+            testCase "root help shows usage before its license summary" rootHelpOrder
             testCase
                 "configure help supplies five actual body lines in all languages"
                 configureLines

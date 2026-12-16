@@ -41,8 +41,8 @@ let internal parsePayee value =
     | true, id ->
         PartyId.create id
         |> Option.map Ok
-        |> Option.defaultValue (Error Violation.PayeeUnavailable)
-    | _ -> Error Violation.PayeeUnavailable
+        |> Option.defaultValue (Error Violation.PayeeIdRequired)
+    | _ -> Error Violation.PayeeIdRequired
 
 let internal parse admitReference admit inputs =
     let direction =

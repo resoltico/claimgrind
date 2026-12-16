@@ -59,8 +59,11 @@ module HumanReplies =
                         TaskInputPresentation.messageKey (TaskInputId.CaseDate upper) "label"
                     ))
                     message.Arguments
-            | Refusal.Case(CaseRefusal.NotOffered state) ->
-                Map.add "state" (PresentedValue.State(state, None)) message.Arguments
+            | Refusal.Case(CaseRefusal.NotOffered requirement) ->
+                Map.add
+                    "requirement"
+                    (PresentedValue.Message(CaseRequirement.messageId requirement))
+                    message.Arguments
             | Refusal.Reminder(ReminderRuleRefusal.NotOffered state) ->
                 Map.add
                     "state"

@@ -26,7 +26,12 @@ module ContractDiscovery =
 
     let helpTopic (rendering: RenderingContext) topic =
         (if topic = CliTopic.Help HelpTopic.Overview then
-             LegalNotice.summary + "\n"
+             MessageCatalogs.renderCli
+                 rendering.Language
+                 (CliMessage.Synopsis(CliIdentity.programName + " <command> [options]"))
+             + "\n\n"
+             + LegalNotice.summary
+             + "\n"
          else
              "")
         + MessageCatalogs.helpWithNumber (ReplyTextFormat.number rendering) rendering.Language topic
@@ -38,10 +43,15 @@ module ContractDiscovery =
                "\n" + MessageCatalogs.globalOptionsText rendering.Language "case.list"
            else
                "")
-        + (if topic = CliTopic.Help HelpTopic.Schema then
-               String.concat "\n" CliSchemas.names + "\n"
-           else
-               "")
+        + (match topic with
+           | CliTopic.Help HelpTopic.Schema -> String.concat "\n" CliSchemas.names + "\n"
+           | CliTopic.Help HelpTopic.Choices ->
+               "\nISO 3166-1 / XK\n"
+               + String.concat " " CodeVocabularies.countries
+               + "\n\nISO 4217\n"
+               + String.concat " " CodeVocabularies.currencies
+               + "\n"
+           | _ -> "")
 
     let private openapi () =
         WireWriter.indentedBytes ClaimGrind.Wire.OpenApi.document

@@ -26,7 +26,8 @@ let check inputs =
     Parsing.check (parse Reason.admit) inputs
 
 let private gate =
-    CaseRules.gate false (fun state -> state.Case.Value.Status = CaseStatus.Closed)
+    CaseRules.gate false CaseRequirement.Closed (fun state ->
+        state.Case.Value.Status = CaseStatus.Closed)
 
 let availability environment state binding =
     CaseRules.availability declaration environment state binding capability gate

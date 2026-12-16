@@ -50,6 +50,30 @@
     "text": "Authentication response refused.",
     "terms": []
   },
+  "cli.configuration.saved": {
+    "text": "Configuration saved.",
+    "terms": []
+  },
+  "cli.configuration.profileFile": {
+    "text": "Profile file: {path}",
+    "terms": []
+  },
+  "cli.configuration.language": {
+    "text": "Effective language: {value} ({source})",
+    "terms": []
+  },
+  "cli.configuration.displayLocale": {
+    "text": "Effective display locale: {value} ({source})",
+    "terms": []
+  },
+  "cli.configuration.present": {
+    "text": "Present",
+    "terms": []
+  },
+  "cli.configuration.unset": {
+    "text": "Unset",
+    "terms": []
+  },
   "cli.configurationIssue": {
     "text": "{setting}: {issue}.",
     "terms": []
@@ -729,5 +753,13 @@
     "terms": [
       "case"
     ]
+  },
+  "cli.help.choices": {
+    "text": "Country and currency codes accepted by ClaimGrind.",
+    "terms": []
+  },
+  "cli.help.codeChoices": {
+    "text": "See {command} for the supported codes.",
+    "terms": []
   }
 }

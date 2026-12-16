@@ -40,7 +40,7 @@ let tests =
                         (Some(DecisionFacts.fromReplay after))
                         (caseBinding after)
                         (ClaimGrind.Tests.TaskBuilders.closingInputs "SETTLED")
-                    |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Closed)))
+                    |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered CaseRequirement.Open)))
             testCase
                 "close requires and records the chosen outcome, with core-provided seeds"
                 (fun () ->
@@ -133,10 +133,10 @@ let tests =
                             (Some ClosureOutcome.Settled)
                             "Attention does not bar closure")
             testCase "voided and erased parents do not offer business status changes" (fun () ->
-                for lifecycle, headline in
+                for lifecycle, requirement in
                     [
-                        Lifecycle.Voided, CaseHeadline.Voided
-                        Lifecycle.Erased, CaseHeadline.Erased
+                        Lifecycle.Voided, CaseRequirement.Active
+                        Lifecycle.Erased, CaseRequirement.NotErased
                     ] do
                     let state = family () |> setCase lifecycle CaseStatus.Opened
 
@@ -146,5 +146,5 @@ let tests =
                         (Some(DecisionFacts.fromReplay state))
                         (caseBinding state)
                         (ClaimGrind.Tests.TaskBuilders.closingInputs "SETTLED")
-                    |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered headline)))
+                    |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered requirement)))
         ]

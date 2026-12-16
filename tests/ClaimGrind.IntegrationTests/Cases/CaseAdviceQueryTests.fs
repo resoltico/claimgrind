@@ -124,7 +124,7 @@ let tests =
 
                 Expect.equal
                     (reason (TaskId.ofLiteral "case.withdrawDecision") current.Advice)
-                    (Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Undecided))
+                    (Refusal.Case(CaseRefusal.NotOffered CaseRequirement.WithDecision))
                     "Withdrawal requires a recorded decision"
 
                 Expect.equal
@@ -177,7 +177,7 @@ let tests =
                 Expect.equal
                     refused.Outcome
                     (ExecuteResult.Rejected(
-                        Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Undecided)
+                        Refusal.Case(CaseRefusal.NotOffered CaseRequirement.WithDecision)
                     ))
                     "Execution agrees with the literal state reason"
 

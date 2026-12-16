@@ -229,7 +229,7 @@ let private outcomes () =
                     ExecuteResult.Accepted accepted, "ACCEPTED"
                     ExecuteResult.AlreadyAccepted accepted, "ALREADY_ACCEPTED"
                     ExecuteResult.Rejected(
-                        Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Voided)
+                        Refusal.Case(CaseRefusal.NotOffered CaseRequirement.Active)
                     ),
                     "REJECTED"
                     ExecuteResult.Failed CoreFault.StoreUnavailable, "FAILED"

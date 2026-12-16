@@ -138,11 +138,11 @@ let tests =
                         1000M
                         "Money was not re-authored")
             testCase "closed and decided cases do not offer ordinary amendment" (fun () ->
-                for state, headline in
+                for state, requirement in
                     [
                         family () |> setCase Lifecycle.Active CaseStatus.Closed,
-                        CaseHeadline.Closed
-                        decided (), CaseHeadline.Decided
+                        CaseRequirement.Open
+                        decided (), CaseRequirement.WithoutDecision
                     ] do
                     Amend.decide
                         (context 4)
@@ -150,7 +150,7 @@ let tests =
                         (Some(DecisionFacts.fromReplay state))
                         (caseBinding state)
                         (inputs [ text (InputTarget.Field BusinessField.PolicyNumber) "Changed" ])
-                    |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered headline)))
+                    |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered requirement)))
             testCase
                 "reviewed amendment clears received without changing the earlier revision"
                 (fun () ->
@@ -243,7 +243,8 @@ let tests =
 
                     Expect.isTrue
                         (issues
-                         |> List.exists (fun issue -> issue.Violation = Violation.FutureDate))
+                         |> List.exists (fun issue ->
+                             issue.Violation = Violation.ReceivedDateFuture))
                         "A different date is a current assertion")
             testCase "an empty update still checks the reviewed version" (fun () ->
                 let state = family ()

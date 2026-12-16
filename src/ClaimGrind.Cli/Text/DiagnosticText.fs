@@ -178,12 +178,16 @@ module internal DiagnosticText =
                         (DiagnosticCode.key "CASE_DATE_RANGE")
                         (Map.ofList [ "field", label rendering key ])
                 ]
-            | Refusal.Case(CaseRefusal.NotOffered state) ->
+            | Refusal.Case(CaseRefusal.NotOffered requirement) ->
                 [
                     MessageCatalogs.render
                         rendering.Language
                         (DiagnosticCode.key "NOT_OFFERED")
-                        (Map.ofList [ "state", term rendering CaseHeadline.vocabulary state ])
+                        (Map.ofList
+                            [
+                                "requirement",
+                                label rendering (CaseRequirement.messageId requirement)
+                            ])
                 ]
             | Refusal.Reminder(ReminderRuleRefusal.NotOffered state) ->
                 [

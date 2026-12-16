@@ -121,7 +121,7 @@ module AttachmentName =
             safeStem (truncate (budget - 1) shortened) + extension
 
     let private clean (candidate: string) =
-        let basename = candidate.Substring(candidate.LastIndexOfAny([| '/'; '\\' |]) + 1)
+        let basename = candidate.Substring(candidate.LastIndexOf('/') + 1)
         let result = StringBuilder()
         let mutable previousSpace = false
         let mutable otherWhitespace = false
@@ -185,8 +185,14 @@ module AttachmentName =
 
     let value (AttachmentName value) = value
 
-    let change supplied stored =
-        if String.Equals(supplied, value stored, StringComparison.Ordinal) then
+    let change (supplied: string) stored =
+        if
+            String.Equals(
+                supplied.Normalize(NormalizationForm.FormC),
+                value stored,
+                StringComparison.Ordinal
+            )
+        then
             None
         else
             Some { Supplied = supplied; Stored = stored }

@@ -1044,6 +1044,11 @@
     "source": "89e09d7f5a5b",
     "machineMade": true
   },
+  "host.recoveryReload": {
+    "text": "أعد تحميل ClaimGrind",
+    "source": "a8d67083574f",
+    "machineMade": true
+  },
   "host.RATE_LIMITED": {
     "text": "ClaimGrind مشغول. حاول مجددًا بعد لحظة.",
     "source": "40db932ff8d4",
@@ -2010,8 +2015,53 @@
     "machineMade": true
   },
   "diagnostic.NOT_OFFERED": {
-    "text": "هذا الإجراء غير متاح. حالة الملف الحالي: {state}. راجع أحدث بيانات المطالبة.",
-    "source": "73e12fd5253c",
+    "text": "هذا الإجراء غير متاح. {requirement} راجع أحدث حالة للملف.",
+    "source": "147ccbcb5694",
+    "machineMade": true
+  },
+  "caseRequirement.ACTIVE.label": {
+    "text": "يجب أن يكون الملف نشطًا.",
+    "source": "75fe5786fd68",
+    "machineMade": true
+  },
+  "caseRequirement.NOT_ERASED.label": {
+    "text": "يجب أن تبقى بيانات الملف محفوظة.",
+    "source": "b46550588d89",
+    "machineMade": true
+  },
+  "caseRequirement.VOIDED.label": {
+    "text": "يجب أن يكون الملف في حالة إبطال.",
+    "source": "f960859a6202",
+    "machineMade": true
+  },
+  "caseRequirement.OPEN.label": {
+    "text": "يجب أن يكون الملف مفتوحًا.",
+    "source": "339ac70ea61e",
+    "machineMade": true
+  },
+  "caseRequirement.CLOSED.label": {
+    "text": "يجب أن يكون الملف مغلقًا.",
+    "source": "8c0d2e75fd57",
+    "machineMade": true
+  },
+  "caseRequirement.WITHOUT_DECISION.label": {
+    "text": "يجب ألا يتضمن الملف قرار دفع.",
+    "source": "9e9f2387a6b4",
+    "machineMade": true
+  },
+  "caseRequirement.WITH_DECISION.label": {
+    "text": "يجب أن يتضمن الملف قرار دفع مسجلًا.",
+    "source": "f8c7ffcb5425",
+    "machineMade": true
+  },
+  "caseRequirement.CLOSED_OR_DECIDED.label": {
+    "text": "يجب أن يكون الملف مغلقًا أو أن يتضمن قرار دفع مسجلًا.",
+    "source": "21a05510ab91",
+    "machineMade": true
+  },
+  "caseRequirement.WITH_PAYMENT.label": {
+    "text": "يجب أن يتضمن الملف واقعة دفع مسجلة.",
+    "source": "e6cf7906a578",
     "machineMade": true
   },
   "diagnostic.REMINDER_NOT_OFFERED": {
@@ -6487,6 +6537,11 @@
   "list.disjunction.end": {
     "text": "{before} أو {after}",
     "source": "22e8d0be132c",
+    "machineMade": true
+  },
+  "diagnostic.PAYEE_ID_REQUIRED": {
+    "text": "استخدم معرّف طرف من `claimgrind case parties REF`.",
+    "source": "31cdc5304625",
     "machineMade": true
   }
 }

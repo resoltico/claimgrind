@@ -178,5 +178,7 @@ let tests =
                             ErasureReview.Accepted(after.Sequence, String.replicate 64 "0")
                         ))
                         InputMap.empty
-                    |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Erased)))
+                    |> expectRefusal (
+                        Refusal.Case(CaseRefusal.NotOffered CaseRequirement.NotErased)
+                    ))
         ]

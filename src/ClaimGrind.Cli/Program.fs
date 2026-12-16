@@ -112,22 +112,55 @@ let private verb (output: System.IO.Stream) (errors: System.IO.Stream) arguments
             VerbRunner.run io processor arguments CancellationToken.None
             |> _.GetAwaiter().GetResult())
 
-let private configure output updates =
-    let result =
-        match updates with
-        | None -> CliConfigure.show ()
-        | Some values -> CliConfigure.save values |> Result.map (fun () -> [||])
+let private configurationText (report: ConfigurationReport) =
+    let language, languageSource = report.EffectiveLanguage
+    let display, displaySource = report.EffectiveDisplayLocale
+    let message = MessageCatalogs.renderCli language
+    let safe = TerminalText.data
 
-    match result with
-    | Ok bytes ->
-        if bytes.Length > 0 then
-            writeOutputBytes output bytes
+    [
+        message (CliMessage.ConfigurationProfileFile(safe report.ProfileFile))
+        message (CliMessage.ConfigurationLanguage(safe language, safe languageSource))
+        message (CliMessage.ConfigurationDisplayLocale(safe display, safe displaySource))
 
-        ExitCode.value ExitCode.Success
-    | Error reason ->
+        for name, value, source in report.Settings do
+            let rendered =
+                match value with
+                | ConfiguredValue.Public(Some value) -> safe value
+                | ConfiguredValue.SecretFilePresent true -> message CliMessage.ConfigurationPresent
+                | ConfiguredValue.Public None
+                | ConfiguredValue.SecretFilePresent false -> message CliMessage.ConfigurationUnset
+
+            $"{name}: {rendered} ({safe source})"
+    ]
+    |> String.concat "\n"
+    |> fun value -> value + "\n"
+
+let private configure output errors invocation =
+    let completed =
+        match invocation with
+        | ConfigurationInvocation.Show true ->
+            CliConfigure.show () |> Result.map (writeOutputBytes output)
+        | ConfigurationInvocation.Show false ->
+            CliConfigure.report () |> Result.map (configurationText >> writeText output)
+        | ConfigurationInvocation.Save updates ->
+            CliConfigure.save updates
+            |> Result.map (fun language ->
+                MessageCatalogs.renderCli language CliMessage.ConfigurationSaved + "\n"
+                |> writeText output)
+
+    match completed, invocation with
+    | Ok(), _ -> ExitCode.value ExitCode.Success
+    | Error reason, ConfigurationInvocation.Show true ->
         let reply = CliReply.local reason
         writeBytes output reply.Bytes
         reply.ExitCode
+    | Error reason, _ ->
+        MessageCatalogs.renderCli (CliLanguage.effective ()) (CliMessage.Failure reason)
+        + "\n"
+        |> writeText errors
+
+        CliFailure.exitCode CliFailurePhase.Direct reason |> ExitCode.value
 
 let internal run output errors openInput argv =
     try
@@ -183,7 +216,7 @@ let internal run output errors openInput argv =
                 else
                     CliFailure.exitCode CliFailurePhase.Direct CliFailure.OutputFailed
                     |> ExitCode.value
-        | Ok(CliInvocation.Configure updates) -> configure output updates
+        | Ok(CliInvocation.Configure invocation) -> configure output errors invocation
         | Ok(CliInvocation.Verb arguments) -> verb output errors arguments
         | Ok invocation ->
             discovery

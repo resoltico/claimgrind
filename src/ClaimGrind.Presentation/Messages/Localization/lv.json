@@ -1044,6 +1044,11 @@
     "source": "89e09d7f5a5b",
     "machineMade": true
   },
+  "host.recoveryReload": {
+    "text": "Pārlādēt ClaimGrind",
+    "source": "a8d67083574f",
+    "machineMade": true
+  },
   "host.RATE_LIMITED": {
     "text": "ClaimGrind ir aizņemts. Pēc brīža mēģiniet vēlreiz.",
     "source": "40db932ff8d4",
@@ -2010,8 +2015,53 @@
     "machineMade": true
   },
   "diagnostic.NOT_OFFERED": {
-    "text": "Šī darbība nav pieejama. Pašreizējais lietas stāvoklis: {state}. Pārskatiet jaunāko lietas informāciju.",
-    "source": "73e12fd5253c",
+    "text": "Šī darbība nav pieejama. {requirement} Pārskatiet lietas jaunāko stāvokli.",
+    "source": "147ccbcb5694",
+    "machineMade": true
+  },
+  "caseRequirement.ACTIVE.label": {
+    "text": "Lietai jābūt aktīvai.",
+    "source": "75fe5786fd68",
+    "machineMade": true
+  },
+  "caseRequirement.NOT_ERASED.label": {
+    "text": "Lietas datiem vēl jābūt saglabātiem.",
+    "source": "b46550588d89",
+    "machineMade": true
+  },
+  "caseRequirement.VOIDED.label": {
+    "text": "Lietai jābūt anulētai.",
+    "source": "f960859a6202",
+    "machineMade": true
+  },
+  "caseRequirement.OPEN.label": {
+    "text": "Lietai jābūt atvērtai.",
+    "source": "339ac70ea61e",
+    "machineMade": true
+  },
+  "caseRequirement.CLOSED.label": {
+    "text": "Lietai jābūt slēgtai.",
+    "source": "8c0d2e75fd57",
+    "machineMade": true
+  },
+  "caseRequirement.WITHOUT_DECISION.label": {
+    "text": "Lietā nedrīkst būt izmaksas lēmuma.",
+    "source": "9e9f2387a6b4",
+    "machineMade": true
+  },
+  "caseRequirement.WITH_DECISION.label": {
+    "text": "Lietā jābūt reģistrētam izmaksas lēmumam.",
+    "source": "f8c7ffcb5425",
+    "machineMade": true
+  },
+  "caseRequirement.CLOSED_OR_DECIDED.label": {
+    "text": "Lietai jābūt slēgtai vai lietā jābūt reģistrētam izmaksas lēmumam.",
+    "source": "21a05510ab91",
+    "machineMade": true
+  },
+  "caseRequirement.WITH_PAYMENT.label": {
+    "text": "Lietā jābūt reģistrētam maksājumam.",
+    "source": "e6cf7906a578",
     "machineMade": true
   },
   "diagnostic.REMINDER_NOT_OFFERED": {
@@ -6487,6 +6537,11 @@
   "list.disjunction.end": {
     "text": "{before} vai {after}",
     "source": "22e8d0be132c",
+    "machineMade": true
+  },
+  "diagnostic.PAYEE_ID_REQUIRED": {
+    "text": "Izmantojiet dalībnieka ID no `claimgrind case parties REF`.",
+    "source": "31cdc5304625",
     "machineMade": true
   }
 }

@@ -13,6 +13,23 @@ let tests =
     testList
         "task case.recordPayment"
         [
+            testCase "a payee name receives specific Party ID guidance" (fun () ->
+                let valid = paymentInputs "2026-02-02" "25" "EUR"
+
+                let authoring =
+                    InputMap.create
+                        (Map.add
+                            (TaskInputId.Target InputTarget.PaymentPayee)
+                            (InputValue.Text "Synthetic payee")
+                            valid.Values)
+                        Map.empty
+                    |> Option.get
+
+                Expect.equal
+                    (RecordPayment.check authoring
+                     |> List.map (fun issue -> issue.Input, issue.Violation))
+                    [ TaskInputId.Target InputTarget.PaymentPayee, Violation.PayeeIdRequired ]
+                    "An ill-formed ID is distinct from an unavailable party")
             testCase "an advance payment keeps its date and currency without a decision" (fun () ->
                 let state = family ()
 

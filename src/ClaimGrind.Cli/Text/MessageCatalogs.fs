@@ -174,6 +174,7 @@ module internal MessageCatalogs =
         | HelpTopic.Examples -> renderCli language CliMessage.HelpExamples
         | HelpTopic.Help -> renderCli language CliMessage.HelpHelp
         | HelpTopic.Schema -> renderCli language CliMessage.HelpSchema
+        | HelpTopic.Choices -> renderCli language CliMessage.HelpChoices
         | HelpTopic.Version -> renderCli language CliMessage.HelpVersion
         | HelpTopic.Recovery -> renderCli language CliMessage.HelpRecovery
         | HelpTopic.Shell -> renderCli language (CliMessage.HelpShell documentation)

@@ -49,6 +49,7 @@ type Violation =
     | PaymentAmountPositive
     | PaymentDirectionFormat
     | PaymentTotalRange
+    | PayeeIdRequired
     | PayeeUnavailable
     | ClosureOutcomeFormat
     | PaymentIdRequired

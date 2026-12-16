@@ -54,6 +54,36 @@
     "source": "b52b0a24f7df",
     "machineMade": true
   },
+  "cli.configuration.saved": {
+    "text": "حُفظت الإعدادات.",
+    "source": "6b5b3c69e02d",
+    "machineMade": true
+  },
+  "cli.configuration.profileFile": {
+    "text": "ملف الإعدادات: {path}",
+    "source": "11665a7c5694",
+    "machineMade": true
+  },
+  "cli.configuration.language": {
+    "text": "اللغة الفعلية: {value} ({source})",
+    "source": "eefa4bb59ba1",
+    "machineMade": true
+  },
+  "cli.configuration.displayLocale": {
+    "text": "الإعدادات المحلية الفعلية للعرض: {value} ({source})",
+    "source": "f69657508c3e",
+    "machineMade": true
+  },
+  "cli.configuration.present": {
+    "text": "موجود",
+    "source": "43f9b89c0b9d",
+    "machineMade": true
+  },
+  "cli.configuration.unset": {
+    "text": "غير معيّن",
+    "source": "8d2dd4e8c7ca",
+    "machineMade": true
+  },
   "cli.configurationIssue": {
     "text": "{setting}: {issue}.",
     "source": "400400a0cc9b",
@@ -777,6 +807,16 @@
   "cli.help.option.erasureTokenFile": {
     "text": "حمّل رمز المراجعة من ملف UTF-8. تقرأ المراجعة التفاعلية والمعاينة الملف الحالي.",
     "source": "e930fbd5e0d5",
+    "machineMade": true
+  },
+  "cli.help.choices": {
+    "text": "رموز البلدان والعملات التي يقبلها ClaimGrind.",
+    "source": "a85512039b7f",
+    "machineMade": true
+  },
+  "cli.help.codeChoices": {
+    "text": "راجع {command} للاطلاع على الرموز المدعومة.",
+    "source": "3d518cbe23e8",
     "machineMade": true
   }
 }

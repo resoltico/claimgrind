@@ -1044,6 +1044,11 @@
     "source": "89e09d7f5a5b",
     "machineMade": true
   },
+  "host.recoveryReload": {
+    "text": "Volver a cargar ClaimGrind",
+    "source": "a8d67083574f",
+    "machineMade": true
+  },
   "host.RATE_LIMITED": {
     "text": "ClaimGrind está ocupado. Inténtalo de nuevo en un momento.",
     "source": "40db932ff8d4",
@@ -1875,8 +1880,53 @@
     "machineMade": true
   },
   "diagnostic.NOT_OFFERED": {
-    "text": "Esta acción no está disponible. Estado del expediente: {state}. Revisa la última versión del expediente.",
-    "source": "73e12fd5253c",
+    "text": "Esta acción no está disponible. {requirement} Revise el expediente actual.",
+    "source": "147ccbcb5694",
+    "machineMade": true
+  },
+  "caseRequirement.ACTIVE.label": {
+    "text": "El expediente debe estar activo.",
+    "source": "75fe5786fd68",
+    "machineMade": true
+  },
+  "caseRequirement.NOT_ERASED.label": {
+    "text": "El expediente debe conservar sus datos.",
+    "source": "b46550588d89",
+    "machineMade": true
+  },
+  "caseRequirement.VOIDED.label": {
+    "text": "El expediente debe estar anulado.",
+    "source": "f960859a6202",
+    "machineMade": true
+  },
+  "caseRequirement.OPEN.label": {
+    "text": "El expediente debe estar abierto.",
+    "source": "339ac70ea61e",
+    "machineMade": true
+  },
+  "caseRequirement.CLOSED.label": {
+    "text": "El expediente debe estar cerrado.",
+    "source": "8c0d2e75fd57",
+    "machineMade": true
+  },
+  "caseRequirement.WITHOUT_DECISION.label": {
+    "text": "El expediente no debe tener una decisión de pago.",
+    "source": "9e9f2387a6b4",
+    "machineMade": true
+  },
+  "caseRequirement.WITH_DECISION.label": {
+    "text": "El expediente debe tener una decisión de pago registrada.",
+    "source": "f8c7ffcb5425",
+    "machineMade": true
+  },
+  "caseRequirement.CLOSED_OR_DECIDED.label": {
+    "text": "El expediente debe estar cerrado o tener una decisión de pago registrada.",
+    "source": "21a05510ab91",
+    "machineMade": true
+  },
+  "caseRequirement.WITH_PAYMENT.label": {
+    "text": "El expediente debe tener un pago registrado.",
+    "source": "e6cf7906a578",
     "machineMade": true
   },
   "diagnostic.REMINDER_NOT_OFFERED": {
@@ -6487,6 +6537,11 @@
   "list.disjunction.end": {
     "text": "{before} o {after}",
     "source": "22e8d0be132c",
+    "machineMade": true
+  },
+  "diagnostic.PAYEE_ID_REQUIRED": {
+    "text": "Use un ID de parte de `claimgrind case parties REF`.",
+    "source": "31cdc5304625",
     "machineMade": true
   }
 }

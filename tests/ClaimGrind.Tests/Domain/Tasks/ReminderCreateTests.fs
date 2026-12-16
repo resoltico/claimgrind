@@ -45,11 +45,11 @@ let tests =
                         Revision.first
                         "Parent concurrency is unchanged")
             testCase "closed voided erased and reserved targets refuse" (fun () ->
-                for lifecycle, status, headline in
+                for lifecycle, status, requirement in
                     [
-                        Lifecycle.Active, CaseStatus.Closed, CaseHeadline.Closed
-                        Lifecycle.Voided, CaseStatus.Opened, CaseHeadline.Voided
-                        Lifecycle.Erased, CaseStatus.Opened, CaseHeadline.Erased
+                        Lifecycle.Active, CaseStatus.Closed, CaseRequirement.Open
+                        Lifecycle.Voided, CaseStatus.Opened, CaseRequirement.Active
+                        Lifecycle.Erased, CaseStatus.Opened, CaseRequirement.NotErased
                     ] do
                     let state = family () |> setCase lifecycle status
 
@@ -59,7 +59,7 @@ let tests =
                         (Some(DecisionFacts.fromReplay state))
                         (Binding.ReminderNew(target state))
                         (planInputs "Action" "2026-11-16")
-                    |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered headline))
+                    |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered requirement))
 
                 let state, _ = reminder ()
 

@@ -4,8 +4,8 @@ namespace ClaimGrind.Domain
 module CaseWorkPolicy =
     let parentRefusal (snapshot: CaseSnapshot) =
         match snapshot.State with
-        | CaseState.Erased -> Some(CaseRefusal.NotOffered CaseHeadline.Erased)
-        | CaseState.Voided _ -> Some(CaseRefusal.NotOffered CaseHeadline.Voided)
+        | CaseState.Erased -> Some(CaseRefusal.NotOffered CaseRequirement.NotErased)
+        | CaseState.Voided _ -> Some(CaseRefusal.NotOffered CaseRequirement.Active)
         | CaseState.Active _ -> None
 
     let assignmentRefusal (snapshot: CaseSnapshot) =
@@ -17,7 +17,7 @@ module CaseWorkPolicy =
             then
                 None
             else
-                Some(CaseRefusal.NotOffered CaseHeadline.Closed))
+                Some(CaseRefusal.NotOffered CaseRequirement.Open))
 
     let authorize principal actor caseId =
         Access.requireCaseCapability principal actor caseId Capability.ManageCaseWork

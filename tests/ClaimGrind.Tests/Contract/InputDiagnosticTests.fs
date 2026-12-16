@@ -77,7 +77,10 @@ let private localDiagnostics () =
                 (Ok(CliReplies.frameFacts frame))
                 "Closed configuration facts survive framing"
 
-            Expect.equal (ClaimGrind.Cli.Frames.exitCode frame) 3 "Definite pre-dispatch failure"
+            Expect.equal
+                (ClaimGrind.Cli.Frames.exitCode frame)
+                64
+                "Invalid local configuration is a usage failure"
 
 [<Tests>]
 let tests =

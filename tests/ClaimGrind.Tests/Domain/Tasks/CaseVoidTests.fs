@@ -52,7 +52,7 @@ let tests =
                         (Some(DecisionFacts.fromReplay after))
                         (caseBinding after)
                         (inputs [ text InputTarget.Reason "Again" ])
-                    |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Voided)))
+                    |> expectRefusal (Refusal.Case(CaseRefusal.NotOffered CaseRequirement.Active)))
             testCase "current reason admission refuses an empty reason" (fun () ->
                 let state = family ()
 

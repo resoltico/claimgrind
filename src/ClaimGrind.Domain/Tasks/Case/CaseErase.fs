@@ -30,7 +30,7 @@ let check (_: InputMap) = []
 
 let private gate (state: DecisionFacts) =
     if state.Case.Value.Lifecycle = Lifecycle.Erased then
-        Some(FamilyRules.notOffered state)
+        Some(FamilyRules.notOffered CaseRequirement.NotErased)
     else
         None
 

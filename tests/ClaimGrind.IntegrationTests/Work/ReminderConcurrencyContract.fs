@@ -330,7 +330,7 @@ let internal closeAndCompound fixture =
                 (Reminder.state (snapshot next))
                 ReminderState.Pending
                 "Both effects retained inactive"
-        | ExecuteResult.Rejected(Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Closed)) ->
+        | ExecuteResult.Rejected(Refusal.Case(CaseRefusal.NotOffered CaseRequirement.Open)) ->
             Expect.equal
                 (Reminder.state (snapshot old))
                 ReminderState.Pending
@@ -402,7 +402,8 @@ let internal erasureRaces fixture =
 
             match replies[0].Outcome, replies[1].Outcome with
             | ExecuteResult.Accepted _,
-              ExecuteResult.Rejected(Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Erased)) -> ()
+              ExecuteResult.Rejected(Refusal.Case(CaseRefusal.NotOffered CaseRequirement.NotErased)) ->
+                ()
             | ExecuteResult.Rejected(Refusal.Case CaseRefusal.FamilyChanged),
               ExecuteResult.Accepted _ ->
                 let! retained = find fixture (number + 2)
@@ -449,7 +450,7 @@ let internal erasureRaces fixture =
                     ((Option.get entry).Root.Structure.Compartments
                      |> List.forall (Compartment.content >> Option.isNone))
                     "Related private contents and nonce are cleared together"
-            | ExecuteResult.Rejected(Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Erased)) ->
+            | ExecuteResult.Rejected(Refusal.Case(CaseRefusal.NotOffered CaseRequirement.NotErased)) ->
                 Expect.isNone child "Erase-before-action creates no child"
             | other -> failtestf "Invalid erase/reminder outcome: %A" other
 
@@ -665,7 +666,7 @@ let internal notOffered fixture =
                         ClaimGrind.Application.Contracts.SubmissionValue.Text("2026-11-11")
                     ])
 
-        expect (Refusal.Case(CaseRefusal.NotOffered CaseHeadline.Closed)) parentClosed
+        expect (Refusal.Case(CaseRefusal.NotOffered CaseRequirement.Open)) parentClosed
 
         let revoke number role =
             grant
