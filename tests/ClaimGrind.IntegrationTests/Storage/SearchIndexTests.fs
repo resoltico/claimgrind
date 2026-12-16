@@ -3,6 +3,7 @@ module ClaimGrind.IntegrationTests.SearchIndexTests
 open System
 open System.IO
 open System.Security.Cryptography
+open System.Text.Json
 open Expecto
 open Npgsql
 open ClaimGrind.Domain
@@ -731,6 +732,133 @@ let private registrationIdentifiers (database: PostgresFixture.Database) =
         return ()
     }
 
+let rec private caseScanRows (node: JsonElement) =
+    let rows field =
+        match node.TryGetProperty(field: string) with
+        | true, value -> value.GetDouble()
+        | false, _ -> 0.0
+
+    let ownRows =
+        match node.TryGetProperty "Relation Name" with
+        | true, value when value.GetString() = "cases" ->
+            (rows "Actual Rows" + rows "Rows Removed by Filter") * rows "Actual Loops"
+        | _ -> 0.0
+
+    match node.TryGetProperty "Plans" with
+    | true, children -> ownRows + (children.EnumerateArray() |> Seq.sumBy caseScanRows)
+    | false, _ -> ownRows
+
+let private reminderContinuation (database: PostgresFixture.Database) =
+    task {
+        // This fixture reads only the case projection. It deliberately omits
+        // ledger and work data, and lives entirely in the disposable test database.
+        do!
+            execute
+                database.OwnerSource
+                """
+                INSERT INTO claimgrind.cases
+                    (case_id, case_reference, revision, state, snapshot, status, progress,
+                     search_text, changed_at, registered_on, last_activity_on, follow_up)
+                SELECT ('00000000-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid,
+                       (CASE WHEN n <= 4096 THEN 'TIE-' WHEN n % 2 = 0 THEN 'A-' ELSE 'Z-' END)
+                           || lpad(n::text, 5, '0'),
+                       1, 'ACTIVE', decode('01','hex'), 'OPENED', 'UNDECIDED', 'synthetic',
+                       TIMESTAMPTZ '2026-08-01T00:00:00Z', DATE '2026-08-01', DATE '2026-08-01',
+                       CASE WHEN n <= 4096 THEN DATE '2026-09-01'
+                            WHEN n <= 4106 THEN DATE '2026-09-02' END
+                FROM generate_series(1, 4200) n ORDER BY n DESC;
+                ANALYZE claimgrind.cases;
+                """
+                [||]
+
+        let query: TransactionPages.CaseQuery =
+            {
+                Selection =
+                    {
+                        DateBasis = DomainInputs.workBasis
+                        Visibility = CaseVisibility.Every
+                        ActorId =
+                            ActorId.create (Guid.Parse "00000000-0000-7000-8000-000000000001")
+                            |> Option.get
+                        ReadRoles = [ Role.CaseHandler ]
+                        ForbiddenRoles = []
+                        Filter =
+                            { CaseListFilter.empty with
+                                Order = Some CaseListOrder.NextReminder
+                            }
+                    }
+                AfterPosition =
+                    Some(
+                        CaseListPosition.FollowUp(
+                            Some(CalendarDate.ofDate (DateOnly(2026, 9, 1))),
+                            "TIE-04080"
+                        )
+                    )
+                Limit = Paging.MaximumPageSize
+            }
+
+        let sql, parameters = TransactionPages.caseQuery query
+        let! rows = readRows database.OwnerSource sql parameters
+        let ids = rows |> List.map (DatabaseSession.value<Guid> 0)
+
+        let expected =
+            [
+                yield! [ 4081..4096 ] // Same date, in reference order.
+                yield! [ 4098..2..4106 ] // Later date, A references.
+                yield! [ 4097..2..4105 ] // Later date, Z references.
+                yield! [ 4108..2..4156 ]
+            ] // First 25 missing dates, A references.
+            |> List.map (fun n -> Guid.Parse $"00000000-0000-7000-8000-{n:D12}")
+
+        Expect.equal
+            ids
+            expected
+            "The continuation returns the remaining tie, later date and missing dates in order"
+
+        do!
+            DatabaseSession.transaction
+                database.OwnerSource
+                Data.IsolationLevel.ReadCommitted
+                token
+                (fun connection _ ->
+                    task {
+                        // Exercise the ordered index path independently of bitmap alternatives.
+                        let! _ =
+                            DatabaseSession.execute
+                                connection
+                                "SET LOCAL enable_seqscan=off; SET LOCAL enable_bitmapscan=off"
+                                [||]
+                                token
+
+                        let! result =
+                            DatabaseSession.rows
+                                connection
+                                ("EXPLAIN (ANALYZE, FORMAT JSON) " + sql)
+                                parameters
+                                token
+
+                        use plan =
+                            JsonDocument.Parse(
+                                DatabaseSession.value<string> 0 (List.exactlyOne result)
+                            )
+
+                        let caseRows = caseScanRows (plan.RootElement[0].GetProperty "Plan")
+
+                        Expect.isGreaterThan caseRows 0.0 "The plan counts actual case scan work"
+
+                        // Allow bounded candidate filtering as in the scale gate.
+                        Expect.isLessThanOrEqual
+                            caseRows
+                            (6.0 * float (query.Limit + 1))
+                            "A dated reminder continuation seeks each range without revisiting the tied prefix"
+
+                        printfn
+                            "Deep dated reminder continuation visited %.0f case rows for %d output rows."
+                            caseRows
+                            ids.Length
+                    })
+    }
+
 [<Tests>]
 let tests =
     testSequenced
@@ -743,6 +871,9 @@ let tests =
             testCaseAsync
                 "fresh pinned module installation refuses repeated initialization for a nonsuper owner and preserves runtime limits"
                 (freshOwner ())
+            testCaseAsync
+                "deep dated reminder continuation keeps tie and null order with bounded case scans"
+                (run reminderContinuation)
             testCaseAsync
                 "literal financial and work search survives erasure snapshots and projection rebuild"
                 (run literalLifecycle)
