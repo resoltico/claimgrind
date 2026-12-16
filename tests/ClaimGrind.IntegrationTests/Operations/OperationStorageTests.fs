@@ -508,7 +508,8 @@ let private storage () =
             appendSql
             (changed 2 (box (Array.zeroCreate<byte> 32)))
 
-        expectFailure "CC004" database.RuntimeSource appendSql (changed 4 (box 2s))
+        // A runtime writer cannot append an entry in the previous installation format.
+        expectFailure "CC004" database.RuntimeSource appendSql (changed 4 (box 1s))
 
         expectFailure
             "23505"

@@ -127,7 +127,9 @@ let tests =
                                          | _ -> false)
                                         (not superseded || full)
                                         "Superseded values need full history"
-                            | Outcome.Succeeded(OperationLookupResult.Pending _) when not readable ->
+                            | Outcome.Rejected(Refusal.Access AccessRefusal.ResourceUnavailable) when
+                                not readable
+                                ->
                                 ()
                             | other -> failtestf "Unexpected disclosure: %A" other
                     }
