@@ -405,19 +405,22 @@ YAML
   echo 'PostgreSQL resumed an interrupted pristine bootstrap and preserved provisioned state on restart.'
 }
 
-# Exercise a source offer extracted under a private file-creation mask.
+# Re-offer a privately extracted source tree through its SOURCE-FILES inventory.
+# The build must accept the private license even if the original offer was already private.
 bash "${root}/eng/source-archive.sh" "${work}/source.tar.gz"
-mkdir "${build_source}" "${work}/public-extraction"
-(umask 022; tar --no-same-permissions -xzf "${work}/source.tar.gz" \
+mkdir "${work}/private-source" "${build_source}" "${work}/public-extraction"
+(umask 077; tar --no-same-permissions -xzf "${work}/source.tar.gz" -C "${work}/private-source")
+bash "${work}/private-source/eng/source-archive.sh" "${work}/re-offer.tar.gz"
+(umask 022; tar --no-same-permissions -xzf "${work}/re-offer.tar.gz" \
   -C "${work}/public-extraction" LICENSE-COMMERCIAL.md)
-(umask 077; tar --no-same-permissions -xzf "${work}/source.tar.gz" -C "${build_source}")
-public_license="$(find "${work}/public-extraction/LICENSE-COMMERCIAL.md" -perm 0644 -print)"
+(umask 077; tar --no-same-permissions -xzf "${work}/re-offer.tar.gz" -C "${build_source}")
+public_license="$(find "${work}/public-extraction/LICENSE-COMMERCIAL.md" -perm 0600 -print)"
 private_license="$(find "${build_source}/LICENSE-COMMERCIAL.md" -perm 0600 -print)"
 if [[ -z "${public_license}" || -z "${private_license}" ]]; then
-  printf 'The source-offer license must extract as 0644 under umask 022 and 0600 under umask 077.\n' >&2
+  printf 'The source re-offer must preserve the private license mode under both extraction masks.\n' >&2
   exit 1
 fi
-bash "${build_source}/eng/source-archive.sh" "${build_source}/SOURCE.tar.gz"
+cp "${work}/re-offer.tar.gz" "${build_source}/SOURCE.tar.gz"
 bash "${build_source}/deployment/configure-local.sh" "${config}" "Smoke owner" Etc/UTC "${web_port}" "${identity_port}"
 
 evaluation_project="$(sed -n 's/^CLAIMGRIND_COMPOSE_PROJECT=//p' "${config}/compose.env")"
