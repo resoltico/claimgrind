@@ -12,7 +12,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from acceptance_shards import BROWSER_CASE, JOB_MINUTES, SESSION_MINUTES, manifest, plan as check_shards
-from scale import check_growth, growth_failures, page_scan_rows
+from scale import check_csv_cases, check_growth, growth_failures, page_scan_rows
 
 from ci_policy import (
     browser_matrix, check_dotnet_servicing, gate_failures, native_platforms, platform_failures,
@@ -57,6 +57,13 @@ class QualificationTests(unittest.TestCase):
             with self.subTest(assignments=assignments):
                 with self.assertRaisesRegex(ValueError, failure):
                     check_shards(assignments, tests)
+
+    def test_scale_csv_rejects_a_duplicate_and_an_omission_at_the_correct_row_count(self):
+        check_csv_cases(b"policyNumber\r\nSYN-0000001\r\nSYN-0000000\r\n", 2)
+        with self.assertRaisesRegex(ValueError, "duplicate or unexpected"):
+            check_csv_cases(b"policyNumber\nSYN-0000000\nSYN-0000000\n", 2)
+        with self.assertRaisesRegex(ValueError, "missing"):
+            check_csv_cases(b"policyNumber\nSYN-0000000\n", 2)
 
     def test_scale_checks_indexed_work_separately_from_aggregate_growth(self):
         def sample(cases, requests, page_rows=51, paged=3, bounded=2):

@@ -190,6 +190,21 @@ def growth_failures(low, high):
     return failures
 
 
+def check_csv_cases(content, size):
+    """Both export paths must contain each seeded policy number exactly once."""
+    rows = csv.DictReader(io.StringIO(content.decode(), newline=""))
+    if rows.fieldnames is None or rows.fieldnames.count("policyNumber") != 1:
+        raise ValueError("The case CSV must have one policyNumber column.")
+    missing = {f"SYN-{index:07d}" for index in range(size)}
+    for row in rows:
+        number = row["policyNumber"]
+        if number not in missing:
+            raise ValueError("The case CSV contains a duplicate or unexpected synthetic policy number.")
+        missing.remove(number)
+    if missing:
+        raise ValueError("The case CSV is missing synthetic policy numbers.")
+
+
 def measure(config, cli, profile, environment, public_environment, size, write_seconds, browser, sql):
     data, send, sign_in = service(config, profile)
     page = {"limit": json.loads((ROOT / "contracts/catalog.json").read_bytes())["limits"]["defaultPageSize"]}
@@ -217,13 +232,12 @@ def measure(config, cli, profile, environment, public_environment, size, write_s
     elif media != "text/csv":
         raise ValueError("The bounded CSV returned an unexpected media type or failure.")
 
-    if csv_seconds is not None and sum(1 for _ in csv.reader(io.StringIO(content.decode()))) != size + 1:
-        raise ValueError("The bounded CSV did not include every synthetic case.")
+    if csv_seconds is not None:
+        check_csv_cases(content, size)
     content, paged_csv_seconds = elapsed(
         lambda: run([cli, "case", "list", "--all", "--format", "csv"], env=environment)
     )
-    if sum(1 for _ in csv.reader(io.StringIO(content.decode()))) != size + 1:
-        raise ValueError("The paged CSV did not include every synthetic case.")
+    check_csv_cases(content, size)
 
     compose = ["docker", "compose", "--env-file", str(config / "compose.env"),
                "-f", str(ROOT / "deployment/compose.yaml")]
