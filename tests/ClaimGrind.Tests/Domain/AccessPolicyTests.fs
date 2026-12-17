@@ -198,6 +198,54 @@ let tests =
         "independent actor authorization policy"
         [
             testCase
+                "authorized case visibility uses installation rights or the specific case"
+                (fun () ->
+                    let installation =
+                        actor
+                            human
+                            [
+                                {
+                                    Role = Role.CaseReader
+                                    Scope = Scope.Installation
+                                }
+                            ]
+                        |> Some
+                        |> AccessView.ofActor
+
+                    let scoped =
+                        actor
+                            human
+                            [
+                                {
+                                    Role = Role.CaseReader
+                                    Scope = Scope.Case caseId
+                                }
+                            ]
+                        |> Some
+                        |> AccessView.ofActor
+
+                    Expect.isTrue
+                        (Access.can human installation Capability.ReadCase (Scope.Case caseId))
+                        "Installation grant authorizes the case"
+
+                    Expect.isTrue
+                        (Access.can human scoped Capability.ReadCase (Scope.Case caseId))
+                        "Scoped grant authorizes the case"
+
+                    Expect.isFalse
+                        scoped.HasScopedCases
+                        "Case-specific views do not carry global visibility"
+
+                    Expect.equal
+                        (Access.visibilityForAuthorizedCase human installation)
+                        CaseVisibility.Every
+                        "Installation read covers every case"
+
+                    Expect.equal
+                        (Access.visibilityForAuthorizedCase human scoped)
+                        CaseVisibility.Scoped
+                        "A case-specific read remains scoped")
+            testCase
                 "all role, capability, principal and scope combinations match independent expectations"
                 matrix
             testCase "invalid actors and installation access boundaries default deny" invalidActors

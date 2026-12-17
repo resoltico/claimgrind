@@ -343,3 +343,10 @@ module Access =
             Some CaseVisibility.Scoped
         else
             None
+
+    /// The caller has already authorized ReadCase for a specific case in this view.
+    let visibilityForAuthorizedCase principal (view: AccessView) =
+        if can principal view Capability.ReadCase Scope.Installation then
+            CaseVisibility.Every
+        else
+            CaseVisibility.Scoped

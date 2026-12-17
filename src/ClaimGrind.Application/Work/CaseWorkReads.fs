@@ -286,16 +286,7 @@ module internal CaseWorkReads =
                                 {
                                     DateBasis = basis
                                     Visibility =
-                                        if
-                                            Access.can
-                                                services.Principal
-                                                actor
-                                                Capability.ReadCase
-                                                Scope.Installation
-                                        then
-                                            CaseVisibility.Every
-                                        else
-                                            CaseVisibility.Scoped
+                                        Access.visibilityForAuthorizedCase services.Principal actor
                                     ActorId = requester.ActorId
                                     ReadRoles = Access.readRoles services.Principal
                                     ForbiddenRoles = Access.invalidRoles services.Principal
