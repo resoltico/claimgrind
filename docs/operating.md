@@ -401,8 +401,10 @@ Set the signed access-token claim `claimgrind_principal` to `human` on the CLI c
 on each allowed machine client. Use a provider-owned constant mapper. Access tokens carry
 `typ=Bearer`, `azp`, and integer Unix-second `iat`. If present, `client_id` must match `azp`.
 The human CLI token additionally carries integer `auth_time` and immutable `sub`. The Web ID token
-carries `typ=ID`, `sub`, `iat` and `auth_time`. See the pinned
-[Keycloak configuration](../deployment/configure-local.sh).
+carries `typ=ID`, `sub`, `iat` and `auth_time`. Enable failed-login throttling or temporary lockout
+at the identity provider. Restrict client scope and role mappings to those ClaimGrind needs; do not
+allow full scope. Prefer MFA for accounts holding Owner or Data steward. See the
+[evaluation realm example](../deployment/configure-local.sh).
 
 Synchronize the issuer, ClaimGrind hosts, register database and witness before serving protected
 traffic or admitting a restore. The [freshness comparison](../src/ClaimGrind.Application/RuntimeContracts.fs)
