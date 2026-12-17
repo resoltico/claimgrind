@@ -928,7 +928,11 @@ revoke the credential held by its database or identity provider.
    `CLAIMGRIND_WITNESS_CONNECTION_FILE` or `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` on every affected
    host. Admit its permissions as in [Private configuration](#private-configuration), then restart
    Web with the provider and file changes in agreement.
-3. Check Web [readiness](#startup-and-health), complete a fresh sign-in and protected read, and
+3. After replacing a primary runtime credential, run `claimgrind-server verify --checkpoint FILE`
+   against a trusted checkpoint before restoring traffic. If it reports `DIVERGED`, follow
+   [Register-write maintenance](#register-write-maintenance) to fence writes and run `rebuild`,
+   then run `verify` again. Review the disclosure trail for the exposure window.
+4. Check Web [readiness](#startup-and-health), complete a fresh sign-in and protected read, and
    verify that the retired credential is refused by its provider with a synthetic, read-only probe.
    Inspect sanitized diagnostics without copying secrets into the report.
 

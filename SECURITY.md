@@ -24,6 +24,11 @@ Those SQL reads bypass ClaimGrind's request authorization and disclosure trail. 
 has the wrapping master key and browser key ring. Treat that host and its credentials as trusted
 register-data access, even when individual users have narrower grants.
 
+The primary runtime credential can also write the `actors` and `grants` access projections.
+Its holder can grant persistent read access to any principal, surviving credential replacement
+until the projections are verified and rebuilt. Application writes recheck access against the ledger;
+application reads trust the grant projection.
+
 The dedicated database owner has no superuser, role creation, replication or row-security bypass
 privileges. The PostgreSQL bootstrap superuser is confined to the database container's local socket
 in Compose. The IdP, service host, database owner and backup operator remain trusted. Hashes detect inconsistency against

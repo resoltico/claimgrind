@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+### Action required
+
+- Configure production IdPs for failed-login throttling and restricted client scope and role mappings.
+
+### Changes
+
+- Identity provider guidance recommends MFA for Owner and Data steward accounts.
+
+### Fixed
+
+- Request logs distinguish origin, fetch-metadata and bearer-with-Origin refusals while preserving the `ORIGIN_REJECTED` response.
+
+### Security
+
+- Evaluation CAs are limited to stack names and 31 days; setup deletes the signing key after issuing certificates.
+- The evaluation realm temporarily locks accounts after repeated failed logins and disables full scope on its clients.
+- After primary runtime credential exposure, verify access projections and rebuild divergences under maintenance before resuming traffic.
+- Request logs attribute accepted and refused operations to the identified requester instead of inferring an actor from accepted receipts.
+
 ## [0.2.0] - 2026-12-16
 
 ### Action required
