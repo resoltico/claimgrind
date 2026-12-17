@@ -113,6 +113,8 @@ In a browser with [Chrome Certificate Manager](https://github.com/chromium/chrom
 open `chrome://certificate-manager`, select **Local certificates**, then **Installed by you**.
 Under **Trusted Certificates**, choose **Import** and select this installation's
 `$claimgrind_config/ca.pem`. Import the public CA certificate, not `ca.key` or `server.pfx`.
+This CA can vouch only for `localhost`, `*.localhost`, `postgres` and `witness`. It expires after
+31 days, and setup deletes its private key after issuing the stack certificates.
 
 Open both `https://localhost:7443/` and `https://identity.localhost:7444/realms/claimgrind`
 using the ports chosen above. Both must load without a certificate warning. Keep certificate and hostname

@@ -57,8 +57,9 @@ mkdir -m 700 "${configuration}"
 mkdir -m 700 "${configuration}/key-ring"
 openssl rand -out "${configuration}/data.key" 32
 for directory in postgres witness identity identity/realm web administration; do mkdir -m 755 "${configuration}/${directory}"; done
-openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 365 -subj '/CN=ClaimGrind local evaluation CA' \
-  -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 31 -subj '/CN=ClaimGrind local evaluation CA' \
+  -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+  -addext 'nameConstraints=critical,permitted;DNS:localhost,permitted;DNS:.localhost,permitted;DNS:postgres,permitted;DNS:witness' \
   -keyout "${configuration}/ca.key" -out "${configuration}/ca.pem" >/dev/null 2>&1
 leaf() {
   local directory="$1" names="$2"
@@ -66,7 +67,7 @@ leaf() {
     -addext "subjectAltName=${names}" -addext 'extendedKeyUsage=serverAuth' \
     -keyout "${configuration}/${directory}/server.key" -out "${configuration}/${directory}/server.csr" >/dev/null 2>&1
   openssl x509 -req -in "${configuration}/${directory}/server.csr" -CA "${configuration}/ca.pem" \
-    -CAkey "${configuration}/ca.key" -CAcreateserial -days 30 -sha256 -copy_extensions copy \
+    -CAkey "${configuration}/ca.key" -set_serial "0x$(openssl rand -hex 16)" -days 30 -sha256 -copy_extensions copy \
     -out "${configuration}/${directory}/server.pem" >/dev/null 2>&1
   rm "${configuration}/${directory}/server.csr"
 }
@@ -74,6 +75,7 @@ leaf postgres 'DNS:postgres'
 leaf witness 'DNS:witness'
 leaf identity 'DNS:identity.localhost'
 leaf web 'DNS:localhost'
+rm -f "${configuration}/ca.key" "${configuration}/ca.srl"
 openssl pkcs12 -export -in "${configuration}/web/server.pem" -inkey "${configuration}/web/server.key" \
   -certfile "${configuration}/ca.pem" -passout pass: -out "${configuration}/web/server.pfx" >/dev/null 2>&1
 superuser_password="$(openssl rand -hex 32)"

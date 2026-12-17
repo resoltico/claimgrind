@@ -246,10 +246,9 @@ database_secret() {
           ;;
         wrong-host)
           cp -p server.pem server.pem.witness
-          openssl req -new -key server.key -subj /CN=another.example.test \
-            -addext subjectAltName=DNS:another.example.test -addext extendedKeyUsage=serverAuth |
-            openssl x509 -req -CA /fixture/ca.pem -CAkey /fixture/ca.key -set_serial 701 \
-              -days 1 -copy_extensions copy >server.pem
+          cp -p server.key server.key.witness
+          cp -p ../witness/server.pem server.pem
+          cp -p ../witness/server.key server.key
           ;;
         wrong-trust)
           cp -p server.pem server.pem.witness
@@ -257,6 +256,7 @@ database_secret() {
             -addext extendedKeyUsage=serverAuth -days 1 >server.pem
           ;;
         restore-cert) cat server.pem.witness >server.pem; rm server.pem.witness ;;
+        restore-pair) cat server.pem.witness >server.pem; cat server.key.witness >server.key; rm server.pem.witness server.key.witness ;;
         mismatched-key)
           cp -p server.key server.key.witness
           openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null >server.key
@@ -340,7 +340,7 @@ verify_interrupted_bootstrap() {
   verify_preflight invalidate correct 'must contain 64 lowercase hexadecimal characters' "${stack[@]}"
   verify_preflight malformed-cert restore-cert 'TLS server certificate is not a valid PEM' "${stack[@]}"
   verify_preflight mismatched-key restore-key 'TLS private key does not match' "${stack[@]}"
-  verify_preflight wrong-host restore-cert 'TLS certificate does not validate for postgres' "${stack[@]}"
+  verify_preflight wrong-host restore-pair 'TLS certificate does not validate for postgres' "${stack[@]}"
   verify_preflight wrong-trust restore-cert 'TLS certificate does not validate for postgres' "${stack[@]}"
   verify_preflight open-key secure-key 'TLS key must have owner-only permissions' "${stack[@]}"
   echo 'Invalid password, PEM, key pairing, hostname, trust and key mode all left PG_VERSION absent.'
