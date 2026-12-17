@@ -9,8 +9,10 @@ open System
 open System.Net.Http
 open System.Text
 open System.Text.Json
+open System.IO
 open System.Threading.Tasks
 open Expecto
+open Microsoft.AspNetCore.Http
 open ClaimGrind.Application
 open ClaimGrind.Application.Storage
 open ClaimGrind.Application.Reads
@@ -55,6 +57,7 @@ let private canaryLog () =
                     "delivery"
                     "interruption"
                     "hostCode"
+                    "gate"
                     "durationMs"
                     "actorId"
                     "operationId"
@@ -173,6 +176,34 @@ let private edgeCorrelation () =
         (RequestLog.edgeRequestId (Some credential) context)
         "Case or free text cannot enter correlation"
 
+let private originGateDiagnostics () =
+    for failure, expected in
+        [
+            GateFailure.OriginRejected, "ORIGIN_REJECTED"
+            GateFailure.FetchMetadataRejected, "FETCH_METADATA_REJECTED"
+            GateFailure.BearerOriginPresent, "BEARER_ORIGIN_PRESENT"
+        ] do
+        use sink = new StringWriter()
+        use body = new MemoryStream()
+        let context = DefaultHttpContext()
+        context.Request.Path <- PathString "/api/context"
+        context.Response.Body <- body
+
+        RequestLog.middleware
+            sink
+            context
+            (RequestDelegate(fun current ->
+                (RouteSupport.gateFailure current failure).ExecuteAsync current))
+        |> _.GetAwaiter().GetResult()
+
+        use entry = JsonDocument.Parse((lines (sink.ToString()))[0])
+        Expect.equal (entry.RootElement.GetProperty("gate").GetString()) expected "Gate kind"
+
+        Expect.equal
+            (entry.RootElement.GetProperty("hostCode").GetString())
+            "ORIGIN_REJECTED"
+            "Wire code is unchanged"
+
 let private activityAfterCollectorRestart () =
     task {
         let endpoint = System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0)
@@ -218,6 +249,7 @@ let tests =
                 "active admission snapshot recovers across a collector interruption"
                 activityAfterCollectorRestart
             testCase "edge correlation admits only authenticated identifiers" edgeCorrelation
+            testCase "origin gates retain their distinct diagnostic kinds" originGateDiagnostics
             testCase "closed request lines and exception stacks never contain the canary" canaryLog
             testCase
                 "receipt authors are not inferred as current requesters"

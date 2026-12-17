@@ -766,6 +766,7 @@ Run `claimgrind-server probe` with `live`, `ready`, `primary`, `recovery`, or `i
 probe observes the witness and reports its observation under the `recovery` dependency name.
 Request outcome logs cover these health routes, the sign-in and sign-out routes, and API requests.
 In those logs, `actorId` identifies the requester resolved for the request, including refused operations.
+The `gate` field names the request gate that refused an origin or fetch-metadata check; `hostCode` remains the wire refusal code.
 Static files and browser workspace documents are outside that request log.
 
 Each component has one in-flight observation, a two-second observation budget and six-second

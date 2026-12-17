@@ -17,6 +17,7 @@ type GateFailure =
     | UntrustedConnection
     | OriginRejected
     | FetchMetadataRejected
+    | BearerOriginPresent
     | UnsupportedMediaType
     | BodyTooLarge
     | SessionRejected
@@ -178,7 +179,7 @@ module RequestGate =
         if not (trustedConnection origin context) || not context.Request.IsHttps then
             Error GateFailure.UntrustedConnection
         elif context.Request.Headers.ContainsKey("Origin") then
-            Error GateFailure.OriginRejected
+            Error GateFailure.BearerOriginPresent
         elif not (identityEncoding context) || not (acceptsMedia context) then
             Error GateFailure.UnsupportedMediaType
         elif HttpBody.declaredOverLimit (int64 maximumBytes) context then
@@ -193,7 +194,7 @@ module RequestGate =
             credentialMode context = CredentialMode.Bearer
             && context.Request.Headers.ContainsKey("Origin")
         then
-            Task.FromResult(Error GateFailure.OriginRejected)
+            Task.FromResult(Error GateFailure.BearerOriginPresent)
         else
             verifiedPrincipal configuration context
 

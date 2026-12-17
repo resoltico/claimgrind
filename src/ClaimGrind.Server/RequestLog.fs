@@ -26,6 +26,7 @@ type internal RequestLogEntry =
     {
         Endpoint: string
         mutable HostReason: HostFailureReason option
+        mutable Gate: string option
         mutable Interruption: DeliveryInterruption option
         mutable MetricResult: RequestMetricResult
         mutable Outcome: string
@@ -62,6 +63,7 @@ module internal RequestLog =
             {
                 Endpoint = name
                 HostReason = None
+                Gate = None
                 Interruption = None
                 MetricResult = RequestMetricResult.HostFailure
                 Outcome = "HOST_FAILURE"
@@ -93,6 +95,9 @@ module internal RequestLog =
             hostFailure context
 
         entry context |> Option.iter (fun value -> value.HostReason <- Some reason)
+
+    let gate name context =
+        entry context |> Option.iter (fun value -> value.Gate <- Some name)
 
     let interrupted cause context =
         entry context
@@ -249,6 +254,7 @@ module internal RequestLog =
                                     value.HostReason
                                     |> Option.map HostFailureReason.code
                                     |> Option.toObj
+                                gate = value.Gate |> Option.toObj
                                 responseStarted = responseStarted
                                 status =
                                     if responseStarted then

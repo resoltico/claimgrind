@@ -194,7 +194,7 @@ let private bearerShapeRefusals () =
         refused
             (fun request ->
                 request.Request.Headers.Origin <- origin.GetLeftPart(UriPartial.Authority))
-            GateFailure.OriginRejected
+            GateFailure.BearerOriginPresent
 
         refused
             (fun request -> request.Request.ContentType <- "text/plain")
@@ -314,7 +314,7 @@ let private getShapeRefusals () =
         refused
             (fun request ->
                 request.Request.Headers.Origin <- origin.GetLeftPart(UriPartial.Authority))
-            GateFailure.OriginRejected
+            GateFailure.BearerOriginPresent
 
         refused
             (fun request -> request.Connection.RemoteIpAddress <- IPAddress.Parse("192.0.2.1"))

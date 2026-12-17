@@ -160,8 +160,15 @@ module internal RouteSupport =
         function
         | GateFailure.UntrustedConnection ->
             hostFailure context HostFailureReason.ConnectionRejected
-        | GateFailure.OriginRejected
-        | GateFailure.FetchMetadataRejected -> hostFailure context HostFailureReason.OriginRejected
+        | GateFailure.OriginRejected ->
+            RequestLog.gate "ORIGIN_REJECTED" context
+            hostFailure context HostFailureReason.OriginRejected
+        | GateFailure.FetchMetadataRejected ->
+            RequestLog.gate "FETCH_METADATA_REJECTED" context
+            hostFailure context HostFailureReason.OriginRejected
+        | GateFailure.BearerOriginPresent ->
+            RequestLog.gate "BEARER_ORIGIN_PRESENT" context
+            hostFailure context HostFailureReason.OriginRejected
         | GateFailure.UnsupportedMediaType ->
             hostFailure context HostFailureReason.MediaTypeRejected
         | GateFailure.BodyTooLarge -> hostFailure context HostFailureReason.BodyTooLarge
