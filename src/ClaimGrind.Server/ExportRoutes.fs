@@ -1,5 +1,7 @@
 namespace ClaimGrind.Server
 
+open ClaimGrind.Domain
+
 open System
 open System.Globalization
 open System.Threading
@@ -38,7 +40,6 @@ module internal ExportRoutes =
                              | _ -> ClaimGrind.Application.Contracts.ReplyKind.Failed)
                         Wire = ExportTransport.failure.Write value
                     }
-            RecordedBy = None
         }
 
     let private selection (context: HttpContext) =
@@ -173,6 +174,11 @@ module internal ExportRoutes =
                                                             AuthenticatedPrincipals.serviceContext
                                                                 principal
                                                                 services
+                                                            |> Service.withRequesterResolved
+                                                                (fun actor ->
+                                                                    RequestLog.actor
+                                                                        (ActorId.value actor)
+                                                                        context)
                                                             |> Service.withReadCancellation
                                                                 budget.Token
 
@@ -320,7 +326,6 @@ module internal ExportRoutes =
                                                                                     selection,
                                                                                 installation
                                                                             )
-                                                                        RecordedBy = None
                                                                     }
 
                                                 })

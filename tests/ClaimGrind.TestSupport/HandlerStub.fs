@@ -269,7 +269,6 @@ type Stub() =
                 Api.operationPreview
                 Api.operationPreviewUnavailable
                 HumanReplies.previewSubmission
-                (fun _ -> None)
                 (fun _ input _ ->
                     let outcome =
                         match input.Operation with
@@ -300,11 +299,6 @@ type Stub() =
                 Api.operationExecute
                 Api.operationExecuteUnavailable
                 (fun _ reply -> HumanReplies.execute reply)
-                (fun reply ->
-                    match reply.Outcome with
-                    | ExecuteResult.Accepted receipt ->
-                        receipt.RecordedBy |> AuthorityRef.actor |> Option.map _.ActorId
-                    | _ -> None)
                 (fun _ input token ->
                     task {
                         match this.Error with
@@ -368,7 +362,6 @@ type Stub() =
                                 return
                                     {
                                         Response = RouteBody.Json(Endpoint.reply endpoint reply)
-                                        RecordedBy = None
                                     }
                             })
                 }

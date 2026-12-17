@@ -12,6 +12,7 @@ module internal ExecutionEnvironment =
     let requester (tx: ReadTx) principal =
         task {
             let! person = PersonAcquisition.principal tx principal
+            person |> Option.iter (fun person -> tx.RequesterResolved person.Id)
             let view = person |> Option.map Person.access |> AccessView.ofActor
             return! AccessReads.admitRequester tx principal view
         }

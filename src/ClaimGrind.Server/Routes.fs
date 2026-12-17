@@ -17,12 +17,10 @@ type RouteBody =
     | Csv of Released<ExportBody> * filename: string * installation: System.Guid
     | Attachment of AttachmentTransfer * Released<AttachmentContent> * installation: System.Guid
 
-/// Audit identity is taken from the confirmed use-case result, independently of representation.
 [<NoComparison>]
 type RouteReply =
     {
         Response: RouteBody
-        RecordedBy: ActorId option
     }
 
     member this.Wire =
@@ -94,7 +92,6 @@ module Route =
                                 RouteBody.Json(
                                     Endpoint.reply endpoint (endpoint.Unavailable input)
                                 )
-                            RecordedBy = None
                         }
                 | Some context ->
                     let! reply = invoke context input cancellation
@@ -103,7 +100,6 @@ module Route =
                     return
                         {
                             Response = RouteBody.Json(Endpoint.reply endpoint reply)
-                            RecordedBy = None
                         }
             })
 
@@ -119,7 +115,6 @@ module Route =
         (endpoint: Endpoint<'input, RepresentationReply<'human, 'data>>)
         (unavailable: 'input -> 'data)
         (describe: 'input -> 'data -> 'human)
-        (recordedBy: 'data -> ActorId option)
         (invoke: Representation -> ServiceContext -> 'input -> CancellationToken -> Task<'data>)
         =
         prepare endpoint (fun input representation context cancellation completed ->
@@ -140,19 +135,17 @@ module Route =
                 return
                     {
                         Response = RouteBody.Json(Endpoint.reply endpoint reply)
-                        RecordedBy = recordedBy outcome
                     }
             })
 
-    let represented endpoint unavailable describe recordedBy invoke =
-        representedUsing endpoint unavailable describe recordedBy (fun _ -> invoke)
+    let represented endpoint unavailable describe invoke =
+        representedUsing endpoint unavailable describe (fun _ -> invoke)
 
     let representedReadWithInput endpoint describe invoke =
         represented
             endpoint
             (fun _ -> Outcome.Failed CoreFault.StoreUnavailable)
             (fun input outcome -> HumanReplies.read (describe input) outcome)
-            (fun _ -> None)
             invoke
 
     let representedRead endpoint describe invoke =
@@ -163,7 +156,6 @@ module Route =
         endpoint
         (unavailable: 'input -> Released<'data>)
         describe
-        recordedBy
         (invoke:
             Representation -> ServiceContext -> 'input -> CancellationToken -> Task<Released<'data>>)
         =
@@ -172,7 +164,6 @@ module Route =
                 endpoint
                 (fun input -> (unavailable input).Value)
                 describe
-                recordedBy
                 (fun representation context input token ->
                     task {
                         let! reply = invoke representation context input token
@@ -181,15 +172,14 @@ module Route =
 
         { route with RequiresDisclosure = true }
 
-    let protectedReply endpoint unavailable describe recordedBy invoke =
-        protectedUsing endpoint unavailable describe recordedBy (fun _ -> invoke)
+    let protectedReply endpoint unavailable describe invoke =
+        protectedUsing endpoint unavailable describe (fun _ -> invoke)
 
     let protectedReadUsing endpoint describe invoke =
         protectedUsing
             endpoint
             (fun _ -> Service.Disclosure.unavailableRead ())
             (fun input outcome -> HumanReplies.read (describe input) outcome)
-            (fun _ -> None)
             invoke
 
     let protectedReadWithInput endpoint describe invoke =

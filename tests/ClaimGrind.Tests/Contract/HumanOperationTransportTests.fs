@@ -41,15 +41,10 @@ let private exercise endpoint unavailable describe input core =
         let mutable completed = 0
 
         let route =
-            ClaimGrind.Server.Route.represented
-                endpoint
-                unavailable
-                describe
-                (fun _ -> None)
-                (fun _ received _ ->
-                    invoked <- invoked + 1
-                    Expect.equal received input "Output selection cannot change the authored input"
-                    Task.FromResult core)
+            ClaimGrind.Server.Route.represented endpoint unavailable describe (fun _ received _ ->
+                invoked <- invoked + 1
+                Expect.equal received input "Output selection cannot change the authored input"
+                Task.FromResult core)
 
         let prepared = route.Prepare(endpoint.Input.Write input) |> required
         let data = Frames.create endpoint input |> required
@@ -542,7 +537,6 @@ let tests =
                             Api.operationExecute
                             Api.operationExecuteUnavailable
                             (fun _ _ -> failwith "Synthetic projection failure")
-                            (fun _ -> None)
                             (fun _ _ _ ->
                                 invoked <- invoked + 1
                                 Task.FromResult core)

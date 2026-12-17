@@ -765,6 +765,7 @@ discovery and signing keys. It does not exercise sign-in, pushed authorization, 
 Run `claimgrind-server probe` with `live`, `ready`, `primary`, `recovery`, or `identity`. The recovery
 probe observes the witness and reports its observation under the `recovery` dependency name.
 Request outcome logs cover these health routes, the sign-in and sign-out routes, and API requests.
+In those logs, `actorId` identifies the requester resolved for the request, including refused operations.
 Static files and browser workspace documents are outside that request log.
 
 Each component has one in-flight observation, a two-second observation budget and six-second

@@ -39,9 +39,11 @@ type internal ReadTx
             )
 
         export.Credential <- this.Credential
+        export.RequesterResolved <- this.RequesterResolved
         export
 
     member val Credential: (PrincipalKey * VerifiedCredential) option = None with get, set
+    member val RequesterResolved: (ActorId -> unit) = ignore with get, set
 
     member _.PreparedCaseWitness = preparedCaseWitness
     member val ObservedCaseWitness: PreparedCaseWitness option = None with get, set

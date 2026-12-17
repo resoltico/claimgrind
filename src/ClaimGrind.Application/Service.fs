@@ -77,6 +77,7 @@ module Service =
             Calendar = calendar
             Claims = RequesterClaims.empty
             Principal = principal
+            RequesterResolved = ignore
         }
 
     /// Request-scoped storage decorators stay inside the application.
@@ -438,6 +439,51 @@ module Service =
         }
 
     let withClaims claims (services: ServiceContext) = { services with Claims = claims }
+
+    let withRequesterResolved observe (services: ServiceContext) =
+        mapStore
+            (fun store ->
+                { new IStore with
+                    member _.KeyAttachment attachment = store.KeyAttachment attachment
+
+                    member _.Context query =
+                        task {
+                            let! result = store.Context query
+
+                            match result with
+                            | Ok facts ->
+                                facts.Association
+                                |> function
+                                    | PrincipalAssociation.Current actor -> observe actor.ActorId
+                                    | _ -> ()
+                            | Error _ -> ()
+
+                            return result
+                        }
+
+                    member _.RecordDisclosure(event, token) = store.RecordDisclosure(event, token)
+
+                    member _.Read operation =
+                        store.Read
+                            { operation with
+                                Work =
+                                    fun tx ->
+                                        tx.RequesterResolved <- observe
+                                        operation.Work tx
+                            }
+
+                    member _.Write operation =
+                        store.Write
+                            { operation with
+                                Work =
+                                    fun tx ->
+                                        tx.RequesterResolved <- observe
+                                        operation.Work tx
+                            }
+                })
+            { services with
+                RequesterResolved = observe
+            }
 
     let withCredential proof (services: ServiceContext) =
         let evidence = Some(services.Principal, proof)

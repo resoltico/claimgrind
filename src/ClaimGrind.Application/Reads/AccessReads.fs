@@ -20,8 +20,11 @@ module internal AccessReads =
     let admitRequester (tx: ReadTx) principal (view: AccessView) =
         task {
             match view.Actor with
-            | Some actor when not actor.Enabled -> return view
-            | Some _ ->
+            | Some actor when not actor.Enabled ->
+                tx.RequesterResolved actor.ActorId
+                return view
+            | Some actor ->
+                tx.RequesterResolved actor.ActorId
                 let! usable = Credentials.admits tx principal
 
                 return

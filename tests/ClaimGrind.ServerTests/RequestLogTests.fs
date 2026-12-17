@@ -106,7 +106,7 @@ let private canaryLog () =
     }
     |> _.GetAwaiter().GetResult()
 
-let private actorIdentity () =
+let private receiptAuthorIsNotRequester () =
     task {
         use host = new Host(true)
         let! _ = host.Login()
@@ -127,11 +127,8 @@ let private actorIdentity () =
             }
 
         for representation in [ Representation.Data; Representation.Human ] do
-            for outcome, known in
-                [
-                    ExecuteResult.Accepted accepted, true
-                    ExecuteResult.AlreadyAccepted accepted, false
-                ] do
+            for outcome in
+                [ ExecuteResult.Accepted accepted; ExecuteResult.AlreadyAccepted accepted ] do
                 host.ClearLog()
                 host.HandlerStub.Execute <- (fun _ -> Task.FromResult outcome)
 
@@ -142,15 +139,9 @@ let private actorIdentity () =
                 use entry = JsonDocument.Parse((lines host.Log)[0])
 
                 Expect.equal
-                    (entry.RootElement.GetProperty("actorId").ValueKind = JsonValueKind.String)
-                    known
-                    "Only a fresh acceptance proves the current actor ID"
-
-                if known then
-                    Expect.equal
-                        (entry.RootElement.GetProperty("actorId").GetGuid())
-                        authorId
-                        "The current actor is the accepted author, independently of the operation ID"
+                    (entry.RootElement.GetProperty("actorId").ValueKind)
+                    JsonValueKind.Null
+                    "A receipt author does not identify a requester in the handler stub"
 
                 Expect.equal
                     (entry.RootElement.GetProperty("operationId").ValueKind)
@@ -228,6 +219,8 @@ let tests =
                 activityAfterCollectorRestart
             testCase "edge correlation admits only authenticated identifiers" edgeCorrelation
             testCase "closed request lines and exception stacks never contain the canary" canaryLog
-            testCase "replayed authors are not misidentified as current callers" actorIdentity
+            testCase
+                "receipt authors are not inferred as current requesters"
+                receiptAuthorIsNotRequester
         ]
     |> testSequenced

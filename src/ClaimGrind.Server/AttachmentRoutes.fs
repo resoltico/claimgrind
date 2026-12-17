@@ -1,5 +1,7 @@
 namespace ClaimGrind.Server
 
+open ClaimGrind.Domain
+
 open System
 open System.Threading
 open System.Threading.Tasks
@@ -16,7 +18,6 @@ module internal AttachmentRoutes =
     let private reply classification wire =
         {
             RouteReply.Response = RouteBody.Json { Class = classification; Wire = wire }
-            RecordedBy = None
         }
 
     let private failure value =
@@ -37,7 +38,6 @@ module internal AttachmentRoutes =
 
         {
             RouteReply.Response = RouteBody.Json(Endpoint.reply Api.operationExecute represented)
-            RecordedBy = ApiRoutes.executionActor outcome
         }
 
     [<NoComparison; NoEquality>]
@@ -128,7 +128,6 @@ module internal AttachmentRoutes =
                             {
                                 RouteReply.Response =
                                     RouteBody.Attachment(transfer, content, installation)
-                                RecordedBy = None
                             }
                         | Outcome.Rejected refusal ->
                             failure (
@@ -259,6 +258,11 @@ module internal AttachmentRoutes =
                                                         AuthenticatedPrincipals.serviceContext
                                                             principal
                                                             core
+                                                        |> Service.withRequesterResolved
+                                                            (fun actor ->
+                                                                RequestLog.actor
+                                                                    (ActorId.value actor)
+                                                                    context)
 
                                                     invoke
                                                         transfer
@@ -271,7 +275,7 @@ module internal AttachmentRoutes =
                                     }
 
                                 match outcome with
-                                | Ok(Ok result) -> RouteSupport.recordActorReply result context
+                                | Ok(Ok result) -> RouteSupport.classifyRouteReply result context
                                 | _ -> ()
 
                                 deadline.Token.ThrowIfCancellationRequested()

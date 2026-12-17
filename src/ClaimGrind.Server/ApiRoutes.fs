@@ -16,12 +16,6 @@ open Microsoft.Extensions.DependencyInjection
 open ClaimGrind.Server.Composition
 
 module internal ApiRoutes =
-    let internal executionActor (reply: ExecuteReply) =
-        match reply.Outcome with
-        | ExecuteResult.Accepted receipt ->
-            receipt.RecordedBy |> AuthorityRef.actor |> Option.map _.ActorId
-        | _ -> None
-
     let internal representation (context: HttpContext) =
         match context.Request.Headers.TryGetValue Representation.HeaderName with
         | true, values -> Some(values |> Seq.map string |> Seq.toList)
@@ -85,7 +79,6 @@ module internal ApiRoutes =
                 Api.operationGet
                 Service.Disclosure.unavailableLookup
                 (fun _ reply -> HumanReplies.lookup reply)
-                (fun _ -> None)
                 Service.Disclosure.operationGet
         | ActorEndpoint.Query QueryTaskId.PeopleList ->
             Route.protectedRead Api.peopleList PeopleScreen.document Service.Disclosure.actors
@@ -121,28 +114,24 @@ module internal ApiRoutes =
                 Api.terminateOwnSessions
                 (fun _ -> Service.Disclosure.unavailableTermination ())
                 (fun _ -> HumanReplies.sessionTermination)
-                (fun _ -> None)
                 Service.Disclosure.terminateOwnSessions
         | ActorEndpoint.Command CommandTaskId.TerminatePersonSessions ->
             Route.protectedReply
                 Api.terminatePersonSessions
                 (fun _ -> Service.Disclosure.unavailableTermination ())
                 (fun _ -> HumanReplies.sessionTermination)
-                (fun _ -> None)
                 Service.Disclosure.terminatePersonSessions
         | ActorEndpoint.Operation OperationEndpoint.Preview ->
             Route.protectedReply
                 Api.operationPreview
                 Service.Disclosure.unavailablePreview
                 HumanReplies.previewSubmission
-                (fun _ -> None)
                 Service.Disclosure.previewSubmission
         | ActorEndpoint.Operation OperationEndpoint.Execute ->
             Route.protectedReply
                 Api.operationExecute
                 Service.Disclosure.unavailableExecute
                 (fun _ reply -> HumanReplies.execute reply)
-                executionActor
                 Service.Disclosure.executeSubmission
 
     let private requiresDisclosure =
@@ -398,6 +387,8 @@ module internal ApiRoutes =
                                                 AuthenticatedPrincipals.serviceContext
                                                     principal
                                                     core
+                                                |> Service.withRequesterResolved (fun actor ->
+                                                    RequestLog.actor (ActorId.value actor) context)
 
                                             let core =
                                                 if phasedLookup then

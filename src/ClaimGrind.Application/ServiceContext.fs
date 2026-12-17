@@ -22,6 +22,7 @@ type ServiceContext =
             ProductVersion: string
             Claims: RequesterClaims
             Principal: PrincipalKey
+            RequesterResolved: ActorId -> unit
         }
 
 /// One snapshot instant and the installation calendar own all read/review date metadata.

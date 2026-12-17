@@ -181,10 +181,7 @@ module internal RouteSupport =
         RequestLog.reply reply.Class context
         WebWire.reply reply.Wire
 
-    let recordActorReply (result: RouteReply) context =
-        result.RecordedBy
-        |> Option.iter (fun actor -> RequestLog.actor (ActorId.value actor) context)
-
+    let classifyRouteReply (result: RouteReply) context =
         match result.Response with
         | RouteBody.Json value -> RequestLog.reply value.Class context
         | RouteBody.Csv _
@@ -200,7 +197,7 @@ module internal RouteSupport =
             WebWire.attachment transfer content.Value installation
 
     let actorReply (result: RouteReply) context =
-        recordActorReply result context
+        classifyRouteReply result context
         renderActorReply result
 
     let abort cause (context: HttpContext) =
