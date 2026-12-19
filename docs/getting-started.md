@@ -35,27 +35,30 @@ existing database, configuration directory or volume.
 
 If you are working from a source offer extracted with private file permissions, apply the
 [production database input modes](operating.md#install-from-release-artifacts) and restore the
-evaluation witness input modes before running Compose.
+evaluation witness and identity database input modes before running Compose.
 
 ```sh
-chmod 0644 db/witness.sql
-chmod 0755 deployment/witness-roles.sh
+chmod 0644 db/witness.sql deployment/witness-hba.conf deployment/identity-db-hba.conf
+chmod 0755 deployment/witness-roles.sh deployment/identity-db-roles.sh
 ```
 
 ```sh
 claimgrind_config="$HOME/claimgrind-first-run-config"
 bash deployment/configure-local.sh "$claimgrind_config" "Evaluation owner" Etc/UTC 7443 7444
 bash eng/source-archive.sh SOURCE.tar.gz
-docker compose --env-file "$claimgrind_config/compose.env" -f deployment/compose.yaml up --build -d
+docker compose --env-file "$claimgrind_config/compose.env" -f deployment/compose.yaml run --build --rm administration
+docker compose --env-file "$claimgrind_config/compose.env" -f deployment/compose.yaml up -d
 docker compose --env-file "$claimgrind_config/compose.env" -f deployment/compose.yaml ps -a
 ```
 
+The `administration` service runs only when you name it: `up` never uses the administration login.
 The initializer records the first owner, profile and evaluation roles in one transaction. Its operation
 ID is minted during initialization, so generated configuration has no dispatch deadline. A nonempty
 database refuses initialization; inspect `claimgrind-server status` after an uncertain result.
 
-Require a successful initializer exit and healthy Web service; repeat `ps -a` while startup is in progress.
-The evaluation Compose startup waits for the identity provider before starting Web. The HTTPS host
+Require a successful initializer exit before `up`, then a healthy Web service; repeat `ps -a` while startup is in progress.
+Web is the HTTPS front; the `writer` service holds the database logins, keys and sign-in, and Web
+relays to it. The evaluation Compose startup waits for the identity provider before starting the writer. The HTTPS host
 reports local readiness separately from [identity readiness](operating.md#access-review-and-sessions).
 PostgreSQL has no host port and the identity management listener listens on container loopback. The service uses a read-only root/configuration, bounded temporary
 storage and a protected persistent key ring. Tickets live in PostgreSQL.
@@ -77,7 +80,7 @@ certutil -L -d "sql:$claimgrind_config/browser-profile"
 
 Require `C,,` for `ClaimGrind evaluation CA`. If setup reported missing `certutil`, install NSS tools and
 run the exact quoted commands it printed first. No system trust store is changed. Evaluation leaves
-expire after 30 days and the CA after a year; retain hostname and certificate checks.
+expire after 30 days and the CA after 31 days; retain hostname and certificate checks.
 
 Use an installed Firefox. On Linux, for example:
 
@@ -112,9 +115,11 @@ claimgrind_firefox="$(cd web && node --input-type=module -e 'import { firefox } 
 In a browser with [Chrome Certificate Manager](https://github.com/chromium/chromium/blob/main/net/data/ssl/chrome_root_store/faq.md#whats-the-chrome-certificate-manager),
 open `chrome://certificate-manager`, select **Local certificates**, then **Installed by you**.
 Under **Trusted Certificates**, choose **Import** and select this installation's
-`$claimgrind_config/ca.pem`. Import the public CA certificate, not `ca.key` or `server.pfx`.
-This CA can vouch only for `localhost`, `*.localhost`, `postgres` and `witness`. It expires after
-31 days, and setup deletes its private key after issuing the stack certificates.
+`$claimgrind_config/ca.pem`. Import the public CA certificate, not the server certificate bundle.
+Its name constraints admit only `localhost` and its subdomains and exactly `postgres`,
+`witness` and `identity-db`. It expires after 31 days, and setup deletes its private key after issuing the stack
+certificates. A CA imported from a configuration created before this release has no such limits
+and a retained key: remove it from **Installed by you** and create a new configuration.
 
 Open both `https://localhost:7443/` and `https://identity.localhost:7444/realms/claimgrind`
 using the ports chosen above. Both must load without a certificate warning. Keep certificate and hostname
@@ -135,6 +140,14 @@ Open Cases at `https://localhost:7443/cases` in the trusted browser chosen above
 the identity provider directly. Sign in as `owner`. Read its generated password locally from `owner-login.password` in the configuration directory. Keep credentials out of
 commands, logs and public reports. The identity provider is
 `https://identity.localhost:7444/realms/claimgrind` for these example ports.
+
+That password is temporary. At the first sign-in the identity provider asks for a new password of
+at least 15 characters and has you enrol an authenticator app; every later sign-in asks for its
+six-digit code. Keep the new password in a password manager.
+
+The identity provider keeps the realm in its own PostgreSQL database after the first start. Once
+you have signed in, delete `identity/realm/claimgrind.json` from the configuration directory: it
+holds the client secrets and is not read again.
 
 The evaluation owner already has installation-scope CASE_HANDLER, PAYMENT_RECORDER and DATA_STEWARD
 roles. Open Cases directly after sign-in. OWNER alone administers authority; the evaluation grants add
@@ -255,12 +268,12 @@ its scope. If it reports `SIGN_IN_REQUIRED`, follow the [automation retry instru
 docker compose --env-file "$claimgrind_config/compose.env" -f deployment/compose.yaml down
 ```
 
-This removes this project's containers and network while retaining its database, identity and Web key-ring
+This removes this project's containers and networks while retaining its database, witness, identity database and writer key-ring
 volumes. The key-ring volume binds to `key-ring` in the configuration directory. Preserve that directory
-and the retained volumes together if you intend to restart: run the same `up` command, and the
-initializer finds the existing installation and skips initialization. To discard an entirely disposable installation,
+and the retained volumes together if you intend to restart: run the same `up` command. Running the
+initializer again finds the existing installation and skips initialization. To discard an entirely disposable installation,
 remove only its own labelled volumes after confirming they are no longer needed. Host-wide prune commands
-can remove unrelated work. On Linux, configuration hands its `postgres` and `identity` folders to the
+can remove unrelated work. On Linux, configuration hands its `postgres`, `witness`, `identity-db`, `identity` and `front` folders to the
 container users, so removing the configuration directory needs root (or a root container) for those folders.
 
 The [Compose restart smoke check](../eng/compose-restart-smoke.sh) uses a separate temporary

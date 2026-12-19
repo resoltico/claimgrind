@@ -124,12 +124,17 @@
     <Compile Include="Cases/CaseLinkPostgresTests.fs" />
     <Compile Include="Cases/SummaryDisclosureTests.fs" />
     <Compile Include="Storage/SchemaTests.fs" />
+    <Compile Include="Storage/PrivilegeMatrixTests.fs" />
     <Compile Include="Storage/BaselineRefusalTests.fs" />
     <Compile Include="Paging/PaginationTests.fs" />
     <Compile Include="People/GrantPaginationTests.fs" />
     <Compile Include="History/AcceptedHistoryFixtures.fs" />
     <Compile Include="History/HistoricalHttpTests.fs" />
     <Compile Include="Storage/DatabaseScenarios.fs" />
+    <Compile Include="People/AuthorityProjectionTamperTests.fs" />
+    <Compile Include="Ledger/LedgerForgeryTests.fs" />
+    <Compile Include="Storage/DisclosureTrailTamperTests.fs" />
+    <Compile Include="Storage/WitnessAnchorTests.fs" />
     <Compile Include="Administration/OwnerOperationsTests.fs" />
     <Compile Include="Administration/CheckpointCommandTests.fs" />
     <Compile Include="Sessions/SessionTerminationTests.fs" />
@@ -148,6 +153,7 @@
     <Compile Include="Storage/TransactionFailureTests.fs" />
     <Compile Include="Administration/MaintenanceFencingPostgresTests.fs" />
     <Compile Include="Verification/ProjectionRebuildFailureTests.fs" />
+    <Compile Include="Verification/ContinuousVerificationTests.fs" />
     <Compile Include="Storage/StorageFailurePhaseTests.fs" />
     <Compile Include="Storage/PreparedReadTests.fs" />
     <Compile Include="Storage/CommitTests.fs" />
@@ -155,6 +161,7 @@
     <Compile Include="Administration/AdministrationTests.fs" />
     <None Include="Storage/SchemaScenarios.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Storage/OwnerSchemaScenarios.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Storage/AdminSchemaScenarios.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

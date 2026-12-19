@@ -168,6 +168,7 @@ let requireDiagnostics (errors: string) =
 let configure (config: ProcessStartInfo) connectionFile dataKeyFile =
     config.Environment["CLAIMGRIND_ADMIN_CONNECTION_FILE"] <- connectionFile
     config.Environment["CLAIMGRIND_DATA_KEY_FILE"] <- dataKeyFile
+    config.Environment["CLAIMGRIND_LEDGER_KEY_FILE"] <- PostgresFixture.ledgerKeyFile.Value
 
 let invokeWith configureExtra binary connectionFile dataKeyFile arguments expected =
     task {

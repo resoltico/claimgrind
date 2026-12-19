@@ -45,7 +45,7 @@ module internal PeopleQueries =
     let private reviewedActors
         (services: ServiceContext)
         (tx: ReadTx)
-        (viewer: AccessView)
+        (installation: InstallationAccessView)
         (actors: Actor list)
         =
         task {
@@ -64,7 +64,9 @@ module internal PeopleQueries =
                 else
                     []
 
-            match valid, Access.visibility services.Principal viewer, viewer.Actor with
+            match
+                valid, Access.visibility services.Principal installation, installation.View.Actor
+            with
             | false, _, _ -> return Error CoreFault.StoreIntegrityError
             | true, None, _ -> return Ok items
             | true, Some visibility, Some requester ->
@@ -125,8 +127,10 @@ module internal PeopleQueries =
                             Work =
                                 fun tx ->
                                     task {
-                                        let! viewer =
-                                            AccessReads.access tx (services.Principal) (None)
+                                        let! installation =
+                                            AccessReads.installation tx services.Principal
+
+                                        let viewer = installation.View
 
                                         match
                                             selectActors
@@ -151,7 +155,11 @@ module internal PeopleQueries =
                                                 return Outcome.Failed CoreFault.StoreIntegrityError
                                             else
                                                 let! items =
-                                                    reviewedActors services tx viewer page.Items
+                                                    reviewedActors
+                                                        services
+                                                        tx
+                                                        installation
+                                                        page.Items
 
                                                 return
                                                     items
@@ -174,6 +182,7 @@ module internal PeopleQueries =
                                                             })
                                                     |> Result.defaultWith Outcome.Failed
                                     }
+                            Requester = services.RequesterResolved
                             CancellationToken = token
                         }
 
@@ -217,8 +226,10 @@ module internal PeopleQueries =
                                 Work =
                                     fun tx ->
                                         task {
-                                            let! viewer =
-                                                AccessReads.access tx (services.Principal) (None)
+                                            let! installation =
+                                                AccessReads.installation tx services.Principal
+
+                                            let viewer = installation.View
 
                                             let! target = PeopleReads.findActor tx actorId
 
@@ -364,7 +375,7 @@ module internal PeopleQueries =
                                                                 reviewedActors
                                                                     services
                                                                     tx
-                                                                    viewer
+                                                                    installation
                                                                     [ target ]
 
                                                             let! authors =
@@ -506,6 +517,7 @@ module internal PeopleQueries =
                                                                             }))
                                                                 |> Result.defaultWith Outcome.Failed
                                         }
+                                Requester = services.RequesterResolved
                                 CancellationToken = token
                             }
 
@@ -556,7 +568,7 @@ module internal PeopleQueries =
                                 fun tx ->
                                     task {
                                         let! actor =
-                                            AccessReads.access tx (services.Principal) (None)
+                                            AccessReads.accessCases tx (services.Principal, [])
 
                                         match
                                             selectHistory
@@ -634,6 +646,7 @@ module internal PeopleQueries =
                                                         })
                                                     |> succeeded
                                     }
+                            Requester = services.RequesterResolved
                             CancellationToken = token
                         })
 

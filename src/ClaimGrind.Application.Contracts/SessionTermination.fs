@@ -57,3 +57,11 @@ module SessionTerminationResult =
         | SessionTerminationResult.Rejected _ -> ReplyKind.Rejected
         | SessionTerminationResult.Failed _ -> ReplyKind.Failed
         | SessionTerminationResult.OutcomeUnknown -> ReplyKind.OutcomeUnknown
+
+    let fault =
+        function
+        | SessionTerminationResult.Failed value -> Some value
+        | SessionTerminationResult.Succeeded _
+        | SessionTerminationResult.RetirementConfirmed
+        | SessionTerminationResult.Rejected _
+        | SessionTerminationResult.OutcomeUnknown -> None

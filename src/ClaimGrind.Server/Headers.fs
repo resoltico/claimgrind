@@ -10,6 +10,7 @@ module HttpHeaders =
     let private catalogKey = obj ()
     let private binaryKey = obj ()
     let private viewerKey = obj ()
+    let private relayedKey = obj ()
     let internal noTransform (context: HttpContext) = context.Items[binaryKey] <- box true
     let internal catalog (context: HttpContext) = context.Items[catalogKey] <- box true
 
@@ -18,6 +19,9 @@ module HttpHeaders =
 
     let internal viewer scriptHash (context: HttpContext) =
         context.Items[viewerKey] <- box scriptHash
+
+    /// A reply relayed from the writer carries the writer's cache policy, which it set for that reply.
+    let internal relayed (context: HttpContext) = context.Items[relayedKey] <- box true
 
     let private contentSecurityPolicy frameSource =
         "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'none'; "
@@ -61,6 +65,21 @@ module HttpHeaders =
         ]
         |> String.concat ", "
 
+    /// Two years for a public origin and its subdomains. A local origin gets none, because a
+    /// browser would apply it to every other local service on that host name.
+    let internal strictTransport (origin: Uri) =
+        let host = origin.IdnHost
+
+        if
+            origin.HostNameType = UriHostNameType.IPv4
+            || origin.HostNameType = UriHostNameType.IPv6
+            || String.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+        then
+            None
+        else
+            Some "max-age=63072000; includeSubDomains"
+
     let internal apply (origin: Uri) (context: HttpContext) =
         let headers = context.Response.Headers
 
@@ -84,10 +103,15 @@ module HttpHeaders =
 
         headers.XContentTypeOptions <- "nosniff"
         headers.["Referrer-Policy"] <- "no-referrer"
-        headers.["Strict-Transport-Security"] <- "max-age=31536000"
+
+        match strictTransport origin with
+        | Some policy -> headers.["Strict-Transport-Security"] <- policy
+        | None -> headers.Remove "Strict-Transport-Security" |> ignore
+
         headers.["Permissions-Policy"] <- permissionsPolicy
         headers.["Cross-Origin-Opener-Policy"] <- "same-origin"
         headers.["Cross-Origin-Resource-Policy"] <- "same-origin"
+        headers.["Cross-Origin-Embedder-Policy"] <- "require-corp"
         headers.["X-Robots-Tag"] <- "noindex, nofollow"
 
     let noStore (context: HttpContext) =
@@ -107,7 +131,9 @@ module HttpHeaders =
                     && (context.Response.StatusCode = 200 || context.Response.StatusCode = 304)
                     && not (context.Response.Headers.ContainsKey "Set-Cookie")
 
-                if publicResponse then
+                if context.Items.ContainsKey relayedKey then
+                    ()
+                elif publicResponse then
                     context.Response.Headers.CacheControl <- "public, max-age=31536000, immutable"
                     context.Response.Headers.Remove "Pragma" |> ignore
                     context.Response.Headers.Remove "Expires" |> ignore

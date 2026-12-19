@@ -24,6 +24,7 @@ let private read fixture action =
     fixture.Store.Read
         {
             Work = action
+            Requester = ignore
             CancellationToken = token
         }
 
@@ -190,29 +191,6 @@ let internal lifecycle fixture =
 
         accepted renamed |> ignore
 
-        let! reapplied =
-            fixture.Store.Write
-                {
-                    WriteOperation.RequiresEncryption = true
-                    Work =
-                        (fun tx ->
-                            task {
-                                let! _ =
-                                    DatabaseSession.execute
-                                        tx.Connection
-                                        "SELECT claimgrind.clear_owner('PROFILE',$1)"
-                                        [| box (ActorId.value ownerId) |]
-                                        token
-
-                                return Verdict.Proceed()
-                            })
-                    CancellationToken = token
-                }
-
-        Expect.equal
-            reapplied
-            (Ok(Verdict.Proceed()))
-            "The retained erasure frontier can be reapplied"
 
         let! present = self owner
 
@@ -356,6 +334,7 @@ let internal atomicWrites fixture =
             fixture.Store.Write
                 {
                     WriteOperation.RequiresEncryption = true
+                    Requester = ignore
                     CancellationToken = token
                     Work =
                         fun tx ->
@@ -443,7 +422,7 @@ let internal atomicWrites fixture =
                     LedgerReads.findOperation tx (CaseFixtures.operationId input.OperationId))
 
             Expect.equal existing (Ok None) "No root or effect remains"
-            let! actor = read fixture (fun tx -> AccessReads.access tx target None)
+            let! actor = read fixture (fun tx -> AccessReads.accessCases tx (target, []))
             Expect.isNone (actor |> required).Actor "No profile-less registration remains"
 
         let! original = operation fixture (id fixture 1)

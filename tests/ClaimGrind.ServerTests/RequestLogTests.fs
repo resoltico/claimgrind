@@ -60,9 +60,11 @@ let private canaryLog () =
                     "gate"
                     "durationMs"
                     "actorId"
+                    "principalTag"
                     "operationId"
                     "correlation"
                     "edgeRequestId"
+                    "frontCorrelation"
                 ])
             "Closed field set"
 
@@ -106,6 +108,49 @@ let private canaryLog () =
                 "Useful stack evidence"
         finally
             entries |> Array.iter _.Dispose()
+    }
+    |> _.GetAwaiter().GetResult()
+
+/// Attribution comes from the shared composition, so no route can omit it.
+let private requesterAttribution () =
+    task {
+        use host = new Host(true)
+        let! _ = host.Login()
+        let! token = host.Token()
+
+        let resolved =
+            ActorId.create (Guid.Parse "20000000-0000-4000-8000-000000000777") |> Option.get
+
+        host.HandlerStub.ResolvedActor <- Some resolved
+        host.ClearLog()
+
+        let input =
+            Encoding.UTF8.GetBytes
+                "{\"target\":{\"kind\":\"REFERENCE\",\"caseReference\":\"CG-1\"}}"
+
+        let! status, _ = host.Call("case.get", input, token)
+        Expect.equal status 200 "Actor-bound request"
+        use entry = JsonDocument.Parse((lines host.Log)[0])
+
+        Expect.equal
+            (entry.RootElement.GetProperty("actorId").GetGuid())
+            (ActorId.value resolved)
+            "The request names the requester the core resolved"
+
+        Expect.stringStarts
+            (entry.RootElement.GetProperty("principalTag").GetString())
+            "tag-"
+            "An authenticated request carries the installation's principal tag"
+
+        use stranger = new Host(true)
+        let! anonymous, _ = stranger.Call("case.get", input, "")
+        Expect.notEqual anonymous 200 "No credential"
+        use refused = JsonDocument.Parse((lines stranger.Log)[0])
+
+        Expect.equal
+            (refused.RootElement.GetProperty("principalTag").ValueKind)
+            JsonValueKind.Null
+            "An unauthenticated request names no principal"
     }
     |> _.GetAwaiter().GetResult()
 
@@ -204,6 +249,134 @@ let private originGateDiagnostics () =
             "ORIGIN_REJECTED"
             "Wire code is unchanged"
 
+let private logged (sink: StringWriter) handler =
+    use body = new MemoryStream()
+    let context = DefaultHttpContext()
+    context.Request.Path <- PathString "/api/context"
+    context.Response.Body <- body
+
+    RequestLog.middleware sink context (RequestDelegate handler)
+    |> _.GetAwaiter().GetResult()
+
+    JsonDocument.Parse((lines (sink.ToString()))[0])
+
+let private loggedReply reply =
+    use sink = new StringWriter()
+
+    use entry =
+        logged sink (fun current -> (RouteSupport.reply reply current).ExecuteAsync current)
+
+    entry.RootElement.GetProperty("outcome").GetString()
+
+/// Every reply family that can carry a core fault, with that fault.
+let private failedReplies fault =
+    let operationId = Guid.Parse "01900000-0000-7000-8000-000000000001"
+
+    [
+        "data read", Endpoint.reply Api.context (RepresentationReply.Data(Outcome.Failed fault))
+        "human read",
+        Endpoint.reply
+            Api.context
+            (RepresentationReply.Human
+                {
+                    Outcome = HumanReadOutcome.Failed fault
+                })
+        "data execute",
+        Endpoint.reply
+            Api.operationExecute
+            (RepresentationReply.Data
+                {
+                    OperationId = operationId
+                    Outcome = ExecuteResult.Failed fault
+                })
+        "human execute",
+        Endpoint.reply
+            Api.operationExecute
+            (RepresentationReply.Human
+                {
+                    OperationId = operationId
+                    Outcome = HumanExecuteResult.Failed fault
+                })
+        "data preview",
+        Endpoint.reply
+            Api.operationPreview
+            (RepresentationReply.Data
+                {
+                    OperationId = operationId
+                    Outcome = Outcome.Failed fault
+                })
+        "human preview",
+        Endpoint.reply
+            Api.operationPreview
+            (RepresentationReply.Human
+                {
+                    OperationId = operationId
+                    Outcome = HumanPreviewResult.Failed fault
+                })
+        "data lookup",
+        Endpoint.reply
+            Api.operationGet
+            (RepresentationReply.Data
+                {
+                    OperationId = operationId
+                    Outcome = Outcome.Failed fault
+                })
+        "human lookup",
+        Endpoint.reply
+            Api.operationGet
+            (RepresentationReply.Human
+                {
+                    OperationId = operationId
+                    Outcome = HumanLookupResult.Failed fault
+                })
+        "data termination",
+        Endpoint.reply
+            Api.terminateOwnSessions
+            (RepresentationReply.Data(SessionTerminationResult.Failed fault))
+        "human termination",
+        Endpoint.reply
+            Api.terminateOwnSessions
+            (RepresentationReply.Human(HumanSessionTerminationResult.Failed fault))
+    ]
+
+let private integrityFailureDiagnostic () =
+    for family, reply in failedReplies CoreFault.StoreIntegrityError do
+        Expect.equal reply.Class ReplyKind.Failed $"{family} is classified as failed"
+        Expect.equal (loggedReply reply) "INTEGRITY_FAILED" $"{family} names integrity"
+
+    // Negative control: other faults keep the generic failed outcome.
+    for family, reply in failedReplies CoreFault.StoreUnavailable do
+        Expect.equal (loggedReply reply) "FAILED" $"{family} keeps a generic failure"
+
+let private everyGateCauseIsLogged () =
+    let cases = Reflection.FSharpType.GetUnionCases(typeof<GateFailure>)
+
+    let tokens =
+        [
+            for case in cases do
+                let failure =
+                    Reflection.FSharpValue.MakeUnion(case, [||]) |> nonNull :?> GateFailure
+
+                use sink = new StringWriter()
+
+                use entry =
+                    logged sink (fun current ->
+                        (RouteSupport.gateFailure current failure).ExecuteAsync current)
+
+                let token = entry.RootElement.GetProperty("gate").GetString()
+
+                Expect.equal token (GateFailure.token failure) $"{case.Name} is logged"
+
+                Expect.equal
+                    (entry.RootElement.GetProperty("hostCode").GetString())
+                    (HostFailureReason.code (RouteSupport.gateReason failure))
+                    $"{case.Name} keeps its wire code"
+
+                token
+        ]
+
+    Expect.equal (List.distinct tokens).Length cases.Length "Each gate cause has its own token"
+
 let private activityAfterCollectorRestart () =
     task {
         let endpoint = System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0)
@@ -250,9 +423,14 @@ let tests =
                 activityAfterCollectorRestart
             testCase "edge correlation admits only authenticated identifiers" edgeCorrelation
             testCase "origin gates retain their distinct diagnostic kinds" originGateDiagnostics
+            testCase "integrity failures have a distinct request outcome" integrityFailureDiagnostic
+            testCase "every gate cause is logged with its own token" everyGateCauseIsLogged
             testCase "closed request lines and exception stacks never contain the canary" canaryLog
             testCase
                 "receipt authors are not inferred as current requesters"
                 receiptAuthorIsNotRequester
+            testCase
+                "every actor-bound request names its resolved requester and principal tag"
+                requesterAttribution
         ]
     |> testSequenced

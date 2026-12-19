@@ -276,8 +276,12 @@ module internal CaseWorkReads =
         task {
             let basis = work.Basis
 
-            match actor.Actor with
-            | Some requester when CaseState.lifecycle record.Snapshot.State <> Lifecycle.Erased ->
+            // Reached only after this case was authorized; a view that does not authorize it
+            // is a fault, never a fallback to scoped visibility.
+            match actor.Actor, Access.caseVisibility services.Principal actor record.CaseId with
+            | Some requester, Some visibility when
+                CaseState.lifecycle record.Snapshot.State <> Lifecycle.Erased
+                ->
                 let! page =
                     ReminderReads.reminderPage
                         tx
@@ -285,8 +289,7 @@ module internal CaseWorkReads =
                             Selection =
                                 {
                                     DateBasis = basis
-                                    Visibility =
-                                        Access.visibilityForAuthorizedCase services.Principal actor
+                                    Visibility = visibility
                                     ActorId = requester.ActorId
                                     ReadRoles = Access.readRoles services.Principal
                                     ForbiddenRoles = Access.invalidRoles services.Principal

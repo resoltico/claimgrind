@@ -47,7 +47,7 @@ let private configuredRuntime
 
 let private call (runtime: ClaimGrind.Server.Composition.IRuntime) principal action =
     task {
-        let! result = runtime.WithActor(principal, CancellationToken.None, action)
+        let! result = runtime.WithActor(principal, ignore, CancellationToken.None, action)
         return result |> Result.defaultWith (fun _ -> failtest "Expected admitted operation")
     }
 
@@ -76,6 +76,7 @@ let private runtimeCursors (database: PostgresFixture.Database) =
             ClaimGrind.Server.Composition.Runtime.openConnection
                 (connectionString database)
                 database.MasterKey
+                PostgresFixture.ledgerKey
                 token
 
         use first = configuredRuntime first
@@ -114,6 +115,7 @@ let private runtimeCursors (database: PostgresFixture.Database) =
             ClaimGrind.Server.Composition.Runtime.openConnection
                 (connectionString database)
                 database.MasterKey
+                PostgresFixture.ledgerKey
                 token
 
         use second = configuredRuntime second
@@ -142,6 +144,7 @@ let private readinessCancellation (database: PostgresFixture.Database) =
             ClaimGrind.Server.Composition.Runtime.openConnection
                 (connectionString database)
                 database.MasterKey
+                PostgresFixture.ledgerKey
                 token
 
         use runtime = configuredRuntime opened
@@ -195,6 +198,7 @@ let tests =
                             ClaimGrind.Server.Composition.Runtime.openConnection
                                 (connectionString database)
                                 database.MasterKey
+                                PostgresFixture.ledgerKey
                                 token
 
                         use runtime = configuredRuntime opened
@@ -232,34 +236,94 @@ let tests =
                             ClaimGrind.Server.Composition.Runtime.openConnection
                                 (connectionString database)
                                 database.MasterKey
+                                PostgresFixture.ledgerKey
                                 token
 
                         use runtime = configuredRuntime opened
 
                         Expect.equal runtime.BusinessTimeZone "Etc/UTC" "Stored calendar"
 
+                        let viaContext = Collections.Concurrent.ConcurrentQueue<ActorId>()
+
+                        let! context =
+                            runtime.WithActor(
+                                database.Fixture.Owner,
+                                viaContext.Enqueue,
+                                token,
+                                fun actor -> Service.context actor () token
+                            )
+
+                        Expect.isOk context "The owner's context is admitted"
+
+                        Expect.equal
+                            (viaContext.ToArray() |> Array.distinct |> Array.length)
+                            1
+                            "The runtime reports the requester its context resolves"
+
+                        let owner = database.Fixture.Owner
+                        let tag = runtime.PrincipalTag owner
+                        let _, issuer, subject = PrincipalKey.parts owner
+
+                        let other =
+                            PrincipalKey.human issuer (subject + "-other")
+                            |> Result.defaultWith (fun _ -> failtest "Synthetic principal")
+
+                        Expect.equal tag (runtime.PrincipalTag owner) "A principal keeps one tag"
+                        Expect.equal tag.Length 22 "A 128-bit tag in unpadded base64url"
+
+                        Expect.isTrue
+                            (tag
+                             |> Seq.forall (fun c ->
+                                 Char.IsAsciiLetterOrDigit c || c = '-' || c = '_'))
+                            "The tag is safe in any log"
+
+                        Expect.notEqual
+                            (runtime.PrincipalTag other)
+                            tag
+                            "Principals get distinct tags"
+
+                        Expect.isFalse (tag.Contains subject) "The tag does not carry the subject"
+
+                        let viaWrite = Collections.Concurrent.ConcurrentQueue<ActorId>()
+
                         let! result =
-                            call runtime database.Fixture.Owner (fun actor ->
-                                (Service.executeSubmission
-                                    actor
-                                    (((request
-                                        (database.Fixture)
-                                        (30)
-                                        ("synthetic-hosting")
-                                        (0L)
-                                        "case.open"
-                                        (ClaimGrind.TestSupport.Submissions.fields (
-                                            RegistrationInput.values (registration)
-                                        )))))
-                                    (token)))
+                            runtime.WithActor(
+                                database.Fixture.Owner,
+                                viaWrite.Enqueue,
+                                token,
+                                fun actor ->
+                                    (Service.executeSubmission
+                                        actor
+                                        (((request
+                                            (database.Fixture)
+                                            (30)
+                                            ("synthetic-hosting")
+                                            (0L)
+                                            "case.open"
+                                            (ClaimGrind.TestSupport.Submissions.fields (
+                                                RegistrationInput.values (registration)
+                                            )))))
+                                        (token))
+                            )
+
+                        let result =
+                            result
+                            |> Result.defaultWith (fun _ -> failtest "Expected admitted operation")
 
                         accepted result |> ignore
+
+                        Expect.equal
+                            (viaWrite.ToArray() |> Array.distinct)
+                            (viaContext.ToArray() |> Array.distinct)
+                            "The runtime reports the same requester once its write resolves it"
+
                         let! closed = runtime.Shutdown(TimeSpan.FromSeconds 1.)
                         Expect.equal closed ShutdownOutcome.Drained "Shutdown"
 
                         let! after =
                             runtime.WithActor(
                                 database.Fixture.Owner,
+                                ignore,
                                 token,
                                 fun actor -> (Service.context actor () token)
                             )
@@ -317,6 +381,7 @@ let tests =
                                 ClaimGrind.Server.Composition.Runtime.openConnection
                                     (connectionString database)
                                     database.MasterKey
+                                    PostgresFixture.ledgerKey
                                     token
 
                             match opened with
@@ -334,6 +399,7 @@ let tests =
                         ClaimGrind.Server.Composition.Runtime.openConnection
                             "Host=remote.example;SSL Mode=Require"
                             masterKey
+                            PostgresFixture.ledgerKey
                             token
                         |> Async.AwaitTask
 
@@ -351,6 +417,7 @@ let tests =
                         ClaimGrind.Server.Composition.Runtime.openConnection
                             "Host=localhost"
                             masterKey
+                            PostgresFixture.ledgerKey
                             cancelled.Token
                         |> Async.AwaitTask
 
@@ -369,6 +436,7 @@ let tests =
                             ClaimGrind.Server.Composition.Runtime.openConnection
                                 (connectionString database)
                                 database.MasterKey
+                                PostgresFixture.ledgerKey
                                 token
 
                         use runtime = configuredRuntime opened
@@ -417,7 +485,13 @@ let tests =
                         accepted outcome |> ignore
 
                         let! verified =
-                            Verification.verify database.OwnerSource database.MasterKey None token
+                            Verification.verify
+                                database.AdminSource
+                                database.MasterKey
+                                None
+                                None
+                                System.DateTimeOffset.UtcNow
+                                token
 
                         Expect.equal
                             (match verified with

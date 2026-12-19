@@ -9,12 +9,18 @@ services:
       POSTGRES_PASSWORD_FILE: /etc/claimgrind-postgres/superuser.password
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
     entrypoint: [/bin/bash, /etc/claimgrind-postgres-roles.sh, start]
-    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/claimgrind-postgres/server.pem, -c, ssl_key_file=/etc/claimgrind-postgres/server.key, -c, hba_file=/etc/claimgrind-postgres-hba.conf]
+    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/claimgrind-postgres/server.pem, -c, ssl_key_file=/etc/claimgrind-postgres/server.key, -c, ssl_ca_file=/etc/claimgrind-postgres/client-ca.pem, -c, hba_file=/etc/claimgrind-postgres-hba.conf, -c, ssl_min_protocol_version=TLSv1.3, -c, "log_connections=receipt,authentication,authorization"]
     volumes:
       - postgres-data:/var/lib/postgresql
       - type: bind
         source: ../../db/restore-provider.sql
         target: /etc/claimgrind-restore-provider.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../../db/baseline.sql
+        target: /etc/claimgrind-baseline.sql
         read_only: true
         bind:
           create_host_path: false
@@ -43,20 +49,23 @@ services:
         bind:
           create_host_path: false
     networks: [database]
+    # The image's postgres user owns the server, its files and its socket; nothing runs as root.
+    user: "999:999"
     read_only: true
     tmpfs:
-      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
-      - /var/run/postgresql:rw,noexec,nosuid,nodev,size=16m
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=999,gid=999,mode=0700
+      - /var/run/postgresql:rw,noexec,nosuid,nodev,size=16m,uid=999,gid=999,mode=0700
     cap_drop: [ALL]
-    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
     security_opt: ["no-new-privileges:true"]
     pids_limit: 512
-    # Health observes the listener, existing SQL roles and verified TLS logins.
+    # Health observes the listener, the provisioned roles and schema, and a verified runtime TLS login.
     healthcheck:
       test: [CMD, /bin/bash, /etc/claimgrind-postgres-roles.sh, ready]
-      interval: 5s
+      interval: 30s
       timeout: 8s
-      retries: 30
+      retries: 3
+      start_period: 120s
+      start_interval: 2s
     restart: unless-stopped
 
   administration:
@@ -65,13 +74,20 @@ services:
     command: [status]
     user: "${CLAIMGRIND_UID:?}:${CLAIMGRIND_GID:?}"
     environment:
-      CLAIMGRIND_ADMIN_CONNECTION_FILE: /etc/claimgrind/administration/owner.connection
+      CLAIMGRIND_ADMIN_CONNECTION_FILE: /etc/claimgrind/administration/admin.connection
       CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE: /etc/claimgrind/administration/witness.connection
       CLAIMGRIND_DATA_KEY_FILE: /run/claimgrind/data.key
+      CLAIMGRIND_LEDGER_KEY_FILE: /run/claimgrind/ledger.key
     volumes:
       - type: bind
         source: ${CLAIMGRIND_CONFIG_DIR:?}/data.key
         target: /run/claimgrind/data.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR:?}/ledger.key
+        target: /run/claimgrind/ledger.key
         read_only: true
         bind:
           create_host_path: false
@@ -93,29 +109,28 @@ services:
         condition: service_healthy
     restart: "no"
 
-  web:
+  # The writer alone holds the database logins, data and ledger keys, the session key ring and the
+  # identity client secret. It listens only on a Unix socket that only the front can use.
+  writer:
     image: ghcr.io/resoltico/claimgrind-server@sha256:${CLAIMGRIND_SERVER_SHA256:?}
-    command: [serve]
+    command: [serve-writer]
     user: "${CLAIMGRIND_UID:?}:${CLAIMGRIND_GID:?}"
     environment:
       CLAIMGRIND_CONNECTION_FILE: /etc/claimgrind/runtime/runtime.connection
       CLAIMGRIND_WITNESS_CONNECTION_FILE: /etc/claimgrind/runtime/witness.connection
+      CLAIMGRIND_AUDITOR_CONNECTION_FILE: /etc/claimgrind/runtime/auditor.connection
       CLAIMGRIND_DATA_KEY_FILE: /run/claimgrind/data.key
-      CLAIMGRIND_WEB_CERTIFICATE_PATH: /etc/claimgrind/runtime/server.pfx
+      CLAIMGRIND_LEDGER_KEY_FILE: /run/claimgrind/ledger.key
       CLAIMGRIND_WEB_KEY_RING_DIRECTORY: /var/lib/claimgrind/key-ring
       CLAIMGRIND_WEB_ORIGIN: ${CLAIMGRIND_WEB_ORIGIN:?}
-      CLAIMGRIND_WEB_LISTEN_ADDRESS: 0.0.0.0
-      CLAIMGRIND_WEB_LISTEN_PORT: "5443"
       CLAIMGRIND_OIDC_ISSUER: ${CLAIMGRIND_OIDC_ISSUER:?}
       CLAIMGRIND_OIDC_CLIENT_ID: ${CLAIMGRIND_OIDC_CLIENT_ID:?}
       CLAIMGRIND_OIDC_CLIENT_SECRET_FILE: /etc/claimgrind/runtime/client.secret
       CLAIMGRIND_OIDC_API_AUDIENCE: ${CLAIMGRIND_OIDC_API_AUDIENCE:?}
       CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS: ${CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS:?}
       CLAIMGRIND_OIDC_CLI_CLIENT_ID: ${CLAIMGRIND_OIDC_CLI_CLIENT_ID:?}
-    ports:
-      - target: 5443
-        published: "${CLAIMGRIND_HOST_PORT:-443}"
-        host_ip: ${CLAIMGRIND_BIND_ADDRESS:-0.0.0.0}
+      CLAIMGRIND_WRITER_SOCKET: /run/claimgrind-writer/writer.sock
+      CLAIMGRIND_WRITER_PEER_UID: ${CLAIMGRIND_FRONT_UID:?}
     volumes:
       - type: bind
         source: ${CLAIMGRIND_CONFIG_DIR:?}/data.key
@@ -124,12 +139,20 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: ${CLAIMGRIND_CONFIG_DIR:?}/web
+        source: ${CLAIMGRIND_CONFIG_DIR:?}/ledger.key
+        target: /run/claimgrind/ledger.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR:?}/writer
         target: /etc/claimgrind/runtime
         read_only: true
         bind:
           create_host_path: false
       - web-key-ring:/var/lib/claimgrind/key-ring
+      - writer-socket:/run/claimgrind-writer
+    # Egress reaches the identity provider and SMTP; only the writer reaches the database.
     networks: [default, database]
     read_only: true
     tmpfs:
@@ -139,6 +162,49 @@ services:
     pids_limit: 1024
     depends_on:
       postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, test, -S, /run/claimgrind-writer/writer.sock]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+      start_period: 45s
+    stop_grace_period: 40s
+    restart: unless-stopped
+
+  # The internet-facing front: TLS, public documents and relay to the writer. It runs as its own
+  # user, holds no database login, key or identity secret, and has no network but its listener's.
+  web:
+    image: ghcr.io/resoltico/claimgrind-server@sha256:${CLAIMGRIND_SERVER_SHA256:?}
+    command: [serve]
+    user: "${CLAIMGRIND_FRONT_UID:?}:${CLAIMGRIND_GID:?}"
+    environment:
+      CLAIMGRIND_WEB_CERTIFICATE_PATH: /etc/claimgrind/front/server.pfx
+      CLAIMGRIND_WEB_ORIGIN: ${CLAIMGRIND_WEB_ORIGIN:?}
+      CLAIMGRIND_WEB_LISTEN_ADDRESS: 0.0.0.0
+      CLAIMGRIND_WEB_LISTEN_PORT: "5443"
+      CLAIMGRIND_WRITER_SOCKET: /run/claimgrind-writer/writer.sock
+    ports:
+      - target: 5443
+        published: "${CLAIMGRIND_HOST_PORT:-443}"
+        host_ip: ${CLAIMGRIND_BIND_ADDRESS:-0.0.0.0}
+    volumes:
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR:?}/front
+        target: /etc/claimgrind/front
+        read_only: true
+        bind:
+          create_host_path: false
+      - writer-socket:/run/claimgrind-writer
+    networks: [edge]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 1024
+    depends_on:
+      writer:
         condition: service_healthy
     healthcheck:
       test: [CMD, dotnet, claimgrind-server.dll, probe, ready]
@@ -152,9 +218,11 @@ services:
 networks:
   database:
     internal: true
+  edge:
 
 volumes:
   postgres-data:
+  writer-socket:
   web-key-ring:
     driver: local
     driver_opts:

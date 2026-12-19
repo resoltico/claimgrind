@@ -7,6 +7,7 @@ import net from "node:net";
 import path from "node:path";
 import process from "node:process";
 import { chromium, expect } from "@playwright/test";
+import { signInOwner } from "./identity-sign-in.mjs";
 
 const [root, owned] = process.argv.slice(2);
 const { consumerContractIdentity, presentationLanguages, presentationPseudolanguage } =
@@ -347,12 +348,11 @@ const login = async (context, origin, provider) => {
     throw new Error("The wrong synthetic credentials must leave the browser signed out.");
   }
   process.stdout.write("The provider refused the wrong synthetic credentials.\n");
-  await page.locator("#username").fill("owner");
-  const password = readFileSync(path.join(configuration, "owner-login.password"));
   try {
-    await page.locator("#password").fill(password.toString("utf8").trim());
-    await page.locator("#kc-login").click();
-    await page.waitForURL(
+    // The first sign-in replaces the temporary password and enrols TOTP; later ones use both.
+    await signInOwner(
+      page,
+      configuration,
       (url) => url.origin === origin && ["/", "/people", "/cases"].includes(url.pathname),
     );
     await expect(page.locator("html")).toHaveAttribute("lang", "ar");
@@ -360,7 +360,6 @@ const login = async (context, origin, provider) => {
       await page.evaluate(() => JSON.parse(localStorage.getItem("claimgrind.presentation.v1"))),
     ).toEqual(preferences);
   } finally {
-    password.fill(0);
     await page.close();
   }
 };
@@ -640,7 +639,6 @@ const verifyCliTheme = async (browser, provider) => {
     listener.listen(0, "127.0.0.1", resolveListener);
   });
   const redirect = `http://127.0.0.1:${listener.address().port}`;
-  const password = readFileSync(path.join(configuration, "owner-login.password"));
   try {
     const page = await context.newPage();
     const endpoint = new URL("/realms/claimgrind/protocol/openid-connect/auth", provider);
@@ -657,9 +655,7 @@ const verifyCliTheme = async (browser, provider) => {
     await page.goto(endpoint.href);
     await expect(page.locator("#kc-page-title")).toHaveText("Sign in to ClaimGrind");
     await expect(page.locator('link[href$="/css/claimgrind.css"]')).toHaveCount(1);
-    await page.locator("#username").fill("owner");
-    await page.locator("#password").fill(password.toString("utf8").trim());
-    await page.locator("#kc-login").click();
+    await signInOwner(page, configuration, (url) => url.href.startsWith(`${redirect}/?`));
     if (!page.url().startsWith(`${redirect}/?`)) {
       throw new Error("The CLI client did not return to its own loopback receiver.");
     }
@@ -680,7 +676,6 @@ const verifyCliTheme = async (browser, provider) => {
       throw new Error("The CLI realm client refused its synthetic code exchange.");
     }
   } finally {
-    password.fill(0);
     await context.close();
     await new Promise((resolveClose) => {
       listener.close(resolveClose);
@@ -773,7 +768,7 @@ const qualify = async (origin, provider, ca) => {
     );
     progress("restart");
     writePriorRealm(origin, "Replacement realm import must be skipped");
-    compose("restart", "identity", "web");
+    compose("restart", "identity", "writer", "web");
     progress("restart-readiness");
     await awaitReady(origin, ca);
     progress("restart-issuer");
@@ -881,6 +876,8 @@ try {
   progress("readiness-negative");
   rejectUnstartedIdentity();
   progress("build-and-start");
+  // Administration is profiled: initialize explicitly, then `up` starts only the serving stack.
+  compose("run", "--rm", "-T", "administration");
   compose("up", "--no-build", "--detach", "--wait", "--wait-timeout", "240");
   qualifyIdentityMemory();
   const ca = readFileSync(path.join(configuration, "ca.pem"));

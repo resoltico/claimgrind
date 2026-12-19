@@ -98,6 +98,7 @@ let private commitSnapshot (_: ClaimGrind.TestSupport.PostgresFixture.Database) 
 
         let actor =
             Service.create
+                ignore
                 BuildIdentity.current.Version
                 fixture.InstallationId
                 (store :> IStore)

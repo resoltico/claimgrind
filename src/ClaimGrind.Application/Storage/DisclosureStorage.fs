@@ -1,6 +1,7 @@
 namespace ClaimGrind.Application.Storage
 
 open System
+open ClaimGrind.Application
 open ClaimGrind.Application.Contracts
 open ClaimGrind.Domain
 
@@ -10,39 +11,205 @@ module internal DisclosureStorage =
     let private parameter project value =
         value |> Option.map project |> DatabaseSession.parameter
 
-    let append connection (event: DisclosureEvent) token =
-        DatabaseSession.execute
-            connection
-            "INSERT INTO claimgrind.disclosure_trail(actor_id,kind,case_id,attachment_id,outcome,export_query,export_filtered,export_paged,export_order,export_grouping,export_row_count,disclosed_count,disclosed_cases,disclosed_people) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::uuid[],$14::uuid[])"
-            [|
-                box (ActorId.value event.ActorId)
-                box (kind event.Kind)
-                parameter CaseId.value event.CaseId
-                parameter AttachmentId.value event.AttachmentId
-                box (Vocabulary.token DisclosureOutcome.vocabulary event.Outcome)
-                parameter (fun value -> DisclosureExportQuery.token value.Query) event.Export
-                parameter (fun (value: DisclosureExport) -> value.Selection.Filtered) event.Export
-                parameter (fun (value: DisclosureExport) -> value.Selection.Paged) event.Export
-                parameter
-                    (Vocabulary.token CaseListOrder.vocabulary)
-                    (event.Export
-                     |> Option.bind (fun (value: DisclosureExport) -> value.Selection.Order))
-                parameter
-                    (Vocabulary.token CaseGrouping.vocabulary)
-                    (event.Export
-                     |> Option.bind (fun (value: DisclosureExport) -> value.Selection.Grouping))
-                parameter (fun (export: DisclosureExport) -> export.RowCount) event.Export
-                parameter (fun (page: DisclosurePageEvidence) -> page.RowCount) event.Page
-                parameter
-                    (fun (page: DisclosurePageEvidence) ->
-                        page.Cases |> List.map CaseId.value |> List.toArray)
-                    event.Page
-                parameter
-                    (fun (page: DisclosurePageEvidence) ->
-                        page.People |> List.map ActorId.value |> List.toArray)
-                    event.Page
-            |]
-            token
+    /// A disclosure row as storage holds it: the exact values the writer signs and verify recomputes.
+    type StoredDisclosure =
+        {
+            EventId: Guid
+            RecordedAt: DateTimeOffset
+            ActorId: Guid
+            Kind: string
+            CaseId: Guid option
+            AttachmentId: Guid option
+            Outcome: string
+            ExportQuery: string option
+            ExportFiltered: bool option
+            ExportPaged: bool option
+            ExportOrder: string option
+            ExportGrouping: string option
+            ExportRowCount: int option
+            DisclosedCount: int option
+            DisclosedCases: Guid array option
+            DisclosedPeople: Guid array option
+        }
+
+    /// A chain position: the gap-free row id and the hash that commits to every row up to it.
+    type DisclosurePosition = { Id: int64; Hash: byte array }
+
+    module DisclosureChain =
+        let private eventDomain =
+            Text.Encoding.ASCII.GetBytes "claimgrind disclosure event v1"
+
+        let private sealDomain =
+            Text.Encoding.ASCII.GetBytes "claimgrind disclosure seal v1"
+
+        let private chainDomain =
+            Text.Encoding.ASCII.GetBytes "claimgrind disclosure chain v1"
+
+        /// Genesis: position 0 with 32 zero bytes, as storage creates the head.
+        let genesis = { Id = 0L; Hash = Array.zeroCreate 32 }
+
+        /// SHA-256 over a length-prefixed encoding of the installation and every stored value.
+        /// Times are UTC ticks, which hold PostgreSQL's microseconds exactly.
+        let digest (installation: Guid) (row: StoredDisclosure) =
+            use stream = new IO.MemoryStream()
+            use writer = new IO.BinaryWriter(stream)
+
+            let text (value: string) =
+                let bytes = Text.Encoding.UTF8.GetBytes value
+                writer.Write bytes.Length
+                writer.Write bytes
+
+            let optional write value =
+                match value with
+                | None -> writer.Write 0uy
+                | Some value ->
+                    writer.Write 1uy
+                    write value
+
+            let guid (value: Guid) = text (value.ToString "D")
+
+            let guids (values: Guid array) =
+                writer.Write values.Length
+                Array.iter guid values
+
+            writer.Write eventDomain
+            guid installation
+            guid row.EventId
+            writer.Write row.RecordedAt.UtcTicks
+            guid row.ActorId
+            text row.Kind
+            optional guid row.CaseId
+            optional guid row.AttachmentId
+            text row.Outcome
+            optional text row.ExportQuery
+            optional (fun (value: bool) -> writer.Write value) row.ExportFiltered
+            optional (fun (value: bool) -> writer.Write value) row.ExportPaged
+            optional text row.ExportOrder
+            optional text row.ExportGrouping
+            optional (fun (value: int) -> writer.Write value) row.ExportRowCount
+            optional (fun (value: int) -> writer.Write value) row.DisclosedCount
+            optional guids row.DisclosedCases
+            optional guids row.DisclosedPeople
+            writer.Flush()
+            Security.Cryptography.SHA256.HashData(stream.ToArray())
+
+        /// The seal storage requires: HMAC under the ledger seal key, domain-separated from entries.
+        let seal (signer: LedgerSigningKey) (digest: byte array) =
+            signer.Seal(Array.append sealDomain digest)
+
+        /// The link storage computes when it appends; verify recomputes it independently.
+        let link (previous: byte array) (digest: byte array) =
+            Security.Cryptography.SHA256.HashData(Array.concat [ chainDomain; previous; digest ])
+
+    let private stored eventId recordedAt (event: DisclosureEvent) =
+        let selection =
+            event.Export |> Option.map (fun (value: DisclosureExport) -> value.Selection)
+
+        {
+            EventId = eventId
+            RecordedAt = recordedAt
+            ActorId = ActorId.value event.ActorId
+            Kind = kind event.Kind
+            CaseId = event.CaseId |> Option.map CaseId.value
+            AttachmentId = event.AttachmentId |> Option.map AttachmentId.value
+            Outcome = Vocabulary.token DisclosureOutcome.vocabulary event.Outcome
+            ExportQuery =
+                event.Export
+                |> Option.map (fun value -> DisclosureExportQuery.token value.Query)
+            ExportFiltered = selection |> Option.map _.Filtered
+            ExportPaged = selection |> Option.map _.Paged
+            ExportOrder =
+                selection
+                |> Option.bind _.Order
+                |> Option.map (Vocabulary.token CaseListOrder.vocabulary)
+            ExportGrouping =
+                selection
+                |> Option.bind _.Grouping
+                |> Option.map (Vocabulary.token CaseGrouping.vocabulary)
+            ExportRowCount =
+                event.Export |> Option.map (fun (value: DisclosureExport) -> value.RowCount)
+            DisclosedCount =
+                event.Page |> Option.map (fun (page: DisclosurePageEvidence) -> page.RowCount)
+            DisclosedCases =
+                event.Page
+                |> Option.map (fun (page: DisclosurePageEvidence) ->
+                    page.Cases |> List.map CaseId.value |> List.toArray)
+            DisclosedPeople =
+                event.Page
+                |> Option.map (fun (page: DisclosurePageEvidence) ->
+                    page.People |> List.map ActorId.value |> List.toArray)
+        }
+
+    /// Signs, seals and appends one disclosure in the caller's transaction, and returns its chain
+    /// position for the witness. The time is the database clock, read in this transaction.
+    let append
+        connection
+        (signer: LedgerSigningKey)
+        (installation: Guid)
+        (event: DisclosureEvent)
+        token
+        =
+        task {
+            let! clock = DatabaseSession.rows connection "SELECT clock_timestamp()" [||] token
+            let recordedAt = DatabaseSession.instant 0 (List.exactlyOne clock)
+            let row = stored (Guid.NewGuid()) recordedAt event
+            let digest = DisclosureChain.digest installation row
+            let signature = signer.Sign digest
+
+            let! appended =
+                DatabaseSession.rows
+                    connection
+                    "SELECT appended_id,appended_hash FROM claimgrind.append_disclosure($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::uuid[],$16::uuid[],$17,$18,$19)"
+                    [|
+                        box row.EventId
+                        box row.RecordedAt
+                        box row.ActorId
+                        box row.Kind
+                        DatabaseSession.parameter row.CaseId
+                        DatabaseSession.parameter row.AttachmentId
+                        box row.Outcome
+                        DatabaseSession.parameter row.ExportQuery
+                        DatabaseSession.parameter row.ExportFiltered
+                        DatabaseSession.parameter row.ExportPaged
+                        DatabaseSession.parameter row.ExportOrder
+                        DatabaseSession.parameter row.ExportGrouping
+                        DatabaseSession.parameter row.ExportRowCount
+                        DatabaseSession.parameter row.DisclosedCount
+                        DatabaseSession.parameter row.DisclosedCases
+                        DatabaseSession.parameter row.DisclosedPeople
+                        box digest
+                        box signature
+                        box (DisclosureChain.seal signer digest)
+                    |]
+                    token
+
+            let position = List.exactlyOne appended
+
+            return
+                {
+                    Id = DatabaseSession.value<int64> 0 position
+                    Hash = DatabaseSession.value<byte array> 1 position
+                }
+        }
+
+    /// The primary's chain head, which bounds a witness anchor the primary itself acknowledged.
+    let head connection token =
+        task {
+            let! rows =
+                DatabaseSession.rows
+                    connection
+                    "SELECT id,entry_hash FROM claimgrind.disclosure_head WHERE singleton"
+                    [||]
+                    token
+
+            let row = List.exactlyOne rows
+
+            return
+                {
+                    Id = DatabaseSession.value<int64> 0 row
+                    Hash = DatabaseSession.value<byte array> 1 row
+                }
+        }
 
     let prune connection observedAt token =
         DatabaseSession.execute

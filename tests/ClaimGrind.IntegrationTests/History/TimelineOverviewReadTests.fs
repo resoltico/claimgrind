@@ -48,6 +48,7 @@ let private calendar =
 
 let private service (database: PostgresFixture.Database) (person: Actor) =
     Service.create
+        ignore
         "timeline-overview-tests"
         database.Fixture.InstallationId
         database.Fixture.Store
@@ -140,7 +141,13 @@ let private fixture () =
 
         let provisioned =
             Service.provisionOwner
-                core
+                (Service.create
+                    ignore
+                    "timeline-overview-tests"
+                    database.Fixture.InstallationId
+                    database.Fixture.OperatorStore
+                    calendar
+                    owner.Principal)
                 (id ids 2)
                 {
                     DisplayName = "Timeline owner"
@@ -617,6 +624,7 @@ let tests =
                     let birthCursor =
                         core.Store.Read
                             {
+                                Requester = ignore
                                 CancellationToken = token
                                 Work =
                                     fun tx ->

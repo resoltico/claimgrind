@@ -17,13 +17,28 @@ module internal AccessReads =
             Limit: int
         }
 
+    /// Reads run in one snapshot. Once the requester's rows equal the person folded from
+    /// accepted history, every later access query in that snapshot reads folded authority, so a
+    /// tampered row fails the read instead of widening or narrowing it.
+    let verifyRequester (tx: ReadTx) (actor: Actor) =
+        task {
+            let! person = PersonAcquisition.person tx actor.ActorId
+
+            if person.IsNone then
+                raise (
+                    RecordCorruptException "The requester's person disappeared from the snapshot."
+                )
+        }
+
     let admitRequester (tx: ReadTx) principal (view: AccessView) =
         task {
             match view.Actor with
             | Some actor when not actor.Enabled ->
+                do! verifyRequester tx actor
                 tx.RequesterResolved actor.ActorId
                 return view
             | Some actor ->
+                do! verifyRequester tx actor
                 tx.RequesterResolved actor.ActorId
                 let! usable = Credentials.admits tx principal
 
@@ -57,15 +72,27 @@ module internal AccessReads =
                             "A requester without a current actor cannot have a current association."
         }
 
+    /// A requester refused at admission keeps no scoped read either.
+    let private admitInstallation (tx: ReadTx) principal (installation: InstallationAccessView) =
+        task {
+            let! view = admitRequester tx principal installation.View
+
+            return
+                {
+                    View = view
+                    HasScopedCases = installation.HasScopedCases && view.Actor.IsSome
+                }
+        }
+
     let globalReadFacts (tx: ReadTx) principal =
         task {
             let! facts = Projections.globalReadFacts tx.Connection principal tx.CancellationToken
-            let! people = admitRequester tx principal facts.People
+            let! people = admitInstallation tx principal facts.People
 
             return
                 { facts with
                     People = people
-                    AssignedRoles = if people.Actor.IsSome then facts.AssignedRoles else []
+                    AssignedRoles = if people.View.Actor.IsSome then facts.AssignedRoles else []
                 }
         }
 
@@ -77,16 +104,14 @@ module internal AccessReads =
             return! admitRequester tx principal view
         }
 
-    let access (tx: ReadTx) principal caseId =
-        match caseId with
-        | Some id -> accessCases tx (principal, [ id ])
-        | None ->
-            task {
-                let! view =
-                    Projections.actorWithVisibility tx.Connection principal tx.CancellationToken
+    /// Installation roles and whether any scoped case read exists, for list visibility.
+    let installation (tx: ReadTx) principal =
+        task {
+            let! view =
+                Projections.actorWithVisibility tx.Connection principal tx.CancellationToken
 
-                return! admitRequester tx principal view
-            }
+            return! admitInstallation tx principal view
+        }
 
     let assigneePage (tx: ReadTx) (query: AssigneeQuery) =
         let connection = tx.Connection
@@ -111,8 +136,18 @@ module internal AccessReads =
                     |]
                     token
 
+            let actors = rows |> List.map Projections.actorRow
+
+            // Each offered candidate's rows must equal its folded history; a page holds at most
+            // the bounded page size plus its probe row.
+            for actor in actors do
+                let! person = PersonAcquisition.person tx actor.ActorId
+
+                if person.IsNone then
+                    raise (RecordCorruptException "An assignee candidate has no person.")
+
             return
-                rows
-                |> List.map (Projections.actorRow >> Actor.currentReference)
+                actors
+                |> List.map Actor.currentReference
                 |> TransactionPages.page query.Limit _.ActorId
         }

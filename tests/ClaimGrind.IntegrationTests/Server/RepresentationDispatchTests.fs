@@ -150,7 +150,7 @@ let private dispatch () =
             |> Result.defaultWith (fun error -> failtestf "%A" error)
 
         let head () =
-            LedgerAdministration.head database.OwnerSource database.MasterKey token |> sync
+            LedgerAdministration.head database.AdminSource database.MasterKey token |> sync
 
         let before = head ()
         let human = prepared.Invoke Representation.Human (Some service) token ignore |> sync
@@ -321,9 +321,10 @@ let private dispatch () =
 
         use administration =
             new Administration(
-                PostgresFixture.ownerConnectionString database,
+                PostgresFixture.adminConnectionString database,
                 BuildIdentity.current.Version,
-                database.MasterKey
+                database.MasterKey,
+                PostgresFixture.ledgerKey
             )
 
         administration.Maintenance(

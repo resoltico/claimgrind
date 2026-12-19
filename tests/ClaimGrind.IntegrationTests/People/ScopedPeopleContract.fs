@@ -371,6 +371,7 @@ let internal scopedPeople fixture =
                                 let! facts = AccessReads.globalReadFacts tx principal in
                                 return facts.People
                             }
+                    Requester = ignore
                     CancellationToken = CancellationToken.None
                 }
 
@@ -383,6 +384,7 @@ let internal scopedPeople fixture =
             fixture.Store.Read
                 {
                     Work = fun tx -> AccessReads.accessCases tx (principal, ids)
+                    Requester = ignore
                     CancellationToken = CancellationToken.None
                 }
 
@@ -396,9 +398,9 @@ let internal scopedPeople fixture =
         let! observed = readScopes [ acceptedScope ]
         let observed = observed |> Result.defaultWith (fun _ -> failtest "Observe scopes")
         Expect.equal observed.Cases.Count 1 "Observation reads only the selected accepted scope"
-        let! context = inspectPeople fixture (principal) (CancellationToken.None)
+        let! context = inspectGlobal principal
         let context = context |> Result.defaultWith (fun _ -> failtest "Context read")
-        Expect.isEmpty context.Cases "Context never enumerates assigned grants"
+        Expect.isEmpty context.View.Cases "Context never enumerates assigned grants"
         Expect.isTrue context.HasScopedCases "EXISTS reports assigned visibility"
 
         let admin = core fixture fixture.Owner
@@ -411,7 +413,10 @@ let internal scopedPeople fixture =
 
         Expect.equal
             (storedPage missing)
-            AccessView.empty
+            {
+                View = AccessView.empty
+                HasScopedCases = false
+            }
             "A missing principal remains a genuinely absent actor"
 
         let roleless =
@@ -437,10 +442,10 @@ let internal scopedPeople fixture =
         acceptedPeople registered
         let! noGrants = inspectGlobal roleless
         let noGrants = storedPage noGrants
-        Expect.isSome noGrants.Actor "A zero-grant actor is retained by the left join"
+        Expect.isSome noGrants.View.Actor "A zero-grant actor is retained by the left join"
 
         Expect.equal
-            (noGrants.Installation, noGrants.Cases, noGrants.HasScopedCases)
+            (noGrants.View.Installation, noGrants.View.Cases, noGrants.HasScopedCases)
             ([], Map.empty, false)
             "A zero-grant actor has no invented visibility"
 
@@ -462,7 +467,7 @@ let internal scopedPeople fixture =
             let observed = storedPage observed
 
             Expect.equal
-                (observed.Actor |> Option.map _.Enabled)
+                (observed.View.Actor |> Option.map _.Enabled)
                 (Some enabled)
                 "Current actor availability remains independently reported"
 
@@ -470,7 +475,7 @@ let internal scopedPeople fixture =
                 observed.HasScopedCases
                 "Scoped presence is a fact even while the actor is disabled"
 
-            Expect.isEmpty observed.Cases "Global people does not enumerate scoped grants"
+            Expect.isEmpty observed.View.Cases "Global people does not enumerate scoped grants"
 
         let service =
             PrincipalKey.service "https://issuer.example/" "service-global-reader"
@@ -509,10 +514,10 @@ let internal scopedPeople fixture =
         let! serviceContext = inspectGlobal service
         let serviceContext = storedPage serviceContext
         Expect.isTrue serviceContext.HasScopedCases "A service's valid scoped read remains visible"
-        Expect.isEmpty serviceContext.Installation "A scoped read is not an installation grant"
+        Expect.isEmpty serviceContext.View.Installation "A scoped read is not an installation grant"
 
         Expect.isEmpty
-            serviceContext.Cases
+            serviceContext.View.Cases
             "Service global context does not enumerate case identities"
 
         for operation, role in [ 442, Role.CaseHandler; 443, Role.PaymentRecorder ] do
@@ -533,11 +538,11 @@ let internal scopedPeople fixture =
         let installedService = storedPage installedService
 
         Expect.equal
-            (List.sort installedService.Installation)
+            (List.sort installedService.View.Installation)
             (List.sort [ Role.CaseHandler; Role.PaymentRecorder ])
             "Global facts retain every installation grant without enumerating scoped grants"
 
-        Expect.isEmpty installedService.Cases "Installation joins do not load case grants"
+        Expect.isEmpty installedService.View.Cases "Installation joins do not load case grants"
 
         Expect.isTrue
             installedService.HasScopedCases
@@ -559,15 +564,15 @@ let internal scopedPeople fixture =
         let installationOnly = storedPage installationOnly
 
         Expect.equal
-            (List.sort installationOnly.Installation)
-            (List.sort installedService.Installation)
+            (List.sort installationOnly.View.Installation)
+            (List.sort installedService.View.Installation)
             "Removing the last scoped grant preserves both installation grants"
 
         Expect.isFalse
             installationOnly.HasScopedCases
             "Installation visibility does not invent scoped presence"
 
-        Expect.isEmpty installationOnly.Cases "A global view never enumerates case grants"
+        Expect.isEmpty installationOnly.View.Cases "A global view never enumerates case grants"
 
         let pending =
             request
@@ -583,6 +588,7 @@ let internal scopedPeople fixture =
         let! conflict =
             (Service.executeSubmission
                 (Service.create
+                    ignore
                     BuildIdentity.current.Version
                     fixture.InstallationId
                     fixture.Store

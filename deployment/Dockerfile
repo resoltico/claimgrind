@@ -43,6 +43,10 @@ RUN mkdir /classes \
 FROM keycloak AS identity
 COPY --from=identity-theme /theme /opt/keycloak/themes/claimgrind/login
 COPY --from=identity-locale /claimgrind-script-locale.jar /opt/keycloak/providers/
+# Build-time options are fixed here: its own PostgreSQL, health checks, the locale selector and no
+# admin console. The service starts with --optimized and supplies runtime options only.
+RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true --features-disabled=admin,identity-brokering-api,twitter-broker \
+    --spi-locale-selector--provider=claimgrind-script
 
 FROM --platform=$BUILDPLATFORM sdk AS build
 WORKDIR /source
@@ -62,5 +66,8 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
 FROM mcr.microsoft.com/dotnet/aspnet:11.0.1-alpine3.24-extra@sha256:94bb4a3886fabfaa6568994feefe2f87d4a12f9ff3886d73cc30b92ce58467f9 AS runtime
 WORKDIR /app
 COPY --from=build /published/server/ ./
+# A new named volume mounted here inherits this mode: any service user may create its socket, and
+# the sticky bit keeps one user from replacing another's. The writer admits only its peer user.
+RUN mkdir -m 1777 /run/claimgrind-writer
 USER $APP_UID
 ENTRYPOINT ["dotnet", "claimgrind-server.dll"]

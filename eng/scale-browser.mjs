@@ -1,9 +1,9 @@
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
-import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
+import { signInOwner } from "../web/e2e/identity-sign-in.mjs";
 
 const require = createRequire(new URL("../web/package.json", import.meta.url));
 const { firefox } = require("playwright");
@@ -33,14 +33,8 @@ try {
     const worklist = page.locator('.worklist[aria-busy="false"] .data-table');
     const signInStart = performance.now();
     await page.goto(origin + "/people");
-    await page.locator("#username").fill("owner");
-    await page
-      .locator("#password")
-      .fill(readFileSync(join(config, "owner-login.password"), "utf8").trim());
-    await Promise.all([
-      page.waitForURL((url) => url.origin === origin),
-      page.locator("#kc-login").click(),
-    ]);
+    // Includes any wait for an unused authenticator step, up to 30 s.
+    await signInOwner(page, config, (url) => url.origin === origin);
     await page
       .getByRole("heading", { name: "Accounts and access", exact: true })
       .waitFor();

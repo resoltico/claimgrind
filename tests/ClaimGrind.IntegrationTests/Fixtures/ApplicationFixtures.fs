@@ -71,6 +71,7 @@ type AfterCaseWriteStore(inner: IStore, afterWrite: unit -> Task<unit>) =
             inner.Read(
                 {
                     ReadOperation.Work = work
+                    Requester = ignore
                     CancellationToken = ct
                 }
             )
@@ -88,6 +89,7 @@ type AfterCaseWriteStore(inner: IStore, afterWrite: unit -> Task<unit>) =
                         {
                             WriteOperation.RequiresEncryption = needsEncryption
                             WriteOperation.Work = work
+                            Requester = ignore
                             CancellationToken = ct
                         }
                     )

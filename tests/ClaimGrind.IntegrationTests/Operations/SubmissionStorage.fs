@@ -26,6 +26,7 @@ let private interceptWrites (store: IStore) intercept =
             store.Read(
                 {
                     ReadOperation.Work = work
+                    Requester = ignore
                     CancellationToken = token
                 }
             )
@@ -45,6 +46,7 @@ let private interceptWrites (store: IStore) intercept =
                         {
                             WriteOperation.RequiresEncryption = needsEncryption
                             WriteOperation.Work = work
+                            Requester = ignore
                             CancellationToken = token
                         }
                     )

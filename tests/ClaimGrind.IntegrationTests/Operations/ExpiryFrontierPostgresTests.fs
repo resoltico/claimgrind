@@ -74,6 +74,19 @@ let private storage () =
             "SELECT claimgrind.advance_expiry_frontier($1)"
             [| box -1L |]
 
+        // A runtime credential cannot expire every future operation by advancing past the present.
+        refuse
+            database.RuntimeSource
+            "CC005"
+            "SELECT claimgrind.advance_expiry_frontier($1)"
+            [| box (DateTimeOffset.UtcNow.AddMinutes(5.0).UtcTicks) |]
+
+        refuse
+            database.RuntimeSource
+            "CC005"
+            "SELECT claimgrind.advance_expiry_frontier($1)"
+            [| box 3155378975999999999L |]
+
         use transaction = connection.BeginTransaction()
         let later = candidate.AddTicks 1L
 

@@ -929,7 +929,7 @@ let private projectionRepair database =
 
         let! repaired =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create
@@ -953,7 +953,7 @@ let private projectionRepair database =
 
         let! repairedDate =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create
@@ -981,7 +981,7 @@ let private projectionRepair database =
 
         let! repairedSearch =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create
@@ -1006,7 +1006,7 @@ let private projectionRepair database =
 
             let! repairedBytes =
                 ProjectionRebuild.rebuild
-                    database.OwnerSource
+                    database.AdminSource
                     database.MasterKey
                     checkpoint
                     (MaintenanceHandle.create
@@ -1115,7 +1115,7 @@ let private casePageOwners database =
 
         let! repaired =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create

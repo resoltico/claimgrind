@@ -139,20 +139,7 @@ module internal PeopleReads =
             return rows |> List.tryExactlyOne |> Option.map (Projections.actorRowWithDigest 7)
         }
 
-    let enabledHumanOwners (tx: ReadTx) () =
-        let connection = tx.Connection
-        let token = tx.CancellationToken
-
-        task {
-            let! rows =
-                DatabaseSession.rows
-                    connection
-                    "SELECT count(*)::int FROM claimgrind.actors a JOIN claimgrind.grants g USING(actor_id) WHERE a.enabled AND a.principal_kind='HUMAN' AND g.role=$1 AND g.case_id IS NULL"
-                    [| box (Role.token Role.Owner) |]
-                    token
-
-            return DatabaseSession.value<int> 0 rows.Head
-        }
+    let enabledHumanOwners (tx: ReadTx) () = PersonAcquisition.enabledHumanOwners tx
 
     let actorCount (tx: ReadTx) () =
         let connection = tx.Connection

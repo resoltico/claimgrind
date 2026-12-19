@@ -40,7 +40,7 @@ module internal SessionTerminationQueries =
                     | Some(OwnSessionScope.Account actor) -> Ok(Account actor, Account actor)
                     | None -> Error unavailable
             | Some raw ->
-                let! access = AccessReads.access tx services.Principal None
+                let! access = AccessReads.accessCases tx (services.Principal, [])
 
                 match access.Actor, ActorId.create raw with
                 | Some caller, Some id when
@@ -150,6 +150,7 @@ module internal SessionTerminationQueries =
                 services.Store.Write
                     {
                         WriteOperation.RequiresEncryption = false
+                        Requester = services.RequesterResolved
                         CancellationToken = token
                         Work =
                             fun tx ->

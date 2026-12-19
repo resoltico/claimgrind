@@ -25,7 +25,11 @@ module internal CaseReadContext =
         task {
             let! record = find tx selector
             let! maintenance = RegisterReads.maintenance tx ()
-            let! actor = AccessReads.access tx services.Principal (record |> Option.map _.CaseId)
+
+            let! actor =
+                AccessReads.accessCases
+                    tx
+                    (services.Principal, record |> Option.map _.CaseId |> Option.toList)
 
             let! sequence =
                 task {

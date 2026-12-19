@@ -104,7 +104,7 @@ let private serviceScopeCorruption installationRead =
             let! _ =
                 DatabaseSession.execute
                     connection
-                    "INSERT INTO claimgrind.grants(actor_id,role,case_id,granted_sequence,granted_effect_index) SELECT $1,$2,case_id,1,0 FROM claimgrind.cases WHERE case_reference=$3"
+                    "INSERT INTO claimgrind.grants(actor_id,role,case_id,granted_sequence,granted_effect_index) SELECT $1,$2,c.case_id,e.operation_sequence,e.effect_index FROM claimgrind.cases c JOIN claimgrind.ledger_effects e ON e.part_kind='PERSON' AND e.part_id=$1 AND e.revision=1 WHERE c.case_reference=$3"
                     [|
                         box (id database.Fixture 400)
                         box (Role.token Role.DataSteward)
@@ -115,6 +115,7 @@ let private serviceScopeCorruption installationRead =
 
             let service =
                 Service.create
+                    ignore
                     BuildIdentity.current.Version
                     database.Fixture.InstallationId
                     database.Fixture.Store
@@ -130,10 +131,12 @@ let private serviceScopeCorruption installationRead =
                     (CancellationToken.None))
                 |> Async.AwaitTask
 
-            Expect.equal
-                hidden
-                (Outcome.Rejected(Refusal.Access AccessRefusal.ResourceUnavailable))
-                "Loaded human-only corruption refuses the scoped view"
+            let integrity outcome message =
+                match outcome with
+                | Outcome.Failed CoreFault.StoreIntegrityError -> ()
+                | other -> failtestf "%s: %A" message other
+
+            integrity hidden "A contradicted human-only grant refuses the scoped view"
 
             let! visible =
                 (Service.list
@@ -144,15 +147,7 @@ let private serviceScopeCorruption installationRead =
                     (CancellationToken.None))
                 |> Async.AwaitTask
 
-            match visible with
-            | Outcome.Succeeded page ->
-                Expect.equal
-                    (page.Items
-                     |> List.map (fun (summary: CaseSummary) ->
-                         caseAlias database.Fixture summary.CaseId))
-                    [ "SERVICE-2" ]
-                    "List authorization cannot disclose through a corrupt human-only row"
-            | _ -> failtest "Valid independent case must remain readable"
+            integrity visible "A contradicted human-only grant cannot disclose through a list"
         finally
             database.Fixture.Dispose()
     }
@@ -164,9 +159,9 @@ let tests =
         [
             ClaimGrind.TestSupport.StoreContractTests.tests PostgresFixture.fixture
             testCaseAsync
-                "installation-wide service reads exclude human-only corruption in that scope"
+                "installation-wide service reads fail closed on a contradicted human-only grant"
                 (serviceScopeCorruption true)
             testCaseAsync
-                "assigned service reads exclude human-only corruption in that scope"
+                "assigned service reads fail closed on a contradicted human-only grant"
                 (serviceScopeCorruption false)
         ]

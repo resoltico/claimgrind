@@ -1,0 +1,333 @@
+namespace ClaimGrind.Server
+
+open System
+open System.IO
+open System.Net
+open System.Net.Http
+open System.Net.Sockets
+open System.Text.Json
+open System.Threading
+open System.Threading.Tasks
+open Microsoft.AspNetCore.Connections
+open Microsoft.AspNetCore.Connections.Features
+open Microsoft.AspNetCore.Http
+open ClaimGrind.Wire
+
+/// The local transport between the internet-facing Web front and the writer, which alone holds
+/// the database logins, data and ledger keys, the session key ring and the identity client secret.
+/// Web is trusted for ingress facts (the client address); the writer re-admits every credential.
+module WriterTransport =
+    /// The client address the front admitted on its own connection gate.
+    [<Literal>]
+    let ForwardedClientHeader = "ClaimGrind-Forwarded-Client"
+
+    /// The front's request correlation, recorded by the writer's request log.
+    [<Literal>]
+    let ForwardedRequestHeader = "ClaimGrind-Forwarded-Request"
+
+    let private hopHeaders =
+        set
+            [
+                "connection"
+                "keep-alive"
+                "transfer-encoding"
+                "upgrade"
+                "te"
+                "trailer"
+                "host"
+            ]
+
+    let private ownedRequestHeaders =
+        set
+            [
+                "authorization"
+                "cookie"
+                "accept"
+                "accept-language"
+                "origin"
+                "sec-fetch-site"
+                "content-type"
+                "content-encoding"
+                "x-claimgrind-antiforgery"
+            ]
+
+    let private ownedResponseHeaders =
+        set
+            [
+                "content-type"
+                "content-length"
+                "content-encoding"
+                "content-digest"
+                "content-disposition"
+                "content-language"
+                "cache-control"
+                "pragma"
+                "expires"
+                "set-cookie"
+                "location"
+                "retry-after"
+                "allow"
+                "referrer-policy"
+            ]
+
+    let private product (name: string) =
+        name.StartsWith("ClaimGrind-", StringComparison.OrdinalIgnoreCase)
+
+    /// Request headers the front relays. Edge credentials stay at the front, which verifies them,
+    /// and the front alone states the forwarded facts.
+    let relaysRequestHeader (name: string) =
+        let lower = name.ToLowerInvariant()
+
+        not (hopHeaders.Contains lower)
+        && (ownedRequestHeaders.Contains lower
+            || (product name
+                && not (lower.StartsWith "claimgrind-edge-")
+                && not (lower.StartsWith "claimgrind-forwarded-")))
+
+    let relaysResponseHeader (name: string) =
+        let lower = name.ToLowerInvariant()
+
+        not (hopHeaders.Contains lower)
+        && (ownedResponseHeaders.Contains lower || product name)
+
+    /// The connected peer's user ID on a Unix domain socket, when the platform reports one.
+    let peerUser (socket: Socket) =
+        try
+            if OperatingSystem.IsLinux() then
+                // struct ucred { pid_t pid; uid_t uid; gid_t gid; } from SOL_SOCKET/SO_PEERCRED.
+                let buffer = Array.zeroCreate<byte> 12
+                let length = socket.GetRawSocketOption(1, 17, Span buffer)
+
+                if length = 12 then
+                    Some(BitConverter.ToUInt32(buffer, 4))
+                else
+                    None
+            elif OperatingSystem.IsMacOS() then
+                // struct xucred { u_int cr_version; uid_t cr_uid; ... } from SOL_LOCAL/LOCAL_PEERCRED.
+                let buffer = Array.zeroCreate<byte> 76
+                let length = socket.GetRawSocketOption(0, 1, Span buffer)
+
+                if length >= 8 && BitConverter.ToUInt32(buffer, 0) = 0u then
+                    Some(BitConverter.ToUInt32(buffer, 4))
+                else
+                    None
+            else
+                None
+        with
+        | :? SocketException
+        | :? PlatformNotSupportedException -> None
+
+    let private refusal (sink: TextWriter) =
+        try
+            sink.WriteLine(JsonSerializer.Serialize {| kind = "writerPeerRefused" |})
+        with _ ->
+            ()
+
+    /// Kestrel connection middleware: close every connection whose peer is not the configured user.
+    let admitPeer (sink: TextWriter) (expected: uint32) (next: ConnectionDelegate) =
+        ConnectionDelegate(fun connection ->
+            let peer =
+                connection.Features.Get<IConnectionSocketFeature>()
+                |> Option.ofObj
+                |> Option.bind (fun feature -> peerUser feature.Socket)
+
+            if peer = Some expected then
+                next.Invoke connection
+            else
+                refusal sink
+                connection.Abort()
+                Task.CompletedTask)
+
+    let private single name (context: HttpContext) =
+        match context.Request.Headers.TryGetValue(name: string) with
+        | true, values when values.Count = 1 -> Option.ofObj values[0]
+        | _ -> None
+
+    /// The writer records the front's correlation when it is well formed.
+    let forwardedRequestId (context: HttpContext) =
+        single ForwardedRequestHeader context
+        |> Option.bind (fun text ->
+            match Guid.TryParseExact(text, "D") with
+            | true, value -> Some(value.ToString "D")
+            | _ -> None)
+
+    /// Writer middleware: the public scheme and host come from the writer's own configured origin;
+    /// the client address comes from the front. The existing gates then run unchanged.
+    let requestFacts (origin: Uri) (context: HttpContext) (next: RequestDelegate) : Task =
+        let client =
+            single ForwardedClientHeader context
+            |> Option.bind (fun text ->
+                match IPAddress.TryParse(text: string) with
+                | true, address -> Some address
+                | _ -> None)
+
+        match client with
+        | None ->
+            context.Response.StatusCode <- StatusCodes.Status400BadRequest
+            Task.CompletedTask
+        | Some address ->
+            context.Request.Scheme <- Uri.UriSchemeHttps
+            context.Request.Host <- HostString(origin.Authority)
+            context.Connection.RemoteIpAddress <- address
+            context.Request.Headers.Remove ForwardedClientHeader |> ignore
+            next.Invoke context
+
+    /// The front's connection pool to the writer socket.
+    type Client(socketPath: string) =
+        let handler =
+            new SocketsHttpHandler(
+                UseCookies = false,
+                UseProxy = false,
+                AllowAutoRedirect = false,
+                AutomaticDecompression = DecompressionMethods.None,
+                ConnectCallback =
+                    Func<SocketsHttpConnectionContext, CancellationToken, ValueTask<Stream>>
+                        (fun _ ct ->
+                            ValueTask<Stream>(
+                                task {
+                                    let socket =
+                                        new Socket(
+                                            AddressFamily.Unix,
+                                            SocketType.Stream,
+                                            ProtocolType.Unspecified
+                                        )
+
+                                    let mutable connected = false
+
+                                    try
+                                        do!
+                                            socket.ConnectAsync(
+                                                UnixDomainSocketEndPoint socketPath,
+                                                ct
+                                            )
+
+                                        connected <- true
+                                    finally
+                                        if not connected then
+                                            socket.Dispose()
+
+                                    return new NetworkStream(socket, true) :> Stream
+                                }
+                            ))
+            )
+
+        let client = new HttpClient(handler, Timeout = Timeout.InfiniteTimeSpan)
+
+        member _.Send(request: HttpRequestMessage, ct: CancellationToken) =
+            client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)
+
+        interface IDisposable with
+            member _.Dispose() = client.Dispose()
+
+    let private bodyAllowed (request: HttpRequest) =
+        request.ContentLength
+        |> Option.ofNullable
+        |> Option.map (fun length -> length > 0L)
+        |> Option.defaultValue (request.Headers.ContainsKey "Transfer-Encoding")
+
+    /// Relay one admitted request to the writer and its reply to the client.
+    let private forward (client: Client) (context: HttpContext) =
+        task {
+            let request = context.Request
+
+            // The front's ceiling is the largest body the writer admits on this route; the writer
+            // applies the exact limit, in its own gate order.
+            if
+                HttpMethods.IsPost request.Method
+                && request.Path.Value = AttachmentTransport.uploadPath
+            then
+                HttpBody.setTransportLimit
+                    (AttachmentTransport.maximumUploadBytes Limits.MaximumRequestBytes)
+                    context
+
+            let target = request.Path.Value + request.QueryString.Value
+
+            use message =
+                new HttpRequestMessage(
+                    HttpMethod(request.Method),
+                    Uri("http://writer" + target),
+                    Version = HttpVersion.Version11,
+                    VersionPolicy = HttpVersionPolicy.RequestVersionExact
+                )
+
+            if bodyAllowed request then
+                let content = new StreamContent(request.Body)
+                content.Headers.ContentLength <- request.ContentLength
+                message.Content <- content
+
+            for KeyValue(name, values) in request.Headers do
+                if relaysRequestHeader name then
+                    let values = values.ToArray() |> Array.map string
+
+                    if not (message.Headers.TryAddWithoutValidation(name, values)) then
+                        match message.Content with
+                        | null -> ()
+                        | content -> content.Headers.TryAddWithoutValidation(name, values) |> ignore
+
+            let client' =
+                context.Connection.RemoteIpAddress
+                |> Option.ofObj
+                |> Option.map string
+                |> Option.defaultValue ""
+
+            message.Headers.TryAddWithoutValidation(ForwardedClientHeader, client')
+            |> ignore
+
+            RequestLog.correlation context
+            |> Option.iter (fun requestId ->
+                message.Headers.TryAddWithoutValidation(
+                    ForwardedRequestHeader,
+                    requestId.ToString "D"
+                )
+                |> ignore)
+
+            let! sent =
+                task {
+                    try
+                        let! response = client.Send(message, context.RequestAborted)
+                        return Ok response
+                    with :? HttpRequestException as error ->
+                        return Error error
+                }
+
+            match sent with
+            | Error error when error.HttpRequestError = HttpRequestError.ConnectionError ->
+                do!
+                    (RouteSupport.hostFailure context HostFailureReason.BeforeDispatchFailed)
+                        .ExecuteAsync
+                        context
+            | Error _ ->
+                do!
+                    (RouteSupport.hostFailure context HostFailureReason.DispatchUnconfirmed)
+                        .ExecuteAsync
+                        context
+            | Ok response ->
+                use response = response
+                context.Response.StatusCode <- int response.StatusCode
+                HttpHeaders.relayed context
+
+                if response.Headers.ConnectionClose = Nullable true then
+                    HttpBody.closeHttp1 context
+
+                for header in Seq.append response.Headers response.Content.Headers do
+                    if relaysResponseHeader header.Key then
+                        context.Response.Headers[header.Key] <-
+                            Microsoft.Extensions.Primitives.StringValues(Seq.toArray header.Value)
+
+                use! body = response.Content.ReadAsStreamAsync(context.RequestAborted)
+                do! body.CopyToAsync(context.Response.Body, context.RequestAborted)
+        }
+
+    let private writerPath (path: PathString) =
+        path.StartsWithSegments(PathString "/api")
+        || AuthMiddleware.interactiveRequest path
+        || HostPaths.health
+           |> List.exists (fun probe ->
+               probe.Target <> HealthTarget.Live && path.Value = probe.Route.Path)
+
+    /// Front middleware: the writer answers the API, sign-in and dependency probes.
+    let relay (client: Client) (context: HttpContext) (next: RequestDelegate) : Task =
+        if writerPath context.Request.Path then
+            forward client context :> Task
+        else
+            next.Invoke context

@@ -25,14 +25,14 @@ let private setMember name value =
 [<Tests>]
 let tests =
     testList
-        "format 2 operation roots"
+        "format 3 operation roots"
         [
             testCase
-                "independently framed public metadata derives the literal format 2 digest"
+                "independently framed public metadata derives the literal format 3 digest"
                 (fun () ->
                     let record = publicRecord ()
                     let root = record.Root
-                    // Independent Python struct/uuid/hashlib calculation: 587 bytes, .NET UTC ticks below.
+                    // Independent Python struct/uuid/hashlib calculation: 585 bytes, .NET UTC ticks below.
                     Expect.equal
                         root.Header.RecordedAt.UtcTicks
                         639297792000000000L
@@ -40,7 +40,7 @@ let tests =
 
                     Expect.equal
                         (EntryHash.toBytes root.Hash |> Convert.ToHexStringLower)
-                        "9c079dfe13273cc0081e3fd840dae1b886309d7584e6e374874e37c23ff8601e"
+                        "6fd11f6b22e2568c1eeb49e1159b63c9b99e4cb4fdfe67b1db1472e2540fed7e"
                         "Literal SHA-256 vector"
 
                     Expect.equal
@@ -73,7 +73,43 @@ let tests =
                             (OperationRoot.effectBytes root)
                             []
                             publishedFormat1)
-                        "A published format-1 root cannot restore under format 2"
+                        "A published format-1 root cannot restore under format 3"
+
+                    // The same metadata under an earlier unreleased format 3 build, whose trail is unsigned.
+                    let unsignedTrail =
+                        EntryHash.ofBytes (
+                            Convert.FromHexString
+                                "7d87d6b5f0310130e95addea492e1e7536a57fb79c3fbbb39b94255a301cf31c"
+                        )
+                        |> Option.get
+
+                    Expect.isError
+                        (restoreWith
+                            root.Header
+                            (TaskId.token root.Structure.Task)
+                            (OperationRoot.structureBytes root)
+                            (OperationRoot.effectBytes root)
+                            []
+                            unsignedTrail)
+                        "A root from a build with an unsigned disclosure trail cannot restore"
+
+                    // The same public metadata under the unsigned format 2 framing.
+                    let unsignedFormat2 =
+                        EntryHash.ofBytes (
+                            Convert.FromHexString
+                                "9c079dfe13273cc0081e3fd840dae1b886309d7584e6e374874e37c23ff8601e"
+                        )
+                        |> Option.get
+
+                    Expect.isError
+                        (restoreWith
+                            root.Header
+                            (TaskId.token root.Structure.Task)
+                            (OperationRoot.structureBytes root)
+                            (OperationRoot.effectBytes root)
+                            []
+                            unsignedFormat2)
+                        "A format-2 root cannot restore under format 3"
 
                     let earlierFormat13 =
                         EntryHash.ofBytes (

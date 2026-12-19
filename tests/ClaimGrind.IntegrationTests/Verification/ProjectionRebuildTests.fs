@@ -86,7 +86,7 @@ let private repairs database =
 
         let! result =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create
@@ -160,7 +160,7 @@ let private checkpointRefusal database =
 
         let! refused =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 wrong
                 (MaintenanceHandle.create
@@ -199,7 +199,7 @@ let private readerSnapshot database =
 
         let! rebuilt =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create
@@ -310,7 +310,13 @@ let private erasedIdentity database =
             "Full dump restores the required module before its dependent indexes"
 
         let! restored =
-            Verification.verify database.OwnerSource database.MasterKey (Some checkpoint) token
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                (Some checkpoint)
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         Expect.equal
             restored
@@ -324,7 +330,7 @@ let private erasedIdentity database =
 
         let! result =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create
@@ -377,7 +383,7 @@ let private databaseCommands database =
                 AdministrationProcess.privateText
                     directory
                     "connection"
-                    (PostgresFixture.ownerConnectionString database)
+                    (PostgresFixture.adminConnectionString database)
 
             let configuration =
                 typeof<ClaimGrind.Server.Administration.DatabaseSuccess>
@@ -465,13 +471,22 @@ let private grantSource database =
         let! _, checkpoint = seeded database
         let! original = rows database "grants"
 
+        // Storage admits only a citation of the grant's own person, so the damage moves each
+        // grant to a later change of that same person: a valid reference to the wrong event.
         do!
             sql
                 database
-                "UPDATE claimgrind.grants SET granted_sequence=(SELECT max(sequence) FROM claimgrind.ledger)"
+                "UPDATE claimgrind.grants g SET granted_sequence=e.operation_sequence,granted_effect_index=e.effect_index FROM (SELECT DISTINCT ON (part_id) part_id,operation_sequence,effect_index FROM claimgrind.ledger_effects WHERE part_kind='PERSON' ORDER BY part_id,revision DESC) e WHERE e.part_id=g.actor_id AND (g.granted_sequence,g.granted_effect_index)<>(e.operation_sequence,e.effect_index)"
                 [||]
 
-        let! damaged = Verification.verify database.OwnerSource database.MasterKey None token
+        let! damaged =
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         match damaged with
         | VerificationResult.Diverged finding ->
@@ -485,7 +500,7 @@ let private grantSource database =
 
         let! rebuilt =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create

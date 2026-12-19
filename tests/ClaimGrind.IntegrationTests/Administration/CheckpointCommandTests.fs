@@ -46,7 +46,7 @@ let private commandPath () =
                 AdministrationProcess.privateText
                     directory
                     "connection"
-                    (PostgresFixture.ownerConnectionString database)
+                    (PostgresFixture.adminConnectionString database)
 
             let configuration =
                 typeof<DatabaseSuccess>
@@ -108,7 +108,9 @@ let private commandPath () =
                 "VERIFIED"
                 "Published verifier accepts the emitted checkpoint"
 
-            let now = DateTimeOffset.UtcNow.AddMinutes 1
+            // Ahead of the installation's frontier, yet with room below storage's present
+            // for the later checkpoint one minute on.
+            let now = DateTimeOffset.UtcNow.AddMinutes -5
             let precise = DateTimeOffset(now.UtcTicks - now.UtcTicks % 10L + 1L, TimeSpan.Zero)
 
             let future =
@@ -328,9 +330,10 @@ let private commandPath () =
 
                 use administration =
                     new Administration(
-                        PostgresFixture.ownerConnectionString database,
+                        PostgresFixture.adminConnectionString database,
                         BuildIdentity.current.Version,
-                        database.MasterKey
+                        database.MasterKey,
+                        PostgresFixture.ledgerKey
                     )
 
                 let! afterLoss = administration.Head CancellationToken.None |> Async.AwaitTask

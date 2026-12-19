@@ -42,8 +42,11 @@ let private sql (database: PostgresFixture.Database) statement parameters =
     }
 
 /// Only this newly owned fixture is reset, before testing fresh installation.
-let private reset database =
-    sql database "DROP SCHEMA claimgrind CASCADE; DROP EXTENSION pg_trgm" [||]
+let private reset (database: PostgresFixture.Database) =
+    task {
+        use! connection = database.OwnerSource.OpenConnectionAsync()
+        do! DatabaseScenarios.resetForInitialization connection
+    }
 
 let private owner (database: PostgresFixture.Database) : InitialOwner =
     {
@@ -58,9 +61,10 @@ let private initialization (database: PostgresFixture.Database) =
 
         use administration =
             new Administration(
-                PostgresFixture.ownerConnectionString database,
+                PostgresFixture.adminConnectionString database,
                 BuildIdentity.current.Version,
-                database.MasterKey
+                database.MasterKey,
+                PostgresFixture.ledgerKey
             )
 
         let! installation = administration.Initialize("Etc/UTC", owner database, token)
@@ -82,18 +86,23 @@ let private initialization (database: PostgresFixture.Database) =
             "Status identifies the authored owner"
 
         let settings =
-            Npgsql.NpgsqlConnectionStringBuilder(PostgresFixture.ownerConnectionString database)
+            Npgsql.NpgsqlConnectionStringBuilder(PostgresFixture.adminConnectionString database)
 
         settings.Username <- "claimgrind_runtime"
         settings.Password <- "synthetic-only"
 
         let! runtime =
-            Runtime.openConnection settings.ConnectionString database.MasterKey token
+            Runtime.openConnection
+                settings.ConnectionString
+                database.MasterKey
+                PostgresFixture.ledgerKey
+                token
 
         use runtime = runtime |> Result.defaultWith (string >> failtest)
 
         let service =
             Service.create
+                ignore
                 BuildIdentity.current.Version
                 installation.InstallationId
                 (Runtime.store runtime)
@@ -137,7 +146,8 @@ let private initialization (database: PostgresFixture.Database) =
              | _ -> false)
             "No self-grant step is needed before opening a case"
 
-        let! verified = administration.Verify(None, token)
+        let! verified =
+            administration.Verify(None, None, System.DateTimeOffset.UtcNow, token)
 
         Expect.isTrue
             (match verified with
@@ -158,11 +168,16 @@ let private initialization (database: PostgresFixture.Database) =
         acceptedPeople erased
 
         let! reopened =
-            Runtime.openConnection settings.ConnectionString database.MasterKey token
+            Runtime.openConnection
+                settings.ConnectionString
+                database.MasterKey
+                PostgresFixture.ledgerKey
+                token
 
         use _restarted = reopened |> Result.defaultWith (string >> failtest)
 
-        let! checkedHistory = administration.Verify(Some bootstrap, token)
+        let! checkedHistory =
+            administration.Verify(Some bootstrap, None, System.DateTimeOffset.UtcNow, token)
 
         match checkedHistory with
         | VerificationResult.Verified _ -> ()
@@ -184,21 +199,22 @@ let private rollback (database: PostgresFixture.Database) =
     task {
         do! reset database
 
-        // A cluster event trigger injects a late failure into ordinary owner initialization.
+        // A superuser trigger injects a late failure into ordinary owner initialization.
         use! faultInjector = database.SuperuserSource.OpenConnectionAsync()
 
         let! _ =
             DatabaseSession.execute
                 faultInjector
-                "CREATE FUNCTION public.reject_initial_grant() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.role='PAYMENT_RECORDER' THEN RAISE EXCEPTION 'synthetic bootstrap failure'; END IF; RETURN NEW; END $$; CREATE FUNCTION public.arm_initial_failure() RETURNS event_trigger LANGUAGE plpgsql AS $$ DECLARE item record; BEGIN FOR item IN SELECT * FROM pg_event_trigger_ddl_commands() LOOP IF item.object_identity='claimgrind.grants' AND item.object_type='table' AND NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid=to_regclass('claimgrind.grants') AND tgname='reject_initial_grant') THEN EXECUTE 'CREATE TRIGGER reject_initial_grant BEFORE INSERT ON claimgrind.grants FOR EACH ROW EXECUTE FUNCTION public.reject_initial_grant()'; END IF; END LOOP; END $$; CREATE EVENT TRIGGER arm_initial_failure ON ddl_command_end WHEN TAG IN ('CREATE TABLE') EXECUTE FUNCTION public.arm_initial_failure()"
+                "CREATE FUNCTION public.reject_initial_grant() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.role='PAYMENT_RECORDER' THEN RAISE EXCEPTION 'synthetic bootstrap failure'; END IF; RETURN NEW; END $$; CREATE TRIGGER reject_initial_grant BEFORE INSERT ON claimgrind.grants FOR EACH ROW EXECUTE FUNCTION public.reject_initial_grant()"
                 [||]
                 token
 
         use administration =
             new Administration(
-                PostgresFixture.ownerConnectionString database,
+                PostgresFixture.adminConnectionString database,
                 BuildIdentity.current.Version,
-                database.MasterKey
+                database.MasterKey,
+                PostgresFixture.ledgerKey
             )
 
         let mutable failure = None
@@ -215,11 +231,11 @@ let private rollback (database: PostgresFixture.Database) =
             "The injected late grant failure was reached"
 
         use! connection = database.OwnerSource.OpenConnectionAsync()
-        let! present = Baseline.exists connection token
+        let! present = DatabaseScenarios.installed connection
 
         Expect.isFalse
             present
-            "DDL, owner identity, profile, grant sources and ledger roll back together"
+            "Installation, owner identity, profile, grant sources and ledger roll back together"
     }
 
 let private schemaOnlyRefused (database: PostgresFixture.Database) =
@@ -228,6 +244,7 @@ let private schemaOnlyRefused (database: PostgresFixture.Database) =
             Runtime.openConnection
                 (PostgresFixture.runtimeConnectionString database)
                 database.MasterKey
+                PostgresFixture.ledgerKey
                 token
 
         match runtime with
@@ -239,9 +256,10 @@ let private schemaOnlyRefused (database: PostgresFixture.Database) =
 
         use administration =
             new Administration(
-                PostgresFixture.ownerConnectionString database,
+                PostgresFixture.adminConnectionString database,
                 BuildIdentity.current.Version,
-                database.MasterKey
+                database.MasterKey,
+                PostgresFixture.ledgerKey
             )
 
         let! refusal =

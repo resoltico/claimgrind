@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the Compose evaluation stack from this checkout and proves that a stop and restart keeps the
-# installation: first start initializes, `down` then `up` skips initialization and Web becomes healthy again.
+# installation: the explicit first initialization records it, `down` then `up` keeps it, a repeated
+# initialization skips it, and Web becomes healthy again. `up` alone never runs administration.
 # Usage: bash eng/compose-restart-smoke.sh   (Docker Engine with Compose, OpenSSL; ports are configurable)
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -31,7 +32,7 @@ cleanup() {
     "${production[@]}" --profile administration down --volumes --timeout 20 >/dev/null || failed=1
   fi
   if (( ${#compose[@]} )); then
-    "${compose[@]}" down --volumes --timeout 20 >/dev/null || failed=1
+    "${compose[@]}" --profile administration down --volumes --timeout 20 >/dev/null || failed=1
   fi
   if [[ -n "${qualification_network_id}" ]]; then
     docker network rm "${qualification_network_id}" >/dev/null || failed=1
@@ -73,7 +74,7 @@ trap 'exit 143' TERM
 
 diagnose() {
   "${compose[@]}" ps --all || true
-  "${compose[@]}" logs --tail 80 postgres administration web || true
+  "${compose[@]}" logs --tail 80 postgres writer web || true
 }
 
 wait_for_web() {
@@ -100,10 +101,18 @@ start() {
   wait_for_web
 }
 
+# Runs the profiled initializer once and prints the installation it reports with the expected kind.
 installation_id() {
   local kind="$1" identity
+  shift
+  if ! "${compose[@]}" run --rm -T "$@" administration >"${work}/initialize-${kind}.out" 2>"${work}/initialize-${kind}.err"; then
+    printf 'Administration initialization failed.\n' >&2
+    cat "${work}/initialize-${kind}.err" >&2
+    diagnose >&2
+    return 1
+  fi
   if ! identity="$(
-    "${compose[@]}" logs --no-log-prefix administration |
+    cat "${work}/initialize-${kind}.out" |
       node --input-type=module -e '
         import { readFileSync } from "node:fs";
         const kind = process.argv[1];
@@ -130,21 +139,23 @@ installation_id() {
 verify_database_owner() {
   local owner
   owner="$("${compose[@]}" exec -T postgres psql -XwAt -h /var/run/postgresql -U postgres -d claimgrind \
-    -c "SELECT r.rolname, r.rolsuper, r.rolcreaterole, r.rolreplication, r.rolbypassrls
+    -c "SELECT r.rolname, r.rolcanlogin, r.rolsuper, r.rolcreaterole, r.rolreplication, r.rolbypassrls
         FROM pg_catalog.pg_database d JOIN pg_catalog.pg_roles r ON r.oid = d.datdba
         WHERE d.datname = current_database()")"
-  if [[ "${owner}" != 'claimgrind_owner|f|f|f|f' ]]; then
+  if [[ "${owner}" != 'claimgrind_owner|f|f|f|f|f' ]]; then
     printf 'Unexpected ClaimGrind database ownership and role attributes: %s\n' "${owner}" >&2
     return 1
   fi
-  printf 'Database owner and elevated attributes: %s\n' "${owner}"
+  printf 'Database owner, login and elevated attributes: %s\n' "${owner}"
 }
 
+# database_probe HOST DATABASE ROLE SECRET SSLMODE EXPECTED [EXTRA_CONNINFO]
+# SECRET names a password file below the configuration directory, or is empty.
 database_probe() {
-  local role="$1" secret="$2" sslmode="$3" expected="$4" output
+  local host="$1" dbname="$2" role="$3" secret="$4" sslmode="$5" expected="$6" extra="${7:-}" output
   local mounts=(--mount "type=bind,source=${work}/probe-ca.pem,target=/run/claimgrind-ca.pem,readonly")
   if [[ -n "${secret}" ]]; then
-    mounts+=(--mount "type=bind,source=${config}/postgres/${secret}.password,target=/run/claimgrind-password,readonly")
+    mounts+=(--mount "type=bind,source=${config}/${secret},target=/run/claimgrind-password,readonly")
   fi
   if output="$(docker run --rm --network "${database_network}" --user postgres --read-only \
     --cap-drop ALL --security-opt no-new-privileges "${mounts[@]}" \
@@ -155,41 +166,135 @@ database_probe() {
       fi
       export LC_ALL=C
       exec psql -XwAt "$1" -c "SELECT current_user"
-    ' probe "host=postgres dbname=claimgrind user=${role} sslmode=${sslmode} sslrootcert=/run/claimgrind-ca.pem gssencmode=disable connect_timeout=5" 2>&1)"; then
+    ' probe "host=${host} dbname=${dbname} user=${role} sslmode=${sslmode} sslrootcert=/run/claimgrind-ca.pem gssencmode=disable connect_timeout=5 ${extra}" 2>&1)"; then
     if [[ "${expected}" == admitted && "${output}" == "${role}" ]]; then
-      printf 'PostgreSQL admitted %s with sslmode=%s.\n' "${role}" "${sslmode}"
+      printf '%s admitted %s with sslmode=%s %s.\n' "${host}" "${role}" "${sslmode}" "${extra}"
       return 0
     fi
-    printf 'PostgreSQL unexpectedly admitted %s with sslmode=%s.\n' "${role}" "${sslmode}" >&2
+    printf '%s unexpectedly admitted %s with sslmode=%s %s.\n' "${host}" "${role}" "${sslmode}" "${extra}" >&2
   else
     if [[ "${expected}" == refused && "${output}" == *"pg_hba.conf rejects connection"* ]]; then
-      printf 'HBA refused %s with sslmode=%s.\n' "${role}" "${sslmode}"
+      printf '%s HBA refused %s with sslmode=%s.\n' "${host}" "${role}" "${sslmode}"
       return 0
     fi
-    printf 'Unexpected connection failure for %s with sslmode=%s.\n%s\n' "${role}" "${sslmode}" "${output}" >&2
+    if [[ "${expected}" == certificate && "${output}" == *"requires a valid client certificate"* ]]; then
+      printf '%s refused %s with sslmode=%s and no client certificate.\n' "${host}" "${role}" "${sslmode}"
+      return 0
+    fi
+    if [[ "${expected}" == protocol && "${output}" == *"protocol version"* ]]; then
+      printf '%s refused a TLS 1.2 session for %s.\n' "${host}" "${role}"
+      return 0
+    fi
+    printf 'Unexpected connection failure for %s at %s with sslmode=%s %s.\n%s\n' "${role}" "${host}" "${sslmode}" "${extra}" "${output}" >&2
   fi
   return 1
 }
 
+networks_of() {
+  docker inspect --format '{{range .NetworkSettings.Networks}}{{println .NetworkID}}{{end}}' "$1" | sed '/^$/d'
+}
+
 verify_database_network() {
-  local database web web_network database_network database_image
+  local database witness writer web identity writer_networks web_networks identity_networks database_network witness_networks database_image internal
   database="$("${compose[@]}" ps --quiet postgres)"
-  database_network="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{println .NetworkID}}{{end}}' "${database}")"
+  database_network="$(networks_of "${database}")"
+  witness="$("${compose[@]}" ps --quiet witness)"
+  witness_networks="$(networks_of "${witness}")"
+  writer="$("${compose[@]}" ps --quiet writer)"
+  writer_networks="$(networks_of "${writer}")"
   web="$("${compose[@]}" ps --quiet web)"
-  web_network="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{println .NetworkID}}{{end}}' "${web}")"
-  if [[ ! "${database_network}" =~ ^[0-9a-f]{64}$ || "${database_network}" != "${web_network}" ]]; then
-    printf 'The database and Web must share the evaluation network.\n' >&2
+  web_networks="$(networks_of "${web}")"
+  identity="$("${compose[@]}" ps --quiet identity)"
+  identity_networks="$(networks_of "${identity}")"
+  if [[ ! "${database_network}" =~ ^[0-9a-f]{64}$ ]] || ! grep -Fqx "${database_network}" <<<"${writer_networks}" \
+      || [[ "${witness_networks}" != "${database_network}" ]]; then
+    printf 'The database, witness and writer must share one storage network.\n' >&2
     return 1
   fi
+  internal="$(docker network inspect --format '{{.Internal}}' "${database_network}")"
+  if [[ "${internal}" != true ]]; then
+    printf 'The storage network must be internal.\n' >&2
+    return 1
+  fi
+  if grep -Fqx "${database_network}" <<<"${web_networks}"; then
+    printf 'The Web front must not reach the database network.\n' >&2
+    return 1
+  fi
+  if grep -Fqx "${database_network}" <<<"${identity_networks}"; then
+    printf 'The identity provider must not reach the database network.\n' >&2
+    return 1
+  fi
+  local identity_db identity_db_network
+  identity_db="$("${compose[@]}" ps --quiet identity-db)"
+  identity_db_network="$(networks_of "${identity_db}")"
+  if [[ ! "${identity_db_network}" =~ ^[0-9a-f]{64}$ ]] || ! grep -Fqx "${identity_db_network}" <<<"${identity_networks}" \
+      || grep -Fqx "${identity_db_network}" <<<"${writer_networks}" \
+      || [[ "$(docker network inspect --format '{{.Internal}}' "${identity_db_network}")" != true ]]; then
+    printf 'Only the identity provider may reach its database, on an internal network.\n' >&2
+    return 1
+  fi
+  echo 'The storage network is internal; only the writer joins it beside the databases.'
+  echo 'The identity database is on its own internal network with the identity provider alone.'
   database_image="$(docker inspect --format '{{.Config.Image}}' "${database}")"
   # The probe runs as postgres so it can read the private password bind. Only its CA is public.
   cp "${config}/ca.pem" "${work}/probe-ca.pem"
   chmod 0644 "${work}/probe-ca.pem"
 
-  database_probe claimgrind_owner owner verify-full admitted
-  database_probe claimgrind_runtime runtime verify-full admitted
-  database_probe claimgrind_owner owner disable refused
-  database_probe postgres "" verify-full refused
+  # The schema owner has no login; administration is admitted only with its client certificate,
+  # which the administration service presents in verify_owner_commands.
+  database_probe postgres claimgrind claimgrind_runtime postgres/runtime.password verify-full admitted channel_binding=require
+  database_probe postgres claimgrind claimgrind_runtime postgres/runtime.password verify-full protocol ssl_max_protocol_version=TLSv1.2
+  database_probe postgres claimgrind claimgrind_owner "" verify-full refused
+  database_probe postgres claimgrind claimgrind_admin postgres/admin.password verify-full certificate
+  database_probe postgres claimgrind claimgrind_admin postgres/admin.password disable refused
+  database_probe postgres claimgrind postgres "" verify-full refused
+  # The witness admits only its two logins, only over TLS 1.3, only to its database.
+  database_probe witness witness claimgrind_witness_runtime witness/runtime.password verify-full admitted channel_binding=require
+  database_probe witness witness claimgrind_witness_runtime witness/runtime.password verify-full protocol ssl_max_protocol_version=TLSv1.2
+  database_probe witness witness claimgrind_witness_runtime witness/runtime.password disable refused
+  database_probe witness witness postgres witness/superuser.password verify-full refused
+  database_probe witness postgres claimgrind_witness_owner witness/owner.password verify-full refused
+  # Each server records who connected. Capture first: grep -q closing the pipe early would fail it.
+  local server_log
+  server_log="$(docker logs "${database}" 2>&1)"
+  grep -Fq 'connection authorized: user=claimgrind_runtime' <<<"${server_log}"
+  server_log="$(docker logs "${witness}" 2>&1)"
+  grep -Fq 'connection authorized: user=claimgrind_witness_runtime' <<<"${server_log}"
+  echo 'Both servers log authenticated and authorized connections.'
+}
+
+# The database servers run as the image's postgres user with read-only roots.
+verify_database_containers() {
+  local service container user readonly
+  for service in postgres witness identity-db; do
+    container="$("${compose[@]}" ps --quiet "${service}")"
+    user="$(docker inspect --format '{{.Config.User}}' "${container}")"
+    readonly="$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "${container}")"
+    if [[ "${user}" != 999:999 || "${readonly}" != true ]]; then
+      printf '%s must run as 999:999 with a read-only root (found %s, %s).\n' "${service}" "${user}" "${readonly}" >&2
+      return 1
+    fi
+  done
+  echo 'PostgreSQL and the witness run as postgres with read-only roots.'
+}
+
+# The front runs as its own user with no storage login, key, key ring or identity secret.
+verify_front_isolation() {
+  local web front_uid
+  web="$("${compose[@]}" ps --quiet web)"
+  front_uid="$(sed -n 's/^CLAIMGRIND_FRONT_UID=//p' "${config}/compose.env")"
+  [[ "$(docker inspect --format '{{.Config.User}}' "${web}")" == "${front_uid}:"* ]]
+  if docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "${web}" \
+      | grep -E '^CLAIMGRIND_(CONNECTION|WITNESS_CONNECTION|DATA_KEY|LEDGER_KEY|OIDC_CLIENT_SECRET|DIGEST_SMTP_CREDENTIALS)_FILE=|^CLAIMGRIND_WEB_KEY_RING_DIRECTORY='; then
+    printf 'The Web front was given a secret setting.\n' >&2
+    return 1
+  fi
+  if docker inspect --format '{{range .Mounts}}{{println .Destination}}{{end}}' "${web}" \
+      | grep -Ev '^(/etc/claimgrind/front|/run/claimgrind-writer|/tmp)?$'; then
+    printf 'The Web front mounts more than its certificate and the writer socket.\n' >&2
+    return 1
+  fi
+  echo 'The Web front runs as its own user with only its certificate and the writer socket.'
 }
 
 verify_owner_commands() {
@@ -205,8 +310,10 @@ verify_owner_commands() {
 }
 
 verify_container_settings() {
-  local service="$1" pids_limit="$2" container
-  container="$("${compose[@]}" ps --all --quiet "${service}")"
+  local service="$1" pids_limit="$2" container="${3:-}"
+  if [[ -z "${container}" ]]; then
+    container="$("${compose[@]}" ps --all --quiet "${service}")"
+  fi
   docker inspect --format '{{json .HostConfig}}' "${container}" | node --input-type=module -e '
     import assert from "node:assert/strict";
     import { readFileSync } from "node:fs";
@@ -217,13 +324,11 @@ verify_container_settings() {
     const added = capabilities(settings.CapAdd);
     const security = settings.SecurityOpt ?? [];
     assert.equal(settings.PidsLimit, Number(limit), "Incorrect PID limit for " + service);
-    if (service !== "identity") {
-      assert.deepEqual(dropped, ["ALL"], "Incorrect dropped capabilities for " + service);
-      assert.deepEqual(added, service === "postgres" ? ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"] : [],
-        "Incorrect added capabilities for " + service);
-      assert.ok(security.some((value) => /^no-new-privileges(?:(?:=|:)true)?$/.test(value)),
-        "Missing no-new-privileges for " + service);
-    }
+    assert.deepEqual(dropped, ["ALL"], "Incorrect dropped capabilities for " + service);
+    assert.deepEqual(added, [], "Incorrect added capabilities for " + service);
+    assert.ok(security.some((value) => /^no-new-privileges(?:(?:=|:)true)?$/.test(value)),
+      "Missing no-new-privileges for " + service);
+    assert.equal(settings.ReadonlyRootfs, true, "Writable root for " + service);
     console.log(JSON.stringify({ service, pidsLimit: settings.PidsLimit, dropped, added, security }));
   ' "${service}" "${pids_limit}"
 }
@@ -426,8 +531,10 @@ cp "${work}/re-offer.tar.gz" "${build_source}/SOURCE.tar.gz"
 # Compose bind-mounts these public inputs outside the image. Keep the archived
 # bytes and modes, including the private license, for the image build witness.
 chmod 0644 "${build_source}/deployment/postgres-hba.conf" \
-  "${build_source}/db/restore-provider.sql" "${build_source}/db/witness.sql"
-chmod 0755 "${build_source}/deployment/postgres-roles.sh" "${build_source}/deployment/witness-roles.sh"
+  "${build_source}/db/restore-provider.sql" "${build_source}/db/baseline.sql" "${build_source}/db/witness.sql" \
+  "${build_source}/deployment/witness-hba.conf" "${build_source}/deployment/identity-db-hba.conf"
+chmod 0755 "${build_source}/deployment/postgres-roles.sh" "${build_source}/deployment/witness-roles.sh" \
+  "${build_source}/deployment/identity-db-roles.sh"
 bash "${build_source}/deployment/configure-local.sh" "${config}" "Smoke owner" Etc/UTC "${web_port}" "${identity_port}"
 
 evaluation_project="$(sed -n 's/^CLAIMGRIND_COMPOSE_PROJECT=//p' "${config}/compose.env")"
@@ -449,23 +556,80 @@ export CLAIMGRIND_SERVER_SHA256=000000000000000000000000000000000000000000000000
 export CLAIMGRIND_BIND_ADDRESS=127.0.0.1
 export CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN="https://localhost:${web_port}"
 production=(docker compose --project-name "claimgrind-smoke-$(basename "${work}" | tr '[:upper:]_.' '[:lower:]--')" \
-  --env-file "${config}/compose.env" --env-file "${config}/web.env" -f "${build_source}/deployment/production/compose.yaml")
+  --env-file "${config}/compose.env" --env-file "${config}/writer.env" -f "${build_source}/deployment/production/compose.yaml")
 verify_interrupted_bootstrap "${production[@]}"
 "${production[@]}" down --volumes --timeout 20
 verify_interrupted_bootstrap "${compose[@]}"
 
-start --build
+first_installation="$(set -e; installation_id INITIALIZED --build)"
+start
+# Without a profile, `up` must not have created the administration service.
+if [[ -n "$("${compose[@]}" ps --all --quiet administration)" ]]; then
+  printf 'Compose up started the administration service.\n' >&2
+  exit 1
+fi
 bash "${root}/eng/check-server-image.sh" "${evaluation_project}-runtime"
-first_installation="$(set -e; installation_id INITIALIZED)"
 curl --fail --silent --show-error --max-time 15 --cacert "${config}/ca.pem" \
   "https://localhost:${web_port}/SOURCE.tar.gz" -o "${work}/served-source.tar.gz"
 "${compose[@]}" exec -T web cat /app/wwwroot/SOURCE.tar.gz >"${work}/packaged-source.tar.gz"
 cmp "${work}/served-source.tar.gz" "${work}/packaged-source.tar.gz"
+# The Linux front negotiates TLS 1.3, or TLS 1.2 with forward-secret AEAD suites only, and sends
+# COEP and no HSTS for its local origin. OpenSSL, which setup requires, can pin each version and
+# suite; some system curl builds cannot.
+front_handshake() {
+  openssl s_client -connect "localhost:${web_port}" -servername localhost -CAfile "${config}/ca.pem" \
+    -verify_return_error -brief "$@" </dev/null 2>&1
+}
+verify_front_tls() {
+  local url="https://localhost:${web_port}"
+  front_handshake -tls1_3 | grep -Fq 'Protocol version: TLSv1.3'
+  front_handshake -tls1_2 -cipher ECDHE-RSA-AES256-GCM-SHA384 | grep -Fq 'Protocol version: TLSv1.2'
+  if front_handshake -tls1_2 -cipher ECDHE-RSA-AES128-SHA | grep -Fq 'Protocol version'; then
+    printf 'The front must refuse a TLS 1.2 suite without AEAD.\n' >&2
+    return 1
+  fi
+  # Security level 0 lets this client offer TLS 1.1 at all, so only the server can refuse it.
+  if front_handshake -tls1_1 -cipher 'ALL:@SECLEVEL=0' | grep -Fq 'Protocol version'; then
+    printf 'The front must refuse TLS 1.1.\n' >&2
+    return 1
+  fi
+  curl --fail --silent --show-error --max-time 12 --cacert "${config}/ca.pem" \
+    --dump-header "${work}/front.headers" --output /dev/null "${url}/health/ready"
+  if grep -Fqi 'strict-transport-security' "${work}/front.headers" \
+      || ! grep -Fqi 'cross-origin-embedder-policy: require-corp' "${work}/front.headers"; then
+    printf 'The local front must send COEP and no HSTS.\n' >&2
+    return 1
+  fi
+  echo 'The front served TLS 1.3 and AEAD TLS 1.2, refused CBC and TLS 1.1, and sent COEP and no HSTS.'
+}
+
+# The image's server processes refuse to run as root before reading any configuration.
+verify_privileged_refusal() {
+  local command status
+  for command in serve serve-writer; do
+    status=0
+    docker run --rm --pull never --network none --read-only --user 0 \
+      "${evaluation_project}-runtime:latest" "${command}" >/dev/null 2>"${work}/privileged.err" || status=$?
+    if [[ "${status}" != 78 ]] || ! grep -Fq '"code":"PRIVILEGED_PROCESS"' "${work}/privileged.err"; then
+      printf '%s must refuse to run as root.\n' "${command}" >&2
+      return 1
+    fi
+  done
+  echo 'serve and serve-writer refused to run as root.'
+}
+
 verify_cold_identity_dependency() {
   local url="https://localhost:${web_port}" status
   "${compose[@]}" stop identity
-  "${compose[@]}" restart web
-  wait_for_web
+  "${compose[@]}" restart writer
+  # Web's health status lags a writer restart; wait until readiness passes through the front again.
+  for _ in $(seq 1 60); do
+    status="$(curl --silent --max-time 12 --cacert "${config}/ca.pem" \
+      --output /dev/null --write-out '%{http_code}' "${url}/health/ready" || true)"
+    [[ "${status}" == 200 ]] && break
+    sleep 2
+  done
+  [[ "${status}" == 200 ]]
   status="$(curl --silent --show-error --max-time 12 --cacert "${config}/ca.pem" \
     --output "${work}/identity-dependency.response" --write-out '%{http_code}' "${url}/health/identity")"
   [[ "${status}" == 503 ]]
@@ -479,7 +643,7 @@ verify_cold_identity_dependency() {
     status="$(curl --silent --show-error --max-time 12 --cacert "${config}/ca.pem" \
       --output /dev/null --write-out '%{http_code}' "${url}/health/identity")"
     if [[ "${status}" == 200 ]]; then
-      echo 'Local readiness survived cold discovery failure and the issuer recovered without restarting Web.'
+      echo 'Local readiness survived cold discovery failure and the issuer recovered without restarting the writer.'
       return 0
     fi
     sleep 2
@@ -489,13 +653,28 @@ verify_cold_identity_dependency() {
 
 verify_database_owner
 verify_database_network
+verify_database_containers
+verify_front_isolation
 verify_owner_commands
 verify_cold_identity_dependency
 verify_container_settings postgres 512
+verify_container_settings witness 256
+verify_container_settings writer 1024
 verify_container_settings web 1024
+verify_front_tls
+verify_privileged_refusal
 verify_container_settings identity 512
-verify_container_settings administration 256
+verify_container_settings identity-db 256
+# Administration runs only as a one-off; keep one stopped run to inspect its settings.
+administration_probe="${evaluation_project}-administration-settings"
+"${compose[@]}" run --no-deps -T --name "${administration_probe}" administration status >/dev/null
+verify_container_settings administration 256 "${administration_probe}"
+docker rm "${administration_probe}" >/dev/null
 
+# Keycloak keeps the realm in its database; the import file, with its client secrets, can go.
+docker run --rm --network none --user 0 --read-only \
+  --mount "type=bind,source=${config}/identity/realm,target=/realm" \
+  --entrypoint /bin/rm "${postgres_image}" /realm/claimgrind.json
 "${compose[@]}" down --timeout 20
 start
 restarted_installation="$(set -e; installation_id INITIALIZATION_SKIPPED)"
@@ -506,7 +685,7 @@ echo "Compose restart smoke passed: the installation survived down and up."
 # Start the production template with this checkout's exact final image and the disposable
 # identity and witness on the evaluation network. No registry image is fetched or published.
 # Its business zone observes daylight saving, so initialization reads the image's time-zone data.
-"${compose[@]}" stop web
+"${compose[@]}" stop web writer
 qualification_network="${evaluation_project}-qualification-dependencies"
 qualification_network_id="$(docker network create "${qualification_network}")"
 qualification_witness="$("${compose[@]}" ps --quiet witness)"
@@ -520,16 +699,23 @@ services:
   administration:
     image: ${web_image}
     pull_policy: never
+    # The evaluation connection names its trust root and client certificate at the evaluation paths.
     volumes:
       - "${config}/ca.pem:/etc/claimgrind/ca.pem:ro"
+      - "${config}/administration/admin.pem:/etc/claimgrind/admin.pem:ro"
+      - "${config}/administration/admin.key:/etc/claimgrind/admin.key:ro"
     networks: [database, evaluation]
+  writer:
+    image: ${web_image}
+    pull_policy: never
+    environment:
+      CLAIMGRIND_OIDC_CA_CERT_FILE: /etc/claimgrind/runtime/ca.pem
+    networks: [default, database, evaluation]
   web:
     image: ${web_image}
     pull_policy: never
     environment:
-      CLAIMGRIND_WEB_PROBE_CA_CERT_FILE: /etc/claimgrind/runtime/ca.pem
-      CLAIMGRIND_OIDC_CA_CERT_FILE: /etc/claimgrind/runtime/ca.pem
-    networks: [default, database, evaluation]
+      CLAIMGRIND_WEB_PROBE_CA_CERT_FILE: /etc/claimgrind/front/ca.pem
 networks:
   evaluation:
     external: true

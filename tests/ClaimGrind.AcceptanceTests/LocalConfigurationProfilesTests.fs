@@ -43,6 +43,7 @@ let private withoutCertutil directory =
             "docker"
             "node"
             "mkdir"
+            "chmod"
             "cp"
             "cat"
             "rm"
@@ -167,6 +168,72 @@ let private trusted profile =
              && line.TrimEnd().EndsWith("C,,", StringComparison.Ordinal)))
         "The actual isolated certificate database has SSL CA trust C,,"
 
+/// The evaluation CA can vouch only for the stack: localhost with its subdomains, and exactly
+/// `postgres` and `witness`. Its signing key is gone once setup finishes.
+let private caScope configuration =
+    let ca = Path.Combine(configuration, "ca.pem")
+
+    Expect.isFalse (File.Exists(Path.Combine(configuration, "ca.key"))) "Setup deletes the CA key"
+    Expect.isFalse (File.Exists(Path.Combine(configuration, "ca.srl"))) "Setup leaves no CA serial"
+
+    let constraints =
+        run "openssl" [ "x509"; "-in"; ca; "-noout"; "-ext"; "nameConstraints" ] Map.empty
+
+    Expect.equal constraints.ExitCode 0 "The CA carries name constraints"
+
+    let text =
+        Encoding.UTF8.GetString(constraints.StandardOutput).Split('\n')
+        |> Array.map _.Trim()
+        |> Array.filter (not << String.IsNullOrEmpty)
+        |> List.ofArray
+
+    Expect.equal
+        text
+        [
+            "X509v3 Name Constraints: critical"
+            "Permitted:"
+            "DNS:localhost"
+            "DNS:postgres"
+            "DNS:witness"
+            "DNS:identity-db"
+            "Excluded:"
+            "DNS:.postgres"
+            "DNS:.witness"
+            "DNS:.identity-db"
+        ]
+        "The CA is limited to the stack names"
+
+    let validates directory name =
+        let result =
+            run
+                "openssl"
+                [
+                    "verify"
+                    "-CAfile"
+                    ca
+                    "-purpose"
+                    "sslserver"
+                    "-verify_hostname"
+                    name
+                    Path.Combine(configuration, directory, "server.pem")
+                ]
+                Map.empty
+
+        result.ExitCode = 0
+
+    for directory, name, other in
+        [
+            "postgres", "postgres", "witness"
+            "witness", "witness", "postgres"
+            "identity", "identity.localhost", "localhost"
+            "front", "localhost", "identity.localhost"
+        ] do
+        Expect.isTrue (validates directory name) $"The {directory} leaf validates for {name}"
+
+        Expect.isFalse
+            (validates directory other)
+            $"The {directory} leaf does not validate for {other}"
+
 let private generated _ configuration (result: BoundedProcessResult) =
     Expect.isSome
         (executable "certutil")
@@ -229,6 +296,8 @@ let private generated _ configuration (result: BoundedProcessResult) =
             (Path.Combine(configuration, "ca.pem"))
             "Exact quoted public CA path"
 
+    caScope configuration
+
 let private missing _ configuration (result: BoundedProcessResult) =
     Expect.isFalse
         (Directory.Exists(Path.Combine(configuration, "browser-profile")))
@@ -276,6 +345,46 @@ let private existing root configuration _ =
         before
         "Existing profile is never replaced"
 
+let private failedCertificateIssuance () =
+    let owned = Directory.CreateTempSubdirectory("claimgrind-failed-issuance-")
+    let configuration = Path.Combine(owned.FullName, "configuration")
+
+    try
+        let toolDirectory = Directory.CreateDirectory(Path.Combine(owned.FullName, "tools"))
+
+        let openssl =
+            executable "openssl"
+            |> Option.defaultWith (fun () -> failtest "OpenSSL is required")
+
+        let shim = Path.Combine(toolDirectory.FullName, "openssl")
+
+        File.WriteAllText(
+            shim,
+            "#!/bin/bash\nif [[ \"$1\" == x509 && \"$2\" == -req ]]; then exit 91; fi\nexec \"$CLAIMGRIND_TEST_OPENSSL\" \"$@\"\n"
+        )
+
+        File.SetUnixFileMode(shim, directoryMode ||| privateMode)
+
+        let environment =
+            Map.ofList
+                [
+                    "PATH",
+                    toolDirectory.FullName
+                    + string Path.PathSeparator
+                    + (Environment.GetEnvironmentVariable "PATH")
+                    "CLAIMGRIND_TEST_OPENSSL", openssl
+                ]
+
+        let result = configure (RepositoryRoot.find ()) configuration environment
+        Expect.equal result.ExitCode 91 "Certificate signing failure interrupts configuration"
+        Expect.isTrue (File.Exists(Path.Combine(configuration, "ca.pem"))) "CA issuance finished"
+
+        Expect.isFalse
+            (File.Exists(Path.Combine(configuration, "ca.key")))
+            "The CA signing key is removed after a failed leaf issuance"
+    finally
+        owned.Delete true
+
 [<Tests>]
 let tests =
     testList
@@ -290,5 +399,6 @@ let tests =
             testCase
                 "existing paths refuse without replacing profile or data"
                 (withInputs false existing)
+            testCase "failed certificate issuance removes the CA key" failedCertificateIssuance
         ]
     |> testSequenced

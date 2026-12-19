@@ -149,6 +149,7 @@ let internal seed (database: PostgresFixture.Database) claimant =
                                 return Verdict.Proceed retained
 
                             }
+                    Requester = ignore
                     CancellationToken = token
                 }
 

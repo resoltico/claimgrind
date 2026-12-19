@@ -1,0 +1,174 @@
+namespace ClaimGrind.Application.Verification
+
+open System
+open System.Threading
+open ClaimGrind.Application
+open ClaimGrind.Application.Contracts
+open ClaimGrind.Application.Reads
+open ClaimGrind.Application.Storage
+open ClaimGrind.Domain
+open Npgsql
+
+/// Continuous verification as the SELECT-only auditor login, recording every divergence.
+module internal ContinuousVerification =
+    let private divergence finding =
+        {
+            Sequence = None
+            Finding = finding
+            Attachment = None
+        }
+
+    /// Every row that confers authority (an actor or a grant) must belong to a person whose
+    /// projection equals the person folded from accepted history. The cost is one fold per
+    /// person, so the check is bounded by the number of people, not by the length of history.
+    let authority
+        (source: NpgsqlDataSource)
+        (installation: Installation)
+        cipher
+        (observedAt: DateTimeOffset)
+        (token: CancellationToken)
+        =
+        DatabaseSession.read source token (fun connection ->
+            task {
+                do! AdministrationAdmission.verifier connection token
+                let! stored = Baseline.require connection token
+
+                if stored.InstallationId <> installation.InstallationId then
+                    raise (OperatorFaultException OperatorFault.SchemaMismatch)
+
+                let! holders =
+                    DatabaseSession.rows
+                        connection
+                        "SELECT actor_id FROM claimgrind.actors UNION SELECT actor_id FROM claimgrind.grants ORDER BY 1"
+                        [||]
+                        token
+
+                // An audit serves no requester.
+                let tx = ReadTx(connection, installation, cipher, observedAt, token, ignore)
+                let mutable found = None
+                let mutable index = 0
+
+                while found.IsNone && index < holders.Length do
+                    let holder = DatabaseSession.value<Guid> 0 holders[index]
+                    index <- index + 1
+
+                    let! person =
+                        task {
+                            try
+                                match ActorId.create holder with
+                                | None -> return None
+                                | Some actor -> return! PersonAcquisition.person tx actor
+                            with
+                            | :? RecordCorruptException
+                            | :? InvalidCastException
+                            | :? FormatException
+                            | :? OverflowException
+                            | :? ArgumentException -> return None
+                        }
+
+                    if person.IsNone then
+                        found <- Some(divergence VerificationFinding.PeopleProjection)
+
+                return
+                    match found with
+                    | Some found -> Error found
+                    | None -> Ok()
+            })
+
+    /// Checks that the register still holds the ledger position the recovery witness anchored,
+    /// and that the primary is not behind a position it acknowledged, then anchors the current
+    /// head there. A witness that refuses or cannot be reached is a failure to check, not a
+    /// divergence; the next check retries.
+    let anchor
+        (auditor: NpgsqlDataSource)
+        (runtime: NpgsqlDataSource)
+        (installation: Installation)
+        (witness: RecoveryWitness)
+        (admitted: WitnessPrimary)
+        (token: CancellationToken)
+        =
+        task {
+            let refresh () =
+                DatabaseSession.read runtime token (fun connection ->
+                    WitnessPrimary.read connection token)
+
+            let! primary = refresh ()
+
+            if not (WitnessPrimary.samePrimary admitted primary) then
+                raise (InvalidOperationException "The primary is not the one the writer admitted.")
+
+            let! witnessed =
+                DisclosureTrailVerification.witnessed
+                    witness.Source
+                    installation.InstallationId
+                    (Some primary.Flushed)
+                    token
+
+            match witnessed with
+            | None -> return Error(divergence VerificationFinding.LedgerAnchor)
+            | Some witnessed ->
+                let! checkedHead =
+                    DatabaseSession.read auditor token (fun connection ->
+                        task {
+                            let! anchored = Verification.ledgerAnchored connection witnessed token
+
+                            let! rows =
+                                DatabaseSession.rows
+                                    connection
+                                    "SELECT sequence,entry_hash FROM claimgrind.ledger_head"
+                                    [||]
+                                    token
+
+                            let head = List.exactlyOne rows
+
+                            return
+                                anchored
+                                |> Result.map (fun () ->
+                                    DatabaseSession.value<int64> 0 head,
+                                    DatabaseSession.value<byte array> 1 head)
+                        })
+
+                match checkedHead with
+                | Error found -> return Error found
+                | Ok(sequence, hash) ->
+                    let! acknowledged =
+                        WitnessAcknowledgement.withFreshPosition
+                            refresh
+                            admitted
+                            primary
+                            (fun primary ->
+                                witness.AcknowledgeLedger(primary, sequence, hash, token))
+
+                    if acknowledged <> WitnessAdmission.Active then
+                        raise (
+                            TimeoutException
+                                $"The recovery witness did not anchor the ledger: {acknowledged}."
+                        )
+
+                    return Ok()
+        }
+
+    /// Records the divergence and pauses the register; returns the maintenance generation.
+    let record (source: NpgsqlDataSource) check (found: VerificationDivergence) token =
+        DatabaseSession.transaction
+            source
+            Data.IsolationLevel.ReadCommitted
+            token
+            (fun connection transaction ->
+                task {
+                    let! rows =
+                        DatabaseSession.rows
+                            connection
+                            "SELECT claimgrind.record_divergence($1,$2,$3)"
+                            [|
+                                box (AuditCheck.token check)
+                                box (VerificationFinding.token found.Finding)
+                                DatabaseSession.parameter (
+                                    found.Sequence |> Option.map Sequence.value
+                                )
+                            |]
+                            token
+
+                    do! DatabaseSession.commit transaction token
+                    return DatabaseSession.value<int64> 0 rows.Head
+                })

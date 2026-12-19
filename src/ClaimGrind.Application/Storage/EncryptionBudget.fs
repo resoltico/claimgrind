@@ -38,7 +38,7 @@ module internal EncryptionBudget =
             let! active, _ =
                 DatabaseSession.read source token (fun connection ->
                     task {
-                        do! OwnerAdmission.require connection token
+                        do! AdministrationAdmission.require connection token
                         let! _ = Baseline.require connection token
                         return! Baseline.keyGenerations connection token
                     })

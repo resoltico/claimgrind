@@ -24,12 +24,13 @@
     <Compile Include="Storage/DatabaseSession.fs" />
     <Compile Include="Storage/ProjectionWrite.fs" />
     <Compile Include="Storage/LikePattern.fs" />
+    <Compile Include="Storage/LedgerKeys.fs" />
     <Compile Include="Storage/InstallationCipher.fs" />
     <Compile Include="Storage/ReadTransaction.fs" />
     <Compile Include="Storage/Credentials.fs" />
     <Compile Include="Storage/DisclosureStorage.fs" />
     <Compile Include="Storage/InstallationCheck/DatabaseProfile.fs" />
-    <Compile Include="Storage/InstallationCheck/OwnerAdmission.fs" />
+    <Compile Include="Storage/InstallationCheck/AdministrationAdmission.fs" />
     <Compile Include="Storage/PrincipalLock.fs" />
     <Compile Include="Storage/ExpiryFrontierStorage.fs" />
     <Compile Include="Storage/Ledger/OperationStorage.fs" />
@@ -111,7 +112,9 @@
     <Compile Include="Verification/ProjectionVerification.fs" />
     <Compile Include="Storage/Ledger/LedgerStore.fs" />
     <Compile Include="Verification/VerificationRows.fs" />
+    <Compile Include="Verification/DisclosureTrailVerification.fs" />
     <Compile Include="Verification/Verification.fs" />
+    <Compile Include="Verification/ContinuousVerification.fs" />
     <Compile Include="Verification/ProjectionRebuild.fs" />
     <Compile Include="Storage/RestoreAdmission.fs" />
     <Compile Include="Storage/Housekeeping.fs" />

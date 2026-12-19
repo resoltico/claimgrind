@@ -21,17 +21,45 @@ type internal DeliveryInterruption =
     | TransferDeadline
     | WriteFailed
 
+/// The request-log `outcome` vocabulary. A classified reply logs its reply kind, except that a
+/// failure caused by stored-record integrity is named separately for operators.
+[<RequireQualifiedAccess>]
+type internal LoggedOutcome =
+    | Reply of ReplyKind
+    | IntegrityFailed
+    | HostFailure
+    | Abandoned
+
+module internal LoggedOutcome =
+    let ofReply (reply: ClassifiedReply) =
+        match reply.Class, reply.Fault with
+        | ReplyKind.Failed, Some CoreFault.StoreIntegrityError -> LoggedOutcome.IntegrityFailed
+        | kind, _ -> LoggedOutcome.Reply kind
+
+    let token =
+        function
+        | LoggedOutcome.Reply kind -> ReplyKind.token kind
+        | LoggedOutcome.IntegrityFailed -> "INTEGRITY_FAILED"
+        | LoggedOutcome.HostFailure -> "HOST_FAILURE"
+        | LoggedOutcome.Abandoned -> "ABANDONED"
+
+/// The installation's keyed principal tag, owned by the runtime that holds the installation key.
+[<Sealed>]
+type internal PrincipalTagger(tag: ClaimGrind.Domain.PrincipalKey -> string) =
+    member _.Tag principal = tag principal
+
 [<NoEquality; NoComparison>]
 type internal RequestLogEntry =
     {
         Endpoint: string
         mutable HostReason: HostFailureReason option
-        mutable Gate: string option
+        mutable Gate: GateFailure option
         mutable Interruption: DeliveryInterruption option
         mutable MetricResult: RequestMetricResult
-        mutable Outcome: string
+        mutable Outcome: LoggedOutcome
         mutable Classified: bool
         mutable ActorId: ActorId option
+        mutable PrincipalTag: string option
         mutable OperationId: OperationId option
     }
 
@@ -66,9 +94,10 @@ module internal RequestLog =
                 Gate = None
                 Interruption = None
                 MetricResult = RequestMetricResult.HostFailure
-                Outcome = "HOST_FAILURE"
+                Outcome = LoggedOutcome.HostFailure
                 Classified = false
                 ActorId = None
+                PrincipalTag = None
                 OperationId = None
             }
 
@@ -87,7 +116,7 @@ module internal RequestLog =
         entry context
         |> Option.iter (fun value ->
             value.Classified <- true
-            value.Outcome <- "HOST_FAILURE"
+            value.Outcome <- LoggedOutcome.HostFailure
             value.MetricResult <- RequestMetricResult.HostFailure)
 
     let hostReason reason context =
@@ -96,8 +125,8 @@ module internal RequestLog =
 
         entry context |> Option.iter (fun value -> value.HostReason <- Some reason)
 
-    let gate name context =
-        entry context |> Option.iter (fun value -> value.Gate <- Some name)
+    let gate failure context =
+        entry context |> Option.iter (fun value -> value.Gate <- Some failure)
 
     let interrupted cause context =
         entry context
@@ -108,25 +137,34 @@ module internal RequestLog =
     let abandoned context =
         entry context
         |> Option.iter (fun value ->
-            value.Outcome <- "ABANDONED"
+            value.Outcome <- LoggedOutcome.Abandoned
             value.MetricResult <- RequestMetricResult.Abandoned)
 
-    let reply classification context =
+    let private classified outcome classification context =
         entry context
         |> Option.iter (fun value ->
             value.Classified <- true
-            value.Outcome <- ReplyKind.token classification
+            value.Outcome <- outcome
             value.MetricResult <- WebMetrics.result classification)
+
+    let reply classification context =
+        classified (LoggedOutcome.Reply classification) classification context
+
+    let classifiedReply (value: ClassifiedReply) context =
+        classified (LoggedOutcome.ofReply value) value.Class context
 
     let operation id context =
         OperationId.create id
         |> Option.iter (fun id ->
             entry context |> Option.iter (fun value -> value.OperationId <- Some id))
 
-    let actor id context =
-        ActorId.create id
-        |> Option.iter (fun id ->
-            entry context |> Option.iter (fun value -> value.ActorId <- Some id))
+    /// The requester's actor, as the core resolves it inside the request's snapshot.
+    let requester context (actor: ActorId) =
+        entry context |> Option.iter (fun value -> value.ActorId <- Some actor)
+
+    /// The installation's keyed tag of the authenticated principal.
+    let principal tag context =
+        entry context |> Option.iter (fun value -> value.PrincipalTag <- Some tag)
 
     let exceptionLine (error: exn) =
         let frames = StackTrace(error, false).GetFrames()
@@ -185,15 +223,37 @@ module internal RequestLog =
                 None
         | _ -> None
 
-    let middlewareWithEdge
-        credential
+    /// Who stated the upstream request id this process records beside its own correlation.
+    [<RequireQualifiedAccess>]
+    type Upstream =
+        | Edge
+        | Front
+
+    let private correlationKey = obj ()
+
+    /// This request's correlation, which the front states to the writer.
+    let correlation (context: HttpContext) =
+        match context.Items.TryGetValue correlationKey with
+        | true, (:? Guid as value) -> Some value
+        | _ -> None
+
+    let middlewareWith
+        (upstream: Upstream)
+        (requestId: HttpContext -> string option)
         (sink: TextWriter)
         (context: HttpContext)
         (next: RequestDelegate)
         : Task =
         task {
             let correlation = Guid.NewGuid()
-            let edge = edgeRequestId credential context
+            context.Items[correlationKey] <- correlation
+            let stated = requestId context
+
+            let edge, front =
+                match upstream with
+                | Upstream.Edge -> stated, None
+                | Upstream.Front -> None, stated
+
             use _correlation = ClaimGrind.Application.Runtime.correlate correlation
 
             match context.Request.Path.Value |> Option.ofObj |> Option.bind endpoint with
@@ -236,7 +296,7 @@ module internal RequestLog =
                         && delivery = "written"
                         && context.Response.StatusCode < 400
                     then
-                        value.Outcome <- "SUCCEEDED"
+                        value.Outcome <- LoggedOutcome.Reply ReplyKind.Succeeded
                         value.MetricResult <- RequestMetricResult.Succeeded
 
                     WebMetrics.request value.Endpoint value.MetricResult elapsed
@@ -248,13 +308,14 @@ module internal RequestLog =
                             {|
                                 correlation = correlation
                                 edgeRequestId = edge |> Option.toObj
+                                frontCorrelation = front |> Option.toObj
                                 endpoint = value.Endpoint
-                                outcome = value.Outcome
+                                outcome = LoggedOutcome.token value.Outcome
                                 hostCode =
                                     value.HostReason
                                     |> Option.map HostFailureReason.code
                                     |> Option.toObj
-                                gate = value.Gate |> Option.toObj
+                                gate = value.Gate |> Option.map GateFailure.token |> Option.toObj
                                 responseStarted = responseStarted
                                 status =
                                     if responseStarted then
@@ -267,6 +328,7 @@ module internal RequestLog =
                                 durationMs = elapsed.TotalMilliseconds
                                 actorId =
                                     value.ActorId |> Option.map ActorId.value |> Option.toNullable
+                                principalTag = value.PrincipalTag |> Option.toObj
                                 operationId =
                                     value.OperationId
                                     |> Option.map OperationId.value
@@ -280,7 +342,7 @@ module internal RequestLog =
         }
 
     let middleware sink context next =
-        middlewareWithEdge None sink context next
+        middlewareWith Upstream.Edge (fun _ -> None) sink context next
 
 /// Framework failures can occur before or after the owned request delegate.
 /// Retain only the same safe exception representation, never framework state or formatted text.

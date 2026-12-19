@@ -12,6 +12,9 @@ type OperatorFault =
     | DataKeyFileRequired
     | DataKeyFileInvalid
     | DataKeyInvalid
+    | LedgerKeyFileRequired
+    | LedgerKeyFileInvalid
+    | LedgerKeyMismatch
     | ConnectionInvalid
     | ConnectionRejected
     | UnsafeTransport

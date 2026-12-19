@@ -116,6 +116,7 @@ let private freshness (database: PostgresFixture.Database) =
             database.Fixture.Store.Read
                 {
                     Work = (fun tx -> AccessReads.globalReadFacts tx who)
+                    Requester = ignore
                     CancellationToken = token
                 }
 
@@ -124,7 +125,10 @@ let private freshness (database: PostgresFixture.Database) =
                 [ database.Fixture.Owner, false; human, true; service, true; roleless, false ] do
                 let! result = facts who
                 let result = required result
-                Expect.isSome result.People.Actor "Zero-grant and service actors remain present"
+
+                Expect.isSome
+                    result.People.View.Actor
+                    "Zero-grant and service actors remain present"
 
                 Expect.equal
                     result.People.HasScopedCases
@@ -140,7 +144,10 @@ let private freshness (database: PostgresFixture.Database) =
 
         Expect.equal
             (required absent).People
-            AccessView.empty
+            {
+                View = AccessView.empty
+                HasScopedCases = false
+            }
             "An absent actor does not become a NULL pseudo-actor"
 
         let! planned =
@@ -161,6 +168,7 @@ let private freshness (database: PostgresFixture.Database) =
             database.Fixture.Store.Read
                 {
                     Work = (fun tx -> WorkReads.workSummaries tx ([ caseId ], date))
+                    Requester = ignore
                     CancellationToken = token
                 }
 
@@ -220,7 +228,7 @@ let private freshness (database: PostgresFixture.Database) =
         let! off = facts human
 
         Expect.equal
-            ((required off).People.Actor |> Option.map _.Enabled)
+            ((required off).People.View.Actor |> Option.map _.Enabled)
             (Some false)
             "Prepared execution observes a post-cache disable"
 
@@ -312,11 +320,18 @@ let private cancellation (database: PostgresFixture.Database) =
         use source = NpgsqlDataSource.Create(settings.ConnectionString)
 
         let store =
-            LedgerStore(source, database.Installation, database.Cipher, Transactions.timeouts)
+            LedgerStore(
+                source,
+                database.Installation,
+                database.Cipher,
+                PostgresFixture.ledgerKey,
+                Transactions.timeouts
+            )
             :> IStore
 
         let core =
             Service.create
+                ignore
                 "prepared-cancellation"
                 database.Fixture.InstallationId
                 store

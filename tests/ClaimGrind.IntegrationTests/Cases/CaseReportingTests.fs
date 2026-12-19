@@ -847,7 +847,10 @@ let private caseExportWitnessWork (database: PostgresFixture.Database) =
         let actor = CaseFixtures.actorId (id database.Fixture 1)
         use! connection = database.RuntimeSource.OpenConnectionAsync token
         let observations = ResizeArray<string>()
-        let tx = ReadTx(connection, database.Installation, database.Cipher, stamp, token)
+
+        let tx =
+            ReadTx(connection, database.Installation, database.Cipher, stamp, token, ignore)
+
         let export = tx.ForExport(true, observations.Add)
         let mutable calls = 0
         let mutable currentWitness = "case-witness"
@@ -921,7 +924,9 @@ let private maximumEnvelope (database: PostgresFixture.Database) =
         let actor = CaseFixtures.actorId (id database.Fixture 1)
         let capacity = Paging.MaximumAccessRequestCursorCharacters
         use! connection = database.RuntimeSource.OpenConnectionAsync token
-        let tx = ReadTx(connection, database.Installation, database.Cipher, stamp, token)
+
+        let tx =
+            ReadTx(connection, database.Installation, database.Cipher, stamp, token, ignore)
 
         let emit length =
             ScopedTraversal.pageWithBasis

@@ -2,7 +2,7 @@
 import { EventEmitter } from "node:events";
 import type { Page } from "@playwright/test";
 import { expect, it } from "vitest";
-import { observeOidcSubmission } from "../../e2e/oidc-provider-evidence.mjs";
+import { observeOidcSubmission, providerFailure } from "../../e2e/oidc-provider-evidence.mjs";
 
 const origin = "https://identity.example.test";
 const credentials = { username: "PRIVATE_USER", password: "PRIVATE +& é" };
@@ -101,4 +101,18 @@ it("distinguishes the selected POST transport failure from a pending response", 
   expect(evidence().status).toBe("pending");
   events.emit("requestfailed", submitted);
   expect(evidence()).toEqual({ status: "failed", credentialMatch: true });
+});
+
+const messagePage = (messages: string[]) =>
+  ({ locator: () => ({ allTextContents: () => Promise.resolve(messages) }) }) as unknown as Page;
+
+// Keycloak 26.8.3 records `user_temporarily_disabled` for a locked account but shows the ordinary
+// credential message, even for the correct password (observed live on the evaluation realm).
+it("classifies the temporary-lockout page as a credential failure", async () => {
+  await expect(
+    providerFailure(messagePage(["", "  Invalid username or password. "])),
+  ).resolves.toBe("credentials");
+  await expect(
+    providerFailure(messagePage(["Account is temporarily disabled; contact your administrator."])),
+  ).resolves.toBe("other");
 });

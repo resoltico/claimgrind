@@ -101,6 +101,7 @@ module internal NoteQueries =
                             (fun (page: CaseNotesPage) -> Some page.CaseId)
                             (fun page -> DisclosureReads.rows page.Notes.Items)
                             {
+                                Requester = services.RequesterResolved
                                 CancellationToken = token
                                 Work =
                                     fun tx ->

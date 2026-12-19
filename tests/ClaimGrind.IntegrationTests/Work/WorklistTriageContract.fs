@@ -386,7 +386,7 @@ let internal oldestPaging fixture =
         Expect.equal changed (Outcome.Rejected Refusal.InvalidCursor) "Assignment binds cursors"
     }
 
-let internal assignmentExcludesForbiddenRoles fixture =
+let internal contradictedGrantsFailClosed fixture =
     task {
         let! owner = setup fixture
 
@@ -493,28 +493,23 @@ let internal assignmentExcludesForbiddenRoles fixture =
 
                                 return Verdict.Proceed()
                             }
+                    Requester = ignore
                     CancellationToken = token
                 }
 
         Expect.isOk altered "Owned fixture projection corruption committed"
-        let! filtered = summary viewer opened
 
-        Expect.equal
-            filtered.Counts.Total
-            1L
-            "A forbidden role excludes that case despite another valid grant"
+        // The service's rows now contradict its accepted history. Its reads fail as integrity
+        // faults rather than filtering around the injected role, and no write may name it.
+        let integrity outcome message =
+            match outcome with
+            | Outcome.Failed CoreFault.StoreIntegrityError -> ()
+            | other -> failtestf "%s: %A" message other
 
-        Expect.equal
-            (totals _.Claimed filtered)
-            [ "USD", "0.01" ]
-            "Only the valid opened case contributes"
+        let! filtered =
+            Service.caseSummary viewer (CaseSummaryRequest.ungrouped opened) token
 
-        let! visible = summary viewer CaseListFilter.empty<string>
-
-        Expect.equal
-            visible.Counts.Total
-            3L
-            "Installation visibility retains the same independent safeguard"
+        integrity filtered "A triage summary refuses rows that contradict accepted history"
 
         let! denied =
             Service.get
@@ -524,48 +519,23 @@ let internal assignmentExcludesForbiddenRoles fixture =
                 }
                 token
 
-        Expect.equal
-            denied
-            (Outcome.Rejected(Refusal.Access AccessRefusal.ResourceUnavailable))
-            "An assignment marker cannot bypass the case read boundary"
+        integrity denied "A case read refuses rows that contradict accepted history"
 
         let! installationRevoked =
-            grant
+            Service.executeSubmission
                 owner
-                (id fixture 105)
-                service
-                {
-                    Role = Role.CaseReader
-                    Scope = GrantTarget.Installation
-                }
-                false
+                (ClaimGrind.TestSupport.Submissions.create
+                    "people.revoke"
+                    (id fixture 105)
+                    (Binding.People(actorId, Revision.create 4L |> Option.get))
+                    (ClaimGrind.TestSupport.Submissions.grant
+                        {
+                            Role = Role.CaseReader
+                            Scope = GrantTarget.Installation
+                        }))
+                token
 
-        acceptedPeople installationRevoked
-        let! scoped = summary viewer opened
-
-        Expect.equal
-            scoped.Counts.Total
-            1L
-            "Scoped visibility preserves the independent forbidden-role safeguard"
-
-        let! revoked =
-            grant
-                owner
-                (id fixture 104)
-                service
-                {
-                    Role = Role.CaseReader
-                    Scope = (caseGrant fixture "TRIAGE-C")
-                }
-                false
-
-        acceptedPeople revoked
-
-        let! deniedSummary =
-            Service.caseSummary viewer (CaseSummaryRequest.ungrouped opened) token
-
-        Expect.equal
-            deniedSummary
-            (Outcome.Rejected(Refusal.Access(AccessRefusal.NotAuthorized Capability.ReadCase)))
-            "Invalid grants never become fallback visibility"
+        match installationRevoked.Outcome with
+        | ExecuteResult.Failed CoreFault.StoreIntegrityError -> ()
+        | other -> failtestf "No write may name a person whose rows contradict history: %A" other
     }

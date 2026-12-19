@@ -16,6 +16,20 @@ open ClaimGrind.RecordFormat
 open ClaimGrind.TestSupport
 open ClaimGrind.TestSupport.StoreFixtures
 
+
+/// Direct append arguments sealed with the fixture's ledger key, so storage reaches the structural
+/// check a test targets. Storage seals only the entry hash; mutating other arguments keeps the seal.
+let private sealedParameters cipher (root: OperationRoot) =
+    let hash = EntryHash.toBytes root.Hash
+
+    Array.append
+        (OperationStorage.parameters cipher root)
+        [|
+            DatabaseSession.nullValue
+            box (PostgresFixture.ledgerKey.Sign hash)
+            box (PostgresFixture.ledgerKey.Seal hash)
+        |]
+
 let private valid =
     function
     | Ok value -> value
@@ -142,14 +156,21 @@ let private storage () =
             |> valid
             |> _.Root
 
-        let write root after =
+        // Operator authority appends only through administration's login.
+        let write (root: OperationRoot) after =
             use cipher = PostgresFixture.reserveCipher database token |> sync
-            use connection = database.RuntimeSource.OpenConnection()
+
+            use connection =
+                match root.Header.Authority with
+                | Authority.Operator -> database.OwnerSource.OpenConnection()
+                | Authority.Actor _ -> database.RuntimeSource.OpenConnection()
+
             use transaction = connection.BeginTransaction()
 
             OperationStorage.append
                 connection
                 cipher
+                PostgresFixture.ledgerKey
                 (RetainedOperation.restore root |> valid)
                 token
             |> sync
@@ -298,14 +319,15 @@ let private storage () =
             use cipher = PostgresFixture.reserveCipher database token |> sync
 
             if date = DateOnly.MinValue then
-                let parameters = OperationStorage.parameters cipher root
+                let parameters = sealedParameters cipher root
                 parameters[6] <- DBNull.Value
 
+                // The application append refuses a missing actor before any structural check.
                 expectFailureMatching
-                    "23514"
-                    (Some "ledger_family_actor")
+                    "CC004"
+                    None
                     database.RuntimeSource
-                    "SELECT claimgrind.append_operation($1,$2,$3,$4,$5,$6,$7::uuid,$8,$9::text::date,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb)"
+                    "SELECT claimgrind.append_operation($1,$2,$3,$4,$5,$6,$7::uuid,$8,$9::text::date,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::bytea,$16,$17)"
                     parameters
 
             use connection = database.RuntimeSource.OpenConnection()
@@ -314,6 +336,7 @@ let private storage () =
             OperationStorage.append
                 connection
                 cipher
+                PostgresFixture.ledgerKey
                 (RetainedOperation.restore root |> valid)
                 token
             |> sync
@@ -424,16 +447,8 @@ let private storage () =
                 (Some(CompartmentOwner.Profile target))
                 (fun () -> failtest "Erasure must not request a private nonce")
 
-        let clear connection =
-            DatabaseSession.execute
-                connection
-                "SELECT claimgrind.clear_owner('PROFILE',$1)"
-                [| box (ActorId.value target) |]
-                token
-            |> sync
-            |> ignore
-
-        write erased clear
+        // The erasing append itself clears the covered compartment.
+        write erased ignore
         let cleared = read identity
         Expect.equal cleared.Root.Hash admitted.Hash "Erasure preserves the committed root hash"
         Expect.isNone cleared.Inputs "Erased authored profile values remain unavailable"
@@ -474,18 +489,27 @@ let private storage () =
 
         let later = replacement 3L "Later profile" reused
         write later ignore
-        use clearing = database.RuntimeSource.OpenConnection()
-        clear clearing
+        // Reapplying the old erasure (an owner-only repair) leaves the later profile intact.
+        use clearing = database.OwnerSource.OpenConnection()
+
+        DatabaseSession.execute
+            clearing
+            "SELECT claimgrind.clear_owner('PROFILE',$1)"
+            [| box (ActorId.value target) |]
+            token
+        |> sync
+        |> ignore
+
         available "Later profile" (read later.Header.OperationId)
         let duplicate = replacement 4L "Duplicate nonce" reused
         let control = replacement 4L "Fresh controls" (RandomNumberGenerator.GetBytes 32)
 
         let appendSql =
-            "SELECT claimgrind.append_operation($1,$2,$3,$4,$5,$6,$7,$8,$9::text::date,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb)"
+            "SELECT claimgrind.append_operation($1,$2,$3,$4,$5,$6,$7,$8,$9::text::date,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::bytea,$16,$17)"
 
         let parametersFor root =
             use cipher = PostgresFixture.reserveCipher database token |> sync
-            OperationStorage.parameters cipher root
+            sealedParameters cipher root
 
         let parameters () = parametersFor control
 
@@ -756,7 +780,13 @@ let familyMarkers =
                     "Family erasure clears every private byte and nonce"
 
                 let! verified =
-                    Verification.verify database.OwnerSource database.MasterKey None token
+                    Verification.verify
+                        database.AdminSource
+                        database.MasterKey
+                        None
+                        None
+                        System.DateTimeOffset.UtcNow
+                        token
                     |> Async.AwaitTask
 
                 match verified with

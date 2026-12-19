@@ -27,6 +27,7 @@ module internal RequestRefusals =
                 let! result =
                     services.Store.Read
                         {
+                            Requester = services.RequesterResolved
                             CancellationToken = token
                             Work =
                                 fun tx ->
@@ -57,6 +58,7 @@ module internal RequestRefusals =
                     services.Store.Write
                         {
                             WriteOperation.RequiresEncryption = false
+                            Requester = services.RequesterResolved
                             CancellationToken = token
                             Work =
                                 fun tx ->

@@ -194,6 +194,23 @@ let run (fixture: Fixture) (corrupt: ActorId -> CaseId -> Task<unit>) =
 
         do! corrupt serviceId created[0]
 
+        // The injected row contradicts the service viewer's accepted history, so its directory
+        // read fails as an integrity fault instead of counting around the affected case.
+        let! serviceDirectory =
+            Service.actors
+                (core fixture service)
+                {
+                    Role = None
+                    Text = None
+                    AfterCursor = None
+                    Limit = 50
+                }
+                token
+
+        match serviceDirectory with
+        | Outcome.Failed CoreFault.StoreIntegrityError -> ()
+        | other -> failtestf "A contradicted grant refuses the viewer's directory: %A" other
+
         let target services name =
             task {
                 let! page = directory services
@@ -226,7 +243,7 @@ let run (fixture: Fixture) (corrupt: ActorId -> CaseId -> Task<unit>) =
             "The related grants header has the same omission boundary"
 
         for viewer, expected, references in
-            [ globalViewer, 1L, [ "RESP-A" ]; scoped, 1L, [ "RESP-A" ]; service, 0L, [] ] do
+            [ globalViewer, 1L, [ "RESP-A" ]; scoped, 1L, [ "RESP-A" ] ] do
             let services = core fixture viewer
             let! item = target services staff
 

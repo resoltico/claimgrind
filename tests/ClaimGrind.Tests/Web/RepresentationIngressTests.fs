@@ -34,32 +34,20 @@ let tests =
             let directory = PrivateTestPaths.newPrivateDirectory "claimgrind-representation-"
 
             try
-                use key = ECDsa.Create(ECCurve.NamedCurves.nistP256)
-
-                let certificateRequest =
-                    CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256)
-
-                use certificate =
-                    certificateRequest.CreateSelfSigned(
-                        DateTimeOffset.UtcNow.AddHours(-1.),
-                        DateTimeOffset.UtcNow.AddHours 1.
-                    )
-
                 let origin = Uri "https://localhost:5443"
 
                 let configuration =
                     {
-                        WebConfiguration.KeyRingDirectory = DirectoryInfo directory
+                        WriterConfiguration.KeyRingDirectory = DirectoryInfo directory
                         Binding = WebBindings.create origin "127.0.0.1" origin.Port
                         ConnectionString = "Host=localhost;Database=synthetic;Username=synthetic"
                         WitnessConnectionString = "synthetic-not-opened"
+                        AuditorConnectionString = "synthetic-not-opened"
+                        AuditAuthorityInterval = TimeSpan.FromMinutes 5.
+                        AuditFullInterval = TimeSpan.FromHours 24.
                         MetricsHost = None
-                        EdgeCredential = None
-                        Certificate =
-                            {
-                                Leaf = certificate
-                                Chain = X509Certificate2Collection()
-                            }
+                        Socket = "/nonexistent/claimgrind-writer.sock"
+                        PeerUser = 0u
                         SessionIdle = TimeSpan.FromMinutes 10.
                         SessionAbsolute = TimeSpan.FromHours 1.
                         RequestGate =
@@ -136,6 +124,7 @@ let tests =
                 |> ignore
 
                 dependencies.AddSingleton<InFlightRequests>() |> ignore
+                dependencies.AddSingleton(PrincipalTagger(fun _ -> "synthetic-tag")) |> ignore
                 dependencies.AddScoped<RequestCapacity>() |> ignore
                 use provider = dependencies.BuildServiceProvider()
                 let mutable dispatched = 0

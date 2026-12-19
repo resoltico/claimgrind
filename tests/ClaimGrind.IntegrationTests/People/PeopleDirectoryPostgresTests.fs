@@ -38,7 +38,7 @@ let private nameProjection (database: PostgresFixture.Database) =
 
         let! rebuilt =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 before
                 (ClaimGrind.Application.Contracts.MaintenanceHandle.create
@@ -105,7 +105,7 @@ let private contactProjection (database: PostgresFixture.Database) =
 
         let! rebuilt =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 before
                 (ClaimGrind.Application.Contracts.MaintenanceHandle.create
@@ -135,16 +135,16 @@ let private contactProjection (database: PostgresFixture.Database) =
             "Contact literal lookup has bounded trigram index support"
     }
 
-let private corruptAssignment (database: PostgresFixture.Database) =
+let private contradictedServiceGrant (database: PostgresFixture.Database) =
     task {
-        do! PeopleDirectoryContract.corruptAssignment database.Fixture
+        do! PeopleDirectoryContract.contradictedServiceGrant database.Fixture
         do! finding VerificationFinding.PeopleProjection database
-        let! before = LedgerAdministration.head database.OwnerSource database.MasterKey token
+        let! before = LedgerAdministration.head database.AdminSource database.MasterKey token
         do! enterMaintenance database
 
         let! rebuilt =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 before
                 (MaintenanceHandle.create
@@ -182,6 +182,6 @@ let tests =
                 "role scope summaries and disabled target review share the snapshot"
                 (run (scenario PeopleDirectoryContract.summaries))
             testCaseAsync
-                "raw assignment state leaves service authorization vetoes intact and repairable"
-                (run corruptAssignment)
+                "service grants contradicting history fail closed and rebuild repairs them"
+                (run contradictedServiceGrant)
         ]

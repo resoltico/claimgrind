@@ -54,6 +54,7 @@ let private allEvents (fixture: Fixture) =
         let! result =
             fixture.Store.Read
                 {
+                    Requester = ignore
                     CancellationToken = token
                     Work =
                         fun tx ->

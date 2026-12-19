@@ -15,7 +15,7 @@ open ClaimGrind.TestSupport
 [<Tests>]
 let tests =
     testCaseAsync
-        "PostgreSQL responsibility counts and executable links preserve viewer scope"
+        "PostgreSQL responsibility counts and executable links preserve viewer scope and fail closed on contradicted grants"
         (async {
             let! database = PostgresFixture.create () |> Async.AwaitTask
 
@@ -34,7 +34,7 @@ let tests =
                         let! changed =
                             DatabaseSession.execute
                                 connection
-                                "INSERT INTO claimgrind.grants(actor_id,role,case_id,granted_sequence,granted_effect_index) VALUES ($1,'DATA_STEWARD',$2,1,0)"
+                                "INSERT INTO claimgrind.grants(actor_id,role,case_id,granted_sequence,granted_effect_index) SELECT $1,'DATA_STEWARD',$2,operation_sequence,effect_index FROM claimgrind.ledger_effects WHERE part_kind='PERSON' AND part_id=$1 AND revision=1"
                                 [| box (ActorId.value actor); box (CaseId.value caseId) |]
                                 CancellationToken.None
 

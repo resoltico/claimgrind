@@ -74,6 +74,7 @@ let internal caseTimeline fixture reference before limit =
                                 Next = page.Next
                             }
                     })
+            Requester = ignore
             CancellationToken = CancellationToken.None
         }
     )
@@ -84,7 +85,7 @@ let internal casePage fixture principal visibility after limit =
             ReadOperation.Work =
                 (fun tx ->
                     task {
-                        let! actor = AccessReads.access tx (principal) (None)
+                        let! actor = AccessReads.accessCases tx (principal, [])
 
                         return!
                             FamilyReads.casePage
@@ -106,6 +107,7 @@ let internal casePage fixture principal visibility after limit =
                                     Limit = limit
                                 })
                     })
+            Requester = ignore
             CancellationToken = CancellationToken.None
         }
     )
@@ -124,6 +126,7 @@ let internal existingCaseId fixture reference =
                             | CaseSelector.Id id -> FamilyReads.findCase tx id
                             | CaseSelector.Reference reference ->
                                 FamilyReads.findCaseByReference tx reference
+                    Requester = ignore
                     CancellationToken = CancellationToken.None
                 }
 

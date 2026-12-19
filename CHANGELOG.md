@@ -4,22 +4,61 @@
 
 ### Action required
 
-- Configure production IdPs for failed-login throttling and restricted client scope and role mappings.
+- Remove browser trust for evaluation CAs from 0.2.0 or earlier configurations and create new ones; those CAs were unscoped, lasted a year and kept their key.
+- Start a fresh installation and recovery witness: the server refuses databases and witnesses created by 0.2.0 or earlier because their storage format differs.
+- Generate a private P-256 [ledger signing key](docs/operating.md#ledger-signing-key), set `CLAIMGRIND_LEDGER_KEY_FILE` for Web, `initialize` and `recover-owner`, and back it up.
+- [Provision](docs/operating.md#postgresql-database-profile) a NOLOGIN schema owner, a `claimgrind_admin` login with a client certificate, and the baseline before `initialize`.
+- Initialize the [evaluation stack](docs/getting-started.md) with `run --rm administration` before `up`; `up` no longer runs the administration service.
+- Point `CLAIMGRIND_ADMIN_CONNECTION_FILE` at the `claimgrind_admin` connection with its client certificate; owner commands refuse the schema owner and any role that owns the database.
+- Run `serve-writer` beside `serve`, set `CLAIMGRIND_FRONT_UID` and split Web inputs into `writer/` and `front/` as the [operating guide](docs/operating.md) lists.
+- Move database, key, key-ring, identity and digest settings from `serve` to `serve-writer`; `serve` needs only its certificate and `CLAIMGRIND_WRITER_SOCKET`.
+- Point request and admission metric scrapes at the writer; the front publishes no metrics.
+- Empty the writer key-ring directory before upgrading; the writer refuses keys it did not encrypt with `KEY_RING_UNPROTECTED`, and browsers sign in again.
+- Provision a read-only `claimgrind_auditor` login and set `CLAIMGRIND_AUDITOR_CONNECTION_FILE` on the writer, which refuses to start until its first check runs.
+- Add `Channel Binding=Require` to every database connection and connect directly to PostgreSQL; other remote logins are refused as `UNSAFE_TRANSPORT`.
+- Give the `postgres` configuration directory and key to UID 999; Compose PostgreSQL runs as that user with no capabilities, a read-only root and TLS 1.3 only.
+- Create a new evaluation configuration: Keycloak now keeps its realm in its own PostgreSQL, and the first owner sign-in replaces the generated password and enrols TOTP.
+- Reach the server over TLS 1.3, or TLS 1.2 with an ECDHE AEAD suite: the Linux front refuses other suites, TLS 1.1 and HTTP/3.
+- Run `serve` and `serve-writer` as an unprivileged user; both refuse root with `PRIVILEGED_PROCESS`.
+- Give the streaming edge's TLS directory and correlation `headers.conf` to UID 101: the edge runs as `nginx` with no capabilities and a read-only root.
 
 ### Changes
 
-- Identity provider guidance recommends MFA for Owner and Data steward accounts.
-
-### Fixed
-
-- Request logs distinguish origin, fetch-metadata and bearer-with-Origin refusals while preserving the `ORIGIN_REJECTED` response.
+- Identity provider guidance covers failed-login throttling, restricted client scope and role mappings, and MFA for Owner and Data steward accounts.
+- Request logs name the refusing check in `gate` for every request-gate refusal, while wire refusal codes are unchanged.
+- Request logs record `INTEGRITY_FAILED` for replies that failed on stored-record integrity.
+- Front and writer each log a request; the writer's record carries the front's correlation as `frontCorrelation`.
+- `verify` also checks the disclosure trail, and with `CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE` set, the position the recovery witness acknowledged.
+- Writer request logs add `principalTag`, a keyed per-installation tag of the sign-in identity, on every authenticated request.
+- `verify` no longer needs administration authority; any login that owns nothing may run it, including `claimgrind_auditor`.
+- The witness owner can [correct a witness anchor](docs/operating.md#correcting-a-witness-anchor); the witness records each correction permanently.
 
 ### Security
 
-- Evaluation CAs are limited to stack names and 31 days; setup deletes the signing key after issuing certificates.
+- Evaluation CAs admit only `localhost` with its subdomains and exactly `postgres` and `witness`, last 31 days, and lose their key once setup ends or fails.
 - The evaluation realm temporarily locks accounts after repeated failed logins and disables full scope on its clients.
-- After primary runtime credential exposure, verify access projections and rebuild divergences under maintenance before resuming traffic.
-- Request logs attribute accepted and refused operations to the identified requester instead of inferring an actor from accepted receipts.
+- Access, the last-Owner check, assignee choices and digest delivery follow accepted history; altered `actors` or `grants` rows fail the request instead of granting access.
+- Storage refuses a grant row that cites anything other than an accepted change of the same person.
+- Every ledger entry is signed with a key pinned at initialization; storage refuses unsealed appends and reads and `verify` refuse unsigned entries.
+- The runtime database login can no longer append operator operations or entries without an acting person, clear erased contents directly, or move the expiry frontier past the present.
+- Each ledger entry records the database login that appended it.
+- The schema owner cannot log in, and administration uses a login that owns nothing, so neither login can change the schema, disable guards or read the seal key.
+- Replacing the pinned ledger public key without the master key now stops the installation opening.
+- Register, witness and restore-provider functions search `pg_temp` last, and functions added later grant `PUBLIC` nothing.
+- After primary runtime credential exposure, verify under maintenance; a `SIGNATURE`, `STATE_SEQUENCE` or `DISCLOSURE_*` finding needs a restore from a backup taken before the exposure.
+- Request logs use the resolved requester where available instead of inferring an actor from accepted receipts.
+- The internet-facing front holds no database login, key, key ring or identity secret; only its user can reach the writer.
+- Disclosure events are signed, sealed and hash-chained; `verify` reports an added or changed event, or one removed inside the chain, as `DISCLOSURE_TRAIL`.
+- The recovery witness keeps every acknowledged disclosure position; `verify` reports a trail that lacks or changed one as `DISCLOSURE_ANCHOR`.
+- The writer key ring is encrypted at rest under the installation data key; a plaintext key planted in the directory is ignored, not used.
+- Every actor-bound request logs its resolved requester through one shared composition; no route can omit it.
+- The writer checks people and role assignments against history at startup and every few minutes, and verifies fully each day; a divergence is recorded and pauses writes.
+- The writer anchors the ledger head at the recovery witness on each check; a register rolled back behind it fails the check and `verify` as `LEDGER_ANCHOR`.
+- The recovery witness refuses a flushed position below one it acknowledged and a digest authorized over a day from its own date, so its runtime login cannot stop digests.
+- The evaluation witness admits only its two logins over TLS, both databases log each connection, and the identity provider shares no network with them.
+- The evaluation identity provider requires 15-character passwords, runs read-only without its admin console, and reaches its database only over channel-bound TLS.
+- The session cookie is `SameSite=Strict`, responses send COEP `require-corp`, and HSTS covers a public origin's subdomains for two years and is not sent for `localhost`.
+- The streaming collector runs read-only without capabilities, and the edge offers TLS 1.2 only with forward-secret AEAD suites.
 
 ## [0.2.0] - 2026-12-16
 

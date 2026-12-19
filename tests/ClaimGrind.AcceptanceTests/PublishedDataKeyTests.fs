@@ -56,7 +56,7 @@ let private startupFault (fixture: PublishedFixture.Fixture) path expected =
         ProcessRunner.dotnet
             60_000
             fixture.WebBinary
-            [ "serve" ]
+            [ "serve-writer" ]
             (withKey fixture.WebEnvironment path)
             None
 

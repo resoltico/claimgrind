@@ -345,6 +345,7 @@ let private storedRead (database: PostgresFixture.Database) =
     database.Fixture.Store.Read
         {
             Work = (fun tx -> FamilyReads.findCase tx id)
+            Requester = ignore
             CancellationToken = VerificationSupport.token
         }
 

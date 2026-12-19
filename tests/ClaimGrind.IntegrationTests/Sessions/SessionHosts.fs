@@ -82,6 +82,7 @@ let host directory (database: PostgresFixture.Database) extraRoutes =
 
         SessionKeys.configure
             (SessionKeys.admit directory)
+            (KeyRingSeal(database.Cipher.SealKeyRing, database.Cipher.OpenKeyRing))
             (Uri "https://issuer.example/")
             (TimeSpan.FromMinutes 30.)
             (SessionStore(database.RuntimeSource, database.Installation))
@@ -229,7 +230,7 @@ let run (database: PostgresFixture.Database) =
 
             let! maintenance =
                 RegisterMaintenanceStore.change
-                    database.OwnerSource
+                    database.AdminSource
                     database.MasterKey
                     (MaintenanceChange.Acquire(
                         0L,
@@ -242,7 +243,7 @@ let run (database: PostgresFixture.Database) =
                 "Traffic is stopped and maintenance is active for restore admission"
 
             let! trusted =
-                LedgerAdministration.head database.OwnerSource database.MasterKey cancellation
+                LedgerAdministration.head database.AdminSource database.MasterKey cancellation
 
             do!
                 exec
@@ -260,7 +261,7 @@ let run (database: PostgresFixture.Database) =
 
             let! admitted =
                 RestoreAdmission.admit
-                    database.OwnerSource
+                    database.AdminSource
                     database.MasterKey
                     trusted
                     (MaintenanceHandle.create
@@ -324,7 +325,7 @@ let run (database: PostgresFixture.Database) =
 
             let! restoredAdmission =
                 RestoreAdmission.admit
-                    database.OwnerSource
+                    database.AdminSource
                     database.MasterKey
                     trusted
                     (MaintenanceHandle.create

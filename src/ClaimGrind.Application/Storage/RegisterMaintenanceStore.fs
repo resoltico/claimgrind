@@ -84,7 +84,7 @@ module internal RegisterMaintenanceStore =
     let prepare source masterKey handle token work =
         DatabaseSession.read source token (fun connection ->
             task {
-                do! OwnerAdmission.require connection token
+                do! AdministrationAdmission.require connection token
                 let! _ = Transactions.configure connection Transactions.timeouts token
                 let! installation = Baseline.require connection token
                 let! publication = evidence installation handle connection token
@@ -102,7 +102,7 @@ module internal RegisterMaintenanceStore =
             token
             (fun connection transaction ->
                 task {
-                    do! OwnerAdmission.require connection token
+                    do! AdministrationAdmission.require connection token
                     let! _ = Transactions.configure connection Transactions.timeouts token
                     do! stage connection
                     let! _ = Transactions.head connection token
@@ -226,7 +226,7 @@ module internal RegisterMaintenanceStore =
             token
             (fun connection transaction ->
                 task {
-                    do! OwnerAdmission.require connection token
+                    do! AdministrationAdmission.require connection token
                     let! _ = Transactions.configure connection Transactions.timeouts token
                     let! position, observed = Transactions.head connection token
                     let! installation, zone = Baseline.requireWithZone connection token

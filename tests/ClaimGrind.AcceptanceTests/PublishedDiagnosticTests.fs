@@ -40,7 +40,7 @@ let private qualify () =
 
         do!
             sql
-                $"""ALTER TABLE claimgrind.baseline_identity RENAME TO diagnostic_identity; CREATE FUNCTION claimgrind.diagnostic_failure() RETURNS text LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION '{canary}' USING DETAIL='provider-{canary}',HINT='path-{canary}',ERRCODE='XX000'; END; $$; CREATE VIEW claimgrind.baseline_identity AS SELECT claimgrind.diagnostic_failure() AS identifier,script_sha256 FROM claimgrind.diagnostic_identity; GRANT SELECT ON claimgrind.baseline_identity TO claimgrind_runtime"""
+                $"""ALTER TABLE claimgrind.baseline_identity RENAME TO diagnostic_identity; CREATE FUNCTION claimgrind.diagnostic_failure() RETURNS text LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION '{canary}' USING DETAIL='provider-{canary}',HINT='path-{canary}',ERRCODE='XX000'; END; $$; CREATE VIEW claimgrind.baseline_identity AS SELECT claimgrind.diagnostic_failure() AS identifier,script_sha256 FROM claimgrind.diagnostic_identity; GRANT SELECT ON claimgrind.baseline_identity TO claimgrind_runtime; GRANT EXECUTE ON FUNCTION claimgrind.diagnostic_failure() TO claimgrind_runtime"""
 
         let call () =
             task {
@@ -97,13 +97,21 @@ let private qualify () =
                 "DROP VIEW claimgrind.baseline_identity; ALTER TABLE claimgrind.diagnostic_identity RENAME TO baseline_identity; DROP FUNCTION claimgrind.diagnostic_failure()"
         // The response can arrive before request middleware writes its final log record.
         do! fixture.StopAndCaptureWeb(TimeSpan.FromSeconds 30.)
-        let errors = File.ReadAllText(Path.Combine(fixture.Directory, "web.stderr"))
-        let output = File.ReadAllText(Path.Combine(fixture.Directory, "web.stdout"))
+
+        let read name =
+            File.ReadAllText(Path.Combine(fixture.Directory, name))
+
+        // The writer records requests with actors and storage failures.
+        let errors = read "web-writer.stderr"
+
+        let outputs =
+            [ "web.stderr"; "web.stdout"; "web-writer.stderr"; "web-writer.stdout" ]
+            |> List.map read
 
         for secret in [ canary; token; connectionString; fixture.Directory ] do
             Expect.isFalse
-                (errors.Contains secret || output.Contains secret)
-                "No private canary in published process output"
+                (outputs |> List.exists (fun text -> text.Contains secret))
+                "No private canary in published front or writer output"
 
         let entries =
             errors.Split('\n', StringSplitOptions.RemoveEmptyEntries)

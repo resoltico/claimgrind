@@ -48,6 +48,60 @@ let sql (database: PostgresFixture.Database) statement parameters =
     }
 
 /// Override only digest time inside an owned PostgreSQL fixture.
+/// Appends a case-read event recorded at `recordedAt`, signed and chained exactly as the writer
+/// appends, through a connection that may insert directly: storage refuses an append outside its
+/// time window, so tests build older history this way.
+let signedDisclosure
+    (connection: NpgsqlConnection)
+    installation
+    (recordedAt: DateTimeOffset)
+    (actor: Guid)
+    =
+    task {
+        let! head = DisclosureStorage.head connection token
+
+        let row: DisclosureStorage.StoredDisclosure =
+            {
+                EventId = Guid.NewGuid()
+                RecordedAt = recordedAt
+                ActorId = actor
+                Kind = "CASE_READ"
+                CaseId = None
+                AttachmentId = None
+                Outcome = "SUCCEEDED"
+                ExportQuery = None
+                ExportFiltered = None
+                ExportPaged = None
+                ExportOrder = None
+                ExportGrouping = None
+                ExportRowCount = None
+                DisclosedCount = None
+                DisclosedCases = None
+                DisclosedPeople = None
+            }
+
+        let digest = DisclosureStorage.DisclosureChain.digest installation row
+        let entry = DisclosureStorage.DisclosureChain.link head.Hash digest
+
+        let! _ =
+            DatabaseSession.execute
+                connection
+                "WITH added AS (INSERT INTO claimgrind.disclosure_trail(id,recorded_at,actor_id,kind,outcome,event_id,content_digest,signature,previous_hash,entry_hash) VALUES ($1,$2,$3,'CASE_READ','SUCCEEDED',$4,$5,$6,$7,$8) RETURNING id,entry_hash) UPDATE claimgrind.disclosure_head h SET id=added.id,entry_hash=added.entry_hash FROM added"
+                [|
+                    box (head.Id + 1L)
+                    box recordedAt
+                    box actor
+                    box row.EventId
+                    box digest
+                    box (PostgresFixture.ledgerKey.Sign digest)
+                    box head.Hash
+                    box entry
+                |]
+                token
+
+        return ()
+    }
+
 let setDigestClock source (instant: System.DateTimeOffset) =
     task {
         use! connection = (source: NpgsqlDataSource).OpenConnectionAsync token
@@ -81,7 +135,7 @@ let enterMaintenance (database: PostgresFixture.Database) =
     task {
         let! mode =
             RegisterMaintenanceStore.change
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Acquire(
                     0L,
@@ -99,7 +153,14 @@ let position =
 
 let verified (database: PostgresFixture.Database) =
     task {
-        let! result = Verification.verify database.OwnerSource database.MasterKey None token
+        let! result =
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         return
             match result with
@@ -113,7 +174,14 @@ let verified (database: PostgresFixture.Database) =
 
 let finding expected (database: PostgresFixture.Database) =
     task {
-        let! result = Verification.verify database.OwnerSource database.MasterKey None token
+        let! result =
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         match result with
         | VerificationResult.Diverged value ->
@@ -154,6 +222,7 @@ let populated (database: PostgresFixture.Database) =
                 database.RuntimeSource,
                 database.Installation,
                 database.Cipher,
+                PostgresFixture.ledgerKey,
                 Transactions.timeouts,
                 caseReferenceEntropy = (fun () -> Array.zeroCreate CaseReference.EntropyBytes)
             )
@@ -217,12 +286,20 @@ let private updateRoot =
 let private rootParameters (parameters: (obj | null) array) =
     Array.append [| parameters[1] |] parameters[2..11]
 
-let private replaceRoot connection cipher root =
+/// The rewrite holds the ledger signing key too, so it reaches the semantic check it targets.
+let private replaceRoot connection cipher (signer: LedgerSigningKey) (root: OperationRoot) =
     task {
         let parameters = OperationStorage.parameters cipher root
 
         let! _ =
             DatabaseSession.execute connection updateRoot (rootParameters parameters) token
+
+        let! _ =
+            DatabaseSession.execute
+                connection
+                "UPDATE claimgrind.ledger SET signature=$2 WHERE sequence=$1"
+                [| parameters[1]; box (signer.Sign(EntryHash.toBytes root.Hash)) |]
+                token
 
         let! _ =
             DatabaseSession.execute
@@ -413,7 +490,7 @@ let rewrite
                     root.Structure.Effects
                     root.Structure.Compartments
 
-            do! replaceRoot corruptor rewriteCipher rewritten
+            do! replaceRoot corruptor rewriteCipher database.LedgerKey rewritten
             previous <- Some rewritten.Hash
 
         let! _ =
@@ -437,8 +514,75 @@ let checkpoint (database: PostgresFixture.Database) =
         let! expected = verified database
 
         let! current =
-            LedgerAdministration.head database.OwnerSource database.MasterKey token
+            LedgerAdministration.head database.AdminSource database.MasterKey token
 
         Expect.equal current.Position expected "Checkpoint captures the independently verified root"
         return current
+    }
+
+/// A durable database enrolled with its own recovery witness, and a store that acknowledges
+/// every disclosure there, as the writer does.
+[<NoComparison; NoEquality>]
+type internal WitnessedDatabase =
+    {
+        Register: PostgresFixture.Database
+        WitnessedStore: IStore
+        /// The witness owner's connection, which administration uses.
+        WitnessOwner: NpgsqlDataSource
+        /// The writer's witness client, with the witness runtime login.
+        Evidence: RecoveryWitness
+        Enrolled: WitnessPrimary
+    }
+
+let withWitness (work: WitnessedDatabase -> System.Threading.Tasks.Task<unit>) =
+    async {
+        let! database = PostgresFixture.createDurable () |> Async.AwaitTask
+        let witness = PostgresFixture.createWitness ()
+
+        try
+            let! _ = bootstrap database.Fixture |> Async.AwaitTask
+
+            let! runtimeWitness, witnessOwner =
+                PostgresFixture.setupWitness witness token |> Async.AwaitTask
+
+            use owner = NpgsqlDataSource.Create witnessOwner
+
+            let! enrolled =
+                WitnessEnrollment.enroll
+                    database.OwnerSource
+                    owner
+                    database.Installation.InstallationId
+                    token
+                |> Async.AwaitTask
+
+            use evidence =
+                new RecoveryWitness(
+                    NpgsqlDataSource.Create runtimeWitness,
+                    database.Installation.InstallationId
+                )
+
+            let store =
+                LedgerStore(
+                    database.RuntimeSource,
+                    database.Installation,
+                    database.Cipher,
+                    PostgresFixture.ledgerKey,
+                    Transactions.timeouts,
+                    witness = (evidence, enrolled)
+                )
+                :> IStore
+
+            do!
+                work
+                    {
+                        Register = database
+                        WitnessedStore = store
+                        WitnessOwner = owner
+                        Evidence = evidence
+                        Enrolled = enrolled
+                    }
+                |> Async.AwaitTask
+        finally
+            witness.DisposeAsync().AsTask().GetAwaiter().GetResult()
+            database.Fixture.Dispose()
     }

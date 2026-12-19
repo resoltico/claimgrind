@@ -19,11 +19,11 @@ module internal CaseSetQueries =
         principal
         basis
         (request: CaseListRequest)
-        actor
+        (installation: InstallationAccessView)
         : Result<TransactionPages.CaseQuery, Refusal> =
-        currentActor principal actor
+        currentActor principal installation.View
         |> Result.bind (fun actor ->
-            match Access.visibility principal actor with
+            match Access.visibility principal installation with
             | None -> Error(unauthorizedFor actor Capability.ReadCase)
             | Some visibility ->
                 CaseListFilter.admit request.Filter
@@ -212,7 +212,7 @@ module internal CaseSetQueries =
                 match record with
                 | None -> return None
                 | Some record ->
-                    let! actor = AccessReads.access tx services.Principal (Some record.CaseId)
+                    let! actor = AccessReads.accessCases tx (services.Principal, [ record.CaseId ])
 
                     if
                         CaseRecords.authorize
@@ -368,11 +368,12 @@ module internal CaseSetQueries =
                                                                             Advice
                                                                                 .installationOffers
                                                                                 principal
-                                                                                actor
+                                                                                actor.View
                                                                     NextCursor = next
                                                                 }
 
                                     })
+                            Requester = services.RequesterResolved
                             CancellationToken = token
                         })
 
@@ -407,7 +408,7 @@ module internal CaseSetQueries =
                             Work =
                                 fun tx ->
                                     task {
-                                        let! actor = AccessReads.access tx services.Principal None
+                                        let! actor = AccessReads.installation tx services.Principal
                                         let basis = ServiceContext.basis services tx.ObservedAt
 
                                         let request =
@@ -498,6 +499,7 @@ module internal CaseSetQueries =
                                                             NextCursor = next
                                                         }
                                     }
+                            Requester = services.RequesterResolved
                             CancellationToken = token
                         }
 

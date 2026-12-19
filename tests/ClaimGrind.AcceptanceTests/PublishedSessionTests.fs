@@ -109,12 +109,12 @@ let private safeExceptionLine (line: string) =
     with _ ->
         None
 
-let private retainWebExceptions reportDirectory directory =
+let private retainExceptions reportDirectory directory (source: string) (retainedName: string) =
     try
         match reportDirectory with
         | None -> ()
         | Some report ->
-            let bytes, clipped = readFailureTail (Path.Combine(directory, "web.stderr"))
+            let bytes, clipped = readFailureTail (Path.Combine(directory, source))
 
             let start =
                 if clipped then
@@ -159,11 +159,19 @@ let private retainWebExceptions reportDirectory directory =
                 else
                     String.concat "\n" lines + "\n"
 
-            FixtureFiles.text output "published-session-web-exceptions.jsonl" retained
-            |> ignore
+            FixtureFiles.text output retainedName retained |> ignore
     with _ ->
         // Missing logs, partial writes and output failures never replace the test failure.
         ()
+
+let private retainWebExceptions reportDirectory directory =
+    retainExceptions reportDirectory directory "web.stderr" "published-session-web-exceptions.jsonl"
+
+    retainExceptions
+        reportDirectory
+        directory
+        "web-writer.stderr"
+        "published-session-writer-exceptions.jsonl"
 
 let internal browserPhase (fixture: PublishedFixture.Fixture) phase name =
     let arguments =
@@ -256,7 +264,7 @@ let private lifetimes (fixture: PublishedFixture.Fixture) =
     }
 
 let private peerServed (fixture: PublishedFixture.Fixture) endpoint =
-    let path = Path.Combine(fixture.Directory, "web-session-peer.stderr")
+    let path = Path.Combine(fixture.Directory, "web-session-peer-writer.stderr")
 
     let matches line =
         try
@@ -335,15 +343,19 @@ let private ticketPayloads (fixture: PublishedFixture.Fixture) =
         return List.ofSeq rows
     }
 
-let private ticketBoundary (fixture: PublishedFixture.Fixture) sessionKey (payload: byte array) =
-    let directory =
-        DirectoryInfo fixture.WebEnvironment["CLAIMGRIND_WEB_KEY_RING_DIRECTORY"]
+let private keyRingServices (fixture: PublishedFixture.Fixture) directory =
+    ClaimGrind.TestSupport.PublishedKeyRing.services
+        fixture.WebEnvironment["CLAIMGRIND_CONNECTION_FILE"]
+        fixture.WebEnvironment["CLAIMGRIND_DATA_KEY_FILE"]
+        directory
 
+let private keyRingProvider fixture directory =
+    (keyRingServices fixture directory).GetRequiredService<IDataProtectionProvider>()
+
+let private ticketBoundary (fixture: PublishedFixture.Fixture) sessionKey (payload: byte array) =
+    // An independent reader still needs the installation key: the ring is sealed at rest.
     let provider =
-        DataProtectionProvider.Create(
-            directory,
-            fun builder -> builder.SetApplicationName("ClaimGrind.Server") |> ignore
-        )
+        keyRingProvider fixture fixture.WebEnvironment["CLAIMGRIND_WEB_KEY_RING_DIRECTORY"]
 
     let clear =
         provider.CreateProtector("ClaimGrind.Server.DatabaseSessionTicket.1").Unprotect payload
@@ -368,11 +380,18 @@ let private ticketBoundary (fixture: PublishedFixture.Fixture) sessionKey (paylo
             File.ReadAllBytes(Path.Combine(fixture.Directory, "published-session-state.json"))
         )
 
-    let cookie =
+    let stored =
         state.RootElement.GetProperty("cookies").EnumerateArray()
         |> Seq.find (fun value ->
             value.GetProperty("name").GetString() = "__Host-ClaimGrindSession")
-        |> fun value -> value.GetProperty("value").GetString() |> nonNull
+
+    // The browser completed a real cross-site sign-in and kept a cookie it never sends cross-site.
+    Expect.equal
+        (stored.GetProperty("sameSite").GetString())
+        "Strict"
+        "The session cookie is SameSite=Strict"
+
+    let cookie = stored.GetProperty("value").GetString() |> nonNull
 
     // These are the pinned ASP.NET Cookies handler's documented ticket protection purposes.
     let format =
@@ -419,11 +438,7 @@ let private newKeyProtectsTicket (fixture: PublishedFixture.Fixture) keyId oldPa
 
             FixtureFiles.write directory name (File.ReadAllBytes original) |> ignore
 
-            let provider =
-                DataProtectionProvider.Create(
-                    DirectoryInfo directory,
-                    fun builder -> builder.SetApplicationName("ClaimGrind.Server") |> ignore
-                )
+            let provider = keyRingProvider fixture directory
             // These persisted purpose names are deliberately asserted independently of the writer.
             let protector =
                 provider.CreateProtector("ClaimGrind.Server.DatabaseSessionTicket.1")
@@ -456,9 +471,8 @@ let private rollover (fixture: PublishedFixture.Fixture) before =
 
         let existing = Directory.GetFiles(directory.FullName, "key-*.xml") |> Set.ofArray
         Expect.isNonEmpty existing "The live original session has a persisted protection key"
-        let services = ServiceCollection()
-        services.AddDataProtection().PersistKeysToFileSystem(directory) |> ignore
-        use provider = services.BuildServiceProvider()
+        // A rotation must go through the installation key too, as the writer's own rotation does.
+        use provider = keyRingServices fixture directory.FullName
         let manager = provider.GetRequiredService<IKeyManager>()
 
         let replacement =

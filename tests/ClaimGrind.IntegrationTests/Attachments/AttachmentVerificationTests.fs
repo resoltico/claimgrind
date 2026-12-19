@@ -61,6 +61,7 @@ let private acceptAttachment fixture (actor: ServiceContext) number previewCandi
             fixture.Store.Write
                 {
                     WriteOperation.RequiresEncryption = true
+                    Requester = ignore
                     CancellationToken = token
                     Work =
                         fun tx ->
@@ -126,7 +127,7 @@ let private joinMaintenance (database: PostgresFixture.Database) generation =
 
         let! mode =
             RegisterMaintenanceStore.change
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Acquire(generation, handleId))
                 token
@@ -141,18 +142,18 @@ let private qualifiedAtBoundary (database: PostgresFixture.Database) =
         let! handle = joinMaintenance database 0L
 
         let! rebuilt =
-            ProjectionRebuild.rebuild database.OwnerSource database.MasterKey trusted handle token
+            ProjectionRebuild.rebuild database.AdminSource database.MasterKey trusted handle token
 
         Expect.isOk rebuilt "Exact retained capacity permits projection rebuild"
 
         let! restored =
-            RestoreAdmission.admit database.OwnerSource database.MasterKey trusted handle token
+            RestoreAdmission.admit database.AdminSource database.MasterKey trusted handle token
 
         Expect.isOk restored "Exact retained capacity permits restore admission"
 
         let! resumed =
             RegisterMaintenanceStore.change
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Resume handle)
                 token
@@ -172,6 +173,7 @@ let private restoredFixture (database: PostgresFixture.Database) cipher =
                 database.RuntimeSource,
                 database.Installation,
                 cipher,
+                PostgresFixture.ledgerKey,
                 Transactions.timeouts
             )
             :> IStore
@@ -186,7 +188,13 @@ let private rejectedByAll
     =
     task {
         let! verified =
-            Verification.verify database.OwnerSource database.MasterKey (Some trusted) token
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                (Some trusted)
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         let expect finding =
             Expect.equal
@@ -202,10 +210,10 @@ let private rejectedByAll
         let! handle = joinMaintenance database generation
 
         let! rebuilt =
-            ProjectionRebuild.rebuild database.OwnerSource database.MasterKey trusted handle token
+            ProjectionRebuild.rebuild database.AdminSource database.MasterKey trusted handle token
 
         let! restored =
-            RestoreAdmission.admit database.OwnerSource database.MasterKey trusted handle token
+            RestoreAdmission.admit database.AdminSource database.MasterKey trusted handle token
 
         for result in [ Result.map ignore rebuilt; Result.map ignore restored ] do
             match result with
@@ -305,7 +313,13 @@ let private inconsistentPreview (database: PostgresFixture.Database) =
             "An offered transfer independently rejects inconsistent media evidence"
 
         let! verified =
-            Verification.verify database.OwnerSource database.MasterKey (Some after) token
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                (Some after)
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         match verified with
         | VerificationResult.Diverged finding ->
@@ -318,7 +332,7 @@ let private inconsistentPreview (database: PostgresFixture.Database) =
         let! handle = joinMaintenance database 2L
 
         let! rebuilt =
-            ProjectionRebuild.rebuild database.OwnerSource database.MasterKey after handle token
+            ProjectionRebuild.rebuild database.AdminSource database.MasterKey after handle token
 
         Expect.isOk rebuilt "Rebuild corrects a wrongly offered preview"
         let! rebuiltAt = checkpoint database
@@ -719,7 +733,13 @@ let private repairPayload (database: PostgresFixture.Database) =
                 [||]
 
         let! failure =
-            Verification.verify database.OwnerSource database.MasterKey (Some trusted) token
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                (Some trusted)
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         match failure with
         | VerificationResult.Diverged finding ->
@@ -738,7 +758,7 @@ let private repairPayload (database: PostgresFixture.Database) =
 
         let repair content =
             ProjectionRebuild.repairAttachment
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 trusted
                 handle
@@ -775,7 +795,7 @@ let private repairPayload (database: PostgresFixture.Database) =
         let! verifiedAgain = verified database
         Expect.equal verifiedAgain trusted.Position "Repair did not append an operation"
 
-        let! status = InstallationStatus.read database.OwnerSource database.MasterKey token
+        let! status = InstallationStatus.read database.AdminSource database.MasterKey token
 
         Expect.equal
             status.RecoveryPublicationGeneration
@@ -807,7 +827,13 @@ let private repairPayload (database: PostgresFixture.Database) =
         do! guardedSql database "DELETE FROM claimgrind.attachment_blobs" [||]
 
         let! missing =
-            Verification.verify database.OwnerSource database.MasterKey (Some trusted) token
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                (Some trusted)
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         match missing with
         | VerificationResult.Diverged finding ->
@@ -838,7 +864,7 @@ let private repairPayload (database: PostgresFixture.Database) =
             let privateText = AdministrationProcess.privateText directory
 
             let connection =
-                privateText "owner.connection" (PostgresFixture.ownerConnectionString database)
+                privateText "owner.connection" (PostgresFixture.adminConnectionString database)
 
             let payload = privateText "protected-payload" "abc"
 
@@ -889,7 +915,7 @@ let private repairPayload (database: PostgresFixture.Database) =
 
         let! _ =
             RegisterMaintenanceStore.change
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Resume handle)
                 token
@@ -904,7 +930,7 @@ let private repairPayload (database: PostgresFixture.Database) =
                 try
                     let! _ =
                         ProjectionRebuild.repairAttachment
-                            database.OwnerSource
+                            database.AdminSource
                             database.MasterKey
                             erasedCheckpoint
                             erasedHandle
@@ -995,7 +1021,13 @@ let private verificationBatches () =
                 |> Async.AwaitTask
 
             let! checkedLedger =
-                Verification.verify database.OwnerSource database.MasterKey None token
+                Verification.verify
+                    database.AdminSource
+                    database.MasterKey
+                    None
+                    None
+                    System.DateTimeOffset.UtcNow
+                    token
                 |> Async.AwaitTask
 
             match checkedLedger with
@@ -1031,7 +1063,7 @@ let private publicationWork () =
                     let! handle = joinMaintenance database generation
 
                     let! before =
-                        InstallationStatus.read database.OwnerSource database.MasterKey token
+                        InstallationStatus.read database.AdminSource database.MasterKey token
 
                     if repair then
                         do!
@@ -1049,7 +1081,7 @@ let private publicationWork () =
 
                     let! result =
                         ProjectionRebuild.rebuild
-                            database.OwnerSource
+                            database.AdminSource
                             database.MasterKey
                             trusted
                             handle
@@ -1076,7 +1108,7 @@ let private publicationWork () =
                         DatabaseSession.value<int64> 0 row, DatabaseSession.value<int64> 1 row
 
                     let! after =
-                        InstallationStatus.read database.OwnerSource database.MasterKey token
+                        InstallationStatus.read database.AdminSource database.MasterKey token
 
                     let! confirmed = verified database
 
@@ -1107,7 +1139,7 @@ let private publicationWork () =
 
                     let! _ =
                         RegisterMaintenanceStore.change
-                            database.OwnerSource
+                            database.AdminSource
                             database.MasterKey
                             (MaintenanceChange.Resume handle)
                             token
@@ -1174,7 +1206,14 @@ let private orderedAttachmentPages (database: PostgresFixture.Database) =
                    WHERE operation_sequence IN ($1,$2)"""
                 [| box (Sequence.value first); box (Sequence.value later) |]
 
-        let! check = Verification.verify database.OwnerSource database.MasterKey None token
+        let! check =
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         match check with
         | VerificationResult.Diverged finding ->

@@ -46,7 +46,7 @@ let private decisionStore =
     }
 
 let services installation calendar principal =
-    Service.create "decision-tests" installation decisionStore calendar principal
+    Service.create ignore "decision-tests" installation decisionStore calendar principal
 
 let actor principal actorId roles cases : AccessView =
     {
@@ -60,9 +60,15 @@ let actor principal actorId roles cases : AccessView =
                 }
         Installation = roles
         Cases = Map.ofList cases
-        HasScopedCases = not cases.IsEmpty
         HasAssignedRoles = not roles.IsEmpty || not cases.IsEmpty
         RequesterStatus = None
+    }
+
+/// An installation-wide view whose scoped cases are exactly the cases this fixture loaded.
+let installationView (view: AccessView) =
+    {
+        View = view
+        HasScopedCases = not view.Cases.IsEmpty
     }
 
 let worker =

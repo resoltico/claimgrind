@@ -32,9 +32,10 @@ let private checkpoints () =
 
         use administration =
             new Administration(
-                PostgresFixture.ownerConnectionString database,
+                PostgresFixture.adminConnectionString database,
                 BuildIdentity.current.Version,
-                database.MasterKey
+                database.MasterKey,
+                PostgresFixture.ledgerKey
             )
 
         let older = administration.Head token |> sync
@@ -68,7 +69,8 @@ let private checkpoints () =
             "Installation binding is retained"
 
         Expect.equal
-            (administration.Verify(Some older, token) |> sync)
+            (administration.Verify(Some older, None, System.DateTimeOffset.UtcNow, token)
+             |> sync)
             (VerificationResult.Verified current.Position)
             "An older valid trusted prefix is accepted in newer history"
 
@@ -89,7 +91,8 @@ let private checkpoints () =
                 (LedgerPosition.create older.Position.Sequence EntryHash.zero)
                 None
 
-        let cutoff = DateTimeOffset.UtcNow.AddMinutes(1).AddTicks(1)
+        // A frontier never passes the present; the later raise below stays in the past too.
+        let cutoff = DateTimeOffset.UtcNow.AddDays(-2).AddTicks(1)
 
         let cutoff =
             DateTimeOffset(cutoff.UtcTicks - cutoff.UtcTicks % 10L + 1L, TimeSpan.Zero)
@@ -106,7 +109,10 @@ let private checkpoints () =
                 changed, VerificationFinding.ExpectedPosition
                 trusted, VerificationFinding.ExpiryFrontier
             ] do
-            match administration.Verify(Some checkpoint, token) |> sync with
+            match
+                administration.Verify(Some checkpoint, None, System.DateTimeOffset.UtcNow, token)
+                |> sync
+            with
             | VerificationResult.Diverged actual ->
                 Expect.equal actual.Finding finding "Checkpoint failure has a specific finding"
             | other -> failtestf "Checkpoint must refuse: %A" other
@@ -231,7 +237,8 @@ let private checkpoints () =
             "Restored lower frontier is raised with exact precision"
 
         Expect.equal
-            (administration.Verify(Some trusted, token) |> sync)
+            (administration.Verify(Some trusted, None, System.DateTimeOffset.UtcNow, token)
+             |> sync)
             (VerificationResult.Verified current.Position)
             "Raised frontier satisfies trusted evidence"
 

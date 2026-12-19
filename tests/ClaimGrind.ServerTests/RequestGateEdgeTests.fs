@@ -54,7 +54,7 @@ let private jsonShapeTests () =
 
     Expect.equal
         (RequestGate.postShape (WebBindings.create origin "127.0.0.1" origin.Port) 32 duplicateHost)
-        (Error GateFailure.UntrustedConnection)
+        (Error GateFailure.HostMismatch)
         "Host header cardinality is exact"
 
     let wrongMedia = context ()
@@ -71,7 +71,7 @@ let private connectionRefusals () =
 
     Expect.equal
         (RequestGate.postShape (WebBindings.create origin "127.0.0.1" origin.Port) 32 absentPeer)
-        (Error GateFailure.UntrustedConnection)
+        (Error GateFailure.PeerRejected)
         "An absent remote address is never assumed local"
 
     let remotePeer = context ()
@@ -79,7 +79,7 @@ let private connectionRefusals () =
 
     Expect.equal
         (RequestGate.postShape (WebBindings.create origin "127.0.0.1" origin.Port) 32 remotePeer)
-        (Error GateFailure.UntrustedConnection)
+        (Error GateFailure.PeerRejected)
         "A non-loopback peer cannot submit work"
 
     let wrongHost = context ()
@@ -87,7 +87,7 @@ let private connectionRefusals () =
 
     Expect.equal
         (RequestGate.postShape (WebBindings.create origin "127.0.0.1" origin.Port) 32 wrongHost)
-        (Error GateFailure.UntrustedConnection)
+        (Error GateFailure.HostMismatch)
         "A loopback peer cannot redirect the host people"
 
 let private browserOriginRefusals () =

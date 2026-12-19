@@ -99,7 +99,7 @@ let private corruptHistory mutation database =
 
         let! result =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create
@@ -127,7 +127,7 @@ let private corruptHead database =
 
         let! result =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create
@@ -164,7 +164,7 @@ let private unsupportedBaseline database =
         try
             let! _ =
                 ProjectionRebuild.rebuild
-                    database.OwnerSource
+                    database.AdminSource
                     database.MasterKey
                     checkpoint
                     (MaintenanceHandle.create
@@ -193,7 +193,7 @@ let private stagingFailure database =
         try
             let! _ =
                 ProjectionRebuild.rebuild
-                    database.OwnerSource
+                    database.AdminSource
                     database.MasterKey
                     checkpoint
                     (MaintenanceHandle.create
@@ -224,7 +224,7 @@ let private validationFailure database =
 
         let! result =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create
@@ -261,7 +261,7 @@ let private cancelledStaging database =
 
         let rebuilding =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create
@@ -270,7 +270,7 @@ let private cancelledStaging database =
                  |> Option.get)
                 cancelled.Token
 
-        do! waitFor database.OwnerSource advisoryWait
+        do! waitFor database.SuperuserSource advisoryWait
         cancelled.Cancel()
         let mutable refused = false
 
@@ -298,7 +298,7 @@ let private writerRace database =
 
         let rebuilding =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create
@@ -307,7 +307,7 @@ let private writerRace database =
                  |> Option.get)
                 token
 
-        do! waitFor database.OwnerSource advisoryWait
+        do! waitFor database.SuperuserSource advisoryWait
 
         let writing =
             Service.executeSubmission
@@ -359,7 +359,7 @@ let private commitLoss drop landed database =
         let! before = image database
 
         let settings =
-            NpgsqlConnectionStringBuilder(PostgresFixture.ownerConnectionString database)
+            NpgsqlConnectionStringBuilder(PostgresFixture.adminConnectionString database)
 
         use proxy =
             new CommitProxy.Proxy(nonNull settings.Host, settings.Port, drop, allowReconnect = true)

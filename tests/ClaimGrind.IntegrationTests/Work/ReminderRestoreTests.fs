@@ -289,7 +289,7 @@ let private seeded database =
 let private mode (database: PostgresFixture.Database) change =
     task {
         let! result =
-            RegisterMaintenanceStore.change database.OwnerSource database.MasterKey change token
+            RegisterMaintenanceStore.change database.AdminSource database.MasterKey change token
 
         return result
     }
@@ -359,7 +359,9 @@ let private restore database path =
                 [|
                     "psql"
                     "-U"
-                    "claimgrind_owner"
+                    "postgres"
+                    "-c"
+                    "SET ROLE claimgrind_owner"
                     "-d"
                     "postgres"
                     "-v"
@@ -439,7 +441,13 @@ let private oldHead database =
             "The synthetic old backup was captured with register writes paused; traffic remains isolated"
 
         let! rejected =
-            Verification.verify database.OwnerSource database.MasterKey (Some acceptedErasure) token
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                (Some acceptedErasure)
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         match rejected with
         | VerificationResult.Diverged finding ->
@@ -453,7 +461,13 @@ let private oldHead database =
         do! restore database "/tmp/reminders-accepted-erasure.sql"
 
         let! current =
-            Verification.verify database.OwnerSource database.MasterKey (Some acceptedErasure) token
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                (Some acceptedErasure)
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         Expect.equal
             current
@@ -566,7 +580,7 @@ let private mixedPayload database =
 
         let! rebuilt =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create

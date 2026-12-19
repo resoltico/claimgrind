@@ -90,7 +90,7 @@ let private projection (database: PostgresFixture.Database) =
 
         let! result =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 before
                 (MaintenanceHandle.create
@@ -286,7 +286,7 @@ let private currentProfileGuard (database: PostgresFixture.Database) =
 
         let! rebuilt =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 before
                 (MaintenanceHandle.create 1L (Guid.Parse "10000000-0000-4000-8000-000000000099")

@@ -90,7 +90,13 @@ let private instantOrdering (database: PostgresFixture.Database) =
 
 let private waiter (database: PostgresFixture.Database) settings =
     let store =
-        LedgerStore(database.RuntimeSource, database.Installation, database.Cipher, settings)
+        LedgerStore(
+            database.RuntimeSource,
+            database.Installation,
+            database.Cipher,
+            PostgresFixture.ledgerKey,
+            settings
+        )
         :> IStore
 
     let result =
@@ -103,6 +109,7 @@ let private waiter (database: PostgresFixture.Database) settings =
                             Verdict.Refuse(Refusal.Access AccessRefusal.ResourceUnavailable)
                             : Verdict<unit>
                         ))
+                Requester = ignore
                 CancellationToken = token
             }
         )
@@ -171,7 +178,13 @@ let tests =
                             "Each locked decision saw the current sequence"
 
                         let! verified =
-                            Verification.verify database.OwnerSource database.MasterKey None token
+                            Verification.verify
+                                database.AdminSource
+                                database.MasterKey
+                                None
+                                None
+                                System.DateTimeOffset.UtcNow
+                                token
 
                         Expect.equal
                             (VerificationSupport.position verified).Sequence
@@ -237,7 +250,13 @@ let tests =
                             "Next writer proceeds"
 
                         let! head =
-                            Verification.verify database.OwnerSource database.MasterKey None token
+                            Verification.verify
+                                database.AdminSource
+                                database.MasterKey
+                                None
+                                None
+                                System.DateTimeOffset.UtcNow
+                                token
 
                         Expect.equal
                             (VerificationSupport.position head).Sequence
@@ -362,7 +381,13 @@ let tests =
                             "SQLSTATE is definite"
 
                         let! head =
-                            Verification.verify database.OwnerSource database.MasterKey None token
+                            Verification.verify
+                                database.AdminSource
+                                database.MasterKey
+                                None
+                                None
+                                System.DateTimeOffset.UtcNow
+                                token
 
                         Expect.equal
                             (VerificationSupport.position head).Sequence
@@ -450,6 +475,7 @@ let tests =
                                         OperationStorage.append
                                             connection
                                             database.Cipher
+                                            PostgresFixture.ledgerKey
                                             (RetainedOperation.restore root
                                              |> Result.defaultWith (sprintf "%A" >> failtest))
                                             token
@@ -465,7 +491,7 @@ let tests =
                         do!
                             sql
                                 database
-                                "DO $test$ DECLARE original text; changed text; BEGIN SELECT pg_get_functiondef(oid) INTO STRICT original FROM pg_proc WHERE pronamespace='claimgrind'::regnamespace AND proname='append_operation'; changed:=replace(original,'IF p_sequence<>head.sequence+1 OR p_previous_hash<>head.entry_hash THEN RAISE EXCEPTION ''operation does not extend the current head'' USING ERRCODE=''CC001''; END IF;',''); IF changed=original THEN RAISE EXCEPTION 'negative control did not remove the head guard'; END IF; EXECUTE changed; END $test$"
+                                "DO $test$ DECLARE original text; changed text; BEGIN SELECT pg_get_functiondef(oid) INTO STRICT original FROM pg_proc WHERE pronamespace='claimgrind'::regnamespace AND proname='accept_operation'; changed:=replace(original,'IF p_sequence<>head.sequence+1 OR p_previous_hash<>head.entry_hash THEN RAISE EXCEPTION ''operation does not extend the current head'' USING ERRCODE=''CC001''; END IF;',''); IF changed=original THEN RAISE EXCEPTION 'negative control did not remove the head guard'; END IF; EXECUTE changed; END $test$"
 
                         let! childGuarded = attempt ()
 
@@ -486,7 +512,13 @@ let tests =
                             "Removing both owned structural safeguards admits the same gap"
 
                         let! finding =
-                            Verification.verify database.OwnerSource database.MasterKey None token
+                            Verification.verify
+                                database.AdminSource
+                                database.MasterKey
+                                None
+                                None
+                                System.DateTimeOffset.UtcNow
+                                token
 
                         match finding with
                         | VerificationResult.Diverged _ -> ()
@@ -532,15 +564,31 @@ let tests =
                                                 actor
                                                 tx
                                                 (caseTarget database.Fixture "synthetic-snapshot")
+                                    Requester = ignore
                                     CancellationToken = token
                                 }
 
                         do! waitForWaiter database
 
+                        // People change through an accepted revocation while the read waits,
+                        // so its projection stays consistent with accepted history.
+                        let! revoked =
+                            grant
+                                actor
+                                (id database.Fixture 21)
+                                database.Fixture.Owner
+                                {
+                                    Role = Role.CaseHandler
+                                    Scope = GrantTarget.Installation
+                                }
+                                false
+
+                        acceptedPeople revoked
+
                         let! _ =
                             DatabaseSession.execute
                                 holder
-                                "UPDATE claimgrind.cases SET snapshot=convert_to(replace(convert_from(snapshot,'UTF8'), 'Synthetic Policy', 'Changed synthetic'),'UTF8'); DELETE FROM claimgrind.grants WHERE role='CASE_HANDLER'"
+                                "UPDATE claimgrind.cases SET snapshot=convert_to(replace(convert_from(snapshot,'UTF8'), 'Synthetic Policy', 'Changed synthetic'),'UTF8')"
                                 [||]
                                 token
 
@@ -562,6 +610,7 @@ let tests =
                                                 actor
                                                 tx
                                                 (caseTarget database.Fixture "synthetic-snapshot")
+                                    Requester = ignore
                                     CancellationToken = token
                                 }
 
@@ -688,7 +737,7 @@ let encryptionBudget =
 
                         let! _ =
                             RegisterMaintenanceStore.change
-                                database.OwnerSource
+                                database.AdminSource
                                 database.MasterKey
                                 (MaintenanceChange.Acquire(0L, pause))
                                 token
@@ -697,7 +746,7 @@ let encryptionBudget =
 
                         use owner =
                             new ClaimGrind.Application.Administration.Administration(
-                                PostgresFixture.ownerConnectionString database,
+                                PostgresFixture.adminConnectionString database,
                                 "test",
                                 database.MasterKey
                             )

@@ -250,7 +250,7 @@ let internal summaries fixture =
             "Fresh directory snapshots recompute scoped counts"
     }
 
-let internal corruptAssignment fixture =
+let internal contradictedServiceGrant fixture =
     task {
         let! owner = caseWorker fixture
 
@@ -292,6 +292,7 @@ let internal corruptAssignment fixture =
             fixture.Store.Write
                 {
                     WriteOperation.RequiresEncryption = false
+                    Requester = ignore
                     CancellationToken = token
                     Work =
                         fun tx ->
@@ -334,53 +335,27 @@ let internal corruptAssignment fixture =
             (Ok(Verdict.Proceed()))
             "The negative control really creates an inadmissible recognized assignment"
 
+        // The service's own rows now contradict its accepted history, so every read it makes
+        // fails as an integrity fault instead of showing or vetoing the injected role.
+        let integrity outcome message =
+            match outcome with
+            | Outcome.Failed CoreFault.StoreIntegrityError -> ()
+            | other -> failtestf "%s: %A" message other
+
         let! after = Service.context core () token
-
-        match successful after with
-        | {
-              Requester = RequesterState.Active context
-          } ->
-            Expect.equal
-                context.Roles
-                [
-                    {
-                        Role = Role.DataSteward
-                        Installation = false
-                        CaseCount = 1L
-                    }
-                ]
-                "Own assignment labels retain recognized invalid roles without granting their rights"
-
-            Expect.isEmpty
-                context.Capability
-                "Assignment display does not manufacture authorization"
-
-            Expect.isFalse
-                context.HasScopedCases
-                "Filtered scope visibility still vetoes the inadmissible service role"
-        | other -> failtestf "Assigned state is distinct from eligibility: %A" other
+        integrity after "The requester context refuses rows that contradict accepted history"
 
         let! denied = Service.get core { Target = CaseSelector.Id case.CaseId } token
-
-        Expect.equal
-            denied
-            (Outcome.Rejected(Refusal.Access AccessRefusal.ResourceUnavailable))
-            "Existing loaded-scope security veto is unchanged"
+        integrity denied "A case read refuses rows that contradict accepted history"
 
         let! hidden =
             Service.list core (Inputs.caseListPage { AfterCursor = None; Limit = 50 }) token
 
-        Expect.equal
-            hidden
-            (Outcome.Rejected(Refusal.Access(AccessRefusal.NotAuthorized Capability.ReadCase)))
-            "Assignment state does not add case-list visibility"
+        integrity hidden "A case list refuses rows that contradict accepted history"
 
         let! person = directory owner service
 
-        Expect.equal
-            person.State
-            AccountState.Active
-            "Directory matches caller context assignment state"
+        Expect.equal person.State AccountState.Active "The Owner's directory still lists the person"
 
         Expect.equal
             person.Roles
@@ -419,21 +394,22 @@ let internal corruptAssignment fixture =
                 }
                 token
 
-        Expect.equal
-            (successful grants).Actor
-            person
-            "Grant review retains the same actor state and bounded summary"
+        integrity grants "Grant review offers no controls for rows that contradict accepted history"
 
+        // Submitted directly: the fixture's own review read would already fail closed.
         let! rejected =
-            grant
+            Service.executeSubmission
                 owner
-                (id fixture 1032)
-                service
-                {
-                    Role = Role.DataSteward
-                    Scope = GrantTarget.caseId case.CaseId
-                }
-                false
+                (ClaimGrind.TestSupport.Submissions.create
+                    "people.revoke"
+                    (id fixture 1032)
+                    (Binding.People(actorId, Revision.create 1L |> Option.get))
+                    (ClaimGrind.TestSupport.Submissions.grant
+                        {
+                            Role = Role.DataSteward
+                            Scope = GrantTarget.caseId case.CaseId
+                        }))
+                token
 
         Expect.equal
             rejected.Outcome

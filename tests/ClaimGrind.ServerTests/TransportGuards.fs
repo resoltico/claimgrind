@@ -216,6 +216,7 @@ let private requestOutcome ending =
                     RouteSupport.reply
                         {
                             Class = ReplyKind.Accepted
+                            Fault = None
                             Wire = ClaimGrind.Json.JsonValue.Null
                         }
                         current

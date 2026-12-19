@@ -126,6 +126,7 @@ let tests =
                     database.Fixture.Store.Read
                         {
                             Work = (fun tx -> WorkReads.assignedAccounts tx pairs)
+                            Requester = ignore
                             CancellationToken = token
                         }
                     |> Async.AwaitTask

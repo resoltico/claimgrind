@@ -74,20 +74,14 @@ let private assertDisabledHost
         let assets = Directory.CreateTempSubdirectory "claimgrind-disabled-digest-"
 
         try
-            use certificate = ProbeHttpsFixture.certificate ()
-
             let configuration =
-                { TestServerFixture.configuration certificate with
+                { TestServerFixture.configuration with
                     KeyRingDirectory = assets
                 }
 
             let host configuration =
                 let builder =
-                    HostProgram.configuredBuilder
-                        assets.FullName
-                        configuration
-                        TestServerFixture.oidc
-                        runtime
+                    HostProgram.configuredBuilder configuration TestServerFixture.oidc runtime
 
                 builder.WebHost.UseTestServer() |> ignore
                 builder.Build()
@@ -135,7 +129,9 @@ let private integration
         let! initial = bootstrap database.Fixture |> Async.AwaitTask
 
         let! runtimeWitness, witnessOwner =
-            PostgresFixture.setupWitness witnessDatabase token |> Async.AwaitTask
+            // The digest scenarios simulate a week of business days.
+            PostgresFixture.setupWitnessForSimulatedDays witnessDatabase token
+            |> Async.AwaitTask
 
         use independent = NpgsqlDataSource.Create witnessOwner
 
@@ -161,6 +157,7 @@ let private integration
                 database.RuntimeSource,
                 database.Installation,
                 database.Cipher,
+                PostgresFixture.ledgerKey,
                 Transactions.timeouts,
                 ?caseReferenceEntropy = entropy,
                 witness = (evidence, enrolled)
@@ -418,6 +415,7 @@ let private integration
                 singleConnection.ConnectionString
                 runtimeWitness
                 database.MasterKey
+                PostgresFixture.ledgerKey
                 token
 
         let! first = openWitnessed () |> Async.AwaitTask
@@ -474,6 +472,7 @@ let private integration
                     ClaimGrind.Server.Composition.Runtime.openConnection
                         runtimeConnection
                         database.MasterKey
+                        PostgresFixture.ledgerKey
                         token
 
                 use unwitnessed =
@@ -762,6 +761,8 @@ let private integration
                     DigestStorage.authorize
                         runtimeSource
                         installation
+                        database.Cipher
+                        database.LedgerKey
                         clockZone
                         config.Time
                         previous
@@ -782,10 +783,61 @@ let private integration
                     previouslyEligible
                     "Swapping equal-count work leaves the candidate identity unchanged"
 
+                // A recipient address that disagrees with accepted history must stop authorization
+                // before any attempt or disclosure is recorded, instead of redirecting the digest.
+                let redirect address =
+                    task {
+                        use! connection = database.OwnerSource.OpenConnectionAsync()
+
+                        let! previous =
+                            DatabaseSession.rows
+                                connection
+                                "UPDATE claimgrind.actors a SET digest_email=$2 FROM claimgrind.actors old WHERE a.actor_id=$1 AND old.actor_id=a.actor_id RETURNING old.digest_email"
+                                [| box workerId; DatabaseSession.parameter address |]
+                                token
+
+                        return DatabaseSession.optional<string> 0 (List.exactlyOne previous)
+                    }
+
+                let! original = redirect (Some "redirect@attacker.example.test")
+                let! attemptsBefore = recorded database
+
+                let! redirected =
+                    task {
+                        try
+                            let! _ =
+                                DigestStorage.authorize
+                                    runtimeSource
+                                    installation
+                                    database.Cipher
+                                    database.LedgerKey
+                                    clockZone
+                                    config.Time
+                                    reached
+                                    (actorId workerId)
+                                    token
+
+                            return false
+                        with :? RecordCorruptException ->
+                            return true
+                    }
+
+                Expect.isTrue redirected "A tampered recipient address is an integrity failure"
+                let! attemptsAfter = recorded database
+
+                Expect.equal
+                    attemptsAfter
+                    attemptsBefore
+                    "No attempt is authorized for a tampered recipient"
+
+                let! _ = redirect original
+
                 let! authorized =
                     DigestStorage.authorize
                         runtimeSource
                         installation
+                        database.Cipher
+                        database.LedgerKey
                         clockZone
                         config.Time
                         reached
@@ -873,6 +925,8 @@ let private integration
                                 DigestStorage.authorize
                                     uncertainPrimary
                                     installation
+                                    database.Cipher
+                                    database.LedgerKey
                                     clockZone
                                     config.Time
                                     nextOccurrence
@@ -921,6 +975,8 @@ let private integration
                     DigestDispatch.run
                         runtimeSource
                         installation
+                        database.Cipher
+                        database.LedgerKey
                         clockZone
                         config.Time
                         (uncertainWitness, generation)
@@ -1303,7 +1359,7 @@ let private integration
                 let! _ = verified database
 
                 let! checkpoint =
-                    LedgerAdministration.head database.OwnerSource database.MasterKey token
+                    LedgerAdministration.head database.AdminSource database.MasterKey token
 
                 do! enterMaintenance database
 
@@ -1313,7 +1369,7 @@ let private integration
 
                 let! rebuilt =
                     ProjectionRebuild.rebuild
-                        database.OwnerSource
+                        database.AdminSource
                         database.MasterKey
                         checkpoint
                         maintenance

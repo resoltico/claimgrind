@@ -848,7 +848,7 @@ let private maximumKestrelFrame () =
     task {
         use certificate = ProbeHttpsFixture.certificate ()
         let origin = Uri "https://probe.localhost:9443"
-        let baseConfiguration = TestServerFixture.configuration certificate
+        let baseConfiguration = TestServerFixture.configuration
 
         let configuration =
             { baseConfiguration with
@@ -875,6 +875,9 @@ let private maximumKestrelFrame () =
 
         builder.Services.AddAntiforgery() |> ignore
         RateLimits.configure configuration.RequestGate builder.Services
+
+        builder.Services.AddSingleton(PrincipalTagger(fun _ -> "synthetic-tag"))
+        |> ignore
 
         let authentication =
             { new IAuthenticationService with

@@ -351,11 +351,12 @@ let private qualify () =
 
         do! fixture.StopAndCaptureWeb(TimeSpan.FromSeconds 30.)
 
-        let logs = Path.Combine(fixture.Directory, "web.stderr")
+        let logs = Path.Combine(fixture.Directory, "web-writer.stderr")
 
-        Expect.isFalse
-            ((File.ReadAllText logs).Contains hash)
-            "Transfer digests stay out of request logs"
+        for name in [ "web.stderr"; "web-writer.stderr" ] do
+            Expect.isFalse
+                ((File.ReadAllText(Path.Combine(fixture.Directory, name))).Contains hash)
+                "Transfer digests stay out of front and writer request logs"
 
         let requestsFor (operationId: string) =
             File.ReadLines logs

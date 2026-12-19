@@ -207,6 +207,49 @@ let private suspendedBody () =
             "The provider deadline covers body reads"
     }
 
+/// A token naming an unknown key asks for a refresh (RefreshOnIssuerKeyNotFound). Such requests
+/// cannot drive the provider faster than one metadata fetch per two seconds, however many arrive.
+let private unknownKeyRefreshBounded () =
+    task {
+        let authority = Uri "https://synthetic.example/"
+        let clock = Clock()
+        use handler = new DiscoveryHandler(authority, true)
+
+        use issuer =
+            new IssuerMetadata(configuration authority, new HttpClient(handler, false), clock)
+
+        let manager =
+            issuer
+            :> Microsoft.IdentityModel.Protocols.IConfigurationManager<
+                Microsoft.IdentityModel.Protocols.OpenIdConnect.OpenIdConnectConfiguration
+                >
+
+        let! _ = manager.GetConfigurationAsync CancellationToken.None
+        let loaded = handler.Observed.Length
+
+        for _ in 1..50 do
+            manager.RequestRefresh()
+            let! _ = manager.GetConfigurationAsync CancellationToken.None
+            ()
+
+        Expect.equal
+            handler.Observed.Length
+            loaded
+            "Refresh requests within the floor fetch nothing"
+
+        clock.Advance 2L
+        manager.RequestRefresh()
+        let! _ = manager.GetConfigurationAsync CancellationToken.None
+        Expect.equal handler.Observed.Length (2 * loaded) "A refresh after the floor fetches once"
+
+        for _ in 1..50 do
+            manager.RequestRefresh()
+            let! _ = manager.GetConfigurationAsync CancellationToken.None
+            ()
+
+        Expect.equal handler.Observed.Length (2 * loaded) "The floor restarts at each fetch"
+    }
+
 [<Tests>]
 let tests =
     testList
@@ -216,4 +259,7 @@ let tests =
             testTask "outage and restoration use the same lifecycle" { do! outage () }
             testTask "missing trust evidence fails closed" { do! missingLogout () }
             testTask "a stalled body reaches a bounded dependency outcome" { do! suspendedBody () }
+            testTask "unknown-key refresh requests are rate limited" {
+                do! unknownKeyRefreshBounded ()
+            }
         ]

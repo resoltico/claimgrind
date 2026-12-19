@@ -50,6 +50,7 @@ let internal ledgerHead fixture =
                                         Refusal.Access AccessRefusal.ResourceUnavailable
                                     )
                             })
+                    Requester = ignore
                     CancellationToken = CancellationToken.None
                 }
             )
@@ -399,6 +400,7 @@ let internal peopleGrantReview fixture =
         let! read =
             fixture.Store.Read
                 {
+                    Requester = ignore
                     CancellationToken = CancellationToken.None
                     Work = fun tx -> PersonAcquisition.principal tx target
                 }

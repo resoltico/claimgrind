@@ -532,6 +532,7 @@ let private concurrentSnapshot (database: PostgresFixture.Database) =
 
         let actor =
             Service.create
+                ignore
                 BuildIdentity.current.Version
                 database.Fixture.InstallationId
                 (store :> IStore)

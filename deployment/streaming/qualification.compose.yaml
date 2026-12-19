@@ -1,6 +1,6 @@
 # Synthetic TLS relay for local fault qualification. No relay port is published.
 services:
-  web:
+  writer:
     environment:
       CLAIMGRIND_DIGEST_SMTP_HOST: relay
       CLAIMGRIND_DIGEST_SMTP_PORT: "1465"

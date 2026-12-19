@@ -169,17 +169,6 @@ module internal PartProjections =
         task {
             do! personIdentity connection row token
             do! personGrants connection row token
-            let actor = row.Actor
-
-            if row.ProfileErasure.IsSome then
-                let! _ =
-                    DatabaseSession.execute
-                        connection
-                        "SELECT claimgrind.clear_owner('PROFILE',$1)"
-                        [| box (ActorId.value actor.ActorId) |]
-                        token
-
-                ()
         }
 
     let reportDateColumns =
@@ -429,15 +418,6 @@ module internal PartProjections =
                         DatabaseSession.execute connection sql [| box (CaseId.value id) |] token
 
                     ()
-
-                let! _ =
-                    DatabaseSession.execute
-                        connection
-                        "SELECT claimgrind.clear_owner('FAMILY',$1)"
-                        [| box (CaseId.value id) |]
-                        token
-
-                ()
         }
 
     let summary connection id token =

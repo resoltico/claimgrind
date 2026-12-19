@@ -205,13 +205,15 @@ type internal RecoveryWitness(source: NpgsqlDataSource, installationId: Guid) =
 
     member this.IsActive(primary, token) = active (this.Admission(primary, token))
 
-    member _.Acknowledge(primary, token) =
-        active
-        <| call
+    /// The runtime login reads the witness's anchors through its definer function.
+    member _.Source = source
+
+    member _.Acknowledge(primary, position: DisclosureStorage.DisclosurePosition, token) =
+        call
             admission
             primary
-            "SELECT claimgrind_witness.acknowledge_disclosure($1,$2,$3,$4,$5,$6::pg_lsn)"
-            [| box primary.Flushed |]
+            "SELECT claimgrind_witness.acknowledge_disclosure($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8)"
+            [| box primary.Flushed; box position.Id; box position.Hash |]
             token
 
     member _.DispatchOpen(primary, scheduled: DateOnly, token) =
@@ -223,13 +225,35 @@ type internal RecoveryWitness(source: NpgsqlDataSource, installationId: Guid) =
             [| box scheduled |]
             token
 
-    member _.AcknowledgeDispatch(primary, scheduled: DateOnly, authorized: DateOnly, token) =
-        active
-        <| call
+    member _.AcknowledgeDispatch
+        (
+            primary,
+            scheduled: DateOnly,
+            authorized: DateOnly,
+            position: DisclosureStorage.DisclosurePosition,
+            token
+        ) =
+        call
             admission
             primary
-            "SELECT claimgrind_witness.acknowledge_dispatch($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8)"
-            [| box primary.Flushed; box scheduled; box authorized |]
+            "SELECT claimgrind_witness.acknowledge_dispatch($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9,$10)"
+            [|
+                box primary.Flushed
+                box scheduled
+                box authorized
+                box position.Id
+                box position.Hash
+            |]
+            token
+
+    /// Anchors the committed ledger head. The witness refuses a lower sequence, another hash at
+    /// the anchored one, or a flushed position behind one already acknowledged.
+    member _.AcknowledgeLedger(primary, sequence: int64, hash: byte array, token) =
+        call
+            admission
+            primary
+            "SELECT claimgrind_witness.acknowledge_ledger($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8)"
+            [| box primary.Flushed; box sequence; box hash |]
             token
 
     interface IDisposable with
@@ -239,6 +263,41 @@ type internal RecoveryWitness(source: NpgsqlDataSource, installationId: Guid) =
             finally
                 admission.Dispose()
                 observation.Dispose()
+
+module internal WitnessAcknowledgement =
+    /// The witness refuses a flushed position below one it recorded, which a rolled-back primary
+    /// reports. Concurrent requests can reach the witness in another order than they read the
+    /// position, so a refusal is retried with a fresh read of the same primary: a primary that was
+    /// not rolled back has since flushed at least as far as any position acknowledged before it.
+    let withFreshPosition
+        (refresh: unit -> Threading.Tasks.Task<WitnessPrimary>)
+        (admitted: WitnessPrimary)
+        (first: WitnessPrimary)
+        (attempt: WitnessPrimary -> Threading.Tasks.Task<WitnessAdmission>)
+        =
+        task {
+            let mutable primary = first
+            let mutable result = WitnessAdmission.Inactive
+            let mutable remaining = 3
+
+            while remaining > 0 do
+                remaining <- remaining - 1
+
+                if WitnessPrimary.samePrimary admitted primary then
+                    let! admission = attempt primary
+                    result <- admission
+
+                    if admission = WitnessAdmission.Inactive && remaining > 0 then
+                        let! next = refresh ()
+                        primary <- next
+                    else
+                        remaining <- 0
+                else
+                    result <- WitnessAdmission.Inactive
+                    remaining <- 0
+
+            return result
+        }
 
 module internal WitnessEnrollment =
     let enroll (source: NpgsqlDataSource) (witness: NpgsqlDataSource) installation token =
@@ -286,8 +345,8 @@ module internal WitnessEnrollment =
                                         connection
                                         """INSERT INTO claimgrind_witness.installations(
                                                installation,generation,system_id,timeline,primary_id,
-                                               admitted_sequence,admitted_hash,expiry_floor_ticks)
-                                       SELECT $1,$2,$3,$4,$5,$6,$7,$8 WHERE current_setting('fsync')='on'
+                                               admitted_sequence,admitted_hash,expiry_floor_ticks,trail_months)
+                                       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9 WHERE current_setting('fsync')='on'
                                        ON CONFLICT DO NOTHING"""
                                         [|
                                             box installation
@@ -300,6 +359,7 @@ module internal WitnessEnrollment =
                                             DatabaseSession.parameter (
                                                 checkpoint.ExpiredBefore |> Option.map _.UtcTicks
                                             )
+                                            box (int16 DisclosureTrail.retentionMonths)
                                         |]
                                         token
 

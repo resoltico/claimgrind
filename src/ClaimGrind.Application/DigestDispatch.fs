@@ -10,6 +10,8 @@ module internal DigestDispatch =
     let run
         source
         installation
+        cipher
+        signer
         zone
         time
         ((witness: RecoveryWitness), admitted)
@@ -34,14 +36,33 @@ module internal DigestDispatch =
                     FailureDiagnostics.report error
             }
 
+        // The authorization's evidence can be older than positions other requests acknowledged
+        // since, so the dispatch is acknowledged at a fresh flushed position of the same primary.
         let acknowledge (authorization: DigestStorage.Authorization) ct =
             if WitnessPrimary.samePrimary admitted authorization.Evidence then
-                witness.AcknowledgeDispatch(
-                    authorization.Evidence,
-                    authorization.Occurrence.ScheduledDate,
-                    authorization.BusinessDate,
-                    ct
-                )
+                task {
+                    let refresh () =
+                        DatabaseSession.read source ct (fun connection ->
+                            WitnessPrimary.read connection ct)
+
+                    let! current = refresh ()
+
+                    let! acknowledged =
+                        WitnessAcknowledgement.withFreshPosition
+                            refresh
+                            admitted
+                            current
+                            (fun primary ->
+                                witness.AcknowledgeDispatch(
+                                    primary,
+                                    authorization.Occurrence.ScheduledDate,
+                                    authorization.BusinessDate,
+                                    authorization.Trail,
+                                    ct
+                                ))
+
+                    return acknowledged = WitnessAdmission.Active
+                }
             else
                 Task.FromResult false
 
@@ -92,6 +113,8 @@ module internal DigestDispatch =
                                     DigestStorage.authorize
                                         source
                                         installation
+                                        cipher
+                                        signer
                                         zone
                                         time
                                         occurrence

@@ -12,7 +12,6 @@ module internal ExecutionEnvironment =
     let requester (tx: ReadTx) principal =
         task {
             let! person = PersonAcquisition.principal tx principal
-            person |> Option.iter (fun person -> tx.RequesterResolved person.Id)
             let view = person |> Option.map Person.access |> AccessView.ofActor
             return! AccessReads.admitRequester tx principal view
         }
@@ -190,12 +189,11 @@ module internal ExecutionEnvironment =
                 let! counts =
                     DatabaseSession.rows
                         tx.Connection
-                        "SELECT (SELECT count(*)::integer FROM claimgrind.actors),(SELECT count(*)::integer FROM claimgrind.actors a JOIN claimgrind.grants g USING(actor_id) WHERE a.enabled AND a.principal_kind=$1 AND g.role=$2 AND g.case_id IS NULL)"
-                        [|
-                            box (Vocabulary.token PrincipalKind.vocabulary PrincipalKind.Human)
-                            box (Role.token Role.Owner)
-                        |]
+                        "SELECT count(*)::integer FROM claimgrind.actors"
+                        [||]
                         tx.CancellationToken
+
+                let! owners = PersonAcquisition.enabledHumanOwners tx
 
                 let current = person |> Option.map _.Actor.Principal
 
@@ -214,7 +212,7 @@ module internal ExecutionEnvironment =
                         Maintenance = maintenance
                         TargetCases = cases
                         ActorCount = DatabaseSession.value<int> 0 counts.Head
-                        EnabledHumanOwners = DatabaseSession.value<int> 1 counts.Head
+                        EnabledHumanOwners = owners
                         TargetPrincipal = current |> Option.orElse proposed
                         PrincipalOwner = owner
                     }

@@ -35,13 +35,10 @@ let private assetDirectory () =
     else
         WebStartupDiagnostics.refuse WebStartupProblem.AssetsMissing
 
-let private writeHostFailure context reason =
-    task {
-        HttpHeaders.noStore context
-        do! (RouteSupport.hostFailure context reason).ExecuteAsync(context)
-    }
-
-let private configureKestrel (configuration: WebConfiguration) (builder: WebApplicationBuilder) =
+let private configureFrontKestrel
+    (configuration: FrontConfiguration)
+    (builder: WebApplicationBuilder)
+    =
     builder.WebHost.ConfigureKestrel(fun options ->
         options.AddServerHeader <- false
         options.Limits.MaxRequestBodySize <- int64 Limits.MaximumRequestBytes
@@ -50,16 +47,53 @@ let private configureKestrel (configuration: WebConfiguration) (builder: WebAppl
             configuration.Binding.ListenAddress,
             configuration.Binding.ListenPort,
             fun listen ->
+                listen.Protocols <- FrontProtocols.http
+
                 listen.UseHttps(
                     configuration.Certificate.Leaf,
-                    fun https -> https.ServerCertificateChain <- configuration.Certificate.Chain
+                    fun https ->
+                        https.ServerCertificateChain <- configuration.Certificate.Chain
+                        https.SslProtocols <- FrontProtocols.tls
+
+                        match FrontProtocols.policy (OperatingSystem.IsLinux()) with
+                        | Some policy ->
+                            https.OnAuthenticate <-
+                                fun _ options -> options.CipherSuitesPolicy <- policy
+                        | None -> ()
                 )
                 |> ignore
         ))
     |> ignore
 
-let private configureAntiforgery directory issuer idle sessions (services: IServiceCollection) =
-    SessionKeys.configure directory issuer idle sessions services
+/// The writer listens only on its Unix socket and admits only the configured front user.
+let private configureWriterKestrel
+    (configuration: WriterConfiguration)
+    (builder: WebApplicationBuilder)
+    =
+    if File.Exists configuration.Socket then
+        File.Delete configuration.Socket
+
+    builder.WebHost.ConfigureKestrel(fun options ->
+        options.AddServerHeader <- false
+        options.Limits.MaxRequestBodySize <- int64 Limits.MaximumRequestBytes
+
+        options.ListenUnixSocket(
+            configuration.Socket,
+            fun listen ->
+                listen.Use(WriterTransport.admitPeer Console.Error configuration.PeerUser)
+                |> ignore
+        ))
+    |> ignore
+
+let private configureAntiforgery
+    directory
+    keyRing
+    issuer
+    idle
+    sessions
+    (services: IServiceCollection)
+    =
+    SessionKeys.configure directory keyRing issuer idle sessions services
 
     services.AddAntiforgery(fun options ->
         options.HeaderName <- RequestGate.antiforgeryHeader
@@ -73,21 +107,23 @@ let private configureAntiforgery directory issuer idle sessions (services: IServ
     |> ignore
 
 let private requireTrustedConnection
-    (configuration: WebConfiguration)
+    (configuration: FrontConfiguration)
     (context: HttpContext)
     (next: RequestDelegate)
     : Task =
     (task {
-        if RequestGate.trustedConnection configuration.Binding context then
-            do! next.Invoke(context)
-        else
-            do! writeHostFailure context HostFailureReason.ConnectionRejected
+        match RequestGate.connection configuration.Binding context with
+        | Ok() -> do! next.Invoke(context)
+        | Error failure ->
+            HttpHeaders.noStore context
+            do! (RouteSupport.gateFailure context failure).ExecuteAsync(context)
     }
     :> Task)
 
 let private openRuntime
-    (configuration: WebConfiguration)
+    (configuration: WriterConfiguration)
     (masterKey: MasterKey)
+    (ledgerKey: LedgerSigningKey)
     (ct: CancellationToken)
     =
     task {
@@ -96,6 +132,7 @@ let private openRuntime
                 configuration.ConnectionString
                 configuration.WitnessConnectionString
                 masterKey
+                ledgerKey
                 ct
 
         match opened with
@@ -105,27 +142,27 @@ let private openRuntime
         | Error reason -> return WebStartupDiagnostics.refuse (WebStartupProblem.RuntimeOpen reason)
     }
 
+/// The writer's services; the caller chooses its listener.
 let internal configuredBuilder
-    assets
-    (configuration: WebConfiguration)
+    (configuration: WriterConfiguration)
     (oidc: OidcConfiguration)
     (runtime: IRuntime)
     =
-    let builder =
-        WebApplication.CreateBuilder(WebApplicationOptions(WebRootPath = assets))
+    let builder = WebApplication.CreateBuilder()
 
     builder.Logging.ClearProviders() |> ignore
     builder.Logging.AddProvider(new FrameworkExceptionLog(Console.Error)) |> ignore
-    configureKestrel configuration builder
 
     configureAntiforgery
         configuration.KeyRingDirectory
+        (KeyRingSeal(runtime.SealKeyRing, runtime.OpenKeyRing))
         oidc.Issuer
         configuration.SessionIdle
         runtime.Sessions
         builder.Services
 
     AuthMiddleware.configure oidc configuration.SessionAbsolute builder.Services
+    builder.Services.AddSingleton(PrincipalTagger runtime.PrincipalTag) |> ignore
 
     RateLimits.configure configuration.RequestGate builder.Services
     MetricExport.configure configuration.MetricsHost builder.Services
@@ -153,12 +190,31 @@ let internal configuredBuilder
     builder.Services.AddAuthorization() |> ignore
     builder
 
-let private configureRoutes
-    (files: PublicAssets.Inventory)
-    (configuration: WebConfiguration)
+let private healthRoutes (application: WebApplication) readiness =
+    for probe in HostPaths.health do
+        application.Use(
+            Func<HttpContext, RequestDelegate, Task>(
+                HostRoutes.health
+                    probe.Route.Path
+                    (probe.Target = HealthTarget.Live)
+                    (readiness probe)
+            )
+        )
+        |> ignore
+
+/// The writer's pipeline: the front's ingress facts first, then every credential gate unchanged.
+let private configureWriterRoutes
+    (configuration: WriterConfiguration)
     (runtime: IRuntime)
     (application: WebApplication)
     =
+    application.Use(
+        Func<HttpContext, RequestDelegate, Task>(
+            WriterTransport.requestFacts configuration.Binding.Origin
+        )
+    )
+    |> ignore
+
     application.Use(
         Func<HttpContext, RequestDelegate, Task>(fun context next ->
             HttpHeaders.register configuration.Binding.Origin context
@@ -168,7 +224,10 @@ let private configureRoutes
 
     application.Use(
         Func<HttpContext, RequestDelegate, Task>(
-            RequestLog.middlewareWithEdge configuration.EdgeCredential Console.Error
+            RequestLog.middlewareWith
+                RequestLog.Upstream.Front
+                WriterTransport.forwardedRequestId
+                Console.Error
         )
     )
     |> ignore
@@ -178,16 +237,6 @@ let private configureRoutes
             RouteSupport.handleFailures Console.Error application.Lifetime.ApplicationStopping
         )
     )
-    |> ignore
-
-    application.Use(
-        Func<HttpContext, RequestDelegate, Task>(requireTrustedConnection configuration)
-    )
-    |> ignore
-
-    let publicFiles = HostRoutes.publicAssets files application
-
-    application.Use(Func<HttpContext, RequestDelegate, Task>(HostRoutes.publicDocument publicFiles))
     |> ignore
 
     let stopping = application.Lifetime.ApplicationStopping
@@ -216,22 +265,13 @@ let private configureRoutes
         age |> Option.iter (WebMetrics.observationAge dependency)
         ready
 
-    for probe in HostPaths.health do
-        let readiness =
-            match probe.Target with
-            | HealthTarget.Live -> fun () -> true
-            | HealthTarget.Ready ->
-                fun () -> runtime.Accepting && primary.IsReady && recovery.IsReady
-            | HealthTarget.Primary -> fun () -> snapshot probe.Name primary
-            | HealthTarget.Recovery -> fun () -> snapshot probe.Name recovery
-            | HealthTarget.Identity -> fun () -> snapshot probe.Name identity
-
-        application.Use(
-            Func<HttpContext, RequestDelegate, Task>(
-                HostRoutes.health probe.Route.Path (probe.Target = HealthTarget.Live) readiness
-            )
-        )
-        |> ignore
+    healthRoutes application (fun probe ->
+        match probe.Target with
+        | HealthTarget.Live -> fun () -> true
+        | HealthTarget.Ready -> fun () -> runtime.Accepting && primary.IsReady && recovery.IsReady
+        | HealthTarget.Primary -> fun () -> snapshot probe.Name primary
+        | HealthTarget.Recovery -> fun () -> snapshot probe.Name recovery
+        | HealthTarget.Identity -> fun () -> snapshot probe.Name identity)
 
     application.Use(Func<HttpContext, RequestDelegate, Task>(RateLimits.ingress))
     |> ignore
@@ -243,15 +283,77 @@ let private configureRoutes
     application.UseRateLimiter() |> ignore
     application.UseAuthorization() |> ignore
 
-    HostRoutes.map
-        publicFiles
+    HostRoutes.mapApplication
         configuration
         runtime.InstallationId
         None
         ClaimGrind.Server.ApiRoutes.route
-        (fun principal cancellation action -> runtime.WithActor(principal, cancellation, action))
+        (fun principal requester cancellation action ->
+            runtime.WithActor(principal, requester, cancellation, action))
         application
 
+    HostRoutes.mapMissing application
+
+/// The front's pipeline: TLS ingress, public documents, and relay of everything else to the writer.
+let private configureFrontRoutes
+    (files: PublicAssets.Inventory)
+    (configuration: FrontConfiguration)
+    (writer: WriterTransport.Client)
+    (application: WebApplication)
+    =
+    application.Use(
+        Func<HttpContext, RequestDelegate, Task>(fun context next ->
+            HttpHeaders.register configuration.Binding.Origin context
+            next.Invoke context)
+    )
+    |> ignore
+
+    application.Use(
+        Func<HttpContext, RequestDelegate, Task>(
+            RequestLog.middlewareWith
+                RequestLog.Upstream.Edge
+                (RequestLog.edgeRequestId configuration.EdgeCredential)
+                Console.Error
+        )
+    )
+    |> ignore
+
+    application.Use(
+        Func<HttpContext, RequestDelegate, Task>(
+            RouteSupport.handleFailures Console.Error application.Lifetime.ApplicationStopping
+        )
+    )
+    |> ignore
+
+    application.Use(
+        Func<HttpContext, RequestDelegate, Task>(requireTrustedConnection configuration)
+    )
+    |> ignore
+
+    let publicFiles = HostRoutes.publicAssets files application
+
+    application.Use(Func<HttpContext, RequestDelegate, Task>(HostRoutes.publicDocument publicFiles))
+    |> ignore
+
+    for probe in HostPaths.health do
+        if probe.Target = HealthTarget.Live then
+            application.Use(
+                Func<HttpContext, RequestDelegate, Task>(
+                    HostRoutes.health probe.Route.Path true (fun () -> true)
+                )
+            )
+            |> ignore
+
+    application.Use(Func<HttpContext, RequestDelegate, Task>(RateLimits.ingress))
+    |> ignore
+
+    application.Use(Func<HttpContext, RequestDelegate, Task>(ApiRoutes.ingress))
+    |> ignore
+
+    application.Use(Func<HttpContext, RequestDelegate, Task>(WriterTransport.relay writer))
+    |> ignore
+
+    HostRoutes.mapDocuments publicFiles application
 
 let private reportProblems problems =
     try
@@ -309,22 +411,21 @@ let internal withShutdown work shutdown reportShutdown =
 
 let private shutdownBudget = TimeSpan.FromSeconds 30.
 
-let private runAsync (ct: CancellationToken) =
+let private runWriterAsync (ct: CancellationToken) =
     task {
-        let configuration, key = Configuration.load ()
+        let configuration, key, ledgerKey = Configuration.loadWriter ()
 
         use key = key
+        // Every accepted write is signed, so the signing key lives as long as the runtime.
+        use ledgerKey = ledgerKey
         use _resources = Configuration.ownResources configuration
 
         let oidc = Option.get configuration.Oidc
 
-        let assets = assetDirectory ()
-        let files = PublicAssets.Inventory assets
-
         let! runtime =
             task {
                 try
-                    return! openRuntime configuration key ct
+                    return! openRuntime configuration key ledgerKey ct
                 finally
                     (key :> IDisposable).Dispose()
             }
@@ -346,8 +447,30 @@ let private runAsync (ct: CancellationToken) =
             task {
                 try
                     ct.ThrowIfCancellationRequested()
-                    let builder = configuredBuilder assets configuration oidc runtime
-                    builder.Services.AddSingleton files |> ignore
+
+                    let! auditor =
+                        Runtime.openAuditor runtime configuration.AuditorConnectionString ct
+
+                    use auditor =
+                        match auditor with
+                        | Ok auditor -> auditor
+                        | Error reason ->
+                            WebStartupDiagnostics.refuse (WebStartupProblem.RuntimeOpen reason)
+
+                    let builder = configuredBuilder configuration oidc runtime
+                    configureWriterKestrel configuration builder
+
+                    let audit =
+                        new AuditService(
+                            auditor.Check,
+                            configuration.AuditAuthorityInterval,
+                            configuration.AuditFullInterval,
+                            TimeProvider.System,
+                            Console.Error
+                        )
+
+                    do! audit.Startup ct
+                    builder.Services.AddHostedService<AuditService>(fun _ -> audit) |> ignore
 
                     builder.Services.Configure<HostOptions>(fun (options: HostOptions) ->
                         options.ShutdownTimeout <- shutdownBudget)
@@ -358,14 +481,18 @@ let private runAsync (ct: CancellationToken) =
                     use _hostStop =
                         application.Lifetime.ApplicationStopping.Register(Action beginStop)
 
-                    configureRoutes files configuration runtime application
-
-                    Console.WriteLine(
-                        "ClaimGrind Web login URL: "
-                        + configuration.Binding.Origin.GetLeftPart(UriPartial.Authority)
+                    configureWriterRoutes configuration runtime application
+                    do! application.StartAsync(ct)
+                    // Group members may connect; the peer check then admits only the front's user.
+                    File.SetUnixFileMode(
+                        configuration.Socket,
+                        UnixFileMode.UserRead
+                        ||| UnixFileMode.UserWrite
+                        ||| UnixFileMode.GroupRead
+                        ||| UnixFileMode.GroupWrite
                     )
 
-                    do! (application :> IHost).RunAsync(ct)
+                    do! application.WaitForShutdownAsync(ct)
                     return 0
                 with
                 | :? OperationCanceledException when ct.IsCancellationRequested -> return 0
@@ -408,15 +535,66 @@ let private runAsync (ct: CancellationToken) =
             return 3
     }
 
-let serve () =
-    use _diagnostics = StorageFailureLog.attach Console.Error
+let private runFrontAsync (ct: CancellationToken) =
+    task {
+        let configuration = Configuration.loadFront ()
+        use _resources = Configuration.ownFrontResources configuration
+        let assets = assetDirectory ()
+        let files = PublicAssets.Inventory assets
+        use writer = new WriterTransport.Client(configuration.Socket)
+
+        let builder =
+            WebApplication.CreateBuilder(WebApplicationOptions(WebRootPath = assets))
+
+        builder.Logging.ClearProviders() |> ignore
+        builder.Logging.AddProvider(new FrameworkExceptionLog(Console.Error)) |> ignore
+        configureFrontKestrel configuration builder
+        builder.Services.AddSingleton files |> ignore
+        builder.Services.AddSingleton<DynamicIngress>() |> ignore
+
+        builder.Services.Configure<HostOptions>(fun (options: HostOptions) ->
+            options.ShutdownTimeout <- shutdownBudget)
+        |> ignore
+
+        let application = builder.Build()
+        configureFrontRoutes files configuration writer application
+
+        Console.WriteLine(
+            "ClaimGrind Web login URL: "
+            + configuration.Binding.Origin.GetLeftPart(UriPartial.Authority)
+        )
+
+        try
+            do! (application :> IHost).RunAsync(ct)
+            return 0
+        with :? OperationCanceledException when ct.IsCancellationRequested ->
+            return 0
+    }
+
+let private hosted (run: CancellationToken -> Task<int>) =
     use _correlation = ClaimGrind.Application.Runtime.correlate (Guid.NewGuid())
     use lifetime = new ProcessLifetime()
 
     try
-        runAsync lifetime.Token |> _.GetAwaiter().GetResult()
+        run lifetime.Token |> _.GetAwaiter().GetResult()
     with :? OperationCanceledException when lifetime.Token.IsCancellationRequested ->
         0
+
+/// Neither server process runs privileged: a compromise would otherwise own its container or host.
+let internal refusePrivileged privileged =
+    if privileged then
+        WebStartupDiagnostics.refuse WebStartupProblem.PrivilegedProcess
+
+/// `serve`: the internet-facing front. It holds no storage login, key or identity secret.
+let serve () =
+    refusePrivileged Environment.IsPrivilegedProcess
+    hosted runFrontAsync
+
+/// `serve-writer`: storage, keys, sessions and identity, reachable only through the front.
+let serveWriter () =
+    refusePrivileged Environment.IsPrivilegedProcess
+    use _diagnostics = StorageFailureLog.attach Console.Error
+    hosted runWriterAsync
 
 let runCommand action =
     try

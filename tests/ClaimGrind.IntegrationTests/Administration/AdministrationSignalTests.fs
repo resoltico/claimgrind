@@ -45,13 +45,13 @@ let private signalled () =
                 AdministrationProcess.privateText
                     directory
                     "connection"
-                    (PostgresFixture.ownerConnectionString database)
+                    (PostgresFixture.adminConnectionString database)
 
             let! _ =
                 AdministrationProcess.invoke binary connection database.DataKeyFile [ "status" ] 0
 
             let! checkpoint =
-                LedgerAdministration.head database.OwnerSource database.MasterKey token
+                LedgerAdministration.head database.AdminSource database.MasterKey token
 
             let checkpointFile =
                 AdministrationProcess.privateText
@@ -86,7 +86,7 @@ let private signalled () =
             Expect.equal quiet "" "Business refusal is not a storage diagnostic"
 
             for signal in [ "INT"; "TERM" ] do
-                let! before = InstallationStatus.read database.OwnerSource database.MasterKey token
+                let! before = InstallationStatus.read database.AdminSource database.MasterKey token
                 use! holder = database.OwnerSource.OpenConnectionAsync()
                 use! held = holder.BeginTransactionAsync()
                 let! _ = Transactions.head holder token
@@ -114,7 +114,7 @@ let private signalled () =
                 let errors = child.StandardError.ReadToEndAsync()
 
                 try
-                    use! monitor = database.OwnerSource.OpenConnectionAsync()
+                    use! monitor = database.SuperuserSource.OpenConnectionAsync()
                     let timer = Stopwatch.StartNew()
                     let mutable waiting = false
 
@@ -174,7 +174,7 @@ let private signalled () =
                     do! held.RollbackAsync()
 
                     let! status =
-                        InstallationStatus.read database.OwnerSource database.MasterKey token
+                        InstallationStatus.read database.AdminSource database.MasterKey token
 
                     Expect.isFalse
                         status.Maintenance.Active
@@ -182,7 +182,7 @@ let private signalled () =
 
                     let! positive =
                         RegisterMaintenanceStore.change
-                            database.OwnerSource
+                            database.AdminSource
                             database.MasterKey
                             (MaintenanceChange.Acquire(
                                 before.Maintenance.Generation,
@@ -196,7 +196,7 @@ let private signalled () =
 
                     let! _ =
                         RegisterMaintenanceStore.change
-                            database.OwnerSource
+                            database.AdminSource
                             database.MasterKey
                             (MaintenanceChange.Resume(positive.State.Handle |> Option.get))
                             token
@@ -258,7 +258,7 @@ let private confirmedCleanup () =
                 }
 
             let builder =
-                NpgsqlDataSourceBuilder(PostgresFixture.ownerConnectionString database)
+                NpgsqlDataSourceBuilder(PostgresFixture.adminConnectionString database)
 
             builder.UseLoggerFactory factory |> ignore
             use source = builder.Build()
@@ -290,9 +290,10 @@ let private confirmedCleanup () =
 
             use administration =
                 new Administration(
-                    PostgresFixture.ownerConnectionString database,
+                    PostgresFixture.adminConnectionString database,
                     ClaimGrind.Wire.BuildIdentity.current.Version,
-                    database.MasterKey
+                    database.MasterKey,
+                    PostgresFixture.ledgerKey
                 )
 
             let! report =
@@ -318,9 +319,10 @@ let private confirmedCleanup () =
 
             use independent =
                 new Administration(
-                    PostgresFixture.ownerConnectionString database,
+                    PostgresFixture.adminConnectionString database,
                     ClaimGrind.Wire.BuildIdentity.current.Version,
-                    database.MasterKey
+                    database.MasterKey,
+                    PostgresFixture.ledgerKey
                 )
 
             let! status = independent.Status token

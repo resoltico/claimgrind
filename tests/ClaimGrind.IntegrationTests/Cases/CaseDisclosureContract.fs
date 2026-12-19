@@ -44,6 +44,7 @@ let internal erasureReadback fixture (actor: ServiceContext) =
             fixture.Store.Read
                 {
                     Work = fun tx -> FamilyReads.findCase tx (CaseFixtures.caseId (id fixture 11))
+                    Requester = ignore
                     CancellationToken = CancellationToken.None
                 }
 

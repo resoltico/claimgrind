@@ -266,6 +266,7 @@ let private scopeAndPermission (database: PostgresFixture.Database) =
         let! ownerPerson =
             database.Fixture.Store.Read
                 {
+                    Requester = ignore
                     CancellationToken = token
                     Work = fun tx -> PersonAcquisition.principal tx database.Fixture.Owner
                 }
@@ -844,7 +845,7 @@ let private rollbackAndUnknown (database: PostgresFixture.Database) =
                 [||]
 
         let settings =
-            NpgsqlConnectionStringBuilder(PostgresFixture.ownerConnectionString database)
+            NpgsqlConnectionStringBuilder(PostgresFixture.runtimeConnectionString database)
 
         use proxy =
             new CommitProxy.Proxy(
@@ -862,9 +863,16 @@ let private rollbackAndUnknown (database: PostgresFixture.Database) =
 
         let uncertainService =
             Service.create
+                ignore
                 BuildIdentity.current.Version
                 database.Fixture.InstallationId
-                (LedgerStore(source, database.Installation, database.Cipher, Transactions.timeouts)
+                (LedgerStore(
+                    source,
+                    database.Installation,
+                    database.Cipher,
+                    PostgresFixture.ledgerKey,
+                    Transactions.timeouts
+                )
                 :> IStore)
                 database.Fixture.Calendar
                 actor

@@ -289,6 +289,7 @@ let private absentRevision (database: PostgresFixture.Database) =
 
                                 return current, operation
                             }
+                    Requester = ignore
                     CancellationToken = token
                 }
 

@@ -232,19 +232,23 @@ let tests =
                         (Access.can human scoped Capability.ReadCase (Scope.Case caseId))
                         "Scoped grant authorizes the case"
 
-                    Expect.isFalse
-                        scoped.HasScopedCases
-                        "Case-specific views do not carry global visibility"
-
                     Expect.equal
-                        (Access.visibilityForAuthorizedCase human installation)
-                        CaseVisibility.Every
+                        (Access.caseVisibility human installation caseId)
+                        (Some CaseVisibility.Every)
                         "Installation read covers every case"
 
                     Expect.equal
-                        (Access.visibilityForAuthorizedCase human scoped)
-                        CaseVisibility.Scoped
-                        "A case-specific read remains scoped")
+                        (Access.caseVisibility human scoped caseId)
+                        (Some CaseVisibility.Scoped)
+                        "A case-specific read remains scoped"
+
+                    Expect.isNone
+                        (Access.caseVisibility human scoped otherCaseId)
+                        "A view does not authorize a case it did not load"
+
+                    Expect.isNone
+                        (Access.caseVisibility human (AccessView.ofActor None) caseId)
+                        "A view without a person authorizes no case")
             testCase
                 "all role, capability, principal and scope combinations match independent expectations"
                 matrix

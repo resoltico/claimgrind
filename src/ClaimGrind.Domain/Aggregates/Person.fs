@@ -166,92 +166,34 @@ module Person =
 
             Ok(actor, state.Revision, state.Grants, state.ProfileErasure, displayName, contact)
 
-    /// Current rows must agree with the immutable identity and latest accepted person value.
+    /// Folds accepted changes, oldest revision first, onto a person already folded from the
+    /// preceding history; None starts from the person's first change.
+    let extend (state: Person option) (changes: PartChange list) =
+        changes
+        |> List.fold
+            (fun state change ->
+                state |> Result.bind (fun state -> apply state change |> Result.map Some))
+            (Ok state)
+        |> Result.bind (function
+            | Some state -> Ok state
+            | None -> Error RecordViolation.InvalidSubjectState)
+
+    /// Current rows are trusted only when they equal the person folded from complete accepted
+    /// history: identity, enabled state, profile, revision, credential boundary and every grant
+    /// with its granting effect. A row that is added, removed or altered is refused.
     let restore
-        (origin: PartChange)
-        (latest: PartChange)
-        (identity: PartChange)
+        (folded: Person)
         (actor: Actor)
         revision
         (boundary: CredentialBoundary)
         (grants: Map<ActorGrant, EffectPosition>)
-        (erasure: EffectPosition option)
         =
-        let invalid = Error RecordViolation.InvalidSubjectState
-
-        match origin.Value, latest.Value, identity.Value with
-        | PartValue.Person created, PartValue.Person current, PartValue.Person identified ->
-            let sameKind (other: PrincipalKey) =
-                let kind, _, _ = PrincipalKey.parts actor.Principal
-                let otherKind, _, _ = PrincipalKey.parts other
-                kind = otherKind
-
-            let valid =
-                origin.Aggregate = AggregateReference.Person actor.ActorId
-                && latest.Aggregate = origin.Aggregate
-                && origin.PartId = ActorId.value actor.ActorId
-                && latest.PartId = origin.PartId
-                && origin.Revision = Revision.first
-                && latest.Revision = revision
-                && revision >= Revision.first
-                && latest.Stamp.Position >= origin.Stamp.Position
-                && boundary.CredentialGeneration >= EffectPosition.sequence identity.Stamp.Position
-                && boundary.CredentialGeneration <= EffectPosition.sequence latest.Stamp.Position
-                && boundary.CredentialCutoff
-                   >= max origin.Stamp.RecordedAt identity.Stamp.RecordedAt
-                && actor.ActorId = ActorId.ofOperationId origin.Stamp.OperationId
-                && (created.Principal
-                    |> Option.exists (fun principal ->
-                        sameKind principal
-                        && origin.NaturalKey = Some(PrincipalKey.naturalKey principal)))
-                && identity.Aggregate = origin.Aggregate
-                && identity.PartId = origin.PartId
-                && identity.Revision >= origin.Revision
-                && identity.Revision <= latest.Revision
-                && identity.Stamp.Position >= origin.Stamp.Position
-                && identity.Stamp.Position <= latest.Stamp.Position
-                && identified.Principal = Some actor.Principal
-                && (identity.NaturalKey
-                    |> Option.forall ((=) (PrincipalKey.naturalKey actor.Principal)))
-                && origin.Erases.IsNone
-                && created.Enabled
-                && created.Profile <> ProfileValue.Absent
-                && (if identity.Revision = latest.Revision then
-                        identity = latest
-                    else
-                        current.Principal.IsNone && latest.NaturalKey.IsNone)
-                && current.Enabled = actor.Enabled
-                && ProfileValue.value current.Profile = actor.Profile
-                && PartChange.validErasure latest
-                && (current.Profile = ProfileValue.Absent) = erasure.IsSome
-                && (erasure
-                    |> Option.forall (fun position ->
-                        position >= origin.Stamp.Position && position <= latest.Stamp.Position))
-                && (latest.Erases.IsNone || erasure = Some latest.Stamp.Position)
-                && (grants
-                    |> Map.forall (fun _ position ->
-                        position >= origin.Stamp.Position && position <= latest.Stamp.Position))
-                && (current.Grants
-                    |> List.forall (fun assignment ->
-                        if assignment.Active then
-                            Map.tryFind assignment.Grant grants = Some latest.Stamp.Position
-                        else
-                            not (Map.containsKey assignment.Grant grants)))
-
-            if not valid then
-                invalid
-            else
-                let state =
-                    {
-                        Identity = actor.ActorId
-                        PrincipalValue = actor.Principal
-                        EnabledValue = actor.Enabled
-                        ProfileValue = current.Profile
-                        RevisionValue = revision
-                        CredentialBoundaryValue = boundary
-                        GrantsValue = grants
-                        ProfileErasureValue = erasure
-                    }
-
-                rows state |> Result.map (fun _ -> state)
-        | _ -> invalid
+        if
+            folded.Actor = actor
+            && folded.Revision = revision
+            && folded.CredentialBoundary = boundary
+            && folded.Grants = grants
+        then
+            rows folded |> Result.map (fun _ -> folded)
+        else
+            Error RecordViolation.InvalidSubjectState

@@ -90,6 +90,7 @@ let private peopleRevisions (database: PostgresFixture.Database) =
                     fixture.Store.Read
                         {
                             Work = (fun tx -> PersonAcquisition.principal tx principal)
+                            Requester = ignore
                             CancellationToken = token
                         }
 
@@ -223,11 +224,11 @@ let private peopleRevisions (database: PostgresFixture.Database) =
         do! enterMaintenance database
 
         let! checkpoint =
-            LedgerAdministration.head database.OwnerSource database.MasterKey token
+            LedgerAdministration.head database.AdminSource database.MasterKey token
 
         let! rebuilt =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create
@@ -260,7 +261,13 @@ let private peopleRevisions (database: PostgresFixture.Database) =
 
 
         let! detected =
-            Verification.verify database.OwnerSource database.MasterKey None token
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         match detected with
         | VerificationResult.Diverged failure ->
@@ -508,11 +515,11 @@ let private familyReview (database: PostgresFixture.Database) =
         do! enterMaintenance database
 
         let! checkpoint =
-            LedgerAdministration.head database.OwnerSource database.MasterKey token
+            LedgerAdministration.head database.AdminSource database.MasterKey token
 
         let! rebuilt =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create

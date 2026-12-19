@@ -174,14 +174,32 @@ module internal OperationStorage =
                 [| binary |]
         | _ -> invalidOp "Verified attachment bytes require an accepted attachment descriptor."
 
-    let private appendParameters connection values token =
-        DatabaseSession.execute
-            connection
-            "SELECT claimgrind.append_operation($1,$2,$3,$4,$5,$6,$7::uuid,$8,$9::text::date,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::bytea)"
-            values
-            token
+    /// Storage appends only a sealed entry; the signature authenticates it to every reader.
+    let private signed (signer: LedgerSigningKey) (entry: RetainedOperation) values =
+        let hash = EntryHash.toBytes entry.Root.Hash
+        Array.append values [| box (signer.Sign hash); box (signer.Seal hash) |]
 
-    let append connection cipher (entry: RetainedOperation) token =
+    /// Operator authority has no actor, business date or attachment; storage admits it only
+    /// through the administration append.
+    let private appendParameters connection (entry: RetainedOperation) values token =
+        match entry.Root.Header.Authority with
+        | Authority.Actor _ ->
+            DatabaseSession.execute
+                connection
+                "SELECT claimgrind.append_operation($1,$2,$3,$4,$5,$6,$7::uuid,$8,$9::text::date,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::bytea,$16,$17)"
+                values
+                token
+        | Authority.Operator ->
+            DatabaseSession.execute
+                connection
+                "SELECT claimgrind.append_operator_operation($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13,$14)"
+                (values
+                 |> Array.indexed
+                 |> Array.filter (fun (index, _) -> index <> 6 && index <> 8 && index <> 14)
+                 |> Array.map snd)
+                token
+
+    let append connection cipher signer (entry: RetainedOperation) token =
         let dependency =
             match entry.Changes with
             | [ {
@@ -194,13 +212,19 @@ module internal OperationStorage =
 
         appendParameters
             connection
+            entry
             (Array.append
                 (parametersWithPrivateEvidence cipher dependency entry.Root)
-                [| DatabaseSession.nullValue |])
+                [| DatabaseSession.nullValue |]
+             |> signed signer entry)
             token
 
-    let appendWithAttachment connection cipher entry attachment token =
-        appendParameters connection (attachmentParameters cipher entry attachment) token
+    let appendWithAttachment connection cipher signer entry attachment token =
+        appendParameters
+            connection
+            entry
+            (attachmentParameters cipher entry attachment |> signed signer entry)
+            token
 
     let private corrupt () =
         raise (RecordCorruptException "Invalid retained operation structure or contents.")
@@ -254,7 +278,7 @@ module internal OperationStorage =
     let private rootColumns =
         "sequence,previous_hash,entry_hash,installation_format,actor_id,recorded_at,"
         + DatabaseSession.dateExpression "business_date"
-        + ",structure::text,task"
+        + ",structure::text,task,signature"
 
     let private effectColumns =
         "effect_index,(jsonb_build_object('aggregate',jsonb_build_object('kind',aggregate_kind,'id',aggregate_id),'part',jsonb_build_object('kind',part_kind,'id',part_id),'revision',revision,'naturalKey',natural_key,'retained',retained,'erases',CASE WHEN erases_kind IS NOT NULL THEN jsonb_build_object('kind',erases_kind,'id',erases_id) END,'compartment',compartment) - array_remove(ARRAY[CASE WHEN natural_key IS NULL THEN 'naturalKey' END,CASE WHEN retained IS NULL THEN 'retained' END,CASE WHEN erases_kind IS NULL THEN 'erases' END,CASE WHEN compartment IS NULL THEN 'compartment' END],NULL))::text"
@@ -271,7 +295,15 @@ module internal OperationStorage =
            else
                "NULL::uuid")
 
-    let private restoreRecord installation cipher operation row effectRows contentRows =
+    let private restoreRecord
+        installation
+        (ledger: LedgerVerifier)
+        cipher
+        operation
+        row
+        effectRows
+        contentRows
+        =
         if DatabaseSession.value<int16> 3 row <> int16 InstallationFormat.Current then
             corrupt ()
 
@@ -316,6 +348,13 @@ module internal OperationStorage =
             |> RetainedOperation.restore
             |> admitted
 
+        // Restore proved the hash covers the content; the signature proves the pinned key accepted
+        // that hash. A content fault therefore keeps its own finding.
+        if
+            not (ledger.Verifies(EntryHash.toBytes hash, DatabaseSession.value<byte array> 9 row))
+        then
+            raise (LedgerSignatureException())
+
         if cipher.IsSome then
             let dependencies = contentRows |> List.choose (DatabaseSession.optional<Guid> 8)
 
@@ -347,7 +386,14 @@ module internal OperationStorage =
 
         restored
 
-    let private read (cipher: InstallationCipher option) connection installation operation token =
+    let private read
+        (cipher: InstallationCipher option)
+        ledger
+        connection
+        installation
+        operation
+        token
+        =
         task {
             let! rows =
                 DatabaseSession.rows
@@ -380,16 +426,16 @@ module internal OperationStorage =
                         parameters
                         token
 
-                return Some(restoreRecord installation cipher operation row effects contents)
+                return Some(restoreRecord installation ledger cipher operation row effects contents)
             | _ -> return corrupt ()
         }
 
     let find connection (cipher: InstallationCipher) operation token =
-        read (Some cipher) connection cipher.InstallationId operation token
+        read (Some cipher) cipher.Ledger connection cipher.InstallationId operation token
 
     /// Commitments authenticate public structure without acquiring private compartment bytes.
-    let findStructure connection installation operation token =
-        read None connection installation operation token
+    let findStructure connection (ledger: LedgerVerifier) installation operation token =
+        read None ledger connection installation operation token
 
     /// Reuse a retained root within its acquisition. A structure-only read cannot supply private data.
     let acquire (tx: ReadTx) includePrivate absent cache operation =
@@ -402,7 +448,12 @@ module internal OperationStorage =
                     if includePrivate then
                         find tx.Connection tx.Cipher operation tx.CancellationToken
                     else
-                        findStructure tx.Connection tx.InstallationId operation tx.CancellationToken
+                        findStructure
+                            tx.Connection
+                            tx.Cipher.Ledger
+                            tx.InstallationId
+                            operation
+                            tx.CancellationToken
 
                 let record =
                     record |> Option.defaultWith (fun () -> raise (RecordCorruptException absent))
@@ -468,7 +519,7 @@ module internal OperationStorage =
                     // an earlier broken link or invalid root before forcing this restoration.
                     return
                         roots
-                        |> List.groupBy (DatabaseSession.value<Guid> 9)
+                        |> List.groupBy (DatabaseSession.value<Guid> 10)
                         |> List.map (fun (operation, matches) ->
                             operation,
                             fun () ->
@@ -486,6 +537,7 @@ module internal OperationStorage =
 
                                     restoreRecord
                                         cipher.InstallationId
+                                        cipher.Ledger
                                         (Some cipher)
                                         (DatabaseSession.admitted OperationId.create operation)
                                         root

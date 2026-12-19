@@ -22,6 +22,8 @@ module internal DigestStorage =
             Deadline: DateTimeOffset
             Payload: EmailAddress * Map<DigestCountKind, int64>
             Evidence: WitnessPrimary
+            /// The digest's disclosure row, which the dispatch acknowledgement anchors.
+            Trail: DisclosureStorage.DisclosurePosition
         }
 
     let remaining authorization =
@@ -138,7 +140,29 @@ module internal DigestStorage =
                 return Some(recipient, counts)
         }
 
-    let authorize source installation zone time (expected: DigestOccurrence) actor token =
+    /// The recipient's projection must equal the person folded from accepted history. It is
+    /// checked after the selection query so a tamper that shaped the selection is still present.
+    let private verifyRecipient connection installation cipher observed actor token =
+        task {
+            // A digest run serves no requester.
+            let tx = ReadTx(connection, installation, cipher, observed, token, ignore)
+            let! person = PersonAcquisition.person tx actor
+
+            if person.IsNone then
+                raise (RecordCorruptException "The digest recipient has no person.")
+        }
+
+    let authorize
+        source
+        installation
+        cipher
+        signer
+        zone
+        time
+        (expected: DigestOccurrence)
+        actor
+        token
+        =
         let requestedAt = Stopwatch.GetTimestamp()
 
         DatabaseSession.transaction
@@ -157,6 +181,7 @@ module internal DigestStorage =
                         match! prepare connection occurrence today actor token with
                         | None -> return None
                         | Some payload ->
+                            do! verifyRecipient connection installation cipher observed actor token
                             let attemptId = Guid.NewGuid()
                             let deadline = observed + ReminderDigest.attemptDuration
                             let! _ = WitnessPrimary.configureDisclosure connection token
@@ -179,7 +204,14 @@ module internal DigestStorage =
                             let disclosure =
                                 DisclosureReads.success actor DisclosureKind.Digest None None
 
-                            let! _ = DisclosureStorage.append connection disclosure token
+                            let! trail =
+                                DisclosureStorage.append
+                                    connection
+                                    signer
+                                    (installation: Installation).InstallationId
+                                    disclosure
+                                    token
+
                             do! DatabaseSession.commit transaction token
 
                             // Only an acknowledged commit can authorize this worker to continue.
@@ -197,6 +229,7 @@ module internal DigestStorage =
                                         Deadline = deadline
                                         Payload = payload
                                         Evidence = evidence
+                                        Trail = trail
                                     }
                     | _ -> return None
                 })

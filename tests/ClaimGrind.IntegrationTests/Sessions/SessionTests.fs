@@ -381,7 +381,7 @@ let private capacity (database: PostgresFixture.Database) =
 let private storeFailure (database: PostgresFixture.Database) =
     task {
         use source =
-            Npgsql.NpgsqlDataSource.Create(PostgresFixture.ownerConnectionString database)
+            Npgsql.NpgsqlDataSource.Create(PostgresFixture.runtimeConnectionString database)
 
         let store = SessionStore(source, database.Installation) :> ISessionStore
         let! key = create store

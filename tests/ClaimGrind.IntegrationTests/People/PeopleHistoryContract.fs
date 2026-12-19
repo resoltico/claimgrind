@@ -364,6 +364,7 @@ let internal integrity fixture =
             fixture.Store.Read
                 {
                     Work = (fun tx -> LedgerReads.findOperation tx profileRoot.OperationId)
+                    Requester = ignore
                     CancellationToken = Threading.CancellationToken.None
                 }
 

@@ -390,7 +390,7 @@ let internal expected (database: PostgresFixture.Database) =
         let! position = verified database
 
         let! current =
-            LedgerAdministration.head database.OwnerSource database.MasterKey token
+            LedgerAdministration.head database.AdminSource database.MasterKey token
 
         let checkpoint =
             InstallationCheckpoint.create
@@ -402,7 +402,13 @@ let internal expected (database: PostgresFixture.Database) =
             |> Option.get
 
         let! result =
-            Verification.verify database.OwnerSource database.MasterKey (Some checkpoint) token
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                (Some checkpoint)
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         Expect.equal
             result

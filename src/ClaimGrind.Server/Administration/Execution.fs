@@ -56,15 +56,22 @@ module Execution =
                 let! generation = administration.RotateEncryptionGeneration(handle, token)
                 return Replies.encryptionGenerationRotated generation
             | Verify expected ->
-                let started = System.Diagnostics.Stopwatch.GetTimestamp()
-                let! result = administration.Verify(expected, token)
+                match Inputs.witnessConnection () with
+                | Error fault -> return Replies.configurationFault fault
+                | Ok witness ->
+                    let started = System.Diagnostics.Stopwatch.GetTimestamp()
 
-                return
-                    Replies.verification
-                        (int64 (
-                            System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds
-                        ))
-                        result
+                    let! result =
+                        administration.Verify(expected, witness, DateTimeOffset.UtcNow, token)
+
+                    return
+                        Replies.verification
+                            (int64 (
+                                System.Diagnostics.Stopwatch
+                                    .GetElapsedTime(started)
+                                    .TotalMilliseconds
+                            ))
+                            result
             | Rebuild(expected, handle) ->
                 let! result = administration.Rebuild(expected, handle, token)
                 return Replies.rebuild result
@@ -126,18 +133,38 @@ module Execution =
     let run token command =
         task {
             let inputs =
+                let appends =
+                    match command with
+                    | Initialize _
+                    | RecoverOwner _ -> true
+                    | _ -> false
+
                 Inputs.connection ()
                 |> Result.bind (fun connection ->
                     Inputs.masterKey () |> Result.map (fun masterKey -> connection, masterKey))
+                |> Result.bind (fun (connection, masterKey) ->
+                    match Inputs.ledgerKey appends with
+                    | Ok ledgerKey -> Ok(connection, masterKey, ledgerKey)
+                    | Error fault ->
+                        (masterKey :> IDisposable).Dispose()
+                        Error fault)
 
             match inputs with
             | Error fault -> return Replies.configurationFault fault
-            | Ok(connection, masterKey) ->
+            | Ok(connection, masterKey, ledgerKey) ->
                 use masterKey = masterKey
+
+                use _ledgerKey =
+                    ledgerKey |> Option.map (fun key -> key :> IDisposable) |> Option.toObj
 
                 try
                     use administration =
-                        new Administration(connection, BuildIdentity.current.Version, masterKey)
+                        new Administration(
+                            connection,
+                            BuildIdentity.current.Version,
+                            masterKey,
+                            ?ledgerKey = ledgerKey
+                        )
 
                     return! perform administration token command
                 with error ->

@@ -24,7 +24,7 @@ let internal genesis fixture =
         let mutable calls = 0
 
         let! result =
-            fixture.Store.Write(
+            fixture.OperatorStore.Write(
                 {
                     WriteOperation.RequiresEncryption = true
                     WriteOperation.Work =
@@ -39,12 +39,13 @@ let internal genesis fixture =
 
                                 return!
                                     Service.provisionOwnerInTransaction
-                                        (core fixture fixture.Owner)
+                                        (operatorCore fixture fixture.Owner)
                                         tx
                                         (id fixture 1)
                                         DomainInputs.ownerProfile
                                         []
                             })
+                    Requester = ignore
                     CancellationToken = CancellationToken.None
                 }
             )
@@ -129,6 +130,7 @@ let internal replayAndRefusal fixture =
             fixture.Store.Read
                 {
                     Work = fun tx -> FamilyReads.findCase tx (CaseFixtures.caseId (id fixture 10))
+                    Requester = ignore
                     CancellationToken = CancellationToken.None
                 }
 
@@ -247,6 +249,7 @@ let internal lockedView fixture =
                                 | other -> return failtestf "Expected locked replay, got %A" other
 
                             })
+                    Requester = ignore
                     CancellationToken = CancellationToken.None
                 }
             )
@@ -328,6 +331,7 @@ let internal operatorFamilyRefusal fixture =
                                         failtest
                                             "The engine did not reject operator family authority."
                             }
+                    Requester = ignore
                     CancellationToken = CancellationToken.None
                 }
 
@@ -414,6 +418,7 @@ let internal caseUpdate fixture =
 
                                 return entry, record
                             }
+                    Requester = ignore
                     CancellationToken = CancellationToken.None
                 }
 

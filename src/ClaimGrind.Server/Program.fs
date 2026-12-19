@@ -11,6 +11,7 @@ open ClaimGrind.Server.Administration
 [<RequireQualifiedAccess>]
 type CommandTarget =
     | Serve
+    | ServeWriter
     | Probe
     | Administration of CommandName
     | Help
@@ -80,10 +81,18 @@ let commands =
             declared
                 "serve"
                 [ "[--help]" ]
-                "Start the configured HTTPS host."
+                "Start the HTTPS front, which relays to the writer."
                 hostCodes
                 false
                 CommandTarget.Serve
+        yield
+            declared
+                "serve-writer"
+                [ "[--help]" ]
+                "Start the writer, which alone holds storage, keys and sign-in."
+                hostCodes
+                false
+                CommandTarget.ServeWriter
         yield
             declared
                 "probe"
@@ -183,10 +192,16 @@ let private exitCodes =
 
 let private serveSettings () =
     [
-        for setting in ClaimGrind.Server.WebSettings.required do
-            yield WebSettings.token setting, true, WebSettings.guidance setting
-        for setting in ClaimGrind.Server.WebSettings.optional do
-            yield WebSettings.token setting, false, WebSettings.guidance setting
+        for command, required, optional in
+            [
+                "serve", WebSettings.frontRequired, WebSettings.frontOptional
+                "serve-writer", WebSettings.writerRequired, WebSettings.writerOptional
+            ] do
+            for setting in required do
+                yield command, WebSettings.token setting, true, WebSettings.guidance setting
+
+            for setting in optional do
+                yield command, WebSettings.token setting, false, WebSettings.guidance setting
     ]
 
 let private help json exitsOnly =
@@ -230,9 +245,10 @@ let private help json exitsOnly =
                     settings =
                         [|
                             if not exitsOnly then
-                                for name, required, description in settings do
+                                for command, name, required, description in settings do
                                     yield
                                         {|
+                                            command = command
                                             name = name
                                             required = required
                                             description = description
@@ -275,9 +291,9 @@ let private help json exitsOnly =
                     yield ""
                     yield "Host settings"
 
-                    for name, required, description in settings do
+                    for command, name, required, description in settings do
                         let requirement = if required then "required" else "optional"
-                        yield $"  {name} ({requirement})  {description}"
+                        yield $"  {command}: {name} ({requirement})  {description}"
 
                     yield ""
                     yield "Administration settings"
@@ -304,6 +320,8 @@ let private execute command arguments =
     match command.Target, arguments with
     | CommandTarget.Serve, [] -> HostProgram.runCommand HostProgram.serve
     | CommandTarget.Serve, [ "--help" ] -> help false false
+    | CommandTarget.ServeWriter, [] -> HostProgram.runCommand HostProgram.serveWriter
+    | CommandTarget.ServeWriter, [ "--help" ] -> help false false
     | CommandTarget.Probe, [] -> refuse (UsageError.MissingOperand "target")
     | CommandTarget.Probe, [ target ] ->
         match HostPaths.health |> List.tryFind (fun probe -> probe.Name = target) with

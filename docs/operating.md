@@ -68,8 +68,14 @@ from the extracted directory, then follow [CLI use](integrating.md#cli-use) to c
 From the extracted source, use [compose.yaml](../deployment/production/compose.yaml) and copy
 [production.env.example](../deployment/production/production.env.example) to a private
 operator-controlled path. Set `CLAIMGRIND_SERVER_SHA256` to the 64 hexadecimal digits after
-`sha256:` in the release notes. The published server image runs on Linux x64. The template joins
-PostgreSQL and the server on a private network and publishes the server's HTTPS port.
+`sha256:` in the release notes. The published server image runs on Linux x64. The template runs the
+server as two processes from that image. The writer (`serve-writer`) alone holds the database
+logins, the data and ledger keys, the session key ring and the identity client secret; it joins
+PostgreSQL on a private network and listens only on a Unix socket in a volume it shares with the
+front. The front (`serve`) publishes the HTTPS port, serves the browser documents and relays API,
+sign-in and readiness requests to the writer. It runs as `CLAIMGRIND_FRONT_UID`, has its own
+network and no egress, and holds only its TLS certificate. The writer accepts socket connections
+only from that user, and rechecks every credential itself.
 
 Set the public web origin and OIDC client settings for your issuer. Register the confidential
 browser client's redirect URI at the web origin plus the sign-in callback in the
@@ -82,21 +88,25 @@ Prepare these paths under the absolute `CLAIMGRIND_CONFIG_DIR`.
 
 | Path | Contents |
 | --- | --- |
-| `data.key` | A private 32-byte master key file, mounted read-only by Web and administration. Generate it using a cryptographic random source and set mode 0600. |
+| `data.key` | A private 32-byte master key file, mounted read-only by the writer and administration. Generate it using a cryptographic random source and set mode 0600. |
+| `ledger.key` | The private ledger signing key: an ECDSA P-256 key in PKCS#8 PEM, mounted read-only by the writer and administration. Generate it with `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256` and set mode 0600. See [Ledger signing key](#ledger-signing-key). |
 | `postgres/superuser.password` | Separate bootstrap password for `postgres`, mounted only in PostgreSQL. Use 64 lowercase hexadecimal characters and mode 0600. |
-| `postgres/owner.password`, `postgres/runtime.password` | Separate passwords for `claimgrind_owner` and `claimgrind_runtime`. Use 64 lowercase hexadecimal characters for each. |
-| `ca.pem` | PostgreSQL trust root for the Compose database health probe. |
-| `postgres/server.pem`, `postgres/server.key` | PostgreSQL TLS certificate for the `postgres` hostname and its private key. Make them readable by the PostgreSQL service and restrict the key to that service. |
-| `web/server.pfx` | A passwordless PFX with one private key, its publicly trusted HTTPS leaf certificate for the web origin, and all required intermediate certificates. |
-| `web/client.secret` | The confidential browser client's OIDC client secret. |
-| `web/runtime.connection`, `web/ca.pem` | Runtime connection string and the PostgreSQL trust root. Set `Root Certificate=/etc/claimgrind/runtime/ca.pem`. |
-| `administration/owner.connection`, `administration/ca.pem` | Owner connection string and the PostgreSQL trust root. Set `Root Certificate=/etc/claimgrind/administration/ca.pem`. |
-| `web/witness.connection`, `administration/witness.connection` | Separate runtime and owner connections to the independent recovery witness. Use verified TLS and each role’s own credential. |
-| `key-ring/` | Persistent Web key ring directory with mode 0700. |
+| `postgres/admin.password`, `postgres/runtime.password`, `postgres/auditor.password` | Separate passwords for `claimgrind_admin`, `claimgrind_runtime` and the read-only `claimgrind_auditor`. Use 64 lowercase hexadecimal characters for each. The schema owner `claimgrind_owner` cannot log in and has no password. |
+| `postgres/client-ca.pem` | The administration client CA: PostgreSQL accepts `claimgrind_admin` only with a certificate it issued whose CN is `claimgrind_admin`. Keep its private key offline. |
+| `ca.pem` | PostgreSQL trust root for the Compose database health probe. It is public: mode 0644, readable by UID 999. |
+| `postgres/server.pem`, `postgres/server.key` | PostgreSQL TLS certificate for the `postgres` hostname and its private key. PostgreSQL runs as the image's `postgres` user (UID and GID 999) with no capabilities: give the `postgres` directory and its files to 999 with mode 0700 and 0600, or keep the key root-owned with mode 0640 and group 999. Use an RSA or ECDSA certificate with a SHA-256 or stronger signature; channel binding does not support Ed25519 or RSA-PSS server certificates. |
+| `front/server.pfx` | A passwordless PFX with one private key, its publicly trusted HTTPS leaf certificate for the web origin, and all required intermediate certificates. Give the `front` directory and file to `CLAIMGRIND_FRONT_UID`; nothing else goes in it. |
+| `writer/client.secret` | The confidential browser client's OIDC client secret. |
+| `writer/runtime.connection`, `writer/ca.pem` | Runtime connection string and the PostgreSQL trust root. Set `Root Certificate=/etc/claimgrind/runtime/ca.pem`. |
+| `writer/auditor.connection` | The `claimgrind_auditor` connection string for [continuous verification](#continuous-verification), with verified TLS and a command timeout long enough for one verification batch. |
+| `administration/admin.connection`, `administration/ca.pem`, `administration/admin.pem`, `administration/admin.key` | Administration connection string, the PostgreSQL trust root, and the administration client certificate and its private key (mode 0600). Set `Root Certificate=/etc/claimgrind/administration/ca.pem;SSL Certificate=/etc/claimgrind/administration/admin.pem;SSL Key=/etc/claimgrind/administration/admin.key`. |
+| `writer/witness.connection`, `administration/witness.connection` | Separate runtime and owner connections to the independent recovery witness. Use verified TLS and each role’s own credential. |
+| `key-ring/` | Persistent writer key ring directory with mode 0700. |
 
-Use `Host=postgres;Database=claimgrind;SSL Mode=VerifyFull` in both connections, with the username and
-password for that connection. Make the web and administration files readable by the configured UID
-and GID, and give the key ring directory to that UID. See [Private configuration](#private-configuration).
+Use `Host=postgres;Database=claimgrind;SSL Mode=VerifyFull;Channel Binding=Require` in every connection, with the username and
+password for that connection. Make the writer and administration files readable by `CLAIMGRIND_UID`
+and `CLAIMGRIND_GID`, and give the key ring directory to that UID. Use a different
+`CLAIMGRIND_FRONT_UID` for the front; it must not be able to read the writer's files. See [Private configuration](#private-configuration).
 
 For suspected runtime or OIDC credential exposure, see
 [Credential exposure and replacement](#credential-exposure-and-replacement).
@@ -104,16 +114,17 @@ For suspected runtime or OIDC credential exposure, see
 Provision a dedicated PostgreSQL witness for each installation before initialization. Give its database owner the
 `claimgrind_witness_owner` login and create an unprivileged `claimgrind_witness_runtime` login.
 Use the owner to apply [witness.sql](../db/witness.sql). Restrict database connections to the
-two roles, use the witness server’s own trusted TLS configuration, and preserve its storage
+two roles over TLS with SCRAM: start from the [witness access rules](../deployment/witness-hba.conf) and set the database name to yours. Set
+`ssl_min_protocol_version=TLSv1.3` and `log_connections`, use the witness server’s own trusted TLS configuration, and preserve its storage
 and recovery independently from the register. The two databases must run on independent
 PostgreSQL instances. The [witness SQL](../db/witness.sql) grants the runtime functions for
 checking the active generation, acknowledging disclosures and checking and acknowledging digest
 dispatch.
-For external primary provisioning, grant the primary owner and runtime roles execute permission on
+For external primary provisioning, grant the administration and runtime roles execute permission on
 `pg_catalog.pg_control_system()`. Grant the same function to both witness credentials in the
 witness database. ClaimGrind compares the connected PostgreSQL system identifiers. Install
-[restore-provider.sql](../db/restore-provider.sql) as the register cluster administrator so the
-register owner can verify the current timeline history. Neither application role needs replication
+[restore-provider.sql](../db/restore-provider.sql) as the register cluster administrator so
+administration can verify the current timeline history. Neither application role needs replication
 or general file-reading permission. The templates provision the required register permissions. The evaluation template provisions a second disposable PostgreSQL
 instance with a distinct volume and credentials. It shares the evaluation host's failure domain.
 
@@ -126,7 +137,7 @@ public inputs that the Compose database bind-mounts. Leave configuration and cre
 at their documented private modes.
 
 ```sh
-chmod 0644 deployment/postgres-hba.conf db/restore-provider.sql
+chmod 0644 deployment/postgres-hba.conf db/restore-provider.sql db/baseline.sql
 chmod 0755 deployment/postgres-roles.sh
 ```
 
@@ -139,14 +150,19 @@ docker compose --env-file /PRIVATE/production.env -f deployment/production/compo
 ```
 
 Use the same administration profile to run later owner commands. The web host works with the
-runtime connection, and the owner connection is mounted only by the administration service.
-The Compose database accepts TCP connections only for those two roles over TLS with SCRAM on the
-`claimgrind` database. The container validates password syntax, TLS PEM, private key ownership and permissions, key
-pairing, and the certificate chain and hostname `postgres` before it launches the pinned
+runtime connection, and the administration connection and client key are mounted only by the
+administration service. The Compose database accepts TCP connections only for the runtime and
+administration logins over TLS with SCRAM on the `claimgrind` database; administration must also
+present its client certificate. The schema owner cannot log in. The container validates password
+syntax, TLS PEM, private key ownership and permissions, key pairing, the certificate chain and
+hostname `postgres`, the administration client CA and the baseline file before it launches the pinned
 upstream PostgreSQL entrypoint. After the final listener starts, the startup wrapper uses the local socket
-to provision a pristine database in one transaction. Restarting reuses a database interrupted
-between initialization and provisioning. The observational health command verifies the database
-profile, role grants and both TLS logins.
+to provision a pristine database in one transaction: the roles, the restore provider, and the
+[SQL baseline](../db/baseline.sql) applied in the owner role with its SHA-256 recorded. Restarting
+reuses a database interrupted between initialization and provisioning. The observational health
+command verifies the database profile, that the owner cannot log in, that no role is a member of
+another, that the logins own nothing and hold no parameter privileges, the database grants, the
+recorded baseline, and the runtime TLS login.
 
 If startup finds an initialized cluster with no `claimgrind` database, it stops with a missing
 database diagnostic. Preserve the volume. Have the database operator inspect the cluster
@@ -169,8 +185,8 @@ workload and host capacity.
 
 ## Install a fresh register
 
-Use matching service, browser and CLI builds. Initialize an empty database with the current
-[SQL baseline](../db/baseline.sql) and provision a matching independent [recovery
+Use matching service, browser and CLI builds. Provision an empty database with the current
+[SQL baseline](../db/baseline.sql), initialize it, and provision a matching independent [recovery
 witness](../db/witness.sql). Before accessing register data, the service and owner commands check the
 [installation format and identity](../src/ClaimGrind.RecordFormat/InstallationFormat.fs) and the
 installed baseline. The identity also binds ledger roots and the witness. Incompatible
@@ -184,7 +200,7 @@ the matching database, keys, build, browser profiles, CLI state, and unresolved 
 their outcomes are known. Use an authorized [operation lookup](integrating.md#operation-lookup) if a
 journal entry is unreadable. A fresh installation requires fresh sign-in and API credentials.
 
-Prepare separate database-owner and runtime credentials, a protected Web key ring, an OIDC issuer
+Prepare separate administration and runtime credentials, an administration client certificate, a protected writer key ring, an OIDC issuer
 and audience, and HTTPS. The [evaluation Compose file](../deployment/compose.yaml) and
 [image build](../deployment/Dockerfile) declare deployment inputs. Supported PostgreSQL versions and
 image pins are in [postgresql-baseline.json](../db/postgresql-baseline.json). Framework-dependent CLI
@@ -199,41 +215,71 @@ refused. If you set `Application Name`, use that value when filtering the Npgsql
 
 Use the PostgreSQL version in [postgresql-baseline.json](../db/postgresql-baseline.json).
 Create the database with `UTF8` encoding and the built-in `C.UTF-8` locale.
-The PostgreSQL cluster must have data checksums enabled. The Compose files initialize this profile.
-On a self-managed server, provision separate login roles and set their passwords securely. Create an
-empty database owned by the dedicated owner role:
+The PostgreSQL cluster must have data checksums enabled. The Compose files provision this profile.
+On a self-managed server, a superuser creates a schema owner that cannot log in, two login roles
+with securely set passwords, and an empty database owned by the schema owner:
 
 ```sql
-CREATE ROLE claimgrind_owner LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-CREATE ROLE claimgrind_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+CREATE ROLE claimgrind_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+CREATE ROLE claimgrind_admin LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
+CREATE ROLE claimgrind_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
 CREATE DATABASE claimgrind OWNER claimgrind_owner TEMPLATE template0 ENCODING 'UTF8'
   LOCALE_PROVIDER builtin BUILTIN_LOCALE 'C.UTF-8';
 ```
 
-Owner commands require the current database owner with `NOSUPERUSER`, `NOCREATEROLE`,
-`NOREPLICATION` and `NOBYPASSRLS`. Apply the [TLS-only access rules](../deployment/postgres-hba.conf)
-to the ClaimGrind database and roles when managing PostgreSQL yourself.
+Then, connected to `claimgrind` as the superuser, apply the baseline in the owner role and record
+its digest in one transaction, replacing `SHA256` with the file's lowercase hexadecimal SHA-256:
+
+```sql
+REVOKE ALL ON DATABASE claimgrind FROM PUBLIC;
+GRANT CONNECT ON DATABASE claimgrind TO claimgrind_runtime;
+GRANT CONNECT, TEMPORARY ON DATABASE claimgrind TO claimgrind_admin;
+GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO claimgrind_runtime, claimgrind_admin;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+BEGIN;
+SET LOCAL ROLE claimgrind_owner;
+\i db/baseline.sql
+INSERT INTO claimgrind.baseline_identity(identifier, script_sha256)
+SELECT obj_description('claimgrind'::regnamespace, 'pg_namespace'), decode('SHA256', 'hex');
+COMMIT;
+```
+
+Never grant the owner to another role, give it a password, or let it log in. Owner commands
+connect as `claimgrind_admin`, which they refuse if it owns the database, is a member of the owner,
+has `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS`, or is reached through
+`SET ROLE`. Apply the [TLS-only access rules](../deployment/postgres-hba.conf), which require the
+administration client certificate, to the ClaimGrind database and roles when managing PostgreSQL
+yourself, and set `ssl_ca_file` to the administration client CA, `ssl_min_protocol_version=TLSv1.3`
+and `log_connections=receipt,authentication,authorization`.
+
+Every ClaimGrind login to a host other than loopback must use `SSL Mode=VerifyFull` and
+`Channel Binding=Require`; anything else is refused as `UNSAFE_TRANSPORT`. Channel binding binds
+the SCRAM login to the TLS session, so it fails through a TLS-terminating pooler or proxy and with
+any non-SCRAM method: connect ClaimGrind directly to PostgreSQL.
 
 ### Initialize the register
 
 Initialize with `claimgrind-server initialize ZONE --owner-issuer URL --owner-subject SUBJECT --owner-name NAME`.
 Use the exact issuer URL published by your sign-in provider. For an issuer at the bare HTTPS origin, include the trailing slash. `initialize` and `recover-owner` return a typed issuer or sign-in ID reason for invalid inputs without including the submitted values.
-Supply `--owner-contact TEXT` and repeat `--owner-role ROLE` as needed. The canonical IANA business zone is fixed for the installation. PostgreSQL must provide `pg_trgm` 1.6 before initialization/full restore; the owner
-installs it in protected `public`. Runtime credentials receive no DDL authority.
+Supply `--owner-contact TEXT` and repeat `--owner-role ROLE` as needed. The canonical IANA business zone is fixed for the installation. PostgreSQL must provide `pg_trgm` 1.6 before provisioning/full restore; the baseline
+installs it in protected `public` as the schema owner. Neither the administration nor the runtime
+login receives DDL authority.
 
 ClaimGrind issues permanent case references when cases are opened. On an existing supported
 installation, `--skip-existing` returns `INITIALIZATION_SKIPPED` with its installation ID after
 checking the first accepted owner operation.
 
-Set `CLAIMGRIND_ADMIN_CONNECTION_FILE` to a private owner connection file. Initialization records the
-human owner, authored profile and optional CASE_HANDLER, PAYMENT_RECORDER, DATA_STEWARD or AUDITOR roles
-in the same transaction as the baseline. It mints the operation ID inside that transaction. The profile
+Set `CLAIMGRIND_ADMIN_CONNECTION_FILE` to a private administration connection file. Initialization
+checks the provisioned baseline, then records the installation settings, the ledger seal, the human
+owner, authored profile and optional CASE_HANDLER, PAYMENT_RECORDER, DATA_STEWARD or AUDITOR roles in
+one transaction. It runs no DDL and mints the operation ID inside that transaction. A database
+provisioned but not yet initialized reports `INSTALLATION_INVALID` to every command except `initialize`. The profile
 is not copied from sign-in claims. A nonempty database refuses initialization; use status after an
 uncertain result. Remote database connections require verified TLS.
 
 | Owner command | Task |
 | --- | --- |
-| `initialize ZONE --owner-issuer URL --owner-subject SUBJECT --owner-name NAME` | Create the baseline, zone and first owner atomically. |
+| `initialize ZONE --owner-issuer URL --owner-subject SUBJECT --owner-name NAME` | Record the zone, ledger seal and first owner atomically in the provisioned baseline. |
 | `recover-owner --owner-issuer URL --owner-subject SUBJECT [--owner-name NAME] [--actor-id ID]` | Enable a person, bind the sign-in identity and grant installation Owner. See [Recover owner access](#recover-owner-access). |
 | `head` | Emit a reusable checkpoint with installation, operation prefix/hash and expiry frontier. |
 | `status` | Read identity, formats, zone, policy, head, maintenance, recovery publication generation and counts. |
@@ -249,7 +295,7 @@ uncertain result. Remote database connections require verified TLS.
 
 ## Recover owner access
 
-Use the database owner connection and run:
+Use the administration connection and run:
 
 ```sh
 claimgrind-server recover-owner --owner-issuer URL --owner-subject SUBJECT --owner-name "OWNER NAME"
@@ -280,8 +326,8 @@ an output reply. Stdout remains one JSON reply; storage diagnostics use stderr.
 | Fault | Operator action |
 | --- | --- |
 | `CONNECTION_FILE_REQUIRED`, `CONNECTION_FILE_REFUSED`, `CONNECTION_FILE_INVALID` | Set `CLAIMGRIND_ADMIN_CONNECTION_FILE` to an absolute private file containing a nonempty UTF-8 connection string; check permissions. |
-| `CONNECTION_INVALID`, `CONNECTION_REJECTED`, `UNSAFE_TRANSPORT` | Check connection syntax, credentials and verified TLS for remote hosts. |
-| `PERMISSION_DENIED` | Use the dedicated database owner and check its ownership and role attributes. |
+| `CONNECTION_INVALID`, `CONNECTION_REJECTED`, `UNSAFE_TRANSPORT` | Check connection syntax, credentials, and `SSL Mode=VerifyFull;Channel Binding=Require` for remote hosts. |
+| `PERMISSION_DENIED` | Use the dedicated `claimgrind_admin` login directly. It must not own the database, belong to the owner or hold elevated attributes. |
 | `TIME_ZONE_INVALID`, `INITIAL_OWNER_INVALID`, `INVOCATION_INVALID` | Check the command's help, canonical IANA zone, owner principal/profile and supported roles. |
 | `ALREADY_INITIALIZED` | Inspect status; initialization does not adopt or upgrade an existing schema. |
 | `UNSUPPORTED_DATABASE` | Use UTF8 encoding, the built-in C.UTF-8 locale, and a cluster with data checksums enabled. The owner command exits with code 2. Web startup reports `RUNTIME_UNSUPPORTED_DATABASE`. |
@@ -295,7 +341,7 @@ an output reply. Stdout remains one JSON reply; storage diagnostics use stderr.
 Unknown commit remains `OUTCOME_UNKNOWN` with exit 4. Failed output after confirmed mutation also
 returns exit 4; inspect state before retrying. Cleanup failures are captured separately and cannot
 replace a confirmed result or the primary failure. Run `claimgrind-server help exit-codes` for exit meanings. Missing or refused administration
-connection files and missing or invalid data key files exit 78.
+connection files, missing or invalid data key files, and missing or invalid ledger key files exit 78.
 
 ## Register-write maintenance
 
@@ -339,6 +385,25 @@ one minute of jitter. Hosts may clean concurrently; locked rows are skipped and 
 No manual prune command is required. See [housekeeping](../src/ClaimGrind.Application/Storage/Housekeeping.fs)
 and the [host service](../src/ClaimGrind.Server/HousekeepingService.fs) for the enforced limits and scheduling.
 
+## Ledger signing key
+
+Every accepted ledger entry carries an ECDSA P-256 signature of its entry hash. Initialization pins
+the public half of the key in the installation, and storage refuses an append unless it carries a
+seal derived from the same private key. A database credential alone therefore cannot add accepted
+history, and an entry altered in place without the key fails every read and `verify` with
+`SIGNATURE`.
+
+Set `CLAIMGRIND_LEDGER_KEY_FILE` in Web to the absolute path of the private key file. Administration
+reads it only for `initialize` and `recover-owner`, which append to the ledger; other owner commands
+run without it. Web refuses to start with `RUNTIME_LEDGER_KEY_MISMATCH`, and administration with
+`LEDGER_KEY_MISMATCH`, when the file holds a key other than the pinned one. The local configuration
+command generates `ledger.key` with mode 0600, and both Compose templates mount it read-only.
+
+Back up the ledger key separately from database backups, like the master key. An installation
+cannot accept new history without the key it pinned; there is no rotation. Until Web and the
+ledger writer run as separate processes, a compromised Web host holds this key; see
+[SECURITY.md](../SECURITY.md).
+
 ## Data-at-rest keys
 
 Each fresh installation creates a random 256-bit data key during initialization. The database
@@ -346,6 +411,9 @@ keeps its wrapped form. Set `CLAIMGRIND_DATA_KEY_FILE` in Web and administration
 absolute path of the same private 32-byte master key file. The local configuration command
 generates `data.key` with mode 0600, and both Compose templates mount it read-only. Web and
 administration report a typed key fault when they cannot admit the file or unwrap the data key.
+The wrapped data key also authenticates the pinned ledger public key, so `DATA_KEY_INVALID` (or
+`RUNTIME_DATA_KEY_INVALID` at Web startup) with the correct master key means the stored wrap or the
+pinned key was changed: treat it as tampering and restore from a trusted backup.
 
 Back up the master key separately from database backups and WAL. Losing every copy of the
 master key makes the encrypted attachment bytes and private ledger details unrecoverable.
@@ -419,6 +487,12 @@ fresh identity-provider credential. Context can provide the first UTC time to re
 then and start sign-in again.
 
 Keep the shared key ring protected with mode 0700 and retain keys needed by live sessions and backups.
+The writer encrypts every key it stores under a key derived from the installation data key, so a
+copied ring is unreadable without that key; it refuses to start with `KEY_RING_UNPROTECTED` when the
+directory holds a key it did not encrypt, such as a ring from an earlier version, and while running it
+ignores such a key and logs a `keyRingElementIgnored` event on standard error. Empty the directory to continue; browsers then
+sign in again. For an external key service, encrypt the volume or mount the
+directory from storage that service protects.
 Hosts sharing the database, key ring and application identity can share sessions. Logout takes effect
 across hosts, though previously admitted work may finish. Session deadlines survive restart. Storage
 or key failures close authentication; inspect sanitized diagnostics.
@@ -505,6 +579,21 @@ by the independent witness. A failed audit or acknowledgement withholds the priv
 An operation may already have committed when its receipt is unavailable. Use the original
 operation ID for a fresh lookup. Housekeeping prunes records older than 24 calendar months in
 bounded batches using UTC. Whole-case erasure leaves trail records until that cutoff.
+
+Each event is signed with the [ledger signing key](#ledger-signing-key) and linked by hash to
+the event before it. Storage numbers events without gaps, takes their time from the database
+clock and accepts an event only with a seal from that key, so database credentials cannot add or
+change events, or remove one inside the chain, unnoticed. Removing the newest events is noticed
+only against the recovery witness. Pruning removes the oldest expired events and keeps the newest
+expired one as the start of the retained chain. The recovery witness records the position and
+hash of every event it acknowledges, keeps them for the retention period by its own clock, and
+refuses a second hash for a recorded position. `verify` checks every retained event and reports
+`DISCLOSURE_TRAIL` when an event, a link or the start of the chain does not hold. When
+`CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE` is set, it also reports `DISCLOSURE_ANCHOR` when the
+trail lacks or changed a position the witness recorded, or the witness never enrolled the
+installation, and `LEDGER_ANCHOR` when the register no longer holds the ledger position the
+witness anchored. A restore that records a disclosure gap starts a new witnessed trail; the witness
+keeps the earlier positions.
 
 ## Daily reminder digest
 
@@ -640,8 +729,8 @@ that evidence.
    is read from `CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE`. Supply the original transition in
    `CLAIMGRIND_RESTORE_TRANSITION`. Supply the actual archived history file for the promoted
    target in `CLAIMGRIND_RESTORE_HISTORY_FILE`, using PostgreSQL's original filename in a private
-   location. ClaimGrind compares it against the live promoted target through the owner-only
-   provider function. Preserve both copies and the recovery log as evidence.
+   location. ClaimGrind compares it against the live promoted target through the provider function
+   that only administration may call. Preserve both copies and the recovery log as evidence.
 
    ```sh
    claimgrind-server maintenance acquire EXPECTED_GENERATION PAUSE_ID
@@ -735,7 +824,8 @@ Activation records refer to the preparations that hold those values, and each fe
 for every successor. This checkpoint evidence covers the state admitted at enrollment or restore.
 For later business operations and expiry confirmations, retain current trusted checkpoints
 independently and preserve their WAL. An ordinary runtime change alone does not advance the
-witness's admitted checkpoint.
+witness's admitted checkpoint; the writer's [continuous verification](#continuous-verification)
+advances a separate ledger anchor, which activation resets to the admitted position.
 The procedure relies on independent, authenticated witness storage, trusted operators and
 preserved recovery evidence. Restoring the witness along with the register defeats that
 independence. Protect witness backups separately and reconcile their coverage before resuming.
@@ -749,8 +839,8 @@ The host validates its declared configuration before opening the databases or st
 On a configuration failure, it exits 78 and writes one `STARTUP_FAILURE` JSON record to stderr.
 Each element of `problems` contains a `code` and a `setting`, which is null when no setting applies.
 For example, `SETTING_REQUIRED` names a missing setting, `OIDC_IDENTIFIERS_OVERLAP` names an OIDC
-setting that shares an identifier, and `ASSETS_MISSING` calls for installing the complete published
-distribution. When stderr is a terminal, the record is followed by repair guidance. Use
+setting that shares an identifier, `ASSETS_MISSING` calls for installing the complete published
+distribution, and `PRIVILEGED_PROCESS` means `serve` or `serve-writer` was started as root. When stderr is a terminal, the record is followed by repair guidance. Use
 `claimgrind-server serve --help` to identify the required settings. Certificate and runtime-open
 failures are reported as they occur after independent settings have been validated. Connection file
 syntax and disabled pooling can be reported even when the core permit count is invalid. The host checks the
@@ -765,8 +855,17 @@ discovery and signing keys. It does not exercise sign-in, pushed authorization, 
 Run `claimgrind-server probe` with `live`, `ready`, `primary`, `recovery`, or `identity`. The recovery
 probe observes the witness and reports its observation under the `recovery` dependency name.
 Request outcome logs cover these health routes, the sign-in and sign-out routes, and API requests.
+The front and the writer each write one record per request they handle. The front's record carries
+its `correlation`; the writer's record carries the same value as `frontCorrelation`, with its own
+`correlation` for storage diagnostics. Refusals at the front's connection, ingress and path checks
+appear only in the front's log.
 In those logs, `actorId` identifies the requester resolved for the request, including refused operations.
-The `gate` field names the request gate that refused an origin or fetch-metadata check; `hostCode` remains the wire refusal code.
+Every authenticated writer request also carries `principalTag`, a keyed tag of the sign-in identity
+that stays the same for that identity in one installation and reveals neither issuer nor subject. It
+names requests from identities without a current person, and those the writer refused after sign-in.
+The `gate` field names the request check that refused the request, such as `HOST_MISMATCH`, `PEER_REJECTED`,
+`FETCH_METADATA_REJECTED` or `BEARER_INVALID`; `hostCode` remains the wire refusal code, which several checks share.
+A reply that failed because a stored record did not pass its integrity checks records `outcome: INTEGRITY_FAILED`.
 Static files and browser workspace documents are outside that request log.
 
 Each component has one in-flight observation, a two-second observation budget and six-second
@@ -881,8 +980,9 @@ Erasure does not reach old row versions, WAL, replicas, exports, logs, URLs, bac
 or client retry copies. Operators manage retention, custody and physical disposal. Address affected
 erasures before reopening an older restore. VOID retains contents and history.
 
-The append-only SQL guard permits parent-scoped payload clearing for erasure. A trusted schema owner
-can misuse that exception; verification detects clearing without an accepted erasure. An owner able to
+The append-only SQL guard permits parent-scoped payload clearing for erasure. The append of an
+accepted erasure performs that clearing itself; the runtime login cannot clear on its own. A trusted
+schema owner can misuse the exception; verification detects clearing without an accepted erasure. An owner able to
 rewrite the schema and all evidence is outside that protection.
 
 ## Trust model
@@ -916,7 +1016,7 @@ See [CLI use](integrating.md#cli-use) for settings and overrides.
 
 ### Credential exposure and replacement
 
-If the primary or witness runtime database credential or confidential Web OIDC client secret may
+If the primary runtime, auditor or witness runtime database credential or confidential Web OIDC client secret may
 have been exposed, isolate every affected Web host and let admitted work drain. Keep the
 database, witness, key ring and recovery evidence intact. Replacing a mounted file alone does not
 revoke the credential held by its database or identity provider.
@@ -925,21 +1025,32 @@ revoke the credential held by its database or identity provider.
    credential. Coordinate every Web host that uses it. Keep secret values out of command lines,
    logs and incident reports.
 2. Replace the corresponding private file named by `CLAIMGRIND_CONNECTION_FILE`,
-   `CLAIMGRIND_WITNESS_CONNECTION_FILE` or `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` on every affected
+   `CLAIMGRIND_AUDITOR_CONNECTION_FILE`, `CLAIMGRIND_WITNESS_CONNECTION_FILE` or `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` on every affected
    host. Admit its permissions as in [Private configuration](#private-configuration), then restart
    Web with the provider and file changes in agreement.
 3. After replacing a primary runtime credential, run `claimgrind-server verify --checkpoint FILE`
-   against a trusted checkpoint before restoring traffic. If it reports `DIVERGED`, follow
+   against a trusted checkpoint before restoring traffic. Start the investigation with the
+   divergence report to identify affected actors and cases. Requests from a person whose access
+   rows disagree with their accepted history fail as integrity errors, so altered access rows
+   grant nothing. If only projections diverged, follow
    [Register-write maintenance](#register-write-maintenance) to fence writes and run `rebuild`,
-   then run `verify` again. Review the disclosure trail for the exposure window.
+   then run `verify` again. The runtime credential alone cannot append ledger entries, because
+   storage requires a seal from the [ledger signing key](#ledger-signing-key). A `SIGNATURE` or
+   `STATE_SEQUENCE` finding means ledger history itself was altered. `rebuild` refuses it. A
+   `DISCLOSURE_TRAIL` or `DISCLOSURE_ANCHOR` finding means disclosure evidence was altered, and a
+   `LEDGER_ANCHOR` finding means the register was rolled back or its history replaced; `rebuild`
+   repairs neither. In either case keep traffic fenced and restore from a backup taken
+   before the exposure, as in [Backups and restore](#backups-and-restore).
 4. Check Web [readiness](#startup-and-health), complete a fresh sign-in and protected read, and
    verify that the retired credential is refused by its provider with a synthetic, read-only probe.
    Inspect sanitized diagnostics without copying secrets into the report.
 
 Changing an OIDC client secret does not retire already issued bearer tokens or browser tickets.
 Use the identity provider's token controls and [session termination](#access-review-and-sessions)
-when those credentials may also be exposed. A suspected master-key or key-ring exposure needs its
-own response; see [Data-at-rest keys](#data-at-rest-keys),
+when those credentials may also be exposed. A suspected master-key, ledger-key or key-ring exposure
+needs its own response. Whoever holds the ledger key can append accepted history, and an installation
+cannot replace its pinned key, so a ledger-key exposure needs a fresh installation; see
+[Ledger signing key](#ledger-signing-key), [Data-at-rest keys](#data-at-rest-keys),
 [Access review and sessions](#access-review-and-sessions) and [Backups and restore](#backups-and-restore).
 
 ## Streaming TLS edge and collector
@@ -947,16 +1058,20 @@ own response; see [Data-at-rest keys](#data-at-rest-keys),
 Merge [the streaming profile](../deployment/streaming/compose.yaml) after the evaluation or
 production Compose file. Set `CLAIMGRIND_STREAMING_DIR` to the absolute directory holding the profile
 files. Set `CLAIMGRIND_PROXY_TLS_DIR` to a private directory containing only the edge
-`server.pem`, `server.key` and the upstream trust chain in `ca.pem`.
+`server.pem`, `server.key` and the upstream trust chain in `ca.pem`. The edge runs as the image's
+`nginx` user (UID and GID 101) with no capabilities and a read-only root: give that directory and
+its files to UID 101 with modes 0700 and 0600. Its TLS 1.2 suites are limited to forward-secret AEAD,
+as on the server. nginx logs that its `user` directive is ignored; that is expected.
 Set `CLAIMGRIND_PROXY_TLS_NAME` to the DNS name in the ClaimGrind server certificate. The edge listens
 on `CLAIMGRIND_HOST_PORT` and preserves the configured public Host through verified upstream TLS.
 Set the production port and bind address explicitly.
 
 Run `bash deployment/streaming/configure-correlation.sh NEW_DIRECTORY` as the account that owns
-the web inputs. Set `CLAIMGRIND_EDGE_CORRELATION_DIR` to that private directory. The edge replaces
-both correlation headers. The host checks the shared credential before logging the edge-generated
-identifier. Match `edgeRequestId` in host and edge logs, including gateway failures that already
-reached the host. A connection failure before the host receives the request has only an edge record.
+the front inputs (`CLAIMGRIND_FRONT_UID`), then, as root, give `headers.conf` in it to UID 101, as
+the script prints; the edge cannot read it otherwise. Set `CLAIMGRIND_EDGE_CORRELATION_DIR` to that private directory. The edge replaces
+both correlation headers. The front checks the shared credential before logging the edge-generated
+identifier. Match `edgeRequestId` in front and edge logs, including gateway failures that already
+reached the front, then the front's `correlation` to the writer's `frontCorrelation`. A connection failure before the host receives the request has only an edge record.
 Rotate by generating a new directory and restarting both services with the same credential.
 
 The edge streams request and response bodies with buffering, compression, redirects and automatic
@@ -972,7 +1087,8 @@ on a host-loopback port. A bounded host queue offers telemetry without waiting f
 interruptions. UDP delivery is best effort. Configure the scraper to alert on failed scrapes and
 missing series independently of the application's readiness.
 
-The supported topology is one Web process per collector. Give each replica a distinct collector
+The writer publishes the metrics; the front publishes none, so each gate label has one sender.
+The supported topology is one writer per collector. Give each replica a distinct collector
 and scrape target, and keep that target identity in monitoring queries. A shared collector scrape
 can merge senders that publish identical gate labels, which can hide another process's active work.
 
@@ -983,7 +1099,7 @@ samples during a collector outage.
 
 ## Request admission
 
-Each Web process admits at most 256 requests at once. Each authenticated principal can hold 16
+Each writer admits at most 256 requests at once, and each front relays at most 256. Each authenticated principal can hold 16
 in-flight requests. The host checks that limit before reading a body and holds the slot through
 response completion. Unauthenticated API requests do not read a body. The 64 KiB JSON cap bounds
 concurrent retained JSON payloads to 16 MiB. Uploads have separate transfer budgets.
@@ -1086,14 +1202,75 @@ recovery journal available. A discarded request body cannot be reconstructed.
 
 The PDF viewer at `/attachment-preview/viewer` serves a startup-verified document with its own
 Content Security Policy (CSP). The workspace requires Trusted Types for script sinks and disallows
-creating policies. The service sends HSTS with a one-year lifetime and a Permissions Policy that
-disables unused browser features. Proxies must forward these headers unchanged, including the
-viewer's separate CSP.
+creating policies. The service sends `Cross-Origin-Embedder-Policy: require-corp` and a Permissions
+Policy that disables unused browser features. For a public origin it sends HSTS for two years
+including subdomains; for `localhost`, its subdomains and IP literals it sends none, because the
+browser would apply it to every other service on that host name. Proxies must forward these
+headers unchanged, including the viewer's separate CSP.
+
+The Linux server accepts TLS 1.3, and TLS 1.2 only with forward-secret AEAD suites (ECDHE with
+AES-GCM or ChaCha20-Poly1305), over HTTP/1.1 or HTTP/2. TLS 1.2 remains because .NET on macOS
+negotiates TLS 1.3 only through a TLS stack that is not yet reliable, and the macOS CLI is a
+supported client. A proxy in front of the server must not offer weaker settings. The session cookie is
+`SameSite=Strict`; a link from another site opens the workspace, which then restores the session.
 Each preview runs in a fresh opaque-origin sandbox with access to the selected PDF and the renderer
 resources relayed by the workspace. The viewer's CSP permits its in-frame worker and WebAssembly
 image decoders. A compromised viewer could navigate its own frame and send data to an external host.
 The workspace transfers the file over a private message port, and a navigated frame receives no
 further data.
+
+## Continuous verification
+
+The writer checks the register with `claimgrind_auditor`, a login that can read accepted history
+and its projections and can only record a divergence. It cannot write, lock the ledger head,
+resume maintenance or read the seal key, sessions or browser flows.
+
+- Before it accepts requests, and then every `CLAIMGRIND_AUDIT_AUTHORITY_SECONDS` (default 300,
+  1–3600), it checks that every person and role assignment equals the person folded from accepted
+  history. The cost grows with the number of people, not with history. If this check cannot run at
+  startup, the writer does not start.
+- With the recovery witness configured, the same check confirms that the register still holds the
+  ledger position the witness anchored and that the primary has not flushed less than a position
+  it acknowledged, then anchors the current ledger head at the witness. A register rolled back
+  behind the anchor, as by a volume or snapshot restore outside
+  [Backups and restore](#backups-and-restore), is reported as `LEDGER_ANCHOR`. Writes committed
+  after the last anchoring and lost in such a rollback are not detected this way.
+- Every `CLAIMGRIND_AUDIT_FULL_HOURS` (default 24, 1–168) it runs the full verification.
+- Before every digest send, the recipient's address must equal its accepted history.
+
+Each run writes one event to standard error: `auditPassed`, `auditUnavailable` with the check and
+error type, or `auditDiverged` with the check, the finding and the maintenance generation. A
+divergence is recorded permanently in `claimgrind.divergences` and pauses register writes in the
+same transaction, as [register-write maintenance](#register-write-maintenance) describes; further
+detections keep the same pause. Alert on `auditDiverged` and `auditUnavailable`. To recover,
+investigate the finding with `verify` against a trusted checkpoint, rebuild or restore as the
+evidence requires, then take over the pause with its generation and pause ID from `status` and
+resume. Nothing resumes automatically.
+
+`verify` needs no administration authority: any login that owns nothing may run it, including the
+auditor's.
+
+### Correcting a witness anchor
+
+The witness refuses to move its anchors backwards: a lower ledger position, another hash at the
+anchored one, a flushed position below one it acknowledged, or a digest authorized more than a day
+from the witness's own date. After a rollback outside the restore procedure, reads stay refused and
+every authority check reports `LEDGER_ANCHOR` until the witness owner corrects the anchor. A stolen
+witness runtime credential can also raise the recorded flushed position and block reads the same
+way; it cannot move an anchor backwards.
+
+Correct an anchor only after the investigation has accepted the register's current history, for
+example after verifying it against a trusted checkpoint. Read the ledger `position` from `status`
+and, as `claimgrind_witness_owner` on the witness database, run:
+
+```sql
+SELECT claimgrind_witness.correct_anchor(
+    '<installation-id>', '<reason, 1 to 500 characters>', <sequence>, decode('<entryHash>', 'hex'));
+```
+
+The witness records every correction permanently in `claimgrind_witness.corrections`, with the
+prior anchors, the role and the time. The correction starts a new witnessed disclosure trail and
+keeps the earlier positions as evidence. Then resume the paused register as above.
 
 ## Verification and reconstruction
 
@@ -1138,7 +1315,7 @@ while the head is held. Plan maintenance for that work.
 ### Repair exact attachment payloads
 
 Use the protected attachment finding from `verify` to identify the case, blob and accepting
-position. Use independently retained bytes and the owner connection during active maintenance.
+position. Use independently retained bytes and the administration connection during active maintenance.
 Keep the payload file, checkpoint and command output private. The repair checks live retention,
 the accepted descriptor and the supplied bytes, then encrypts the replacement and verifies
 readback. It preserves the original accepting position. Damage to accepting history, identity

@@ -87,6 +87,7 @@ let private malformed () =
 
         let core =
             Service.create
+                ignore
                 BuildIdentity.current.Version
                 installation
                 (probe :> IStore)
@@ -152,6 +153,7 @@ let private failures () =
 
             let core =
                 Service.create
+                    ignore
                     BuildIdentity.current.Version
                     installation
                     (probe :> IStore)
@@ -178,6 +180,7 @@ let private cancelled () =
 
         let core =
             Service.create
+                ignore
                 BuildIdentity.current.Version
                 installation
                 (probe :> IStore)

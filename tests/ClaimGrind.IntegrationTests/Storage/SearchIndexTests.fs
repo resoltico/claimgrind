@@ -75,17 +75,45 @@ let private freshOwner () =
             do!
                 execute
                     bootstrap
-                    "CREATE ROLE claimgrind_schema_owner LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD 'synthetic-owner-only'; CREATE ROLE claimgrind_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD 'synthetic-runtime-only'; ALTER DATABASE postgres OWNER TO claimgrind_schema_owner"
+                    "CREATE ROLE claimgrind_schema_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; CREATE ROLE claimgrind_admin LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD 'synthetic-admin-only'; CREATE ROLE claimgrind_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD 'synthetic-runtime-only'; CREATE ROLE claimgrind_auditor LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD 'synthetic-auditor-only'; ALTER DATABASE postgres OWNER TO claimgrind_schema_owner; GRANT CONNECT, TEMPORARY ON DATABASE postgres TO claimgrind_admin"
                     [||]
                 |> Async.AwaitTask
 
+            // The provisioner installs the baseline, pinned module included, as the nonsuper owner.
+            do!
+                DatabaseSession.transaction
+                    bootstrap
+                    System.Data.IsolationLevel.ReadCommitted
+                    token
+                    (fun connection transaction ->
+                        task {
+                            do!
+                                PostgresFixture.applyBaselineAs
+                                    "claimgrind_schema_owner"
+                                    connection
+                                    token
+
+                            do! DatabaseSession.commit transaction token
+                        })
+                |> Async.AwaitTask
+
             let ownerSettings = NpgsqlConnectionStringBuilder(database.GetConnectionString())
-            ownerSettings.Username <- "claimgrind_schema_owner"
-            ownerSettings.Password <- "synthetic-owner-only"
+            ownerSettings.Options <- "-c role=claimgrind_schema_owner"
             use owner = NpgsqlDataSource.Create(ownerSettings.ConnectionString)
             use key = PostgresFixture.newMasterKey ()
 
-            use administration = new Administration(ownerSettings.ConnectionString, "test", key)
+            let adminSettings = NpgsqlConnectionStringBuilder(database.GetConnectionString())
+            adminSettings.Username <- "claimgrind_admin"
+            adminSettings.Password <- "synthetic-admin-only"
+            use admin = NpgsqlDataSource.Create(adminSettings.ConnectionString)
+
+            use administration =
+                new Administration(
+                    adminSettings.ConnectionString,
+                    "test",
+                    key,
+                    PostgresFixture.ledgerKey
+                )
 
             let initialOwner =
                 {
@@ -106,8 +134,9 @@ let private freshOwner () =
                     try
                         let! _ =
                             SchemaAdministration.initialize
-                                owner
+                                admin
                                 key
+                                PostgresFixture.ledgerKey
                                 "Etc/UTC"
                                 (fun _ _ _ -> System.Threading.Tasks.Task.FromResult(()))
                                 token
@@ -140,7 +169,7 @@ let private freshOwner () =
             Expect.equal
                 (DatabaseSession.value<string> 2 row)
                 "claimgrind_schema_owner"
-                "Actual owner connection"
+                "The schema owner installed the module"
 
             Expect.isFalse
                 (DatabaseSession.value<bool> 3 row)
@@ -161,13 +190,17 @@ let private freshOwner () =
                 "The installed checksum covers the delivered extension and index DDL"
 
             do! installedIndexes owner |> Async.AwaitTask
-            let runtimeSettings = NpgsqlConnectionStringBuilder(ownerSettings.ConnectionString)
+            let runtimeSettings = NpgsqlConnectionStringBuilder(adminSettings.ConnectionString)
             runtimeSettings.Username <- "claimgrind_runtime"
             runtimeSettings.Password <- "synthetic-runtime-only"
             use runtimeSource = NpgsqlDataSource.Create(runtimeSettings.ConnectionString)
 
             let! admitted =
-                Runtime.openConnection runtimeSettings.ConnectionString key token
+                Runtime.openConnection
+                    runtimeSettings.ConnectionString
+                    key
+                    PostgresFixture.ledgerKey
+                    token
                 |> Async.AwaitTask
 
             match admitted with
@@ -217,7 +250,11 @@ let private freshOwner () =
                 |> Async.AwaitTask
 
             let! rejected =
-                Runtime.openConnection runtimeSettings.ConnectionString key token
+                Runtime.openConnection
+                    runtimeSettings.ConnectionString
+                    key
+                    PostgresFixture.ledgerKey
+                    token
                 |> Async.AwaitTask
 
             match rejected with
@@ -232,8 +269,9 @@ let private freshOwner () =
                     try
                         let! _ =
                             SchemaAdministration.initialize
-                                owner
+                                admin
                                 key
+                                PostgresFixture.ledgerKey
                                 "Etc/UTC"
                                 (fun _ _ _ -> System.Threading.Tasks.Task.FromResult(()))
                                 token
@@ -267,7 +305,11 @@ let private freshOwner () =
                 "Restoring the checksum retains installation identity"
 
             let! reopened =
-                Runtime.openConnection runtimeSettings.ConnectionString key token
+                Runtime.openConnection
+                    runtimeSettings.ConnectionString
+                    key
+                    PostgresFixture.ledgerKey
+                    token
                 |> Async.AwaitTask
 
             match reopened with
@@ -530,6 +572,7 @@ let private literalLifecycle (database: PostgresFixture.Database) =
         let! retained =
             database.Fixture.Store.Read
                 {
+                    Requester = ignore
                     CancellationToken = token
                     Work =
                         fun tx ->
@@ -582,7 +625,7 @@ let private literalLifecycle (database: PostgresFixture.Database) =
 
         let! rebuilt =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create

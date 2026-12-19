@@ -216,7 +216,7 @@ let tests =
 
                 let! entered =
                     RegisterMaintenanceStore.change
-                        database.OwnerSource
+                        database.AdminSource
                         database.MasterKey
                         (MaintenanceChange.Acquire(
                             0L,

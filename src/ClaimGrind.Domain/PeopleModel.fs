@@ -172,15 +172,23 @@ type ActorAccess =
     member this.Principal = this.Actor.Principal
     member this.Enabled = this.Actor.Enabled
 
-/// Only roles that can influence this decision are loaded. Operation identity may add a second case.
+/// Only roles that can influence this decision are loaded: installation roles and the roles on
+/// the named cases. It says nothing about cases it did not load, so it cannot decide list
+/// visibility; InstallationAccessView can.
 type AccessView =
     {
         Actor: Actor option
         Installation: Role list
         Cases: Map<CaseId, Role list>
-        HasScopedCases: bool
         HasAssignedRoles: bool
         RequesterStatus: RequesterKind option
+    }
+
+/// An installation-wide view: installation roles and whether any scoped case read exists.
+type InstallationAccessView =
+    {
+        View: AccessView
+        HasScopedCases: bool
     }
 
 module AccessView =
@@ -189,7 +197,6 @@ module AccessView =
             Actor = None
             Installation = []
             Cases = Map.empty
-            HasScopedCases = false
             HasAssignedRoles = false
             RequesterStatus = None
         }
@@ -220,7 +227,6 @@ module AccessView =
                 Actor = Some actor.Actor
                 Installation = installation
                 Cases = cases
-                HasScopedCases = false
                 HasAssignedRoles = not actor.Grants.IsEmpty
                 RequesterStatus = None
             }

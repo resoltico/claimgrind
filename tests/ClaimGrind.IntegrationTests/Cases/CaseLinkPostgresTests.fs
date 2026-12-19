@@ -81,6 +81,7 @@ let private links database =
         let! retainedLink =
             fixture.Store.Read
                 {
+                    Requester = ignore
                     CancellationToken = token
                     Work =
                         fun tx ->
@@ -450,6 +451,7 @@ let private links database =
         let! retained =
             fixture.Store.Read
                 {
+                    Requester = ignore
                     CancellationToken = token
                     Work =
                         fun tx ->
@@ -515,6 +517,7 @@ let private links database =
         let! retainedSource =
             fixture.Store.Read
                 {
+                    Requester = ignore
                     CancellationToken = token
                     Work =
                         fun tx ->
@@ -574,7 +577,7 @@ let private links database =
 
         let! rebuilt =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 expected
                 (MaintenanceHandle.create
@@ -964,7 +967,7 @@ let private scopedErasureReview (database: PostgresFixture.Database) =
 
         use administration =
             new ClaimGrind.Application.Administration.Administration(
-                PostgresFixture.ownerConnectionString database,
+                PostgresFixture.adminConnectionString database,
                 "test",
                 database.MasterKey
             )
@@ -973,7 +976,7 @@ let private scopedErasureReview (database: PostgresFixture.Database) =
 
         let! _ =
             RegisterMaintenanceStore.change
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Resume handle)
                 token
@@ -982,6 +985,7 @@ let private scopedErasureReview (database: PostgresFixture.Database) =
             Runtime.openConnection
                 (PostgresFixture.runtimeConnectionString database)
                 database.MasterKey
+                PostgresFixture.ledgerKey
                 token
 
         use reopened =

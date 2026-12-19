@@ -313,7 +313,7 @@ let private lifecycle database =
 
         let! repaired =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create
@@ -347,7 +347,7 @@ let private lifecycle database =
 
         let! mode =
             RegisterMaintenanceStore.change
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Resume(
                     MaintenanceHandle.create

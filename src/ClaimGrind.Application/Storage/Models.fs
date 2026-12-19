@@ -192,7 +192,7 @@ type internal ReminderRow =
 /// Independently owned global facts observed together by read consumers that require both.
 type internal GlobalReadFacts =
     {
-        People: AccessView
+        People: InstallationAccessView
         AssignedRoles: ActorRoleSummary list
         Maintenance: RegisterMaintenance
     }

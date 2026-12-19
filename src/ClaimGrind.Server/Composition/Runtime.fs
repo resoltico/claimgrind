@@ -22,9 +22,14 @@ type internal ActorAdmissionFailure =
 type internal IRuntime =
     inherit IDisposable
 
+    /// The observer receives the requester's actor whenever the core resolves it; it has no default.
     abstract WithActor:
-        PrincipalKey * CancellationToken * (ServiceContext -> Task<'Value>) ->
+        PrincipalKey * (ActorId -> unit) * CancellationToken * (ServiceContext -> Task<'Value>) ->
             Task<Result<'Value, ActorAdmissionFailure>>
+
+    abstract PrincipalTag: PrincipalKey -> string
+    abstract SealKeyRing: byte array -> byte array
+    abstract OpenKeyRing: byte array -> byte array
 
     abstract Housekeep: CancellationToken -> Task<ClaimGrind.Application.HousekeepingReport>
     abstract Sessions: ClaimGrind.Application.ISessionStore
@@ -107,8 +112,11 @@ type private RuntimeResource(storage: ClaimGrind.Application.IRuntime) =
                 sessionAction (fun store -> store.Remove(key, reason, token))
         }
 
+    member _.Storage = storage
+    member _.Gate = gate
+
     interface IRuntime with
-        member _.WithActor(principal, cancellation, action) =
+        member _.WithActor(principal, requester, cancellation, action) =
             task {
                 match gate.Acquire() with
                 | None -> return Error ActorAdmissionFailure.Stopping
@@ -129,6 +137,7 @@ type private RuntimeResource(storage: ClaimGrind.Application.IRuntime) =
                         let forActor =
                             ClaimGrind.Application.Runtime.service
                                 storage
+                                requester
                                 BuildIdentity.current.Version
 
                         return!
@@ -156,6 +165,10 @@ type private RuntimeResource(storage: ClaimGrind.Application.IRuntime) =
             }
 
         member _.Sessions = sessions
+
+        member _.PrincipalTag principal = storage.PrincipalTag principal
+        member _.SealKeyRing plain = storage.SealKeyRing plain
+        member _.OpenKeyRing envelope = storage.OpenKeyRing envelope
 
         member _.InstallationId = storage.Installation.InstallationId
 
@@ -185,7 +198,37 @@ type private RuntimeResource(storage: ClaimGrind.Application.IRuntime) =
         member _.Shutdown bound = gate.Shutdown bound
         member _.Dispose() = gate.Stop() |> ignore
 
+/// Continuous verification for the writer. Each check holds a runtime lease, so it never runs
+/// on keys the runtime has already released.
+type internal Auditor(auditor: ClaimGrind.Application.IAuditor, gate: RuntimeLeases) =
+    member _.Check
+        (check: ClaimGrind.Application.Contracts.AuditCheck)
+        (observedAt: DateTimeOffset)
+        (token: CancellationToken)
+        =
+        task {
+            match gate.Acquire() with
+            | None -> return raise (OperationCanceledException "The runtime is stopping.")
+            | Some lease ->
+                use _lease = lease
+                return! auditor.Check(check, observedAt, token)
+        }
+
+    interface IDisposable with
+        member _.Dispose() = auditor.Dispose()
+
 module internal Runtime =
+    /// Opens continuous verification with the SELECT-only auditor login.
+    let openAuditor (runtime: IRuntime) connection token =
+        task {
+            let resource = runtime :?> RuntimeResource
+
+            let! opened =
+                ClaimGrind.Application.Runtime.openAuditor resource.Storage connection token
+
+            return opened |> Result.map (fun auditor -> new Auditor(auditor, resource.Gate))
+        }
+
     let private openStorage operation =
         task {
             let! opened = operation
@@ -195,10 +238,15 @@ module internal Runtime =
             | Ok storage -> return Ok(new RuntimeResource(storage) :> IRuntime)
         }
 
-    let openConnection connection masterKey token =
-        ClaimGrind.Application.Runtime.openConnection connection masterKey token
+    let openConnection connection masterKey ledgerKey token =
+        ClaimGrind.Application.Runtime.openConnection connection masterKey ledgerKey token
         |> openStorage
 
-    let openWitnessedConnection connection witness masterKey token =
-        ClaimGrind.Application.Runtime.openWitnessedConnection connection witness masterKey token
+    let openWitnessedConnection connection witness masterKey ledgerKey token =
+        ClaimGrind.Application.Runtime.openWitnessedConnection
+            connection
+            witness
+            masterKey
+            ledgerKey
+            token
         |> openStorage

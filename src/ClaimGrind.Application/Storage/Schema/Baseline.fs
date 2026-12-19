@@ -31,7 +31,10 @@ module internal Baseline =
         buffer.ToArray()
 
     let digest = SHA256.HashData bytes
-    let private sql = UTF8Encoding(false, true).GetString bytes
+
+    /// The exact baseline the database provisioner applies as the schema owner, recording `digest`
+    /// in `baseline_identity`; deployment/postgres-roles.sh applies the same file.
+    let script = UTF8Encoding(false, true).GetString bytes
 
     let exists connection token =
         task {
@@ -74,20 +77,6 @@ module internal Baseline =
                 ->
                 return ()
             | _ -> return raise (OperatorFaultException OperatorFault.SchemaMismatch)
-        }
-
-    let private apply connection token =
-        task {
-            let! _ = DatabaseSession.execute connection sql [||] token
-
-            let! _ =
-                DatabaseSession.execute
-                    connection
-                    "INSERT INTO claimgrind.baseline_identity(identifier,script_sha256) VALUES ($1,$2)"
-                    [| box identifier; box digest |]
-                    token
-
-            return ()
         }
 
     let private installation connection token =
@@ -182,7 +171,7 @@ module internal Baseline =
         && root.Structure.Task = (Task.declaration Registry.provisionOwner).Id
 
     /// Decode and authenticate the first public root without loading any private profile bytes.
-    let requireBootstrap (installation: Installation) connection token =
+    let requireBootstrap (installation: Installation) (ledger: LedgerVerifier) connection token =
         task {
             let! rows =
                 DatabaseSession.rows
@@ -200,6 +189,7 @@ module internal Baseline =
                     let! record =
                         OperationStorage.findStructure
                             connection
+                            ledger
                             installation.InstallationId
                             operation
                             token
@@ -223,6 +213,35 @@ module internal Baseline =
             | _ -> return raise (OperatorFaultException OperatorFault.DataKeyInvalid)
         }
 
+    /// The installation's pinned ledger verification key.
+    let ledgerVerifier connection installationId token =
+        task {
+            let! rows =
+                DatabaseSession.rows
+                    connection
+                    "SELECT ledger_public_key FROM claimgrind.installation WHERE singleton AND installation_id=$1"
+                    [| box installationId |]
+                    token
+
+            match rows with
+            | [ row ] ->
+                return
+                    DatabaseSession.value<byte array> 0 row
+                    |> LedgerVerifier.admit
+                    |> Option.defaultWith (fun () ->
+                        raise (RecordCorruptException "The pinned ledger key is invalid."))
+            | _ -> return raise (OperatorFaultException OperatorFault.InstallationInvalid)
+        }
+
+    /// Refuses a configured signing key whose public half is not the installation's pinned key.
+    let requireLedgerKey connection installationId (ledgerKey: LedgerSigningKey) token =
+        task {
+            let! pinned = ledgerVerifier connection installationId token
+
+            if pinned.PublicKey <> ledgerKey.PublicKey then
+                raise (OperatorFaultException OperatorFault.LedgerKeyMismatch)
+        }
+
     let keyGenerations connection token =
         task {
             let! generations =
@@ -244,7 +263,8 @@ module internal Baseline =
         task {
             let! active, admitted = keyGenerations connection token
             let! wrapped = wrappedKey false connection installationId token
-            return InstallationCipher.unwrap masterKey installationId active admitted wrapped
+            let! ledger = ledgerVerifier connection installationId token
+            return InstallationCipher.unwrap masterKey installationId active admitted wrapped ledger
         }
 
     /// Caller holds the common ledger head. Older generations stay admitted for decryption.
@@ -302,7 +322,7 @@ module internal Baseline =
             token
             (fun connection transaction ->
                 task {
-                    do! OwnerAdmission.require connection token
+                    do! AdministrationAdmission.require connection token
                     let! installation = require connection token
 
                     let! _ =
@@ -315,6 +335,7 @@ module internal Baseline =
                     let! wrapped = wrappedKey true connection installation.InstallationId token
 
                     let! active, admitted = keyGenerations connection token
+                    let! ledger = ledgerVerifier connection installation.InstallationId token
 
                     use cipher =
                         InstallationCipher.unwrap
@@ -323,6 +344,7 @@ module internal Baseline =
                             active
                             admitted
                             wrapped
+                            ledger
 
                     let! _ =
                         DatabaseSession.execute
@@ -341,11 +363,10 @@ module internal Baseline =
         (installation: Installation)
         (cipher: InstallationCipher)
         wrapped
+        (ledgerKey: LedgerSigningKey)
         token
         =
         task {
-            do! apply connection token
-
             let! _ =
                 DatabaseSession.execute
                     connection
@@ -357,13 +378,21 @@ module internal Baseline =
             let! _ =
                 DatabaseSession.execute
                     connection
-                    "INSERT INTO claimgrind.installation(installation_id,business_time_zone,installation_format,wrapped_data_key) VALUES ($1,$2,$3,$4)"
+                    "INSERT INTO claimgrind.installation(installation_id,business_time_zone,installation_format,wrapped_data_key,ledger_public_key) VALUES ($1,$2,$3,$4,$5)"
                     [|
                         box installation.InstallationId
                         box installation.BusinessTimeZone
                         box (int16 InstallationFormat.Current)
                         box wrapped
+                        box ledgerKey.PublicKey
                     |]
+                    token
+
+            let! _ =
+                DatabaseSession.execute
+                    connection
+                    "INSERT INTO claimgrind.ledger_seal(seal_key) VALUES ($1)"
+                    [| box ledgerKey.SealKey |]
                     token
 
             let! _ =
@@ -379,6 +408,7 @@ module internal Baseline =
     let initializeWith
         (source: NpgsqlDataSource)
         masterKey
+        (ledgerKey: LedgerSigningKey)
         timeZone
         initializeOwner
         initialized
@@ -395,7 +425,7 @@ module internal Baseline =
                     token
                     (fun connection transaction ->
                         task {
-                            do! OwnerAdmission.require connection token
+                            do! AdministrationAdmission.require connection token
                             // CLAIMCOR: serialize namespace discovery and installation, even before tables exist.
                             let! _ =
                                 DatabaseSession.execute
@@ -404,9 +434,22 @@ module internal Baseline =
                                     [||]
                                     token
 
-                            let! present = exists connection token
+                            // The provisioner installs the schema; administration only checks it.
+                            let! provisioned = exists connection token
 
-                            if present then
+                            if not provisioned then
+                                raise (OperatorFaultException OperatorFault.SchemaMismatch)
+
+                            do! requireIdentity connection token
+
+                            let! rows =
+                                DatabaseSession.rows
+                                    connection
+                                    "SELECT EXISTS(SELECT FROM claimgrind.installation)"
+                                    [||]
+                                    token
+
+                            if DatabaseSession.value<bool> 0 rows.Head then
                                 let! installation = require connection token
 
                                 use! _admitted =
@@ -414,6 +457,13 @@ module internal Baseline =
                                         connection
                                         installation.InstallationId
                                         masterKey
+                                        token
+
+                                do!
+                                    requireLedgerKey
+                                        connection
+                                        installation.InstallationId
+                                        ledgerKey
                                         token
 
                                 return! existing connection installation token
@@ -424,7 +474,10 @@ module internal Baseline =
                                         BusinessTimeZone = zone.Id
                                     }
 
-                                use cipher = InstallationCipher.create installation.InstallationId
+                                use cipher =
+                                    InstallationCipher.create
+                                        installation.InstallationId
+                                        ledgerKey.Verifier
 
                                 do!
                                     install
@@ -432,6 +485,7 @@ module internal Baseline =
                                         installation
                                         cipher
                                         (cipher.Wrap masterKey)
+                                        ledgerKey
                                         token
 
                                 do! initializeOwner connection installation cipher zone
@@ -446,10 +500,11 @@ module internal Baseline =
 /// Schema-only fixture construction. This creates no bootstrap evidence, so serving and
 /// skip-existing admission refuse it until the fixture records the first owner.
 module internal SchemaAdministration =
-    let initialize source masterKey timeZone initializeOwner cancellationToken =
+    let initialize source masterKey ledgerKey timeZone initializeOwner cancellationToken =
         Baseline.initializeWith
             source
             masterKey
+            ledgerKey
             timeZone
             (fun connection (installation: Installation) cipher _ ->
                 initializeOwner connection installation.InstallationId cipher)

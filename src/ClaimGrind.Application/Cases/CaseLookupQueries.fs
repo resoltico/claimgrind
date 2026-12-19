@@ -39,10 +39,10 @@ module internal CaseLookupQueries =
                                             let! record = CaseReadContext.find tx request.Target
 
                                             let! actor =
-                                                AccessReads.access
+                                                AccessReads.accessCases
                                                     tx
-                                                    (services.Principal)
-                                                    (record |> Option.map _.CaseId)
+                                                    (services.Principal,
+                                                     record |> Option.map _.CaseId |> Option.toList)
 
                                             match record with
                                             | Some record when
@@ -117,6 +117,7 @@ module internal CaseLookupQueries =
                                                                 CoreFault.StoreIntegrityError
                                             | _ -> return unavailableFor actor
                                         }
+                                Requester = services.RequesterResolved
                                 CancellationToken = token
                             }
 
@@ -138,6 +139,7 @@ module internal CaseLookupQueries =
                             (fun _ -> None)
                             (fun (page: PartyChoicePage) -> DisclosureReads.rows page.Items)
                             {
+                                Requester = services.RequesterResolved
                                 CancellationToken = token
                                 Work =
                                     fun tx ->
@@ -145,10 +147,10 @@ module internal CaseLookupQueries =
                                             let! record = CaseReadContext.find tx request.Target
 
                                             let! actor =
-                                                AccessReads.access
+                                                AccessReads.accessCases
                                                     tx
-                                                    services.Principal
-                                                    (record |> Option.map _.CaseId)
+                                                    (services.Principal,
+                                                     record |> Option.map _.CaseId |> Option.toList)
 
                                             match record with
                                             | Some record when

@@ -83,10 +83,25 @@ module private CipherEnvelope =
         String.concat "\u001f" ("claimgrind" :: label :: installationId.ToString("D") :: fields)
         |> Encoding.UTF8.GetBytes
 
+    /// The wrapped data key authenticates the pinned ledger key: replacing the pin without the
+    /// master key makes the installation's data key fail to open.
+    let dataKeyBinding installationId (ledger: LedgerVerifier) =
+        associatedData
+            "data-key"
+            installationId
+            [ Convert.ToHexString(ledger.PublicKey: byte array) ]
+
 /// Independent HKDF keys bind ciphertext to a purpose and an admitted generation.
 [<Sealed>]
 type internal InstallationCipher
-    (installationId: Guid, key: byte array, active: Guid, admitted: Set<Guid>, allowance: int64) =
+    (
+        installationId: Guid,
+        key: byte array,
+        active: Guid,
+        admitted: Set<Guid>,
+        allowance: int64,
+        ledger: LedgerVerifier
+    ) =
     let identityBytes = 16
 
     let derive label salt =
@@ -102,6 +117,12 @@ type internal InstallationCipher
     let attachmentKey = derive "attachment-digest" Array.empty
     let saltKey = derive "compartment-salt-fingerprint" Array.empty
     let exportCursorKey = derive "export-cursor" (active.ToByteArray(true))
+    // Survives encryption rotation so one principal keeps one tag for the installation's life.
+    let principalTagKey = derive "principal-tag" Array.empty
+    // The web key ring is replaceable: a lost ring only signs browsers out.
+    let keyRingKey = derive "web-key-ring" Array.empty
+
+    let keyRingAad = CipherEnvelope.associatedData "web-key-ring" installationId []
 
     let mutable remaining = allowance
 
@@ -170,8 +191,11 @@ type internal InstallationCipher
     member _.InstallationId = installationId
     member _.Generation = active
 
+    /// Verifies ledger signatures against the installation's pinned public key.
+    member _.Ledger = ledger
+
     member _.ForEncryption(count) =
-        new InstallationCipher(installationId, Array.copy key, active, admitted, count)
+        new InstallationCipher(installationId, Array.copy key, active, admitted, count, ledger)
 
     member _.SealCursor(purpose, requester: Guid, plain: byte array) =
         let aad =
@@ -198,7 +222,7 @@ type internal InstallationCipher
 
     member _.Wrap(master: MasterKey) =
         let salt = RandomNumberGenerator.GetBytes 32
-        let aad = CipherEnvelope.associatedData "data-key" installationId []
+        let aad = CipherEnvelope.dataKeyBinding installationId ledger
 
         // Each wrapping operation uses its own HKDF key and a fresh GCM IV.
         let wrappingKey =
@@ -247,12 +271,31 @@ type internal InstallationCipher
 
     member _.SaltFingerprint(salt: byte array) = HMACSHA256.HashData(saltKey, salt)
 
+    /// Encrypts a web key-ring element at rest under the installation data key.
+    member _.SealKeyRing(plain: byte array) =
+        CipherEnvelope.seal keyRingKey keyRingAad (ReadOnlySpan plain)
+
+    /// Opens a key-ring element; another installation's or a changed element is refused.
+    member _.OpenKeyRing(envelope: byte array) =
+        CipherEnvelope.openEnvelope keyRingKey keyRingAad envelope
+
+    /// A keyed, stable label for a principal that names it in logs without its issuer or subject.
+    member _.PrincipalTag(principal: ClaimGrind.Domain.PrincipalKey) =
+        let natural =
+            Encoding.UTF8.GetBytes(ClaimGrind.Domain.PrincipalKey.naturalKey principal)
+
+        let mac = HMACSHA256.HashData(principalTagKey, natural)
+
+        Convert.ToBase64String(mac, 0, 16).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+
     interface IDisposable with
         member _.Dispose() =
             CryptographicOperations.ZeroMemory key
             CryptographicOperations.ZeroMemory attachmentKey
             CryptographicOperations.ZeroMemory saltKey
             CryptographicOperations.ZeroMemory exportCursorKey
+            CryptographicOperations.ZeroMemory principalTagKey
+            CryptographicOperations.ZeroMemory keyRingKey
 
 module internal InstallationCipher =
     // Two values per retained compartment and at most one attachment per operation.
@@ -262,7 +305,7 @@ module internal InstallationCipher =
     let envelopeOverhead = 16 + CipherEnvelope.overhead
     let wrappedKeyBytes = 32 + MasterKey.Size + CipherEnvelope.overhead
 
-    let create installationId =
+    let create installationId ledger =
         let active = Guid.NewGuid()
 
         new InstallationCipher(
@@ -270,7 +313,8 @@ module internal InstallationCipher =
             RandomNumberGenerator.GetBytes MasterKey.Size,
             active,
             Set.singleton active,
-            operationAllowance
+            operationAllowance,
+            ledger
         )
 
     let unwrap
@@ -279,11 +323,12 @@ module internal InstallationCipher =
         active
         (admitted: Set<Guid>)
         (wrapped: byte array)
+        ledger
         =
         if wrapped.Length <> wrappedKeyBytes || not (admitted.Contains active) then
             raise (OperatorFaultException OperatorFault.DataKeyInvalid)
 
-        let aad = CipherEnvelope.associatedData "data-key" installationId []
+        let aad = CipherEnvelope.dataKeyBinding installationId ledger
 
         let wrappingKey =
             HKDF.DeriveKey(
@@ -303,4 +348,4 @@ module internal InstallationCipher =
             finally
                 CryptographicOperations.ZeroMemory wrappingKey
 
-        new InstallationCipher(installationId, key, active, admitted, 0L)
+        new InstallationCipher(installationId, key, active, admitted, 0L, ledger)

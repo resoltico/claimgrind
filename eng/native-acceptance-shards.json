@@ -40,6 +40,7 @@
     "local configuration profiles.creates real isolated CA trust and private public-only CLI settings",
     "local configuration profiles.missing certutil prints executable exact recovery commands",
     "local configuration profiles.existing paths refuse without replacing profile or data",
+    "local configuration profiles.failed certificate issuance removes the CA key",
     "fresh Compose qualification.deployment failure stages are bounded and closed",
     "fresh Compose qualification.fresh Compose owner login and session restart use generated private inputs",
     "Playwright report rejects expected failures and incomplete results",

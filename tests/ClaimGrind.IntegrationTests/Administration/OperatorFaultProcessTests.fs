@@ -47,13 +47,13 @@ let private publishedFaults () =
                 AdministrationProcess.privateText directory name value
 
             let connection =
-                privateText "connection" (PostgresFixture.ownerConnectionString database)
+                privateText "connection" (PostgresFixture.adminConnectionString database)
 
             let restoreTransition = Guid.NewGuid()
 
             let distinctEndpoint =
                 NpgsqlConnectionStringBuilder(
-                    PostgresFixture.ownerConnectionString database,
+                    PostgresFixture.adminConnectionString database,
                     Port = 1
                 )
 
@@ -398,11 +398,12 @@ let private publishedFaults () =
 
             do!
                 sql
-                    "INSERT INTO claimgrind.installation(installation_format,installation_id,business_time_zone,wrapped_data_key) VALUES($1,$2,'Etc/UTC',$3)"
+                    "INSERT INTO claimgrind.installation(installation_format,installation_id,business_time_zone,wrapped_data_key,ledger_public_key) VALUES($1,$2,'Etc/UTC',$3,$4)"
                     [|
                         box (int16 InstallationFormat.Current)
                         box database.Fixture.InstallationId
                         box wrapped
+                        box database.LedgerKey.PublicKey
                     |]
 
             do! sql "DELETE FROM claimgrind.ledger_head" [||]
@@ -426,7 +427,7 @@ let private publishedFaults () =
                 |> Async.AwaitTask
 
             let settings =
-                NpgsqlConnectionStringBuilder(PostgresFixture.ownerConnectionString database)
+                NpgsqlConnectionStringBuilder(PostgresFixture.adminConnectionString database)
 
             settings.Username <- "operator_no_access"
             settings.Password <- "synthetic-only"
@@ -542,11 +543,11 @@ let private publishedFaults () =
             Expect.equal (unchanged.GetProperty("actorId").GetGuid()) actorId "Same account"
 
             let proxySettings =
-                NpgsqlConnectionStringBuilder(PostgresFixture.ownerConnectionString database)
+                NpgsqlConnectionStringBuilder(PostgresFixture.adminConnectionString database)
 
             let terminate backend =
                 task {
-                    use! owner = database.OwnerSource.OpenConnectionAsync()
+                    use! owner = database.SuperuserSource.OpenConnectionAsync()
 
                     let! _ =
                         DatabaseSession.execute
@@ -631,7 +632,7 @@ let private publishedFaults () =
 
                 let! current =
                     InstallationStatus.read
-                        database.OwnerSource
+                        database.AdminSource
                         database.MasterKey
                         CancellationToken.None
                     |> Async.AwaitTask

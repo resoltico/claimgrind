@@ -19,7 +19,7 @@ module internal RequesterContextQueries =
         (services: ServiceContext)
         observedAt
         (maintenance: RegisterMaintenance)
-        (actor: AccessView)
+        (installation: InstallationAccessView)
         (roles: ActorRoleSummary list)
         association
         pending
@@ -27,6 +27,8 @@ module internal RequesterContextQueries =
         authorityVersion
         terminationCutoff
         =
+        let actor = installation.View
+
         let principal = services.Principal
 
         let active (requester: Actor) : ActorContext =
@@ -41,8 +43,8 @@ module internal RequesterContextQueries =
                 InstallationId = services.InstallationId
                 ActorId = requester.ActorId
                 Runtime = ServiceContext.runtime services observedAt
-                HasScopedCases = actor.HasScopedCases
-                View = Advice.views principal actor
+                HasScopedCases = installation.HasScopedCases
+                View = Advice.views principal installation
                 Offers =
                     if maintenance.Active then
                         []
@@ -129,6 +131,7 @@ module internal RequesterContextQueries =
                     {
                         Principal = services.Principal
                         Credential = None
+                        Requester = services.RequesterResolved
                         CancellationToken = token
                     }
 

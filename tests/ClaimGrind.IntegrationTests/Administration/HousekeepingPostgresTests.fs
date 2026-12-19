@@ -6,6 +6,7 @@ open Expecto
 open Npgsql
 open ClaimGrind.Application
 open ClaimGrind.Application.Storage
+open ClaimGrind.Application.Contracts
 open ClaimGrind.Application.Reads
 open ClaimGrind.Application.Execution
 open ClaimGrind.Application.Verification
@@ -178,17 +179,8 @@ let private disclosureRetention (database: PostgresFixture.Database) =
         let young = now.AddDays(-2.)
         let prune = "SELECT claimgrind.prune_disclosure_trail($1,$2)"
 
-        let! _ =
-            DatabaseSession.execute
-                owner
-                """
-                INSERT INTO claimgrind.disclosure_trail(recorded_at,actor_id,kind,outcome)
-                SELECT $1,$4,'CASE_READ','SUCCEEDED' FROM generate_series(1,130)
-                UNION ALL SELECT $2,$4,'CASE_READ','SUCCEEDED'
-                UNION ALL SELECT $3,$4,'CASE_READ','SUCCEEDED'
-                """
-                [| box (cutoff.AddDays(-1.)); box cutoff; box young; box actor |]
-                token
+        for recordedAt in List.replicate 130 (cutoff.AddDays(-1.)) @ [ cutoff; young ] do
+            do! signedDisclosure owner database.Installation.InstallationId recordedAt actor
 
         for statement in
             [
@@ -196,7 +188,8 @@ let private disclosureRetention (database: PostgresFixture.Database) =
                 "UPDATE claimgrind.disclosure_trail SET kind='TRAIL_READ'"
                 "DELETE FROM claimgrind.disclosure_trail"
                 "TRUNCATE claimgrind.disclosure_trail"
-                "INSERT INTO claimgrind.disclosure_trail(recorded_at,actor_id,kind,outcome) VALUES (clock_timestamp(),'d1ac105e-0000-4000-8000-000000000001','CASE_READ','SUCCEEDED')"
+                "INSERT INTO claimgrind.disclosure_trail(id,recorded_at,actor_id,kind,outcome) VALUES (1000,clock_timestamp(),'d1ac105e-0000-4000-8000-000000000001','CASE_READ','SUCCEEDED')"
+                "UPDATE claimgrind.disclosure_head SET id=1000"
                 "UPDATE claimgrind.disclosure_retention SET months=1"
             ] do
             do! rejected "42501" runtime statement [||]
@@ -227,8 +220,8 @@ let private disclosureRetention (database: PostgresFixture.Database) =
 
         Expect.equal
             (DatabaseSession.value<int64> 0 (List.exactlyOne second))
-            2L
-            "Only rows strictly older than the specified cutoff are removed"
+            1L
+            "Only rows strictly older than the cutoff are removed, and the newest of them remains as the boundary"
 
         use! ownerTransaction = owner.BeginTransactionAsync()
         let! _ = DatabaseSession.rows owner prune [| box cutoff; box 24 |] token
@@ -257,8 +250,22 @@ let private disclosureRetention (database: PostgresFixture.Database) =
 
         Expect.equal
             (surviving |> List.map (DatabaseSession.instant 0))
-            [ young ]
-            "Housekeeping uses the 24-month Core cutoff and leaves recent evidence"
+            [ cutoff; young ]
+            "Housekeeping uses the 24-month Core cutoff, keeps the newest expired row as the boundary and leaves recent evidence"
+
+        let! verification =
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                DateTimeOffset.UtcNow
+                token
+
+        match verification with
+        | VerificationResult.Verified _ -> ()
+        | VerificationResult.Diverged divergence ->
+            failtestf "verify refused the pruned trail: %A" divergence
     }
 
 [<Tests>]

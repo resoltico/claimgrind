@@ -308,6 +308,180 @@ let private keyDirectory () =
     finally
         Directory.Delete(path, true)
 
+/// A synthetic installation key; production uses the key derived from the installation data key.
+let private syntheticSeal () =
+    let key = Security.Cryptography.RandomNumberGenerator.GetBytes 32
+
+    let seal (plain: byte array) =
+        let envelope = Array.zeroCreate<byte>(12 + plain.Length + 16)
+        Security.Cryptography.RandomNumberGenerator.Fill(envelope.AsSpan(0, 12))
+        use aes = new Security.Cryptography.AesGcm(key, 16)
+
+        aes.Encrypt(
+            ReadOnlySpan(envelope, 0, 12),
+            ReadOnlySpan plain,
+            envelope.AsSpan(12, plain.Length),
+            envelope.AsSpan(12 + plain.Length, 16)
+        )
+
+        envelope
+
+    let openSealed (envelope: byte array) =
+        let plain = Array.zeroCreate<byte>(envelope.Length - 28)
+        use aes = new Security.Cryptography.AesGcm(key, 16)
+
+        aes.Decrypt(
+            ReadOnlySpan(envelope, 0, 12),
+            ReadOnlySpan(envelope, 12, plain.Length),
+            ReadOnlySpan(envelope, 12 + plain.Length, 16),
+            plain.AsSpan()
+        )
+
+        plain
+
+    KeyRingSeal(seal, openSealed)
+
+let private provider path keyRing =
+    let services = Microsoft.Extensions.DependencyInjection.ServiceCollection()
+
+    let storage =
+        { new ISessionStore with
+            member _.StartFlow _ = Task.FromResult(Guid.NewGuid())
+
+            member _.Create(_, _, _, _, _, _, _) =
+                Task.FromResult(SessionChanges.unchanged "unused")
+
+            member _.Retrieve(_, _) =
+                Task.FromResult(SessionChanges.unchanged None)
+
+            member _.Renew(_, _, _, _, _) =
+                Task.FromResult(SessionChanges.unchanged ())
+
+            member _.Remove(_, _, _) =
+                Task.FromResult(SessionChanges.unchanged ())
+        }
+
+    SessionKeys.configure
+        (SessionKeys.admit path)
+        keyRing
+        (Uri "https://issuer.example/")
+        (TimeSpan.FromMinutes 30.)
+        storage
+        services
+
+    Microsoft.Extensions.DependencyInjection
+        .ServiceCollectionContainerBuilderExtensions.BuildServiceProvider
+        services
+
+let private protector (services: IServiceProvider) =
+    Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+        .GetRequiredService<IDataProtectionProvider>(services)
+        .CreateProtector("claimgrind-key-ring-test")
+
+let private keyRingAtRest () =
+    let path = PrivateTestPaths.newPrivateDirectory "claimgrind-key-ring-"
+
+    try
+        let keyRing = syntheticSeal ()
+        let canary = "synthetic-session-canary"
+        let protectedValue = (protector (provider path keyRing)).Protect canary
+        let files = Directory.GetFiles(path, "*.xml")
+        Expect.isNonEmpty files "The provider persisted its key"
+
+        for file in files do
+            let text = File.ReadAllText file
+            Expect.stringContains text "claimgrindKeyRing" "The key is sealed by the installation"
+            Expect.isFalse (text.Contains "<value>") "No master key is stored in plain text"
+
+            Expect.isTrue
+                (SessionKeys.sealedKey (File.ReadAllBytes file))
+                "The stored key is admitted"
+
+        Expect.equal
+            ((protector (provider path keyRing)).Unprotect protectedValue)
+            canary
+            "A restarted writer with the installation key reads its sessions"
+
+        let other = protector (provider path (syntheticSeal ()))
+
+        let refused =
+            try
+                other.Unprotect protectedValue |> ignore
+                false
+            with :? Security.Cryptography.CryptographicException ->
+                true
+
+        Expect.isTrue refused "Another installation's key cannot open the ring"
+    finally
+        Directory.Delete(path, true)
+
+let private plaintextKeyRefused () =
+    let path = PrivateTestPaths.newPrivateDirectory "claimgrind-key-ring-plain-"
+
+    try
+        // A key ring written without the installation key, as an earlier build or a copied ring would be.
+        (DataProtectionProvider.Create(DirectoryInfo path)).CreateProtector("plain").Protect "x"
+        |> ignore
+
+        let file = Directory.GetFiles(path, "*.xml") |> Array.exactlyOne
+        File.SetUnixFileMode(file, UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
+
+        Expect.isFalse
+            (SessionKeys.sealedKey (File.ReadAllBytes file))
+            "A plaintext key is not sealed"
+
+        try
+            SessionKeys.admit path |> ignore
+            failtest "A plaintext key ring was admitted"
+        with WebStartupException problem ->
+            Expect.isTrue (problem.IsKeyRingUnprotected) "The refusal names the unprotected ring"
+    finally
+        Directory.Delete(path, true)
+
+/// Someone who can write the key-ring directory but lacks the installation key cannot plant a key.
+let private injectedKeyIgnored () =
+    let path = PrivateTestPaths.newPrivateDirectory "claimgrind-key-ring-inject-"
+
+    try
+        let keyRing = syntheticSeal ()
+        let writer = protector (provider path keyRing)
+        let legitimate = writer.Protect "synthetic-legitimate"
+
+        // The planted key is newer, so an unfiltered ring would prefer it for new protection too.
+        let planted =
+            (DataProtectionProvider.Create(
+                DirectoryInfo path,
+                fun builder -> builder.SetApplicationName(SessionKeys.applicationName) |> ignore
+            ))
+                .CreateProtector("claimgrind-key-ring-test")
+
+        let forged = planted.Protect "synthetic-forged"
+        // The running writer meets an unknown key id, reloads its ring and must skip the planted key.
+        Expect.equal
+            (writer.Unprotect legitimate)
+            "synthetic-legitimate"
+            "Sealed keys still serve the writer"
+
+        let accepted =
+            try
+                writer.Unprotect forged |> ignore
+                true
+            with :? Security.Cryptography.CryptographicException ->
+                false
+
+        Expect.isFalse accepted "Data protected by a planted plaintext key is refused"
+
+        let restartRefused =
+            try
+                provider path keyRing |> ignore
+                false
+            with WebStartupException problem ->
+                problem.IsKeyRingUnprotected
+
+        Expect.isTrue restartRefused "A restart refuses the planted key visibly"
+    finally
+        Directory.Delete(path, true)
+
 [<Tests>]
 let tests =
     testList
@@ -329,4 +503,7 @@ let tests =
                 "request abort reaches session storage"
                 (async { do! requestAbort () |> Async.AwaitTask })
             testCase "key directory is owner-only" keyDirectory
+            testCase "the key ring is encrypted with the installation key at rest" keyRingAtRest
+            testCase "a plaintext key ring is refused at startup" plaintextKeyRefused
+            testCase "a plaintext key planted while the writer runs is ignored" injectedKeyIgnored
         ]

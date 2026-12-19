@@ -35,20 +35,37 @@ type IRuntime =
     abstract Sessions: ISessionStore
     abstract Installation: Installation
     abstract Ready: CancellationToken -> System.Threading.Tasks.Task<bool>
+    /// The installation's keyed tag for a principal, for attributing requests in logs.
+    abstract PrincipalTag: PrincipalKey -> string
+    /// Encrypts and opens the web key ring at rest under the installation data key.
+    abstract SealKeyRing: byte array -> byte array
+    abstract OpenKeyRing: byte array -> byte array
+
+/// Continuous verification as the SELECT-only auditor login, with the runtime's installation
+/// and keys. A divergence is recorded and pauses the register.
+type IAuditor =
+    inherit IDisposable
+    abstract Check: AuditCheck * DateTimeOffset * CancellationToken -> Task<AuditOutcome>
 
 type private RuntimeResource
     (
         source: NpgsqlDataSource,
         installation: Installation,
         cipher: InstallationCipher,
+        signer: LedgerSigningKey,
         calendar: IBusinessCalendar,
         civilTime: BusinessTime.Zone,
         witness: (RecoveryWitness * WitnessPrimary) option
     ) =
 
     member _.Store =
-        LedgerStore(source, installation, cipher, Transactions.timeouts, ?witness = witness)
+        LedgerStore(source, installation, cipher, signer, Transactions.timeouts, ?witness = witness)
         :> IStore
+
+    member _.Installation = installation
+    member _.Cipher = cipher
+    member _.Source = source
+    member _.Witness = witness
 
     member _.WitnessAdmission observation token =
         match witness with
@@ -83,7 +100,17 @@ type private RuntimeResource
         member _.RunDigests(time, send, record, token) =
             match witness with
             | Some recovery ->
-                DigestDispatch.run source installation civilTime time recovery send record token
+                DigestDispatch.run
+                    source
+                    installation
+                    cipher
+                    signer
+                    civilTime
+                    time
+                    recovery
+                    send
+                    record
+                    token
             | None ->
                 task {
                     do! DigestStorage.reconcile source installation token
@@ -92,6 +119,9 @@ type private RuntimeResource
 
         member _.Sessions = SessionStore(source, installation) :> ISessionStore
         member _.Installation = installation
+        member _.PrincipalTag principal = cipher.PrincipalTag principal
+        member _.SealKeyRing plain = cipher.SealKeyRing plain
+        member _.OpenKeyRing envelope = cipher.OpenKeyRing envelope
 
         member _.Ready token =
             task {
@@ -131,6 +161,62 @@ type private RuntimeResource
 type RuntimePoolRefusal =
     | InvalidConnectionString
     | PoolingDisabled
+
+type private AuditorResource(source: NpgsqlDataSource, runtime: RuntimeResource) =
+    interface IAuditor with
+        member _.Check(check, observedAt, token) =
+            task {
+                let! result =
+                    match check with
+                    | AuditCheck.Authority ->
+                        task {
+                            let! people =
+                                ContinuousVerification.authority
+                                    source
+                                    runtime.Installation
+                                    runtime.Cipher
+                                    observedAt
+                                    token
+
+                            match people, runtime.Witness with
+                            | Ok(), Some(witness, admitted) ->
+                                return!
+                                    ContinuousVerification.anchor
+                                        source
+                                        runtime.Source
+                                        runtime.Installation
+                                        witness
+                                        admitted
+                                        token
+                            | _ -> return people
+                        }
+                    | AuditCheck.Full ->
+                        task {
+                            let! verified =
+                                Verification.verifyAdmitted
+                                    source
+                                    runtime.Installation
+                                    runtime.Cipher
+                                    (runtime.Witness
+                                     |> Option.map (fun (witness, _) -> witness.Source))
+                                    observedAt
+                                    token
+
+                            return
+                                match verified with
+                                | VerificationResult.Verified _ -> Ok()
+                                | VerificationResult.Diverged found -> Error found
+                        }
+
+                match result with
+                | Ok() -> return AuditOutcome.Passed
+                | Error found ->
+                    let! generation = ContinuousVerification.record source check found token
+                    return AuditOutcome.Diverged(found, generation)
+            }
+
+    interface IDisposable with
+        member _.Dispose() = source.Dispose()
 
 module Runtime =
     let correlate correlation =
@@ -175,8 +261,9 @@ module Runtime =
     let observeWitness (runtime: IRuntime) token =
         (runtime :?> RuntimeResource).WitnessAdmission true token
 
-    let service (runtime: IRuntime) productVersion principal =
+    let service (runtime: IRuntime) requesterResolved productVersion principal =
         Service.create
+            requesterResolved
             productVersion
             runtime.Installation.InstallationId
             (store runtime)
@@ -187,6 +274,7 @@ module Runtime =
         (connectionString: string)
         (witnessConnection: string option)
         masterKey
+        (ledgerKey: LedgerSigningKey)
         cancellationToken
         =
         task {
@@ -199,6 +287,9 @@ module Runtime =
 
                 let! installation, cipher, calendar, rules =
                     InstallationCheck.openRuntimeWithCalendar source masterKey cancellationToken
+
+                if cipher.Ledger.PublicKey <> ledgerKey.PublicKey then
+                    raise (OperatorFaultException OperatorFault.LedgerKeyMismatch)
 
                 try
                     let! witness =
@@ -245,6 +336,7 @@ module Runtime =
                                 source,
                                 installation,
                                 cipher,
+                                ledgerKey,
                                 calendar,
                                 rules,
                                 witness
@@ -277,6 +369,7 @@ module Runtime =
                             | OperatorFault.FormatMismatch -> RuntimeOpenFault.SchemaMismatch
                             | OperatorFault.WitnessMismatch -> RuntimeOpenFault.WitnessMismatch
                             | OperatorFault.DataKeyInvalid -> RuntimeOpenFault.DataKeyInvalid
+                            | OperatorFault.LedgerKeyMismatch -> RuntimeOpenFault.LedgerKeyMismatch
                             | OperatorFault.UnsupportedServer -> RuntimeOpenFault.UnsupportedServer
                             | OperatorFault.UnsupportedDatabase ->
                                 RuntimeOpenFault.UnsupportedDatabase
@@ -294,8 +387,57 @@ module Runtime =
                     )
         }
 
-    let openConnection connection masterKey token =
-        openConfigured connection None masterKey token
+    let openConnection connection masterKey ledgerKey token =
+        openConfigured connection None masterKey ledgerKey token
 
-    let openWitnessedConnection connection witness masterKey token =
-        openConfigured connection (Some witness) masterKey token
+    let openWitnessedConnection connection witness masterKey ledgerKey token =
+        openConfigured connection (Some witness) masterKey ledgerKey token
+
+    /// Opens continuous verification for an admitted runtime. The login must read the register
+    /// without owning or administering it, and must reach the installation the runtime admitted.
+    let openAuditor (runtime: IRuntime) (connectionString: string) (token: CancellationToken) =
+        task {
+            let resource = runtime :?> RuntimeResource
+            let mutable owned: NpgsqlDataSource option = None
+
+            try
+                InstallationCheck.transport (NpgsqlConnectionStringBuilder connectionString)
+                let source = InstallationCheck.dataSource connectionString
+                owned <- Some source
+
+                do!
+                    DatabaseSession.read source token (fun connection ->
+                        task {
+                            do! AdministrationAdmission.verifier connection token
+                            let! stored = Baseline.require connection token
+
+                            if stored.InstallationId <> resource.Installation.InstallationId then
+                                raise (OperatorFaultException OperatorFault.SchemaMismatch)
+                        })
+
+                return Ok(new AuditorResource(source, resource) :> IAuditor)
+            with error ->
+                match owned with
+                | Some source -> do! FailureDiagnostics.cleanup source.DisposeAsync
+                | None -> ()
+
+                return
+                    Error(
+                        match error with
+                        | InstallationRefusal fault -> fault
+                        | :? OperatorFaultException as fault ->
+                            match fault.Fault with
+                            | OperatorFault.PermissionDenied -> RuntimeOpenFault.UnsafeRole
+                            | OperatorFault.UnsupportedServer -> RuntimeOpenFault.UnsupportedServer
+                            | OperatorFault.UnsupportedDatabase ->
+                                RuntimeOpenFault.UnsupportedDatabase
+                            | _ -> RuntimeOpenFault.SchemaMismatch
+                        | :? OperationCanceledException -> RuntimeOpenFault.Cancelled
+                        | :? PostgresException as error when
+                            error.SqlState.StartsWith("42", StringComparison.Ordinal)
+                            ->
+                            RuntimeOpenFault.UnsafeRole
+                        | :? ArgumentException -> RuntimeOpenFault.InvalidTransport
+                        | _ -> RuntimeOpenFault.Unavailable
+                    )
+        }

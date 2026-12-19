@@ -31,7 +31,7 @@ let private runtime () =
 
         let bootstrap =
             Service.provisionOwner
-                service
+                (operatorCore fixture fixture.Owner)
                 (id fixture 1)
                 DomainInputs.ownerProfile
                 ClaimGrind.Domain.Tasks.Registry.initialOwnerRoles
@@ -69,6 +69,7 @@ let private runtime () =
             fixture.Store.Read
                 {
                     Work = work
+                    Requester = ignore
                     CancellationToken = token
                 }
             |> sync
@@ -255,36 +256,56 @@ let private runtime () =
 
         use administration =
             new Administration(
-                PostgresFixture.ownerConnectionString database,
+                PostgresFixture.adminConnectionString database,
                 BuildIdentity.current.Version,
-                database.MasterKey
+                database.MasterKey,
+                PostgresFixture.ledgerKey
             )
 
         let status = administration.Status token |> sync
         Expect.isSome status.InitialOwner "Status reads owner from root effects"
         Expect.equal status.Position finalReceipt.Position "Status reports operation head"
 
-        match administration.Verify(None, token) |> sync with
+        match administration.Verify(None, None, System.DateTimeOffset.UtcNow, token) |> sync with
         | VerificationResult.Verified _ -> ()
         | other -> failtestf "Actual root replay verification: %A" other
 
-        // A valid source FK is insufficient: the exact granting effect must agree with replay.
+        // A valid source FK is insufficient: storage refuses a grant that cites another part's
+        // change, and verification detects a grant row that accepted history does not hold.
         use ownerConnection = database.OwnerSource.OpenConnection()
 
-        DatabaseSession.execute
-            ownerConnection
-            "UPDATE claimgrind.grants SET granted_sequence=2,granted_effect_index=0 WHERE role='CASE_HANDLER'"
-            [||]
-            token
-        |> sync
-        |> ignore
+        let foreign =
+            try
+                DatabaseSession.execute
+                    ownerConnection
+                    "UPDATE claimgrind.grants SET granted_sequence=2,granted_effect_index=0 WHERE role='CASE_HANDLER'"
+                    [||]
+                    token
+                |> sync
+                |> ignore
 
-        match administration.Verify(None, token) |> sync with
+                None
+            with :? Npgsql.PostgresException as error ->
+                Some error.SqlState
+
+        Expect.equal foreign (Some "CC004") "Storage refuses a grant citing another part's change"
+
+        let removed =
+            DatabaseSession.execute
+                ownerConnection
+                "DELETE FROM claimgrind.grants WHERE role='CASE_HANDLER'"
+                [||]
+                token
+            |> sync
+
+        Expect.equal removed 1 "The poison removes the accepted grant row"
+
+        match administration.Verify(None, None, System.DateTimeOffset.UtcNow, token) |> sync with
         | VerificationResult.Diverged finding ->
             Expect.equal
                 finding.Finding
                 VerificationFinding.PeopleProjection
-                "Wrong accepting part is detected independently of valid source FK"
+                "A grant row missing from accepted history's projection is detected"
         | other -> failtestf "Poisoned grant provenance must diverge: %A" other
 
         administration.Maintenance(
@@ -316,9 +337,12 @@ let private runtime () =
         Expect.equal
             (rebuilt.PreviousDivergence |> Option.map _.Finding)
             (Some VerificationFinding.PeopleProjection)
-            "Rebuild reports and repairs exact effect provenance"
+            "Rebuild reports and restores the accepted grant"
 
-        match administration.Verify(Some checkpoint, token) |> sync with
+        match
+            administration.Verify(Some checkpoint, None, System.DateTimeOffset.UtcNow, token)
+            |> sync
+        with
         | VerificationResult.Verified _ -> ()
         | other -> failtestf "Rebuilt actual root verification: %A" other
     finally
@@ -432,6 +456,7 @@ let private profileReplayBeforeAdmission () =
                                 do! tx.ProjectPerson rows
                                 return Verdict.Proceed retained
                             }
+                    Requester = ignore
                     CancellationToken = token
                 }
             |> sync
@@ -474,9 +499,10 @@ let private profileReplayBeforeAdmission () =
 
         use administration =
             new Administration(
-                PostgresFixture.ownerConnectionString database,
+                PostgresFixture.adminConnectionString database,
                 BuildIdentity.current.Version,
-                database.MasterKey
+                database.MasterKey,
+                PostgresFixture.ledgerKey
             )
 
         Expect.equal
@@ -484,7 +510,7 @@ let private profileReplayBeforeAdmission () =
             acceptedRoot.Root.Position
             "Refusal does not append"
 
-        match administration.Verify(None, token) |> sync with
+        match administration.Verify(None, None, System.DateTimeOffset.UtcNow, token) |> sync with
         | VerificationResult.Verified _ -> ()
         | other -> failtestf "Replay checks permanent typed profile semantics: %A" other
     finally

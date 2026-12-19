@@ -21,7 +21,7 @@ let private handle generation pause =
     MaintenanceHandle.create generation pause |> Option.get
 
 let private change (database: PostgresFixture.Database) action =
-    RegisterMaintenanceStore.change database.OwnerSource database.MasterKey action token
+    RegisterMaintenanceStore.change database.AdminSource database.MasterKey action token
 
 let private conflict (pending: Task<'a>) =
     task {
@@ -121,7 +121,7 @@ let private lostAcknowledgement transition drop landed (database: PostgresFixtur
                 RegisterMaintenance.create 2L (Some pauseB)
 
         let settings =
-            NpgsqlConnectionStringBuilder(PostgresFixture.ownerConnectionString database)
+            NpgsqlConnectionStringBuilder(PostgresFixture.adminConnectionString database)
 
         use proxy = new CommitProxy.Proxy(nonNull settings.Host, settings.Port, drop)
         settings.Host <- "127.0.0.1"
@@ -195,7 +195,7 @@ let private snapshot (database: PostgresFixture.Database) =
 
 let private waitForHeadWaiter (database: PostgresFixture.Database) application blocker =
     task {
-        use! connection = database.OwnerSource.OpenConnectionAsync()
+        use! connection = database.SuperuserSource.OpenConnectionAsync()
         let timer = Diagnostics.Stopwatch.StartNew()
         let mutable blocked = false
 
@@ -248,14 +248,15 @@ let private queuedCommand rebuild (database: PostgresFixture.Database) =
             )
 
         let! before = snapshot database
-        let future = DateTimeOffset.UtcNow.AddHours 1.
+        // A later frontier that still does not pass the database's present.
+        let future = DateTimeOffset.UtcNow.AddMinutes -1.
 
         let restored =
             InstallationCheckpoint.create trusted.InstallationId trusted.Position (Some future)
             |> Option.get
 
         let settings =
-            NpgsqlConnectionStringBuilder(PostgresFixture.ownerConnectionString database)
+            NpgsqlConnectionStringBuilder(PostgresFixture.adminConnectionString database)
 
         settings.ApplicationName <- if rebuild then "fenced-rebuild" else "fenced-restore"
         use commandSource = NpgsqlDataSource.Create settings.ConnectionString
@@ -310,7 +311,7 @@ let private queuedCommand rebuild (database: PostgresFixture.Database) =
             before
             "Queued stale work changes no projection, ticket, expiry frontier or ledger head"
 
-        let! status = InstallationStatus.read database.OwnerSource database.MasterKey token
+        let! status = InstallationStatus.read database.AdminSource database.MasterKey token
 
         Expect.equal
             status.Maintenance
@@ -365,7 +366,7 @@ let private sharedPublicationFence (database: PostgresFixture.Database) =
                     -> Task<RegisterMaintenanceStore.Publication>)
             =
             RegisterMaintenanceStore.prepare
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 handle
                 token
@@ -405,7 +406,7 @@ let private sharedPublicationFence (database: PostgresFixture.Database) =
 
         let publish evidence =
             RegisterMaintenanceStore.publish
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 evidence
                 token
@@ -440,13 +441,16 @@ let private sharedPublicationFence (database: PostgresFixture.Database) =
         use! frontierWriter = database.RuntimeSource.OpenConnectionAsync()
 
         let! _ =
-            ExpiryFrontierStorage.advance frontierWriter (DateTimeOffset.UtcNow.AddHours 1.) token
+            ExpiryFrontierStorage.advance
+                frontierWriter
+                (DateTimeOffset.UtcNow.AddMinutes -1.)
+                token
 
         do! refuses beforeExpiry
 
         let! beforeKey = observe ()
         use replacement = MasterKey.admit (Array.create MasterKey.Size 23uy) |> Option.get
-        let! _ = Baseline.rotate database.OwnerSource database.MasterKey replacement token
+        let! _ = Baseline.rotate database.AdminSource database.MasterKey replacement token
         do! refuses beforeKey
 
     }

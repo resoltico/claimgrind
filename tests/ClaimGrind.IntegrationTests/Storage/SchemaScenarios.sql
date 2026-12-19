@@ -27,8 +27,8 @@ $$;
 -- The F# fixture seeds real accepted roots through the production service.
 SELECT actor_id::text AS owner FROM claimgrind.actors WHERE subject='synthetic-owner' \gset
 SELECT case_id::text AS case1,case_reference AS issued FROM claimgrind.cases \gset
-SELECT pg_temp.expect('erasure requires an accepted ERASE',
-    format('SELECT claimgrind.clear_owner(''FAMILY'',%L)', :'case1'), 'CC002');
+SELECT pg_temp.expect('the runtime cannot clear private contents outside an erasing append',
+    format('SELECT claimgrind.clear_owner(''FAMILY'',%L)', :'case1'), '42501');
 
 SELECT pg_temp.expect('reference differing only by ASCII case refused',
     format($s$INSERT INTO claimgrind.cases (case_id,case_reference,revision,state,snapshot,status,progress,changed_at,search_text,received_on,claimed_amount,claimed_currency,payable_amount,payable_currency,registered_on,last_activity_on) VALUES ('c0000000-0000-4000-8000-000000000002', %L, 1, 'ACTIVE', '\x01', 'OPENED', 'UNDECIDED', TIMESTAMPTZ '2026-09-01T00:00:00Z', 'synthetic', DATE '2026-08-03', 1, 'EUR', NULL, NULL, DATE '2026-09-01', DATE '2026-09-01')$s$, lower(:'issued' COLLATE "C")), '23505');

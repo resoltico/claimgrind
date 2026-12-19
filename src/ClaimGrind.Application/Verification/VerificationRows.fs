@@ -25,8 +25,9 @@ module internal VerificationRows =
     let capture sequence finding read =
         try
             VerificationChecks.capture sequence finding read
-        with :? RecordCorruptException ->
-            Error(divergence sequence finding)
+        with
+        | :? LedgerSignatureException -> Error(divergence sequence VerificationFinding.Signature)
+        | :? RecordCorruptException -> Error(divergence sequence finding)
 
     let private grant row =
         let role =

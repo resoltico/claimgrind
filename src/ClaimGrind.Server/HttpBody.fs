@@ -26,7 +26,7 @@ module HttpBody =
         |> Option.ofNullable
         |> Option.exists (fun length -> length > maximum)
 
-    let private closeHttp1 (context: HttpContext) =
+    let internal closeHttp1 (context: HttpContext) =
         if
             HttpProtocol.IsHttp10 context.Request.Protocol
             || HttpProtocol.IsHttp11 context.Request.Protocol

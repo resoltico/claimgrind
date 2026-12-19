@@ -60,8 +60,12 @@ let private install identifier format (bytes: byte array) (source: NpgsqlDataSou
         let! _ =
             DatabaseSession.execute
                 connection
-                "INSERT INTO claimgrind.installation(installation_id,business_time_zone,installation_format,wrapped_data_key) VALUES ('10000000-0000-4000-8000-000000000001', 'Etc/UTC',$1,$2)"
-                [| box format; box (Array.zeroCreate<byte> 92) |]
+                "INSERT INTO claimgrind.installation(installation_id,business_time_zone,installation_format,wrapped_data_key,ledger_public_key) VALUES ('10000000-0000-4000-8000-000000000001', 'Etc/UTC',$1,$2,$3)"
+                [|
+                    box format
+                    box (Array.zeroCreate<byte> 92)
+                    box PostgresFixture.ledgerKey.PublicKey
+                |]
                 token
 
         do! transaction.CommitAsync()
@@ -87,9 +91,12 @@ let private refusedInstallation identifier format load =
             do! database.StartAsync() |> Async.AwaitTask
             use bootstrap = NpgsqlDataSource.Create(database.GetConnectionString())
             do! PostgresFixture.createRoles bootstrap token |> Async.AwaitTask
-            use source = NpgsqlDataSource.Create(PostgresFixture.ownerConnection database)
+            use source = NpgsqlDataSource.Create(PostgresFixture.adminConnection database)
+
+            use owner = NpgsqlDataSource.Create(PostgresFixture.ownerTamperConnection database)
+
             use key = PostgresFixture.newMasterKey ()
-            do! install identifier format (load ()) source |> Async.AwaitTask
+            do! install identifier format (load ()) owner |> Async.AwaitTask
             let! before = dump database |> Async.AwaitTask
 
             do!
@@ -99,6 +106,7 @@ let private refusedInstallation identifier format load =
                             SchemaAdministration.initialize
                                 source
                                 key
+                                PostgresFixture.ledgerKey
                                 "Etc/UTC"
                                 (fun _ _ _ -> System.Threading.Tasks.Task.FromResult(()))
                                 token in
@@ -112,7 +120,8 @@ let private refusedInstallation identifier format load =
             settings.Password <- "synthetic-only"
 
             let! admission =
-                Runtime.openConnection settings.ConnectionString key token |> Async.AwaitTask
+                Runtime.openConnection settings.ConnectionString key PostgresFixture.ledgerKey token
+                |> Async.AwaitTask
 
             match admission with
             | Error RuntimeOpenFault.SchemaMismatch -> ()
@@ -197,6 +206,7 @@ let private incompatibleWitness identity =
                     (PostgresFixture.runtimeConnectionString database)
                     runtime
                     database.MasterKey
+                    PostgresFixture.ledgerKey
                     token
                 |> Async.AwaitTask
 

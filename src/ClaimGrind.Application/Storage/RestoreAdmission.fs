@@ -692,7 +692,7 @@ module internal RestoreAdmission =
             let! reopen =
                 DatabaseSession.read source token (fun connection ->
                     task {
-                        do! OwnerAdmission.require connection token
+                        do! AdministrationAdmission.require connection token
                         let! installation, zone = Baseline.requireWithZone connection token
                         let! pending = RegisterMaintenanceStore.reopenPending connection token
                         let! primary = WitnessPrimary.read connection token

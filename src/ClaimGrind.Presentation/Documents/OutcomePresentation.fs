@@ -4,7 +4,13 @@ open ClaimGrind.Domain
 open ClaimGrind.Application.Contracts
 open ClaimGrind.Json
 
-type ClassifiedReply = { Wire: JsonValue; Class: ReplyKind }
+/// `Fault` is the core fault behind a `Failed` class, retained for diagnostics without rereading `Wire`.
+type ClassifiedReply =
+    {
+        Wire: JsonValue
+        Class: ReplyKind
+        Fault: CoreFault option
+    }
 
 module OutcomePresentation =
     let classify outcome =
@@ -13,6 +19,20 @@ module OutcomePresentation =
             (fun _ -> ReplyKind.Rejected)
             (fun _ -> ReplyKind.Failed)
             outcome
+
+    let fault outcome =
+        Outcome.fold (fun _ -> None) (fun _ -> None) Some outcome
+
+    let faultPreview (reply: PreviewReply) = fault reply.Outcome
+
+    let faultExecute =
+        function
+        | ExecuteResult.Failed value -> Some value
+        | ExecuteResult.Accepted _
+        | ExecuteResult.AlreadyAccepted _
+        | ExecuteResult.Rejected _
+        | ExecuteResult.ReceiptUnavailable
+        | ExecuteResult.OutcomeUnknown -> None
 
     let recommendedAction outcome =
         Outcome.fold

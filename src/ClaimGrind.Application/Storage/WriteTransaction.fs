@@ -10,9 +10,18 @@ open ClaimGrind.RecordFormat
 
 /// The store constructs writes only after lock_ledger_head returns in IStore.Write.
 type internal WriteTx
-    (connection, installation, cipher, head: LedgerPosition, observedAt, caseReferenceEntropy, token)
-    =
-    inherit ReadTx(connection, installation, cipher, observedAt, token)
+    (
+        connection,
+        installation,
+        cipher,
+        signer: LedgerSigningKey,
+        head: LedgerPosition,
+        observedAt,
+        caseReferenceEntropy,
+        token,
+        requesterResolved
+    ) =
+    inherit ReadTx(connection, installation, cipher, observedAt, token, requesterResolved)
 
     member val PersonProjected = false with get, private set
 
@@ -38,8 +47,14 @@ type internal WriteTx
                 let! _ =
                     match attachment with
                     | Some payload ->
-                        OperationStorage.appendWithAttachment connection cipher entry payload token
-                    | None -> OperationStorage.append connection cipher entry token
+                        OperationStorage.appendWithAttachment
+                            connection
+                            cipher
+                            signer
+                            entry
+                            payload
+                            token
+                    | None -> OperationStorage.append connection cipher signer entry token
 
                 return ()
             finally

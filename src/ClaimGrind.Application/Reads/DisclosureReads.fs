@@ -263,6 +263,7 @@ module internal DisclosureReads =
             let! captured =
                 services.Store.Read
                     {
+                        Requester = services.RequesterResolved
                         CancellationToken = operation.CancellationToken
                         Work =
                             fun tx ->
@@ -272,7 +273,8 @@ module internal DisclosureReads =
                                     if tx.ExportSnapshot then
                                         return outcome, None
                                     else
-                                        let! view = AccessReads.access tx services.Principal None
+                                        let! view =
+                                            AccessReads.accessCases tx (services.Principal, [])
 
                                         let subject =
                                             match outcome with
@@ -410,11 +412,12 @@ module internal DisclosureReads =
             let! result =
                 services.Store.Read
                     {
+                        Requester = services.RequesterResolved
                         CancellationToken = token
                         Work =
                             fun tx ->
                                 task {
-                                    let! view = AccessReads.access tx services.Principal None
+                                    let! view = AccessReads.accessCases tx (services.Principal, [])
 
                                     match view.Actor with
                                     | Some actor when

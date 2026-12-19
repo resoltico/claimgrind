@@ -27,22 +27,23 @@ let private runFile (database: PostgresFixture.Database) user name =
         let destination = "/tmp/" + name
         do! database.Container.CopyAsync(bytes, destination)
 
-        // The fixture's owner and runtime connections already exercise TCP admission.
+        // The fixture's connections already exercise TCP admission. The owner cannot log in,
+        // so owner-level scenarios run as a superuser in the owner role.
+        let login =
+            if user = "claimgrind_owner" then
+                [| "-U"; "postgres"; "-c"; "SET ROLE claimgrind_owner" |]
+            else
+                [| "-U"; user |]
+
         let! result =
-            database.Container.ExecAsync
-                [|
-                    "psql"
-                    "-X"
-                    "-At"
-                    "-v"
-                    "ON_ERROR_STOP=1"
-                    "-U"
-                    user
-                    "-d"
-                    "postgres"
-                    "-f"
-                    destination
-                |]
+            database.Container.ExecAsync(
+                Array.concat
+                    [
+                        [| "psql"; "-X"; "-At"; "-v"; "ON_ERROR_STOP=1" |]
+                        login
+                        [| "-d"; "postgres"; "-f"; destination |]
+                    ]
+            )
 
         let output = result.Stdout + "\n" + result.Stderr
 
@@ -83,13 +84,14 @@ let private structuralScenarios (database: PostgresFixture.Database) =
 
         let! runtime = runFile database "claimgrind_runtime" "SchemaScenarios.sql"
         let! owner = runFile database "claimgrind_owner" "OwnerSchemaScenarios.sql"
+        let! admin = runFile database "claimgrind_admin" "AdminSchemaScenarios.sql"
 
         for message in
             [
                 "PASS unmatched erasure leaves private projections intact"
                 "PASS head equals the last ledger row"
             ] do
-            Expect.stringContains (runtime + owner) message "State assertion executed"
+            Expect.stringContains (runtime + owner + admin) message "State assertion executed"
     }
 
 let private rejected (database: PostgresFixture.Database) statement parameters =

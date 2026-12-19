@@ -112,3 +112,12 @@ module SessionTerminationCodecs =
         | RepresentationReply.Human(HumanSessionTerminationResult.Failed _) -> ReplyKind.Failed
         | RepresentationReply.Human(HumanSessionTerminationResult.OutcomeUnknown _) ->
             ReplyKind.OutcomeUnknown
+
+    let fault =
+        function
+        | RepresentationReply.Data value -> SessionTerminationResult.fault value
+        | RepresentationReply.Human(HumanSessionTerminationResult.Failed value) -> Some value
+        | RepresentationReply.Human(HumanSessionTerminationResult.Succeeded _)
+        | RepresentationReply.Human(HumanSessionTerminationResult.RetirementConfirmed _)
+        | RepresentationReply.Human(HumanSessionTerminationResult.Rejected _)
+        | RepresentationReply.Human(HumanSessionTerminationResult.OutcomeUnknown _) -> None

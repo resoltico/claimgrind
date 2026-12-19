@@ -198,6 +198,8 @@ module internal ApiRoutes =
         }
 
     let internal admitPrincipal (context: HttpContext) principal =
+        let tags = context.RequestServices.GetRequiredService<PrincipalTagger>()
+        RequestLog.principal (tags.Tag(AuthenticatedPrincipals.key principal)) context
         let requests = context.RequestServices.GetRequiredService<InFlightRequests>()
 
         match requests.TryAcquire(AuthenticatedPrincipals.key principal) with
@@ -209,12 +211,12 @@ module internal ApiRoutes =
     let internal admitPost
         verify
         maximumBytes
-        (configuration: WebConfiguration)
+        (configuration: WriterConfiguration)
         (context: HttpContext)
         =
         task {
             match configuration.Oidc with
-            | None -> return Error GateFailure.SessionRejected
+            | None -> return Error GateFailure.SignInUnavailable
             | Some oidc ->
                 let antiforgery = context.RequestServices.GetRequiredService<IAntiforgery>()
 
@@ -264,7 +266,7 @@ module internal ApiRoutes =
                 | Error failure -> return Error failure
         }
 
-    let internal admit (configuration: WebConfiguration) context =
+    let internal admit (configuration: WriterConfiguration) context =
         admitPost RequestGate.actorPost Limits.MaximumRequestBytes configuration context
 
     let private workload endpoint =
@@ -387,8 +389,6 @@ module internal ApiRoutes =
                                                 AuthenticatedPrincipals.serviceContext
                                                     principal
                                                     core
-                                                |> Service.withRequesterResolved (fun actor ->
-                                                    RequestLog.actor (ActorId.value actor) context)
 
                                             let core =
                                                 if phasedLookup then

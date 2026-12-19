@@ -10,8 +10,9 @@ open ClaimGrind.Server
 open ClaimGrind.TestSupport.PrivateTestPaths
 
 let private load () =
-    let configuration, key = Configuration.load ()
+    let configuration, key, ledgerKey = Configuration.loadWriter ()
     use key = key
+    use ledgerKey = ledgerKey
     configuration
 
 let private configured action =
@@ -61,8 +62,17 @@ let private configured action =
         File.WriteAllBytes(keyFile, RandomNumberGenerator.GetBytes 32)
         File.SetUnixFileMode(keyFile, UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
         Environment.SetEnvironmentVariable("CLAIMGRIND_DATA_KEY_FILE", keyFile)
+        let ledgerKeyFile = Path.Combine(directory, "ledger.key")
+
+        do
+            use ledger = ECDsa.Create ECCurve.NamedCurves.nistP256
+            File.WriteAllText(ledgerKeyFile, ledger.ExportPkcs8PrivateKeyPem())
+
+        File.SetUnixFileMode(ledgerKeyFile, UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
+        Environment.SetEnvironmentVariable("CLAIMGRIND_LEDGER_KEY_FILE", ledgerKeyFile)
         Environment.SetEnvironmentVariable("CLAIMGRIND_CONNECTION_FILE", connection)
         Environment.SetEnvironmentVariable("CLAIMGRIND_WITNESS_CONNECTION_FILE", connection)
+        Environment.SetEnvironmentVariable("CLAIMGRIND_AUDITOR_CONNECTION_FILE", connection)
         Environment.SetEnvironmentVariable("CLAIMGRIND_WEB_CERTIFICATE_PATH", certificate)
         Environment.SetEnvironmentVariable("CLAIMGRIND_WEB_ORIGIN", "https://probe.localhost:5443")
         Environment.SetEnvironmentVariable("CLAIMGRIND_WEB_KEY_RING_DIRECTORY", directory)
@@ -80,6 +90,13 @@ let private configured action =
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_API_AUDIENCE", "api")
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_CLI_CLIENT_ID", "cli")
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS", "automation")
+
+        Environment.SetEnvironmentVariable(
+            "CLAIMGRIND_WRITER_SOCKET",
+            Path.Combine(directory, "writer.sock")
+        )
+
+        Environment.SetEnvironmentVariable("CLAIMGRIND_WRITER_PEER_UID", "10001")
         action directory connection
     finally
         for name, value in previous do
@@ -93,7 +110,11 @@ let private catalogue () =
             [
                 "CLAIMGRIND_CONNECTION_FILE"
                 "CLAIMGRIND_WITNESS_CONNECTION_FILE"
+                "CLAIMGRIND_AUDITOR_CONNECTION_FILE"
+                "CLAIMGRIND_AUDIT_AUTHORITY_SECONDS"
+                "CLAIMGRIND_AUDIT_FULL_HOURS"
                 "CLAIMGRIND_DATA_KEY_FILE"
+                "CLAIMGRIND_LEDGER_KEY_FILE"
                 "CLAIMGRIND_WEB_ORIGIN"
                 "CLAIMGRIND_WEB_LISTEN_ADDRESS"
                 "CLAIMGRIND_WEB_LISTEN_PORT"
@@ -122,6 +143,8 @@ let private catalogue () =
                 "CLAIMGRIND_DIGEST_FROM"
                 "CLAIMGRIND_DIGEST_TIME"
                 "CLAIMGRIND_DIGEST_LANGUAGE"
+                "CLAIMGRIND_WRITER_SOCKET"
+                "CLAIMGRIND_WRITER_PEER_UID"
             ]
 
     Expect.equal
@@ -138,6 +161,16 @@ let private limits () =
         Expect.equal value.RequestGate.CorePermitLimit 4 "Default permits"
 
         Expect.equal
+            value.AuditAuthorityInterval
+            (TimeSpan.FromMinutes 5.)
+            "Default authority interval"
+
+        Expect.equal
+            value.AuditFullInterval
+            (TimeSpan.FromHours 24.)
+            "Default full verification interval"
+
+        Expect.equal
             value.RequestGate.CoreQueueLimit
             8
             "Queued writers leave ingress capacity for other work"
@@ -148,6 +181,10 @@ let private limits () =
                 "CLAIMGRIND_WEB_CORE_QUEUE", "-1"
                 "CLAIMGRIND_WEB_CORE_QUEUE", "9"
                 "CLAIMGRIND_WEB_LOGIN_PERMITS", "nonnumeric"
+                "CLAIMGRIND_AUDIT_AUTHORITY_SECONDS", "0"
+                "CLAIMGRIND_AUDIT_AUTHORITY_SECONDS", "3601"
+                "CLAIMGRIND_AUDIT_FULL_HOURS", "0"
+                "CLAIMGRIND_AUDIT_FULL_HOURS", "169"
             ] do
             Environment.SetEnvironmentVariable(name, value)
             Expect.throws (fun () -> load () |> ignore) "Invalid bounds fail closed"
@@ -162,6 +199,15 @@ let private poolCapacity () =
         Environment.SetEnvironmentVariable(
             WebSettings.token WebSetting.WitnessConnectionFile,
             witness
+        )
+
+        let auditor = Path.Combine(directory, "auditor.connection")
+        File.WriteAllText(auditor, "Host=localhost;Maximum Pool Size=1")
+        File.SetUnixFileMode(auditor, UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
+
+        Environment.SetEnvironmentVariable(
+            WebSettings.token WebSetting.AuditorConnectionFile,
+            auditor
         )
 
         let rejects path (settings: string) description =
@@ -191,6 +237,8 @@ let private poolCapacity () =
             "The witness needs a fifth slot for observation"
 
         File.WriteAllText(witness, "Host=localhost;Maximum Pool Size=5")
+        rejects auditor "Host=localhost;Pooling=false" "The auditor must pool"
+        File.WriteAllText(auditor, "Host=localhost;Maximum Pool Size=1")
 
         let configured = load ()
         use _certificates = Configuration.ownResources configured
@@ -352,6 +400,43 @@ let private digestPrivateFiles () =
         Environment.SetEnvironmentVariable(setting, ca)
         expectDigestFault "SETTING_INVALID" setting)
 
+/// Only a private P-256 private key is a ledger key; a public key or another curve is refused.
+let private ledgerKeyFile () =
+    configured (fun directory _ ->
+        let path = Path.Combine(directory, "ledger.key")
+
+        let refused (text: string) =
+            File.WriteAllText(path, text)
+            File.SetUnixFileMode(path, UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
+
+            try
+                let configuration = load ()
+                use _resources = Configuration.ownResources configuration
+                failtest "An invalid ledger key file must be refused"
+            with WebConfigurationException [ WebStartupProblem.LedgerKeyFileInvalid ] ->
+                ()
+
+        use p384 = ECDsa.Create ECCurve.NamedCurves.nistP384
+        refused (p384.ExportPkcs8PrivateKeyPem())
+        use p256 = ECDsa.Create ECCurve.NamedCurves.nistP256
+        refused (p256.ExportSubjectPublicKeyInfoPem())
+        refused "not a key"
+
+        File.WriteAllText(path, p256.ExportPkcs8PrivateKeyPem())
+        File.SetUnixFileMode(path, UnixFileMode.UserRead ||| UnixFileMode.OtherRead)
+
+        try
+            let configuration = load ()
+            use _resources = Configuration.ownResources configuration
+            failtest "A world-readable ledger key file must be refused"
+        with WebConfigurationException [ WebStartupProblem.LedgerKeyFileInvalid ] ->
+            ()
+
+        File.SetUnixFileMode(path, UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
+        let configuration = load ()
+        use _resources = Configuration.ownResources configuration
+        ())
+
 let private individualOidcSetting () =
     configured (fun _ _ ->
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_API_AUDIENCE", null)
@@ -363,13 +448,73 @@ let private individualOidcSetting () =
         with WebConfigurationException [ WebStartupProblem.MissingSetting WebSetting.OidcApiAudience ] ->
             ())
 
+/// The front's settings name no storage login, key, key ring or identity secret, so the
+/// internet-facing process cannot be configured with one.
+let private frontHoldsNoSecret () =
+    let secrets =
+        set
+            [
+                WebSetting.ConnectionFile
+                WebSetting.WitnessConnectionFile
+                WebSetting.AuditorConnectionFile
+                WebSetting.DataKeyFile
+                WebSetting.LedgerKeyFile
+                WebSetting.KeyRingDirectory
+                WebSetting.OidcClientSecretFile
+                WebSetting.DigestSmtpCredentialsFile
+            ]
+
+    let front = Set.ofList (WebSettings.frontRequired @ WebSettings.frontOptional)
+    Expect.isEmpty (Set.intersect front secrets) "The front reads no secret setting"
+
+    Expect.isTrue
+        (Set.isSubset secrets (Set.ofList (WebSettings.writerRequired @ WebSettings.writerOptional)))
+        "The writer reads every secret setting"
+
+    configured (fun directory _ ->
+        for setting in secrets do
+            Environment.SetEnvironmentVariable(WebSettings.token setting, null)
+
+        let configuration = Configuration.loadFront ()
+        use _resources = Configuration.ownFrontResources configuration
+
+        Expect.equal
+            configuration.Socket
+            (Path.Combine(directory, "writer.sock"))
+            "The front starts with only its certificate and the writer socket")
+
+let private writerPeer () =
+    configured (fun _ _ ->
+        for value in [ "-1"; "abc"; "4294967296"; " 10001"; "+10001" ] do
+            Environment.SetEnvironmentVariable("CLAIMGRIND_WRITER_PEER_UID", value)
+
+            try
+                let configuration = load ()
+                use _resources = Configuration.ownResources configuration
+                failtestf "Peer user %s must be refused" value
+            with WebConfigurationException [ WebStartupProblem.InvalidSetting WebSetting.WriterPeerUser ] ->
+                ()
+
+        Environment.SetEnvironmentVariable("CLAIMGRIND_WRITER_PEER_UID", "10001")
+        Environment.SetEnvironmentVariable("CLAIMGRIND_WRITER_SOCKET", "relative.sock")
+
+        try
+            let configuration = load ()
+            use _resources = Configuration.ownResources configuration
+            failtest "A relative writer socket must be refused"
+        with WebConfigurationException [ WebStartupProblem.InvalidSetting WebSetting.WriterSocket ] ->
+            ())
+
 [<Tests>]
 let tests =
     testList
         "host configuration"
         [
             testCase "one invalid OIDC setting names only that setting" individualOidcSetting
+            testCase "the front reads no storage, key or identity secret" frontHoldsNoSecret
+            testCase "the writer admits one numeric peer user and an absolute socket" writerPeer
             testCase "key ring requires an existing protected directory" keyRing
+            testCase "the ledger key file admits a private P-256 private key only" ledgerKeyFile
             testCase "the service setting registry matches the configuration contract" catalogue
             testCase "defaults are bounded and out-of-range settings are refused" limits
             testCase "the connection input is owner-private and strict UTF-8" privateConnection

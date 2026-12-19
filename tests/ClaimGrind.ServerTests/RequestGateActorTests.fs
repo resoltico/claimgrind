@@ -172,7 +172,7 @@ let private bearerRefusals () =
 
             Expect.equal
                 (actorPost request)
-                (Error GateFailure.SessionRejected)
+                (Error GateFailure.BearerInvalid)
                 "Invalid bearer has no actor"
 
             Expect.equal calls.Value 1 "Bearer failure never falls back to a cookie")
@@ -189,7 +189,7 @@ let private bearerShapeRefusals () =
                 (Error expected)
                 "Bearer transport is refused before authentication"
 
-        refused (fun request -> request.Request.Scheme <- "http") GateFailure.UntrustedConnection
+        refused (fun request -> request.Request.Scheme <- "http") GateFailure.NotHttps
 
         refused
             (fun request ->
@@ -229,7 +229,7 @@ let private browserIdentity () =
 
             Expect.equal
                 (actorPost request)
-                (Error GateFailure.SessionRejected)
+                (Error GateFailure.SessionInvalid)
                 "Invalid cookie has no actor"
 
             Expect.equal calls.Value 1 "Cookie refusal reaches authentication once")
@@ -240,12 +240,12 @@ let private browserProofRefusal () =
 
         Expect.equal
             (actorGet request)
-            (Error GateFailure.SessionRejected)
+            (Error GateFailure.SessionInvalid)
             "An authenticated cookie without a credential proof cannot enter a read"
 
         Expect.equal
             (actorPost request)
-            (Error GateFailure.SessionRejected)
+            (Error GateFailure.SessionInvalid)
             "An authenticated cookie without a credential proof cannot enter a write"
 
         Expect.equal calls.Value 2 "Both request methods refuse at the authentication boundary")
@@ -261,7 +261,7 @@ let private browserShapeRefusals () =
                 (Error expected)
                 "Browser transport refuses unsafe shape"
 
-        refused (fun request -> request.Request.Scheme <- "http") GateFailure.UntrustedConnection
+        refused (fun request -> request.Request.Scheme <- "http") GateFailure.NotHttps
 
         refused
             (fun request -> request.Request.Headers.Remove("Origin") |> ignore)
@@ -296,7 +296,7 @@ let private endedSession () =
 
         Expect.equal
             (actorPostWith refusingAntiforgery request)
-            (Error GateFailure.SessionRejected)
+            (Error GateFailure.SessionInvalid)
             "An ended session takes precedence over an invalid antiforgery token"
 
         Expect.equal calls.Value 1 "The ticket is checked once")
@@ -309,7 +309,7 @@ let private getShapeRefusals () =
             configure request
             Expect.equal (actorGet request) (Error expected) "GET transport refuses unsafe shape"
 
-        refused (fun request -> request.Request.Scheme <- "http") GateFailure.UntrustedConnection
+        refused (fun request -> request.Request.Scheme <- "http") GateFailure.NotHttps
 
         refused
             (fun request ->
@@ -318,7 +318,7 @@ let private getShapeRefusals () =
 
         refused
             (fun request -> request.Connection.RemoteIpAddress <- IPAddress.Parse("192.0.2.1"))
-            GateFailure.UntrustedConnection
+            GateFailure.PeerRejected
 
         Expect.equal calls.Value 0 "Unsafe GET transport cannot reach authentication")
 

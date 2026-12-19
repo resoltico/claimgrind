@@ -342,50 +342,204 @@ module internal Verification =
                             |> Result.defaultWith VerificationResult.Diverged
         }
 
+    /// The checks after admission, against a cipher the caller owns.
+    /// The register must still hold the ledger position the recovery witness anchored: the entry
+    /// at the anchored sequence, with the anchored hash. The chain makes that the whole prefix. A
+    /// register rolled back behind the anchor, or whose history was rewritten, does not.
+    let internal ledgerAnchored
+        connection
+        (witnessed: DisclosureTrailVerification.Witnessed)
+        (token: CancellationToken)
+        =
+        task {
+            let! rows =
+                DatabaseSession.rows
+                    connection
+                    "SELECT entry_hash FROM claimgrind.ledger WHERE sequence=$1"
+                    [| box witnessed.LedgerSequence |]
+                    token
+
+            let held =
+                match rows with
+                | [ row ] -> DatabaseSession.value<byte array> 0 row = witnessed.LedgerHash
+                | _ -> false
+
+            return
+                if held && not witnessed.Behind then
+                    Ok()
+                else
+                    Error
+                        {
+                            Sequence = Sequence.create witnessed.LedgerSequence
+                            Finding = VerificationFinding.LedgerAnchor
+                            Attachment = None
+                        }
+        }
+
+    let private verified
+        connection
+        (installation: Installation)
+        cipher
+        (expected: InstallationCheckpoint option)
+        witnessed
+        observedAt
+        token
+        =
+        task {
+            let identity =
+                expected
+                |> Option.map (CheckpointEvidence.installation installation.InstallationId)
+                |> Option.defaultValue (Ok())
+
+            match identity with
+            | Error finding -> return VerificationResult.Diverged finding
+            | Ok() ->
+                let position = expected |> Option.map _.Position
+                let! result = scan connection installation cipher position token
+
+                match result with
+                | Error error -> return VerificationResult.Diverged error
+                | Ok state ->
+                    let! result =
+                        finish connection installation.InstallationId cipher position state token
+
+                    match result with
+                    | VerificationResult.Diverged _ -> return result
+                    | VerificationResult.Verified _ ->
+                        let! frontier = CheckpointEvidence.frontier connection expected token
+
+                        match frontier with
+                        | Error divergence -> return VerificationResult.Diverged divergence
+                        | Ok() ->
+                            let! anchored =
+                                match witnessed with
+                                | Some witnessed -> ledgerAnchored connection witnessed token
+                                | None -> System.Threading.Tasks.Task.FromResult(Ok())
+
+                            match anchored with
+                            | Error divergence -> return VerificationResult.Diverged divergence
+                            | Ok() ->
+                                let! trail =
+                                    DisclosureTrailVerification.verify
+                                        connection
+                                        installation.InstallationId
+                                        cipher.Ledger
+                                        witnessed
+                                        observedAt
+                                        token
+
+                                return
+                                    trail
+                                    |> Result.map (fun () -> result)
+                                    |> Result.defaultWith VerificationResult.Diverged
+        }
+
+    let private witnessedBy (source: NpgsqlDataSource) (witness: NpgsqlDataSource option) token =
+        match witness with
+        | None -> System.Threading.Tasks.Task.FromResult(Ok None)
+        | Some witness ->
+            task {
+                let! installation =
+                    DatabaseSession.read source token (fun connection ->
+                        Baseline.require connection token)
+
+                let! witnessed =
+                    DisclosureTrailVerification.witnessed
+                        witness
+                        installation.InstallationId
+                        None
+                        token
+
+                // A configured witness that never enrolled this installation witnesses nothing.
+                return
+                    match witnessed with
+                    | Some witnessed -> Ok(Some witnessed)
+                    | None -> Error()
+            }
+
+    let private unanchored =
+        VerificationResult.Diverged
+            {
+                Sequence = None
+                Finding = VerificationFinding.DisclosureAnchor
+                Attachment = None
+            }
+
+    /// Verifies the ledger, its projections and the disclosure trail. With the recovery witness,
+    /// the trail must still hold the position the witness anchored. `observedAt` is the
+    /// verifier's own clock. Any login that reads the register and owns nothing may verify.
     let verify
         (source: NpgsqlDataSource)
         masterKey
         (expected: InstallationCheckpoint option)
+        (witness: NpgsqlDataSource option)
+        (observedAt: DateTimeOffset)
         (token: CancellationToken)
         =
-        DatabaseSession.read source token (fun connection ->
-            task {
-                do! OwnerAdmission.require connection token
-                let! installation = Baseline.require connection token
+        task {
+            let! witnessed = witnessedBy source witness token
 
-                use! cipher =
-                    Baseline.loadCipher connection installation.InstallationId masterKey token
+            match witnessed with
+            | Error() -> return unanchored
+            | Ok witnessed ->
+                return!
+                    DatabaseSession.read source token (fun connection ->
+                        task {
+                            do! AdministrationAdmission.verifier connection token
+                            let! installation = Baseline.require connection token
 
-                let identity =
-                    expected
-                    |> Option.map (CheckpointEvidence.installation installation.InstallationId)
-                    |> Option.defaultValue (Ok())
+                            use! cipher =
+                                Baseline.loadCipher
+                                    connection
+                                    installation.InstallationId
+                                    masterKey
+                                    token
 
-                match identity with
-                | Error finding -> return VerificationResult.Diverged finding
-                | Ok() ->
-                    let position = expected |> Option.map _.Position
-                    let! result = scan connection installation cipher position token
+                            return!
+                                verified
+                                    connection
+                                    installation
+                                    cipher
+                                    expected
+                                    witnessed
+                                    observedAt
+                                    token
+                        })
+        }
 
-                    match result with
-                    | Error error -> return VerificationResult.Diverged error
-                    | Ok state ->
-                        let! result =
-                            finish
-                                connection
-                                installation.InstallationId
-                                cipher
-                                position
-                                state
-                                token
+    /// Continuous verification inside the writer, with the runtime's own cipher. The stored
+    /// installation must be the one the runtime admitted.
+    let verifyAdmitted
+        (source: NpgsqlDataSource)
+        (installation: Installation)
+        cipher
+        (witness: NpgsqlDataSource option)
+        (observedAt: DateTimeOffset)
+        (token: CancellationToken)
+        =
+        task {
+            let! witnessed = witnessedBy source witness token
 
-                        match result with
-                        | VerificationResult.Diverged _ -> return result
-                        | VerificationResult.Verified _ ->
-                            let! frontier = CheckpointEvidence.frontier connection expected token
+            match witnessed with
+            | Error() -> return unanchored
+            | Ok witnessed ->
+                return!
+                    DatabaseSession.read source token (fun connection ->
+                        task {
+                            do! AdministrationAdmission.verifier connection token
+                            let! stored = Baseline.require connection token
 
-                            return
-                                frontier
-                                |> Result.map (fun () -> result)
-                                |> Result.defaultWith VerificationResult.Diverged
-            })
+                            if stored.InstallationId <> installation.InstallationId then
+                                raise (OperatorFaultException OperatorFault.SchemaMismatch)
+
+                            return!
+                                verified
+                                    connection
+                                    installation
+                                    cipher
+                                    None
+                                    witnessed
+                                    observedAt
+                                    token
+                        })
+        }

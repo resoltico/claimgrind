@@ -35,7 +35,8 @@ let private inspect (database: PostgresFixture.Database) work =
                 database.Installation,
                 database.Cipher,
                 DateTimeOffset.UtcNow,
-                token
+                token,
+                ignore
             )
         ))
 
@@ -434,7 +435,7 @@ let private bounded (database: PostgresFixture.Database) =
 
         let! rebuilt =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 (InstallationCheckpoint.create fixture.InstallationId checkpoint None
                  |> Option.get)
@@ -452,7 +453,7 @@ let private bounded (database: PostgresFixture.Database) =
 
         let! _ =
             RegisterMaintenanceStore.change
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Resume(
                     MaintenanceHandle.create 1L (Guid.Parse "10000000-0000-4000-8000-000000000099")

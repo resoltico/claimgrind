@@ -289,9 +289,11 @@ module internal Advice =
                 declaration.Target = ActSubject.People && not declaration.Creates)
             |> List.map _.Id
 
-    let views principal actor =
+    let views principal (installation: InstallationAccessView) =
+        let actor = installation.View
+
         [
-            if Access.visibility principal actor |> Option.isSome then
+            if Access.visibility principal installation |> Option.isSome then
                 View.Cases
             if Access.can principal actor Capability.ReadAccess Scope.Installation then
                 View.People

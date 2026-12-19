@@ -25,6 +25,7 @@
     <Compile Include="OidcLiveKeys.fs" />
     <Compile Include="OidcLiveTokens.fs" />
     <Compile Include="SecurityHeaderTests.fs" />
+    <Compile Include="PrivilegedProcessTests.fs" />
     <Compile Include="OidcLiveBrowser.fs" />
     <Compile Include="OidcLiveApi.fs" />
     <Compile Include="OidcHostFixture.fs" />
@@ -43,6 +44,7 @@
     <Compile Include="ReadinessTests.fs" />
     <Compile Include="RequestLogTests.fs" />
     <Compile Include="CsvExportTests.fs" />
+    <Compile Include="WriterTransportTests.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/ClaimGrind.RecordFormat/ClaimGrind.RecordFormat.fsproj" />

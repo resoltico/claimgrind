@@ -64,6 +64,7 @@ type Endpoint<'In, 'Out> =
         Input: Codec<'In>
         Output: Codec<'Out>
         Classify: 'Out -> ReplyKind
+        Fault: 'Out -> CoreFault option
         ReadReply: 'Out -> RepresentationReply<HumanReadReply, Outcome<unit>> option
         Correlation: OperationEcho<'In, 'Out> option
         Unavailable: 'In -> 'Out
@@ -229,6 +230,7 @@ module Endpoint =
         {
             Wire = endpoint.Output.Write value
             Class = endpoint.Classify value
+            Fault = endpoint.Fault value
         }
 
 module Api =
@@ -240,6 +242,7 @@ module Api =
             Input = input
             Output = output
             Classify = OutcomePresentation.classify
+            Fault = OutcomePresentation.fault
             ReadReply = fun _ -> None
             Correlation = None
             Unavailable = fun _ -> Outcome.Failed CoreFault.StoreUnavailable
@@ -283,6 +286,7 @@ module Api =
                 function
                 | RepresentationReply.Human reply -> HumanReadReply.classify reply
                 | RepresentationReply.Data reply -> OutcomePresentation.classify reply
+            Fault = RepresentationReply.fold HumanReadReply.fault OutcomePresentation.fault
             ReadReply =
                 function
                 | RepresentationReply.Human reply -> Some(RepresentationReply.Human reply)
@@ -422,6 +426,10 @@ module Api =
                 RepresentationReply.fold
                     HumanOperationReply.classifyPreview
                     OutcomePresentation.classifyPreview
+            Fault =
+                RepresentationReply.fold
+                    HumanOperationReply.faultPreview
+                    OutcomePresentation.faultPreview
             ReadReply = fun _ -> None
             Correlation =
                 Some
@@ -446,6 +454,9 @@ module Api =
             Classify =
                 RepresentationReply.fold HumanOperationReply.classifyExecute (fun reply ->
                     OutcomePresentation.classifyExecute reply.Outcome)
+            Fault =
+                RepresentationReply.fold HumanOperationReply.faultExecute (fun reply ->
+                    OutcomePresentation.faultExecute reply.Outcome)
             ReadReply = fun _ -> None
             Correlation =
                 Some
@@ -470,6 +481,9 @@ module Api =
             Classify =
                 RepresentationReply.fold HumanOperationReply.classifyLookup (fun reply ->
                     OutcomePresentation.classifyOperationGet reply.Outcome)
+            Fault =
+                RepresentationReply.fold HumanOperationReply.faultLookup (fun reply ->
+                    OutcomePresentation.fault reply.Outcome)
             ReadReply = fun _ -> None
             Correlation =
                 Some
@@ -545,6 +559,7 @@ module Api =
                     SessionTerminationCodecs.human
                     SessionTerminationCodecs.data
             Classify = SessionTerminationCodecs.classify
+            Fault = SessionTerminationCodecs.fault
             ReadReply =
                 function
                 | RepresentationReply.Human(HumanSessionTerminationResult.Succeeded(_, document))

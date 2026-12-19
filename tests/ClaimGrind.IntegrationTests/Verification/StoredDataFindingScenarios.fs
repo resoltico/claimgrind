@@ -113,7 +113,16 @@ let internal ioFailure (database: PostgresFixture.Database) =
         let mutable category = "no exception"
 
         try
-            let! _ = Verification.verify database.OwnerSource database.MasterKey None token in ()
+            let! _ =
+                Verification.verify
+                    database.AdminSource
+                    database.MasterKey
+                    None
+                    None
+                    System.DateTimeOffset.UtcNow
+                    token in
+
+            ()
         with error ->
             category <-
                 error.GetType().Name
@@ -191,7 +200,14 @@ let internal duplicateIdentity earlierFailure occurrences (database: PostgresFix
                     [| box sequence |]
         | None -> ()
 
-        let! result = Verification.verify database.OwnerSource database.MasterKey None token
+        let! result =
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
         // Loading a root by its now-ambiguous identity must refuse at the first affected root.
         let sequence = earlierFailure |> Option.map (min 4L) |> Option.defaultValue 4L
         let expected = VerificationFinding.PayloadFormat

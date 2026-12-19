@@ -33,7 +33,7 @@ let private peopleAndCursor () =
             owner
             DomainInputs.workBasis
             (ClaimGrind.TestSupport.Inputs.caseListPage (page))
-            read)
+            (ReadFixtures.installationView read))
         (Error(Refusal.Access(AccessRefusal.RequesterNotActive RequesterKind.NoRoles)))
         "Visibility precedes token parsing"
 
@@ -120,7 +120,10 @@ let private peopleAndCursor () =
         (Error(Refusal.Access(AccessRefusal.RequesterNotActive RequesterKind.NoRoles)))
         "Grant review needs installation people"
 
-    Expect.equal (Advice.views owner ungranted) [] "A roleless account has no actor views"
+    Expect.equal
+        (Advice.views owner (ReadFixtures.installationView ungranted))
+        []
+        "A roleless account has no actor views"
 
     Expect.isEmpty (Advice.installationOffers owner ungranted) "Context carries no implied offers"
 
@@ -219,7 +222,7 @@ let private context () =
             (ReadFixtures.services installation calendar owner)
             instant
             RegisterMaintenance.initial
-            view
+            (ReadFixtures.installationView view)
             []
             (PrincipalAssociation.Current view.Actor.Value)
             false
@@ -248,7 +251,7 @@ let private context () =
             (ReadFixtures.services installation calendar owner)
             instant
             RegisterMaintenance.initial
-            AccessView.empty
+            (ReadFixtures.installationView AccessView.empty)
             []
             (PrincipalAssociation.NeverBound)
             false
@@ -277,7 +280,7 @@ let private context () =
             (ReadFixtures.services installation calendar owner)
             instant
             RegisterMaintenance.initial
-            disabled
+            (ReadFixtures.installationView disabled)
             []
             (PrincipalAssociation.Current disabled.Actor.Value)
             false

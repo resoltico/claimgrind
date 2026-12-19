@@ -465,7 +465,7 @@ let private connectionGuards
     =
     task {
         let settings =
-            NpgsqlConnectionStringBuilder(PostgresFixture.ownerConnection database)
+            NpgsqlConnectionStringBuilder(PostgresFixture.adminConnection database)
 
         settings.Password <- "incorrect-synthetic-password"
         let path = privateText directory "bad-connection" settings.ConnectionString
@@ -510,7 +510,7 @@ let private lostCommit
         do! DatabaseScenarios.resetForInitialization connection
 
         let settings =
-            NpgsqlConnectionStringBuilder(PostgresFixture.ownerConnection database)
+            NpgsqlConnectionStringBuilder(PostgresFixture.adminConnection database)
 
         use proxy =
             new CommitProxy.Proxy(
@@ -535,7 +535,7 @@ let private lostCommit
             "Landed commit with lost confirmation is uncertain"
 
         let directFile =
-            privateText directory "direct-connection" (PostgresFixture.ownerConnection database)
+            privateText directory "direct-connection" (PostgresFixture.adminConnection database)
 
         let! _ = invoke binary directFile keyFile [ "status" ] 0
 
@@ -616,9 +616,14 @@ let private publishedCommands () =
                                     PostgresFixture.createRoles bootstrap CancellationToken.None
                                     |> Async.AwaitTask
 
+                                do!
+                                    PostgresFixture.provisionSchema bootstrap CancellationToken.None
+                                    |> Async.AwaitTask
+
+                                // Direct SQL below models an owner-level tamperer, not administration.
                                 use source =
                                     NpgsqlDataSource.Create(
-                                        PostgresFixture.ownerConnection database
+                                        PostgresFixture.ownerTamperConnection database
                                     )
 
                                 use! connection =
@@ -628,7 +633,7 @@ let private publishedCommands () =
                                     privateText
                                         directory
                                         "connection"
-                                        (PostgresFixture.ownerConnection database)
+                                        (PostgresFixture.adminConnection database)
 
                                 do! discovery binary connectionFile keyFile |> Async.AwaitTask
 

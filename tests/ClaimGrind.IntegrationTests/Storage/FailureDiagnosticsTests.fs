@@ -225,6 +225,7 @@ let tests =
                                 Runtime.openConnection
                                     settings.ConnectionString
                                     database.MasterKey
+                                    PostgresFixture.ledgerKey
                                     CancellationToken.None
 
                             use runtime =
@@ -291,6 +292,7 @@ let tests =
                                 Runtime.openConnection
                                     settings.ConnectionString
                                     database.MasterKey
+                                    PostgresFixture.ledgerKey
                                     CancellationToken.None
 
                             Expect.isError startup "The invalid credential cannot admit a runtime"

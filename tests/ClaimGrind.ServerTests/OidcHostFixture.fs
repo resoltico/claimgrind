@@ -40,6 +40,12 @@ let private configure
 
     builder.Services.AddDataProtection() |> ignore
 
+    builder.Services.AddSingleton(
+        ClaimGrind.Server.PrincipalTagger(fun principal ->
+            "tag-" + (PrincipalKey.naturalKey principal).Substring(0, 16))
+    )
+    |> ignore
+
     builder.Services.Replace(
         ServiceDescriptor.Singleton<IDataProtectionProvider>(EphemeralDataProtectionProvider())
     )
@@ -152,23 +158,23 @@ type Host
         application.UseAuthorization() |> ignore
 
         let web =
-            { TestServerFixture.configuration root with
+            { TestServerFixture.configuration with
                 Oidc = Some configuration
                 Digest = None
             }
 
         stage "host routes"
 
-        HostRoutes.map
-            files
+        HostRoutes.mapApplication
             web
             HandlerStub.operationId
             None
             (defaultArg handlers ClaimGrind.Server.ApiRoutes.route)
-            (fun principal _ action ->
+            (fun principal _ _ action ->
                 task { let! value = action (forActor principal) in return Ok value })
             application
 
+        HostRoutes.mapDocuments files application
         authenticationRoutes application configuration
         stage "host start"
         application.StartAsync().GetAwaiter().GetResult()

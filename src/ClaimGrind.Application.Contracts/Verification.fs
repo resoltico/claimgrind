@@ -10,6 +10,7 @@ type VerificationFinding =
     | Link
     | OperationEffectGroup
     | EntryHash
+    | Signature
     | Commitment
     | MissingRoot
     | PayloadFormat
@@ -50,6 +51,13 @@ type VerificationFinding =
     | Bootstrap
     | ExpiryFrontier
     | ExpectedPosition
+    /// The disclosure trail's chain, signatures or retention boundary do not hold.
+    | DisclosureTrail
+    /// The disclosure trail no longer holds the position the recovery witness anchored.
+    | DisclosureAnchor
+    /// The register is behind, or no longer holds, the ledger position the recovery witness
+    /// anchored, as after a volume or snapshot rollback or rewritten history.
+    | LedgerAnchor
 
 [<RequireQualifiedAccess>]
 type AttachmentEvidenceIssue =
@@ -89,6 +97,26 @@ module VerificationFinding =
 
     let all = Vocabulary.entries vocabulary
     let token = Vocabulary.token vocabulary
+
+/// Continuous verification: a bounded check that authority-bearing projections equal their
+/// folded history, and the full verification of the register.
+[<RequireQualifiedAccess>]
+type AuditCheck =
+    | Authority
+    | Full
+
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module AuditCheck =
+    let vocabulary =
+        Vocabulary.ofUnion<AuditCheck> "check" TokenCasing.ScreamingSnake None
+
+    let token = Vocabulary.token vocabulary
+
+/// A divergence is recorded and pauses the register until an operator resumes it.
+[<RequireQualifiedAccess>]
+type AuditOutcome =
+    | Passed
+    | Diverged of VerificationDivergence * maintenanceGeneration: int64
 
 type ProjectionRebuildReport =
     {

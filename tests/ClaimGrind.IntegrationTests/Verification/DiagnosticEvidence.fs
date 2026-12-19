@@ -904,7 +904,7 @@ let internal boundaryEvidence () =
 
         let! maintenance =
             RegisterMaintenanceStore.change
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Acquire(
                     0L,

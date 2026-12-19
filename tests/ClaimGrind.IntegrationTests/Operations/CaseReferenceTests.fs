@@ -46,6 +46,7 @@ let private withEntropy (database: PostgresFixture.Database) draw =
                 database.RuntimeSource,
                 database.Installation,
                 database.Cipher,
+                PostgresFixture.ledgerKey,
                 Transactions.timeouts,
                 caseReferenceEntropy = draw
             )
@@ -75,7 +76,14 @@ let private head (database: PostgresFixture.Database) =
 
 let private verify (database: PostgresFixture.Database) =
     task {
-        let! result = Verification.verify database.OwnerSource database.MasterKey None token
+        let! result =
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         match result with
         | VerificationResult.Verified _ -> ()

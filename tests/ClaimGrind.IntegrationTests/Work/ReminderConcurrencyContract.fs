@@ -52,6 +52,7 @@ let private storeRead (fixture: Fixture) work =
             fixture.Store.Read
                 {
                     Work = work
+                    Requester = ignore
                     CancellationToken = token
                 }
 

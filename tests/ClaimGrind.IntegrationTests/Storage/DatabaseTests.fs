@@ -54,7 +54,7 @@ let private databaseProfile (database: PostgresFixture.Database) =
                 token
 
         let ownerSettings =
-            Npgsql.NpgsqlConnectionStringBuilder(PostgresFixture.ownerConnectionString database)
+            Npgsql.NpgsqlConnectionStringBuilder(PostgresFixture.adminConnectionString database)
 
         ownerSettings.Database <- "claimgrind_libc"
 
@@ -62,7 +62,8 @@ let private databaseProfile (database: PostgresFixture.Database) =
             new Administration(
                 ownerSettings.ConnectionString,
                 BuildIdentity.current.Version,
-                database.MasterKey
+                database.MasterKey,
+                PostgresFixture.ledgerKey
             )
 
         let handle =
@@ -81,7 +82,10 @@ let private databaseProfile (database: PostgresFixture.Database) =
 
         do! expectProfileRefusal "Status" (fun () -> administration.Status token)
         do! expectProfileRefusal "Checkpoint capture" (fun () -> administration.Head token)
-        do! expectProfileRefusal "Verification" (fun () -> administration.Verify(None, token))
+
+        do!
+            expectProfileRefusal "Verification" (fun () ->
+                administration.Verify(None, None, System.DateTimeOffset.UtcNow, token))
 
         do!
             expectProfileRefusal "Rebuild" (fun () ->
@@ -108,7 +112,11 @@ let private databaseProfile (database: PostgresFixture.Database) =
         runtimeSettings.Database <- ownerSettings.Database
 
         let! startup =
-            Runtime.openConnection runtimeSettings.ConnectionString database.MasterKey token
+            Runtime.openConnection
+                runtimeSettings.ConnectionString
+                database.MasterKey
+                PostgresFixture.ledgerKey
+                token
 
         match startup with
         | Error RuntimeOpenFault.UnsupportedDatabase -> ()
@@ -123,25 +131,26 @@ let private databaseProfile (database: PostgresFixture.Database) =
         Expect.isFalse present "Refusals leave the second database uninitialized"
     }
 
-let private ownerAdmission (database: PostgresFixture.Database) =
+let private administrationAdmission (database: PostgresFixture.Database) =
     task {
         let! _ = ClaimGrind.TestSupport.StoreFixtures.bootstrap database.Fixture
 
-        use owner =
+        use admin =
             new Administration(
-                PostgresFixture.ownerConnectionString database,
+                PostgresFixture.adminConnectionString database,
                 BuildIdentity.current.Version,
-                database.MasterKey
+                database.MasterKey,
+                PostgresFixture.ledgerKey
             )
 
-        let! status = owner.Status token
+        let! status = admin.Status token
 
         Expect.equal
             status.InstallationId
             database.Installation.InstallationId
-            "The ordinary database owner is admitted"
+            "The administration login is admitted"
 
-        let refusesOwner name (candidate: Administration) =
+        let refused name (candidate: Administration) =
             task {
                 let! observed =
                     task {
@@ -155,35 +164,46 @@ let private ownerAdmission (database: PostgresFixture.Database) =
                 Expect.equal observed (Some OperatorFault.PermissionDenied) name
             }
 
-        // Each unsafe attribute is injected independently by the synthetic cluster operator.
+        // Each unsafe change is injected independently by the synthetic cluster operator.
         use! bootstrap = database.SuperuserSource.OpenConnectionAsync()
 
-        for attribute in [ "SUPERUSER"; "CREATEROLE"; "REPLICATION"; "BYPASSRLS" ] do
-            let! _ =
-                DatabaseSession.execute
-                    bootstrap
-                    $"ALTER ROLE claimgrind_owner {attribute}"
-                    [||]
-                    token
+        let operatorChange (apply: string) (undo: string) name =
+            task {
+                let! _ = DatabaseSession.execute bootstrap apply [||] token
+                do! refused name admin
+                let! _ = DatabaseSession.execute bootstrap undo [||] token
+                return ()
+            }
 
-            do! refusesOwner ($"The database owner with {attribute} is refused") owner
+        for attribute in [ "SUPERUSER"; "CREATEROLE"; "CREATEDB"; "REPLICATION"; "BYPASSRLS" ] do
+            do!
+                operatorChange
+                    $"ALTER ROLE claimgrind_admin {attribute}"
+                    $"ALTER ROLE claimgrind_admin NO{attribute}"
+                    $"The administration login with {attribute} is refused"
 
-            let! _ =
-                DatabaseSession.execute
-                    bootstrap
-                    $"ALTER ROLE claimgrind_owner NO{attribute}"
-                    [||]
-                    token
+        do!
+            operatorChange
+                "GRANT claimgrind_owner TO claimgrind_admin"
+                "REVOKE claimgrind_owner FROM claimgrind_admin"
+                "An administration login that is a member of the owner is refused"
 
-            ()
+        do!
+            operatorChange
+                "ALTER DATABASE postgres OWNER TO claimgrind_admin"
+                "ALTER DATABASE postgres OWNER TO claimgrind_owner"
+                "An administration login that owns the database is refused"
 
-        let impersonatingSettings =
-            Npgsql.NpgsqlConnectionStringBuilder(database.Container.GetConnectionString())
-
-        impersonatingSettings.Options <- "-c role=claimgrind_owner"
+        let impersonating role =
+            Npgsql
+                .NpgsqlConnectionStringBuilder(
+                    database.Container.GetConnectionString(),
+                    Options = $"-c role={role}"
+                )
+                .ConnectionString
 
         use impersonatingSource =
-            Npgsql.NpgsqlDataSource.Create(impersonatingSettings.ConnectionString)
+            Npgsql.NpgsqlDataSource.Create(impersonating "claimgrind_admin")
 
         use! impersonatingConnection = impersonatingSource.OpenConnectionAsync(token)
 
@@ -203,31 +223,34 @@ let private ownerAdmission (database: PostgresFixture.Database) =
 
         Expect.equal
             (DatabaseSession.value<string> 1 role)
-            "claimgrind_owner"
-            "The startup option selected the owner role"
+            "claimgrind_admin"
+            "The startup option selected the administration role"
 
-        use impersonating =
-            new Administration(
-                impersonatingSettings.ConnectionString,
-                BuildIdentity.current.Version,
-                database.MasterKey
-            )
+        for candidate in [ "claimgrind_admin"; "claimgrind_owner" ] do
+            use impersonator =
+                new Administration(
+                    impersonating candidate,
+                    BuildIdentity.current.Version,
+                    database.MasterKey,
+                    PostgresFixture.ledgerKey
+                )
 
-        do!
-            refusesOwner
-                "An authenticated superuser with its current role set to the owner is refused"
-                impersonating
+            do!
+                refused
+                    $"An authenticated superuser with its current role set to {candidate} is refused"
+                    impersonator
 
         use runtime =
             new Administration(
                 PostgresFixture.runtimeConnectionString database,
                 BuildIdentity.current.Version,
-                database.MasterKey
+                database.MasterKey,
+                PostgresFixture.ledgerKey
             )
 
-        do! refusesOwner "A role that does not own the database is refused" runtime
+        do! refused "A role without the operator append is refused" runtime
 
-        let! restored = owner.Status token
+        let! restored = admin.Status token
 
         Expect.equal
             restored.InstallationId
@@ -286,8 +309,8 @@ let tests =
                             "PostgreSQL enforces the read boundary"
                     }))
             testCaseAsync
-                "installation owner admission rejects unsafe role attributes and a non-owner"
-                (run ownerAdmission)
+                "administration admission refuses elevated, owning, impersonating and non-operator logins"
+                (run administrationAdmission)
             testCaseAsync
                 "owner and Web refuse a libc database before accessing installation state"
                 (run databaseProfile)
@@ -306,6 +329,7 @@ let tests =
                                         SchemaAdministration.initialize
                                             database.OwnerSource
                                             database.MasterKey
+                                            PostgresFixture.ledgerKey
                                             zone
                                             (fun _ _ _ ->
                                                 System.Threading.Tasks.Task.FromResult(()))
@@ -340,9 +364,11 @@ let tests =
 
                         let! prefix =
                             Verification.verify
-                                database.OwnerSource
+                                database.AdminSource
                                 database.MasterKey
                                 (Some older)
+                                None
+                                System.DateTimeOffset.UtcNow
                                 token
 
                         Expect.equal
@@ -352,14 +378,16 @@ let tests =
 
                         let! _ =
                             Verification.verify
-                                database.OwnerSource
+                                database.AdminSource
                                 database.MasterKey
                                 (Some expected)
+                                None
+                                System.DateTimeOffset.UtcNow
                                 token
 
                         let! wrong =
                             Verification.verify
-                                database.OwnerSource
+                                database.AdminSource
                                 database.MasterKey
                                 (Some(
                                     InstallationCheckpoint.create
@@ -370,13 +398,15 @@ let tests =
                                         expected.ExpiredBefore
                                     |> Option.get
                                 ))
+                                None
+                                System.DateTimeOffset.UtcNow
                                 token
 
                         diverged VerificationFinding.ExpectedPosition wrong
 
                         let! future =
                             Verification.verify
-                                database.OwnerSource
+                                database.AdminSource
                                 database.MasterKey
                                 (Some(
                                     InstallationCheckpoint.create
@@ -387,6 +417,8 @@ let tests =
                                         expected.ExpiredBefore
                                     |> Option.get
                                 ))
+                                None
+                                System.DateTimeOffset.UtcNow
                                 token
 
                         diverged VerificationFinding.ExpectedPosition future
@@ -427,26 +459,42 @@ let tests =
                                             token)
                                     $"{name} rejected"
                         }))
-            testCase "runtime admission refuses remote connections without verified TLS" (fun () ->
-                for mode in
-                    [
-                        Npgsql.SslMode.Disable
-                        Npgsql.SslMode.Require
-                        Npgsql.SslMode.VerifyCA
-                        Npgsql.SslMode.Prefer
-                    ] do
-                    let settings = Npgsql.NpgsqlConnectionStringBuilder()
-                    settings.Host <- "remote.example"
-                    settings.SslMode <- mode
+            testCase
+                "runtime admission refuses remote connections without verified, channel-bound TLS"
+                (fun () ->
+                    for mode in
+                        [
+                            Npgsql.SslMode.Disable
+                            Npgsql.SslMode.Require
+                            Npgsql.SslMode.VerifyCA
+                            Npgsql.SslMode.Prefer
+                        ] do
+                        let settings = Npgsql.NpgsqlConnectionStringBuilder()
+                        settings.Host <- "remote.example"
+                        settings.SslMode <- mode
 
-                    Expect.throws
-                        (fun () -> InstallationCheck.transport settings)
-                        "Unverified remote TLS rejected"
+                        Expect.throws
+                            (fun () -> InstallationCheck.transport settings)
+                            "Unverified remote TLS rejected"
 
-                let verified =
-                    Npgsql.NpgsqlConnectionStringBuilder("Host=remote.example;SSL Mode=VerifyFull")
+                    // Verified TLS without channel binding, or with it only preferred, is refused too.
+                    for binding in [ "Disable"; "Prefer" ] do
+                        for clause in [ ""; $";Channel Binding={binding}" ] do
+                            let unbound =
+                                Npgsql.NpgsqlConnectionStringBuilder(
+                                    $"Host=remote.example;SSL Mode=VerifyFull{clause}"
+                                )
 
-                InstallationCheck.transport verified)
+                            Expect.throws
+                                (fun () -> InstallationCheck.transport unbound)
+                                $"Unbound remote login rejected ({clause})"
+
+                    let verified =
+                        Npgsql.NpgsqlConnectionStringBuilder(
+                            "Host=remote.example;SSL Mode=VerifyFull;Channel Binding=Require"
+                        )
+
+                    InstallationCheck.transport verified)
             testCaseAsync
                 "post-erasure expectation rejects an actual pre-erasure backup restore"
                 (run (fun database ->
@@ -479,9 +527,11 @@ let tests =
 
                         let! _ =
                             Verification.verify
-                                database.OwnerSource
+                                database.AdminSource
                                 database.MasterKey
                                 (Some expected)
+                                None
+                                System.DateTimeOffset.UtcNow
                                 token
 
                         do! sql database "DROP SCHEMA claimgrind CASCADE"
@@ -505,9 +555,11 @@ let tests =
 
                         let! restored =
                             Verification.verify
-                                database.OwnerSource
+                                database.AdminSource
                                 database.MasterKey
                                 (Some expected)
+                                None
+                                System.DateTimeOffset.UtcNow
                                 token
 
                         diverged VerificationFinding.ExpectedPosition restored
@@ -527,9 +579,10 @@ let tests =
                     task {
                         use administration =
                             new Administration(
-                                PostgresFixture.ownerConnectionString database,
+                                PostgresFixture.adminConnectionString database,
                                 BuildIdentity.current.Version,
-                                database.MasterKey
+                                database.MasterKey,
+                                PostgresFixture.ledgerKey
                             )
 
                         do!
@@ -542,7 +595,8 @@ let tests =
                                     ))
                                 "Public initialization refuses an existing schema"
 
-                        let! empty = administration.Verify(None, token)
+                        let! empty =
+                            administration.Verify(None, None, System.DateTimeOffset.UtcNow, token)
 
                         Expect.equal
                             (position empty).Sequence
@@ -576,7 +630,13 @@ let tests =
 
                         do!
                             refused
-                                (fun () -> administration.Verify(None, token))
+                                (fun () ->
+                                    administration.Verify(
+                                        None,
+                                        None,
+                                        System.DateTimeOffset.UtcNow,
+                                        token
+                                    ))
                                 "Verify refuses foreign schema"
 
                         use! connection = database.OwnerSource.OpenConnectionAsync()
@@ -609,9 +669,11 @@ let tests =
 
                         let! _ =
                             Verification.verify
-                                database.OwnerSource
+                                database.AdminSource
                                 database.MasterKey
                                 (Some expected)
+                                None
+                                System.DateTimeOffset.UtcNow
                                 token
 
                         do!
@@ -621,9 +683,11 @@ let tests =
 
                         let! changed =
                             Verification.verify
-                                database.OwnerSource
+                                database.AdminSource
                                 database.MasterKey
                                 (Some expected)
+                                None
+                                System.DateTimeOffset.UtcNow
                                 token
 
                         diverged VerificationFinding.CaseProjection changed

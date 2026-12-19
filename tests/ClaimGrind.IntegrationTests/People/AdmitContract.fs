@@ -57,13 +57,15 @@ let private lookup fixture operation =
     fixture.Store.Read
         {
             Work = (fun tx -> LedgerReads.findOperation tx (CaseFixtures.operationId operation))
+            Requester = ignore
             CancellationToken = token
         }
 
 let private actor fixture target =
     fixture.Store.Read
         {
-            Work = (fun tx -> AccessReads.access tx (target) (None))
+            Work = (fun tx -> AccessReads.accessCases tx (target, []))
+            Requester = ignore
             CancellationToken = token
         }
 
@@ -655,6 +657,7 @@ let internal atomicWrites fixture =
                 fixture.Store.Write
                     {
                         WriteOperation.RequiresEncryption = true
+                        Requester = ignore
                         CancellationToken = token
                         Work =
                             fun tx ->

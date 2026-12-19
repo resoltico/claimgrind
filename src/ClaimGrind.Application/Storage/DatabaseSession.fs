@@ -25,6 +25,10 @@ type internal AdministrationOutcomeUnknownException() =
 type internal RecordCorruptException(reason: string) =
     inherit Exception(reason)
 
+/// A ledger entry whose signature does not verify under the installation's pinned key.
+type internal LedgerSignatureException() =
+    inherit RecordCorruptException("A ledger entry signature does not verify.")
+
 /// Rows share an immutable column lookup for their result set and own their captured values.
 type internal NamedRow private (ordinals: Dictionary<string, int>, values: obj array) =
     member _.TryValue name =

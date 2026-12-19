@@ -57,7 +57,8 @@ let private append
                         'ordinal',0,'owner',jsonb_build_object('kind','FAMILY','id',$2::uuid),
                         'commitment',repeat('11',32),'nonce',lpad(to_hex(next),152,'0'),
                         'nonceFingerprint',lpad(to_hex(next),64,'0'),'payload',repeat('a5',46))) END,
-                    $9::bytea)
+                    $9::bytea,decode(repeat('00',64),'hex'),
+                    claimgrind.hmac_sha256($12::bytea,decode(lpad(to_hex(next),64,'0'),'hex')))
                 FROM current_head CROSS JOIN effect
                 """
                 [|
@@ -72,6 +73,8 @@ let private append
                     nullable binary
                     box erase
                     box (int16 InstallationFormat.Current)
+                    // Test-only synthetic seal: storage reaches the attachment guard under test.
+                    box PostgresFixture.ledgerKey.SealKey
                 |]
                 token
 
@@ -97,6 +100,15 @@ let private exercise (database: PostgresFixture.Database) =
     task {
         use! runtime = database.RuntimeSource.OpenConnectionAsync()
         use! owner = database.OwnerSource.OpenConnectionAsync()
+
+        // Test-only: the runtime computes the synthetic seal for hand-authored envelopes.
+        let! _ =
+            DatabaseSession.execute
+                owner
+                "GRANT EXECUTE ON FUNCTION claimgrind.hmac_sha256(bytea,bytea) TO claimgrind_runtime"
+                [||]
+                token
+
         let firstCase, otherCase = id 10, id 20
         let first, second, other = id 11, id 12, id 21
         let installation = database.Fixture.InstallationId
@@ -169,9 +181,9 @@ let private exercise (database: PostgresFixture.Database) =
                         owner
                         """
                         INSERT INTO claimgrind.ledger
-                          (sequence,previous_hash,entry_hash,installation_format,operation_id,actor_id,recorded_at,business_date,aggregate_kind,task,structure)
-                        SELECT 1,entry_hash,sha256(decode('61','hex')),$1,$2,$2,clock_timestamp(),DATE '2026-11-16',
-                          'FAMILY','sample.change','{"binding":{},"retained":{}}'
+                          (sequence,previous_hash,entry_hash,installation_format,signature,operation_id,actor_id,recorded_at,business_date,aggregate_kind,task,structure,session_role)
+                        SELECT 1,entry_hash,sha256(decode('61','hex')),$1,decode(repeat('00',64),'hex'),$2,$2,clock_timestamp(),DATE '2026-11-16',
+                          'FAMILY','sample.change','{"binding":{},"retained":{}}',session_user
                         FROM claimgrind.ledger_head
                         """
                         [| box (int16 InstallationFormat.Current); box unbound |]
@@ -324,42 +336,51 @@ let private exercise (database: PostgresFixture.Database) =
         Expect.equal rolledBack withdrawn "Head, link, and projection roll back together"
         do! add runtime firstCase second first false 3 keyedDigest None
 
-        // The missing case projection cannot hide an incomplete attachment clearing.
+        // The erasing append clears attachment contents itself, inside its own transaction,
+        // even with no case projection to clear alongside them.
         do!
-            rejection "CC003" (fun () ->
-                task {
-                    use! transaction = owner.BeginTransactionAsync()
-                    do! erase owner
+            task {
+                use! transaction = owner.BeginTransactionAsync()
+                do! erase owner
 
-                    let! _ =
-                        DatabaseSession.execute
-                            owner
-                            "UPDATE claimgrind.ledger_compartments SET nonce=NULL,nonce_fingerprint=NULL,payload=NULL WHERE owner_kind='FAMILY' AND owner_id=$1"
-                            [| box firstCase |]
-                            token
+                let! rows =
+                    DatabaseSession.rows
+                        owner
+                        "SELECT (SELECT count(*) FROM claimgrind.attachment_blobs WHERE case_id=$1 AND payload IS NOT NULL),(SELECT count(*) FROM claimgrind.attachment_references WHERE case_id=$1 AND blob_id IS NOT NULL),(SELECT count(*) FROM claimgrind.case_attachments WHERE case_id=$1),(SELECT count(*) FROM claimgrind.ledger_compartments WHERE owner_kind='FAMILY' AND owner_id=$1 AND payload IS NOT NULL)"
+                        [| box firstCase |]
+                        token
 
-                    do! transaction.CommitAsync()
-                })
+                let row = List.exactlyOne rows
+
+                Expect.equal
+                    [ for column in 0..3 -> DatabaseSession.value<int64> column row ]
+                    [ 0L; 0L; 0L; 0L ]
+                    "The erasing append leaves no covered contents behind"
+
+                do! transaction.RollbackAsync()
+            }
 
         let actor = id 99
 
         let! _ =
-            DatabaseSession.execute
+            DisclosureStorage.append
                 runtime
-                "INSERT INTO claimgrind.disclosure_trail(actor_id,kind,case_id,attachment_id,outcome) VALUES ($1,'ATTACHMENT_DOWNLOAD',$2,$3,'SUCCEEDED')"
-                [| box actor; box firstCase; box second |]
+                PostgresFixture.ledgerKey
+                installation
+                {
+                    ActorId = ClaimGrind.Domain.ActorId.create actor |> Option.get
+                    Kind = ClaimGrind.Application.Contracts.DisclosureKind.AttachmentDownload
+                    CaseId = ClaimGrind.Domain.CaseId.create firstCase
+                    AttachmentId = ClaimGrind.Domain.AttachmentId.create second
+                    Outcome = ClaimGrind.Application.Contracts.DisclosureOutcome.Succeeded
+                    Export = None
+                    Page = None
+                }
                 token
 
+        // The erasing append itself clears the family's payloads and blobs.
         use! erased = runtime.BeginTransactionAsync()
         do! erase runtime
-
-        let! _ =
-            DatabaseSession.execute
-                runtime
-                "SELECT claimgrind.clear_owner('FAMILY',$1)"
-                [| box firstCase |]
-                token
-
         do! erased.CommitAsync()
 
         let! cleared = counts ()
@@ -395,7 +416,7 @@ let private exercise (database: PostgresFixture.Database) =
                 owner
                 """
                 SELECT actor_id,case_id,attachment_id,kind,outcome,
-                    jsonb_strip_nulls(to_jsonb(t) - ARRAY['id','recorded_at','actor_id','case_id','attachment_id','kind','outcome'])='{}'::jsonb
+                    jsonb_strip_nulls(to_jsonb(t) - ARRAY['id','recorded_at','actor_id','case_id','attachment_id','kind','outcome','event_id','content_digest','signature','previous_hash','entry_hash'])='{}'::jsonb
                 FROM claimgrind.disclosure_trail t
                 """
                 [||]

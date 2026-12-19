@@ -108,7 +108,9 @@ module AuthMiddleware =
         options.Cookie.HttpOnly <- true
         options.Cookie.IsEssential <- true
         options.Cookie.SecurePolicy <- Microsoft.AspNetCore.Http.CookieSecurePolicy.Always
-        options.Cookie.SameSite <- Microsoft.AspNetCore.Http.SameSiteMode.Lax
+        // Documents are static and every request that uses the session is a same-origin fetch,
+        // so no cross-site navigation, including the sign-in callback's redirect, needs it.
+        options.Cookie.SameSite <- Microsoft.AspNetCore.Http.SameSiteMode.Strict
         options.Cookie.Path <- "/"
         options.SlidingExpiration <- false
         options.ExpireTimeSpan <- absolute

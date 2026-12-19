@@ -307,12 +307,20 @@ let private initialize
     task {
         use superuser = NpgsqlDataSource.Create(postgres.GetConnectionString())
         do! PostgresFixture.createRoles superuser CancellationToken.None
+        do! PostgresFixture.provisionSchema superuser CancellationToken.None
 
         environment["CLAIMGRIND_ADMIN_CONNECTION_FILE"] <-
             FixtureFiles.text
                 directory
-                "owner.connection"
-                (PostgresFixture.ownerConnection postgres)
+                "admin.connection"
+                (PostgresFixture.adminConnection postgres)
+
+        // Direct SQL in published tests models an owner-level session, not administration.
+        FixtureFiles.text
+            directory
+            "owner.connection"
+            (PostgresFixture.ownerTamperConnection postgres)
+        |> ignore
 
         let arguments =
             [
@@ -383,6 +391,11 @@ type Fixture(?corePermits: int) =
     let dataKeyFile =
         let path = Path.Combine(directory, "data.key")
         PostgresFixture.writeKeyFile path
+        path
+
+    let ledgerKeyFile =
+        let path = Path.Combine(directory, "ledger.key")
+        PostgresFixture.writeLedgerKeyFile path
         path
 
     let serviceEnvironment = Dictionary<string, string>()
@@ -719,6 +732,7 @@ type Fixture(?corePermits: int) =
             admin <- webBinary
             do! startPrerequisites postgres witness identity
             adminEnvironment["CLAIMGRIND_DATA_KEY_FILE"] <- dataKeyFile
+            adminEnvironment["CLAIMGRIND_LEDGER_KEY_FILE"] <- ledgerKeyFile
 
             let! witnessSettings = initializeWitness root directory witness adminEnvironment
 
@@ -748,8 +762,19 @@ type Fixture(?corePermits: int) =
                     value.ToString(Globalization.CultureInfo.InvariantCulture))
 
             webSettings["CLAIMGRIND_DATA_KEY_FILE"] <- dataKeyFile
+            webSettings["CLAIMGRIND_LEDGER_KEY_FILE"] <- ledgerKeyFile
             webSettings["CLAIMGRIND_WITNESS_CONNECTION_FILE"] <- witnessSettings
+
+            webSettings["CLAIMGRIND_AUDITOR_CONNECTION_FILE"] <-
+                FixtureFiles.text
+                    directory
+                    "auditor.connection"
+                    (PostgresFixture.auditorConnection postgres)
+
             webSettings["CLAIMGRIND_WEB_LISTEN_PORT"] <- string (Uri(backend).Port)
+            // Each Web instance replaces the socket with its own; one-shot startup checks use this.
+            webSettings["CLAIMGRIND_WRITER_SOCKET"] <- Path.Combine(directory, "writer.sock")
+            webSettings["CLAIMGRIND_WRITER_PEER_UID"] <- string (PublishedProcesses.currentUser ())
             let values = webSettings
             let host = new PublishedProcesses.Web(webBinary, values, directory)
             web <- Some host
@@ -826,7 +851,14 @@ type Fixture(?corePermits: int) =
                                             Directory.CreateDirectory destination |> ignore
 
                                             for name in
-                                                [ "web.stdout"; "web.stderr"; "web.capture.json" ] do
+                                                [
+                                                    "web.stdout"
+                                                    "web.stderr"
+                                                    "web.capture.json"
+                                                    "web-writer.stdout"
+                                                    "web-writer.stderr"
+                                                    "web-writer.capture.json"
+                                                ] do
                                                 let source = Path.Combine(directory, name)
 
                                                 if File.Exists source then

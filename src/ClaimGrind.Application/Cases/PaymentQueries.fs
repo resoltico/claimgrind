@@ -34,6 +34,7 @@ module internal PaymentQueries =
                             (fun (page: CasePaymentPage) -> Some page.CaseId)
                             (fun page -> DisclosureReads.rows page.Items)
                             {
+                                Requester = services.RequesterResolved
                                 CancellationToken = token
                                 Work =
                                     fun tx ->

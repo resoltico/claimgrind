@@ -1,9 +1,9 @@
 # Merge after evaluation or production Compose. Use the same public origin as the server.
 services:
+  # The front verifies the edge credential; only the edge reaches it.
   web:
     ports: !reset []
     environment:
-      CLAIMGRIND_METRICS_STATSD_HOST: collector
       CLAIMGRIND_EDGE_CORRELATION_FILE: /run/claimgrind-edge.key
     volumes:
       - type: bind
@@ -12,6 +12,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+
+  # The writer publishes the request and admission metrics; the front publishes none, so one
+  # sender owns each gate label.
+  writer:
+    environment:
+      CLAIMGRIND_METRICS_STATSD_HOST: collector
     networks:
       default:
       telemetry:
@@ -20,6 +26,7 @@ services:
     image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
     environment:
       CLAIMGRIND_PROXY_TLS_NAME: ${CLAIMGRIND_PROXY_TLS_NAME:?}
+    networks: [edge]
     ports:
       - target: 8443
         published: "${CLAIMGRIND_HOST_PORT:-5443}"
@@ -43,6 +50,17 @@ services:
         read_only: true
         bind:
           create_host_path: false
+    # The image's nginx user (101) runs master and workers; it renders the template into a tmpfs.
+    user: "101:101"
+    read_only: true
+    tmpfs:
+      - /etc/nginx/conf.d:rw,noexec,nosuid,nodev,size=1m,uid=101,gid=101,mode=0700
+      - /var/cache/nginx:rw,noexec,nosuid,nodev,size=64m,uid=101,gid=101,mode=0700
+      - /run:rw,noexec,nosuid,nodev,size=1m,uid=101,gid=101,mode=0700
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=101,gid=101,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
     restart: unless-stopped
 
   collector:
@@ -59,6 +77,12 @@ services:
     ports:
       - "127.0.0.1:${CLAIMGRIND_METRICS_PORT:-9464}:9464"
     mem_limit: 128m
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
     restart: unless-stopped
 
 networks:

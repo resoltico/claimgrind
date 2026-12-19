@@ -51,7 +51,14 @@ let private replay
         else
             accepted replay |> ignore
 
-        let! head = Verification.verify database.OwnerSource database.MasterKey None token
+        let! head =
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         Expect.equal
             (VerificationSupport.position head).Sequence
@@ -61,10 +68,18 @@ let private replay
 
 let private proxyCore (database: PostgresFixture.Database) source =
     let store =
-        LedgerStore(source, database.Installation, database.Cipher, Transactions.timeouts) :> IStore
+        LedgerStore(
+            source,
+            database.Installation,
+            database.Cipher,
+            PostgresFixture.ledgerKey,
+            Transactions.timeouts
+        )
+        :> IStore
 
     let actor =
         Service.create
+            ignore
             BuildIdentity.current.Version
             database.Fixture.InstallationId
             store
@@ -161,7 +176,16 @@ let private lostDigestCompletion drop (database: PostgresFixture.Database) =
 let private lostLookup drop (database: PostgresFixture.Database) =
     task {
         let! actor = caseWorker database.Fixture
-        let! initial = Verification.verify database.OwnerSource database.MasterKey None token
+
+        let! initial =
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
+
         let before = (VerificationSupport.position initial).Sequence
 
         let settings =
@@ -216,7 +240,14 @@ let private lostLookup drop (database: PostgresFixture.Database) =
         | ExecuteResult.Rejected(Refusal.OperationClockUnavailable _) -> ()
         | other -> failtestf "An expired ID cannot execute after confirmation: %A" other
 
-        let! head = Verification.verify database.OwnerSource database.MasterKey None token
+        let! head =
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         Expect.equal
             (VerificationSupport.position head).Sequence
@@ -227,7 +258,16 @@ let private lostLookup drop (database: PostgresFixture.Database) =
 let private lostPeople drop landed (database: PostgresFixture.Database) =
     task {
         let! actor = caseWorker database.Fixture
-        let! initial = Verification.verify database.OwnerSource database.MasterKey None token
+
+        let! initial =
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
+
         let before = (VerificationSupport.position initial).Sequence
 
         let settings =
@@ -276,7 +316,14 @@ let private lostPeople drop landed (database: PostgresFixture.Database) =
              | _ -> false)
             "Exact people replay reconciles both commit outcomes"
 
-        let! head = Verification.verify database.OwnerSource database.MasterKey None token
+        let! head =
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         Expect.equal
             (VerificationSupport.position head).Sequence
@@ -287,13 +334,14 @@ let private lostPeople drop landed (database: PostgresFixture.Database) =
 let private resolveInitialization (database: PostgresFixture.Database) =
     task {
         use! connection = database.OwnerSource.OpenConnectionAsync()
-        let! present = Baseline.exists connection token
+        let! present = DatabaseScenarios.installed connection
 
         use administration =
             new Administration(
-                PostgresFixture.ownerConnectionString database,
+                PostgresFixture.adminConnectionString database,
                 BuildIdentity.current.Version,
-                database.MasterKey
+                database.MasterKey,
+                PostgresFixture.ledgerKey
             )
 
         if present then
@@ -362,9 +410,11 @@ let tests =
 
                             let! initial =
                                 Verification.verify
-                                    database.OwnerSource
+                                    database.AdminSource
                                     database.MasterKey
                                     None
+                                    None
+                                    System.DateTimeOffset.UtcNow
                                     token
 
                             let before = (VerificationSupport.position initial).Sequence
@@ -434,7 +484,7 @@ let tests =
 
                             let settings =
                                 NpgsqlConnectionStringBuilder(
-                                    PostgresFixture.ownerConnectionString database
+                                    PostgresFixture.adminConnectionString database
                                 )
 
                             use proxy =
@@ -455,7 +505,8 @@ let tests =
                                 new Administration(
                                     settings.ConnectionString,
                                     BuildIdentity.current.Version,
-                                    database.MasterKey
+                                    database.MasterKey,
+                                    PostgresFixture.ledgerKey
                                 )
 
                             let correlation = Guid.NewGuid()

@@ -25,7 +25,7 @@ let private success =
     | other -> failtestf "Expected success: %A" other
 
 let private changed (database: PostgresFixture.Database) change =
-    RegisterMaintenanceStore.change database.OwnerSource database.MasterKey change token
+    RegisterMaintenanceStore.change database.AdminSource database.MasterKey change token
 
 let private statusAndModes (database: PostgresFixture.Database) =
     task {
@@ -67,7 +67,7 @@ let private statusAndModes (database: PostgresFixture.Database) =
 
         let! provisioned =
             Service.provisionOwner
-                (core database.Fixture database.Fixture.Owner)
+                (operatorCore database.Fixture database.Fixture.Owner)
                 (id database.Fixture 1)
                 DomainInputs.ownerProfile
                 []
@@ -155,7 +155,7 @@ let private actionState (database: PostgresFixture.Database) =
         | Outcome.Succeeded(Previewed.Reviewed _) -> ()
         | other -> failtestf "Positive pre-maintenance preview: %A" other
 
-        let! before = InstallationStatus.read database.OwnerSource database.MasterKey token
+        let! before = InstallationStatus.read database.AdminSource database.MasterKey token
 
         let! _ =
             changed
@@ -281,7 +281,7 @@ let private actionState (database: PostgresFixture.Database) =
             (Some [| 1uy |])
             "Operational authentication storage remains available"
 
-        let! after = InstallationStatus.read database.OwnerSource database.MasterKey token
+        let! after = InstallationStatus.read database.AdminSource database.MasterKey token
 
         Expect.equal
             after.Position
@@ -315,7 +315,7 @@ let private rebuildMode (database: PostgresFixture.Database) =
         try
             let! _ =
                 ProjectionRebuild.rebuild
-                    database.OwnerSource
+                    database.AdminSource
                     database.MasterKey
                     checkpoint
                     (MaintenanceHandle.create
@@ -336,7 +336,7 @@ let private rebuildMode (database: PostgresFixture.Database) =
 
         let! rebuilt =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 checkpoint
                 (MaintenanceHandle.create
@@ -346,7 +346,7 @@ let private rebuildMode (database: PostgresFixture.Database) =
                 token
 
         Expect.isOk rebuilt "Maintenance plus the trusted checkpoint permits atomic reconstruction"
-        let! after = InstallationStatus.read database.OwnerSource database.MasterKey token
+        let! after = InstallationStatus.read database.AdminSource database.MasterKey token
         Expect.isTrue after.Maintenance.Active "Reconstruction never auto-resumes"
         Expect.equal after.Position checkpoint.Position "Reconstruction preserves the ledger head"
     }
@@ -465,7 +465,7 @@ let private entryWaitsForAcceptance (database: PostgresFixture.Database) =
 
         let entering =
             RegisterMaintenanceStore.change
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Acquire(
                     0L,
@@ -474,7 +474,7 @@ let private entryWaitsForAcceptance (database: PostgresFixture.Database) =
                 token
 
         try
-            use! observer = database.OwnerSource.OpenConnectionAsync()
+            use! observer = database.SuperuserSource.OpenConnectionAsync()
             let watch = Diagnostics.Stopwatch.StartNew()
             let mutable waiting = false
 
@@ -646,9 +646,10 @@ let private recoverPausedOwner (database: PostgresFixture.Database) =
 
         use administration =
             new Administration(
-                PostgresFixture.ownerConnectionString database,
+                PostgresFixture.adminConnectionString database,
                 BuildIdentity.current.Version,
-                database.MasterKey
+                database.MasterKey,
+                PostgresFixture.ledgerKey
             )
 
         let recover principal actor =

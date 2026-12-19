@@ -245,3 +245,27 @@ module HumanOperationReply =
         | HumanLookupResult.NotAccepted _ -> ReplyKind.NotAccepted
         | HumanLookupResult.Rejected _ -> ReplyKind.Rejected
         | HumanLookupResult.Failed _ -> ReplyKind.Failed
+
+    let faultPreview (reply: HumanOperationReply<HumanPreviewResult>) =
+        match reply.Outcome with
+        | HumanPreviewResult.Failed value -> Some value
+        | HumanPreviewResult.Reviewed _
+        | HumanPreviewResult.AlreadyAccepted _
+        | HumanPreviewResult.Rejected _ -> None
+
+    let faultExecute (reply: HumanOperationReply<HumanExecuteResult>) =
+        match reply.Outcome with
+        | HumanExecuteResult.Failed value -> Some value
+        | HumanExecuteResult.Accepted _
+        | HumanExecuteResult.AlreadyAccepted _
+        | HumanExecuteResult.Rejected _
+        | HumanExecuteResult.ReceiptUnavailable
+        | HumanExecuteResult.OutcomeUnknown -> None
+
+    let faultLookup (reply: HumanOperationReply<HumanLookupResult>) =
+        match reply.Outcome with
+        | HumanLookupResult.Failed value -> Some value
+        | HumanLookupResult.Accepted _
+        | HumanLookupResult.Pending _
+        | HumanLookupResult.NotAccepted _
+        | HumanLookupResult.Rejected _ -> None

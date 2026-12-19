@@ -192,6 +192,7 @@ module internal CaseDetailQueries =
                                                 None
                                                 outcome
                                     }
+                            Requester = services.RequesterResolved
                             CancellationToken = token
                         }
 

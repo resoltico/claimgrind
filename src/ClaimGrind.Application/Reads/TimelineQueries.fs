@@ -157,6 +157,7 @@ module internal TimelineQueries =
                     let! result =
                         services.Store.Read
                             {
+                                Requester = services.RequesterResolved
                                 CancellationToken = token
                                 Work =
                                     fun tx ->

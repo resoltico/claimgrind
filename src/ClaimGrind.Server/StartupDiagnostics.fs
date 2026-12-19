@@ -10,7 +10,11 @@ open ClaimGrind.Domain
 type WebSetting =
     | WitnessConnectionFile
     | ConnectionFile
+    | AuditorConnectionFile
+    | AuditAuthorityInterval
+    | AuditFullInterval
     | DataKeyFile
+    | LedgerKeyFile
     | CertificatePath
     | KeyRingDirectory
     | Origin
@@ -39,6 +43,8 @@ type WebSetting =
     | DigestFrom
     | DigestTime
     | DigestLanguage
+    | WriterSocket
+    | WriterPeerUser
 
 module WebSettings =
     let private digestEntries =
@@ -57,7 +63,11 @@ module WebSettings =
         [
             WebSetting.WitnessConnectionFile, "CLAIMGRIND_WITNESS_CONNECTION_FILE"
             WebSetting.ConnectionFile, "CLAIMGRIND_CONNECTION_FILE"
+            WebSetting.AuditorConnectionFile, "CLAIMGRIND_AUDITOR_CONNECTION_FILE"
+            WebSetting.AuditAuthorityInterval, "CLAIMGRIND_AUDIT_AUTHORITY_SECONDS"
+            WebSetting.AuditFullInterval, "CLAIMGRIND_AUDIT_FULL_HOURS"
             WebSetting.DataKeyFile, "CLAIMGRIND_DATA_KEY_FILE"
+            WebSetting.LedgerKeyFile, "CLAIMGRIND_LEDGER_KEY_FILE"
             WebSetting.KeyRingDirectory, "CLAIMGRIND_WEB_KEY_RING_DIRECTORY"
             WebSetting.CertificatePath, "CLAIMGRIND_WEB_CERTIFICATE_PATH"
             WebSetting.Origin, "CLAIMGRIND_WEB_ORIGIN"
@@ -78,17 +88,36 @@ module WebSettings =
             WebSetting.OidcCaCertFile, "CLAIMGRIND_OIDC_CA_CERT_FILE"
             WebSetting.MetricsStatsdHost, "CLAIMGRIND_METRICS_STATSD_HOST"
             WebSetting.EdgeCorrelationFile, "CLAIMGRIND_EDGE_CORRELATION_FILE"
+            WebSetting.WriterSocket, "CLAIMGRIND_WRITER_SOCKET"
+            WebSetting.WriterPeerUser, "CLAIMGRIND_WRITER_PEER_UID"
         ]
         @ digestEntries
 
     let all = entries |> List.map fst
 
-    let required =
+    let internal digest = digestEntries |> List.map fst
+
+    /// `serve`: the internet-facing front holds no database login, data key, ledger key,
+    /// session key ring or identity client secret.
+    let frontRequired = [ WebSetting.CertificatePath; WebSetting.WriterSocket ]
+
+    let frontOptional =
+        [
+            WebSetting.Origin
+            WebSetting.ListenAddress
+            WebSetting.ListenPort
+            WebSetting.ProbeCaCertFile
+            WebSetting.EdgeCorrelationFile
+        ]
+
+    /// `serve-writer`: the only process with storage, keys and credentials.
+    let writerRequired =
         [
             WebSetting.ConnectionFile
             WebSetting.WitnessConnectionFile
+            WebSetting.AuditorConnectionFile
             WebSetting.DataKeyFile
-            WebSetting.CertificatePath
+            WebSetting.LedgerKeyFile
             WebSetting.KeyRingDirectory
             WebSetting.OidcIssuer
             WebSetting.OidcClientId
@@ -96,12 +125,24 @@ module WebSettings =
             WebSetting.OidcApiAudience
             WebSetting.OidcCliClientId
             WebSetting.OidcServiceClientIds
+            WebSetting.WriterSocket
+            WebSetting.WriterPeerUser
         ]
 
-    let optional =
-        all |> List.filter (fun setting -> not (List.contains setting required))
-
-    let internal digest = digestEntries |> List.map fst
+    let writerOptional =
+        [
+            WebSetting.Origin
+            WebSetting.CorePermits
+            WebSetting.CoreQueue
+            WebSetting.LoginPermits
+            WebSetting.SessionIdle
+            WebSetting.SessionAbsolute
+            WebSetting.OidcCaCertFile
+            WebSetting.MetricsStatsdHost
+            WebSetting.AuditAuthorityInterval
+            WebSetting.AuditFullInterval
+        ]
+        @ digest
 
     let token setting =
         entries |> List.find (fst >> (=) setting) |> snd
@@ -109,10 +150,17 @@ module WebSettings =
     let guidance =
         function
         | WebSetting.ConnectionFile
-        | WebSetting.WitnessConnectionFile ->
+        | WebSetting.WitnessConnectionFile
+        | WebSetting.AuditorConnectionFile ->
             "Supply an absolute private file containing the database connection string."
+        | WebSetting.AuditAuthorityInterval ->
+            "Supply the seconds between authority checks, from 1 to 3600."
+        | WebSetting.AuditFullInterval ->
+            "Supply the hours between full verifications, from 1 to 168."
         | WebSetting.DataKeyFile ->
             "Supply an absolute private file containing the installation data key."
+        | WebSetting.LedgerKeyFile ->
+            "Supply an absolute private file containing the installation's ECDSA P-256 ledger signing key in PKCS#8 PEM."
         | WebSetting.CertificatePath ->
             "Supply an absolute private file containing the host certificate and private key."
         | WebSetting.KeyRingDirectory ->
@@ -157,6 +205,10 @@ module WebSettings =
         | WebSetting.DigestFrom -> "Supply a bare email address for the digest sender."
         | WebSetting.DigestTime -> "Supply the scheduled time in 24-hour HH:mm format."
         | WebSetting.DigestLanguage -> "Supply a supported ClaimGrind language tag."
+        | WebSetting.WriterSocket ->
+            "Supply the absolute path of the writer's Unix socket, shared only by the front and the writer."
+        | WebSetting.WriterPeerUser ->
+            "Supply the numeric user ID of the front process, the only peer the writer admits."
 
     let read setting =
         System.Environment.GetEnvironmentVariable(token setting) |> Option.ofObj
@@ -172,6 +224,7 @@ type WebStartupProblem =
     | ConnectionFileRefused of WebSetting
     | ConnectionFileInvalid of WebSetting
     | DataKeyFileInvalid
+    | LedgerKeyFileInvalid
     | PoolCapacityInsufficient of WebSetting
     | SessionLifetimeInvalid
     | OidcPrivateInputRefused
@@ -180,7 +233,9 @@ type WebStartupProblem =
     | CertificateAccessRefused
     | CertificateInvalid
     | CertificateKeyMissing
+    | KeyRingUnprotected
     | AssetsMissing
+    | PrivilegedProcess
     | UnexpectedFailure
     | RuntimeOpen of RuntimeOpenFault
     | RuntimeDrainBoundExpired
@@ -222,6 +277,7 @@ module WebStartupDiagnostics =
         | WebStartupProblem.ConnectionFileRefused _
         | WebStartupProblem.ConnectionFileInvalid _
         | WebStartupProblem.DataKeyFileInvalid
+        | WebStartupProblem.LedgerKeyFileInvalid
         | WebStartupProblem.PoolCapacityInsufficient _
         | WebStartupProblem.SessionLifetimeInvalid
         | WebStartupProblem.OidcPrivateInputRefused
@@ -230,7 +286,9 @@ module WebStartupDiagnostics =
         | WebStartupProblem.CertificateAccessRefused
         | WebStartupProblem.CertificateInvalid
         | WebStartupProblem.CertificateKeyMissing
-        | WebStartupProblem.AssetsMissing -> ExitCode.Configuration
+        | WebStartupProblem.KeyRingUnprotected
+        | WebStartupProblem.AssetsMissing
+        | WebStartupProblem.PrivilegedProcess -> ExitCode.Configuration
 
     let private declared =
         let setting code setting = code, Some(WebSettings.token setting)
@@ -248,6 +306,8 @@ module WebStartupDiagnostics =
             setting (operatorCode OperatorFault.ConnectionFileInvalid) name
         | WebStartupProblem.DataKeyFileInvalid ->
             setting (operatorCode OperatorFault.DataKeyFileInvalid) WebSetting.DataKeyFile
+        | WebStartupProblem.LedgerKeyFileInvalid ->
+            setting (operatorCode OperatorFault.LedgerKeyFileInvalid) WebSetting.LedgerKeyFile
         | WebStartupProblem.PoolCapacityInsufficient name ->
             setting "POOL_CAPACITY_INSUFFICIENT" name
         | WebStartupProblem.SessionLifetimeInvalid ->
@@ -262,7 +322,10 @@ module WebStartupDiagnostics =
             setting "CERTIFICATE_INVALID" WebSetting.CertificatePath
         | WebStartupProblem.CertificateKeyMissing ->
             setting "CERTIFICATE_KEY_MISSING" WebSetting.CertificatePath
+        | WebStartupProblem.KeyRingUnprotected ->
+            setting "KEY_RING_UNPROTECTED" WebSetting.KeyRingDirectory
         | WebStartupProblem.AssetsMissing -> "ASSETS_MISSING", None
+        | WebStartupProblem.PrivilegedProcess -> "PRIVILEGED_PROCESS", None
         | WebStartupProblem.UnexpectedFailure -> "UNEXPECTED_FAILURE", None
         | WebStartupProblem.RuntimeOpen fault ->
             (match fault with
@@ -274,6 +337,7 @@ module WebStartupDiagnostics =
              | RuntimeOpenFault.WitnessMismatch -> "RUNTIME_WITNESS_MISMATCH"
              | RuntimeOpenFault.InstallationInvalid -> "RUNTIME_INSTALLATION_INVALID"
              | RuntimeOpenFault.DataKeyInvalid -> "RUNTIME_DATA_KEY_INVALID"
+             | RuntimeOpenFault.LedgerKeyMismatch -> "RUNTIME_LEDGER_KEY_MISMATCH"
              | RuntimeOpenFault.HeadMismatch -> "RUNTIME_HEAD_MISMATCH"
              | RuntimeOpenFault.Unavailable -> "RUNTIME_UNAVAILABLE"
              | RuntimeOpenFault.Cancelled -> "RUNTIME_CANCELLED"),
@@ -308,6 +372,7 @@ module WebStartupDiagnostics =
         | WebStartupProblem.ConnectionFileRefused _
         | WebStartupProblem.ConnectionFileInvalid _
         | WebStartupProblem.DataKeyFileInvalid
+        | WebStartupProblem.LedgerKeyFileInvalid
         | WebStartupProblem.OidcPrivateInputRefused ->
             $"Point {name} to a readable private file containing the required value."
         | WebStartupProblem.PoolCapacityInsufficient _ ->
@@ -322,8 +387,12 @@ module WebStartupDiagnostics =
         | WebStartupProblem.CertificateInvalid
         | WebStartupProblem.CertificateKeyMissing ->
             $"Set {name} to a readable private file with a valid server certificate and private key."
+        | WebStartupProblem.KeyRingUnprotected ->
+            $"Empty the directory named by {name}; it holds a key not encrypted by this installation, and browsers sign in again."
         | WebStartupProblem.AssetsMissing ->
             "Install the complete published server distribution, including browser assets."
+        | WebStartupProblem.PrivilegedProcess ->
+            "Run the server as an unprivileged user, not as root or with administrator rights."
         | WebStartupProblem.RuntimeOpen _ ->
             "Check the database, connection files, and installation status before retrying."
         | WebStartupProblem.RuntimeDrainBoundExpired ->

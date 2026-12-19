@@ -42,6 +42,7 @@
     <Compile Include="Headers.fs" />
     <Compile Include="PublicAssets.fs" />
     <Compile Include="HostPaths.fs" />
+    <Compile Include="GateFailure.fs" />
     <Compile Include="RequestLog.fs" />
     <Compile Include="AuthMiddleware.fs" />
     <Compile Include="NativeCatalog.fs" />
@@ -50,6 +51,7 @@
     <Compile Include="WireOutcomes.fs" />
     <Compile Include="Routes.fs" />
     <Compile Include="RouteSupport.fs" />
+    <Compile Include="WriterTransport.fs" />
     <Compile Include="RateLimits.fs" />
     <Compile Include="ApiRoutes.fs" />
     <Compile Include="CsvExport.fs" />
@@ -61,6 +63,7 @@
     <Compile Include="WebProbe.fs" />
     <Compile Include="ProcessLifetime.fs" />
     <Compile Include="HousekeepingService.fs" />
+    <Compile Include="AuditService.fs" />
     <Compile Include="DigestService.fs" />
     <Compile Include="HostProgram.fs" />
     <Compile Include="Administration/Inputs.fs" />

@@ -13,25 +13,64 @@ details, affected components and reproductions out of that issue.
 
 An admitted OIDC client profile verifies human and service identity, token purpose and freshness.
 Protected actions recheck the current binding, credential generation and scoped grants in their action
-snapshot. Browser POSTs require antiforgery bound to the server-side ticket. A recovery witness and
+snapshot, as recorded in the access projections. Browser POSTs require antiforgery bound to the server-side ticket. A recovery witness and
 synchronized clocks establish the restore credential floor. See the
 [identity and clock requirements](docs/operating.md#access-review-and-sessions). The browser and actor CLI have no
 database credentials. Owner administration uses the `claimgrind-server` administration commands with a separate
-database-owner credential. The serving process uses runtime credentials.
+administration login that presents a client certificate and owns nothing. The serving process uses runtime credentials.
+The schema owner cannot log in; only the database superuser, through the provisioning step, acts as it.
 
 The primary runtime database credential can read plaintext case, note and party projections directly.
-Those SQL reads bypass ClaimGrind's request authorization and disclosure trail. The Web host also
-has the wrapping master key and browser key ring. Treat that host and its credentials as trusted
-register-data access, even when individual users have narrower grants.
+Those SQL reads bypass ClaimGrind's request authorization and disclosure trail. The writer process
+also has the wrapping master key, the ledger signing key, the browser key ring and the identity client
+secret. Treat the writer and its credentials as trusted register-data access, even when individual
+users have narrower grants.
 
-The primary runtime credential can also write the `actors` and `grants` access projections.
-Its holder can grant persistent read access to any principal, surviving credential replacement
-until the projections are verified and rebuilt. Application writes recheck access against the ledger;
-application reads trust the grant projection.
+The server runs as two processes. The internet-facing front terminates TLS, serves the browser
+documents and relays API, sign-in and readiness requests over a Unix socket. It holds no database
+login, key, key ring or identity client secret, runs as its own user, and reaches no network but its
+listener's. The writer accepts socket connections only from the front's user, takes the scheme and
+host from its own configuration and only the client address from the front, and authenticates every
+cookie and bearer token itself.
 
-The dedicated database owner has no superuser, role creation, replication or row-security bypass
-privileges. The PostgreSQL bootstrap superuser is confined to the database container's local socket
-in Compose. The IdP, service host, database owner and backup operator remain trusted. Hashes detect inconsistency against
+The primary runtime credential can also write the `actors` and `grants` access projections, which
+both reads and writes trust; see the threat model below.
+
+## Threat model and current limits
+
+ClaimGrind's security target names five adversaries. The last column states what this revision
+delivers; treat any target it does not meet as unmet.
+
+| Adversary | Has | Target | This revision |
+|---|---|---|---|
+| A1 | The writer's database credential, or SQL injection | Reads what that credential can see; cannot change history, escalate access, take over accounts, erase, persist, mint sessions or forge the audit trail | Partly met: the credential cannot append ledger entries, and altered access rows fail closed instead of granting access, but it can still write sessions; it can append disclosure events only through a sealed append that needs the ledger signing key |
+| A2 | Full control of the Web process: credential, key ring, memory | Acts only as users whose live credentials pass through it while compromised; no operator operations, arbitrary actor attribution or erasure | Met for the front, not for the writer: a compromised front holds no credential or key and can act only with the session cookies and bearer tokens it sees, which stay usable until they expire or end; a compromised writer cannot append operator operations, but holds every other runtime privilege and the ledger signing key, so it can attribute operations, erasures included, to any person |
+| A3 | The database owner, a DBA, or a backup or snapshot operator | Any rewrite, forgery or rollback of history is detected by `verify` against the witness and ledger signatures | Partly met: an entry rewritten or appended without the ledger signing key fails reads and `verify` with `SIGNATURE`, and repinning the ledger key without the master key stops the data key opening, and a register rolled back or truncated behind the ledger position the witness anchored fails `verify` and the writer's authority check with `LEDGER_ANCHOR`. The writer anchors at each authority check, so writes committed after the last anchoring and lost in a rollback go undetected by the anchor; a rolled-back primary's reads are refused, because the witness refuses a flushed position below one it acknowledged. A disclosure event rewritten, removed or added fails `verify` with `DISCLOSURE_TRAIL`, and a trail that lacks or changed a position the witness recorded fails with `DISCLOSURE_ANCHOR` |
+| A4 | Persistence after credential rotation | Nothing planted survives undetected; divergence is found automatically and fails closed | Met within the checks' intervals: a read-only auditor login checks every person and role assignment against history at writer startup and every few minutes, and runs full verification on a schedule; a divergence is recorded permanently and pauses writes until an operator resumes. Reads of a planted row fail closed in between. A tamper that full verification alone sees, such as a forged note, is found only at the next full run |
+| A5 | A network peer or another container | TLS 1.3 with channel binding everywhere; databases unreachable from the identity provider and the internet | Met for the databases, partly for the front: every database accepts TLS 1.3 only, remote database logins require verified, channel-bound TLS, and the evaluation databases share no network with the identity provider. The front also accepts TLS 1.2, restricted on Linux to forward-secret AEAD suites, because the macOS CLI cannot yet negotiate TLS 1.3 reliably |
+
+Access comes from accepted ledger history, not from the `actors` and `grants` rows. Before a person
+acts, is offered as an assignee or receives a digest, their rows must equal the state folded from
+their accepted changes; any added, removed or altered row fails that request as an integrity error.
+The last-Owner check counts Owners from history. Storage refuses a grant row that cites anything but
+an accepted change of its own person.
+
+Every ledger entry is signed with an ECDSA P-256 key whose public half the installation pins, and
+storage appends an entry only with a seal derived from that private key. A holder of a database
+credential, including the owner, cannot add an entry that reads or `verify` accept. The wrapped data
+key authenticates the pinned public key, so replacing the pin without the master key makes the
+installation refuse to open. Whoever holds
+the [ledger signing key](docs/operating.md#ledger-signing-key) can; today that is the writer and
+administration, so a compromised writer can still append history in any actor's name. After a suspected
+compromise, keep register writes fenced, start from the `verify --checkpoint` divergence report, and
+follow [Credential exposure and replacement](docs/operating.md#credential-exposure-and-replacement).
+
+The schema owner cannot log in and has no superuser, role creation, replication or row-security bypass
+privileges. The administration login owns no object, so it cannot change the schema, disable its
+triggers, truncate tables or read the ledger seal; it appends only operator operations and rewrites
+rebuildable projections. The runtime login likewise owns nothing. The PostgreSQL bootstrap superuser
+is confined to the database container's local socket in Compose. The IdP, service host, database
+superuser and backup operator remain trusted. Hashes detect inconsistency against
 trusted retained evidence; they cannot establish independent freshness or defeat an administrator rewriting all
 evidence. Live erasure cannot reach old row versions, WAL, exports, replicas or backups. Even retained references
 may identify people. Read [Operations](docs/operating.md) before handling personal data.
@@ -46,14 +85,15 @@ for 24 calendar months, including after whole-case erasure. See the
 Attachment bytes and private ledger compartments are encrypted in PostgreSQL with an
 installation data key. Keep the wrapping master key outside the database and back it up
 separately. Case snapshots, search text, notes and parties remain readable in projections.
-Exact attachment repair requires the owner credential, active maintenance, a trusted checkpoint,
+Exact attachment repair requires the administration credential, active maintenance, a trusted checkpoint,
 retained acceptance evidence and independently retained matching bytes. The repair refuses erased
 content. See [data-at-rest keys](docs/operating.md#data-at-rest-keys) and
 [attachment repair](docs/operating.md#repair-exact-attachment-payloads).
 
 [Private-file admission](docs/operating.md#private-configuration) follows secret-volume symlinks and allows group
-read. It checks neither ownership nor ACLs and does not freeze concurrent changes. Protect the Web key ring
-separately and back it up with the database. Database-backed session sharing is qualified under the documented
+read. It checks neither ownership nor ACLs and does not freeze concurrent changes. The writer key ring is
+encrypted under the installation data key; an unencrypted key is refused at startup and ignored while
+running, so write access to the directory alone cannot plant a key. Still back it up with the database. Database-backed session sharing is qualified under the documented
 clock conditions; arbitrary multi-host deployment is outside that evidence.
 
 ClaimGrind supplies separate Compose templates for evaluation and operator-managed hosting. Operators

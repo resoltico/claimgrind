@@ -276,6 +276,7 @@ let private qualify () =
                     forActor =
                         (fun principal ->
                             Service.create
+                                ignore
                                 "synthetic"
                                 fixture.InstallationId
                                 probe

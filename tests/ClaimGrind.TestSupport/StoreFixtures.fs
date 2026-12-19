@@ -21,6 +21,8 @@ open ClaimGrind.Application.Verification
 type internal Fixture =
     {
         Store: IStore
+        /// Administration's store: the only one that may append operator authority.
+        OperatorStore: IStore
         OperationIds: OperationIds.Scope
         InstallationId: Guid
         Owner: PrincipalKey
@@ -30,16 +32,28 @@ type internal Fixture =
 
 let internal core fixture principal =
     Service.create
+        ignore
         BuildIdentity.current.Version
         fixture.InstallationId
         fixture.Store
         fixture.Calendar
         principal
 
+/// The core over administration's store, for operator tasks such as owner provisioning.
+let internal operatorCore fixture principal =
+    Service.create
+        ignore
+        BuildIdentity.current.Version
+        fixture.InstallationId
+        fixture.OperatorStore
+        fixture.Calendar
+        principal
+
 let internal inspectPeople fixture principal token =
     fixture.Store.Read(
         {
-            ReadOperation.Work = (fun tx -> AccessReads.access tx (principal) (None))
+            ReadOperation.Work = (fun tx -> AccessReads.accessCases tx (principal, []))
+            Requester = ignore
             CancellationToken = token
         }
     )
@@ -57,6 +71,7 @@ let private readFixture (store: IStore) work =
     store.Read
         {
             Work = work
+            Requester = ignore
             CancellationToken = CancellationToken.None
         }
     |> _.GetAwaiter().GetResult()
@@ -166,6 +181,7 @@ let internal personSubmission (store: IStore) operation target expected taskName
                     let! result =
                         store.Read
                             {
+                                Requester = ignore
                                 CancellationToken = CancellationToken.None
                                 Work =
                                     fun tx ->
@@ -281,7 +297,7 @@ let internal bootstrap fixture =
     task {
         let! result =
             Service.provisionOwner
-                (core fixture fixture.Owner)
+                (operatorCore fixture fixture.Owner)
                 (id fixture 1)
                 DomainInputs.ownerProfile
                 []
@@ -300,6 +316,7 @@ let internal grant (actor: ServiceContext) operationId target (grant: GrantInput
             actor.Store.Read
                 {
                     Work = (fun tx -> PersonAcquisition.principal tx target)
+                    Requester = ignore
                     CancellationToken = CancellationToken.None
                 }
 

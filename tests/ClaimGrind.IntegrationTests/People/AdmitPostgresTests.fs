@@ -39,7 +39,7 @@ let private erasedRebuild (database: PostgresFixture.Database) =
 
         let! rebuilt =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 before
                 (MaintenanceHandle.create
@@ -58,6 +58,7 @@ let private erasedRebuild (database: PostgresFixture.Database) =
         let! person =
             database.Fixture.Store.Read
                 {
+                    Requester = ignore
                     CancellationToken = token
                     Work =
                         (fun tx ->

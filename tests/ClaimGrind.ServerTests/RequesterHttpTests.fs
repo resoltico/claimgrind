@@ -37,7 +37,7 @@ let private claimsReachContext () =
             new Host(
                 true,
                 installationId = installation,
-                forActor = (Service.create "synthetic" installation storage calendar)
+                forActor = (Service.create ignore "synthetic" installation storage calendar)
             )
 
         let! login, _ =
@@ -136,7 +136,7 @@ let private activeIssuer () =
         let calendar = ClaimGrind.Application.Storage.BusinessCalendar.resolve "Etc/UTC"
 
         let service principal =
-            Service.create "synthetic" installation storage calendar principal
+            Service.create ignore "synthetic" installation storage calendar principal
 
         use host = new Host(true, installationId = installation, forActor = service)
 

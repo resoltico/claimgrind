@@ -141,6 +141,7 @@ type private CommandParseFailure =
 type AdministrationSetting =
     | ConnectionFile
     | DataKeyFile
+    | LedgerKeyFile
     | WitnessConnectionFile
     | RestoreTransition
     | RestoreHistoryFile
@@ -154,6 +155,9 @@ module AdministrationSettings =
             AdministrationSetting.DataKeyFile,
             ClaimGrind.Server.WebSettings.token ClaimGrind.Server.WebSetting.DataKeyFile,
             "Provide the private installation data key file."
+            AdministrationSetting.LedgerKeyFile,
+            ClaimGrind.Server.WebSettings.token ClaimGrind.Server.WebSetting.LedgerKeyFile,
+            "Provide the private ledger signing key file for commands that append to the ledger."
             AdministrationSetting.WitnessConnectionFile,
             "CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE",
             "Provide a private recovery witness connection file for witness operations."
@@ -565,6 +569,18 @@ module Inputs =
         |> Result.mapError (fun fault ->
             fault,
             ("--new-key-file", "Provide a private file containing the replacement data key."))
+
+    /// Only commands that append to the ledger read the signing key.
+    let ledgerKey required =
+        let setting = AdministrationSetting.LedgerKeyFile
+
+        match AdministrationSettings.read setting with
+        | Some path when not (String.IsNullOrWhiteSpace path) ->
+            ClaimGrind.Server.LedgerKeyFile.read path
+            |> Option.map (Some >> Ok)
+            |> Option.defaultValue (Error(configured setting OperatorFault.LedgerKeyFileInvalid))
+        | _ when required -> Error(configured setting OperatorFault.LedgerKeyFileRequired)
+        | _ -> Ok None
 
     let masterKey () =
         let setting = AdministrationSetting.DataKeyFile

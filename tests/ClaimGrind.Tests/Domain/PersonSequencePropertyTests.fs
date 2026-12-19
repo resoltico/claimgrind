@@ -114,11 +114,126 @@ let private check steps =
 
     records
 
+/// Projected rows are trusted only when they equal the folded history; each altered field is refused.
+let private restoreAgainstHistory () =
+    // register, grant CASE_READER, rename, disable, enable: the grant is not in the latest change.
+    let records = check [ 1; 2; 0; 0 ]
+    let folded = Person.extend None records |> accepted
+    let genuine = folded.Grants |> Map.values |> Seq.exactlyOne
+
+    Expect.equal
+        (Some folded)
+        (fold records |> accepted)
+        "Extending from no person agrees with the independent replay"
+
+    let prefix = Person.extend None (List.take 2 records) |> accepted
+
+    Expect.equal
+        (Person.extend (Some prefix) (List.skip 2 records))
+        (Ok folded)
+        "Extending a folded prefix with the later changes equals the complete fold"
+
+    Expect.equal
+        (Person.extend (Some prefix) (List.skip 3 records))
+        (Error RecordViolation.InvalidRevisionSequence)
+        "Extending across a missing change is refused"
+
+    let restore (actor: Actor) revision boundary grants =
+        Person.restore folded actor revision boundary grants
+
+    Expect.equal
+        (restore folded.Actor folded.Revision folded.CredentialBoundary folded.Grants)
+        (Ok folded)
+        "Rows equal to the folded history are restored"
+
+    let refused message result =
+        Expect.equal result (Error RecordViolation.InvalidSubjectState) message
+
+    let withGrant grant = Map.add grant genuine folded.Grants
+
+    refused
+        "An added installation grant citing a genuine grant effect is refused"
+        (restore
+            folded.Actor
+            folded.Revision
+            folded.CredentialBoundary
+            (withGrant
+                {
+                    ActorGrant.Role = Role.Owner
+                    Scope = Scope.Installation
+                }))
+
+    refused
+        "An added case grant beside a genuine grant is refused"
+        (restore
+            folded.Actor
+            folded.Revision
+            folded.CredentialBoundary
+            (withGrant
+                {
+                    ActorGrant.Role = Role.CaseHandler
+                    Scope = Scope.Case(CaseId.ofOperationId (operation 90))
+                }))
+
+    refused
+        "A removed grant older than the latest change is refused"
+        (restore folded.Actor folded.Revision folded.CredentialBoundary Map.empty)
+
+    refused
+        "A grant moved to another genuine effect is refused"
+        (restore
+            folded.Actor
+            folded.Revision
+            folded.CredentialBoundary
+            (folded.Grants
+             |> Map.map (fun _ _ ->
+                 EffectPosition.create (Sequence.create 2L |> Option.get) 0 |> Option.get)))
+
+    refused
+        "An earlier credential cutoff is refused"
+        (restore
+            folded.Actor
+            folded.Revision
+            { folded.CredentialBoundary with
+                CredentialCutoff = folded.CredentialBoundary.CredentialCutoff.AddSeconds -1.0
+            }
+            folded.Grants)
+
+    refused
+        "A different credential generation is refused"
+        (restore
+            folded.Actor
+            folded.Revision
+            { folded.CredentialBoundary with
+                CredentialGeneration = Sequence.create 2L |> Option.get
+            }
+            folded.Grants)
+
+    refused
+        "A flipped enabled flag is refused"
+        (restore
+            { folded.Actor with
+                Enabled = not folded.Actor.Enabled
+            }
+            folded.Revision
+            folded.CredentialBoundary
+            folded.Grants)
+
+    refused
+        "Rows ahead of the folded history are refused"
+        (Person.restore
+            (Person.extend None (List.take (records.Length - 1) records) |> accepted)
+            folded.Actor
+            folded.Revision
+            folded.CredentialBoundary
+            folded.Grants)
+
 [<Tests>]
 let tests =
     testList
         "person accepted sequence replay"
         [
+            testCase "restored rows must equal the folded history" restoreAgainstHistory
             testCase
                 "generated profile presence grants and enablement prefixes replay to independently expected state"
                 (fun () ->

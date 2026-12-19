@@ -212,6 +212,7 @@ let private malformedAndRestart (_: PostgresFixture.Database) (fixture: Fixture)
 
         let restarted =
             Service.create
+                ignore
                 BuildIdentity.current.Version
                 fixture.InstallationId
                 fixture.Store
@@ -243,6 +244,7 @@ let private singleSnapshot (_: PostgresFixture.Database) (fixture: Fixture) =
 
         let actor =
             Service.create
+                ignore
                 BuildIdentity.current.Version
                 fixture.InstallationId
                 (proxy :> IStore)

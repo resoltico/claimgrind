@@ -101,6 +101,7 @@ let private rejectsUnknown mutate read raw =
                 database.Fixture.Store.Read
                     {
                         Work = read database.Fixture
+                        Requester = ignore
                         CancellationToken = token
                     }
 
@@ -109,7 +110,14 @@ let private rejectsUnknown mutate read raw =
                 (Error StoreFailure.Integrity)
                 "The public store boundary reports integrity failure"
 
-            let! result = Verification.verify database.OwnerSource database.MasterKey None token
+            let! result =
+                Verification.verify
+                    database.AdminSource
+                    database.MasterKey
+                    None
+                    None
+                    System.DateTimeOffset.UtcNow
+                    token
 
             match result with
             | VerificationResult.Diverged _ -> ()

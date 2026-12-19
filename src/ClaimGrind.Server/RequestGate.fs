@@ -13,20 +13,6 @@ open Microsoft.AspNetCore.Authentication.Cookies
 open Microsoft.AspNetCore.Http
 
 [<RequireQualifiedAccess>]
-type GateFailure =
-    | UntrustedConnection
-    | OriginRejected
-    | FetchMetadataRejected
-    | BearerOriginPresent
-    | UnsupportedMediaType
-    | BodyTooLarge
-    | SessionRejected
-    | IdentityProviderUnavailable
-    | IdentityProviderUntrusted
-    | AntiforgeryRejected
-    | AdmissionRejected
-
-[<RequireQualifiedAccess>]
 type internal CredentialMode =
     | Missing
     | BrowserCookie
@@ -40,10 +26,10 @@ module RequestGate =
                 context.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme)
 
             if not authentication.Succeeded then
-                return Error GateFailure.SessionRejected
+                return Error GateFailure.SessionInvalid
             else
                 match authentication.Principal |> Option.ofObj with
-                | None -> return Error GateFailure.SessionRejected
+                | None -> return Error GateFailure.SessionInvalid
                 | Some principal ->
                     match PrincipalIdentity.fromBrowserSession configuration.Issuer principal with
                     | Ok actor ->
@@ -59,8 +45,8 @@ module RequestGate =
                                     ClaimGrind.Application.VerifiedCredential.Browser proof
                                 )
                                 |> Ok
-                        | None -> return Error GateFailure.SessionRejected
-                    | Error _ -> return Error GateFailure.SessionRejected
+                        | None -> return Error GateFailure.SessionInvalid
+                    | Error _ -> return Error GateFailure.SessionInvalid
         }
 
     let bearerActor (configuration: OidcConfiguration) (context: HttpContext) =
@@ -74,10 +60,10 @@ module RequestGate =
                         Error GateFailure.IdentityProviderUnavailable
                     | Some OidcDependencyFailure.Untrusted ->
                         Error GateFailure.IdentityProviderUntrusted
-                    | None -> Error GateFailure.SessionRejected
+                    | None -> Error GateFailure.BearerInvalid
             else
                 match authentication.Principal |> Option.ofObj with
-                | None -> return Error GateFailure.SessionRejected
+                | None -> return Error GateFailure.BearerInvalid
                 | Some principal ->
                     match
                         PrincipalIdentity.fromAccessToken
@@ -87,7 +73,7 @@ module RequestGate =
                             principal
                     with
                     | Ok actor -> return Ok actor
-                    | Error _ -> return Error GateFailure.SessionRejected
+                    | Error _ -> return Error GateFailure.BearerInvalid
         }
 
     /// One credential mode per request. A failed bearer never falls back to a browser cookie.
@@ -101,10 +87,18 @@ module RequestGate =
         | false, true -> CredentialMode.BrowserCookie
         | false, false -> CredentialMode.Missing
 
+    /// The refusal for a credential mode the route does not authenticate.
+    let internal unsupportedCredential =
+        function
+        | CredentialMode.Missing -> GateFailure.CredentialMissing
+        | CredentialMode.Mixed -> GateFailure.CredentialsMixed
+        | CredentialMode.Bearer -> GateFailure.BearerNotAccepted
+        | CredentialMode.BrowserCookie -> GateFailure.SessionInvalid
+
     let verifiedPrincipal (configuration: OidcConfiguration) (context: HttpContext) =
         match credentialMode context with
         | CredentialMode.Mixed
-        | CredentialMode.Missing -> Task.FromResult(Error GateFailure.SessionRejected)
+        | CredentialMode.Missing as mode -> Task.FromResult(Error(unsupportedCredential mode))
         | CredentialMode.Bearer -> bearerActor configuration context
         | CredentialMode.BrowserCookie -> oidcHuman configuration context
 
@@ -120,9 +114,24 @@ module RequestGate =
             String.Equals(supplied, origin.Authority, StringComparison.OrdinalIgnoreCase)
         | None -> false
 
-    let trustedConnection (endpoint: WebBinding) (context: HttpContext) =
-        exactHost endpoint.Origin context
-        && WebBindings.acceptsPeer endpoint context.Connection.RemoteIpAddress
+    let connection (endpoint: WebBinding) (context: HttpContext) =
+        if not (exactHost endpoint.Origin context) then
+            Error GateFailure.HostMismatch
+        elif not (WebBindings.acceptsPeer endpoint context.Connection.RemoteIpAddress) then
+            Error GateFailure.PeerRejected
+        else
+            Ok()
+
+    let trustedConnection endpoint context =
+        connection endpoint context |> Result.isOk
+
+    let private secureConnection endpoint (context: HttpContext) =
+        connection endpoint context
+        |> Result.bind (fun () ->
+            if context.Request.IsHttps then
+                Ok()
+            else
+                Error GateFailure.NotHttps)
 
     let private matchingOrigin (endpoint: WebBinding) (context: HttpContext) =
         let expected = endpoint.Origin.GetLeftPart(UriPartial.Authority)
@@ -150,18 +159,15 @@ module RequestGate =
                 String.Equals(value, "identity", StringComparison.OrdinalIgnoreCase)))
 
     let private postShapeWith acceptsMedia origin maximumBytes context =
-        if not (trustedConnection origin context) then
-            Error GateFailure.UntrustedConnection
-        elif not (matchingOrigin origin context) then
-            Error GateFailure.OriginRejected
-        elif not (sameOriginFetch context) then
-            Error GateFailure.FetchMetadataRejected
-        elif not (identityEncoding context) || not (acceptsMedia context) then
+        match connection origin context with
+        | Error failure -> Error failure
+        | Ok() when not (matchingOrigin origin context) -> Error GateFailure.OriginRejected
+        | Ok() when not (sameOriginFetch context) -> Error GateFailure.FetchMetadataRejected
+        | Ok() when not (identityEncoding context) || not (acceptsMedia context) ->
             Error GateFailure.UnsupportedMediaType
-        elif HttpBody.declaredOverLimit (int64 maximumBytes) context then
+        | Ok() when HttpBody.declaredOverLimit (int64 maximumBytes) context ->
             Error GateFailure.BodyTooLarge
-        else
-            Ok()
+        | Ok() -> Ok()
 
     let postShape origin maximumBytes context =
         postShapeWith contentType origin maximumBytes context
@@ -176,27 +182,25 @@ module RequestGate =
         }
 
     let private bearerShape acceptsMedia origin maximumBytes (context: HttpContext) =
-        if not (trustedConnection origin context) || not context.Request.IsHttps then
-            Error GateFailure.UntrustedConnection
-        elif context.Request.Headers.ContainsKey("Origin") then
+        match secureConnection origin context with
+        | Error failure -> Error failure
+        | Ok() when context.Request.Headers.ContainsKey("Origin") ->
             Error GateFailure.BearerOriginPresent
-        elif not (identityEncoding context) || not (acceptsMedia context) then
+        | Ok() when not (identityEncoding context) || not (acceptsMedia context) ->
             Error GateFailure.UnsupportedMediaType
-        elif HttpBody.declaredOverLimit (int64 maximumBytes) context then
+        | Ok() when HttpBody.declaredOverLimit (int64 maximumBytes) context ->
             Error GateFailure.BodyTooLarge
-        else
-            Ok()
+        | Ok() -> Ok()
 
     let actorGet configuration origin (context: HttpContext) =
-        if not (trustedConnection origin context) || not context.Request.IsHttps then
-            Task.FromResult(Error GateFailure.UntrustedConnection)
-        elif
+        match secureConnection origin context with
+        | Error failure -> Task.FromResult(Error failure)
+        | Ok() when
             credentialMode context = CredentialMode.Bearer
             && context.Request.Headers.ContainsKey("Origin")
-        then
+            ->
             Task.FromResult(Error GateFailure.BearerOriginPresent)
-        else
-            verifiedPrincipal configuration context
+        | Ok() -> verifiedPrincipal configuration context
 
     let internal antiforgeryHeader = "X-ClaimGrind-Antiforgery"
 
@@ -245,14 +249,14 @@ module RequestGate =
         =
         match credentialMode context with
         | CredentialMode.Missing
-        | CredentialMode.Mixed -> Task.FromResult(Error GateFailure.SessionRejected)
+        | CredentialMode.Mixed as mode -> Task.FromResult(Error(unsupportedCredential mode))
         | CredentialMode.Bearer ->
             match bearerShape acceptsMedia origin maximumBytes context with
             | Error failure -> Task.FromResult(Error failure)
             | Ok() -> verifiedPrincipal configuration context
         | CredentialMode.BrowserCookie ->
             if not context.Request.IsHttps then
-                Task.FromResult(Error GateFailure.UntrustedConnection)
+                Task.FromResult(Error GateFailure.NotHttps)
             else
                 browserPost
                     acceptsMedia

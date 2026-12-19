@@ -23,7 +23,7 @@ let private owner fixture =
 
     match
         Service.provisionOwner
-            service
+            (operatorCore fixture fixture.Owner)
             (id fixture 1)
             DomainInputs.ownerProfile
             ClaimGrind.Domain.Tasks.Registry.initialOwnerRoles
@@ -130,6 +130,11 @@ let private confirmed () =
 
         Expect.equal writes 0 "Read-only lookup never republishes a cutoff"
 
+        // Issued before the frontier below, yet still inside the ordinary admission window.
+        let current = Guid.CreateVersion7()
+        let issued = Array.init 4 (fun _ -> Guid.CreateVersion7())
+        Thread.Sleep 5
+
         let future =
             fixture.Store.Write
                 {
@@ -137,9 +142,10 @@ let private confirmed () =
                     Work =
                         fun tx ->
                             task {
-                                let! raised = tx.AdvanceExpiryFrontier(tx.ObservedAt.AddMinutes 1)
+                                let! raised = tx.AdvanceExpiryFrontier tx.ObservedAt
                                 return Verdict.Proceed raised
                             }
+                    Requester = ignore
                     CancellationToken = token
                 }
             |> sync
@@ -150,12 +156,11 @@ let private confirmed () =
             | Verdict.Proceed value -> value
             | other -> failtestf "%A" other
 
-        let current = Guid.CreateVersion7()
-
         let observed =
             fixture.Store.Read
                 {
                     Work = (fun tx -> Task.FromResult tx.ObservedAt)
+                    Requester = ignore
                     CancellationToken = token
                 }
             |> sync
@@ -172,7 +177,7 @@ let private confirmed () =
                 openCase current "EXPIRY-REFUSED"
                 (ClaimGrind.TestSupport.Submissions.createRaw)
                     "work.update"
-                    (Guid.CreateVersion7())
+                    issued[0]
                     (ClaimGrind.Application.Contracts.OperationBinding.Work((target), (0L)))
                     (ClaimGrind.TestSupport.Submissions.work (
                         {
@@ -182,7 +187,7 @@ let private confirmed () =
                     ))
                 (ClaimGrind.TestSupport.Submissions.createRaw)
                     "note.add"
-                    (Guid.CreateVersion7())
+                    issued[1]
                     (ClaimGrind.Application.Contracts.OperationBinding.Note((target), None))
                     (Map.ofList
                         [
@@ -191,12 +196,12 @@ let private confirmed () =
                         ])
                 (ClaimGrind.TestSupport.Submissions.createRaw)
                     "reminder.create"
-                    (Guid.CreateVersion7())
+                    issued[2]
                     (ClaimGrind.Application.Contracts.OperationBinding.Reminder((target), None))
                     (ClaimGrind.TestSupport.Submissions.reminderPlan ("Not saved") ("2027-01-01"))
                 (personSubmission
                     fixture.Store
-                    (Guid.CreateVersion7())
+                    issued[3]
                     fixture.Owner
                     None
                     "people.setProfile"
@@ -254,7 +259,14 @@ let private confirmed () =
         Expect.equal (frontier database) (Some future) "Refusals and replays never lower frontier"
 
         Expect.equal
-            (Verification.verify database.OwnerSource database.MasterKey None token |> sync)
+            (Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
+             |> sync)
             (VerificationResult.Verified cleared.Position)
             "Frontier updates and refusals append no business root"
     finally

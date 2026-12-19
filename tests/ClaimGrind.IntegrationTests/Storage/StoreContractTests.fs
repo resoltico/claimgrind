@@ -51,8 +51,8 @@ let internal tests factory =
                 "bounded People summaries preserve disabled review and scoped counts"
                 (withFixture factory PeopleDirectoryContract.summaries)
             testCaseAsync
-                "assignment state does not weaken corrupt service scope vetoes"
-                (withFixture factory PeopleDirectoryContract.corruptAssignment)
+                "service grants contradicting history fail its reads and writes yet stay listed"
+                (withFixture factory PeopleDirectoryContract.contradictedServiceGrant)
             testCaseAsync
                 "admission effect failures restore projections and exact waiting hints"
                 (withFixture factory AdmitContract.atomicWrites)
@@ -126,8 +126,8 @@ let internal tests factory =
                 "triage Received order pages active undated cases last and binds assignment"
                 (withFixture factory WorklistTriageContract.oldestPaging)
             testCaseAsync
-                "triage visibility excludes forbidden roles independently of responsibility"
-                (withFixture factory WorklistTriageContract.assignmentExcludesForbiddenRoles)
+                "triage fails closed when the requester's grants contradict history"
+                (withFixture factory WorklistTriageContract.contradictedGrantsFailClosed)
             testCaseAsync
                 "people history preserves typed facts and filtered newest-first pages"
                 (withFixture factory PeopleHistoryContract.factsAndPaging)

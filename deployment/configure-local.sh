@@ -54,13 +54,18 @@ uuid() {
 project="claimgrind-$(openssl rand -hex 8)"
 owner_subject="$(set -e; uuid)"
 mkdir -m 700 "${configuration}"
+trap 'rm -f -- "${configuration}/ca.key" "${configuration}/client-ca.key"' EXIT
 mkdir -m 700 "${configuration}/key-ring"
 openssl rand -out "${configuration}/data.key" 32
-for directory in postgres witness identity identity/realm web administration; do mkdir -m 755 "${configuration}/${directory}"; done
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "${configuration}/ledger.key" 2>/dev/null
+# Each directory is handed to the one service user that reads it; no other user may list it.
+for directory in postgres witness identity identity/realm identity-db writer front administration; do mkdir -m 700 "${configuration}/${directory}"; done
 openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 31 -subj '/CN=ClaimGrind local evaluation CA' \
   -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
-  -addext 'nameConstraints=critical,permitted;DNS:localhost,permitted;DNS:.localhost,permitted;DNS:postgres,permitted;DNS:witness' \
+  -addext 'nameConstraints=critical,permitted;DNS:localhost,permitted;DNS:postgres,permitted;DNS:witness,permitted;DNS:identity-db,excluded;DNS:.postgres,excluded;DNS:.witness,excluded;DNS:.identity-db' \
   -keyout "${configuration}/ca.key" -out "${configuration}/ca.pem" >/dev/null 2>&1
+# The trust root is public; the PostgreSQL health probe reads it as the container's postgres user.
+chmod 644 "${configuration}/ca.pem"
 leaf() {
   local directory="$1" names="$2"
   openssl req -new -newkey rsa:2048 -nodes -sha256 -subj '/CN=ClaimGrind local evaluation' \
@@ -74,51 +79,91 @@ leaf() {
 leaf postgres 'DNS:postgres'
 leaf witness 'DNS:witness'
 leaf identity 'DNS:identity.localhost'
-leaf web 'DNS:localhost'
-rm -f "${configuration}/ca.key" "${configuration}/ca.srl"
-openssl pkcs12 -export -in "${configuration}/web/server.pem" -inkey "${configuration}/web/server.key" \
-  -certfile "${configuration}/ca.pem" -passout pass: -out "${configuration}/web/server.pfx" >/dev/null 2>&1
+leaf identity-db 'DNS:identity-db'
+leaf front 'DNS:localhost'
+rm -f "${configuration}/ca.key"
+# Administration authenticates to PostgreSQL with a client certificate from its own CA, separate from
+# the server trust root. PostgreSQL maps the certificate CN to the role; the CA key is discarded.
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -sha256 -days 31 \
+  -subj '/CN=ClaimGrind local administration client CA' \
+  -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+  -keyout "${configuration}/client-ca.key" -out "${configuration}/postgres/client-ca.pem" >/dev/null 2>&1
+openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -sha256 -subj '/CN=claimgrind_admin' \
+  -addext 'extendedKeyUsage=clientAuth' -addext 'keyUsage=critical,digitalSignature' \
+  -keyout "${configuration}/administration/admin.key" -out "${configuration}/administration/admin.csr" >/dev/null 2>&1
+openssl x509 -req -in "${configuration}/administration/admin.csr" -CA "${configuration}/postgres/client-ca.pem" \
+  -CAkey "${configuration}/client-ca.key" -set_serial "0x$(openssl rand -hex 16)" -days 30 -sha256 -copy_extensions copy \
+  -out "${configuration}/administration/admin.pem" >/dev/null 2>&1
+rm -f "${configuration}/administration/admin.csr" "${configuration}/client-ca.key"
+openssl pkcs12 -export -in "${configuration}/front/server.pem" -inkey "${configuration}/front/server.key" \
+  -certfile "${configuration}/ca.pem" -passout pass: -out "${configuration}/front/server.pfx" >/dev/null 2>&1
+# The PFX carries the front's key; only the public leaf stays beside it.
+rm "${configuration}/front/server.key"
 superuser_password="$(openssl rand -hex 32)"
-owner_password="$(openssl rand -hex 32)"
+admin_password="$(openssl rand -hex 32)"
 runtime_password="$(openssl rand -hex 32)"
+auditor_password="$(openssl rand -hex 32)"
 witness_superuser="$(openssl rand -hex 32)"
 witness_owner="$(openssl rand -hex 32)"
 witness_runtime="$(openssl rand -hex 32)"
+identity_superuser="$(openssl rand -hex 32)"
+identity_database="$(openssl rand -hex 32)"
 web_secret="$(openssl rand -hex 32)"
 service_secret="$(openssl rand -hex 32)"
 owner_login="$(openssl rand -hex 32)"
 printf '%s' "${superuser_password}" >"${configuration}/postgres/superuser.password"
-printf '%s' "${owner_password}" >"${configuration}/postgres/owner.password"
+printf '%s' "${admin_password}" >"${configuration}/postgres/admin.password"
 printf '%s' "${runtime_password}" >"${configuration}/postgres/runtime.password"
-printf '%s' "${web_secret}" >"${configuration}/web/client.secret"
+printf '%s' "${auditor_password}" >"${configuration}/postgres/auditor.password"
+printf '%s' "${web_secret}" >"${configuration}/writer/client.secret"
 printf '%s' "${service_secret}" >"${configuration}/service-client.secret"
 printf '%s\n' "${owner_login}" >"${configuration}/owner-login.password"
-printf '%s\n' "Host=postgres;Database=claimgrind;Username=claimgrind_owner;Password=${owner_password};SSL Mode=VerifyFull;Root Certificate=/etc/claimgrind/ca.pem" >"${configuration}/administration/owner.connection"
-printf '%s\n' "Host=postgres;Database=claimgrind;Username=claimgrind_runtime;Password=${runtime_password};SSL Mode=VerifyFull;Root Certificate=/etc/claimgrind/runtime/ca.pem;Timeout=3;Command Timeout=10;Cancellation Timeout=500" >"${configuration}/web/runtime.connection"
+printf '%s\n' "Host=postgres;Database=claimgrind;Username=claimgrind_admin;Password=${admin_password};SSL Mode=VerifyFull;Channel Binding=Require;Root Certificate=/etc/claimgrind/ca.pem;SSL Certificate=/etc/claimgrind/admin.pem;SSL Key=/etc/claimgrind/admin.key" >"${configuration}/administration/admin.connection"
+printf '%s\n' "Host=postgres;Database=claimgrind;Username=claimgrind_runtime;Password=${runtime_password};SSL Mode=VerifyFull;Channel Binding=Require;Root Certificate=/etc/claimgrind/runtime/ca.pem;Timeout=3;Command Timeout=10;Cancellation Timeout=500" >"${configuration}/writer/runtime.connection"
+# Continuous verification reads the whole register; its command timeout bounds one batch, not the run.
+printf '%s\n' "Host=postgres;Database=claimgrind;Username=claimgrind_auditor;Password=${auditor_password};SSL Mode=VerifyFull;Channel Binding=Require;Root Certificate=/etc/claimgrind/runtime/ca.pem;Timeout=3;Command Timeout=120;Cancellation Timeout=500" >"${configuration}/writer/auditor.connection"
 printf '%s' "${witness_superuser}" >"${configuration}/witness/superuser.password"
 printf '%s' "${witness_owner}" >"${configuration}/witness/owner.password"
 printf '%s' "${witness_runtime}" >"${configuration}/witness/runtime.password"
-printf '%s\n' "Host=witness;Database=witness;Username=claimgrind_witness_owner;Password=${witness_owner};SSL Mode=VerifyFull;Root Certificate=/etc/claimgrind/ca.pem" >"${configuration}/administration/witness.connection"
-printf '%s\n' "Host=witness;Database=witness;Username=claimgrind_witness_runtime;Password=${witness_runtime};SSL Mode=VerifyFull;Root Certificate=/etc/claimgrind/runtime/ca.pem;Timeout=3;Command Timeout=5" >"${configuration}/web/witness.connection"
-cp "${configuration}/ca.pem" "${configuration}/web/ca.pem"
+printf '%s\n' "Host=witness;Database=witness;Username=claimgrind_witness_owner;Password=${witness_owner};SSL Mode=VerifyFull;Channel Binding=Require;Root Certificate=/etc/claimgrind/ca.pem" >"${configuration}/administration/witness.connection"
+printf '%s\n' "Host=witness;Database=witness;Username=claimgrind_witness_runtime;Password=${witness_runtime};SSL Mode=VerifyFull;Channel Binding=Require;Root Certificate=/etc/claimgrind/runtime/ca.pem;Timeout=3;Command Timeout=5" >"${configuration}/writer/witness.connection"
+cp "${configuration}/ca.pem" "${configuration}/writer/ca.pem"
+cp "${configuration}/ca.pem" "${configuration}/front/ca.pem"
 cp "${configuration}/ca.pem" "${configuration}/administration/ca.pem"
+cp "${configuration}/ca.pem" "${configuration}/identity/ca.pem"
+printf '%s' "${identity_superuser}" >"${configuration}/identity-db/superuser.password"
+printf '%s' "${identity_database}" >"${configuration}/identity-db/keycloak.password"
+# Keycloak reads its database login from this file: never argv or the visible environment.
+cat >"${configuration}/identity/keycloak.conf" <<CONF
+db-url=jdbc:postgresql://identity-db:5432/keycloak?sslmode=verify-full&sslrootcert=/etc/claimgrind-identity/ca.pem&channelBinding=require
+db-username=keycloak
+db-password=${identity_database}
+CONF
 cat >"${configuration}/identity/realm/claimgrind.json" <<JSON
-{"realm":"claimgrind","enabled":true,"sslRequired":"all","loginWithEmailAllowed":false,"displayName":"ClaimGrind","loginTheme":"claimgrind","internationalizationEnabled":true,"supportedLocales":["en","lv","ar","ko","zh-Hans","zh-Hant","ja","es","de"],"defaultLocale":"en","bruteForceProtected":true,"bruteForceStrategy":"MULTIPLE","failureFactor":10,"waitIncrementSeconds":60,"maxFailureWaitSeconds":900,"maxDeltaTimeSeconds":43200,"quickLoginCheckMilliSeconds":1000,"minimumQuickLoginWaitSeconds":60,"permanentLockout":false,"clients":[
+{"realm":"claimgrind","enabled":true,"sslRequired":"all","loginWithEmailAllowed":false,"displayName":"ClaimGrind","loginTheme":"claimgrind","internationalizationEnabled":true,"supportedLocales":["en","lv","ar","ko","zh-Hans","zh-Hant","ja","es","de"],"defaultLocale":"en","bruteForceProtected":true,"bruteForceStrategy":"MULTIPLE","failureFactor":10,"waitIncrementSeconds":60,"maxFailureWaitSeconds":900,"maxDeltaTimeSeconds":43200,"quickLoginCheckMilliSeconds":1000,"minimumQuickLoginWaitSeconds":60,"permanentLockout":false,"passwordPolicy":"length(15) and maxLength(128) and notUsername and notEmail and passwordHistory(5)","otpPolicyType":"totp","otpPolicyAlgorithm":"HmacSHA1","otpPolicyDigits":6,"otpPolicyPeriod":30,"otpPolicyCodeReusable":false,"clients":[
 {"clientId":"claimgrind-web","enabled":true,"publicClient":false,"fullScopeAllowed":false,"secret":"${web_secret}","standardFlowEnabled":true,"directAccessGrantsEnabled":false,"redirectUris":["https://localhost:${web_port}${sign_in_callback}"],"attributes":{"pkce.code.challenge.method":"S256","post.logout.redirect.uris":"https://localhost:${web_port}/"}},
 {"clientId":"claimgrind-cli","enabled":true,"publicClient":true,"fullScopeAllowed":false,"standardFlowEnabled":true,"directAccessGrantsEnabled":false,"redirectUris":["http://127.0.0.1"],"attributes":{"pkce.code.challenge.method":"S256"},"protocolMappers":[{"name":"api","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper","config":{"included.custom.audience":"claimgrind-api","id.token.claim":"false","access.token.claim":"true"}},{"name":"claimgrind-principal","protocol":"openid-connect","protocolMapper":"oidc-hardcoded-claim-mapper","config":{"claim.name":"claimgrind_principal","claim.value":"human","jsonType.label":"String","id.token.claim":"false","access.token.claim":"true"}}]},
 {"clientId":"claimgrind-service","enabled":true,"publicClient":false,"fullScopeAllowed":false,"secret":"${service_secret}","serviceAccountsEnabled":true,"standardFlowEnabled":false,"directAccessGrantsEnabled":false,"protocolMappers":[{"name":"api","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper","config":{"included.custom.audience":"claimgrind-api","id.token.claim":"false","access.token.claim":"true"}},{"name":"claimgrind-principal","protocol":"openid-connect","protocolMapper":"oidc-hardcoded-claim-mapper","config":{"claim.name":"claimgrind_principal","claim.value":"service","jsonType.label":"String","id.token.claim":"false","access.token.claim":"true"}}]}
-],"users":[{"id":"${owner_subject}","username":"owner","enabled":true,"email":"owner@example.test","emailVerified":true,"firstName":"Local","lastName":"Owner","requiredActions":[],"credentials":[{"type":"password","value":"${owner_login}","temporary":false}]}]}
+],"users":[{"id":"${owner_subject}","username":"owner","enabled":true,"email":"owner@example.test","emailVerified":true,"firstName":"Local","lastName":"Owner","requiredActions":["CONFIGURE_TOTP"],"credentials":[{"type":"password","value":"${owner_login}","temporary":true}]}]}
 JSON
-cat >"${configuration}/web.env" <<ENV
-CLAIMGRIND_CONNECTION_FILE=/etc/claimgrind/runtime/runtime.connection
-CLAIMGRIND_WITNESS_CONNECTION_FILE=/etc/claimgrind/runtime/witness.connection
-CLAIMGRIND_DATA_KEY_FILE=/run/claimgrind/data.key
-CLAIMGRIND_WEB_CERTIFICATE_PATH=/etc/claimgrind/runtime/server.pfx
-CLAIMGRIND_WEB_KEY_RING_DIRECTORY=/var/lib/claimgrind/key-ring
+# The front's settings name no database login, key or identity secret; the writer's name no listener.
+cat >"${configuration}/front.env" <<ENV
+CLAIMGRIND_WEB_CERTIFICATE_PATH=/etc/claimgrind/front/server.pfx
 CLAIMGRIND_WEB_ORIGIN=https://localhost:${web_port}
 CLAIMGRIND_WEB_LISTEN_ADDRESS=0.0.0.0
 CLAIMGRIND_WEB_LISTEN_PORT=5443
-CLAIMGRIND_WEB_PROBE_CA_CERT_FILE=/etc/claimgrind/runtime/ca.pem
+CLAIMGRIND_WEB_PROBE_CA_CERT_FILE=/etc/claimgrind/front/ca.pem
+CLAIMGRIND_WRITER_SOCKET=/run/claimgrind-writer/writer.sock
+ENV
+cat >"${configuration}/writer.env" <<ENV
+CLAIMGRIND_CONNECTION_FILE=/etc/claimgrind/runtime/runtime.connection
+CLAIMGRIND_WITNESS_CONNECTION_FILE=/etc/claimgrind/runtime/witness.connection
+CLAIMGRIND_AUDITOR_CONNECTION_FILE=/etc/claimgrind/runtime/auditor.connection
+CLAIMGRIND_DATA_KEY_FILE=/run/claimgrind/data.key
+CLAIMGRIND_LEDGER_KEY_FILE=/run/claimgrind/ledger.key
+CLAIMGRIND_WEB_KEY_RING_DIRECTORY=/var/lib/claimgrind/key-ring
+CLAIMGRIND_WEB_ORIGIN=https://localhost:${web_port}
+CLAIMGRIND_WRITER_SOCKET=/run/claimgrind-writer/writer.sock
 CLAIMGRIND_OIDC_ISSUER=https://identity.localhost:${identity_port}/realms/claimgrind
 CLAIMGRIND_OIDC_CLIENT_ID=claimgrind-web
 CLAIMGRIND_OIDC_CLIENT_SECRET_FILE=/etc/claimgrind/runtime/client.secret
@@ -169,16 +214,21 @@ else
 fi
 claimgrind_uid="$(id -u)"
 claimgrind_gid="$(id -g)"
-printf 'CLAIMGRIND_UID=%s\nCLAIMGRIND_GID=%s\n' "${claimgrind_uid}" "${claimgrind_gid}" >>"${configuration}/compose.env"
-# ClaimGrind runs as the configuring user; only PostgreSQL/Keycloak require different owners.
+# The front runs as a separate user so the writer can tell it from any other socket peer.
+front_uid=64980
+if [[ "${claimgrind_uid}" == "${front_uid}" ]]; then front_uid=64981; fi
+printf 'CLAIMGRIND_UID=%s\nCLAIMGRIND_GID=%s\nCLAIMGRIND_FRONT_UID=%s\n' "${claimgrind_uid}" "${claimgrind_gid}" "${front_uid}" >>"${configuration}/compose.env"
+# The writer runs as the configuring user; the front, PostgreSQL and Keycloak own their own files.
 # Only this newly created directory is mounted. The helper has no network or persistent data.
 mount_configuration="${configuration//\"/\"\"}"
 docker run --rm --name "${project}-permissions" --label claimgrind.configuration="${project}" \
   --network none --read-only --mount "type=bind,\"source=${mount_configuration}\",target=/config" \
   --user 0 --entrypoint /bin/sh "${postgres_image}" \
-  -c 'set -eu; chown -R 999:999 /config/postgres /config/witness; chown -R 1000:1000 /config/identity'
-unset superuser_password owner_password runtime_password witness_superuser witness_owner witness_runtime web_secret service_secret owner_login
+  -c "set -eu; chown -R 999:999 /config/postgres /config/witness /config/identity-db; chown -R 1000:1000 /config/identity; chown -R ${front_uid}:${claimgrind_gid} /config/front"
+unset superuser_password admin_password runtime_password auditor_password witness_superuser witness_owner witness_runtime identity_superuser identity_database web_secret service_secret owner_login
 printf 'Created fresh local configuration. Username: owner. Password file: %s/owner-login.password\n' "${configuration}"
+printf 'The password is temporary: the first sign-in replaces it and enrols an authenticator app.\n'
+printf 'After the first start, delete %s/identity/realm/claimgrind.json; Keycloak keeps the realm in its database.\n' "${configuration}"
 printf 'Use the isolated browser profile and public CA. Leaf certificates expire after 30 days.\n'
 printf 'CLI setup in Bash\nclaimgrind() { XDG_CONFIG_HOME=%q XDG_STATE_HOME=%q command claimgrind "$@"; }\nclaimgrind configure --show\n' \
   "${configuration}/cli" "${configuration}/cli-state"

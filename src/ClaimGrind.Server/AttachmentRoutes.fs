@@ -15,18 +15,21 @@ open ClaimGrind.Server.Composition
 open ClaimGrind.Wire
 
 module internal AttachmentRoutes =
-    let private reply classification wire =
-        {
-            RouteReply.Response = RouteBody.Json { Class = classification; Wire = wire }
-        }
-
     let private failure value =
-        let classification =
+        let classification, fault =
             match value with
-            | AttachmentTransferFailure.Rejected _ -> ReplyKind.Rejected
-            | AttachmentTransferFailure.Failed _ -> ReplyKind.Failed
+            | AttachmentTransferFailure.Rejected _ -> ReplyKind.Rejected, None
+            | AttachmentTransferFailure.Failed fault -> ReplyKind.Failed, Some fault
 
-        reply classification (AttachmentTransport.failure.Write value)
+        {
+            RouteReply.Response =
+                RouteBody.Json
+                    {
+                        Class = classification
+                        Fault = fault
+                        Wire = AttachmentTransport.failure.Write value
+                    }
+        }
 
     let private uploadReply selection (released: Released<ExecuteReply>) =
         let outcome = released.Value
@@ -141,7 +144,7 @@ module internal AttachmentRoutes =
 
     let handle
         transfer
-        (configuration: WebConfiguration)
+        (configuration: WriterConfiguration)
         installationId
         withActor
         (context: HttpContext)
@@ -258,11 +261,6 @@ module internal AttachmentRoutes =
                                                         AuthenticatedPrincipals.serviceContext
                                                             principal
                                                             core
-                                                        |> Service.withRequesterResolved
-                                                            (fun actor ->
-                                                                RequestLog.actor
-                                                                    (ActorId.value actor)
-                                                                    context)
 
                                                     invoke
                                                         transfer

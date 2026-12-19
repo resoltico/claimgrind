@@ -47,8 +47,13 @@ module internal InstallationCheck =
             | true, address -> IPAddress.IsLoopback(nonNull address)
             | _ -> String.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
 
+        // A remote login verifies the server's name and binds SCRAM to that TLS channel, so a
+        // relay holding another certificate from the same CA cannot pass the login through.
         if (nonNull settings.Host).Split(',') |> Array.exists (loopback >> not) then
-            if settings.SslMode <> SslMode.VerifyFull then
+            if
+                settings.SslMode <> SslMode.VerifyFull
+                || settings.ChannelBinding <> ChannelBinding.Require
+            then
                 raise (InstallationRefusal RuntimeOpenFault.InvalidTransport)
 
     let private role connection token =
@@ -109,7 +114,6 @@ module internal InstallationCheck =
                             BusinessCalendar.calendar installation.BusinessTimeZone rules
 
                         do! head connection token
-                        do! Baseline.requireBootstrap installation connection token
 
                         let! cipher =
                             Baseline.loadCipher
@@ -117,6 +121,8 @@ module internal InstallationCheck =
                                 installation.InstallationId
                                 masterKey
                                 token
+
+                        do! Baseline.requireBootstrap installation cipher.Ledger connection token
 
                         return installation, cipher, calendar, rules
                     })

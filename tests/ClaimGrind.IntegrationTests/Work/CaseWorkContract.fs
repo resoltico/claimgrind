@@ -1046,6 +1046,7 @@ let internal reminderTiming fixture =
         let stored () =
             fixture.Store.Read
                 {
+                    Requester = ignore
                     CancellationToken = token
                     Work =
                         fun tx ->
@@ -1476,6 +1477,7 @@ let internal lifecycleAndErasure fixture =
         let! stored =
             fixture.Store.Read
                 {
+                    Requester = ignore
                     CancellationToken = token
                     Work =
                         fun tx ->

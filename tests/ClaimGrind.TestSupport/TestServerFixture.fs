@@ -101,19 +101,19 @@ let limits =
         LoginPermitLimit = 60
     }
 
-let configuration certificate =
+/// In-process hosts combine the writer's application routes with the front's documents.
+let configuration: WriterConfiguration =
     {
         KeyRingDirectory = DirectoryInfo(Path.GetTempPath())
         Binding = WebBindings.create origin "127.0.0.1" 5443
         ConnectionString = "synthetic-not-opened"
         WitnessConnectionString = "synthetic-not-opened"
+        AuditorConnectionString = "synthetic-not-opened"
+        AuditAuthorityInterval = TimeSpan.FromMinutes 5.
+        AuditFullInterval = TimeSpan.FromHours 24.
         MetricsHost = None
-        EdgeCredential = None
-        Certificate =
-            {
-                Leaf = certificate
-                Chain = Security.Cryptography.X509Certificates.X509Certificate2Collection()
-            }
+        Socket = "/nonexistent/claimgrind-writer.sock"
+        PeerUser = 0u
         SessionIdle = TimeSpan.FromMinutes 30.
         SessionAbsolute = TimeSpan.FromHours 8.
         RequestGate = limits
@@ -126,6 +126,13 @@ let private services (builder: WebApplicationBuilder) sessions =
     builder.WebHost.UseTestServer() |> ignore
 
     builder.Services.AddDataProtection() |> ignore
+
+    // A fixed stand-in for the runtime's keyed tag; the derivation is tested with the cipher.
+    builder.Services.AddSingleton(
+        PrincipalTagger(fun principal ->
+            "tag-" + (ClaimGrind.Domain.PrincipalKey.naturalKey principal).Substring(0, 16))
+    )
+    |> ignore
 
     builder.Services.Replace(
         ServiceDescriptor.Singleton<IDataProtectionProvider>(EphemeralDataProtectionProvider())
@@ -389,7 +396,6 @@ type Host
     ) =
     let assets = Directory.CreateTempSubdirectory("claimgrind-host-").FullName
     let sink = new StringWriter()
-    let certificate = ProbeHttpsFixture.certificate ()
     let facade = Stub()
     let installationId = defaultArg installationId HandlerStub.operationId
 
@@ -411,21 +417,22 @@ type Host
         application.MapPost("/__test/login", RequestDelegate(login sessions browserCredentialFor))
         |> ignore
 
-        HostRoutes.map
-            files
-            (configuration certificate)
+        HostRoutes.mapApplication
+            configuration
             installationId
             (Some(Uri "https://issuer.example.test/logout"))
             (if forActor.IsSome then
                  ClaimGrind.Server.ApiRoutes.route
              else
                  facade.Handlers)
-            (fun principal _ action ->
+            (fun principal requester _ action ->
                 task {
                     if not facade.RuntimeAvailable then
                         return Error ActorAdmissionFailure.Stopping
                     else
                         facade.Principal <- Some principal
+                        // Stands in for the core resolving the requester inside its snapshot.
+                        facade.ResolvedActor |> Option.iter requester
 
                         let actor =
                             match forActor with
@@ -436,6 +443,8 @@ type Host
                         return Ok result
                 })
             application
+
+        HostRoutes.mapDocuments files application
 
         application.StartAsync().GetAwaiter().GetResult()
 
@@ -585,7 +594,6 @@ type Host
             client.Dispose()
             application.StopAsync().GetAwaiter().GetResult()
             application.DisposeAsync().AsTask().GetAwaiter().GetResult()
-            certificate.Dispose()
             sink.Dispose()
             Directory.Delete(assets, true)
 

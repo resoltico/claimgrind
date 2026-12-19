@@ -38,6 +38,10 @@ module internal ExportRoutes =
                              | ExportFailure.Rejected _ ->
                                  ClaimGrind.Application.Contracts.ReplyKind.Rejected
                              | _ -> ClaimGrind.Application.Contracts.ReplyKind.Failed)
+                        Fault =
+                            (match value with
+                             | ExportFailure.Failed fault -> Some fault
+                             | _ -> None)
                         Wire = ExportTransport.failure.Write value
                     }
         }
@@ -174,11 +178,6 @@ module internal ExportRoutes =
                                                             AuthenticatedPrincipals.serviceContext
                                                                 principal
                                                                 services
-                                                            |> Service.withRequesterResolved
-                                                                (fun actor ->
-                                                                    RequestLog.actor
-                                                                        (ActorId.value actor)
-                                                                        context)
                                                             |> Service.withReadCancellation
                                                                 budget.Token
 

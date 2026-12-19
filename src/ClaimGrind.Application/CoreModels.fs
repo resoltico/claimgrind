@@ -19,6 +19,7 @@ type RuntimeOpenFault =
     | WitnessMismatch
     | InstallationInvalid
     | DataKeyInvalid
+    | LedgerKeyMismatch
     | HeadMismatch
     | Unavailable
     | Cancelled

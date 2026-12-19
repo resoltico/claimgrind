@@ -174,7 +174,7 @@ let private maintainedAt (database: PostgresFixture.Database) generation =
 
         let! mode =
             RegisterMaintenanceStore.change
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Acquire(generation, pauseId))
                 token
@@ -533,7 +533,7 @@ let private lifecycle (database: PostgresFixture.Database) =
         let! handle = maintained database
 
         let! repaired =
-            ProjectionRebuild.rebuild database.OwnerSource database.MasterKey trusted handle token
+            ProjectionRebuild.rebuild database.AdminSource database.MasterKey trusted handle token
 
         Expect.isOk repaired "Projection-only damage is independently repairable"
 
@@ -542,7 +542,7 @@ let private lifecycle (database: PostgresFixture.Database) =
 
         let! resumed =
             RegisterMaintenanceStore.change
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Resume handle)
                 token
@@ -611,7 +611,7 @@ let private lifecycle (database: PostgresFixture.Database) =
 
         let! erasedRebuild =
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 erasedHead
                 erasedHandle
@@ -676,14 +676,14 @@ let private corruptWithdrawn (database: PostgresFixture.Database) =
 
             let! rebuilt =
                 ProjectionRebuild.rebuild
-                    database.OwnerSource
+                    database.AdminSource
                     database.MasterKey
                     trusted
                     handle
                     token
 
             let! admitted =
-                RestoreAdmission.admit database.OwnerSource database.MasterKey trusted handle token
+                RestoreAdmission.admit database.AdminSource database.MasterKey trusted handle token
 
             for actual in [ rebuilt |> Result.map ignore; admitted |> Result.map ignore ] do
                 match actual with
@@ -992,6 +992,7 @@ let private byteCapacity (database: PostgresFixture.Database) =
         let! tally =
             database.Fixture.Store.Read
                 {
+                    Requester = ignore
                     CancellationToken = token
                     Work =
                         fun tx ->
@@ -1175,6 +1176,12 @@ let private expiryBeforeAdmission (database: PostgresFixture.Database) =
 
         let operation = OperationId.create command.OperationId |> Option.get
         let expired = (OperationLifetime.finalAt operation).AddSeconds 1.
+        // The settled cutoff (one second after issue) must not pass the database's present.
+        let settled = (OperationId.issuedAt operation).AddSeconds 3.
+        let wait = settled - DateTimeOffset.UtcNow
+
+        if wait > TimeSpan.Zero then
+            do! Task.Delay wait
 
         let future =
             ClaimGrind.IntegrationTests.OperationLookupTests.ControlledStore(

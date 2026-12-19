@@ -145,12 +145,15 @@ type internal ScriptedStore
         {
             GlobalReadFacts.People =
                 {
-                    Actor = current
-                    Installation = if current.IsSome then [ Role.Owner ] else []
-                    Cases = Map.empty
+                    View =
+                        {
+                            Actor = current
+                            Installation = if current.IsSome then [ Role.Owner ] else []
+                            Cases = Map.empty
+                            HasAssignedRoles = current.IsSome
+                            RequesterStatus = None
+                        }
                     HasScopedCases = false
-                    HasAssignedRoles = current.IsSome
-                    RequesterStatus = None
                 }
             AssignedRoles =
                 if current.IsSome then
@@ -228,6 +231,8 @@ type Stub() =
         (fun (request, _) -> Task.FromResult(ExecuteResult.Accepted(peopleReceipt request))) with get, set
 
     member val Principal: PrincipalKey option = None with get, set
+    /// The actor the stand-in runtime reports as resolved for each actor-bound call.
+    member val ResolvedActor: ActorId option = None with get, set
 
     member this.Invoke name result =
         calls.Add name
@@ -260,7 +265,7 @@ type Stub() =
 
         let calendar = ClaimGrind.Application.Storage.BusinessCalendar.resolve "Etc/UTC"
 
-        Service.create BuildIdentity.current.Version operationId store calendar principal
+        Service.create ignore BuildIdentity.current.Version operationId store calendar principal
 
     member this.Handlers =
         function

@@ -100,7 +100,7 @@ let tests =
 
                         let! rebuilt =
                             ProjectionRebuild.rebuild
-                                database.OwnerSource
+                                database.AdminSource
                                 database.MasterKey
                                 checkpoint
                                 (MaintenanceHandle.create

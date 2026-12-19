@@ -156,41 +156,43 @@ module internal RouteSupport =
         | BodyProblem.BodyCancelled
         | BodyProblem.BodyUnreadable -> HostFailureReason.InputInvalid
 
-    let gateFailure context =
+    /// The one mapping from refusing checks to wire refusal codes. Several checks deliberately
+    /// share a wire code; the request log keeps the check itself in its `gate` field.
+    let gateReason =
         function
-        | GateFailure.UntrustedConnection ->
-            hostFailure context HostFailureReason.ConnectionRejected
-        | GateFailure.OriginRejected ->
-            RequestLog.gate "ORIGIN_REJECTED" context
-            hostFailure context HostFailureReason.OriginRejected
-        | GateFailure.FetchMetadataRejected ->
-            RequestLog.gate "FETCH_METADATA_REJECTED" context
-            hostFailure context HostFailureReason.OriginRejected
-        | GateFailure.BearerOriginPresent ->
-            RequestLog.gate "BEARER_ORIGIN_PRESENT" context
-            hostFailure context HostFailureReason.OriginRejected
-        | GateFailure.UnsupportedMediaType ->
-            hostFailure context HostFailureReason.MediaTypeRejected
-        | GateFailure.BodyTooLarge -> hostFailure context HostFailureReason.BodyTooLarge
-        | GateFailure.SessionRejected -> hostFailure context HostFailureReason.SessionRejected
-        | GateFailure.IdentityProviderUnavailable ->
-            hostFailure context HostFailureReason.IdentityProviderUnavailable
-        | GateFailure.IdentityProviderUntrusted ->
-            hostFailure context HostFailureReason.IdentityProviderUntrusted
-        | GateFailure.AdmissionRejected -> hostFailure context HostFailureReason.RateLimited
-        | GateFailure.AntiforgeryRejected ->
-            hostFailure context HostFailureReason.AntiforgeryRejected
+        | GateFailure.HostMismatch
+        | GateFailure.PeerRejected
+        | GateFailure.NotHttps -> HostFailureReason.ConnectionRejected
+        | GateFailure.OriginRejected
+        | GateFailure.FetchMetadataRejected
+        | GateFailure.BearerOriginPresent -> HostFailureReason.OriginRejected
+        | GateFailure.UnsupportedMediaType -> HostFailureReason.MediaTypeRejected
+        | GateFailure.BodyTooLarge -> HostFailureReason.BodyTooLarge
+        | GateFailure.SignInUnavailable
+        | GateFailure.CredentialMissing
+        | GateFailure.CredentialsMixed
+        | GateFailure.BearerNotAccepted
+        | GateFailure.SessionInvalid
+        | GateFailure.BearerInvalid -> HostFailureReason.SessionRejected
+        | GateFailure.IdentityProviderUnavailable -> HostFailureReason.IdentityProviderUnavailable
+        | GateFailure.IdentityProviderUntrusted -> HostFailureReason.IdentityProviderUntrusted
+        | GateFailure.AdmissionRejected -> HostFailureReason.RateLimited
+        | GateFailure.AntiforgeryRejected -> HostFailureReason.AntiforgeryRejected
+
+    let gateFailure context failure =
+        RequestLog.gate failure context
+        hostFailure context (gateReason failure)
 
     let inputFailure context problem =
         hostFailure context (bodyFailureReason context problem)
 
     let reply (reply: ClassifiedReply) context =
-        RequestLog.reply reply.Class context
+        RequestLog.classifiedReply reply context
         WebWire.reply reply.Wire
 
     let classifyRouteReply (result: RouteReply) context =
         match result.Response with
-        | RouteBody.Json value -> RequestLog.reply value.Class context
+        | RouteBody.Json value -> RequestLog.classifiedReply value context
         | RouteBody.Csv _
         | RouteBody.Attachment _ ->
             RequestLog.reply ClaimGrind.Application.Contracts.ReplyKind.Succeeded context

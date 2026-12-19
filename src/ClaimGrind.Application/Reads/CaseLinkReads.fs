@@ -10,7 +10,7 @@ open ClaimGrind.Domain.Tasks
 module internal CaseLinkReads =
     let private related (tx: ReadTx) principal id =
         task {
-            let! access = AccessReads.access tx principal (Some id)
+            let! access = AccessReads.accessCases tx (principal, [ id ])
 
             if Access.can principal access Capability.ReadCase (Scope.Case id) then
                 let! stored = FamilyReads.findCase tx id
@@ -33,7 +33,7 @@ module internal CaseLinkReads =
         task {
             let principal = services.Principal
             let target = CaseSelector.Id record.CaseId
-            let! visibilityActor = AccessReads.access tx principal None
+            let! visibilityActor = AccessReads.installation tx principal
 
             match Access.visibility principal visibilityActor, view.Actor.Actor with
             | Some visibility, Some actor ->

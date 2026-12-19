@@ -23,11 +23,12 @@ module internal AccessRequestQueries =
                     (fun _ -> None)
                     (fun (page: AccessRequestPage) -> DisclosureReads.rows page.Items)
                     {
+                        Requester = services.RequesterResolved
                         CancellationToken = token
                         Work =
                             fun tx ->
                                 task {
-                                    let! actor = AccessReads.access tx (services.Principal) (None)
+                                    let! actor = AccessReads.accessCases tx (services.Principal, [])
 
                                     if
                                         not (
@@ -130,6 +131,7 @@ module internal AccessRequestQueries =
                 services.Store.Write
                     {
                         WriteOperation.RequiresEncryption = false
+                        Requester = services.RequesterResolved
                         CancellationToken = token
                         Work =
                             fun tx ->
@@ -179,11 +181,12 @@ module internal AccessRequestQueries =
                 services.Store.Write
                     {
                         WriteOperation.RequiresEncryption = false
+                        Requester = services.RequesterResolved
                         CancellationToken = token
                         Work =
                             fun tx ->
                                 task {
-                                    let! actor = AccessReads.access tx (services.Principal) (None)
+                                    let! actor = AccessReads.accessCases tx (services.Principal, [])
 
                                     if
                                         not (

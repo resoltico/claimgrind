@@ -478,6 +478,12 @@ module HumanReadReply =
         | HumanReadOutcome.Rejected _ -> ReplyKind.Rejected
         | HumanReadOutcome.Failed _ -> ReplyKind.Failed
 
+    let fault (reply: HumanReadReply) =
+        match reply.Outcome with
+        | HumanReadOutcome.Failed value -> Some value
+        | HumanReadOutcome.Succeeded _
+        | HumanReadOutcome.Rejected _ -> None
+
 /// Operational uncertainty has no ledger identity or automatic retry meaning.
 [<RequireQualifiedAccess>]
 type HumanSessionTerminationResult =

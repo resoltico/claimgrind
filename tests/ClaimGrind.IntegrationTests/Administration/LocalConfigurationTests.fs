@@ -79,9 +79,162 @@ let private admittedOwner directory =
 
     Expect.equal (FileInfo(dataKey).Length) 32L "The master key file contains 32 raw bytes"
 
+    let ledgerKey = Path.Combine(configuration directory, "ledger.key")
+
+    Expect.equal
+        (File.GetUnixFileMode ledgerKey)
+        (UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
+        "The ledger key file has mode 0600"
+
+    match ClaimGrind.Application.LedgerSigningKey.admit (File.ReadAllText ledgerKey) with
+    | Some key -> (key :> IDisposable).Dispose()
+    | None -> failtest "The generated ledger key is a P-256 private key the host admits"
+
     Expect.isFalse
         (File.Exists(Path.Combine(configuration directory, "administration/owner.principal")))
         "No deadline-bound principal file is created"
+
+    // The schema owner cannot log in; administration has its own password and client certificate.
+    Expect.isFalse
+        (File.Exists(Path.Combine(configuration directory, "postgres/owner.password")))
+        "No schema owner password is generated"
+
+    let administration name =
+        Path.Combine(configuration directory, "administration", name)
+
+    let adminConnection = File.ReadAllText(administration "admin.connection")
+
+    for fragment in
+        [
+            "Username=claimgrind_admin;"
+            "SSL Mode=VerifyFull;"
+            "SSL Certificate=/etc/claimgrind/admin.pem;"
+            "SSL Key=/etc/claimgrind/admin.key"
+        ] do
+        Expect.stringContains
+            adminConnection
+            fragment
+            "The administration connection presents its certificate"
+
+    Expect.equal
+        (File.GetUnixFileMode(administration "admin.key"))
+        (UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
+        "The administration client key has mode 0600"
+
+    // Every generated database connection passes the remote transport rule: verified TLS with
+    // channel binding required.
+    for connection in
+        [
+            "administration/admin.connection"
+            "administration/witness.connection"
+            "writer/runtime.connection"
+            "writer/auditor.connection"
+            "writer/witness.connection"
+        ] do
+        let text = File.ReadAllText(Path.Combine(configuration directory, connection))
+
+        ClaimGrind.Application.Storage.InstallationCheck.transport (
+            Npgsql.NpgsqlConnectionStringBuilder text
+        )
+
+    // Each service directory is listable only by the one user it is handed to.
+    for service in
+        [
+            "postgres"
+            "witness"
+            "identity"
+            "identity/realm"
+            "identity-db"
+            "writer"
+            "front"
+            "administration"
+        ] do
+        Expect.equal
+            (File.GetUnixFileMode(Path.Combine(configuration directory, service)))
+            (UnixFileMode.UserRead ||| UnixFileMode.UserWrite ||| UnixFileMode.UserExecute)
+            $"{service} has mode 0700"
+
+    Expect.equal
+        (File.GetUnixFileMode(Path.Combine(configuration directory, "ca.pem")))
+        (UnixFileMode.UserRead
+         ||| UnixFileMode.UserWrite
+         ||| UnixFileMode.GroupRead
+         ||| UnixFileMode.OtherRead)
+        "The public trust root has mode 0644"
+
+    // Keycloak reads its database login from a private file and reaches its own PostgreSQL only
+    // with verified TLS and channel binding.
+    let keycloak = Path.Combine(configuration directory, "identity/keycloak.conf")
+
+    Expect.equal
+        (File.GetUnixFileMode keycloak)
+        (UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
+        "The identity database login file has mode 0600"
+
+    Expect.stringContains
+        (File.ReadAllText keycloak)
+        "?sslmode=verify-full&sslrootcert=/etc/claimgrind-identity/ca.pem&channelBinding=require"
+        "Keycloak verifies and binds its database connection"
+
+    // The generated owner password is temporary, and the owner must enrol TOTP at first sign-in.
+    use realm =
+        JsonDocument.Parse(
+            File.ReadAllText(
+                Path.Combine(configuration directory, "identity/realm/claimgrind.json")
+            )
+        )
+
+    let owner = realm.RootElement.GetProperty("users")[0]
+
+    Expect.isTrue
+        ((owner.GetProperty("credentials")[0]).GetProperty("temporary").GetBoolean())
+        "The owner's generated password is temporary"
+
+    Expect.equal
+        [
+            for action in owner.GetProperty("requiredActions").EnumerateArray() ->
+                action.GetString()
+        ]
+        [ "CONFIGURE_TOTP" ]
+        "The owner enrols TOTP"
+
+    Expect.stringContains
+        (realm.RootElement.GetProperty("passwordPolicy").GetString() |> nonNull)
+        "length(15)"
+        "The realm requires long passwords"
+
+    use clientCa =
+        Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(
+            File.ReadAllText(Path.Combine(configuration directory, "postgres/client-ca.pem"))
+        )
+
+    use adminCertificate =
+        Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(
+            File.ReadAllText(administration "admin.pem")
+        )
+
+    Expect.equal
+        (adminCertificate.GetNameInfo(
+            Security.Cryptography.X509Certificates.X509NameType.SimpleName,
+            false
+        ))
+        "claimgrind_admin"
+        "The client certificate names the administration role"
+
+    Expect.equal adminCertificate.Issuer clientCa.Subject "The administration client CA issued it"
+
+    Expect.notEqual
+        clientCa.Subject
+        (Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(
+            File.ReadAllText(Path.Combine(configuration directory, "ca.pem"))
+        ))
+            .Subject
+        "Client authentication has its own CA, separate from the server trust root"
+
+    for discarded in [ "ca.key"; "client-ca.key"; "administration/admin.csr" ] do
+        Expect.isFalse
+            (File.Exists(Path.Combine(configuration directory, discarded)))
+            $"{discarded} is discarded"
 
     let environment =
         File.ReadAllText(Path.Combine(configuration directory, "compose.env"))
@@ -103,12 +256,62 @@ let private literalMount directory =
         [| "type=bind"; "source=" + configuration directory; "target=/config" |]
         "Docker's CSV mount argument preserves the admitted path"
 
+/// The internet-facing front runs as its own user and mounts only its certificate directory and
+/// the writer socket; its settings name no secret.
+let private assertFront (services: JsonElement) =
+    let front = services.GetProperty "web"
+    let writer = services.GetProperty "writer"
+
+    Expect.notEqual
+        (front.GetProperty("user").GetString())
+        (writer.GetProperty("user").GetString())
+        "The front and the writer run as different users"
+
+    let targets =
+        front.GetProperty("volumes").EnumerateArray()
+        |> Seq.map (fun volume -> volume.GetProperty("target").GetString() |> nonNull)
+        |> Set.ofSeq
+
+    Expect.equal
+        targets
+        (set [ "/etc/claimgrind/front"; "/run/claimgrind-writer" ])
+        "The front mounts only its certificate directory and the writer socket"
+
+    let mutable environment = Unchecked.defaultof<JsonElement>
+
+    let names =
+        if front.TryGetProperty("environment", &environment) then
+            environment.EnumerateObject() |> Seq.map _.Name |> Set.ofSeq
+        else
+            Set.empty
+
+    for secret in
+        [
+            "CLAIMGRIND_CONNECTION_FILE"
+            "CLAIMGRIND_WITNESS_CONNECTION_FILE"
+            "CLAIMGRIND_DATA_KEY_FILE"
+            "CLAIMGRIND_LEDGER_KEY_FILE"
+            "CLAIMGRIND_WEB_KEY_RING_DIRECTORY"
+            "CLAIMGRIND_OIDC_CLIENT_SECRET_FILE"
+        ] do
+        Expect.isFalse (names.Contains secret) $"The front is not given {secret}"
+
+    let networks =
+        front.GetProperty("networks").EnumerateObject() |> Seq.map _.Name |> Set.ofSeq
+
+    Expect.equal networks (set [ "edge" ]) "The front reaches no network but its listener's"
+
 let private assertDataKeyMounts directory (document: JsonDocument) =
     let services = document.RootElement.GetProperty("services")
 
-    for name in [ "web"; "administration" ] do
+    for name, file, setting in
+        [
+            for service in [ "writer"; "administration" ] do
+                service, "data.key", "CLAIMGRIND_DATA_KEY_FILE"
+                service, "ledger.key", "CLAIMGRIND_LEDGER_KEY_FILE"
+        ] do
         let service = services.GetProperty name
-        let target = "/run/claimgrind/data.key"
+        let target = "/run/claimgrind/" + file
 
         let mounted =
             service.GetProperty("volumes").EnumerateArray()
@@ -119,17 +322,18 @@ let private assertDataKeyMounts directory (document: JsonDocument) =
             (mounted.GetProperty("source").GetString()
              |> nonNull
              |> fun path -> path.Replace("$$", "$"))
-            (Path.Combine(directory, "data.key"))
-            "Web and administration share exactly one host file"
+            (Path.Combine(directory, file))
+            "The writer and administration share exactly one host file"
 
-        Expect.isTrue
-            (mounted.GetProperty("read_only").GetBoolean())
-            "The master key mount is read-only"
+        Expect.isTrue (mounted.GetProperty("read_only").GetBoolean()) "The key mount is read-only"
 
         Expect.equal
-            (service.GetProperty("environment").GetProperty("CLAIMGRIND_DATA_KEY_FILE").GetString())
+            (service.GetProperty("environment").GetProperty(setting).GetString())
             target
             "The configured path matches the mounted path"
+
+    assertFront services
+
 
 let private literalComposePaths directory (document: JsonDocument) =
     let admin =
@@ -186,8 +390,13 @@ let private literalComposePaths directory (document: JsonDocument) =
                 "/etc/claimgrind-postgres-roles.sh", "deployment/postgres-roles.sh"
                 "/etc/claimgrind-postgres-hba.conf", "deployment/postgres-hba.conf"
                 "/etc/claimgrind-restore-provider.sql", "db/restore-provider.sql"
+                "/etc/claimgrind-baseline.sql", "db/baseline.sql"
                 "/docker-entrypoint-initdb.d/witness-roles.sh", "deployment/witness-roles.sh"
                 "/etc/claimgrind-witness.sql", "db/witness.sql"
+                "/etc/claimgrind-witness-hba.conf", "deployment/witness-hba.conf"
+                "/docker-entrypoint-initdb.d/identity-db-roles.sh",
+                "deployment/identity-db-roles.sh"
+                "/etc/claimgrind-identity-db-hba.conf", "deployment/identity-db-hba.conf"
             ]
 
     for service in services.EnumerateObject() do
@@ -314,7 +523,11 @@ let private composePaths directory =
         let file = Path.Combine(root, "deployment/compose.yaml")
 
         let! code, output, errors =
-            compose directory file project [ "config"; "--format"; "json" ]
+            compose
+                directory
+                file
+                project
+                [ "--profile"; "administration"; "config"; "--format"; "json" ]
             |> Async.AwaitTask
 
         Expect.equal
@@ -326,6 +539,30 @@ let private composePaths directory =
         literalComposePaths directory document
         assertPostgresBaseline document
         assertBootstrapSecret document
+
+        // `up` without a profile never reaches the administration login or waits on it.
+        let! code, output, errors =
+            compose directory file project [ "config"; "--format"; "json" ]
+            |> Async.AwaitTask
+
+        Expect.equal code 0 ("The default evaluation stack renders: " + errors)
+        use serving = JsonDocument.Parse(output)
+        let services = serving.RootElement.GetProperty("services")
+        let mutable ignored = Unchecked.defaultof<JsonElement>
+
+        Expect.isFalse
+            (services.TryGetProperty("administration", &ignored))
+            "The default stack excludes administration"
+
+        for service in [ "writer"; "web" ] do
+            Expect.isFalse
+                (services
+                    .GetProperty(service)
+                    .GetProperty("depends_on")
+                    .TryGetProperty("administration", &ignored))
+                $"{service} does not wait on administration"
+
+        assertFront services
 
         let production = Path.Combine(root, "deployment/production")
 
@@ -446,7 +683,7 @@ let private checkoutMount directory =
 
         let sql = Directory.CreateDirectory(Path.Combine(checkout, "../db")).FullName
 
-        for file in [ "restore-provider.sql"; "witness.sql" ] do
+        for file in [ "restore-provider.sql"; "baseline.sql"; "witness.sql" ] do
             File.Copy(Path.Combine(root, "db", file), Path.Combine(sql, file))
 
         File.Copy(

@@ -87,7 +87,7 @@ let private owner fixture =
 
         let! provision =
             Service.provisionOwner
-                service
+                (operatorCore fixture fixture.Owner)
                 (OperationIds.fresh ())
                 DomainInputs.ownerProfile
                 []
@@ -224,7 +224,7 @@ let tests =
 
                         let! precise =
                             LedgerAdministration.head
-                                db.OwnerSource
+                                db.AdminSource
                                 db.MasterKey
                                 CancellationToken.None
 
@@ -238,7 +238,7 @@ let tests =
 
                         let! before =
                             LedgerAdministration.head
-                                db.OwnerSource
+                                db.AdminSource
                                 db.MasterKey
                                 CancellationToken.None
 
@@ -250,7 +250,7 @@ let tests =
 
                         let! after =
                             LedgerAdministration.head
-                                db.OwnerSource
+                                db.AdminSource
                                 db.MasterKey
                                 CancellationToken.None
 
@@ -483,12 +483,31 @@ let tests =
                             }
 
                         let! service = owner db.Fixture
-                        let issued = DateTimeOffset.UtcNow
+                        // Storage refuses a frontier past its own present, so the whole timeline
+                        // sits in the past: forward is one minute ago, the rollback earlier still.
+                        let issued = DateTimeOffset.UtcNow.AddMinutes -12.
                         let operation = OperationIds.at issued
 
                         let forward =
                             (OperationId.issuedAt (CaseFixtures.operationId operation)).AddMinutes
                                 11.
+
+                        let rollbackAt =
+                            (OperationId.issuedAt (CaseFixtures.operationId operation)).AddMinutes
+                                5.
+
+                        let rolledBack =
+                            { service with
+                                Store =
+                                    ControlledStore(
+                                        db.Fixture.Store,
+                                        Some rollbackAt,
+                                        None,
+                                        None,
+                                        None,
+                                        readInstant = rollbackAt
+                                    )
+                            }
 
                         let provider =
                             ControlledStore(
@@ -509,7 +528,7 @@ let tests =
 
                         let! checkpoint =
                             LedgerAdministration.head
-                                db.OwnerSource
+                                db.AdminSource
                                 db.MasterKey
                                 CancellationToken.None
 
@@ -520,7 +539,7 @@ let tests =
 
                         let! rollback =
                             Service.executeSubmission
-                                service
+                                rolledBack
                                 (request operation)
                                 CancellationToken.None
 
@@ -529,7 +548,7 @@ let tests =
                         | other ->
                             failtestf "Actual earlier provider wall clock cannot reaccept: %A" other
 
-                        let! absent = lookup service operation
+                        let! absent = lookup rolledBack operation
 
                         Expect.equal
                             absent
@@ -538,7 +557,7 @@ let tests =
 
                         let! after =
                             LedgerAdministration.head
-                                db.OwnerSource
+                                db.AdminSource
                                 db.MasterKey
                                 CancellationToken.None
 
@@ -556,7 +575,8 @@ let tests =
                             }
 
                         let! service = owner db.Fixture
-                        let operation = OperationIds.fresh ()
+                        // Issued twelve minutes ago, so the confirmed cutoff stays in the past.
+                        let operation = OperationIds.at (DateTimeOffset.UtcNow.AddMinutes -12.)
                         let issued = OperationId.issuedAt (CaseFixtures.operationId operation)
 
                         let prepared =
@@ -614,7 +634,7 @@ let tests =
 
                         let! checkpoint =
                             LedgerAdministration.head
-                                db.OwnerSource
+                                db.AdminSource
                                 db.MasterKey
                                 CancellationToken.None
 

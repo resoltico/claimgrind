@@ -63,6 +63,7 @@ let tests =
                                 inner.Read(
                                     {
                                         ReadOperation.Work = work
+                                        Requester = ignore
                                         CancellationToken = ct
                                     }
                                 )
@@ -80,6 +81,7 @@ let tests =
                                             {
                                                 WriteOperation.RequiresEncryption = needsEncryption
                                                 WriteOperation.Work = work
+                                                Requester = ignore
                                                 CancellationToken = ct
                                             }
                                         )
@@ -91,6 +93,7 @@ let tests =
 
                     let core =
                         Service.create
+                            ignore
                             "cancellation-test"
                             database.Fixture.InstallationId
                             probe

@@ -21,7 +21,7 @@ let private token = CancellationToken.None
 let private runtime (database: PostgresFixture.Database) =
     task {
         let settings =
-            NpgsqlConnectionStringBuilder(PostgresFixture.ownerConnectionString database)
+            NpgsqlConnectionStringBuilder(PostgresFixture.adminConnectionString database)
 
         settings.Username <- "claimgrind_runtime"
         settings.Password <- "synthetic-only"
@@ -33,6 +33,7 @@ let private runtime (database: PostgresFixture.Database) =
             ClaimGrind.Server.Composition.Runtime.openConnection
                 settings.ConnectionString
                 database.MasterKey
+                PostgresFixture.ledgerKey
                 token
 
         return

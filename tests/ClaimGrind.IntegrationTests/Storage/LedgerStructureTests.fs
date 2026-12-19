@@ -15,7 +15,7 @@ let private appendFunction =
     """
 CREATE FUNCTION public.test_append_part(i uuid,a text,aggregate_id uuid,k text,part_id uuid,r bigint,ref_key text,erase text,erase_id uuid,private_content boolean,p_format smallint)
 RETURNS void LANGUAGE plpgsql AS $$
-DECLARE h claimgrind.ledger_head%ROWTYPE; n bigint; effect jsonb; compartments jsonb;
+DECLARE h claimgrind.ledger_head%ROWTYPE; n bigint; effect jsonb; compartments jsonb; hash bytea;
 BEGIN
  SELECT * INTO STRICT h FROM claimgrind.ledger_head WHERE singleton;
  n:=h.sequence+1;
@@ -27,9 +27,12 @@ BEGIN
   effect:=effect||jsonb_build_object('compartment',0);
   compartments:=jsonb_build_array(jsonb_build_object('ordinal',0,'owner',jsonb_build_object('kind',CASE a WHEN 'FAMILY' THEN 'FAMILY' ELSE 'PROFILE' END,'id',aggregate_id),'commitment',repeat('11',32),'nonce',lpad(to_hex(n),152,'0'),'nonceFingerprint',lpad(to_hex(n),64,'0'),'payload',repeat('a5',46)));
  END IF;
- PERFORM claimgrind.append_operation(i,n,h.entry_hash,decode(lpad(to_hex(n),64,'0'),'hex'),p_format,gen_random_uuid(),'00000000-0000-4000-8000-000000000001',clock_timestamp(),CASE a WHEN 'PERSON' THEN NULL ELSE DATE '2026-11-16' END,a,'sample.change',jsonb_build_object('binding','{}'::jsonb,'retained','{}'::jsonb),jsonb_build_array(effect),compartments);
+ hash:=decode(lpad(to_hex(n),64,'0'),'hex');
+ PERFORM claimgrind.append_operation(i,n,h.entry_hash,hash,p_format,gen_random_uuid(),'00000000-0000-4000-8000-000000000001',clock_timestamp(),CASE a WHEN 'PERSON' THEN NULL ELSE DATE '2026-11-16' END,a,'sample.change',jsonb_build_object('binding','{}'::jsonb,'retained','{}'::jsonb),jsonb_build_array(effect),compartments,NULL,decode(repeat('00',64),'hex'),claimgrind.hmac_sha256(decode('SEAL_KEY_HEX','hex'),hash));
 END;
 $$;
+-- Test-only: the synthetic seal lets storage reach the structural check each case targets.
+GRANT EXECUTE ON FUNCTION claimgrind.hmac_sha256(bytea,bytea) TO claimgrind_runtime;
 GRANT EXECUTE ON FUNCTION public.test_append_part(uuid,text,uuid,text,uuid,bigint,text,text,uuid,boolean,smallint) TO claimgrind_runtime;
 """
 
@@ -57,7 +60,17 @@ let private expectSql state constraintName action =
 let private controls (database: PostgresFixture.Database) =
     task {
         use! owner = database.OwnerSource.OpenConnectionAsync()
-        let! _ = DatabaseSession.execute owner appendFunction [||] token
+
+        let! _ =
+            DatabaseSession.execute
+                owner
+                (appendFunction.Replace(
+                    "SEAL_KEY_HEX",
+                    Convert.ToHexStringLower PostgresFixture.ledgerKey.SealKey
+                ))
+                [||]
+                token
+
         use! runtime = database.RuntimeSource.OpenConnectionAsync()
 
         let appendWithFormat
@@ -99,13 +112,26 @@ let private controls (database: PostgresFixture.Database) =
         let incompatibleFormat = currentFormat - 1s
         let append = appendWithFormat currentFormat
 
-        let clear kind identity =
+        // Only the erasing append clears; the owner keeps the function for repair.
+        let clear (connection: NpgsqlConnection) kind (identity: Guid) =
+            task {
+                let! rows =
+                    DatabaseSession.rows
+                        connection
+                        "SELECT claimgrind.clear_owner($1,$2)"
+                        [| box kind; box identity |]
+                        token
+
+                return DatabaseSession.value<int64> 0 (List.exactlyOne rows)
+            }
+
+        let cleared (identity: Guid) =
             task {
                 let! rows =
                     DatabaseSession.rows
                         runtime
-                        "SELECT claimgrind.clear_owner($1,$2)"
-                        [| box kind; box identity |]
+                        "SELECT count(*) FROM claimgrind.ledger_compartments WHERE owner_id=$1 AND payload IS NULL"
+                        [| box identity |]
                         token
 
                 return DatabaseSession.value<int64> 0 (List.exactlyOne rows)
@@ -153,8 +179,8 @@ let private controls (database: PostgresFixture.Database) =
                             DatabaseSession.execute
                                 owner
                                 """
-INSERT INTO claimgrind.ledger(sequence,previous_hash,entry_hash,installation_format,operation_id,actor_id,recorded_at,business_date,aggregate_kind,task,structure)
-SELECT sequence+1,entry_hash,decode(repeat('ff',32),'hex'),$1,gen_random_uuid(),actor_id,recorded_at,business_date,aggregate_kind,task,structure
+INSERT INTO claimgrind.ledger(sequence,previous_hash,entry_hash,installation_format,signature,operation_id,actor_id,recorded_at,business_date,aggregate_kind,task,structure,session_role)
+SELECT sequence+1,entry_hash,decode(repeat('ff',32),'hex'),$1,signature,gen_random_uuid(),actor_id,recorded_at,business_date,aggregate_kind,task,structure,session_role
 FROM claimgrind.ledger
 """
                                 [| box incompatibleFormat |]
@@ -171,7 +197,19 @@ FROM claimgrind.ledger
             expectSql "CC004" (Some "part_aggregate_owner") (fun () ->
                 append "FAMILY" (id 20) "THING" (id 11) 2L None None None false)
 
-        do! expectSql "CC002" None (fun () -> task { let! _ = clear "FAMILY" (id 10) in return () })
+        do!
+            expectSql "42501" None (fun () ->
+                task {
+                    let! _ = clear runtime "FAMILY" (id 10)
+                    return ()
+                })
+
+        do!
+            expectSql "CC002" None (fun () ->
+                task {
+                    let! _ = clear owner "FAMILY" (id 10)
+                    return ()
+                })
 
         let! untouched =
             DatabaseSession.rows
@@ -193,8 +231,8 @@ FROM claimgrind.ledger
 
         use! familyErasure = runtime.BeginTransactionAsync()
         do! append "FAMILY" (id 10) "THING" (id 11) 2L None (Some "FAMILY") (Some(id 10)) false
-        let! removed = clear "FAMILY" (id 10)
-        Expect.equal removed 1L "An accepted erasing effect clears exactly its owner"
+        let! removed = cleared (id 10)
+        Expect.equal removed 1L "The erasing append clears exactly its owner"
         do! familyErasure.CommitAsync()
 
         let! retained =
@@ -212,11 +250,11 @@ FROM claimgrind.ledger
         do! append "PERSON" (id 50) "THING" (id 50) 1L None None None true
         use! profileErasure = runtime.BeginTransactionAsync()
         do! append "PERSON" (id 50) "THING" (id 50) 2L None (Some "PROFILE") (Some(id 50)) false
-        let! removed = clear "PROFILE" (id 50)
-        Expect.equal removed 1L "The earlier profile is cleared"
+        let! removed = cleared (id 50)
+        Expect.equal removed 1L "The erasing append clears the earlier profile"
         do! profileErasure.CommitAsync()
         do! append "PERSON" (id 50) "THING" (id 50) 3L None None None true
-        let! removed = clear "PROFILE" (id 50)
+        let! removed = clear owner "PROFILE" (id 50)
         Expect.equal removed 0L "An old erasure does not authorize clearing its replacement"
 
         let directClear source () =

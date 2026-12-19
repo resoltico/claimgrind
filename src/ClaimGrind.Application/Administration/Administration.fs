@@ -16,13 +16,13 @@ type InitializationResult =
     | ExistingInstallation of Installation
 
 module internal LedgerAdministration =
-    let verify source masterKey expected cancellationToken =
-        Verification.verify source masterKey expected cancellationToken
+    let verify source masterKey expected witness observedAt cancellationToken =
+        Verification.verify source masterKey expected witness observedAt cancellationToken
 
     let head source masterKey cancellationToken =
         DatabaseSession.read source cancellationToken (fun connection ->
             task {
-                do! OwnerAdmission.require connection cancellationToken
+                do! AdministrationAdmission.require connection cancellationToken
                 let! installation = Baseline.require connection cancellationToken
 
                 use! _cipher =
@@ -42,6 +42,7 @@ module internal LedgerAdministration =
     let initialize
         source
         masterKey
+        (ledgerKey: LedgerSigningKey)
         productVersion
         timeZone
         (owner: InitialOwner)
@@ -62,6 +63,7 @@ module internal LedgerAdministration =
         Baseline.initializeWith
             source
             masterKey
+            ledgerKey
             timeZone
             (fun connection (installation: Installation) cipher zone ->
                 task {
@@ -69,7 +71,8 @@ module internal LedgerAdministration =
                     let! head, observed = Transactions.head connection token
 
                     let store =
-                        LedgerStore(source, installation, cipher, Transactions.timeouts) :> IStore
+                        LedgerStore(source, installation, cipher, ledgerKey, Transactions.timeouts)
+                        :> IStore
 
                     let calendar =
                         BusinessCalendar.calendar
@@ -78,6 +81,8 @@ module internal LedgerAdministration =
 
                     let services =
                         Service.create
+                            // Administration serves an operator, not a request; the ledger records who ran it.
+                            ignore
                             productVersion
                             installation.InstallationId
                             store
@@ -89,9 +94,11 @@ module internal LedgerAdministration =
                             connection,
                             installation,
                             cipher,
+                            ledgerKey,
                             head,
                             observed,
-                            token
+                            token,
+                            ignore
                         )
 
                     let! result =
@@ -117,6 +124,7 @@ module internal LedgerAdministration =
     let recoverOwner
         (source: NpgsqlDataSource)
         masterKey
+        (ledgerKey: LedgerSigningKey)
         productVersion
         (input: OwnerRecoveryInput)
         token
@@ -134,7 +142,7 @@ module internal LedgerAdministration =
                     token
                     (fun connection transaction ->
                         task {
-                            do! OwnerAdmission.require connection token
+                            do! AdministrationAdmission.require connection token
                             let! installation, zone = Baseline.requireWithZone connection token
 
                             use! cipher =
@@ -153,6 +161,13 @@ module internal LedgerAdministration =
                             if cipher.Generation <> reserved || not current then
                                 refuse OperatorFault.DataKeyInvalid
 
+                            do!
+                                Baseline.requireLedgerKey
+                                    connection
+                                    installation.InstallationId
+                                    ledgerKey
+                                    token
+
                             use encrypting =
                                 cipher.ForEncryption InstallationCipher.operationAllowance
 
@@ -161,9 +176,11 @@ module internal LedgerAdministration =
                                     connection,
                                     installation,
                                     encrypting,
+                                    ledgerKey,
                                     head,
                                     observed,
-                                    token
+                                    token,
+                                    ignore
                                 )
 
                             let! actorId =
@@ -183,11 +200,19 @@ module internal LedgerAdministration =
                                 | _ -> refuse OperatorFault.OwnerRecoveryRefused
 
                             let store =
-                                LedgerStore(source, installation, cipher, Transactions.timeouts)
+                                LedgerStore(
+                                    source,
+                                    installation,
+                                    cipher,
+                                    ledgerKey,
+                                    Transactions.timeouts
+                                )
                                 :> IStore
 
                             let services =
                                 Service.create
+                                    // Administration serves an operator, not a request; the ledger records who ran it.
+                                    ignore
                                     productVersion
                                     installation.InstallationId
                                     store
@@ -259,6 +284,7 @@ module internal AdministrationFailures =
         | RuntimeOpenFault.WitnessMismatch -> OperatorFault.WitnessMismatch
         | RuntimeOpenFault.InstallationInvalid -> OperatorFault.InstallationInvalid
         | RuntimeOpenFault.DataKeyInvalid -> OperatorFault.DataKeyInvalid
+        | RuntimeOpenFault.LedgerKeyMismatch -> OperatorFault.LedgerKeyMismatch
         | RuntimeOpenFault.HeadMismatch -> OperatorFault.HeadMismatch
         | RuntimeOpenFault.Unavailable -> OperatorFault.Unavailable
         | RuntimeOpenFault.Cancelled -> OperatorFault.Cancelled
@@ -304,7 +330,19 @@ module internal AdministrationFailures =
 
 /// The owner administration process supplies its connection; runtime composition does not expose it.
 [<Sealed>]
-type Administration(connectionString: string, productVersion: string, masterKey: MasterKey) =
+type Administration
+    (
+        connectionString: string,
+        productVersion: string,
+        masterKey: MasterKey,
+        ?ledgerKey: LedgerSigningKey
+    ) =
+    /// Only commands that append to the ledger need the signing key.
+    let signing () =
+        ledgerKey
+        |> Option.defaultWith (fun () ->
+            raise (OperatorFaultException OperatorFault.LedgerKeyFileRequired))
+
     let source =
         let settings =
             try
@@ -373,6 +411,7 @@ type Administration(connectionString: string, productVersion: string, masterKey:
         LedgerAdministration.initialize
             source
             masterKey
+            (signing ())
             productVersion
             timeZone
             owner
@@ -384,23 +423,57 @@ type Administration(connectionString: string, productVersion: string, masterKey:
         LedgerAdministration.initialize
             source
             masterKey
+            (signing ())
             productVersion
             timeZone
             owner
             InitializationResult.Initialized
             (fun connection installation token ->
                 task {
-                    do! Baseline.requireBootstrap installation connection token
+                    let! ledger =
+                        Baseline.ledgerVerifier connection installation.InstallationId token
+
+                    do! Baseline.requireBootstrap installation ledger connection token
 
                     return InitializationResult.ExistingInstallation installation
                 })
             cancellationToken
 
     member _.RecoverOwner(input, cancellationToken) =
-        LedgerAdministration.recoverOwner source masterKey productVersion input cancellationToken
+        LedgerAdministration.recoverOwner
+            source
+            masterKey
+            (signing ())
+            productVersion
+            input
+            cancellationToken
 
-    member _.Verify(expected, cancellationToken) =
-        LedgerAdministration.verify source masterKey expected cancellationToken
+    /// With the recovery witness connection, verify also requires the anchored trail position.
+    member _.Verify(expected, witnessConnection: string option, observedAt, cancellationToken) =
+        task {
+            match witnessConnection with
+            | None ->
+                return!
+                    LedgerAdministration.verify
+                        source
+                        masterKey
+                        expected
+                        None
+                        observedAt
+                        cancellationToken
+            | Some witnessConnection ->
+                InstallationCheck.transport (NpgsqlConnectionStringBuilder witnessConnection)
+                use witness = InstallationCheck.dataSource witnessConnection
+
+                return!
+                    LedgerAdministration.verify
+                        source
+                        masterKey
+                        expected
+                        (Some witness)
+                        observedAt
+                        cancellationToken
+        }
 
     member _.Rebuild(expected, handle, cancellationToken) =
         ProjectionRebuild.rebuild source masterKey expected handle cancellationToken
@@ -454,7 +527,7 @@ type Administration(connectionString: string, productVersion: string, masterKey:
             token
             (fun connection transaction ->
                 task {
-                    do! OwnerAdmission.require connection token
+                    do! AdministrationAdmission.require connection token
                     let! _ = Transactions.configure connection Transactions.timeouts token
                     let! _ = Transactions.head connection token
                     do! RegisterMaintenanceStore.requireActive handle connection token

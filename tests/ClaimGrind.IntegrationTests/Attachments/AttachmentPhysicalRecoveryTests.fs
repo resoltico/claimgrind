@@ -128,7 +128,7 @@ let private restoreCases (database: PostgresFixture.Database) port expected newe
     task {
         use administrative =
             NpgsqlDataSource.Create(
-                endpoint database port (PostgresFixture.ownerConnectionString database)
+                endpoint database port (PostgresFixture.adminConnectionString database)
             )
 
         use runtime =
@@ -174,7 +174,13 @@ let private restoreCases (database: PostgresFixture.Database) port expected newe
             "The isolated promoted cluster admits its independent matching checkpoint"
 
         let! verified =
-            Verification.verify administrative database.MasterKey (Some expected) token
+            Verification.verify
+                administrative
+                database.MasterKey
+                (Some expected)
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         Expect.equal
             (position verified)
@@ -188,6 +194,7 @@ let private restoreCases (database: PostgresFixture.Database) port expected newe
                         runtime,
                         database.Installation,
                         database.Cipher,
+                        PostgresFixture.ledgerKey,
                         Transactions.timeouts
                     )
                     :> IStore
@@ -456,7 +463,7 @@ let private probeGapAndProcessKills
             let installation = trusted.InstallationId
 
             let main port =
-                endpoint database port (PostgresFixture.ownerConnectionString database)
+                endpoint database port (PostgresFixture.adminConnectionString database)
 
             let privateText = AdministrationProcess.privateText directory
             let approvedCutoff = trusted.ExpiredBefore.Value.AddMinutes(1.)
@@ -746,6 +753,7 @@ let private probeGapAndProcessKills
                     earlyRuntime,
                     database.Installation,
                     cipher,
+                    PostgresFixture.ledgerKey,
                     Transactions.timeouts,
                     witness = (witness, prepared)
                 )
@@ -890,6 +898,7 @@ let private probeGapAndProcessKills
                     lateRuntime,
                     database.Installation,
                     lateCipher,
+                    PostgresFixture.ledgerKey,
                     Transactions.timeouts,
                     witness = (witness, activeTarget)
                 )
@@ -1028,8 +1037,9 @@ let private qualifyWitnessedRestore
     (witnessDatabase: Testcontainers.PostgreSql.PostgreSqlContainer)
     =
     task {
+        // The recovered digest is authorized on a simulated business day two days ahead.
         let! runtimeConnection, witnessConnection =
-            PostgresFixture.setupWitness witnessDatabase token
+            PostgresFixture.setupWitnessForSimulatedDays witnessDatabase token
 
         use witnessOwner = NpgsqlDataSource.Create witnessConnection
         let installation = database.Installation
@@ -1053,6 +1063,7 @@ let private qualifyWitnessedRestore
                 database.RuntimeSource,
                 installation,
                 database.Cipher,
+                PostgresFixture.ledgerKey,
                 Transactions.timeouts,
                 caseReferenceEntropy = (fun () -> Array.zeroCreate CaseReference.EntropyBytes),
                 witness = (witness, enrolled)
@@ -1171,7 +1182,8 @@ let private qualifyWitnessedRestore
             }
 
         let! weakerCheckpoint = checkpoint database
-        let approvedCutoff = DateTimeOffset.UtcNow
+        // Storage refuses a frontier past its present; later approvals add up to two minutes.
+        let approvedCutoff = DateTimeOffset.UtcNow.AddMinutes(-3.)
 
         let unsettled =
             {
@@ -1218,6 +1230,7 @@ let private qualifyWitnessedRestore
                 settings
                 runtimeConnection
                 database.MasterKey
+                PostgresFixture.ledgerKey
                 token
 
         use host = opened |> Result.defaultWith (string >> failtest)
@@ -1226,6 +1239,7 @@ let private qualifyWitnessedRestore
         let! waiting =
             host.WithActor(
                 database.Fixture.Owner,
+                ignore,
                 token,
                 fun services ->
                     Service.operationGet
@@ -1253,6 +1267,7 @@ let private qualifyWitnessedRestore
         let! beforeExpiry =
             host.WithActor(
                 database.Fixture.Owner,
+                ignore,
                 token,
                 fun services -> Service.operationGet services unsettled token
             )
@@ -1269,6 +1284,7 @@ let private qualifyWitnessedRestore
                 database.RuntimeSource,
                 installation,
                 database.Cipher,
+                PostgresFixture.ledgerKey,
                 Transactions.timeouts,
                 witness = (witness, enrolled)
             )
@@ -1352,8 +1368,14 @@ let private qualifyWitnessedRestore
 
         do! loseCommit "external fence" witnessConnection 1 fence
         do! fence witnessOwner
-        let! stale = witness.Acknowledge(enrolled, token)
-        Expect.isFalse stale "The old primary cannot acknowledge a disclosure after the fence"
+
+        let! stale =
+            witness.Acknowledge(enrolled, { Id = 1L; Hash = Array.zeroCreate 32 }, token)
+
+        Expect.equal
+            stale
+            WitnessAdmission.Inactive
+            "The old primary cannot acknowledge a disclosure after the fence"
 
         do! promote database "before_witnessed_disclosure" 5433
         do! promote database "after_witnessed_disclosure" 5434
@@ -1365,7 +1387,7 @@ let private qualifyWitnessedRestore
             task {
                 let source =
                     NpgsqlDataSource.Create(
-                        endpoint database port (PostgresFixture.ownerConnectionString database)
+                        endpoint database port (PostgresFixture.adminConnectionString database)
                     )
 
                 let! _ =
@@ -1411,6 +1433,12 @@ let private qualifyWitnessedRestore
         let! late, lateHistory = prepare 5434
         use late = late
 
+        // The digest test clock is DDL, so it is installed by an owner-level session.
+        use lateOwner =
+            NpgsqlDataSource.Create(
+                endpoint database 5434 (PostgresFixture.ownerTamperConnection database.Container)
+            )
+
         let replaceLostTarget port bindExternally expected =
             task {
                 do! promote database "after_witnessed_disclosure" port
@@ -1429,7 +1457,7 @@ let private qualifyWitnessedRestore
                         token
 
                 let targetConnection =
-                    endpoint database port (PostgresFixture.ownerConnectionString database)
+                    endpoint database port (PostgresFixture.adminConnectionString database)
 
                 do!
                     loseCommit
@@ -1592,6 +1620,7 @@ let private qualifyWitnessedRestore
                 let! blocked =
                     host.WithActor(
                         fixture.Owner,
+                        ignore,
                         token,
                         fun _ -> failtest "Fenced actor work must never enter the callback"
                     )
@@ -1705,7 +1734,7 @@ let private qualifyWitnessedRestore
                 token
 
         let primaryConnection =
-            endpoint database 5434 (PostgresFixture.ownerConnectionString database)
+            endpoint database 5434 (PostgresFixture.adminConnectionString database)
 
         let refuseLateGap stage =
             task {
@@ -1961,10 +1990,11 @@ let private qualifyWitnessedRestore
                 restoredEndpoint
                 runtimeConnection
                 database.MasterKey
+                PostgresFixture.ledgerKey
                 token
 
         use restoredHost = restoredHost |> Result.defaultWith (string >> failtest)
-        do! runDigest late restoredHost dispatchDate 12
+        do! runDigest lateOwner restoredHost dispatchDate 12
         let! whilePaused = sent ()
         Expect.equal whilePaused 1L "A verification host in maintenance makes no relay attempt"
 
@@ -2017,6 +2047,7 @@ let private qualifyWitnessedRestore
         let! expired =
             restoredHost.WithActor(
                 fixture.Owner,
+                ignore,
                 token,
                 fun services -> Service.operationGet services unsettled token
             )
@@ -2030,8 +2061,8 @@ let private qualifyWitnessedRestore
             (Some(Outcome.Succeeded OperationLookupResult.NotAccepted))
             "The inherited frontier makes the formerly pending operation's absence final"
 
-        do! runDigest late restoredHost (dispatchDate.AddDays(-1)) 12
-        do! runDigest late restoredHost dispatchDate 12
+        do! runDigest lateOwner restoredHost (dispatchDate.AddDays(-1)) 12
+        do! runDigest lateOwner restoredHost dispatchDate 12
         let! suppressed = sent ()
 
         Expect.equal
@@ -2039,9 +2070,9 @@ let private qualifyWitnessedRestore
             1L
             "The recovered host suppresses the old dispatch day and a backward clock"
 
-        do! runDigest late restoredHost (dispatchDate.AddDays 1) 6
-        do! runDigest late restoredHost (dispatchDate.AddDays 1) 12
-        do! runDigest late restoredHost (dispatchDate.AddDays 1) 12
+        do! runDigest lateOwner restoredHost (dispatchDate.AddDays 1) 6
+        do! runDigest lateOwner restoredHost (dispatchDate.AddDays 1) 12
+        do! runDigest lateOwner restoredHost (dispatchDate.AddDays 1) 12
         let! later = sent ()
 
         Expect.equal
@@ -2079,6 +2110,7 @@ let private qualifyWitnessedRestore
         let! extension =
             restoredHost.WithActor(
                 fixture.Owner,
+                ignore,
                 token,
                 fun services -> Service.executeSubmission services extensionDraft token
             )
@@ -2142,8 +2174,8 @@ let private decisionRace (source: NpgsqlDataSource) gapFirst =
             DatabaseSession.execute
                 first
                 """INSERT INTO claimgrind_witness.installations(
-                       installation,generation,primary_id,system_id,timeline,disclosure_lsn,admitted_sequence,admitted_hash)
-                   VALUES($1,$2,$3,19,'00000001','0/100',1,decode(repeat('00',32),'hex'))"""
+                       installation,generation,primary_id,system_id,timeline,disclosure_lsn,admitted_sequence,admitted_hash,trail_months)
+                   VALUES($1,$2,$3,19,'00000001','0/100',1,decode(repeat('00',32),'hex'),24)"""
                 [| box installation; box generation; box target |]
                 token
 
@@ -2254,8 +2286,8 @@ let private supersessionRace (source: NpgsqlDataSource) replacementFirst =
                 first
                 """INSERT INTO claimgrind_witness.installations(
                        installation,generation,primary_id,system_id,timeline,disclosure_lsn,latest_occurrence,latest_dispatch,suppress_through,
-                       admitted_sequence,admitted_hash,expiry_floor_ticks)
-                   VALUES($1,$2,$3,19,'00000001','0/100','2029-12-31','2030-01-01','2030-01-02',2,decode(repeat('00',32),'hex'),1000)"""
+                       admitted_sequence,admitted_hash,expiry_floor_ticks,trail_months)
+                   VALUES($1,$2,$3,19,'00000001','0/100','2029-12-31','2030-01-01','2030-01-02',2,decode(repeat('00',32),'hex'),1000,24)"""
                 [| box installation; box generation; box primary |]
                 token
 
@@ -2434,6 +2466,19 @@ let private supersessionRace (source: NpgsqlDataSource) replacementFirst =
             Expect.isTrue
                 ordinaryFence
                 "The unused ID can begin an ordinary restore from the active generation"
+
+        let! nextTrail =
+            call
+                first
+                """SELECT i.trail_generation=2 AND a.prior_trail_generation=1
+                   FROM claimgrind_witness.installations i
+                   JOIN claimgrind_witness.activations a USING (installation)
+                   WHERE i.installation=$1"""
+                [| box installation |]
+
+        Expect.isTrue
+            nextTrail
+            "A restore that records a disclosure gap starts the next witnessed trail"
     }
 
 [<Tests>]

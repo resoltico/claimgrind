@@ -232,6 +232,7 @@ let private snapshot (database: PostgresFixture.Database) =
 
         let facade =
             Service.create
+                ignore
                 BuildIdentity.current.Version
                 database.Fixture.InstallationId
                 (store :> IStore)

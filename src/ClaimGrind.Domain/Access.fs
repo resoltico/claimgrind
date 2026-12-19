@@ -334,19 +334,24 @@ module Access =
         [ RecordGroup.Registration; RecordGroup.Decision ]
         |> List.map (fun group -> group, correctionCapability group)
 
-    let visibility principal (view: AccessView) =
+    let visibility principal (installation: InstallationAccessView) =
+        let view = installation.View
+
         if not (validActor principal view) then
             None
         elif can principal view Capability.ReadCase Scope.Installation then
             Some CaseVisibility.Every
-        elif view.HasScopedCases then
+        elif installation.HasScopedCases then
             Some CaseVisibility.Scoped
         else
             None
 
-    /// The caller has already authorized ReadCase for a specific case in this view.
-    let visibilityForAuthorizedCase principal (view: AccessView) =
+    /// The visibility under which one case loaded into this view is read, or None when the view
+    /// does not authorize reading it.
+    let caseVisibility principal (view: AccessView) caseId =
         if can principal view Capability.ReadCase Scope.Installation then
-            CaseVisibility.Every
+            Some CaseVisibility.Every
+        elif can principal view Capability.ReadCase (Scope.Case caseId) then
+            Some CaseVisibility.Scoped
         else
-            CaseVisibility.Scoped
+            None

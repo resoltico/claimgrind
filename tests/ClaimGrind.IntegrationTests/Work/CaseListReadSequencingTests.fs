@@ -38,7 +38,7 @@ let private withCases check =
 
     let provisioned =
         Service.provisionOwner
-            admin
+            (StoreFixtures.operatorCore database.Fixture principal)
             (operationId 2)
             {
                 DisplayName = "Reader"
@@ -73,6 +73,7 @@ let private withCases check =
 
     let core principal =
         Service.create
+            ignore
             "synthetic"
             database.Fixture.InstallationId
             database.Fixture.Store
@@ -94,6 +95,7 @@ let private withCases check =
                     database.RuntimeSource,
                     database.Installation,
                     database.Cipher,
+                    PostgresFixture.ledgerKey,
                     Transactions.timeouts,
                     caseReferenceEntropy = draw
                 )

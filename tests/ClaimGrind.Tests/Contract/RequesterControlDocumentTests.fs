@@ -158,7 +158,6 @@ let tests =
                             { TaskBuilders.access with
                                 Installation = installation
                                 Cases = Map.ofList [ selected, scoped ]
-                                HasScopedCases = not scoped.IsEmpty
                             }
 
                         let maintenance =

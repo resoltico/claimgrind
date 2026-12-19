@@ -75,12 +75,13 @@ module internal InstallationStatus =
     let read (source: NpgsqlDataSource) masterKey token =
         DatabaseSession.read source token (fun connection ->
             task {
-                do! OwnerAdmission.require connection token
+                do! AdministrationAdmission.require connection token
                 let! installation = Baseline.require connection token
-                do! Baseline.requireBootstrap installation connection token
 
-                use! _cipher =
+                use! cipher =
                     Baseline.loadCipher connection installation.InstallationId masterKey token
+
+                do! Baseline.requireBootstrap installation cipher.Ledger connection token
 
                 return! readConnection connection installation token
             })

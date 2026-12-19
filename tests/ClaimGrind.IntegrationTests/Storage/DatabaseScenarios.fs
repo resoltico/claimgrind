@@ -42,9 +42,13 @@ let internal sql (database: PostgresFixture.Database) text =
         return ()
     }
 
-/// Reset only a newly owned fixture before exercising a fresh installation.
+/// Reset only a newly owned fixture before exercising a fresh installation: the schema is
+/// provisioned again, as the provisioner leaves it, with no installation in it. The connection
+/// is a superuser session in the owner role.
 let internal resetForInitialization (connection: Npgsql.NpgsqlConnection) =
     task {
+        use! transaction = connection.BeginTransactionAsync(token)
+
         let! _ =
             DatabaseSession.execute
                 connection
@@ -52,7 +56,21 @@ let internal resetForInitialization (connection: Npgsql.NpgsqlConnection) =
                 [||]
                 token
 
-        return ()
+        do! PostgresFixture.applyBaseline connection token
+        do! transaction.CommitAsync(token)
+    }
+
+/// Whether `initialize` has installed anything in the provisioned schema.
+let internal installed (connection: Npgsql.NpgsqlConnection) =
+    task {
+        let! rows =
+            DatabaseSession.rows
+                connection
+                "SELECT EXISTS(SELECT FROM claimgrind.installation) OR EXISTS(SELECT FROM claimgrind.ledger)"
+                [||]
+                token
+
+        return DatabaseSession.value<bool> 0 rows.Head
     }
 
 let internal refused action message =
@@ -107,7 +125,13 @@ let internal populated (database: PostgresFixture.Database) =
     }
 
 let internal verify (database: PostgresFixture.Database) =
-    Verification.verify database.OwnerSource database.MasterKey None token
+    Verification.verify
+        database.AdminSource
+        database.MasterKey
+        None
+        None
+        System.DateTimeOffset.UtcNow
+        token
 
 let internal erasureFixture (database: PostgresFixture.Database) =
     task {
@@ -180,9 +204,10 @@ let internal concurrentInitialization (database: PostgresFixture.Database) =
 
         use setup =
             new Administration(
-                PostgresFixture.ownerConnectionString database,
+                PostgresFixture.adminConnectionString database,
                 BuildIdentity.current.Version,
-                database.MasterKey
+                database.MasterKey,
+                PostgresFixture.ledgerKey
             )
 
         let attempts =
@@ -217,7 +242,7 @@ let internal concurrentInitialization (database: PostgresFixture.Database) =
                     if not waiting then
                         do! System.Threading.Tasks.Task.Delay 50
 
-            let! present = Baseline.exists blocker token
+            let! present = installed blocker
             namespacePresent <- present
         finally
             transaction.Rollback()
@@ -245,33 +270,35 @@ let internal concurrentInitialization (database: PostgresFixture.Database) =
             "The admitted tuple is the successful initializer's tuple"
     }
 
+/// The provisioner applies the baseline and its identity in one transaction: a late failure,
+/// here a missing role the baseline grants to, leaves no schema, identity or extension behind.
 let internal initializationRollback (database: PostgresFixture.Database) =
     task {
         use! connection = database.OwnerSource.OpenConnectionAsync()
-        do! resetForInitialization connection
+
+        let! _ =
+            DatabaseSession.execute
+                connection
+                "DROP SCHEMA claimgrind CASCADE; DROP EXTENSION pg_trgm"
+                [||]
+                token
         // Only fixture role changes use the bootstrap superuser.
         use! bootstrap = database.SuperuserSource.OpenConnectionAsync()
 
         let! _ =
             DatabaseSession.execute
                 bootstrap
-                "DROP OWNED BY claimgrind_runtime; DROP ROLE claimgrind_runtime"
+                "DROP OWNED BY claimgrind_admin; DROP ROLE claimgrind_admin"
                 [||]
                 token
 
         do!
             refused
-                (fun () ->
-                    SchemaAdministration.initialize
-                        database.OwnerSource
-                        database.MasterKey
-                        "Etc/UTC"
-                        (fun _ _ _ -> System.Threading.Tasks.Task.FromResult(()))
-                        token)
-                "Missing runtime role makes the baseline fail after DDL"
+                (fun () -> PostgresFixture.provisionSchema database.SuperuserSource token)
+                "Missing administration role makes the baseline fail after DDL"
 
         let! present = Baseline.exists connection token
-        Expect.isFalse present "Failed installation leaves no namespace or identity"
+        Expect.isFalse present "Failed provisioning leaves no namespace or identity"
 
         let! moduleRows =
             DatabaseSession.rows
@@ -282,22 +309,25 @@ let internal initializationRollback (database: PostgresFixture.Database) =
 
         Expect.isFalse
             (DatabaseSession.value<bool> 0 moduleRows.Head)
-            "The extension created by the failed installation rolls back with its schema"
-
-        let! _ =
-            DatabaseSession.execute bootstrap "CREATE ROLE claimgrind_runtime LOGIN" [||] token
+            "The extension created by the failed provisioning rolls back with its schema"
 
         let! _ =
             DatabaseSession.execute
                 bootstrap
-                "GRANT CONNECT ON DATABASE postgres TO claimgrind_runtime"
+                "CREATE ROLE claimgrind_admin LOGIN NOINHERIT PASSWORD 'synthetic-admin-only'; GRANT CONNECT, TEMPORARY ON DATABASE postgres TO claimgrind_admin"
                 [||]
                 token
 
+        do! PostgresFixture.provisionSchema database.SuperuserSource token
+        // Pooled connections still carry the dropped role's identity.
+        use admin =
+            Npgsql.NpgsqlDataSource.Create(PostgresFixture.adminConnectionString database)
+
         let! _ =
             SchemaAdministration.initialize
-                database.OwnerSource
+                admin
                 database.MasterKey
+                PostgresFixture.ledgerKey
                 "Etc/UTC"
                 (fun _ _ _ -> System.Threading.Tasks.Task.FromResult(()))
                 token

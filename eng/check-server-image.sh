@@ -35,6 +35,8 @@ docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
     apk info -e icu-data-full icu-libs tzdata ca-certificates-bundle >/dev/null
     test -s /usr/share/zoneinfo/Europe/Riga
     test -s /etc/ssl/certs/ca-certificates.crt
+    # The shared writer socket directory is sticky so the front cannot replace the writer socket.
+    test "$(stat -c %a /run/claimgrind-writer)" = 1777
     test -f /app/claimgrind-server.dll
     test -f /app/claimgrind-server.runtimeconfig.json
     test ! -e /app/claimgrind-server

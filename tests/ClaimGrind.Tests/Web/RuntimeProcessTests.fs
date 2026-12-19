@@ -128,7 +128,7 @@ let private connectionAndPermitProblems () =
                         [ connectionSetting, connection; permits, "bad" ],
                         invalidPermit :: withoutValidPermits
                     ] do
-                    let! all = startupProblems settings [ "serve" ]
+                    let! all = startupProblems settings [ "serve-writer" ]
 
                     let selected =
                         all
@@ -265,7 +265,7 @@ let tests =
                         "Undeclared commands use structured usage"
                 })
             testCaseAsync
-                "empty serve environment reports every required setting"
+                "empty serve environment reports every required front setting"
                 (async {
                     let! status, output, errors = invokeWith [] [ "serve" ] |> Async.AwaitTask
 
@@ -290,14 +290,51 @@ let tests =
 
                     Expect.equal
                         (Set.ofList problems)
-                        (WebSettings.required
+                        (WebSettings.frontRequired
                          |> List.map (fun setting -> WebSettings.token setting, "SETTING_REQUIRED")
                          |> Set.ofList)
                         "Every missing setting is present"
 
                     Expect.equal
                         problems.Length
-                        WebSettings.required.Length
+                        WebSettings.frontRequired.Length
+                        "Each missing setting occurs once"
+                })
+            testCaseAsync
+                "empty serve-writer environment reports every required writer setting"
+                (async {
+                    let! status, output, errors =
+                        invokeWith [] [ "serve-writer" ] |> Async.AwaitTask
+
+                    Expect.equal
+                        (status, output)
+                        (78, "")
+                        "Configuration failure is sent exclusively to stderr"
+
+                    use fault = JsonDocument.Parse errors
+
+                    Expect.equal
+                        (fault.RootElement.GetProperty("kind").GetString())
+                        "STARTUP_FAILURE"
+                        "Declared envelope"
+
+                    let problems =
+                        fault.RootElement.GetProperty("problems").EnumerateArray()
+                        |> Seq.map (fun problem ->
+                            problem.GetProperty("setting").GetString() |> nonNull,
+                            problem.GetProperty("code").GetString())
+                        |> List.ofSeq
+
+                    Expect.equal
+                        (Set.ofList problems)
+                        (WebSettings.writerRequired
+                         |> List.map (fun setting -> WebSettings.token setting, "SETTING_REQUIRED")
+                         |> Set.ofList)
+                        "Every missing setting is present"
+
+                    Expect.equal
+                        problems.Length
+                        WebSettings.writerRequired.Length
                         "Each missing setting occurs once"
                 })
             testCaseAsync

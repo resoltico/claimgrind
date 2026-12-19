@@ -463,6 +463,7 @@ let grantScopes (fixture: Fixture) =
                             LedgerReads.findOperation
                                 tx
                                 (CaseFixtures.operationId (id fixture 632)))
+                    Requester = ignore
                     CancellationToken = token
                 }
 

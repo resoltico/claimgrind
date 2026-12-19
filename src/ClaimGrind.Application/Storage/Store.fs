@@ -16,6 +16,8 @@ open ClaimGrind.Application.Contracts
 type internal ReadOperation<'result> =
     {
         Work: ReadTx -> Task<'result>
+        /// Receives the requester's actor once the snapshot resolves it.
+        Requester: ActorId -> unit
         CancellationToken: CancellationToken
     }
 
@@ -24,15 +26,19 @@ type internal WriteOperation<'result> =
     {
         Work: WriteTx -> Task<Verdict<'result>>
         RequiresEncryption: bool
+        /// Receives the requester's actor once the snapshot resolves it.
+        Requester: ActorId -> unit
         CancellationToken: CancellationToken
     }
 
 /// Read-only requester status in one snapshot.
-[<NoComparison>]
+[<NoEquality; NoComparison>]
 type internal ContextQuery =
     {
         Principal: PrincipalKey
         Credential: (PrincipalKey * VerifiedCredential) option
+        /// Receives the actor currently bound to the principal.
+        Requester: ActorId -> unit
         CancellationToken: CancellationToken
     }
 

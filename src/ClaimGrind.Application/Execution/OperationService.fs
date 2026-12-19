@@ -459,6 +459,7 @@ module internal OperationService =
         services.Store.Write
             {
                 RequiresEncryption = true
+                Requester = services.RequesterResolved
                 CancellationToken = token
                 Work =
                     fun tx ->
@@ -481,6 +482,7 @@ module internal OperationService =
             let! result =
                 services.Store.Read
                     {
+                        Requester = services.RequesterResolved
                         CancellationToken = token
                         Work =
                             fun tx ->
@@ -546,6 +548,7 @@ module internal OperationService =
             let! result =
                 services.Store.Read
                     {
+                        Requester = services.RequesterResolved
                         CancellationToken = token
                         Work = observe
                     }
@@ -768,6 +771,7 @@ module internal OperationService =
                             let! result =
                                 services.Store.Read
                                     {
+                                        Requester = services.RequesterResolved
                                         CancellationToken = ct
                                         Work =
                                             fun tx ->
@@ -852,6 +856,7 @@ module internal OperationService =
         services.Store.Write
             {
                 WriteOperation.RequiresEncryption = true
+                Requester = services.RequesterResolved
                 CancellationToken = token
                 Work = fun tx -> provisionOwnerInTransaction services tx operationId profile roles
             }

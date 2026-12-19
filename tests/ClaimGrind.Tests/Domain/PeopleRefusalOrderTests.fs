@@ -30,7 +30,6 @@ let private actor principal actorId roles cases : AccessView =
                 }
         Installation = roles
         Cases = Map.ofList cases
-        HasScopedCases = not cases.IsEmpty
         HasAssignedRoles = not roles.IsEmpty || not cases.IsEmpty
         RequesterStatus = None
     }

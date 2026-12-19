@@ -108,7 +108,13 @@ let private retarget () =
             use proxy = new RetargetingProxy(nonNull settings.Host, settings.Port)
             settings.Host <- "127.0.0.1"
             settings.Port <- proxy.Port
-            let! opened = Runtime.openConnection settings.ConnectionString first.MasterKey token
+
+            let! opened =
+                Runtime.openConnection
+                    settings.ConnectionString
+                    first.MasterKey
+                    PostgresFixture.ledgerKey
+                    token
 
             use runtime =
                 opened
@@ -132,6 +138,7 @@ let private retarget () =
                     store.Read
                         {
                             Work = (fun tx -> PeopleReads.actorCount tx ())
+                            Requester = ignore
                             CancellationToken = token
                         }
 
@@ -165,6 +172,7 @@ let private retarget () =
                                 PrincipalKey.human "https://issuer.example/" "unknown"
                                 |> Result.defaultWith (fun _ -> failtest "principal")
                             Credential = None
+                            Requester = ignore
                             CancellationToken = token
                         }
 
@@ -313,7 +321,11 @@ let private retarget () =
                 let settingsB = connection second
 
                 let! openedB =
-                    Runtime.openConnection settingsB.ConnectionString second.MasterKey token
+                    Runtime.openConnection
+                        settingsB.ConnectionString
+                        second.MasterKey
+                        PostgresFixture.ledgerKey
+                        token
 
                 use runtimeB =
                     openedB |> Result.defaultWith (fun _ -> failtest "Matching B admission")
@@ -335,6 +347,7 @@ let private retarget () =
                     (Runtime.store runtimeB).Read
                         {
                             Work = (fun tx -> PeopleReads.actorCount tx ())
+                            Requester = ignore
                             CancellationToken = token
                         }
 
@@ -365,7 +378,11 @@ let private retargetConfirmation () =
                 settings.Port <- proxy.Port
 
                 let! admitted =
-                    Runtime.openConnection settings.ConnectionString first.MasterKey token
+                    Runtime.openConnection
+                        settings.ConnectionString
+                        first.MasterKey
+                        PostgresFixture.ledgerKey
+                        token
 
                 use runtime =
                     admitted |> Result.defaultWith (fun fault -> failtestf "Admission: %A" fault)

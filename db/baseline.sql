@@ -1,11 +1,15 @@
 -- ClaimGrind installation baseline.
 --
--- Applied by `claimgrind-server initialize` as the schema owner, inside one transaction, to a
--- database that has no `claimgrind` schema. The administration tool inserts the `installation`
--- settings, including the disclosure retention period, and the baseline identity in that transaction.
+-- Applied once by the database provisioner as the NOLOGIN schema owner (a superuser session with
+-- SET ROLE claimgrind_owner), inside one transaction, to a database that has no `claimgrind` schema.
+-- The provisioner records this file's SHA-256 in `baseline_identity` in the same transaction.
+-- `claimgrind-server initialize`, connected as `claimgrind_admin`, later inserts the `installation`
+-- settings, the ledger seal and the first owner; it runs no DDL.
 --
--- The role `claimgrind_runtime` must already exist (cluster roles are an operator concern, not a
--- schema concern). It is the only role the HTTPS service connects as.
+-- The roles `claimgrind_runtime` and `claimgrind_admin` must already exist (cluster roles are an
+-- operator concern, not a schema concern). The HTTPS service connects as the runtime role and
+-- administration as the admin role; neither owns any object, so neither can change the schema or
+-- disable its triggers.
 --
 -- Integer domains: sequences and revisions are 1 .. 2^53-1 so every value is an exact JSON
 -- number in every client (I-JSON, RFC 7493). Checks below encode format invariants only:
@@ -23,15 +27,17 @@
 CREATE EXTENSION pg_trgm WITH SCHEMA public VERSION '1.6';
 
 CREATE SCHEMA claimgrind;
-COMMENT ON SCHEMA claimgrind IS 'claimgrind-format-2-payment-bindings';
+COMMENT ON SCHEMA claimgrind IS 'claimgrind-format-5-witness-anchor';
 REVOKE ALL ON SCHEMA claimgrind FROM PUBLIC;
+-- Functions created by the owner, now or by any later hand-applied change, grant PUBLIC nothing.
+ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
 -- PostgreSQL already guarantees well-formed UTF-8 and excludes U+0000. I-JSON also excludes
 -- noncharacters; this permanent representability check deliberately permits admission-policy
 -- violations such as length, whitespace or directional formatting in retained business text.
 CREATE FUNCTION claimgrind.is_interchange_text(value text)
 RETURNS boolean LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
-SET search_path = pg_catalog
+SET search_path = pg_catalog, pg_temp
 AS $$ SELECT value COLLATE "C" !~ U&'[\FDD0-\FDEF\FFFE\FFFF\+01FFFE\+01FFFF\+02FFFE\+02FFFF\+03FFFE\+03FFFF\+04FFFE\+04FFFF\+05FFFE\+05FFFF\+06FFFE\+06FFFF\+07FFFE\+07FFFF\+08FFFE\+08FFFF\+09FFFE\+09FFFF\+0AFFFE\+0AFFFF\+0BFFFE\+0BFFFF\+0CFFFE\+0CFFFF\+0DFFFE\+0DFFFF\+0EFFFE\+0EFFFF\+0FFFFE\+0FFFFF\+10FFFE\+10FFFF]' $$;
 
 CREATE TABLE claimgrind.baseline_identity (
@@ -43,7 +49,7 @@ CREATE TABLE claimgrind.baseline_identity (
 
 CREATE TABLE claimgrind.installation (
     singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
-    installation_format smallint NOT NULL CHECK (installation_format = 2),
+    installation_format smallint NOT NULL CHECK (installation_format = 3),
     installation_id uuid NOT NULL
         CHECK (installation_id <> '00000000-0000-0000-0000-000000000000'),
     -- Immutable canonical IANA identifier, validated by the administration tool.
@@ -53,7 +59,16 @@ CREATE TABLE claimgrind.installation (
         AND business_time_zone !~ '[[:cntrl:]]'
     ),
     wrapped_data_key bytea NOT NULL CHECK (octet_length(wrapped_data_key)=92),
+    -- DER SubjectPublicKeyInfo of the ECDSA P-256 key that signs every ledger entry.
+    ledger_public_key bytea NOT NULL CHECK (octet_length(ledger_public_key)=91),
     created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+
+-- The seal key is derived from the ledger signing key. Only the owner and its definer functions
+-- read it, so the runtime credential alone cannot append to the ledger.
+CREATE TABLE claimgrind.ledger_seal (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    seal_key bytea NOT NULL CHECK (octet_length(seal_key)=32)
 );
 
 CREATE TABLE claimgrind.encryption_generations (
@@ -65,7 +80,7 @@ CREATE UNIQUE INDEX one_active_encryption_generation ON claimgrind.encryption_ge
 
 -- The application supplies a conservative count before any business transaction.
 CREATE FUNCTION claimgrind.reserve_encryptions(p_generation uuid,p_count bigint)
-RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
     WITH spent AS (
         UPDATE claimgrind.encryption_generations
         SET reserved=reserved+p_count
@@ -119,7 +134,7 @@ CREATE TABLE claimgrind.register_maintenance (
 INSERT INTO claimgrind.register_maintenance(singleton,generation,pause_id) VALUES (true,0,NULL);
 
 CREATE FUNCTION claimgrind.recovery_publication_successor()
-RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     IF NEW.publication_generation<>OLD.publication_generation+1 THEN
         RAISE EXCEPTION 'recovery publication must immediately follow its predecessor' USING ERRCODE='CC005';
@@ -130,12 +145,50 @@ $$;
 CREATE TRIGGER recovery_publication_successor BEFORE UPDATE OF publication_generation
 ON claimgrind.register_maintenance FOR EACH ROW EXECUTE FUNCTION claimgrind.recovery_publication_successor();
 
+-- Divergences found by continuous verification. Each record pauses the register in the same
+-- transaction, so writes stop until an operator investigates and resumes. Records are permanent.
+CREATE TABLE claimgrind.divergences (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    detected_at timestamptz NOT NULL DEFAULT clock_timestamp() CHECK (isfinite(detected_at)),
+    audit_check text NOT NULL CHECK (audit_check ~ '^[A-Z][A-Z_]{0,63}$'),
+    finding text NOT NULL CHECK (finding ~ '^[A-Z][A-Z_]{0,63}$'),
+    sequence bigint CHECK (sequence BETWEEN 1 AND 9007199254740991),
+    detected_by name NOT NULL DEFAULT session_user,
+    maintenance_generation bigint NOT NULL CHECK (maintenance_generation BETWEEN 1 AND 9007199254740991)
+);
+CREATE FUNCTION claimgrind.permanent_divergence()
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+BEGIN RAISE EXCEPTION 'recorded divergences are permanent' USING ERRCODE='CC003'; END;
+$$;
+CREATE TRIGGER divergences_guard_rows BEFORE UPDATE OR DELETE ON claimgrind.divergences FOR EACH ROW EXECUTE FUNCTION claimgrind.permanent_divergence();
+CREATE TRIGGER divergences_guard_truncate BEFORE TRUNCATE ON claimgrind.divergences FOR EACH STATEMENT EXECUTE FUNCTION claimgrind.permanent_divergence();
+
+-- Records a divergence and pauses the register if it is not already paused. The caller names the
+-- check and the finding in the core's vocabulary; this function only stores them.
+CREATE FUNCTION claimgrind.record_divergence(p_check text,p_finding text,p_sequence bigint)
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE current claimgrind.register_maintenance;
+BEGIN
+    SELECT * INTO STRICT current FROM claimgrind.register_maintenance FOR UPDATE;
+    IF current.pause_id IS NULL THEN
+        UPDATE claimgrind.register_maintenance
+        SET generation=current.generation+1,pause_id=gen_random_uuid()
+        RETURNING * INTO current;
+    END IF;
+    INSERT INTO claimgrind.divergences(audit_check,finding,sequence,maintenance_generation)
+    VALUES (p_check,p_finding,p_sequence,current.generation);
+    RETURN current.generation;
+END;
+$$;
+
 -- One immutable root and its ordered part versions advance the installation head.
 CREATE TABLE claimgrind.ledger (
     sequence bigint PRIMARY KEY CHECK (sequence BETWEEN 1 AND 9007199254740991),
     previous_hash bytea NOT NULL CHECK (octet_length(previous_hash)=32),
     entry_hash bytea NOT NULL UNIQUE CHECK (octet_length(entry_hash)=32),
-    installation_format smallint NOT NULL CHECK (installation_format=2),
+    installation_format smallint NOT NULL CHECK (installation_format=3),
+    -- IEEE P1363 ECDSA P-256 signature of entry_hash under installation.ledger_public_key.
+    signature bytea NOT NULL CHECK (octet_length(signature)=64),
     operation_id uuid NOT NULL UNIQUE CHECK (operation_id<>'00000000-0000-0000-0000-000000000000'),
     actor_id uuid CHECK (actor_id<>'00000000-0000-0000-0000-000000000000'),
     recorded_at timestamptz NOT NULL CHECK (recorded_at BETWEEN TIMESTAMPTZ '0001-01-01T00:00:00Z' AND TIMESTAMPTZ '9999-12-31T23:59:59.999999Z'),
@@ -143,6 +196,8 @@ CREATE TABLE claimgrind.ledger (
     aggregate_kind text NOT NULL CHECK (aggregate_kind IN ('FAMILY','PERSON')),
     task text COLLATE "C" NOT NULL CHECK (task ~ $task$\A[a-z]+(\.[a-z][A-Za-z]*)+\Z$task$),
     structure jsonb NOT NULL CHECK (jsonb_typeof(structure)='object'),
+    -- The database login that appended the entry; recorded by the append, not by the caller.
+    session_role text COLLATE "C" NOT NULL CHECK (session_role<>''),
     CHECK ((aggregate_kind='PERSON')=(business_date IS NULL)),
     CONSTRAINT ledger_family_actor CHECK (actor_id IS NOT NULL OR aggregate_kind='PERSON')
 );
@@ -255,7 +310,7 @@ CREATE TABLE claimgrind.ledger_head (
 INSERT INTO claimgrind.ledger_head(sequence,entry_hash) VALUES(0,decode(repeat('00',32),'hex'));
 
 CREATE FUNCTION claimgrind.lock_ledger_head(OUT sequence bigint,OUT entry_hash bytea,OUT observed_at timestamptz)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     SELECT h.sequence,h.entry_hash INTO STRICT sequence,entry_hash FROM claimgrind.ledger_head h WHERE singleton FOR UPDATE;
     observed_at:=clock_timestamp();
@@ -263,7 +318,7 @@ END;
 $$;
 
 CREATE FUNCTION claimgrind.expiry_frontier_monotonic()
-RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     IF OLD.expired_before_ticks IS NOT NULL AND
        (NEW.expired_before_ticks IS NULL OR NEW.expired_before_ticks<OLD.expired_before_ticks) THEN
@@ -276,11 +331,16 @@ CREATE TRIGGER expiry_frontier_monotonic BEFORE UPDATE OF expired_before_ticks O
 FOR EACH ROW EXECUTE FUNCTION claimgrind.expiry_frontier_monotonic();
 
 CREATE FUNCTION claimgrind.advance_expiry_frontier(p_ticks bigint)
-RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE current_ticks bigint;
 BEGIN
     IF p_ticks IS NULL OR p_ticks NOT BETWEEN 0 AND 3155378975999999999 THEN
         RAISE EXCEPTION 'invalid expiry frontier' USING ERRCODE='CC005';
+    END IF;
+    -- A frontier never passes the present, so no caller can expire operations not yet issued.
+    -- .NET ticks count 100 ns from 0001-01-01; the Unix epoch is 621355968000000000 ticks.
+    IF p_ticks>(extract(epoch FROM clock_timestamp())*10000000)::bigint+621355968000000000 THEN
+        RAISE EXCEPTION 'expiry frontier cannot pass the present' USING ERRCODE='CC005';
     END IF;
     SELECT expired_before_ticks INTO STRICT current_ticks FROM claimgrind.ledger_head WHERE singleton FOR UPDATE;
     UPDATE claimgrind.ledger_head SET expired_before_ticks=GREATEST(current_ticks,p_ticks) WHERE singleton
@@ -290,13 +350,13 @@ END;
 $$;
 
 CREATE FUNCTION claimgrind.json_shape(value jsonb,names text[])
-RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
+RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
     SELECT jsonb_typeof(value)='object' AND
        (SELECT array_agg(key ORDER BY key) FROM jsonb_object_keys(value) key)=
        (SELECT array_agg(name ORDER BY name) FROM unnest(names) name)
 $$;
 CREATE FUNCTION claimgrind.immutable_ledger_row()
-RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 BEGIN RAISE EXCEPTION 'accepted operation structure is immutable' USING ERRCODE='CC003'; END;
 $$;
 CREATE TRIGGER ledger_guard_rows BEFORE UPDATE OR DELETE ON claimgrind.ledger FOR EACH ROW EXECUTE FUNCTION claimgrind.immutable_ledger_row();
@@ -306,17 +366,20 @@ CREATE TRIGGER effects_guard_truncate BEFORE TRUNCATE ON claimgrind.ledger_effec
 CREATE TRIGGER link_coverage_guard_rows BEFORE UPDATE OR DELETE ON claimgrind.ledger_link_coverage FOR EACH ROW EXECUTE FUNCTION claimgrind.immutable_ledger_row();
 CREATE TRIGGER link_coverage_guard_truncate BEFORE TRUNCATE ON claimgrind.ledger_link_coverage FOR EACH STATEMENT EXECUTE FUNCTION claimgrind.immutable_ledger_row();
 
--- The owner-only repair function sets this transaction-local gate after checking the
--- permanent accepting identity. Append and erasure never set it.
+-- The repair function, which runs as the owner, opens this gate for its own transaction after
+-- checking the permanent accepting identity. No role has privileges on the table, so no caller
+-- can open the gate by any setting or login. Append and erasure never open it.
+CREATE TABLE claimgrind.attachment_repair_gate (
+    transaction_id xid8 PRIMARY KEY
+);
 CREATE FUNCTION claimgrind.attachment_repair_active()
-RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
-    SELECT current_setting('claimgrind.attachment_repair',true)='on'
-       AND session_user=(SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname='claimgrind')
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+    SELECT EXISTS(SELECT 1 FROM claimgrind.attachment_repair_gate WHERE transaction_id=pg_current_xact_id())
        AND EXISTS(SELECT 1 FROM claimgrind.register_maintenance WHERE pause_id IS NOT NULL)
 $$;
 
 CREATE FUNCTION claimgrind.new_operation_child()
-RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     IF TG_TABLE_NAME='attachment_blobs' AND claimgrind.attachment_repair_active() THEN
         RETURN NEW;
@@ -336,7 +399,7 @@ CREATE TRIGGER attachment_blobs_insert_guard BEFORE INSERT ON claimgrind.attachm
 CREATE TRIGGER attachment_references_insert_guard BEFORE INSERT ON claimgrind.attachment_references FOR EACH ROW EXECUTE FUNCTION claimgrind.new_operation_child();
 
 CREATE FUNCTION claimgrind.attachment_private_insert()
-RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     IF EXISTS(SELECT 1 FROM claimgrind.ledger_effects e
               WHERE e.erases_kind='FAMILY' AND e.erases_id=NEW.case_id) THEN
@@ -357,7 +420,7 @@ CREATE TRIGGER attachment_blobs_private_insert BEFORE INSERT ON claimgrind.attac
 CREATE TRIGGER attachment_references_private_insert BEFORE INSERT ON claimgrind.attachment_references FOR EACH ROW EXECUTE FUNCTION claimgrind.attachment_private_insert();
 
 CREATE FUNCTION claimgrind.attachment_payload_guard()
-RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     IF TG_OP<>'UPDATE' THEN
         RAISE EXCEPTION 'attachment evidence rows are never removed' USING ERRCODE='CC003';
@@ -393,7 +456,7 @@ CREATE TRIGGER attachment_references_protect BEFORE UPDATE OR DELETE ON claimgri
 CREATE TRIGGER attachment_references_no_truncate BEFORE TRUNCATE ON claimgrind.attachment_references FOR EACH STATEMENT EXECUTE FUNCTION claimgrind.attachment_payload_guard();
 
 CREATE FUNCTION claimgrind.part_revision_chain()
-RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 DECLARE prior claimgrind.ledger_effects%ROWTYPE;
 BEGIN
     SELECT * INTO prior FROM claimgrind.ledger_effects WHERE part_kind=NEW.part_kind AND part_id=NEW.part_id ORDER BY revision DESC LIMIT 1;
@@ -413,7 +476,7 @@ $$;
 CREATE TRIGGER part_revision_chain BEFORE INSERT ON claimgrind.ledger_effects FOR EACH ROW EXECUTE FUNCTION claimgrind.part_revision_chain();
 
 CREATE FUNCTION claimgrind.compartment_guard()
-RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 DECLARE last_reference integer;
 BEGIN
     IF TG_OP<>'UPDATE' THEN RAISE EXCEPTION 'compartments are never removed' USING ERRCODE='CC003'; END IF;
@@ -440,7 +503,7 @@ CREATE TRIGGER compartments_guard_rows BEFORE UPDATE OR DELETE ON claimgrind.led
 CREATE TRIGGER compartments_guard_truncate BEFORE TRUNCATE ON claimgrind.ledger_compartments FOR EACH STATEMENT EXECUTE FUNCTION claimgrind.compartment_guard();
 
 CREATE FUNCTION claimgrind.complete_attachment_effect(root_sequence bigint)
-RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 DECLARE effect claimgrind.ledger_effects%ROWTYPE; link claimgrind.attachment_references%ROWTYPE; blob claimgrind.attachment_blobs%ROWTYPE;
         compartment_present boolean; erased boolean; introduces boolean;
 BEGIN
@@ -500,7 +563,7 @@ $$;
 CREATE FUNCTION claimgrind.repair_attachment_payload(
     p_family uuid,p_blob uuid,p_sequence bigint,p_index integer,
     p_length bigint,p_digest bytea,p_payload bytea
-) RETURNS boolean LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE affected integer;
 BEGIN
     PERFORM claimgrind.lock_ledger_head();
@@ -522,14 +585,14 @@ BEGIN
         RETURN false;
     END IF;
 
-    PERFORM set_config('claimgrind.attachment_repair','on',true);
+    INSERT INTO claimgrind.attachment_repair_gate VALUES(pg_current_xact_id());
     INSERT INTO claimgrind.attachment_blobs AS b(case_id,blob_id,operation_sequence,effect_index,length,digest,payload)
     VALUES(p_family,p_blob,p_sequence,p_index,p_length,p_digest,p_payload)
     ON CONFLICT (case_id,blob_id) DO UPDATE
       SET length=excluded.length,digest=excluded.digest,payload=excluded.payload
       WHERE (b.operation_sequence,b.effect_index)=(p_sequence,p_index) AND b.payload IS NOT NULL;
     GET DIAGNOSTICS affected = ROW_COUNT;
-    PERFORM set_config('claimgrind.attachment_repair','off',true);
+    DELETE FROM claimgrind.attachment_repair_gate WHERE transaction_id=pg_current_xact_id();
     IF affected=1 THEN
         PERFORM claimgrind.complete_attachment_effect(p_sequence);
     END IF;
@@ -538,7 +601,7 @@ END;
 $$;
 
 CREATE FUNCTION claimgrind.complete_operation()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE root claimgrind.ledger%ROWTYPE; root_sequence bigint; first_effect claimgrind.ledger_effects%ROWTYPE; n integer; ordinals integer[];
 BEGIN
     IF TG_TABLE_NAME='ledger' THEN root_sequence:=NEW.sequence; ELSE root_sequence:=NEW.operation_sequence; END IF;
@@ -587,22 +650,40 @@ CREATE TABLE claimgrind.case_attachments (
     FOREIGN KEY(case_id,attachment_id) REFERENCES claimgrind.attachment_references(case_id,attachment_id)
 );
 
-CREATE FUNCTION claimgrind.append_operation(p_installation uuid,p_sequence bigint,p_previous_hash bytea,p_hash bytea,p_format smallint,p_operation uuid,p_actor uuid,p_recorded_at timestamptz,p_business_date date,p_aggregate_kind text,p_task text,p_structure jsonb,p_effects jsonb,p_compartments jsonb,p_attachment_payload bytea DEFAULT NULL)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+-- HMAC-SHA-256 (RFC 2104) for keys of at most one 64-byte block.
+CREATE FUNCTION claimgrind.hmac_sha256(p_key bytea,p_message bytea)
+RETURNS bytea LANGUAGE plpgsql IMMUTABLE STRICT SET search_path=pg_catalog,pg_temp AS $$
+DECLARE block bytea:=p_key||decode(repeat('00',64-octet_length(p_key)),'hex'); inner_pad bytea:=block; outer_pad bytea:=block; n integer;
+BEGIN
+    IF octet_length(p_key)>64 THEN RAISE EXCEPTION 'seal key exceeds one block' USING ERRCODE='CC004'; END IF;
+    FOR n IN 0..63 LOOP
+        inner_pad:=set_byte(inner_pad,n,get_byte(block,n) # 54);
+        outer_pad:=set_byte(outer_pad,n,get_byte(block,n) # 92);
+    END LOOP;
+    RETURN sha256(outer_pad||sha256(inner_pad||p_message));
+END $$;
+
+-- Accepts one sealed operation. Callers reach it only through the two appends below, which run
+-- as the schema owner; it has no grants of its own.
+CREATE FUNCTION claimgrind.accept_operation(p_installation uuid,p_sequence bigint,p_previous_hash bytea,p_hash bytea,p_format smallint,p_operation uuid,p_actor uuid,p_recorded_at timestamptz,p_business_date date,p_aggregate_kind text,p_task text,p_structure jsonb,p_effects jsonb,p_compartments jsonb,p_attachment_payload bytea,p_signature bytea,p_seal bytea)
+RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 DECLARE head claimgrind.ledger_head%ROWTYPE; item jsonb; n integer;
         effect claimgrind.ledger_effects%ROWTYPE; attachment_link jsonb; blob_identity uuid; related_case uuid;
         blob_length bigint; blob_digest bytea; consumed_payload boolean:=false;
 BEGIN
+    IF p_seal IS NULL OR p_hash IS NULL OR p_seal IS DISTINCT FROM claimgrind.hmac_sha256((SELECT seal_key FROM claimgrind.ledger_seal WHERE singleton),p_hash) THEN
+        RAISE EXCEPTION 'operation is not sealed by the ledger key' USING ERRCODE='CC004';
+    END IF;
     SELECT * INTO STRICT head FROM claimgrind.ledger_head WHERE singleton FOR UPDATE;
     IF p_sequence<>head.sequence+1 OR p_previous_hash<>head.entry_hash THEN RAISE EXCEPTION 'operation does not extend the current head' USING ERRCODE='CC001'; END IF;
-    IF p_installation IS DISTINCT FROM (SELECT installation_id FROM claimgrind.installation) OR p_format<>2
+    IF p_installation IS DISTINCT FROM (SELECT installation_id FROM claimgrind.installation) OR p_format<>3
        OR NOT claimgrind.json_shape(p_structure,ARRAY['binding','retained']) OR jsonb_typeof(p_structure->'binding') IS DISTINCT FROM 'object' OR jsonb_typeof(p_structure->'retained') IS DISTINCT FROM 'object'
        OR jsonb_typeof(p_effects) IS DISTINCT FROM 'array' OR jsonb_typeof(p_compartments) IS DISTINCT FROM 'array'
        OR jsonb_array_length(p_effects) NOT BETWEEN 1 AND 50 OR jsonb_array_length(p_compartments)>2 THEN
         RAISE EXCEPTION 'invalid operation envelope' USING ERRCODE='CC004';
     END IF;
-    INSERT INTO claimgrind.ledger(sequence,previous_hash,entry_hash,installation_format,operation_id,actor_id,recorded_at,business_date,aggregate_kind,task,structure)
-        VALUES(p_sequence,p_previous_hash,p_hash,p_format,p_operation,p_actor,p_recorded_at,p_business_date,p_aggregate_kind,p_task,p_structure);
+    INSERT INTO claimgrind.ledger(sequence,previous_hash,entry_hash,installation_format,signature,operation_id,actor_id,recorded_at,business_date,aggregate_kind,task,structure,session_role)
+        VALUES(p_sequence,p_previous_hash,p_hash,p_format,p_signature,p_operation,p_actor,p_recorded_at,p_business_date,p_aggregate_kind,p_task,p_structure,session_user);
     FOR n IN 0..jsonb_array_length(p_effects)-1 LOOP
         item:=p_effects->n;
         IF jsonb_typeof(item) IS DISTINCT FROM 'object' OR NOT item ?& ARRAY['aggregate','part','revision']
@@ -697,21 +778,46 @@ BEGIN
     IF p_attachment_payload IS NOT NULL AND NOT consumed_payload THEN
         RAISE EXCEPTION 'attachment payload requires an accepting effect' USING ERRCODE='CC004';
     END IF;
+    -- An accepted erasure clears what it covers in the same transaction; no caller can clear
+    -- private contents on its own.
+    FOR effect IN SELECT * FROM claimgrind.ledger_effects
+                    WHERE operation_sequence=p_sequence AND erases_kind IS NOT NULL ORDER BY effect_index LOOP
+        PERFORM claimgrind.clear_owner(effect.erases_kind,effect.erases_id);
+    END LOOP;
     UPDATE claimgrind.ledger_head SET sequence=p_sequence,entry_hash=p_hash WHERE singleton;
+END;
+$$;
+
+-- Application appends always name the acting person; operator authority has no actor.
+CREATE FUNCTION claimgrind.append_operation(p_installation uuid,p_sequence bigint,p_previous_hash bytea,p_hash bytea,p_format smallint,p_operation uuid,p_actor uuid,p_recorded_at timestamptz,p_business_date date,p_aggregate_kind text,p_task text,p_structure jsonb,p_effects jsonb,p_compartments jsonb,p_attachment_payload bytea,p_signature bytea,p_seal bytea)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    IF p_actor IS NULL THEN
+        RAISE EXCEPTION 'application operations require an acting person' USING ERRCODE='CC004';
+    END IF;
+    PERFORM claimgrind.accept_operation(p_installation,p_sequence,p_previous_hash,p_hash,p_format,p_operation,p_actor,p_recorded_at,p_business_date,p_aggregate_kind,p_task,p_structure,p_effects,p_compartments,p_attachment_payload,p_signature,p_seal);
+END;
+$$;
+
+-- Operator authority appends only through administration.
+CREATE FUNCTION claimgrind.append_operator_operation(p_installation uuid,p_sequence bigint,p_previous_hash bytea,p_hash bytea,p_format smallint,p_operation uuid,p_recorded_at timestamptz,p_aggregate_kind text,p_task text,p_structure jsonb,p_effects jsonb,p_compartments jsonb,p_signature bytea,p_seal bytea)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    PERFORM claimgrind.accept_operation(p_installation,p_sequence,p_previous_hash,p_hash,p_format,p_operation,NULL,p_recorded_at,NULL,p_aggregate_kind,p_task,p_structure,p_effects,p_compartments,NULL,p_signature,p_seal);
 END;
 $$;
 
 -- One selection owns the relationship dependencies covered by either endpoint.
 CREATE FUNCTION claimgrind.erasure_relationships(case_identity uuid)
 RETURNS SETOF claimgrind.ledger_link_dependencies
-LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
+LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
     SELECT d.* FROM claimgrind.ledger_link_dependencies d
       WHERE case_identity IN (d.source_case_id,d.target_case_id);
 $$;
 
 -- An old eraser cannot clear private data accepted after its frontier.
 CREATE FUNCTION claimgrind.clear_owner(target_kind text,target_id uuid)
-RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE frontier bigint; erase_index integer; erased bigint; covered bigint; removed_dependencies bigint;
 BEGIN
     SELECT operation_sequence,effect_index INTO frontier,erase_index FROM claimgrind.ledger_effects
@@ -870,7 +976,7 @@ CREATE INDEX actors_display_name ON claimgrind.actors USING gin (display_name_se
 CREATE INDEX actors_contact ON claimgrind.actors USING gin (contact_search public.gin_trgm_ops);
 
 CREATE FUNCTION claimgrind.digest_observed_at()
-RETURNS timestamptz LANGUAGE sql VOLATILE SET search_path=pg_catalog AS $$
+RETURNS timestamptz LANGUAGE sql VOLATILE SET search_path=pg_catalog,pg_temp AS $$
     SELECT clock_timestamp()
 $$;
 
@@ -902,7 +1008,7 @@ CREATE INDEX digest_runs_pending ON claimgrind.digest_runs(deadline) WHERE outco
 CREATE INDEX digest_runs_retention ON claimgrind.digest_runs(authorized_date);
 
 CREATE FUNCTION claimgrind.digest_attempt_guard()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     IF TG_OP='INSERT' THEN
         UPDATE claimgrind.digest_retention
@@ -925,7 +1031,7 @@ CREATE TRIGGER digest_attempt_guard BEFORE INSERT OR UPDATE ON claimgrind.digest
 -- The caller has the ledger gate. Retain rows at the latest authorization
 -- date and retain a monotone cutoff for any older attempts this removes.
 CREATE FUNCTION claimgrind.prune_digest_attempts(p_before date,p_limit integer)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     WITH candidates AS MATERIALIZED (
         SELECT attempt_id,authorized_date FROM claimgrind.digest_runs,claimgrind.digest_retention
@@ -964,7 +1070,7 @@ CREATE TABLE claimgrind.access_request_generation (
 INSERT INTO claimgrind.access_request_generation DEFAULT VALUES;
 
 CREATE FUNCTION claimgrind.advance_access_request_generation()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     UPDATE claimgrind.access_request_generation SET generation=generation+1 WHERE singleton;
     RETURN NULL;
@@ -980,11 +1086,12 @@ CREATE TABLE claimgrind.disclosure_retention (
     months integer NOT NULL CHECK (months > 0)
 );
 
--- Operational disclosure evidence is independent of ledger order and case erasure.
+-- Operational disclosure evidence is independent of ledger order and case erasure. Each row is
+-- signed and sealed by the writer and hash-chained in id order; ids are gap-free chain positions
+-- assigned under the head lock, so id order is commit order.
 CREATE TABLE claimgrind.disclosure_trail (
-    id bigint GENERATED ALWAYS AS IDENTITY (MAXVALUE 9007199254740991)
-        PRIMARY KEY CHECK (id BETWEEN 1 AND 9007199254740991),
-    recorded_at timestamptz NOT NULL DEFAULT clock_timestamp() CHECK (isfinite(recorded_at)),
+    id bigint PRIMARY KEY CHECK (id BETWEEN 1 AND 9007199254740991),
+    recorded_at timestamptz NOT NULL CHECK (isfinite(recorded_at)),
     actor_id uuid NOT NULL CHECK (actor_id <> '00000000-0000-0000-0000-000000000000'),
     kind text COLLATE "C" NOT NULL CHECK (kind ~ '^[A-Z][A-Z_]*$'),
     case_id uuid CHECK (case_id <> '00000000-0000-0000-0000-000000000000'),
@@ -1008,8 +1115,21 @@ CREATE TABLE claimgrind.disclosure_trail (
             AND export_order IS NULL AND export_grouping IS NULL AND export_row_count IS NULL)
         OR (export_query IS NOT NULL AND export_filtered IS NOT NULL
             AND export_paged IS NOT NULL AND export_row_count IS NOT NULL AND export_row_count >= 0)
-    )
+    ),
+    event_id uuid NOT NULL UNIQUE CHECK (event_id <> '00000000-0000-0000-0000-000000000000'),
+    content_digest bytea NOT NULL CHECK (octet_length(content_digest)=32),
+    signature bytea NOT NULL CHECK (octet_length(signature)=64),
+    previous_hash bytea NOT NULL CHECK (octet_length(previous_hash)=32),
+    entry_hash bytea NOT NULL CHECK (octet_length(entry_hash)=32)
 );
+
+-- The chain head: the last appended position and its hash. Genesis is position 0 with zero bytes.
+CREATE TABLE claimgrind.disclosure_head (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    id bigint NOT NULL CHECK (id BETWEEN 0 AND 9007199254740991),
+    entry_hash bytea NOT NULL CHECK (octet_length(entry_hash)=32)
+);
+INSERT INTO claimgrind.disclosure_head(id,entry_hash) VALUES(0,decode(repeat('00',32),'hex'));
 
 CREATE INDEX disclosure_trail_recorded ON claimgrind.disclosure_trail(recorded_at,id);
 CREATE INDEX disclosure_trail_actor ON claimgrind.disclosure_trail(actor_id,recorded_at,id);
@@ -1017,7 +1137,7 @@ CREATE INDEX disclosure_trail_case ON claimgrind.disclosure_trail(case_id,record
 CREATE INDEX disclosure_trail_kind ON claimgrind.disclosure_trail(kind,recorded_at,id);
 
 CREATE FUNCTION claimgrind.disclosure_guard()
-RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     IF TG_RELID='claimgrind.disclosure_trail'::regclass AND TG_OP='DELETE'
        AND current_setting('claimgrind.disclosure_pruning',true)='on'
@@ -1040,7 +1160,7 @@ CREATE FUNCTION claimgrind.read_disclosure_trail(
     p_actor uuid, p_case uuid, p_kind text, p_from timestamptz, p_until timestamptz,
     p_before_time timestamptz, p_before_id bigint, p_through_id bigint, p_limit integer
 )
-RETURNS SETOF claimgrind.disclosure_trail LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+RETURNS SETOF claimgrind.disclosure_trail LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
     SELECT t.* FROM claimgrind.disclosure_trail t
     WHERE (p_actor IS NULL OR t.actor_id=p_actor)
       AND (p_case IS NULL OR t.case_id=p_case OR p_case=ANY(t.disclosed_cases))
@@ -1054,12 +1174,48 @@ RETURNS SETOF claimgrind.disclosure_trail LANGUAGE sql STABLE SECURITY DEFINER S
 $$;
 
 CREATE FUNCTION claimgrind.disclosure_trail_upper_bound()
-RETURNS bigint LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
-    SELECT coalesce(max(id),0) FROM claimgrind.disclosure_trail
+RETURNS bigint LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+    SELECT id FROM claimgrind.disclosure_head WHERE singleton
+$$;
+
+-- Appends one disclosure the writer signed and sealed. The seal is HMAC-SHA-256 under the ledger
+-- seal key over a domain prefix and the content digest, so the runtime credential alone cannot
+-- record evidence. The content digest and signature are checked by verify, which recomputes the
+-- digest from the stored fields. recorded_at is the database clock the writer read in this
+-- transaction; the bound refuses replayed seals.
+CREATE FUNCTION claimgrind.append_disclosure(
+    p_event uuid, p_recorded_at timestamptz, p_actor uuid, p_kind text, p_case uuid, p_attachment uuid,
+    p_outcome text, p_export_query text, p_export_filtered boolean, p_export_paged boolean,
+    p_export_order text, p_export_grouping text, p_export_row_count integer, p_disclosed_count integer,
+    p_disclosed_cases uuid[], p_disclosed_people uuid[], p_digest bytea, p_signature bytea, p_seal bytea,
+    OUT appended_id bigint, OUT appended_hash bytea)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE head_id bigint; head_hash bytea;
+BEGIN
+    IF p_digest IS NULL OR octet_length(p_digest)<>32 OR p_seal IS DISTINCT FROM claimgrind.hmac_sha256(
+           (SELECT seal_key FROM claimgrind.ledger_seal WHERE singleton),
+           convert_to('claimgrind disclosure seal v1','UTF8')||p_digest) THEN
+        RAISE EXCEPTION 'disclosure is not sealed by the ledger key' USING ERRCODE='CC004';
+    END IF;
+    IF p_recorded_at IS NULL OR p_recorded_at<clock_timestamp()-interval '5 minutes'
+       OR p_recorded_at>clock_timestamp()+interval '5 seconds' THEN
+        RAISE EXCEPTION 'disclosure time is outside the append window' USING ERRCODE='CC005';
+    END IF;
+    SELECT h.id,h.entry_hash INTO STRICT head_id,head_hash FROM claimgrind.disclosure_head h WHERE singleton FOR UPDATE;
+    appended_id:=head_id+1;
+    appended_hash:=sha256(convert_to('claimgrind disclosure chain v1','UTF8')||head_hash||p_digest);
+    INSERT INTO claimgrind.disclosure_trail(id,recorded_at,actor_id,kind,case_id,attachment_id,outcome,
+        export_query,export_filtered,export_paged,export_order,export_grouping,export_row_count,
+        disclosed_count,disclosed_cases,disclosed_people,event_id,content_digest,signature,previous_hash,entry_hash)
+    VALUES(appended_id,p_recorded_at,p_actor,p_kind,p_case,p_attachment,p_outcome,
+        p_export_query,p_export_filtered,p_export_paged,p_export_order,p_export_grouping,p_export_row_count,
+        p_disclosed_count,p_disclosed_cases,p_disclosed_people,p_event,p_digest,p_signature,head_hash,appended_hash);
+    UPDATE claimgrind.disclosure_head SET id=appended_id,entry_hash=appended_hash WHERE singleton;
+END;
 $$;
 
 CREATE FUNCTION claimgrind.prune_disclosure_trail(p_cutoff timestamptz, p_months integer)
-RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE retention integer; removed bigint; prior_marker text;
 BEGIN
     SELECT months INTO STRICT retention FROM claimgrind.disclosure_retention WHERE singleton;
@@ -1068,12 +1224,19 @@ BEGIN
         RAISE EXCEPTION 'invalid disclosure retention cutoff' USING ERRCODE='CC005';
     END IF;
 
+    -- Pruning removes only a prefix of the chain and keeps its newest expired row as the boundary,
+    -- so verify can tell pruning from deletion. One pruner at a time.
+    PERFORM pg_advisory_xact_lock(hashtext('claimgrind.disclosure_trail.prune'));
     -- Scope the marker to this deletion. Rollback restores it if deletion fails.
     prior_marker:=current_setting('claimgrind.disclosure_pruning',true);
     PERFORM set_config('claimgrind.disclosure_pruning','on',true);
-    WITH candidates AS MATERIALIZED (
-        SELECT id FROM claimgrind.disclosure_trail
-        WHERE recorded_at<p_cutoff ORDER BY recorded_at,id LIMIT 128 FOR UPDATE SKIP LOCKED
+    WITH window_rows AS MATERIALIZED (
+        SELECT id,recorded_at FROM claimgrind.disclosure_trail ORDER BY id LIMIT 129
+    ), expired AS MATERIALIZED (
+        SELECT w.id FROM window_rows w
+        WHERE w.id < coalesce((SELECT min(f.id) FROM window_rows f WHERE f.recorded_at>=p_cutoff),9007199254740992)
+    ), candidates AS MATERIALIZED (
+        SELECT id FROM expired WHERE id < (SELECT max(id) FROM expired)
     )
     DELETE FROM claimgrind.disclosure_trail t USING candidates c WHERE t.id=c.id;
     GET DIAGNOSTICS removed=ROW_COUNT;
@@ -1184,6 +1347,26 @@ CREATE TABLE claimgrind.grants (
 
 CREATE INDEX grants_case ON claimgrind.grants (case_id) WHERE case_id IS NOT NULL;
 
+-- A grant row cites an accepted change of its own person. It cannot borrow an effect of another
+-- person or of a case, whichever role the application asks storage to project.
+CREATE FUNCTION claimgrind.grant_cites_own_person()
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM claimgrind.ledger_effects e
+        WHERE e.operation_sequence=NEW.granted_sequence
+          AND e.effect_index=NEW.granted_effect_index
+          AND e.part_kind='PERSON'
+          AND e.part_id=NEW.actor_id
+    ) THEN
+        RAISE EXCEPTION 'a grant must cite an accepted change of its own person'
+            USING ERRCODE='CC004',CONSTRAINT='grant_cites_own_person';
+    END IF;
+    RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER grant_cites_own_person AFTER INSERT OR UPDATE ON claimgrind.grants
+    FOR EACH ROW EXECUTE FUNCTION claimgrind.grant_cites_own_person();
+
 -- Resource-scoped access reads load an actor's installation grants (case_id IS NULL) and its
 -- grants on the one case a request targets, never the actor's whole grant set.
 CREATE INDEX grants_actor_case ON claimgrind.grants (actor_id, case_id);
@@ -1241,7 +1424,7 @@ CREATE INDEX sessions_principal ON claimgrind.sessions (principal_key,session_ke
 -- Deferred structural erasure safeguards check the final transaction, including every owned projection.
 -- Ordinary note removal is covered by its accepted note effect; rebuilding projections is allowed.
 CREATE FUNCTION claimgrind.projection_erasure_integrity()
-RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 DECLARE family_id uuid; root claimgrind.cases%ROWTYPE; erased boolean;
 BEGIN
     IF TG_TABLE_NAME='ledger_effects' THEN
@@ -1328,7 +1511,7 @@ CREATE CONSTRAINT TRIGGER case_attachments_erasure_integrity AFTER INSERT OR UPD
 CREATE CONSTRAINT TRIGGER accepted_family_erasure_integrity AFTER INSERT ON claimgrind.ledger_effects DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.erases_kind='FAMILY') EXECUTE FUNCTION claimgrind.projection_erasure_integrity();
 
 CREATE FUNCTION claimgrind.profile_erasure_integrity()
-RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     IF EXISTS(SELECT 1 FROM claimgrind.ledger_compartments c WHERE c.owner_kind=NEW.erases_kind AND c.owner_id=NEW.erases_id
         AND c.payload IS NOT NULL AND (c.operation_sequence,COALESCE((SELECT max(e.effect_index) FROM claimgrind.ledger_effects e WHERE e.operation_sequence=c.operation_sequence AND e.compartment=c.ordinal),-1))<(NEW.operation_sequence,NEW.effect_index))
@@ -1344,7 +1527,7 @@ CREATE CONSTRAINT TRIGGER accepted_profile_erasure_integrity AFTER INSERT ON cla
 -- Derived person rows must retain the private-presence shape proved by the latest immutable part.
 -- Profile presence is the compartment association, never a policy flag copied into retained JSON.
 CREATE FUNCTION claimgrind.actor_profile_integrity()
-RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 DECLARE identity uuid; actor claimgrind.actors%ROWTYPE; latest claimgrind.ledger_effects%ROWTYPE;
         last_private claimgrind.ledger_effects%ROWTYPE;
 BEGIN
@@ -1393,7 +1576,7 @@ GRANT USAGE ON SCHEMA claimgrind TO claimgrind_runtime;
 GRANT SELECT ON claimgrind.encryption_generations, claimgrind.recovery_generation, claimgrind.baseline_identity, claimgrind.installation, claimgrind.ledger_head, claimgrind.register_maintenance
     TO claimgrind_runtime;
 GRANT SELECT ON claimgrind.ledger,claimgrind.ledger_effects,claimgrind.ledger_compartments,claimgrind.ledger_link_dependencies,claimgrind.ledger_link_coverage,claimgrind.attachment_blobs,claimgrind.attachment_references,claimgrind.case_attachments TO claimgrind_runtime;
-GRANT EXECUTE ON FUNCTION claimgrind.append_operation(uuid,bigint,bytea,bytea,smallint,uuid,uuid,timestamptz,date,text,text,jsonb,jsonb,jsonb,bytea) TO claimgrind_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind.append_operation(uuid,bigint,bytea,bytea,smallint,uuid,uuid,timestamptz,date,text,text,jsonb,jsonb,jsonb,bytea,bytea,bytea) TO claimgrind_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON claimgrind.case_payment_totals TO claimgrind_runtime;
 GRANT SELECT, INSERT, UPDATE ON claimgrind.case_payments, claimgrind.cases, claimgrind.case_work, claimgrind.reminders, claimgrind.notes, claimgrind.case_parties, claimgrind.case_links, claimgrind.actors TO claimgrind_runtime;
 GRANT SELECT, INSERT, DELETE ON claimgrind.grants TO claimgrind_runtime;
@@ -1406,15 +1589,12 @@ GRANT EXECUTE ON FUNCTION claimgrind.reserve_encryptions(uuid,bigint) TO claimgr
 GRANT EXECUTE ON FUNCTION claimgrind.lock_ledger_head() TO claimgrind_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind.advance_expiry_frontier(bigint) TO claimgrind_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind.erasure_relationships(uuid) TO claimgrind_runtime;
-GRANT EXECUTE ON FUNCTION claimgrind.clear_owner(text,uuid) TO claimgrind_runtime;
 
 GRANT EXECUTE ON FUNCTION claimgrind.is_interchange_text(text) TO claimgrind_runtime;
-GRANT EXECUTE ON FUNCTION claimgrind.attachment_repair_active() TO claimgrind_runtime;
 
 
 GRANT SELECT ON claimgrind.access_request_generation, claimgrind.disclosure_retention TO claimgrind_runtime;
-GRANT INSERT(actor_id,kind,case_id,attachment_id,outcome,export_query,export_filtered,export_paged,export_order,export_grouping,export_row_count,disclosed_count,disclosed_cases,disclosed_people)
-    ON claimgrind.disclosure_trail TO claimgrind_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind.append_disclosure(uuid,timestamptz,uuid,text,uuid,uuid,text,text,boolean,boolean,text,text,integer,integer,uuid[],uuid[],bytea,bytea,bytea) TO claimgrind_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind.read_disclosure_trail(uuid,uuid,text,timestamptz,timestamptz,timestamptz,bigint,bigint,integer) TO claimgrind_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind.disclosure_trail_upper_bound() TO claimgrind_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind.prune_disclosure_trail(timestamptz,integer) TO claimgrind_runtime;
@@ -1427,3 +1607,58 @@ GRANT SELECT, INSERT, DELETE ON claimgrind.session_termination_results TO claimg
 GRANT SELECT, INSERT, DELETE ON claimgrind.sessions TO claimgrind_runtime;
 -- Session identity and original deadlines are immutable for runtime writers.
 GRANT UPDATE(protected_ticket,last_activity) ON claimgrind.sessions TO claimgrind_runtime;
+
+-- ---------------------------------------------------------------------------------------------
+-- Administration privileges. The admin login owns nothing: it cannot run DDL, disable or alter
+-- triggers, truncate, read the seal key or change the pinned ledger key. It appends only operator
+-- authority, through the sealed operator append, and rewrites rebuildable projections and the
+-- operational rows its commands own. Privileges are listed one by one; never ALL, which would
+-- include TRIGGER and TRUNCATE.
+-- ---------------------------------------------------------------------------------------------
+GRANT USAGE ON SCHEMA claimgrind TO claimgrind_admin;
+GRANT SELECT ON claimgrind.baseline_identity, claimgrind.installation, claimgrind.encryption_generations,
+    claimgrind.recovery_generation, claimgrind.restore_targets, claimgrind.restore_preparations,
+    claimgrind.register_maintenance, claimgrind.ledger, claimgrind.ledger_effects, claimgrind.ledger_compartments,
+    claimgrind.ledger_link_dependencies, claimgrind.ledger_link_coverage, claimgrind.ledger_head,
+    claimgrind.attachment_blobs, claimgrind.attachment_references, claimgrind.disclosure_retention,
+    claimgrind.disclosure_trail, claimgrind.disclosure_head, claimgrind.credential_publications, claimgrind.digest_retention,
+    claimgrind.digest_runs, claimgrind.access_request_generation, claimgrind.session_termination_results
+    TO claimgrind_admin;
+GRANT INSERT ON claimgrind.installation, claimgrind.ledger_seal, claimgrind.disclosure_retention,
+    claimgrind.restore_targets, claimgrind.restore_preparations TO claimgrind_admin;
+GRANT UPDATE(wrapped_data_key) ON claimgrind.installation TO claimgrind_admin;
+GRANT INSERT, UPDATE(active) ON claimgrind.encryption_generations TO claimgrind_admin;
+GRANT UPDATE(generation,primary_id,reopen_pending,credential_floor) ON claimgrind.recovery_generation TO claimgrind_admin;
+GRANT UPDATE(generation,pause_id,publication_generation) ON claimgrind.register_maintenance TO claimgrind_admin;
+GRANT INSERT, UPDATE(generation,confirmed_at) ON claimgrind.credential_publications TO claimgrind_admin;
+GRANT SELECT, INSERT, UPDATE, DELETE ON claimgrind.actors, claimgrind.cases, claimgrind.case_parties,
+    claimgrind.case_payments, claimgrind.case_payment_totals, claimgrind.case_work, claimgrind.reminders,
+    claimgrind.notes, claimgrind.case_links TO claimgrind_admin;
+GRANT SELECT, INSERT, DELETE ON claimgrind.grants, claimgrind.case_attachments TO claimgrind_admin;
+GRANT SELECT, DELETE ON claimgrind.access_request, claimgrind.sessions, claimgrind.browser_flows,
+    claimgrind.browser_session_cuts TO claimgrind_admin;
+GRANT SELECT, UPDATE(position) ON claimgrind.browser_flow_order TO claimgrind_admin;
+GRANT EXECUTE ON FUNCTION claimgrind.lock_ledger_head(), claimgrind.reserve_encryptions(uuid,bigint),
+    claimgrind.advance_expiry_frontier(bigint), claimgrind.is_interchange_text(text),
+    claimgrind.append_operator_operation(uuid,bigint,bytea,bytea,smallint,uuid,timestamptz,text,text,jsonb,jsonb,jsonb,bytea,bytea),
+    claimgrind.repair_attachment_payload(uuid,uuid,bigint,integer,bigint,bytea,bytea)
+    TO claimgrind_admin;
+
+-- ---------------------------------------------------------------------------------------------
+-- Auditor privileges. Continuous verification reads accepted history and its projections and can
+-- only record a divergence, which pauses the register. It cannot write, lock the ledger head or
+-- read the seal key, sessions or browser flows.
+-- ---------------------------------------------------------------------------------------------
+GRANT USAGE ON SCHEMA claimgrind TO claimgrind_auditor;
+GRANT SELECT ON claimgrind.baseline_identity, claimgrind.installation, claimgrind.encryption_generations,
+    claimgrind.recovery_generation, claimgrind.register_maintenance, claimgrind.divergences,
+    claimgrind.ledger, claimgrind.ledger_effects, claimgrind.ledger_compartments,
+    claimgrind.ledger_link_dependencies, claimgrind.ledger_link_coverage, claimgrind.ledger_head,
+    claimgrind.attachment_blobs, claimgrind.attachment_references, claimgrind.case_attachments,
+    claimgrind.disclosure_retention, claimgrind.disclosure_trail, claimgrind.disclosure_head,
+    claimgrind.actors, claimgrind.grants, claimgrind.cases, claimgrind.case_parties, claimgrind.case_payments,
+    claimgrind.case_payment_totals, claimgrind.case_work, claimgrind.reminders, claimgrind.notes,
+    claimgrind.case_links, claimgrind.access_request
+    TO claimgrind_auditor;
+GRANT EXECUTE ON FUNCTION claimgrind.record_divergence(text,text,bigint) TO claimgrind_auditor;
+GRANT SELECT ON claimgrind.divergences TO claimgrind_admin;

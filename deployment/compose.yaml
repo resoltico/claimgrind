@@ -9,12 +9,18 @@ services:
       POSTGRES_PASSWORD_FILE: /etc/claimgrind-postgres/superuser.password
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
     entrypoint: [/bin/bash, /etc/claimgrind-postgres-roles.sh, start]
-    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/claimgrind-postgres/server.pem, -c, ssl_key_file=/etc/claimgrind-postgres/server.key, -c, hba_file=/etc/claimgrind-postgres-hba.conf]
+    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/claimgrind-postgres/server.pem, -c, ssl_key_file=/etc/claimgrind-postgres/server.key, -c, ssl_ca_file=/etc/claimgrind-postgres/client-ca.pem, -c, hba_file=/etc/claimgrind-postgres-hba.conf, -c, ssl_min_protocol_version=TLSv1.3, -c, "log_connections=receipt,authentication,authorization"]
     volumes:
       - postgres-data:/var/lib/postgresql
       - type: bind
         source: ../db/restore-provider.sql
         target: /etc/claimgrind-restore-provider.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../db/baseline.sql
+        target: /etc/claimgrind-baseline.sql
         read_only: true
         bind:
           create_host_path: false
@@ -42,18 +48,24 @@ services:
         read_only: true
         bind:
           create_host_path: false
+    # The image's postgres user owns the server, its files and its socket; nothing runs as root.
+    user: "999:999"
+    read_only: true
     tmpfs:
-      - /var/run/postgresql:rw,noexec,nosuid,nodev,size=16m
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=999,gid=999,mode=0700
+      - /var/run/postgresql:rw,noexec,nosuid,nodev,size=16m,uid=999,gid=999,mode=0700
     cap_drop: [ALL]
-    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
     security_opt: ["no-new-privileges:true"]
+    networks: [storage]
     pids_limit: 512
-    # Health observes the listener, existing SQL roles and verified TLS logins.
+    # Health observes the listener, the provisioned roles and schema, and a verified runtime TLS login.
     healthcheck:
       test: [CMD, /bin/bash, /etc/claimgrind-postgres-roles.sh, ready]
-      interval: 2s
+      interval: 30s
       timeout: 8s
-      retries: 30
+      retries: 3
+      start_period: 120s
+      start_interval: 2s
     restart: unless-stopped
 
   witness:
@@ -63,7 +75,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD_FILE: /etc/claimgrind-witness/superuser.password
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
-    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/claimgrind-witness/server.pem, -c, ssl_key_file=/etc/claimgrind-witness/server.key]
+    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/claimgrind-witness/server.pem, -c, ssl_key_file=/etc/claimgrind-witness/server.key, -c, hba_file=/etc/claimgrind-witness-hba.conf, -c, ssl_min_protocol_version=TLSv1.3, -c, "log_connections=receipt,authentication,authorization"]
     volumes:
       - witness-data:/var/lib/postgresql
       - type: bind
@@ -84,17 +96,76 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./witness-hba.conf
+        target: /etc/claimgrind-witness-hba.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    # The image's postgres user owns the server, its files and its socket; nothing runs as root.
+    user: "999:999"
+    read_only: true
     tmpfs:
-      - /var/run/postgresql:rw,noexec,nosuid,nodev,size=16m
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=999,gid=999,mode=0700
+      - /var/run/postgresql:rw,noexec,nosuid,nodev,size=16m,uid=999,gid=999,mode=0700
     cap_drop: [ALL]
-    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
     security_opt: ["no-new-privileges:true"]
+    networks: [storage]
     pids_limit: 256
     healthcheck:
-      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, witness]
-      interval: 2s
+      test: [CMD, pg_isready, -h, /var/run/postgresql, -U, postgres, -d, witness]
+      interval: 30s
       timeout: 5s
-      retries: 30
+      retries: 3
+      start_period: 120s
+      start_interval: 2s
+    restart: unless-stopped
+
+  # The identity provider's own database: TLS 1.3, one SCRAM login, reachable only by Keycloak.
+  identity-db:
+    image: postgres:19.0@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /etc/claimgrind-identity-db/superuser.password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/claimgrind-identity-db/server.pem, -c, ssl_key_file=/etc/claimgrind-identity-db/server.key, -c, hba_file=/etc/claimgrind-identity-db-hba.conf, -c, ssl_min_protocol_version=TLSv1.3, -c, "log_connections=receipt,authentication,authorization"]
+    volumes:
+      - identity-data:/var/lib/postgresql
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR:?}/identity-db
+        target: /etc/claimgrind-identity-db
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./identity-db-roles.sh
+        target: /docker-entrypoint-initdb.d/identity-db-roles.sh
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./identity-db-hba.conf
+        target: /etc/claimgrind-identity-db-hba.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    user: "999:999"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=999,gid=999,mode=0700
+      - /var/run/postgresql:rw,noexec,nosuid,nodev,size=16m,uid=999,gid=999,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [identity-storage]
+    pids_limit: 256
+    healthcheck:
+      test: [CMD, pg_isready, -h, /var/run/postgresql, -U, postgres, -d, keycloak]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+      start_interval: 2s
     restart: unless-stopped
 
   identity:
@@ -105,10 +176,11 @@ services:
       target: identity
     mem_limit: 2g
     pids_limit: 512
+    # The configuration file holds the database login, so it never appears in argv or environment.
     command:
+      - --config-file=/etc/claimgrind-identity/keycloak.conf
       - start
-      - --db=dev-file
-      - --health-enabled=true
+      - --optimized
       - --http-management-scheme=http
       - --http-management-host=127.0.0.1
       - --http-enabled=false
@@ -117,14 +189,14 @@ services:
       - --https-certificate-key-file=/etc/claimgrind-identity/server.key
       - --hostname=https://identity.localhost:${CLAIMGRIND_IDENTITY_PORT:-5444}
       - --import-realm
-      - --spi-locale-selector--provider=claimgrind-script
+    # The identity provider shares no network with either ClaimGrind database.
     networks:
-      default:
+      identity:
         aliases: [identity.localhost]
+      identity-storage:
     ports:
       - 127.0.0.1:${CLAIMGRIND_IDENTITY_PORT:-5444}:${CLAIMGRIND_IDENTITY_PORT:-5444}
     volumes:
-      - identity-data:/opt/keycloak/data
       - type: bind
         source: ${CLAIMGRIND_CONFIG_DIR}/identity
         target: /etc/claimgrind-identity
@@ -151,9 +223,20 @@ services:
       timeout: 3s
       retries: 60
       start_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+      - /opt/keycloak/data:rw,nosuid,nodev,size=64m,uid=1000,gid=0,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      identity-db:
+        condition: service_healthy
     restart: unless-stopped
 
+  # Only an explicit `run` reaches the administration login; `up` never starts it.
   administration:
+    profiles: [administration]
     user: "${CLAIMGRIND_UID:?}:${CLAIMGRIND_GID:?}"
     image: ${CLAIMGRIND_COMPOSE_PROJECT}-runtime
     build:
@@ -177,13 +260,20 @@ services:
       - --owner-role
       - DATA_STEWARD
     environment:
-      CLAIMGRIND_ADMIN_CONNECTION_FILE: /etc/claimgrind/owner.connection
+      CLAIMGRIND_ADMIN_CONNECTION_FILE: /etc/claimgrind/admin.connection
       CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE: /etc/claimgrind/witness.connection
       CLAIMGRIND_DATA_KEY_FILE: /run/claimgrind/data.key
+      CLAIMGRIND_LEDGER_KEY_FILE: /run/claimgrind/ledger.key
     volumes:
       - type: bind
         source: ${CLAIMGRIND_CONFIG_DIR}/data.key
         target: /run/claimgrind/data.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR}/ledger.key
+        target: /run/claimgrind/ledger.key
         read_only: true
         bind:
           create_host_path: false
@@ -197,6 +287,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     pids_limit: 256
+    networks: [storage]
     depends_on:
       postgres:
         condition: service_healthy
@@ -204,8 +295,10 @@ services:
         condition: service_healthy
     restart: "no"
 
-  web:
-    command: [serve]
+  # The writer alone holds the database logins, data and ledger keys, the session key ring and the
+  # identity client secret. It listens only on a Unix socket that only the front can use.
+  writer:
+    command: [serve-writer]
     user: "${CLAIMGRIND_UID:?}:${CLAIMGRIND_GID:?}"
     image: ${CLAIMGRIND_COMPOSE_PROJECT}-runtime
     build:
@@ -213,9 +306,9 @@ services:
       dockerfile: deployment/Dockerfile
       target: runtime
     env_file:
-      - ${CLAIMGRIND_CONFIG_DIR}/web.env
-    ports:
-      - 127.0.0.1:${CLAIMGRIND_HOST_PORT:-5443}:5443
+      - ${CLAIMGRIND_CONFIG_DIR}/writer.env
+    environment:
+      CLAIMGRIND_WRITER_PEER_UID: ${CLAIMGRIND_FRONT_UID:?}
     volumes:
       - type: bind
         source: ${CLAIMGRIND_CONFIG_DIR}/data.key
@@ -224,12 +317,21 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: ${CLAIMGRIND_CONFIG_DIR}/web
+        source: ${CLAIMGRIND_CONFIG_DIR}/ledger.key
+        target: /run/claimgrind/ledger.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR}/writer
         target: /etc/claimgrind/runtime
         read_only: true
         bind:
           create_host_path: false
       - web-key-ring:/var/lib/claimgrind/key-ring
+      - writer-socket:/run/claimgrind-writer
+    # Only the writer reaches both the databases and the identity provider.
+    networks: [storage, identity]
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
     read_only: true
@@ -237,9 +339,47 @@ services:
     security_opt: ["no-new-privileges:true"]
     pids_limit: 1024
     depends_on:
-      administration:
-        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
       identity:
+        condition: service_healthy
+    # The socket exists once the writer listens; Web's readiness probe reaches the writer's.
+    healthcheck:
+      test: [CMD, test, -S, /run/claimgrind-writer/writer.sock]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+      start_period: 45s
+    stop_grace_period: 40s
+    restart: unless-stopped
+
+  # The internet-facing front: TLS, public documents and relay to the writer. It runs as its own
+  # user, holds no database login, key or identity secret, and shares no network with storage.
+  web:
+    command: [serve]
+    user: "${CLAIMGRIND_FRONT_UID:?}:${CLAIMGRIND_GID:?}"
+    image: ${CLAIMGRIND_COMPOSE_PROJECT}-runtime
+    env_file:
+      - ${CLAIMGRIND_CONFIG_DIR}/front.env
+    ports:
+      - 127.0.0.1:${CLAIMGRIND_HOST_PORT:-5443}:5443
+    volumes:
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR}/front
+        target: /etc/claimgrind/front
+        read_only: true
+        bind:
+          create_host_path: false
+      - writer-socket:/run/claimgrind-writer
+    networks: [edge]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 1024
+    depends_on:
+      writer:
         condition: service_healthy
     healthcheck:
       test: [CMD, dotnet, claimgrind-server.dll, probe, ready]
@@ -250,10 +390,21 @@ services:
     stop_grace_period: 40s
     restart: unless-stopped
 
+networks:
+  edge:
+  # Databases: no route out, and only the writer and administration join.
+  storage:
+    internal: true
+  # The identity provider publishes its port to the host, so this network is not internal.
+  identity:
+  identity-storage:
+    internal: true
+
 volumes:
   postgres-data:
   witness-data:
   identity-data:
+  writer-socket:
   web-key-ring:
     driver: local
     driver_opts:

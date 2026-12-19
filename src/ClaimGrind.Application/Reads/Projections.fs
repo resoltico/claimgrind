@@ -314,11 +314,14 @@ module internal Projections =
         let view = peopleRows principal actorRows
 
         match actorRows with
-        | [] -> view
+        | [] -> { View = view; HasScopedCases = false }
         | first :: _ ->
-            { view with
+            {
+                View =
+                    { view with
+                        HasAssignedRoles = DatabaseSession.value<bool> 7 first
+                    }
                 HasScopedCases = DatabaseSession.value<bool> 6 first
-                HasAssignedRoles = DatabaseSession.value<bool> 7 first
             }
 
     /// Global visibility and actor/grant facts belong to the same read snapshot, without a second round trip.

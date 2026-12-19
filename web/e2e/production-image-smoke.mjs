@@ -1,5 +1,6 @@
-import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { chromium, expect } from "@playwright/test";
+import { signInOwner } from "./identity-sign-in.mjs";
 import { consumerContractIdentity } from "../../contracts/client.ts";
 
 const [origin, passwordFile] = process.argv.slice(2);
@@ -13,9 +14,7 @@ try {
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const page = await context.newPage();
   await page.goto(origin);
-  await page.locator("#username").fill("owner");
-  await page.locator("#password").fill((await readFile(passwordFile, "utf8")).trim());
-  await page.locator("#kc-login").click();
+  await signInOwner(page, path.dirname(passwordFile), (url) => url.origin === origin);
   await expect(page.getByRole("heading", { name: "Cases", exact: true })).toBeVisible();
 
   const session = await context.request.get(`${origin}/api/session`, {

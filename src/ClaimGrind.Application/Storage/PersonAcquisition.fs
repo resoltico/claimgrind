@@ -18,6 +18,149 @@ type internal PrincipalAssociation =
 module internal PersonAcquisition =
     let private corrupt message = raise (RecordCorruptException message)
 
+    [<NoComparison>]
+    type private Fold =
+        {
+            Revision: int64
+            Sequence: int64
+            Operation: Guid
+            Person: Person
+        }
+
+    /// Folds by installation and person at the latest accepted revision they cover. Accepted
+    /// records are append-only, so a later revision extends a cached fold; any disagreement at
+    /// the cached revision discards it and refolds from the first change. The bound keeps memory
+    /// proportional to the people active since the last reset, not to history length.
+    let private folds =
+        Collections.Concurrent.ConcurrentDictionary<struct (Guid * Guid), Fold>()
+
+    let private foldCapacity = 16384
+
+    let private changes (tx: ReadTx) id rows =
+        task {
+            let changes = ResizeArray()
+
+            // Records are hydrated in bounded batches: a fixed number of queries per batch
+            // instead of one round trip per accepted change.
+            for batch in List.chunkBySize 128 rows do
+                let operations =
+                    batch
+                    |> List.map (
+                        DatabaseSession.value<Guid> 2 >> DatabaseSession.admitted OperationId.create
+                    )
+
+                let! records =
+                    OperationStorage.findMany
+                        tx.Connection
+                        tx.Cipher
+                        operations
+                        tx.CancellationToken
+
+                for row, operation in List.zip batch operations do
+                    let change =
+                        Map.tryFind operation records
+                        |> Option.bind (fun record ->
+                            record.Changes |> List.tryItem (DatabaseSession.value<int> 3 row))
+                        |> Option.defaultWith (fun () ->
+                            corrupt "Person accepting change is absent.")
+
+                    if change.PartId <> ActorId.value id then
+                        corrupt "Person accepting change names another part."
+
+                    changes.Add change
+
+            return List.ofSeq changes
+        }
+
+    let private acceptedFrom (tx: ReadTx) id (revision: int64) =
+        DatabaseSession.rows
+            tx.Connection
+            "SELECT e.revision,e.operation_sequence,l.operation_id,e.effect_index FROM claimgrind.ledger_effects e JOIN claimgrind.ledger l ON l.sequence=e.operation_sequence WHERE e.part_kind='PERSON' AND e.part_id=$1 AND e.revision>=$2 ORDER BY e.revision"
+            [| box (ActorId.value id); box revision |]
+            tx.CancellationToken
+
+    /// The person as complete accepted history defines it, from authenticated records.
+    let private folded (tx: ReadTx) id =
+        task {
+            let key = struct (tx.InstallationId, ActorId.value id)
+
+            let cached =
+                match folds.TryGetValue key with
+                | true, fold -> Some fold
+                | _ -> None
+
+            let! rows =
+                acceptedFrom tx id (cached |> Option.map _.Revision |> Option.defaultValue 0L)
+
+            let! start, rows =
+                match cached, rows with
+                | Some fold, first :: rest when
+                    DatabaseSession.value<int64> 0 first = fold.Revision
+                    && DatabaseSession.value<int64> 1 first = fold.Sequence
+                    && DatabaseSession.value<Guid> 2 first = fold.Operation
+                    ->
+                    Threading.Tasks.Task.FromResult(Some fold.Person, rest)
+                | None, rows -> Threading.Tasks.Task.FromResult(None, rows)
+                | Some _, _ ->
+                    folds.TryRemove key |> ignore
+
+                    task {
+                        let! rows = acceptedFrom tx id 0L
+                        return None, rows
+                    }
+
+            match start, rows with
+            | Some person, [] -> return person
+            | _ ->
+                let! changes = changes tx id rows
+
+                let person =
+                    Person.extend start changes
+                    |> Result.defaultWith (fun _ ->
+                        corrupt "Person history does not fold to a valid person.")
+
+                let last = List.last rows
+
+                if folds.Count >= foldCapacity then
+                    folds.Clear()
+
+                folds[key] <-
+                    {
+                        Revision = DatabaseSession.value<int64> 0 last
+                        Sequence = DatabaseSession.value<int64> 1 last
+                        Operation = DatabaseSession.value<Guid> 2 last
+                        Person = person
+                    }
+
+                return person
+        }
+
+    /// Enabled human installation Owners as accepted history defines them, independent of the
+    /// access projections. Candidates are people any accepted change granted or revoked Owner.
+    let enabledHumanOwners (tx: ReadTx) =
+        task {
+            let! rows =
+                DatabaseSession.rows
+                    tx.Connection
+                    "SELECT DISTINCT part_id FROM claimgrind.ledger_effects WHERE part_kind='PERSON' AND jsonb_path_exists(retained,'$.grants[*] ? (@.role == $role)',jsonb_build_object('role',$1::text)) ORDER BY part_id"
+                    [| box (Role.token Role.Owner) |]
+                    tx.CancellationToken
+
+            let mutable count = 0
+
+            for row in rows do
+                let! person =
+                    folded
+                        tx
+                        (DatabaseSession.value<Guid> 0 row
+                         |> DatabaseSession.admitted ActorId.create)
+
+                if Access.isEnabledHumanOwner (Person.access person) then
+                    count <- count + 1
+
+            return count
+        }
+
     let person (tx: ReadTx) id =
         task {
             let! rows =
@@ -98,78 +241,11 @@ module internal PersonAcquisition =
                 if grants.Count <> grantRows.Length then
                     corrupt "Person grant is duplicated."
 
-                let! erasures =
-                    DatabaseSession.rows
-                        tx.Connection
-                        "SELECT operation_sequence,effect_index FROM claimgrind.ledger_effects WHERE erases_kind='PROFILE' AND erases_id=$1 ORDER BY operation_sequence DESC,effect_index DESC LIMIT 1"
-                        [| box (ActorId.value id) |]
-                        tx.CancellationToken
-
-                let erasure =
-                    if profile.IsSome then
-                        None
-                    else
-                        match erasures with
-                        | [ row ] ->
-                            let sequence =
-                                DatabaseSession.value<int64> 0 row
-                                |> DatabaseSession.admitted Sequence.create
-
-                            Some(
-                                DatabaseSession.value<int> 1 row
-                                |> DatabaseSession.admitted (EffectPosition.create sequence)
-                            )
-                        | _ -> corrupt "Missing profile has no accepted erasure."
-
-                let! anchors =
-                    DatabaseSession.rows
-                        tx.Connection
-                        "SELECT current_op.operation_id,current_part.effect_index,origin_op.operation_id,origin.effect_index,identity_op.operation_id,identity.effect_index FROM claimgrind.ledger_effects current_part JOIN claimgrind.ledger current_op ON current_op.sequence=current_part.operation_sequence JOIN claimgrind.ledger_effects origin ON origin.part_kind=current_part.part_kind AND origin.part_id=current_part.part_id AND origin.revision=1 JOIN claimgrind.ledger origin_op ON origin_op.sequence=origin.operation_sequence JOIN LATERAL (SELECT operation_sequence,effect_index FROM claimgrind.ledger_effects WHERE part_kind=current_part.part_kind AND part_id=current_part.part_id AND retained ? 'principal' ORDER BY revision DESC LIMIT 1) identity ON true JOIN claimgrind.ledger identity_op ON identity_op.sequence=identity.operation_sequence WHERE current_part.aggregate_kind='PERSON' AND current_part.aggregate_id=$1 AND current_part.part_id=$1 ORDER BY current_part.revision DESC LIMIT 1"
-                        [| box (ActorId.value id) |]
-                        tx.CancellationToken
-
-                let anchor =
-                    match anchors with
-                    | [ row ] -> row
-                    | _ -> corrupt "Person accepting anchors are absent."
-
-                let! latest, cache, _ =
-                    OperationStorage.acquire
-                        tx
-                        true
-                        "Accepted part root is absent."
-                        Map.empty
-                        (DatabaseSession.value<Guid> 0 anchor
-                         |> DatabaseSession.admitted OperationId.create)
-
-                let! origin, cache, _ =
-                    OperationStorage.acquire
-                        tx
-                        true
-                        "Accepted part root is absent."
-                        cache
-                        (DatabaseSession.value<Guid> 2 anchor
-                         |> DatabaseSession.admitted OperationId.create)
-
-                let! identity, _, _ =
-                    OperationStorage.acquire
-                        tx
-                        true
-                        "Accepted part root is absent."
-                        cache
-                        (DatabaseSession.value<Guid> 4 anchor
-                         |> DatabaseSession.admitted OperationId.create)
-
-                let at (record: RetainedOperation) index =
-                    record.Changes
-                    |> List.tryItem (DatabaseSession.value<int> index anchor)
-                    |> Option.defaultWith (fun () -> corrupt "Person accepting index is absent.")
+                let! folded = folded tx id
 
                 let person =
                     Person.restore
-                        (at origin 3)
-                        (at latest 1)
-                        (at identity 5)
+                        folded
                         actor
                         revision
                         {
@@ -179,9 +255,8 @@ module internal PersonAcquisition =
                             CredentialCutoff = DatabaseSession.instant 12 row
                         }
                         grants
-                        erasure
                     |> Result.defaultWith (fun _ ->
-                        corrupt "Person projection is inconsistent with its accepted anchors.")
+                        corrupt "Person projection is inconsistent with its accepted history.")
 
                 let _, _, _, _, name, contact =
                     Person.rows person

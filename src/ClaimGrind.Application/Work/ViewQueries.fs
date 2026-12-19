@@ -47,7 +47,7 @@ module internal ViewQueries =
                                     match cases with
                                     | None -> return Ok []
                                     | Some filter ->
-                                        let! actor = AccessReads.access tx services.Principal None
+                                        let! actor = AccessReads.installation tx services.Principal
 
                                         let query =
                                             {
@@ -113,5 +113,6 @@ module internal ViewQueries =
                                                 ReminderViews = reminders
                                             }
                         }
+                Requester = services.RequesterResolved
                 CancellationToken = token
             }

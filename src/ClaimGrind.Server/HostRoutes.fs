@@ -38,7 +38,8 @@ module HostRoutes =
                     match configuration.Oidc, RequestGate.credentialMode context with
                     | Some oidc, CredentialMode.BrowserCookie ->
                         RequestGate.actorGet oidc configuration.Binding context
-                    | _ -> Task.FromResult(Error GateFailure.SessionRejected)
+                    | None, _ -> Task.FromResult(Error GateFailure.SignInUnavailable)
+                    | Some _, mode -> Task.FromResult(Error(RequestGate.unsupportedCredential mode))
 
                 match principal |> Result.bind (ApiRoutes.admitPrincipal context) with
                 | Error GateFailure.AdmissionRejected ->
@@ -280,8 +281,8 @@ module HostRoutes =
 
         publicFiles
 
-    let internal map
-        assets
+    /// Application routes need credentials, keys or storage, so only the writer maps them.
+    let internal mapApplication
         configuration
         installationId
         endSessionEndpoint
@@ -289,10 +290,20 @@ module HostRoutes =
         withActor
         (application: WebApplication)
         =
+        // The one place that attributes requests: every actor-bound call logs the requester the
+        // core resolves, whichever route made it.
+        let attributed (context: HttpContext) principal cancellation action =
+            withActor
+                principal
+                (fun actor -> RequestLog.requester context actor)
+                cancellation
+                action
+
         for path, method, target in ApiRouting.routes do
             let handler =
                 match target with
-                | ApiRouting.Export -> ExportRoutes.handle configuration withActor
+                | ApiRouting.Export ->
+                    fun context -> ExportRoutes.handle configuration (attributed context) context
                 | ApiRouting.Attachment transfer ->
                     fun context ->
                         task {
@@ -301,7 +312,7 @@ module HostRoutes =
                                     transfer
                                     configuration
                                     installationId
-                                    withActor
+                                    (attributed context)
                                     context
 
                             return Results.Empty
@@ -311,7 +322,12 @@ module HostRoutes =
                     | EndpointId.Host HostEndpoint.Session -> session configuration
                     | EndpointId.Host HostEndpoint.Logout -> logout configuration endSessionEndpoint
                     | EndpointId.Actor actor ->
-                        ApiRoutes.handle (handlers actor) configuration withActor
+                        fun context ->
+                            ApiRoutes.handle
+                                (handlers actor)
+                                configuration
+                                (attributed context)
+                                context
 
             application.MapMethods(
                 path,
@@ -361,6 +377,18 @@ module HostRoutes =
             .RequireRateLimiting("login")
         |> ignore
 
+    /// Every path no route claims.
+    let internal mapMissing (application: WebApplication) =
+        application.MapFallback(
+            "/{**path}",
+            RequestDelegate(fun context ->
+                (RouteSupport.hostFailure context HostFailureReason.EndpointMissing).ExecuteAsync
+                    context)
+        )
+        |> ignore
+
+    /// Workspace documents and the missing-endpoint reply; the front maps them.
+    let internal mapDocuments assets (application: WebApplication) =
         for pattern in
             [
                 "/cases/{**path}"
@@ -376,10 +404,4 @@ module HostRoutes =
         application.MapFallback(RequestDelegate(fallback assets)).WithMetadata(workspaceDocument)
         |> ignore
 
-        application.MapFallback(
-            "/{**path}",
-            RequestDelegate(fun context ->
-                (RouteSupport.hostFailure context HostFailureReason.EndpointMissing).ExecuteAsync
-                    context)
-        )
-        |> ignore
+        mapMissing application

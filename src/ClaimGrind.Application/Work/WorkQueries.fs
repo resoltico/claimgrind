@@ -22,10 +22,16 @@ module internal WorkQueries =
         |> SHA256.HashData
         |> Convert.ToHexStringLower
 
-    let private selection (services: ServiceContext) (tx: ReadTx) actor =
+    let private selection
+        (services: ServiceContext)
+        (tx: ReadTx)
+        (installation: InstallationAccessView)
+        =
+        let actor = installation.View
+
         QueryResults.currentActor services.Principal actor
         |> Result.bind (fun _ ->
-            match Access.visibility services.Principal actor, actor.Actor with
+            match Access.visibility services.Principal installation, actor.Actor with
             | Some visibility, Some requester ->
                 Ok
                     {
@@ -169,6 +175,7 @@ module internal WorkQueries =
                                             | _ -> return QueryResults.unavailable
                                         | _ -> return QueryResults.unavailableFor view.Actor
                                     }
+                            Requester = services.RequesterResolved
                             CancellationToken = token
                         })
 
@@ -198,7 +205,7 @@ module internal WorkQueries =
         text
         : System.Threading.Tasks.Task<Result<WorkStorage.PageQuery, Refusal>> =
         task {
-            let! actor = AccessReads.access tx services.Principal None
+            let! actor = AccessReads.installation tx services.Principal
 
             let! parent =
                 match request.Target with
@@ -208,7 +215,7 @@ module internal WorkQueries =
             let! targetActor =
                 match parent with
                 | Some parent -> AccessReads.accessCases tx (services.Principal, [ parent.CaseId ])
-                | None -> System.Threading.Tasks.Task.FromResult actor
+                | None -> System.Threading.Tasks.Task.FromResult actor.View
 
             let targetAllowed =
                 match request.Target, parent with
@@ -517,6 +524,7 @@ module internal WorkQueries =
                                                         |> Result.map Outcome.Succeeded
                                                         |> Result.defaultWith Outcome.Failed
                                         }
+                                Requester = services.RequesterResolved
                                 CancellationToken = token
                             })
 

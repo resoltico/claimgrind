@@ -35,6 +35,7 @@ module internal OperationQueries =
                 let! entry =
                     OperationStorage.findStructure
                         tx.Connection
+                        tx.Cipher.Ledger
                         tx.InstallationId
                         operation
                         tx.CancellationToken
@@ -138,6 +139,7 @@ module internal OperationQueries =
                                     | Outcome.Failed fault -> return Verdict.Fail fault
                                 }
 
+                        Requester = services.RequesterResolved
                         CancellationToken = token
                     }
 
@@ -179,6 +181,7 @@ module internal OperationQueries =
                                         let! frontier = RegisterReads.expiredBefore tx ()
                                         return tx.ObservedAt, frontier, found
                                     }
+                            Requester = services.RequesterResolved
                             CancellationToken = token
                         }
 

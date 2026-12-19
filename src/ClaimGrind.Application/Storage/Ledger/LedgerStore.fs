@@ -20,6 +20,7 @@ type internal LedgerStore
         source: NpgsqlDataSource,
         installation: Installation,
         cipher: InstallationCipher,
+        signer: LedgerSigningKey,
         settings,
         ?caseReferenceEntropy: unit -> byte array,
         ?witness: RecoveryWitness * WitnessPrimary
@@ -29,8 +30,20 @@ type internal LedgerStore
 
     let caseReferenceEntropy = defaultArg caseReferenceEntropy drawEntropy
 
-    static member InTransaction(connection, installation, cipher, head, observedAt, token) =
-        WriteTx(connection, installation, cipher, head, observedAt, drawEntropy, token)
+    static member InTransaction
+        (connection, installation, cipher, signer, head, observedAt, token, requester)
+        =
+        WriteTx(
+            connection,
+            installation,
+            cipher,
+            signer,
+            head,
+            observedAt,
+            drawEntropy,
+            token,
+            requester
+        )
 
     interface IStore with
         member _.KeyAttachment attachment = cipher.KeyAttachment attachment
@@ -46,7 +59,8 @@ type internal LedgerStore
                             installation,
                             cipher,
                             observedAt,
-                            query.CancellationToken
+                            query.CancellationToken,
+                            query.Requester
                         )
 
                     let! facts =
@@ -55,11 +69,19 @@ type internal LedgerStore
                             query.Principal
                             tx.CancellationToken
 
+                    match facts.People.View.Actor with
+                    | Some actor -> do! AccessReads.verifyRequester tx actor
+                    | None -> ()
+
                     tx.Credential <- query.Credential
                     let! usable, retryAt = Credentials.contextAdmission tx query.Principal
 
                     let! association =
-                        PersonAcquisition.association tx query.Principal facts.People.Actor
+                        PersonAcquisition.association tx query.Principal facts.People.View.Actor
+
+                    match association with
+                    | PrincipalAssociation.Current actor -> query.Requester actor.ActorId
+                    | _ -> ()
 
                     let! pending =
                         match association with
@@ -92,13 +114,18 @@ type internal LedgerStore
         member _.Read
             ({
                  ReadOperation.Work = work
+                 Requester = requester
                  CancellationToken = token
              })
             =
             Transactions.read source token (fun connection observedAt ->
                 task {
                     do! Baseline.requireExpected installation connection token
-                    return! work (ReadTx(connection, installation, cipher, observedAt, token))
+
+                    return!
+                        work (
+                            ReadTx(connection, installation, cipher, observedAt, token, requester)
+                        )
                 })
 
         member _.RecordDisclosure(event, token) =
@@ -106,12 +133,24 @@ type internal LedgerStore
                 task {
                     do! Baseline.requireExpected installation connection token
                     let! _ = WitnessPrimary.configureDisclosure connection token
-                    let! _ = DisclosureStorage.append connection event token
-                    return (), true
+
+                    let! position =
+                        DisclosureStorage.append
+                            connection
+                            signer
+                            installation.InstallationId
+                            event
+                            token
+
+                    return position, true
                 }
 
             match witness with
-            | None -> Transactions.write source settings token append
+            | None ->
+                task {
+                    let! appended = Transactions.write source settings token append
+                    return appended |> Result.map ignore
+                }
             | Some(evidence, admitted) ->
                 task {
                     let! committed =
@@ -124,16 +163,24 @@ type internal LedgerStore
 
                     match committed with
                     | Error failure -> return Error failure
-                    | Ok((), primary) when WitnessPrimary.samePrimary admitted primary ->
+                    | Ok(position, primary) ->
+                        let refresh () =
+                            DatabaseSession.read source token (fun connection ->
+                                WitnessPrimary.read connection token)
+
                         // The provider has disposed its main connection before any independent wait.
-                        let! acknowledged = evidence.Acknowledge(primary, token)
+                        let! acknowledged =
+                            WitnessAcknowledgement.withFreshPosition
+                                refresh
+                                admitted
+                                primary
+                                (fun primary -> evidence.Acknowledge(primary, position, token))
 
                         return
-                            if acknowledged then
+                            if acknowledged = WitnessAdmission.Active then
                                 Ok()
                             else
                                 Error StoreFailure.Unavailable
-                    | Ok _ -> return Error StoreFailure.Unavailable
                 }
 
         member _.Write(operation) =
@@ -170,10 +217,12 @@ type internal LedgerStore
                                                 connection,
                                                 installation,
                                                 scope,
+                                                signer,
                                                 head,
                                                 observedAt,
                                                 caseReferenceEntropy,
-                                                token
+                                                token,
+                                                operation.Requester
                                             )
 
                                         let! outcome = operation.Work tx

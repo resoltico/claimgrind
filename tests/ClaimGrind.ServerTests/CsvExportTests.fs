@@ -416,6 +416,7 @@ let private cancellationLease kind =
                 forActor =
                     (fun principal ->
                         ClaimGrind.Application.Service.create
+                            ignore
                             "synthetic"
                             installation
                             store
@@ -552,6 +553,7 @@ let cancellationTests =
                             forActor =
                                 (fun principal ->
                                     ClaimGrind.Application.Service.create
+                                        ignore
                                         "synthetic"
                                         installation
                                         unavailableStore

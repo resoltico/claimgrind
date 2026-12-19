@@ -34,21 +34,37 @@ type OidcConfiguration =
         ServiceClientIds: Set<string>
     }
 
+/// The writer: storage, keys, sessions and identity. Its binding names the public origin; the
+/// front alone listens on it and admits network peers.
 [<NoEquality; NoComparison>]
-type WebConfiguration =
+type WriterConfiguration =
     {
         KeyRingDirectory: DirectoryInfo
         Binding: WebBinding
         ConnectionString: string
         WitnessConnectionString: string
-        Certificate: ServerCertificateBundle
+        /// Continuous verification's SELECT-only login.
+        AuditorConnectionString: string
+        AuditAuthorityInterval: TimeSpan
+        AuditFullInterval: TimeSpan
         SessionIdle: TimeSpan
         SessionAbsolute: TimeSpan
         RequestGate: RequestGateLimits
         Oidc: OidcConfiguration option
         Digest: DigestConfiguration option
         MetricsHost: string option
+        Socket: string
+        PeerUser: uint32
+    }
+
+/// The internet-facing front: TLS, public documents and relay to the writer socket.
+[<NoEquality; NoComparison>]
+type FrontConfiguration =
+    {
+        Binding: WebBinding
+        Certificate: ServerCertificateBundle
         EdgeCredential: byte array option
+        Socket: string
     }
 
 module Configuration =
@@ -210,28 +226,111 @@ module Configuration =
             root
         | _ -> None, root
 
-    let ownResources (configuration: WebConfiguration) =
+    let ownResources (configuration: WriterConfiguration) =
         { new IDisposable with
             member _.Dispose() =
                 try
                     configuration.Digest |> Option.iter DigestConfiguration.dispose
+                finally
+                    configuration.Oidc |> Option.bind _.TrustRoot |> Option.iter _.Dispose()
+        }
 
+    let ownFrontResources (configuration: FrontConfiguration) =
+        { new IDisposable with
+            member _.Dispose() =
+                try
                     configuration.EdgeCredential
                     |> Option.iter (fun value -> CryptographicOperations.ZeroMemory value)
                 finally
-                    try
-                        configuration.Oidc |> Option.bind _.TrustRoot |> Option.iter _.Dispose()
-                    finally
-                        configuration.Certificate.Dispose()
+                    configuration.Certificate.Dispose()
         }
 
-    let load () =
+    let private socketPath (validation: StartupValidation) read =
+        validation.Check(fun () ->
+            required read WebSetting.WriterSocket
+            |> fun path ->
+                if not (Path.IsPathFullyQualified path) then
+                    invalid WebSetting.WriterSocket
+
+                path)
+
+    let private edgeCredential (validation: StartupValidation) read =
+        read WebSetting.EdgeCorrelationFile
+        |> Option.bind (fun path ->
+            validation.Check(fun () ->
+                match PrivateInputs.text 128 path with
+                | Ok secret ->
+                    let value = secret.Trim()
+
+                    if
+                        value.Length <> 64
+                        || not (
+                            Seq.forall
+                                (fun ch -> (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'))
+                                value
+                        )
+                    then
+                        invalid WebSetting.EdgeCorrelationFile
+
+                    Convert.FromHexString value
+                | Error _ -> invalid WebSetting.EdgeCorrelationFile))
+
+    let private metricsHost (validation: StartupValidation) read =
+        read WebSetting.MetricsStatsdHost
+        |> Option.bind (fun host ->
+            validation.Check(fun () ->
+                if Uri.CheckHostName host = UriHostNameType.Unknown then
+                    invalid WebSetting.MetricsStatsdHost
+
+                host))
+
+    let private snapshot () =
         let values =
             WebSettings.all
             |> List.map (fun setting -> setting, WebSettings.read setting)
             |> Map.ofList
 
-        let read setting = values[setting]
+        fun setting -> values[setting]
+
+    let loadFront () =
+        let read = snapshot ()
+        let normal = optionalText read
+        let validation = StartupValidation()
+
+        let certificatePath =
+            validation.Check(fun () ->
+                let path = required read WebSetting.CertificatePath
+
+                if not (Path.IsPathFullyQualified path) then
+                    invalid WebSetting.CertificatePath
+
+                path)
+
+        let socket = socketPath validation read
+        let binding, _ = bindingAndProbeTrust validation read
+        let edge = edgeCredential validation normal
+
+        match validation.Problems with
+        | problems when not (List.isEmpty problems) ->
+            edge |> Option.iter (fun value -> CryptographicOperations.ZeroMemory value)
+            raise (WebConfigurationException problems)
+        | _ ->
+            let binding = Option.get binding
+
+            try
+                {
+                    Binding = binding
+                    Certificate =
+                        TlsCertificate.load binding.Origin.IdnHost (Option.get certificatePath)
+                    EdgeCredential = edge
+                    Socket = Option.get socket
+                }
+            with _ ->
+                edge |> Option.iter (fun value -> CryptographicOperations.ZeroMemory value)
+                reraise ()
+
+    let loadWriter () =
+        let read = snapshot ()
         let normal = optionalText read
         let validation = StartupValidation()
 
@@ -245,12 +344,23 @@ module Configuration =
             check WebSetting.WitnessConnectionFile (fun path ->
                 connection path WebSetting.WitnessConnectionFile)
 
-        let certificatePath =
-            check WebSetting.CertificatePath (fun path ->
-                if not (Path.IsPathFullyQualified path) then
-                    invalid WebSetting.CertificatePath
+        let auditorConnection =
+            check WebSetting.AuditorConnectionFile (fun path ->
+                connection path WebSetting.AuditorConnectionFile)
 
-                path)
+        let authorityInterval =
+            validation.Check(fun () -> number normal WebSetting.AuditAuthorityInterval 300 3600)
+
+        let fullInterval =
+            validation.Check(fun () -> number normal WebSetting.AuditFullInterval 24 168)
+
+        let socket = socketPath validation read
+
+        let peer =
+            check WebSetting.WriterPeerUser (fun raw ->
+                match UInt32.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture) with
+                | true, value -> value
+                | _ -> invalid WebSetting.WriterPeerUser)
 
         let keyRingDirectory = check WebSetting.KeyRingDirectory SessionKeys.admit
 
@@ -260,7 +370,17 @@ module Configuration =
                 |> Option.defaultWith (fun () ->
                     WebStartupDiagnostics.refuse WebStartupProblem.DataKeyFileInvalid))
 
-        let binding, _ = bindingAndProbeTrust validation read
+        let ledgerKey =
+            check WebSetting.LedgerKeyFile (fun path ->
+                LedgerKeyFile.read path
+                |> Option.defaultWith (fun () ->
+                    WebStartupDiagnostics.refuse WebStartupProblem.LedgerKeyFileInvalid))
+
+        let origin =
+            validation.Check(fun () ->
+                optionalText read WebSetting.Origin
+                |> Option.defaultValue WebSettings.defaultOrigin
+                |> parseOrigin)
 
         let permits =
             validation.Check(fun () ->
@@ -320,36 +440,10 @@ module Configuration =
             checkPool WebSetting.WitnessConnectionFile (Some Runtime.minimumWitnessPoolCapacity)
         )
 
-        let metrics =
-            read WebSetting.MetricsStatsdHost
-            |> Option.bind (fun host ->
-                validation.Check(fun () ->
-                    if Uri.CheckHostName host = UriHostNameType.Unknown then
-                        invalid WebSetting.MetricsStatsdHost
+        auditorConnection
+        |> Option.iter (checkPool WebSetting.AuditorConnectionFile (Some 1))
 
-                    host))
-
-        let edge =
-            read WebSetting.EdgeCorrelationFile
-            |> Option.bind (fun path ->
-                validation.Check(fun () ->
-                    match PrivateInputs.text 128 path with
-                    | Ok secret ->
-                        let value = secret.Trim()
-
-                        if
-                            value.Length <> 64
-                            || not (
-                                Seq.forall
-                                    (fun ch ->
-                                        (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'))
-                                    value
-                            )
-                        then
-                            invalid WebSetting.EdgeCorrelationFile
-
-                        Convert.FromHexString value
-                    | Error _ -> invalid WebSetting.EdgeCorrelationFile))
+        let metrics = metricsHost validation read
 
         let smtpRoot =
             read WebSetting.DigestSmtpCaCertFile
@@ -362,59 +456,61 @@ module Configuration =
 
         let cleanPrivateInputs () =
             dataKey |> Option.iter (fun key -> (key :> IDisposable).Dispose())
-            edge |> Option.iter (fun value -> CryptographicOperations.ZeroMemory value)
+            ledgerKey |> Option.iter (fun key -> (key :> IDisposable).Dispose())
 
         match validation.Problems with
         | problems when not (List.isEmpty problems) ->
             cleanPrivateInputs ()
             raise (WebConfigurationException problems)
         | _ ->
-            let binding = Option.get binding
+            let origin = Option.get origin
             let oidc = Option.get configuredOidc
 
             try
-                // Certificate parsing and chain validation allocate resources. Open them in sequence.
-                let certificate =
-                    TlsCertificate.load binding.Origin.IdnHost (Option.get certificatePath)
+                let root =
+                    oidcRoot
+                    |> Option.map (
+                        PrivateTrustRoot.load (
+                            WebStartupProblem.InvalidSetting WebSetting.OidcCaCertFile
+                        )
+                    )
 
                 try
-                    let root =
-                        oidcRoot
-                        |> Option.map (
-                            PrivateTrustRoot.load (
-                                WebStartupProblem.InvalidSetting WebSetting.OidcCaCertFile
-                            )
-                        )
+                    let digest = digest |> Option.map (DigestConfiguration.loadTrustRoot smtpRoot)
 
-                    try
-                        let digest =
-                            digest |> Option.map (DigestConfiguration.loadTrustRoot smtpRoot)
-
-                        {
-                            KeyRingDirectory = Option.get keyRingDirectory
-                            Binding = binding
-                            ConnectionString = Option.get configuredConnection
-                            WitnessConnectionString = Option.get witnessConnection
-                            Certificate = certificate
-                            SessionIdle = TimeSpan.FromMinutes(float (Option.get idle))
-                            SessionAbsolute = TimeSpan.FromMinutes(float (Option.get absolute))
-                            RequestGate =
-                                {
-                                    CorePermitLimit = Option.get permits
-                                    CoreQueueLimit = Option.get queue
-                                    LoginPermitLimit = Option.get login
-                                }
-                            Oidc = Some { oidc with TrustRoot = root }
-                            Digest = digest
-                            MetricsHost = metrics
-                            EdgeCredential = edge
-                        },
-                        Option.get dataKey
-                    with _ ->
-                        root |> Option.iter _.Dispose()
-                        reraise ()
+                    {
+                        KeyRingDirectory = Option.get keyRingDirectory
+                        // The front admits network peers; any address it forwards was admitted there.
+                        Binding =
+                            {
+                                Origin = origin
+                                ListenAddress = IPAddress.IPv6Any
+                                ListenPort = origin.Port
+                            }
+                        ConnectionString = Option.get configuredConnection
+                        WitnessConnectionString = Option.get witnessConnection
+                        AuditorConnectionString = Option.get auditorConnection
+                        AuditAuthorityInterval =
+                            TimeSpan.FromSeconds(float (Option.get authorityInterval))
+                        AuditFullInterval = TimeSpan.FromHours(float (Option.get fullInterval))
+                        SessionIdle = TimeSpan.FromMinutes(float (Option.get idle))
+                        SessionAbsolute = TimeSpan.FromMinutes(float (Option.get absolute))
+                        RequestGate =
+                            {
+                                CorePermitLimit = Option.get permits
+                                CoreQueueLimit = Option.get queue
+                                LoginPermitLimit = Option.get login
+                            }
+                        Oidc = Some { oidc with TrustRoot = root }
+                        Digest = digest
+                        MetricsHost = metrics
+                        Socket = Option.get socket
+                        PeerUser = Option.get peer
+                    },
+                    Option.get dataKey,
+                    Option.get ledgerKey
                 with _ ->
-                    certificate.Dispose()
+                    root |> Option.iter _.Dispose()
                     reraise ()
             with _ ->
                 cleanPrivateInputs ()

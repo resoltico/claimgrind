@@ -89,7 +89,14 @@ let private requestEffectAgreement (database: PostgresFixture.Database) =
             forged
             "The rehashed retained snapshot matches the materialized state"
 
-        let! result = Verification.verify database.OwnerSource database.MasterKey None token
+        let! result =
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
 
         Expect.equal
             result

@@ -44,6 +44,7 @@
     <Compile Include="SyntheticRemote.fs" />
     <Compile Include="HandlerStub.fs" />
     <Compile Include="TestServerFixture.fs" />
+    <Compile Include="PublishedKeyRing.fs" />
     <Compile Include="MetricObservations.fs" />
     <Compile Include="MetricsAcceptance.fs" />
   </ItemGroup>

@@ -34,7 +34,13 @@ let private actualPayments () =
 
     let verified () =
         match
-            Verification.verify database.OwnerSource database.MasterKey None token
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
             |> awaitResult
         with
         | VerificationResult.Verified position -> position
@@ -322,7 +328,7 @@ let private actualPayments () =
         let checkpoint = verified ()
 
         RegisterMaintenanceStore.change
-            database.OwnerSource
+            database.AdminSource
             database.MasterKey
             (MaintenanceChange.Acquire(0L, System.Guid.Parse "10000000-0000-4000-8000-000000000099"))
             token
@@ -359,7 +365,13 @@ let private actualPayments () =
             | _ -> failwith "Current payment corruption or maintenance blocked exact replay."
 
             match
-                Verification.verify database.OwnerSource database.MasterKey None token
+                Verification.verify
+                    database.AdminSource
+                    database.MasterKey
+                    None
+                    None
+                    System.DateTimeOffset.UtcNow
+                    token
                 |> awaitResult
             with
             | VerificationResult.Diverged finding ->
@@ -370,7 +382,7 @@ let private actualPayments () =
             | _ -> failwith "Payment projection damage was not detected."
 
             ProjectionRebuild.rebuild
-                database.OwnerSource
+                database.AdminSource
                 database.MasterKey
                 (InstallationCheckpoint.create fixture.InstallationId checkpoint None
                  |> Option.get)
@@ -391,7 +403,7 @@ let private actualPayments () =
             check checkpoint (verified ()) "Projection repair changed the ledger checkpoint."
 
         RegisterMaintenanceStore.change
-            database.OwnerSource
+            database.AdminSource
             database.MasterKey
             (MaintenanceChange.Resume(
                 MaintenanceHandle.create
@@ -453,7 +465,7 @@ let private actualPayments () =
 
 
         RegisterMaintenanceStore.change
-            database.OwnerSource
+            database.AdminSource
             database.MasterKey
             (MaintenanceChange.Acquire(2L, System.Guid.Parse "10000000-0000-4000-8000-000000000099"))
             token
@@ -463,7 +475,7 @@ let private actualPayments () =
         sql "DELETE FROM claimgrind.case_payments"
 
         ProjectionRebuild.rebuild
-            database.OwnerSource
+            database.AdminSource
             database.MasterKey
             (InstallationCheckpoint.create fixture.InstallationId erasedCheckpoint None
              |> Option.get)
@@ -744,7 +756,13 @@ let private lockedBounds () =
             checkPosition ()
 
         match
-            Verification.verify database.OwnerSource database.MasterKey None token
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
             |> awaitResult
         with
         | VerificationResult.Verified _ -> ()

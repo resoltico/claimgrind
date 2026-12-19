@@ -202,66 +202,129 @@ let serviceCaptureMetadata (captured: ClaimGrind.TestSupport.ServiceProcessSnaps
             cleanupSucceeded = captured.CleanupSucceeded
         |}
 
-type Web(binary, environment, directory, ?logPrefix: string) =
-    let logPrefix = defaultArg logPrefix "web"
-    let value = start "dotnet" [ binary; "serve" ] environment
+[<System.Runtime.InteropServices.DllImport("libc", EntryPoint = "geteuid")>]
+extern uint32 private effectiveUserId()
 
+/// The front and writer run as this user in the fixture, so the writer admits it as its peer.
+let currentUser () = effectiveUserId ()
+
+/// One owned published service process and its captured logs.
+type private Service(arguments, environment, directory, logPrefix: string) =
     let child =
-        new ClaimGrind.TestSupport.OwnedServiceProcess(value, 8_388_608, 1_048_576)
+        new ClaimGrind.TestSupport.OwnedServiceProcess(
+            start "dotnet" arguments environment,
+            8_388_608,
+            1_048_576
+        )
 
     member _.HasExited = child.HasExited
+    member _.Id = child.Id
 
-    member _.RequestStop() =
+    member _.Signal() =
         let signal =
             start "kill" [ "-TERM"; string child.Id ] (Dictionary<string, string>())
 
         let result = run 5000 signal None
-        Expect.equal result.ExitCode 0 "Signal only the owned published Web process"
+        Expect.equal result.ExitCode 0 ("Signal only the owned published " + logPrefix + " process")
+
+    member _.WaitForExit(deadline: CancellationToken) =
+        task {
+            do! child.WaitForExitAsync(deadline)
+            return child.ExitCode
+        }
+
+    member _.Capture() =
+        try
+            let captured = child.Stop()
+
+            FixtureFiles.write directory (logPrefix + ".stdout") captured.StandardOutput.Bytes
+            |> ignore
+
+            FixtureFiles.write directory (logPrefix + ".stderr") captured.StandardError.Bytes
+            |> ignore
+
+            let metadata = serviceCaptureMetadata captured
+
+            metadata |> FixtureFiles.write directory (logPrefix + ".capture.json") |> ignore
+
+            match Environment.GetEnvironmentVariable "CLAIMGRIND_TEST_REPORT_DIRECTORY" with
+            | null -> ()
+            | report ->
+                let captures = Path.Combine(report, "service-captures")
+
+                Directory.CreateDirectory(
+                    captures,
+                    UnixFileMode.UserRead ||| UnixFileMode.UserWrite ||| UnixFileMode.UserExecute
+                )
+                |> ignore
+
+                FixtureFiles.write captures (Guid.NewGuid().ToString("N") + ".json") metadata
+                |> ignore
+
+            Expect.isTrue
+                captured.CleanupSucceeded
+                ("Owned published " + logPrefix + " shutdown completes within its cleanup bound")
+
+            Expect.isTrue
+                (captured.StandardOutput.Complete && captured.StandardError.Complete)
+                ("Owned published " + logPrefix + " logs drain to EOF before capture completes")
+        finally
+            (child :> IDisposable).Dispose()
+
+/// The published Web service as deployed: the writer (`serve-writer`) on a private Unix socket
+/// and the HTTPS front (`serve`) relaying to it. Front logs use `logPrefix`; writer logs append
+/// `-writer`.
+type Web(binary, environment: IReadOnlyDictionary<string, string>, directory, ?logPrefix: string) =
+    let logPrefix = defaultArg logPrefix "web"
+    // Unix socket paths are short; each instance owns its socket directory.
+    let socketDirectory = Directory.CreateTempSubdirectory "cgw-"
+    let socket = Path.Combine(socketDirectory.FullName, "writer.sock")
+
+    let settings =
+        let values = Dictionary<string, string>()
+
+        for pair in environment do
+            values[pair.Key] <- pair.Value
+
+        values["CLAIMGRIND_WRITER_SOCKET"] <- socket
+        values["CLAIMGRIND_WRITER_PEER_UID"] <- string (currentUser ())
+        values :> IReadOnlyDictionary<string, string>
+
+    let writer =
+        new Service([ binary; "serve-writer" ], settings, directory, logPrefix + "-writer")
+
+    let front =
+        let deadline = Stopwatch.StartNew()
+
+        while not (File.Exists socket || writer.HasExited)
+              && deadline.Elapsed < TimeSpan.FromSeconds 60. do
+            Thread.Sleep 50
+
+        new Service([ binary; "serve" ], settings, directory, logPrefix)
+
+    member _.HasExited = writer.HasExited || front.HasExited
+
+    /// Stop the writer first so it drains in-flight work while the front still relays replies.
+    member _.RequestStop() = writer.Signal()
 
     member _.WaitForExit(bound: TimeSpan) =
         task {
             use deadline = new CancellationTokenSource(bound)
-            do! child.WaitForExitAsync(deadline.Token)
-            return child.ExitCode
+            let! written = writer.WaitForExit deadline.Token
+
+            if not front.HasExited then
+                front.Signal()
+
+            let! relayed = front.WaitForExit deadline.Token
+            return if written <> 0 then written else relayed
         }
 
     interface IDisposable with
         member _.Dispose() =
             try
-                let captured = child.Stop()
-
-                FixtureFiles.write directory (logPrefix + ".stdout") captured.StandardOutput.Bytes
-                |> ignore
-
-                FixtureFiles.write directory (logPrefix + ".stderr") captured.StandardError.Bytes
-                |> ignore
-
-                let metadata = serviceCaptureMetadata captured
-
-                metadata |> FixtureFiles.write directory (logPrefix + ".capture.json") |> ignore
-
-                match Environment.GetEnvironmentVariable "CLAIMGRIND_TEST_REPORT_DIRECTORY" with
-                | null -> ()
-                | report ->
-                    let captures = Path.Combine(report, "service-captures")
-
-                    Directory.CreateDirectory(
-                        captures,
-                        UnixFileMode.UserRead
-                        ||| UnixFileMode.UserWrite
-                        ||| UnixFileMode.UserExecute
-                    )
-                    |> ignore
-
-                    FixtureFiles.write captures (Guid.NewGuid().ToString("N") + ".json") metadata
-                    |> ignore
-
-                Expect.isTrue
-                    captured.CleanupSucceeded
-                    "Owned published Web shutdown completes within its cleanup bound"
-
-                Expect.isTrue
-                    (captured.StandardOutput.Complete && captured.StandardError.Complete)
-                    "Owned published Web logs drain to EOF before capture completes"
+                try
+                    front.Capture()
+                finally
+                    writer.Capture()
             finally
-                (child :> IDisposable).Dispose()
+                socketDirectory.Delete true

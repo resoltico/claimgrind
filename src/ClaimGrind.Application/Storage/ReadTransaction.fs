@@ -23,6 +23,7 @@ type internal ReadTx
         cipher: InstallationCipher,
         observedAt: DateTimeOffset,
         token: CancellationToken,
+        requesterResolved: ActorId -> unit,
         ?export: bool * (string -> unit),
         ?preparedCaseWitness: PreparedCaseWitness
     ) =
@@ -34,16 +35,17 @@ type internal ReadTx
                 cipher,
                 observedAt,
                 token,
+                requesterResolved,
                 export = (paged, observeTraversal),
                 ?preparedCaseWitness = preparedCaseWitness
             )
 
         export.Credential <- this.Credential
-        export.RequesterResolved <- this.RequesterResolved
         export
 
     member val Credential: (PrincipalKey * VerifiedCredential) option = None with get, set
-    member val RequesterResolved: (ActorId -> unit) = ignore with get, set
+    /// Every transaction names who observes the requester it resolves; there is no default.
+    member _.RequesterResolved = requesterResolved
 
     member _.PreparedCaseWitness = preparedCaseWitness
     member val ObservedCaseWitness: PreparedCaseWitness option = None with get, set

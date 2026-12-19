@@ -99,6 +99,7 @@ let tests =
                 let! result =
                     owner.Store.Read
                         {
+                            Requester = ignore
                             CancellationToken = token
                             Work =
                                 fun tx ->
