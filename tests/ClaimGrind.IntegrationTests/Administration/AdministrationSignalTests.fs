@@ -85,128 +85,226 @@ let private signalled () =
 
             Expect.equal quiet "" "Business refusal is not a storage diagnostic"
 
-            for signal in [ "INT"; "TERM" ] do
-                let! before = InstallationStatus.read database.AdminSource database.MasterKey token
-                use! holder = database.OwnerSource.OpenConnectionAsync()
-                use! held = holder.BeginTransactionAsync()
-                let! _ = Transactions.head holder token
+            // lock_timeout bounds the acquire's wait: a signal that reaches the child late may lose
+            // to it, and the correct outcome is then UNAVAILABLE. Such an attempt is discarded.
+            let lateAfter = TimeSpan.FromSeconds 4.
 
-                let config =
-                    AdministrationProcess.start
-                        [
-                            binary
-                            "maintenance"
-                            "acquire"
-                            (before.Maintenance.Generation.ToString(
-                                Globalization.CultureInfo.InvariantCulture
-                            ))
-                            "10000000-0000-4000-8000-000000000099"
-                        ]
+            let lockTimeout =
+                TimeSpan.FromMilliseconds(float Transactions.timeouts.LockMilliseconds)
 
-                AdministrationProcess.configure config connection database.DataKeyFile
-
-                use child =
-                    Process.Start(config)
-                    |> Option.ofObj
-                    |> Option.defaultWith (fun () -> failtest "Owner process did not start")
-
-                let output = child.StandardOutput.ReadToEndAsync()
-                let errors = child.StandardError.ReadToEndAsync()
-
-                try
-                    use! monitor = database.SuperuserSource.OpenConnectionAsync()
-                    let timer = Stopwatch.StartNew()
-                    let mutable waiting = false
-
-                    while not waiting && timer.Elapsed < TimeSpan.FromSeconds 10. do
-                        let! rows =
-                            DatabaseSession.rows
-                                monitor
-                                "SELECT EXISTS(SELECT FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%claimgrind.lock_ledger_head()%')"
-                                [||]
-                                token
-
-                        waiting <- DatabaseSession.value<bool> 0 rows.Head
-
-                        if not waiting then
-                            do! Task.Delay 20
-
-                    Expect.isTrue waiting "The published command reached real work before COMMIT"
-                    let signalledAt = timer.Elapsed
-                    let kill = ProcessStartInfo("/bin/kill", UseShellExecute = false)
-                    kill.ArgumentList.Add("-" + signal)
-                    kill.ArgumentList.Add(string child.Id)
-
-                    use sender =
-                        Process.Start(kill)
-                        |> Option.ofObj
-                        |> Option.defaultWith (fun () -> failtest "Signal sender did not start")
-
-                    do! sender.WaitForExitAsync()
-                    Expect.equal sender.ExitCode 0 "Applicable POSIX signal delivered"
-                    do! child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds 15.)
-                    let! output = output
-                    let! errors = errors
-
-                    Expect.equal
-                        child.ExitCode
-                        3
-                        "Definite cancellation uses the public failed exit"
-
-                    Expect.equal
-                        (output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length)
-                        1
-                        "One reply after awaited cleanup"
-
-                    use reply = JsonDocument.Parse output
-
-                    // On failure, the child's diagnostics and the signal's timing name the path.
-                    Expect.equal
-                        (reply.RootElement.GetProperty("fault").GetString())
-                        "CANCELLED"
-                        $"Pre-dispatch cancellation is not outcome unknown (SIG{signal} sent {signalledAt.TotalMilliseconds:F0} ms after polling for the lock wait began, child exited by {timer.Elapsed.TotalMilliseconds:F0} ms; stderr: {errors})"
-
-                    AdministrationProcess.requireDiagnostics errors
-
-                    Expect.isGreaterThan
-                        errors.Length
-                        0
-                        "The production sink reports the cancelled storage attempt"
-
-                    do! held.RollbackAsync()
-
-                    let! status =
+            let signalOnce signal (delay: TimeSpan) =
+                task {
+                    let! before =
                         InstallationStatus.read database.AdminSource database.MasterKey token
 
-                    Expect.isFalse
-                        status.Maintenance.Active
-                        "No mutation committed before cancellation"
+                    use! holder = database.OwnerSource.OpenConnectionAsync()
+                    use! held = holder.BeginTransactionAsync()
+                    let! _ = Transactions.head holder token
 
-                    let! positive =
-                        RegisterMaintenanceStore.change
-                            database.AdminSource
-                            database.MasterKey
-                            (MaintenanceChange.Acquire(
-                                before.Maintenance.Generation,
-                                System.Guid.Parse "10000000-0000-4000-8000-000000000099"
-                            ))
-                            token
+                    let config =
+                        AdministrationProcess.start
+                            [
+                                binary
+                                "maintenance"
+                                "acquire"
+                                (before.Maintenance.Generation.ToString(
+                                    Globalization.CultureInfo.InvariantCulture
+                                ))
+                                "10000000-0000-4000-8000-000000000099"
+                            ]
 
-                    Expect.isTrue
-                        positive.State.Active
-                        "Locks and connections are independently reusable"
+                    AdministrationProcess.configure config connection database.DataKeyFile
 
-                    let! _ =
-                        RegisterMaintenanceStore.change
-                            database.AdminSource
-                            database.MasterKey
-                            (MaintenanceChange.Resume(positive.State.Handle |> Option.get))
-                            token
+                    use child =
+                        Process.Start(config)
+                        |> Option.ofObj
+                        |> Option.defaultWith (fun () -> failtest "Owner process did not start")
 
-                    ()
-                finally
-                    if not child.HasExited then
-                        child.Kill(true)
+                    let output = child.StandardOutput.ReadToEndAsync()
+                    let errors = child.StandardError.ReadToEndAsync()
+
+                    try
+                        use! monitor = database.SuperuserSource.OpenConnectionAsync()
+                        let timer = Stopwatch.StartNew()
+                        // How long the child had already waited when the wait was first seen.
+                        let mutable waited = None
+
+                        while waited.IsNone && timer.Elapsed < TimeSpan.FromSeconds 10. do
+                            let! rows =
+                                DatabaseSession.rows
+                                    monitor
+                                    "SELECT EXTRACT(EPOCH FROM clock_timestamp()-query_start)::float8 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%claimgrind.lock_ledger_head()%'"
+                                    [||]
+                                    token
+
+                            match rows with
+                            | row :: _ ->
+                                waited <-
+                                    Some(TimeSpan.FromSeconds(DatabaseSession.value<float> 0 row))
+                            | [] -> do! Task.Delay 20
+
+                        let waited =
+                            waited
+                            |> Option.defaultWith (fun () ->
+                                failtest "The published command reached real work before COMMIT")
+
+                        let sinceSeen = Stopwatch.StartNew()
+
+                        if delay > TimeSpan.Zero then
+                            do! Task.Delay delay
+
+                        let kill = ProcessStartInfo("/bin/kill", UseShellExecute = false)
+                        kill.ArgumentList.Add("-" + signal)
+                        kill.ArgumentList.Add(string child.Id)
+
+                        use sender =
+                            Process.Start(kill)
+                            |> Option.ofObj
+                            |> Option.defaultWith (fun () -> failtest "Signal sender did not start")
+
+                        do! sender.WaitForExitAsync()
+                        let sentAfterWait = waited + sinceSeen.Elapsed
+                        do! child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds 15.)
+                        let! output = output
+                        let! errors = errors
+                        do! held.RollbackAsync()
+
+                        let! status =
+                            InstallationStatus.read database.AdminSource database.MasterKey token
+
+                        Expect.isFalse
+                            status.Maintenance.Active
+                            "No mutation committed before the reply"
+
+                        let! positive =
+                            RegisterMaintenanceStore.change
+                                database.AdminSource
+                                database.MasterKey
+                                (MaintenanceChange.Acquire(
+                                    before.Maintenance.Generation,
+                                    System.Guid.Parse "10000000-0000-4000-8000-000000000099"
+                                ))
+                                token
+
+                        Expect.isTrue
+                            positive.State.Active
+                            "Locks and connections are independently reusable"
+
+                        let! _ =
+                            RegisterMaintenanceStore.change
+                                database.AdminSource
+                                database.MasterKey
+                                (MaintenanceChange.Resume(positive.State.Handle |> Option.get))
+                                token
+
+                        let fault =
+                            match output.Split('\n', StringSplitOptions.RemoveEmptyEntries) with
+                            | [| line |] ->
+                                use reply = JsonDocument.Parse line
+
+                                reply.RootElement.GetProperty("fault").GetString()
+                                |> Option.ofObj
+                                |> Option.defaultValue ""
+                            | lines ->
+                                failtestf "One reply after awaited cleanup, got %d" lines.Length
+
+                        return
+                            {|
+                                SentAfterWait = sentAfterWait
+                                Delivered = sender.ExitCode = 0
+                                ExitCode = child.ExitCode
+                                Fault = fault
+                                Errors = errors
+                            |}
+                    finally
+                        if not child.HasExited then
+                            child.Kill(true)
+                }
+
+            /// Signals until one reaches the child well inside the lock timeout, at most 3 times;
+            /// `delays` holds back the signal of the first attempts. Returns the timely attempt
+            /// and the discarded ones.
+            let deliver signal (delays: TimeSpan list) =
+                let rec attempt number discarded =
+                    task {
+                        let delay =
+                            delays |> List.tryItem (number - 1) |> Option.defaultValue TimeSpan.Zero
+
+                        let! result = signalOnce signal delay
+
+                        if result.SentAfterWait < lateAfter then
+                            return result, List.rev discarded
+                        else
+                            printfn
+                                "SIG%s reached the owner process %.0f ms after its lock wait began; discarding attempt %d of 3 (%s)"
+                                signal
+                                result.SentAfterWait.TotalMilliseconds
+                                number
+                                result.Fault
+
+                            if number = 3 then
+                                return
+                                    failtestf
+                                        "SIG%s never reached the owner process within %A"
+                                        signal
+                                        lateAfter
+                            else
+                                return! attempt (number + 1) (result :: discarded)
+                    }
+
+                attempt 1 []
+
+            let expectCancelled
+                signal
+                (result:
+                    {|
+                        SentAfterWait: TimeSpan
+                        Delivered: bool
+                        ExitCode: int
+                        Fault: string
+                        Errors: string
+                    |})
+                =
+                Expect.isTrue result.Delivered "Applicable POSIX signal delivered"
+                Expect.equal result.ExitCode 3 "Definite cancellation uses the public failed exit"
+
+                Expect.equal
+                    result.Fault
+                    "CANCELLED"
+                    $"Pre-dispatch cancellation is not outcome unknown (SIG{signal} sent {result.SentAfterWait.TotalMilliseconds:F0} ms after the lock wait began; stderr: {result.Errors})"
+
+                AdministrationProcess.requireDiagnostics result.Errors
+
+                Expect.isGreaterThan
+                    result.Errors.Length
+                    0
+                    "The production sink reports the cancelled storage attempt"
+
+            for signal in [ "INT"; "TERM" ] do
+                let! result, _ = deliver signal []
+                expectCancelled signal result
+
+            // Negative control: a first signal held back past the lock timeout is discarded, its
+            // outcome is the retryable UNAVAILABLE, and the retry is cancelled as usual.
+            let! retried, discarded =
+                deliver "INT" [ lockTimeout + TimeSpan.FromMilliseconds 500. ]
+
+            match discarded with
+            | [ late ] ->
+                Expect.isGreaterThanOrEqual
+                    late.SentAfterWait
+                    lockTimeout
+                    "The held-back signal came after the lock timeout"
+
+                Expect.equal late.ExitCode 3 "A lock timeout uses the public failed exit"
+
+                Expect.equal
+                    late.Fault
+                    "UNAVAILABLE"
+                    $"A signal after the lock timeout finds UNAVAILABLE (stderr: {late.Errors})"
+            | other -> failtestf "Exactly the held-back attempt is discarded: %A" other
+
+            expectCancelled "INT" retried
 
             complete <- true
         finally

@@ -148,6 +148,17 @@ let tests =
                             RecordCorruptException("private stored bytes"),
                             OperatorFault.IntegrityFailure
                             OperationCanceledException(), OperatorFault.Cancelled
+                            // Token cancellation wraps the server's 57014; it stays a cancellation.
+                            OperationCanceledException(
+                                "private cancel detail",
+                                PostgresException(
+                                    "private cancel secret",
+                                    "ERROR",
+                                    "ERROR",
+                                    "57014"
+                                )
+                            ),
+                            OperatorFault.Cancelled
                             OperatorFaultException OperatorFault.AlreadyInitialized,
                             OperatorFault.AlreadyInitialized
                             OperatorFaultException OperatorFault.FormatMismatch,
