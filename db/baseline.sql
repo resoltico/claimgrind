@@ -27,7 +27,7 @@
 CREATE EXTENSION pg_trgm WITH SCHEMA public VERSION '1.6';
 
 CREATE SCHEMA claimgrind;
-COMMENT ON SCHEMA claimgrind IS 'claimgrind-format-5-witness-anchor';
+COMMENT ON SCHEMA claimgrind IS 'claimgrind-format-6-attributed-anchor';
 REVOKE ALL ON SCHEMA claimgrind FROM PUBLIC;
 -- Functions created by the owner, now or by any later hand-applied change, grant PUBLIC nothing.
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;

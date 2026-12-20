@@ -278,6 +278,9 @@ let tests =
                     "claimgrind-format-13-work-digest-authorization"
                     "claimgrind-format-13-typed-case-selection"
                     "claimgrind-format-14-field-admission"
+                    // The development identity whose ledger signatures and witness functions the
+                    // current format replaced.
+                    "claimgrind-format-5-witness-anchor"
                 ] do
                 testCaseAsync
                     ($"witness identity {identity} refuses runtime enrollment and restore without mutation")
@@ -305,6 +308,12 @@ let tests =
                 testCaseAsync
                     ($"register identity {identity} refuses without mutation")
                     (refusedInstallation identity 13s (historicalBaseline identity 13s))
+            testCaseAsync
+                "the earlier development identity format-5-witness-anchor refuses without mutation"
+                (let identity = "claimgrind-format-5-witness-anchor"
+
+                 refusedInstallation identity (int16 InstallationFormat.Current) (fun () ->
+                     baselineWithIdentity identity |> Encoding.UTF8.GetBytes))
             testCaseAsync
                 "the earlier attachment-preview format 14 identity refuses without mutation"
                 (let identity = "claimgrind-format-14-attachment-preview-projection"
