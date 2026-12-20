@@ -1248,14 +1248,20 @@ resume maintenance or read the seal key, sessions or browser flows.
   behind the anchor, as by a volume or snapshot restore outside
   [Backups and restore](#backups-and-restore), is reported as `LEDGER_ANCHOR`. Writes committed
   after the last anchoring and lost in such a rollback are not detected this way.
-- Every `CLAIMGRIND_AUDIT_FULL_HOURS` (default 24, 1–168) it runs the full verification.
+- Every `CLAIMGRIND_AUDIT_FULL_HOURS` (default 24, 1–168) it runs the full verification. Each
+  completed run, passed or diverged, is recorded in `claimgrind.full_audits` with the ledger head
+  it covered and its finding, and signed with the ledger signing key; the next run is due that
+  interval after the last record, so restarts do not postpone it. A writer runs the full
+  verification at once when it starts with no record, an overdue one, one whose signature does not
+  verify (`auditScheduleUnverified`) or one whose head is not in the ledger
+  (`auditScheduleBeyondLedger`). Recording a run never resumes a pause.
 - Before every digest send, the recipient's address must equal its accepted history.
 
 Each run writes one event to standard error: `auditPassed`, `auditUnavailable` with the check and
-error type, or `auditDiverged` with the check, the finding and the maintenance generation. A
+error type, `auditScheduleUnverified`, `auditScheduleBeyondLedger`, or `auditDiverged` with the check, the finding and the maintenance generation. A
 divergence is recorded permanently in `claimgrind.divergences` and pauses register writes in the
 same transaction, as [register-write maintenance](#register-write-maintenance) describes; further
-detections keep the same pause. Alert on `auditDiverged` and `auditUnavailable`. To recover,
+detections keep the same pause. Alert on `auditDiverged`, `auditUnavailable` and both `auditSchedule*` events. To recover,
 investigate the finding with `verify` against a trusted checkpoint, rebuild or restore as the
 evidence requires, then take over the pause with its generation and pause ID from `status` and
 resume. Nothing resumes automatically.

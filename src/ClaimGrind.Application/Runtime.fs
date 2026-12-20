@@ -46,6 +46,8 @@ type IRuntime =
 type IAuditor =
     inherit IDisposable
     abstract Check: AuditCheck * DateTimeOffset * CancellationToken -> Task<AuditOutcome>
+    /// The last full verification recorded as completed, for scheduling the next one.
+    abstract LastFull: CancellationToken -> Task<FullAuditRecord>
 
 type private RuntimeResource
     (
@@ -66,6 +68,7 @@ type private RuntimeResource
     member _.Cipher = cipher
     member _.Source = source
     member _.Witness = witness
+    member _.Signer = signer
 
     member _.WitnessAdmission observation token =
         match witness with
@@ -166,6 +169,8 @@ type private AuditorResource(source: NpgsqlDataSource, runtime: RuntimeResource)
     interface IAuditor with
         member _.Check(check, observedAt, token) =
             task {
+                let mutable verifiedHead = None
+
                 let! result =
                     match check with
                     | AuditCheck.Authority ->
@@ -204,16 +209,41 @@ type private AuditorResource(source: NpgsqlDataSource, runtime: RuntimeResource)
 
                             return
                                 match verified with
-                                | VerificationResult.Verified _ -> Ok()
+                                | VerificationResult.Verified position ->
+                                    verifiedHead <- Some position
+                                    Ok()
                                 | VerificationResult.Diverged found -> Error found
                         }
 
-                match result with
-                | Ok() -> return AuditOutcome.Passed
-                | Error found ->
-                    let! generation = ContinuousVerification.record source check found token
-                    return AuditOutcome.Diverged(found, generation)
+                let! outcome =
+                    match result with
+                    | Ok() -> Task.FromResult AuditOutcome.Passed
+                    | Error found ->
+                        task {
+                            let! generation = ContinuousVerification.record source check found token
+                            return AuditOutcome.Diverged(found, generation)
+                        }
+
+                // A full verification that reached an outcome, passed or diverged, has run; the
+                // schedule counts from its observation.
+                if check = AuditCheck.Full then
+                    do!
+                        ContinuousVerification.recordFull
+                            source
+                            runtime.Installation
+                            runtime.Signer
+                            observedAt
+                            verifiedHead
+                            (match result with
+                             | Ok() -> None
+                             | Error found -> Some found.Finding)
+                            token
+
+                return outcome
             }
+
+        member _.LastFull token =
+            ContinuousVerification.lastFull source runtime.Installation runtime.Cipher.Ledger token
 
     interface IDisposable with
         member _.Dispose() = source.Dispose()

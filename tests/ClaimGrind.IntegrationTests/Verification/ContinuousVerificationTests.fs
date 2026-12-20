@@ -7,6 +7,7 @@ open ClaimGrind.Application
 open ClaimGrind.Application.Storage
 open ClaimGrind.Application.Verification
 open ClaimGrind.Application.Contracts
+open ClaimGrind.Domain
 open ClaimGrind.TestSupport
 open ClaimGrind.IntegrationTests.VerificationSupport
 
@@ -142,6 +143,127 @@ let private fullTamperPauses database =
             Expect.equal recorded "FULL" "The full check records its own divergence"
             let! paused = paused database
             Expect.isTrue paused "The full check pauses the register"
+
+            let! record = auditor.LastFull token
+
+            match record, full with
+            | FullAuditRecord.Completed audit, AuditOutcome.Diverged(found, _) ->
+                Expect.equal
+                    audit.Diverged
+                    (Some found.Finding)
+                    "The diverged run records its finding"
+            | other -> failtestf "The diverged run records itself: %A" other
+
+            let! again = auditor.Check AuditCheck.Full DateTimeOffset.UtcNow token
+
+            match again with
+            | AuditOutcome.Diverged _ -> ()
+            | AuditOutcome.Passed -> failtest "A repeated run passed a rewritten head"
+
+            let! stillPaused =
+                scalar<bool>
+                    database
+                    "SELECT pause_id IS NOT NULL FROM claimgrind.register_maintenance"
+
+            Expect.isTrue stillPaused "A later scheduled run never clears the pause"
+        })
+
+let private latestFull database =
+    scalar<string>
+        database
+        "SELECT concat_ws(',', record_format, head_sequence, coalesce(finding,'PASSED'), recorded_by) FROM claimgrind.full_audits ORDER BY id DESC LIMIT 1"
+
+/// A completed full verification is recorded, signed with what it covered, and read back for
+/// scheduling; a record rewritten in storage to postpone the next run is not trusted.
+let private fullRunRecorded database =
+    withAuditor database (fun auditor ->
+        task {
+            let! before = auditor.LastFull token
+
+            Expect.equal
+                before
+                FullAuditRecord.Missing
+                "A new installation has run no full verification"
+
+            let observedAt = DateTimeOffset.UtcNow.AddTicks 3L
+            let! full = auditor.Check AuditCheck.Full observedAt token
+            Expect.equal full AuditOutcome.Passed "A consistent register passes full verification"
+            let! after = auditor.LastFull token
+            let! head = scalar<int64> database "SELECT max(sequence) FROM claimgrind.ledger"
+
+            match after with
+            | FullAuditRecord.Completed audit ->
+                Expect.equal
+                    audit.ObservedAt
+                    (FullAuditAttestation.instant observedAt)
+                    "The completed run is recorded at its observation"
+
+                Expect.equal (Sequence.value audit.Head.Sequence) head "It covered the ledger head"
+                Expect.isNone audit.Diverged "It passed"
+            | other -> failtestf "The completed run is trusted: %A" other
+
+            let! stored = latestFull database
+
+            Expect.equal
+                stored
+                $"1,{head},PASSED,claimgrind_auditor"
+                "The stored record says what it covered"
+
+            do!
+                sql
+                    database
+                    "INSERT INTO claimgrind.full_audits(record_format,key_id,observed_at,head_sequence,head_hash,finding,signature) SELECT record_format,key_id,observed_at + interval '1 day',head_sequence,head_hash,finding,signature FROM claimgrind.full_audits"
+                    [||]
+
+            let! forged = auditor.LastFull token
+            Expect.equal forged FullAuditRecord.Unverified "A moved record does not verify"
+        })
+
+/// A signed record is trusted only for the key the installation pins and a head the ledger holds.
+let private untrustedRecords (database: PostgresFixture.Database) =
+    withAuditor database (fun auditor ->
+        task {
+            let! head = scalar<int64> database "SELECT max(sequence) FROM claimgrind.ledger"
+
+            let beyond =
+                LedgerPosition.create
+                    (Sequence.create (head + 5L) |> Option.get)
+                    (EntryHash.ofBytes (Array.create 32 9uy) |> Option.get)
+
+            do!
+                ContinuousVerification.recordFull
+                    database.AuditorSource
+                    database.Installation
+                    database.LedgerKey
+                    DateTimeOffset.UtcNow
+                    (Some beyond)
+                    None
+                    token
+
+            let! ahead = auditor.LastFull token
+            Expect.equal ahead FullAuditRecord.BeyondLedger "A head past the ledger is not trusted"
+
+            let pem =
+                use key =
+                    Security.Cryptography.ECDsa.Create
+                        Security.Cryptography.ECCurve.NamedCurves.nistP256
+
+                key.ExportPkcs8PrivateKeyPem()
+
+            use other = LedgerSigningKey.admit pem |> Option.get
+
+            do!
+                ContinuousVerification.recordFull
+                    database.AuditorSource
+                    database.Installation
+                    other
+                    DateTimeOffset.UtcNow
+                    None
+                    None
+                    token
+
+            let! foreign = auditor.LastFull token
+            Expect.equal foreign FullAuditRecord.Unverified "Another key's record is not trusted"
         })
 
 let private refused (source: NpgsqlDataSource) statement =
@@ -169,6 +291,7 @@ let private auditorBounds (database: PostgresFixture.Database) =
                 "SELECT * FROM claimgrind.sessions"
                 "SELECT * FROM claimgrind.lock_ledger_head()"
                 "INSERT INTO claimgrind.divergences(audit_check,finding,maintenance_generation) VALUES ('FULL','HEAD',1)"
+                "INSERT INTO claimgrind.full_audits(record_format,key_id,observed_at,head_sequence,head_hash,signature) VALUES (1,decode(repeat('00',32),'hex'),now(),0,decode(repeat('00',32),'hex'),decode(repeat('00',64),'hex'))"
             ] do
             let! denied = refused auditor statement
             Expect.isTrue denied $"The auditor is refused: {statement}"
@@ -177,6 +300,13 @@ let private auditorBounds (database: PostgresFixture.Database) =
             refused database.RuntimeSource "SELECT claimgrind.record_divergence('FULL','HEAD',NULL)"
 
         Expect.isTrue denied "Only the auditor records divergences"
+
+        let! denied =
+            refused
+                database.RuntimeSource
+                "SELECT claimgrind.record_full_audit(1::smallint,decode(repeat('00',32),'hex'),now(),0,decode(repeat('00',32),'hex'),NULL,decode(repeat('00',64),'hex'))"
+
+        Expect.isTrue denied "Only the auditor records full verifications"
 
         use! connection = auditor.OpenConnectionAsync()
 
@@ -191,6 +321,18 @@ let private auditorBounds (database: PostgresFixture.Database) =
         Expect.isTrue removable "Recorded divergences are permanent, even for the owner"
         let! cleared = refused database.OwnerSource "TRUNCATE claimgrind.divergences"
         Expect.isTrue cleared "Recorded divergences cannot be truncated"
+
+        let! _ =
+            DatabaseSession.rows
+                connection
+                "SELECT claimgrind.record_full_audit(1::smallint,decode(repeat('00',32),'hex'),now(),0,decode(repeat('00',32),'hex'),NULL,decode(repeat('00',64),'hex'))"
+                [||]
+                token
+
+        let! removable = refused database.OwnerSource "DELETE FROM claimgrind.full_audits"
+        Expect.isTrue removable "Recorded full verifications are permanent, even for the owner"
+        let! cleared = refused database.OwnerSource "TRUNCATE claimgrind.full_audits"
+        Expect.isTrue cleared "Recorded full verifications cannot be truncated"
     }
 
 /// Verification needs no administration authority.
@@ -223,6 +365,12 @@ let tests =
             testCaseAsync
                 "full verification records what the bounded check cannot see"
                 (run fullTamperPauses)
+            testCaseAsync
+                "a completed full verification is recorded signed and a moved record is not trusted"
+                (run fullRunRecorded)
+            testCaseAsync
+                "a full verification record is trusted only for the pinned key and a held head"
+                (run untrustedRecords)
             testCaseAsync "the auditor can only read and record" (run auditorBounds)
             testCaseAsync
                 "verification runs as the auditor without administration"

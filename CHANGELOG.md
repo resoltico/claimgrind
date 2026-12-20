@@ -24,6 +24,7 @@
 
 ### Changes
 
+- The writer's [full verification](docs/operating.md#continuous-verification) is due an interval after its last signed completion record, so restarts do not postpone it.
 - Ledger entries are signed and sealed with the login that appended them, and `verify` reports an entry recording another login as `LEDGER_ATTRIBUTION`.
 - Identity provider guidance covers failed-login throttling, restricted client scope and role mappings, and MFA for Owner and Data steward accounts.
 - Request logs name the refusing check in `gate` for every request-gate refusal, while wire refusal codes are unchanged.

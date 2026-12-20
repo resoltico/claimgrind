@@ -2,7 +2,10 @@ namespace ClaimGrind.Application
 
 open System
 open System.Security.Cryptography
+open System.Buffers.Binary
 open System.Text
+open ClaimGrind.Application.Contracts
+open ClaimGrind.Domain
 
 /// The database login that appended a ledger entry is part of what its signature and seal attest.
 module LedgerAttestation =
@@ -17,6 +20,57 @@ module LedgerAttestation =
     let applicationLogin = "claimgrind_runtime"
     let operatorLogin = "claimgrind_admin"
 
+/// A completed full verification as the writer signs it: SHA-256 over a domain distinct from ledger
+/// entries, the record format, the signing key's id, the installation, the observation instant in
+/// the whole microseconds storage keeps, the verified head and the outcome.
+module FullAuditAttestation =
+    let private domain = Encoding.ASCII.GetBytes "claimgrind full verification"
+
+    /// The record format storage admits; a new format is a new value.
+    [<Literal>]
+    let Format = 1s
+
+    /// The instant truncated to the microseconds a timestamptz holds.
+    let instant (observedAt: DateTimeOffset) =
+        let utc = observedAt.ToUniversalTime()
+        DateTimeOffset(utc.Ticks - utc.Ticks % 10L, TimeSpan.Zero)
+
+    /// A signing key's id: SHA-256 of its DER SubjectPublicKeyInfo.
+    let keyId (publicKey: byte array) = SHA256.HashData publicKey
+
+    let private int64 (value: int64) =
+        let bytes = Array.zeroCreate<byte> 8
+        BinaryPrimitives.WriteInt64BigEndian(Span bytes, value)
+        bytes
+
+    let digest (keyId: byte array) (installationId: Guid) (audit: FullAudit) =
+        let micros =
+            ((instant audit.ObservedAt).UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks) / 10L
+
+        let finding =
+            audit.Diverged
+            |> Option.map (VerificationFinding.token >> Encoding.ASCII.GetBytes)
+            |> Option.defaultValue [||]
+
+        let format = Array.zeroCreate<byte> 2
+        BinaryPrimitives.WriteInt16BigEndian(Span format, Format)
+
+        SHA256.HashData(
+            Array.concat
+                [
+                    domain
+                    [| 0uy |]
+                    format
+                    keyId
+                    installationId.ToByteArray(true)
+                    int64 micros
+                    int64 (Sequence.value audit.Head.Sequence)
+                    EntryHash.toBytes audit.Head.EntryHash
+                    [| byte finding.Length |]
+                    finding
+                ]
+        )
+
 /// Verifies ledger entry signatures with an installation's pinned ECDSA P-256 public key.
 [<Sealed>]
 type LedgerVerifier internal (publicKey: byte array) =
@@ -27,6 +81,8 @@ type LedgerVerifier internal (publicKey: byte array) =
 
     /// The pinned key as DER SubjectPublicKeyInfo.
     member _.PublicKey = Array.copy publicKey
+
+    member _.KeyId = FullAuditAttestation.keyId publicKey
 
     /// True when the signature is the installation key's P1363 signature of the entry hash.
     member _.Verifies(entryHash: byte array, signature: byte array) =
@@ -62,6 +118,8 @@ type LedgerSigningKey internal (key: ECDsa, publicKey: byte array, sealKey: byte
     member _.PublicKey = Array.copy publicKey
 
     member _.Verifier = LedgerVerifier(Array.copy publicKey)
+
+    member _.KeyId = FullAuditAttestation.keyId publicKey
 
     member _.Sign(entryHash: byte array) =
         lock key (fun () ->

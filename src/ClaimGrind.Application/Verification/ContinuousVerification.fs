@@ -172,3 +172,155 @@ module internal ContinuousVerification =
                     do! DatabaseSession.commit transaction token
                     return DatabaseSession.value<int64> 0 rows.Head
                 })
+
+    /// The latest recorded full verification, trusted only if it is in the admitted format, the
+    /// installation's ledger key signed it, and the head it covered is an entry of the current
+    /// ledger.
+    let lastFull
+        (source: NpgsqlDataSource)
+        (installation: Installation)
+        (ledger: LedgerVerifier)
+        token
+        =
+        DatabaseSession.read source token (fun connection ->
+            task {
+                let! rows =
+                    DatabaseSession.rows
+                        connection
+                        "SELECT record_format, key_id, observed_at, head_sequence, head_hash, finding, signature FROM claimgrind.full_audits ORDER BY id DESC LIMIT 1"
+                        [||]
+                        token
+
+                match rows with
+                | [] -> return FullAuditRecord.Missing
+                | row :: _ ->
+                    let finding = DatabaseSession.optional<string> 5 row
+
+                    let audit =
+                        match
+                            Sequence.create (DatabaseSession.value<int64> 3 row),
+                            EntryHash.ofBytes (DatabaseSession.value<byte array> 4 row),
+                            finding
+                            |> Option.map (Vocabulary.tryParse VerificationFinding.vocabulary)
+                        with
+                        | Some sequence, Some hash, (None | Some(Some _) as finding) ->
+                            Some
+                                {
+                                    ObservedAt = DatabaseSession.instant 2 row
+                                    Head = LedgerPosition.create sequence hash
+                                    Diverged = Option.flatten finding
+                                }
+                        | _ -> None
+
+                    let keyId = DatabaseSession.value<byte array> 1 row
+
+                    match audit with
+                    | Some audit when
+                        DatabaseSession.value<int16> 0 row = FullAuditAttestation.Format
+                        && keyId = ledger.KeyId
+                        && ledger.Verifies(
+                            FullAuditAttestation.digest keyId installation.InstallationId audit,
+                            DatabaseSession.value<byte array> 6 row
+                        )
+                        ->
+                        let sequence = Sequence.value audit.Head.Sequence
+
+                        let! entry =
+                            DatabaseSession.rows
+                                connection
+                                "SELECT entry_hash FROM claimgrind.ledger WHERE sequence=$1"
+                                [| box sequence |]
+                                token
+
+                        let covered =
+                            match entry with
+                            | [] -> sequence = 0L && audit.Head.EntryHash = EntryHash.zero
+                            | row :: _ ->
+                                EntryHash.ofBytes (DatabaseSession.value<byte array> 0 row) =
+                                    Some audit.Head.EntryHash
+
+                        return
+                            if covered then
+                                FullAuditRecord.Completed audit
+                            else
+                                FullAuditRecord.BeyondLedger
+                    | _ -> return FullAuditRecord.Unverified
+            })
+
+    /// The last entry of the stored ledger, or genesis when it holds none.
+    let private storedHead connection token =
+        task {
+            let! rows =
+                DatabaseSession.rows
+                    connection
+                    "SELECT sequence, entry_hash FROM claimgrind.ledger ORDER BY sequence DESC LIMIT 1"
+                    [||]
+                    token
+
+            return
+                match rows with
+                | [] -> LedgerPosition.genesis
+                | row :: _ ->
+                    match
+                        Sequence.create (DatabaseSession.value<int64> 0 row),
+                        EntryHash.ofBytes (DatabaseSession.value<byte array> 1 row)
+                    with
+                    | Some sequence, Some hash -> LedgerPosition.create sequence hash
+                    | _ -> raise (RecordCorruptException "The stored ledger head is malformed.")
+        }
+
+    /// Records a completed full verification, signed with the ledger key. A run that passed
+    /// covered the position it verified; one that diverged covered the stored ledger as it was.
+    let recordFull
+        (source: NpgsqlDataSource)
+        (installation: Installation)
+        (signer: LedgerSigningKey)
+        (observedAt: DateTimeOffset)
+        (verified: LedgerPosition option)
+        (finding: VerificationFinding option)
+        token
+        =
+        DatabaseSession.transaction
+            source
+            Data.IsolationLevel.ReadCommitted
+            token
+            (fun connection transaction ->
+                task {
+                    let! head =
+                        match verified with
+                        | Some position -> Threading.Tasks.Task.FromResult position
+                        | None -> storedHead connection token
+
+                    let audit =
+                        {
+                            ObservedAt = FullAuditAttestation.instant observedAt
+                            Head = head
+                            Diverged = finding
+                        }
+
+                    let keyId = signer.KeyId
+
+                    let signature =
+                        signer.Sign(
+                            FullAuditAttestation.digest keyId installation.InstallationId audit
+                        )
+
+                    let! _ =
+                        DatabaseSession.rows
+                            connection
+                            "SELECT claimgrind.record_full_audit($1,$2,$3,$4,$5,$6,$7)"
+                            [|
+                                box FullAuditAttestation.Format
+                                box keyId
+                                box audit.ObservedAt
+                                box (Sequence.value head.Sequence)
+                                box (EntryHash.toBytes head.EntryHash)
+                                DatabaseSession.parameter (
+                                    finding |> Option.map VerificationFinding.token
+                                )
+                                box signature
+                            |]
+                            token
+
+                    do! DatabaseSession.commit transaction token
+                })

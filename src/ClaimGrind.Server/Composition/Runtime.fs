@@ -214,6 +214,15 @@ type internal Auditor(auditor: ClaimGrind.Application.IAuditor, gate: RuntimeLea
                 return! auditor.Check(check, observedAt, token)
         }
 
+    member _.LastFull(token: CancellationToken) =
+        task {
+            match gate.Acquire() with
+            | None -> return raise (OperationCanceledException "The runtime is stopping.")
+            | Some lease ->
+                use _lease = lease
+                return! auditor.LastFull token
+        }
+
     interface IDisposable with
         member _.Dispose() = auditor.Dispose()
 

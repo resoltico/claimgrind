@@ -271,9 +271,13 @@ let private expected: (string * string * string * string) list =
         "table", "session_termination_results", "claimgrind_admin", "SELECT"
         "table", "sessions", "claimgrind_admin", "DELETE"
         "table", "sessions", "claimgrind_admin", "SELECT"
-        // Continuous verification reads and can only record a divergence.
+        // Continuous verification reads and can only record a divergence or a completed full run.
         "function",
         "claimgrind.record_divergence(text,text,bigint)",
+        "claimgrind_auditor",
+        "EXECUTE"
+        "function",
+        "claimgrind.record_full_audit(smallint,bytea,timestamp with time zone,bigint,bytea,text,bytea)",
         "claimgrind_auditor",
         "EXECUTE"
         "schema", "claimgrind", "claimgrind_auditor", "USAGE"
@@ -295,6 +299,7 @@ let private expected: (string * string * string * string) list =
         "table", "divergences", "claimgrind_admin", "SELECT"
         "table", "divergences", "claimgrind_auditor", "SELECT"
         "table", "encryption_generations", "claimgrind_auditor", "SELECT"
+        "table", "full_audits", "claimgrind_auditor", "SELECT"
         "table", "grants", "claimgrind_auditor", "SELECT"
         "table", "installation", "claimgrind_auditor", "SELECT"
         "table", "ledger", "claimgrind_auditor", "SELECT"

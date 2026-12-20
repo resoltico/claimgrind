@@ -115,6 +115,38 @@ module AuditCheck =
 
     let token = Vocabulary.token vocabulary
 
+/// What a completed full verification covered: the ledger head it verified, and its outcome.
+type FullAudit =
+    {
+        ObservedAt: DateTimeOffset
+        Head: LedgerPosition
+        /// The finding when the run diverged; None when it passed.
+        Diverged: VerificationFinding option
+    }
+
+/// The last full verification storage records as completed. A record is trusted for scheduling
+/// only if its signature verifies under the installation's key and its head is in the ledger.
+[<RequireQualifiedAccess>]
+type FullAuditRecord =
+    | Missing
+    | Completed of FullAudit
+    | Unverified
+    /// The recorded head is not an entry of the current ledger, as after a rollback.
+    | BeyondLedger
+
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module FullAuditRecord =
+    /// When the next full verification is due. Without a trusted record, or with one from the
+    /// future, it is due now; otherwise one interval after the recorded observation.
+    let due (interval: TimeSpan) (now: DateTimeOffset) record =
+        match record with
+        | FullAuditRecord.Completed audit when audit.ObservedAt <= now ->
+            audit.ObservedAt + interval
+        | FullAuditRecord.Completed _
+        | FullAuditRecord.Missing
+        | FullAuditRecord.Unverified
+        | FullAuditRecord.BeyondLedger -> now
+
 /// A divergence is recorded and pauses the register until an operator resumes it.
 [<RequireQualifiedAccess>]
 type AuditOutcome =

@@ -52,6 +52,7 @@
     <Compile Include="Application/ActorReceiptReadTests.fs" />
     <Compile Include="Application/VerificationFoldTests.fs" />
     <Compile Include="Application/LedgerKeyTests.fs" />
+    <Compile Include="Application/FullAuditScheduleTests.fs" />
     <Compile Include="Application/OperationReplayTests.fs" />
     <Compile Include="Domain/RepresentationTests.fs" />
     <Compile Include="Domain/AttachmentPolicyTests.fs" />

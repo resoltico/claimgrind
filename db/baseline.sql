@@ -181,6 +181,35 @@ BEGIN
 END;
 $$;
 
+-- Completed full verifications, so the schedule survives restarts. Each record states what the run
+-- covered (the ledger head it verified) and its outcome (NULL when it passed, else the finding),
+-- and the writer signs it under the key key_id names (SHA-256 of its public key). A record that
+-- does not verify, or whose head is not in the ledger, schedules the next run at once.
+CREATE TABLE claimgrind.full_audits (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    record_format smallint NOT NULL CHECK (record_format=1),
+    key_id bytea NOT NULL CHECK (octet_length(key_id)=32),
+    observed_at timestamptz NOT NULL CHECK (observed_at BETWEEN TIMESTAMPTZ '0001-01-01T00:00:00Z' AND TIMESTAMPTZ '9999-12-31T23:59:59.999999Z'),
+    head_sequence bigint NOT NULL CHECK (head_sequence BETWEEN 0 AND 9007199254740991),
+    head_hash bytea NOT NULL CHECK (octet_length(head_hash)=32),
+    finding text CHECK (finding ~ '^[A-Z][A-Z_]{0,63}$'),
+    -- IEEE P1363 ECDSA P-256 signature.
+    signature bytea NOT NULL CHECK (octet_length(signature)=64),
+    recorded_by name NOT NULL DEFAULT session_user
+);
+CREATE FUNCTION claimgrind.permanent_full_audit()
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+BEGIN RAISE EXCEPTION 'recorded full verifications are permanent' USING ERRCODE='CC003'; END;
+$$;
+CREATE TRIGGER full_audits_guard_rows BEFORE UPDATE OR DELETE ON claimgrind.full_audits FOR EACH ROW EXECUTE FUNCTION claimgrind.permanent_full_audit();
+CREATE TRIGGER full_audits_guard_truncate BEFORE TRUNCATE ON claimgrind.full_audits FOR EACH STATEMENT EXECUTE FUNCTION claimgrind.permanent_full_audit();
+
+CREATE FUNCTION claimgrind.record_full_audit(p_format smallint,p_key_id bytea,p_observed_at timestamptz,p_head_sequence bigint,p_head_hash bytea,p_finding text,p_signature bytea)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+    INSERT INTO claimgrind.full_audits(record_format,key_id,observed_at,head_sequence,head_hash,finding,signature)
+    VALUES (p_format,p_key_id,p_observed_at,p_head_sequence,p_head_hash,p_finding,p_signature);
+$$;
+
 -- One immutable root and its ordered part versions advance the installation head.
 CREATE TABLE claimgrind.ledger (
     sequence bigint PRIMARY KEY CHECK (sequence BETWEEN 1 AND 9007199254740991),
@@ -1753,4 +1782,6 @@ GRANT SELECT ON claimgrind.baseline_identity, claimgrind.installation, claimgrin
     claimgrind.case_links, claimgrind.access_request
     TO claimgrind_auditor;
 GRANT EXECUTE ON FUNCTION claimgrind.record_divergence(text,text,bigint) TO claimgrind_auditor;
+GRANT SELECT ON claimgrind.full_audits TO claimgrind_auditor;
+GRANT EXECUTE ON FUNCTION claimgrind.record_full_audit(smallint,bytea,timestamptz,bigint,bytea,text,bytea) TO claimgrind_auditor;
 GRANT SELECT ON claimgrind.divergences TO claimgrind_admin;

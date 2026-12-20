@@ -12,11 +12,13 @@ open ClaimGrind.Application.Contracts
 open ClaimGrind.Domain
 
 /// Continuous verification: the bounded authority check before the writer accepts requests and
-/// on its interval, and the full verification on its own interval. A divergence has already
+/// on its interval, and the full verification one interval after the last one storage records as
+/// completed, so restarts never postpone it; at start when it is overdue. A divergence has already
 /// paused the register when it is logged; resuming is an operator decision.
 type internal AuditService
     (
         check: AuditCheck -> DateTimeOffset -> CancellationToken -> Task<AuditOutcome>,
+        lastFull: CancellationToken -> Task<FullAuditRecord>,
         authorityInterval: TimeSpan,
         fullInterval: TimeSpan,
         clock: TimeProvider,
@@ -71,6 +73,46 @@ type internal AuditService
                     |}
         }
 
+    /// When the next full verification is due, from the signed record of the last one. A record
+    /// that cannot be read, does not verify or covers a head the ledger no longer holds is
+    /// reported, and the run is due at once.
+    let firstFull token =
+        task {
+            let now = clock.GetUtcNow()
+
+            try
+                let! record = lastFull token
+
+                match record with
+                | FullAuditRecord.Unverified ->
+                    write
+                        {|
+                            kind = "auditScheduleUnverified"
+                            check = AuditCheck.token AuditCheck.Full
+                        |}
+                | FullAuditRecord.BeyondLedger ->
+                    write
+                        {|
+                            kind = "auditScheduleBeyondLedger"
+                            check = AuditCheck.token AuditCheck.Full
+                        |}
+                | FullAuditRecord.Missing
+                | FullAuditRecord.Completed _ -> ()
+
+                return FullAuditRecord.due fullInterval now record
+            with
+            | :? OperationCanceledException when token.IsCancellationRequested -> return now
+            | error ->
+                write
+                    {|
+                        kind = "auditUnavailable"
+                        check = AuditCheck.token AuditCheck.Full
+                        error = error.GetType().Name
+                    |}
+
+                return now
+        }
+
     /// Run before the writer accepts requests: if the check cannot run, startup fails visibly
     /// instead of serving unchecked authority.
     member _.Startup token = run AuditCheck.Authority token
@@ -79,7 +121,8 @@ type internal AuditService
         task {
             try
                 let mutable nextAuthority = clock.GetUtcNow() + authorityInterval
-                let mutable nextFull = clock.GetUtcNow() + fullInterval
+                let! scheduled = firstFull token
+                let mutable nextFull = scheduled
 
                 while not token.IsCancellationRequested do
                     let wait = (min nextAuthority nextFull) - clock.GetUtcNow()
