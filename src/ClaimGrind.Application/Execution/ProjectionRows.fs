@@ -95,8 +95,10 @@ module internal ProjectionRows =
             RecordedBy = familyActor stamp.Authority
         }
 
+    /// `before` looks up a family's work before the changes; a lookup rather than a map so a
+    /// replay does not copy every family per entry.
     let summaries
-        (before: Map<CaseId, CaseWork option>)
+        (before: CaseId -> CaseWork option)
         (current: Map<CaseId, Attribution>)
         (changes: PartChange list)
         =
@@ -108,8 +110,7 @@ module internal ProjectionRows =
                     match value |> Option.bind _.Summary with
                     | None -> Map.remove id current
                     | Some summary ->
-                        let previous =
-                            Map.tryFind id before |> Option.flatten |> Option.bind _.Summary
+                        let previous = before id |> Option.bind _.Summary
 
                         if previous = Some summary then
                             current

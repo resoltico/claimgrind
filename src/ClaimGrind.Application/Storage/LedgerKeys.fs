@@ -74,10 +74,13 @@ module FullAuditAttestation =
 /// Verifies ledger entry signatures with an installation's pinned ECDSA P-256 public key.
 [<Sealed>]
 type LedgerVerifier internal (publicKey: byte array) =
-    let key =
-        let key = ECDsa.Create()
-        key.ImportSubjectPublicKeyInfo(ReadOnlySpan publicKey) |> ignore
-        key
+    // ECDsa is not safe for concurrent use. Each thread verifies with its own instance of the public
+    // key, so parallel verification never waits; the instances hold no secret.
+    let keys =
+        new Threading.ThreadLocal<ECDsa>(fun () ->
+            let key = ECDsa.Create()
+            key.ImportSubjectPublicKeyInfo(ReadOnlySpan publicKey) |> ignore
+            key)
 
     /// The pinned key as DER SubjectPublicKeyInfo.
     member _.PublicKey = Array.copy publicKey
@@ -87,12 +90,11 @@ type LedgerVerifier internal (publicKey: byte array) =
     /// True when the signature is the installation key's P1363 signature of the entry hash.
     member _.Verifies(entryHash: byte array, signature: byte array) =
         signature.Length = LedgerVerifier.SignatureSize
-        && lock key (fun () ->
-            key.VerifyHash(
-                ReadOnlySpan entryHash,
-                ReadOnlySpan signature,
-                DSASignatureFormat.IeeeP1363FixedFieldConcatenation
-            ))
+        && keys.Value.VerifyHash(
+            ReadOnlySpan entryHash,
+            ReadOnlySpan signature,
+            DSASignatureFormat.IeeeP1363FixedFieldConcatenation
+        )
 
     static member SignatureSize = 64
 

@@ -108,7 +108,16 @@ let private decide state (context: TaskContext) selected binding inputs =
             binding
             inputs
 
-let buildWith mutate (state: FoldState) number requester token binding values =
+/// The fixture's compartment nonce: the entry number's byte repeated, so it repeats every 256 entries.
+let private repeatedNonce (number: int) = Array.create 32 (byte number)
+
+/// A nonce unique to the entry number, for fixtures longer than 256 entries.
+let uniqueNonce (number: int) =
+    let nonce = Array.create 32 0xA5uy
+    BitConverter.TryWriteBytes(Span(nonce, 0, 4), number) |> ignore
+    nonce
+
+let buildWithNonce nonce mutate (state: FoldState) number requester token binding values =
     let id = operation number
 
     let selected =
@@ -172,7 +181,7 @@ let buildWith mutate (state: FoldState) number requester token binding values =
 
     let record =
         RetainedOperation.create header declaration.Id binding values changes (fun () ->
-            Array.create 32 (byte number))
+            nonce number)
         |> required
 
     let next = Fold.apply state changes |> required
@@ -181,6 +190,9 @@ let buildWith mutate (state: FoldState) number requester token binding values =
     { next with
         Head = record.Root.Position
     }
+
+let buildWith mutate state number requester token binding values =
+    buildWithNonce repeatedNonce mutate state number requester token binding values
 
 let build state number requester token binding values =
     buildWith id state number requester token binding values

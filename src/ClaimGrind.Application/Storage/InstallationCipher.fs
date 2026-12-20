@@ -45,10 +45,9 @@ module private CipherEnvelope =
     let tagBytes = 16
     let overhead = ivBytes + tagBytes
 
-    let seal (key: byte array) (aad: byte array) (plain: ReadOnlySpan<byte>) =
+    let sealWith (aes: AesGcm) (aad: byte array) (plain: ReadOnlySpan<byte>) =
         let envelope = Array.zeroCreate<byte>(plain.Length + overhead)
         RandomNumberGenerator.Fill(envelope.AsSpan(0, ivBytes))
-        use aes = new AesGcm(key, tagBytes)
 
         aes.Encrypt(
             ReadOnlySpan<byte>(envelope, 0, ivBytes),
@@ -60,13 +59,16 @@ module private CipherEnvelope =
 
         envelope
 
-    let openEnvelope (key: byte array) (aad: byte array) (envelope: byte array) =
+    let seal (key: byte array) (aad: byte array) (plain: ReadOnlySpan<byte>) =
+        use aes = new AesGcm(key, tagBytes)
+        sealWith aes aad plain
+
+    let openWith (aes: AesGcm) (aad: byte array) (envelope: byte array) =
         if envelope.Length < overhead then
             raise (CryptographicException "Invalid data envelope size.")
 
         let length = envelope.Length - overhead
         let plain = Array.zeroCreate<byte> length
-        use aes = new AesGcm(key, tagBytes)
 
         aes.Decrypt(
             ReadOnlySpan<byte>(envelope, 0, ivBytes),
@@ -77,6 +79,10 @@ module private CipherEnvelope =
         )
 
         plain
+
+    let openEnvelope (key: byte array) (aad: byte array) (envelope: byte array) =
+        use aes = new AesGcm(key, tagBytes)
+        openWith aes aad envelope
 
     // All authenticated fields are invariant numbers, GUIDs, and fixed structural tokens.
     let associatedData label (installationId: Guid) fields =
@@ -129,15 +135,52 @@ type internal InstallationCipher
 
     let identity (generation: Guid) = generation.ToByteArray(true)
 
+    let mutable disposed = false
+
+    // Unsalted envelopes use one key per purpose and generation. Its bytes are derived once, and
+    // each thread keeps its own AES-GCM instance, which is not safe for concurrent use. Both are
+    // zeroed and disposed with the cipher; a later generation set is a new cipher.
+    let keys =
+        Collections.Concurrent.ConcurrentDictionary<struct (string * Guid), byte array>()
+
+    let engines =
+        new Threading.ThreadLocal<Collections.Generic.Dictionary<struct (string * Guid), AesGcm>>(
+            (fun () -> Collections.Generic.Dictionary()),
+            true
+        )
+
+    let engine purpose generation =
+        ObjectDisposedException.ThrowIf(disposed, typeof<InstallationCipher>)
+        let slot = struct (purpose, generation)
+        let owned = engines.Value
+
+        match owned.TryGetValue slot with
+        | true, aes -> aes
+        | _ ->
+            let key =
+                keys.GetOrAdd(
+                    slot,
+                    fun struct (purpose, generation) -> derive purpose (identity generation)
+                )
+
+            let aes = new AesGcm(key, CipherEnvelope.tagBytes)
+            owned[slot] <- aes
+            aes
+
     let seal purpose salt aad (plain: ReadOnlySpan<byte>) =
         let generation = identity active
-        let useKey = derive purpose (Array.append generation salt)
 
-        try
-            CipherEnvelope.seal useKey (Array.append generation aad) plain
-            |> Array.append (Array.append generation salt)
-        finally
-            CryptographicOperations.ZeroMemory useKey
+        if Array.isEmpty salt then
+            CipherEnvelope.sealWith (engine purpose active) (Array.append generation aad) plain
+            |> Array.append generation
+        else
+            let useKey = derive purpose (Array.append generation salt)
+
+            try
+                CipherEnvelope.seal useKey (Array.append generation aad) plain
+                |> Array.append (Array.append generation salt)
+            finally
+                CryptographicOperations.ZeroMemory useKey
 
     let durableSeal purpose aad (plain: ReadOnlySpan<byte>) =
         if System.Threading.Interlocked.Decrement(&remaining) < 0L then
@@ -156,15 +199,22 @@ type internal InstallationCipher
 
         let generationBytes = identity generation
         let headerLength = identityBytes + saltLength
-        let useKey = derive purpose envelope[0 .. headerLength - 1]
 
-        try
-            CipherEnvelope.openEnvelope
-                useKey
+        if saltLength = 0 then
+            CipherEnvelope.openWith
+                (engine purpose generation)
                 (Array.append generationBytes aad)
                 envelope[headerLength..]
-        finally
-            CryptographicOperations.ZeroMemory useKey
+        else
+            let useKey = derive purpose envelope[0 .. headerLength - 1]
+
+            try
+                CipherEnvelope.openEnvelope
+                    useKey
+                    (Array.append generationBytes aad)
+                    envelope[headerLength..]
+            finally
+                CryptographicOperations.ZeroMemory useKey
 
     let blob label (caseId: Guid) (blobId: Guid) =
         CipherEnvelope.associatedData
@@ -191,6 +241,12 @@ type internal InstallationCipher
 
     member _.InstallationId = installationId
     member _.Generation = active
+
+    /// The cached unsalted keys by generation, for tests of their lifetime.
+    member internal _.CachedKeys =
+        keys
+        |> Seq.map (fun pair -> (let struct (_, generation) = pair.Key in generation), pair.Value)
+        |> List.ofSeq
 
     /// Verifies ledger signatures against the installation's pinned public key.
     member _.Ledger = ledger
@@ -296,6 +352,18 @@ type internal InstallationCipher
 
     interface IDisposable with
         member _.Dispose() =
+            disposed <- true
+
+            for aes in engines.Values do
+                for engine in aes.Values do
+                    engine.Dispose()
+
+            engines.Dispose()
+
+            for cached in keys.Values do
+                CryptographicOperations.ZeroMemory cached
+
+            keys.Clear()
             CryptographicOperations.ZeroMemory key
             CryptographicOperations.ZeroMemory accessRequestKey
             CryptographicOperations.ZeroMemory attachmentKey

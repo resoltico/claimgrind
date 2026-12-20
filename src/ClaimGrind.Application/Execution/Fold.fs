@@ -27,6 +27,8 @@ type internal FoldState =
         Head: LedgerPosition
         Families: Map<CaseId, CaseFamily>
         People: Map<ActorId, Person>
+        /// People by principal, so a requester lookup does not scan every person.
+        Principals: Map<PrincipalKey, Set<ActorId>>
         Parts: Map<CompartmentOwner, Map<PartKind * Guid, PartChange>>
         Origins: Map<PartKind * Guid, SubjectStamp>
         PartOwners: Map<PartKind * Guid, CompartmentOwner>
@@ -45,6 +47,7 @@ module internal Fold =
             Head = LedgerPosition.genesis
             Families = Map.empty
             People = Map.empty
+            Principals = Map.empty
             Parts = Map.empty
             Origins = Map.empty
             PartOwners = Map.empty
@@ -73,12 +76,13 @@ module internal Fold =
     let resolveCase state selector =
         resolveFamily state selector |> Option.map _.Id
 
+    /// The person holding a principal; the lowest actor identity when several hold it.
+    let private personOf state principal =
+        Map.tryFind principal state.Principals
+        |> Option.map (Set.minElement >> fun id -> state.People[id])
+
     let requester state principal =
-        state.People
-        |> Map.values
-        |> Seq.tryFind (fun person -> person.Actor.Principal = principal)
-        |> Option.map Person.access
-        |> AccessView.ofActor
+        personOf state principal |> Option.map Person.access |> AccessView.ofActor
 
     let familyEnvironment state principal maintenance caseId =
         {
@@ -153,12 +157,7 @@ module internal Fold =
     let private person state binding inputs =
         match binding with
         | Binding.People(id, _) -> Map.tryFind id state.People
-        | Binding.PeopleNew _ ->
-            InputSelection.principal inputs
-            |> Option.bind (fun principal ->
-                state.People
-                |> Map.values
-                |> Seq.tryFind (fun person -> person.Actor.Principal = principal))
+        | Binding.PeopleNew _ -> InputSelection.principal inputs |> Option.bind (personOf state)
         | _ -> None
 
     let private principalOwner state principal =
@@ -204,7 +203,9 @@ module internal Fold =
     let apply state changes =
         let summaries =
             ProjectionRows.summaries
-                (state.Families |> Map.map (fun _ family -> family.Work |> Option.bind _.Value))
+                (fun id ->
+                    Map.tryFind id state.Families
+                    |> Option.bind (fun family -> family.Work |> Option.bind _.Value))
                 state.Summaries
                 changes
 
@@ -222,10 +223,27 @@ module internal Fold =
                                     Families = Map.add id family state.Families
                                 })
                         | AggregateReference.Person id ->
-                            Person.apply (Map.tryFind id state.People) change
+                            let previous = Map.tryFind id state.People
+
+                            Person.apply previous change
                             |> Result.map (fun person ->
+                                let without =
+                                    match previous with
+                                    | Some earlier ->
+                                        Map.change
+                                            earlier.Actor.Principal
+                                            (Option.map (Set.remove id)
+                                             >> Option.filter (Set.isEmpty >> not))
+                                            state.Principals
+                                    | None -> state.Principals
+
                                 { state with
                                     People = Map.add id person state.People
+                                    Principals =
+                                        Map.change
+                                            person.Actor.Principal
+                                            (Option.defaultValue Set.empty >> Set.add id >> Some)
+                                            without
                                 })
 
                     applied

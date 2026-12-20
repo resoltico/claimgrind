@@ -17,8 +17,13 @@ open Npgsql
 /// Deterministic precedence: ledger order with link/hash/commitment/format checks first, then
 /// history and retained access rules; erasure, projections, head and checkpoint follow.
 module internal Verification =
-    /// Root batches are bounded and interpreted inside one repeatable-read snapshot.
-    let private scan
+    /// Root batches are bounded and interpreted inside one repeatable-read snapshot. Each batch's
+    /// records are decrypted and their signatures checked on up to `degree` threads (-1 leaves the
+    /// number to the thread pool); the replay
+    /// then walks the batch in ledger order, so the first finding is the earliest failing
+    /// sequence's, exactly as a serial scan reports it.
+    let private scanWith
+        degree
         connection
         (installation: Installation)
         cipher
@@ -50,7 +55,43 @@ module internal Verification =
                             (List.map identity rows)
                             token
 
-                    for row in rows do
+                    let batch = Array.ofList rows
+                    let captured = Array.zeroCreate batch.Length
+
+                    Tasks.Parallel.For(
+                        0,
+                        batch.Length,
+                        Tasks.ParallelOptions(
+                            MaxDegreeOfParallelism = degree,
+                            CancellationToken = token
+                        ),
+                        fun index ->
+                            let row = batch[index]
+
+                            // An unexpected failure is kept and rethrown when the ledger-order
+                            // walk reaches this entry, never ahead of an earlier finding.
+                            captured[index] <-
+                                try
+                                    Ok(
+                                        Map.tryFind (identity row) roots
+                                        |> Option.map (fun restore ->
+                                            VerificationRows.capture
+                                                (DatabaseSession.value<int64> 0 row
+                                                 |> Sequence.create)
+                                                VerificationFinding.PayloadFormat
+                                                restore)
+                                    )
+                                with error ->
+                                    Error(
+                                        Runtime.ExceptionServices.ExceptionDispatchInfo.Capture
+                                            error
+                                    )
+                    )
+                    |> ignore
+
+                    for index in 0 .. batch.Length - 1 do
+                        let row = batch[index]
+
                         if Result.isOk state then
                             token.ThrowIfCancellationRequested()
 
@@ -66,17 +107,17 @@ module internal Verification =
                                     result {
                                         do! Replay.link state sequence previous
 
-                                        let! restore =
-                                            Map.tryFind (identity row) roots
+                                        let! captured =
+                                            match captured[index] with
+                                            | Ok captured -> captured
+                                            | Error thrown ->
+                                                thrown.Throw()
+                                                None
                                             |> known
                                                 (Some sequence)
                                                 VerificationFinding.MissingRoot
 
-                                        let! root =
-                                            VerificationRows.capture
-                                                (Some sequence)
-                                                VerificationFinding.PayloadFormat
-                                                restore
+                                        let! root = captured
 
                                         do!
                                             require
@@ -97,6 +138,7 @@ module internal Verification =
 
             return state
         }
+
 
     let private head connection (state: Replay.Scan) token =
         task {
@@ -187,9 +229,13 @@ module internal Verification =
             | Ok() -> return! attachments connection cipher state token
         }
 
-    let history connection installation cipher expected token =
+    /// The thread pool sizes parallel checks itself; a core count would be an ambient input.
+    let private unbounded = -1
+
+    /// History with decryption and signature checks on up to `degree` threads.
+    let historyWith degree connection installation cipher expected token =
         task {
-            let! scanned = scan connection installation cipher expected token
+            let! scanned = scanWith degree connection installation cipher expected token
 
             match scanned with
             | Error finding -> return Error finding
@@ -204,6 +250,9 @@ module internal Verification =
                         |> Result.bind (fun () -> Replay.complete expected state)
                         |> Result.map (fun _ -> state)
         }
+
+    let history connection installation cipher expected token =
+        historyWith unbounded connection installation cipher expected token
 
     /// Authoritative scan for maintenance; projection divergence must not prevent repair.
     let authoritative connection installation cipher expected token =
@@ -396,7 +445,8 @@ module internal Verification =
             | Error finding -> return VerificationResult.Diverged finding
             | Ok() ->
                 let position = expected |> Option.map _.Position
-                let! result = scan connection installation cipher position token
+
+                let! result = scanWith unbounded connection installation cipher position token
 
                 match result with
                 | Error error -> return VerificationResult.Diverged error

@@ -48,7 +48,23 @@ module OperationPublicCodecs =
         |> field "id" id uuid
         |> build
 
-    let effect (header: OperationHeader) index =
+    /// An effect's stored members, before its header supplies the position and stamp.
+    type private EffectMembers =
+        {
+            Aggregate: AggregateReference
+            PartId: System.Guid
+            Revision: Revision
+            NaturalKey: string option
+            Value: PartValue
+            Erases: CompartmentOwner option
+            Compartment: int option
+        }
+
+    let private missingValue = "Missing retained part value or invalid position."
+
+    /// Built once: the members' grammar does not depend on the header, and building a record
+    /// codec for every part kind per stored effect dominated ledger restoration.
+    let private effectMembers =
         let codec kind =
             (record
                 (fun
@@ -68,45 +84,29 @@ module OperationPublicCodecs =
                                 None
                         )
 
-                    match retained, EffectPosition.create header.Sequence index with
-                    | Some retained, Some position ->
-                        let value = PartCodecs.withCompartment compartment.IsSome retained
-
+                    match retained with
+                    | Some retained ->
                         Ok
                             {
-                                RecordedPart.Change =
-                                    {
-                                        Aggregate = aggregate
-                                        PartId = identity
-                                        Revision = revision
-                                        NaturalKey = naturalKey
-                                        Value = value
-                                        Erases = erases
-                                        Stamp =
-                                            {
-                                                Position = position
-                                                OperationId = header.OperationId
-                                                Authority = header.Authority
-                                                RecordedAt = header.RecordedAt
-                                            }
-                                    }
+                                Aggregate = aggregate
+                                PartId = identity
+                                Revision = revision
+                                NaturalKey = naturalKey
+                                Value = PartCodecs.withCompartment compartment.IsSome retained
+                                Erases = erases
                                 Compartment = compartment
                             }
-                    | _ -> Error "Missing retained part value or invalid position.")
-            : Fields<RecordedPart, _>)
-            |> field "aggregate" (_.Change >> _.Aggregate) PartCodecs.aggregate
-            |> field "part" (_.Change >> _.PartId) (partIdentity kind)
-            |> field "revision" (_.Change >> _.Revision) (revision 1L)
-            |> optionalField "naturalKey" (_.Change >> _.NaturalKey) text
+                    | None -> Error missingValue)
+            : Fields<EffectMembers, _>)
+            |> field "aggregate" _.Aggregate PartCodecs.aggregate
+            |> field "part" _.PartId (partIdentity kind)
+            |> field "revision" _.Revision (revision 1L)
+            |> optionalField "naturalKey" _.NaturalKey text
             |> optionalField
                 "retained"
-                (fun value ->
-                    if kind = PartKind.Work then
-                        None
-                    else
-                        Some value.Change.Value)
+                (fun value -> if kind = PartKind.Work then None else Some value.Value)
                 (PartCodecs.retained kind)
-            |> optionalField "erases" (_.Change >> _.Erases) PartCodecs.owner
+            |> optionalField "erases" _.Erases PartCodecs.owner
             |> optionalField "compartment" _.Compartment (integer 0L 1L |> map int int64)
             |> buildResult (fun path reason -> { Path = path; Reason = reason })
             |> named ("PartEffect." + PartKind.token kind)
@@ -115,7 +115,48 @@ module OperationPublicCodecs =
         |> List.map (fun kind ->
             branch
                 id
-                (fun (value: RecordedPart) ->
-                    if value.Change.Kind = kind then Some value else None)
+                (fun (value: EffectMembers) ->
+                    if PartValue.kind value.Value = kind then
+                        Some value
+                    else
+                        None)
                 (codec kind))
         |> choice "PartEffect"
+
+    let effect (header: OperationHeader) index =
+        effectMembers
+        |> interpret
+            (fun path (members: EffectMembers) ->
+                match EffectPosition.create header.Sequence index with
+                | Some position ->
+                    Ok
+                        {
+                            RecordedPart.Change =
+                                {
+                                    Aggregate = members.Aggregate
+                                    PartId = members.PartId
+                                    Revision = members.Revision
+                                    NaturalKey = members.NaturalKey
+                                    Value = members.Value
+                                    Erases = members.Erases
+                                    Stamp =
+                                        {
+                                            Position = position
+                                            OperationId = header.OperationId
+                                            Authority = header.Authority
+                                            RecordedAt = header.RecordedAt
+                                        }
+                                }
+                            Compartment = members.Compartment
+                        }
+                | None -> Error { Path = path; Reason = missingValue })
+            (fun (value: RecordedPart) ->
+                {
+                    Aggregate = value.Change.Aggregate
+                    PartId = value.Change.PartId
+                    Revision = value.Change.Revision
+                    NaturalKey = value.Change.NaturalKey
+                    Value = value.Change.Value
+                    Erases = value.Change.Erases
+                    Compartment = value.Compartment
+                })

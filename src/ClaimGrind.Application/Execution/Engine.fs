@@ -577,7 +577,7 @@ module internal Engine =
 
                         let summaries =
                             ProjectionRows.summaries
-                                before
+                                (fun id -> Map.tryFind id before |> Option.flatten)
                                 (prior
                                  |> Option.map (fun value -> Map.ofList [ family.Id, value ])
                                  |> Option.defaultValue Map.empty)

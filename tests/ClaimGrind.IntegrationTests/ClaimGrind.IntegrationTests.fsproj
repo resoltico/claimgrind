@@ -118,9 +118,12 @@
     <Compile Include="Verification/PeopleFindingScenarios.fs" />
     <Compile Include="Verification/StoredDataFindingScenarios.fs" />
     <Compile Include="Verification/VerificationTests.fs" />
+    <Compile Include="Verification/ParallelVerificationTests.fs" />
+    <Compile Include="Verification/StoredJsonStrictnessTests.fs" />
     <Compile Include="Operations/SubmissionStorage.fs" />
     <Compile Include="Storage/ReadTimingProbe.fs" />
     <Compile Include="Storage/FixtureReadinessLoop.fs" />
+    <Compile Include="Storage/InstallationCipherCacheTests.fs" />
     <Compile Include="Cases/CaseProjectionTests.fs" />
     <Compile Include="Cases/CaseLinkPostgresTests.fs" />
     <Compile Include="Cases/SummaryDisclosureTests.fs" />
