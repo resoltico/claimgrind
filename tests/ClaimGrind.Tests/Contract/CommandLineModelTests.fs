@@ -95,7 +95,31 @@ let tests =
                                 Checkpoint = checkpoint
                                 InvalidatedSessions = 3L
                             }
-                        DatabaseSuccess.Verified(position, 12L)
+                        DatabaseSuccess.Verified(position, [], 12L)
+                        DatabaseSuccess.Verified(
+                            position,
+                            [
+                                VerificationNotice.HistoryGapAccepted
+                                    {
+                                        Activation =
+                                            Guid.Parse "10000000-0000-7000-8000-000000000009"
+                                        ActivatedAt =
+                                            DateTimeOffset(2026, 12, 20, 9, 30, 0, TimeSpan.Zero)
+                                        Reason = RestoreGapReason.WalUnavailable
+                                        Waived = Some position
+                                    }
+                                VerificationNotice.HistoryGapAccepted
+                                    {
+                                        Activation =
+                                            Guid.Parse "10000000-0000-7000-8000-00000000000a"
+                                        ActivatedAt =
+                                            DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero)
+                                        Reason = RestoreGapReason.DiscontinuousHistory
+                                        Waived = None
+                                    }
+                            ],
+                            12L
+                        )
                     ]
 
                 let replies =

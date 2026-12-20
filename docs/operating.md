@@ -608,7 +608,9 @@ refuses a second hash for a recorded position. `verify` checks every retained ev
 trail lacks or changed a position the witness recorded, or the witness never enrolled the
 installation, and `LEDGER_ANCHOR` when the register no longer holds the ledger position the
 witness anchored. A restore that records a disclosure gap starts a new witnessed trail; the witness
-keeps the earlier positions.
+keeps the earlier positions. Every passing `verify` against the witness also lists each restore
+activated under a recorded gap in `notices`, as `HISTORY_GAP_ACCEPTED` with the activation, its
+reason, when it happened and the ledger anchor it waived. A notice does not change the exit code.
 
 ## Daily reminder digest
 
@@ -1273,6 +1275,16 @@ detections keep the same pause. Alert on `auditDiverged`, `auditUnavailable` and
 investigate the finding with `verify` against a trusted checkpoint, rebuild or restore as the
 evidence requires, then take over the pause with its generation and pause ID from `status` and
 resume. Nothing resumes automatically.
+
+The writer also writes `securityEvent` lines to standard error, each with `event`, `count` and
+`correlation`. Each event kind writes at most one line a minute; occurrences in between are added
+to the next line's `count`, and a stop writes what is held back. `ACCESS_REQUEST_UNVERIFIED`
+counts stored access requests that a read omitted because they did not verify.
+`HISTORY_GAP_ACCEPTED` is written at the startup check and at each full verification while the
+recovery witness lists a restore accepted under a recorded gap; its `details` name each one's
+`activation`, `activatedAt`, `reason`, `waivedSequence` and `waivedHash`. Alert on
+`ACCESS_REQUEST_UNVERIFIED`; confirm each `HISTORY_GAP_ACCEPTED` activation against your restore
+records.
 
 `verify` needs no administration authority: any login that owns nothing may run it, including the
 auditor's.

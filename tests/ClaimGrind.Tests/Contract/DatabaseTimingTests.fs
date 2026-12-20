@@ -17,7 +17,7 @@ let tests =
     testCase "verification results retain elapsed milliseconds and outcome meaning" (fun () ->
         let cases =
             [
-                (VerificationResult.Verified LedgerPosition.genesis, "VERIFIED", 0)
+                (VerificationResult.Verified(LedgerPosition.genesis, []), "VERIFIED", 0)
                 (VerificationResult.Diverged
                     {
                         Sequence = None
@@ -49,3 +49,52 @@ let tests =
             Expect.isOk
                 (Codec.decode Limits.MaximumResponseBytes Replies.codec bytes)
                 "The timed result follows its actual codec")
+
+/// An accepted gap is a notice on a passing verification: the exit stays success, and the reply
+/// names the notice kind, its reason and the waived anchor.
+[<Tests>]
+let notices =
+    testCase
+        "an accepted history gap is reported on a passing verification without changing its exit"
+        (fun () ->
+            let gap =
+                {
+                    Activation = System.Guid.Parse "10000000-0000-7000-8000-000000000009"
+                    ActivatedAt =
+                        System.DateTimeOffset(2026, 12, 20, 9, 30, 0, System.TimeSpan.Zero)
+                    Reason = RestoreGapReason.WalUnavailable
+                    Waived = Some LedgerPosition.genesis
+                }
+
+            let result =
+                VerificationResult.Verified(
+                    LedgerPosition.genesis,
+                    [ VerificationNotice.HistoryGapAccepted gap ]
+                )
+
+            let bytes, code = Replies.verification 23L result
+            Expect.equal code 0 "A notice does not fail verification"
+
+            let value =
+                StrictJson.read Limits.MaximumResponseBytes bytes
+                |> Result.defaultWith (fun _ -> failtest "Invalid database result JSON")
+
+            match field "notices" value with
+            | JsonValue.Array [ notice ] ->
+                Expect.equal
+                    (field "kind" notice)
+                    (JsonValue.String "HISTORY_GAP_ACCEPTED")
+                    "The notice kind"
+
+                Expect.equal
+                    (field "reason" notice)
+                    (JsonValue.String "WAL_UNAVAILABLE")
+                    "The gap reason"
+            | other -> failtestf "Expected one notice, got %A" other
+
+            match Codec.decode Limits.MaximumResponseBytes Replies.codec bytes with
+            | Ok(Reply.Succeeded(DatabaseSuccess.Verified(_,
+                                                          [ VerificationNotice.HistoryGapAccepted decoded ],
+                                                          23L))) ->
+                Expect.equal decoded gap "The notice decodes to the same accepted gap"
+            | other -> failtestf "The notice reply follows its codec: %A" other)

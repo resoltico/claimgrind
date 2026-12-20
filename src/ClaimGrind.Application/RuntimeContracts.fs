@@ -69,7 +69,11 @@ type SecurityObservation =
         Event: SecurityEvent
         Count: int
         RequestCorrelation: Guid option
+        /// What the event is about, for the events that name it; empty otherwise.
+        Details: SecurityEventDetail list
     }
+
+and [<RequireQualifiedAccess>] SecurityEventDetail = AcceptedGap of AcceptedHistoryGap
 
 
 /// A read snapshot, not a history verification or an all-process drain assertion.

@@ -373,7 +373,7 @@ let tests =
 
                         Expect.equal
                             prefix
-                            (VerificationResult.Verified expected.Position)
+                            (VerificationResult.Verified(expected.Position, []))
                             "A valid older checkpoint prefix remains admissible"
 
                         let! _ =

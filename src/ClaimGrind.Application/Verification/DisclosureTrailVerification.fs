@@ -141,6 +141,50 @@ module internal DisclosureTrailVerification =
                     })
         }
 
+    /// The restores the witness owner accepted under a recorded gap, oldest first.
+    let acceptedGaps (witness: NpgsqlDataSource) (installation: Guid) token =
+        task {
+            use! connection = witness.OpenConnectionAsync(token)
+
+            let! rows =
+                DatabaseSession.rows
+                    connection
+                    "SELECT activation,activated_at,reason,waived_sequence,waived_hash FROM claimgrind_witness.accepted_gaps($1)"
+                    [| box installation |]
+                    token
+
+            return
+                rows
+                |> List.map (fun row ->
+                    let reason =
+                        match RestoreGapReason.tryParse (DatabaseSession.value<string> 2 row) with
+                        | Some reason -> reason
+                        | None -> raise (RecordCorruptException "Unknown witness gap reason.")
+
+                    let waived =
+                        match
+                            DatabaseSession.optional<int64> 3 row,
+                            DatabaseSession.optional<byte array> 4 row
+                        with
+                        | None, None -> None
+                        | Some sequence, Some hash ->
+                            match
+                                ClaimGrind.Domain.Sequence.create sequence,
+                                ClaimGrind.Domain.EntryHash.ofBytes hash
+                            with
+                            | Some sequence, Some hash ->
+                                Some(ClaimGrind.Domain.LedgerPosition.create sequence hash)
+                            | _ -> raise (RecordCorruptException "Invalid waived witness anchor.")
+                        | _ -> raise (RecordCorruptException "Invalid waived witness anchor.")
+
+                    {
+                        Activation = DatabaseSession.value<Guid> 0 row
+                        ActivatedAt = DatabaseSession.instant 1 row
+                        Reason = reason
+                        Waived = waived
+                    })
+        }
+
     /// Witnessed positions in (lower, upper], in id order.
     let private positions installation (witness: Witnessed) lower upper token =
         task {

@@ -148,7 +148,7 @@ let enterMaintenance (database: PostgresFixture.Database) =
 
 let position =
     function
-    | VerificationResult.Verified position -> position
+    | VerificationResult.Verified(position, _) -> position
     | VerificationResult.Diverged _ -> failtest "Expected verified position"
 
 let verified (database: PostgresFixture.Database) =
@@ -164,7 +164,7 @@ let verified (database: PostgresFixture.Database) =
 
         return
             match result with
-            | VerificationResult.Verified position -> position
+            | VerificationResult.Verified(position, _) -> position
             | VerificationResult.Diverged failure ->
                 failtestf
                     "Synthetic history must verify before tampering: %A at %A"

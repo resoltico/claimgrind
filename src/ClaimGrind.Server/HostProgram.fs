@@ -465,6 +465,7 @@ let private runWriterAsync (ct: CancellationToken) =
                     let audit =
                         new AuditService(
                             auditor.Check,
+                            auditor.Startup,
                             auditor.LastFull,
                             configuration.AuditAuthorityInterval,
                             configuration.AuditFullInterval,

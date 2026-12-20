@@ -471,7 +471,7 @@ let private oldHead database =
 
         Expect.equal
             current
-            (VerificationResult.Verified acceptedErasure.Position)
+            (VerificationResult.Verified(acceptedErasure.Position, []))
             "The isolated copy is checked against retained post-erasure evidence before any traffic admission"
 
         do! assertErased database

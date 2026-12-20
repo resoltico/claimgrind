@@ -25,7 +25,7 @@ type DatabaseSuccess =
     | RestoredInstallationAdmitted of RestoreAdmissionReport
     | Status of InstallationStatus
     | Maintenance of MaintenanceObservation
-    | Verified of LedgerPosition * elapsedMilliseconds: int64
+    | Verified of LedgerPosition * VerificationNotice list * elapsedMilliseconds: int64
 
 [<RequireQualifiedAccess; NoComparison>]
 type Reply =
@@ -91,6 +91,33 @@ module Replies =
         |> field "attachmentId" _.AttachmentId (nullable attachmentIdentity)
         |> field "effectIndex" _.EffectIndex (nullable (integer 0L 49L |> map int int64))
         |> build
+
+
+    /// A restore accepted under a recorded gap: the activation, its reason and the anchor waived.
+    let private verificationNotice =
+        tagged
+            "VerificationNotice"
+            [
+                variant
+                    (VerificationNoticeKind.token VerificationNoticeKind.HistoryGapAccepted)
+                    VerificationNotice.HistoryGapAccepted
+                    (function
+                    | VerificationNotice.HistoryGapAccepted gap -> Some gap)
+                    (record (fun activation activatedAt reason waived ->
+                        {
+                            Activation = activation
+                            ActivatedAt = activatedAt
+                            Reason = reason
+                            Waived = waived
+                        })
+                     |> field "activation" _.Activation uuid
+                     |> field "activatedAt" _.ActivatedAt instant
+                     |> field
+                         "reason"
+                         _.Reason
+                         (enumeration (Vocabulary.entries RestoreGapReason.vocabulary))
+                     |> field "waived" _.Waived (nullable administrativePosition))
+            ]
 
     let private divergenceCodec =
         (record (fun sequence finding attachment ->
@@ -318,12 +345,16 @@ module Replies =
                 "VERIFIED"
                 (DatabaseSuccess.Verified >> Reply.Succeeded)
                 (function
-                | Reply.Succeeded(DatabaseSuccess.Verified(position, elapsed)) ->
-                    Some(position, elapsed)
+                | Reply.Succeeded(DatabaseSuccess.Verified(position, notices, elapsed)) ->
+                    Some(position, notices, elapsed)
                 | _ -> None)
-                (record (fun position elapsed -> position, elapsed)
-                 |> field "position" fst administrativePosition
-                 |> field "elapsedMilliseconds" snd (integer 0L SafeInteger.Maximum))
+                (record (fun position notices elapsed -> position, notices, elapsed)
+                 |> field "position" (fun (position, _, _) -> position) administrativePosition
+                 |> field "notices" (fun (_, notices, _) -> notices) (list 1000 verificationNotice)
+                 |> field
+                     "elapsedMilliseconds"
+                     (fun (_, _, elapsed) -> elapsed)
+                     (integer 0L SafeInteger.Maximum))
         ]
 
     let private operationVariants =
@@ -450,8 +481,8 @@ module Replies =
 
     let verification elapsed =
         function
-        | VerificationResult.Verified position ->
-            encode (Reply.Succeeded(DatabaseSuccess.Verified(position, elapsed)))
+        | VerificationResult.Verified(position, notices) ->
+            encode (Reply.Succeeded(DatabaseSuccess.Verified(position, notices, elapsed)))
         | VerificationResult.Diverged finding -> encode (Reply.Diverged(finding, elapsed))
 
     let rebuild =

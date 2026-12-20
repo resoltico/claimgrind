@@ -717,6 +717,7 @@ let private ownerOnlyFunctions =
             Expect.equal
                 (rows |> List.map (DatabaseSession.value<string> 0))
                 [
+                    "accepted_gaps"
                     "acknowledge_disclosure"
                     "acknowledge_dispatch"
                     "acknowledge_ledger"

@@ -38,6 +38,7 @@ let private start (record: FullAuditRecord) (wait: TimeSpan) =
         use service =
             new AuditService(
                 check,
+                check AuditCheck.Authority,
                 (fun _ -> Task.FromResult record),
                 hour,
                 TimeSpan.FromHours 24.,

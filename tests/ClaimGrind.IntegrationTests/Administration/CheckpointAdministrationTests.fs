@@ -71,7 +71,7 @@ let private checkpoints () =
         Expect.equal
             (administration.Verify(Some older, None, System.DateTimeOffset.UtcNow, token)
              |> sync)
-            (VerificationResult.Verified current.Position)
+            (VerificationResult.Verified(current.Position, []))
             "An older valid trusted prefix is accepted in newer history"
 
         let create installation position frontier =
@@ -239,7 +239,7 @@ let private checkpoints () =
         Expect.equal
             (administration.Verify(Some trusted, None, System.DateTimeOffset.UtcNow, token)
              |> sync)
-            (VerificationResult.Verified current.Position)
+            (VerificationResult.Verified(current.Position, []))
             "Raised frontier satisfies trusted evidence"
 
         administration.Rebuild(

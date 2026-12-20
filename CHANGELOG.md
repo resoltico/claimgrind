@@ -34,6 +34,7 @@
 - Writer request logs add `principalTag`, a keyed per-installation tag of the sign-in identity, on every authenticated request.
 - `verify` no longer needs administration authority; any login that owns nothing may run it, including `claimgrind_auditor`.
 - The witness owner can [correct a witness anchor](docs/operating.md#correcting-a-witness-anchor); the witness records each correction permanently.
+- `verify` lists every restore accepted under a recorded gap as a `HISTORY_GAP_ACCEPTED` notice, which the writer also logs at startup and each full verification; the exit code is unchanged.
 
 ### Security
 

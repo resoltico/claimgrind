@@ -8,6 +8,9 @@ open ClaimGrind.Domain
 type SecurityEvent =
     /// Stored access requests that did not verify were omitted from a read.
     | AccessRequestUnverified
+    /// The recovery witness lists a restore its owner accepted under a recorded gap. Reported at
+    /// the writer's startup check and at each full verification while the witness keeps it.
+    | HistoryGapAccepted
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module SecurityEvent =

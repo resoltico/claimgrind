@@ -43,7 +43,7 @@ let private actualPayments () =
                 token
             |> awaitResult
         with
-        | VerificationResult.Verified position -> position
+        | VerificationResult.Verified(position, _) -> position
         | VerificationResult.Diverged finding -> failwithf "Expected verified history: %A" finding
 
     try

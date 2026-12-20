@@ -602,6 +602,18 @@ $$;
 -- An owner's correction after investigating an anchor divergence. It moves the ledger anchor to
 -- the position the owner states and starts a new trail generation; earlier positions stay as
 -- evidence. Every correction is recorded and permanent.
+-- Every activation that a recorded gap allowed, with the ledger anchor it waived. verify reports
+-- each as a notice on every run, so an accepted loss of history stays visible.
+CREATE FUNCTION claimgrind_witness.accepted_gaps(p_installation uuid)
+RETURNS TABLE(activation uuid,activated_at timestamptz,reason text,waived_sequence bigint,waived_hash bytea)
+LANGUAGE sql SECURITY DEFINER STABLE SET search_path=pg_catalog, pg_temp AS $$
+    SELECT a.generation,a.activated_at,(d.decision).gap_reason,a.prior_ledger_sequence,a.prior_ledger_hash
+    FROM claimgrind_witness.activations a
+    JOIN claimgrind_witness.fence_decisions d ON d.installation=a.installation AND d.transition=a.generation
+    WHERE a.installation=p_installation AND (d.decision).gap_reason IS NOT NULL
+    ORDER BY a.activated_at,a.generation
+$$;
+
 CREATE TABLE claimgrind_witness.corrections (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     installation uuid NOT NULL REFERENCES claimgrind_witness.installations(installation),
@@ -645,6 +657,7 @@ GRANT EXECUTE ON FUNCTION claimgrind_witness.is_active(uuid,uuid,bigint,text,uui
 GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_ledger(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.anchor(uuid,pg_lsn) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.positions(uuid,integer,bigint,bigint) TO claimgrind_witness_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind_witness.accepted_gaps(uuid) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_disclosure(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea,bigint,bytea) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.dispatch_open(uuid,uuid,bigint,text,uuid,date) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_dispatch(uuid,uuid,bigint,text,uuid,pg_lsn,date,date,bigint,bytea,bigint,bytea) TO claimgrind_witness_runtime;

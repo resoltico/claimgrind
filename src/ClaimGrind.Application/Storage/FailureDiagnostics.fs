@@ -193,13 +193,14 @@ module internal SecurityEvents =
             member _.Dispose() = observers.TryRemove key |> ignore
         }
 
-    let report event count =
+    let private publish event count details =
         if count > 0 then
             let value =
                 {
                     Event = event
                     Count = count
                     RequestCorrelation = FailureDiagnostics.correlation.Value
+                    Details = details
                 }
 
             for observer in observers.Values do
@@ -207,6 +208,15 @@ module internal SecurityEvents =
                     observer value
                 with _ ->
                     ()
+
+    let report event count = publish event count []
+
+    /// One observation for every accepted gap the witness lists, so a check reports once.
+    let reportAcceptedGaps (gaps: AcceptedHistoryGap list) =
+        publish
+            SecurityEvent.HistoryGapAccepted
+            gaps.Length
+            (gaps |> List.map SecurityEventDetail.AcceptedGap)
 
 module internal StorageDiagnostics =
     let subscribe observer = FailureDiagnostics.subscribe observer

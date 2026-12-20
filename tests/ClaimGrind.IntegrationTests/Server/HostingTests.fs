@@ -495,7 +495,7 @@ let tests =
 
                         Expect.equal
                             (match verified with
-                             | VerificationResult.Verified position -> position.Sequence
+                             | VerificationResult.Verified(position, _) -> position.Sequence
                              | VerificationResult.Diverged finding ->
                                  failtestf "History diverged: %A" finding)
                             (CaseFixtures.sequence 4L)

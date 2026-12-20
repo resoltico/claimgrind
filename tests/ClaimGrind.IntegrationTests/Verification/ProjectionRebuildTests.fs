@@ -320,7 +320,7 @@ let private erasedIdentity database =
 
         Expect.equal
             restored
-            (VerificationResult.Verified checkpoint.Position)
+            (VerificationResult.Verified(checkpoint.Position, []))
             "A real full restore preserves accepted writes, erasure and controls"
 
         do! sql database "DELETE FROM claimgrind.grants WHERE case_id IS NOT NULL" [||]

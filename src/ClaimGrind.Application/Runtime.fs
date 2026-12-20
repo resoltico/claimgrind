@@ -46,6 +46,9 @@ type IRuntime =
 type IAuditor =
     inherit IDisposable
     abstract Check: AuditCheck * DateTimeOffset * CancellationToken -> Task<AuditOutcome>
+    /// The authority check before the writer accepts requests; when it passes, also reports
+    /// every restore the recovery witness accepted under a recorded gap.
+    abstract Startup: DateTimeOffset * CancellationToken -> Task<AuditOutcome>
     /// The last full verification recorded as completed, for scheduling the next one.
     abstract LastFull: CancellationToken -> Task<FullAuditRecord>
 
@@ -209,8 +212,14 @@ type private AuditorResource(source: NpgsqlDataSource, runtime: RuntimeResource)
 
                             return
                                 match verified with
-                                | VerificationResult.Verified position ->
+                                | VerificationResult.Verified(position, notices) ->
                                     verifiedHead <- Some position
+
+                                    notices
+                                    |> List.map (function
+                                        | VerificationNotice.HistoryGapAccepted gap -> gap)
+                                    |> SecurityEvents.reportAcceptedGaps
+
                                     Ok()
                                 | VerificationResult.Diverged found -> Error found
                         }
@@ -238,6 +247,24 @@ type private AuditorResource(source: NpgsqlDataSource, runtime: RuntimeResource)
                              | Ok() -> None
                              | Error found -> Some found.Finding)
                             token
+
+                return outcome
+            }
+
+        member this.Startup(observedAt, token) =
+            task {
+                let! outcome = (this :> IAuditor).Check(AuditCheck.Authority, observedAt, token)
+
+                match outcome, runtime.Witness with
+                | AuditOutcome.Passed, Some(witness, _) ->
+                    let! gaps =
+                        DisclosureTrailVerification.acceptedGaps
+                            witness.Source
+                            runtime.Installation.InstallationId
+                            token
+
+                    SecurityEvents.reportAcceptedGaps gaps
+                | _ -> ()
 
                 return outcome
             }

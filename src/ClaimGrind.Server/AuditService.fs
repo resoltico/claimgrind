@@ -18,6 +18,7 @@ open ClaimGrind.Domain
 type internal AuditService
     (
         check: AuditCheck -> DateTimeOffset -> CancellationToken -> Task<AuditOutcome>,
+        startup: DateTimeOffset -> CancellationToken -> Task<AuditOutcome>,
         lastFull: CancellationToken -> Task<FullAuditRecord>,
         authorityInterval: TimeSpan,
         fullInterval: TimeSpan,
@@ -32,10 +33,10 @@ type internal AuditService
         with _ ->
             ()
 
-    let run kind token =
+    let perform kind (operation: DateTimeOffset -> CancellationToken -> Task<AuditOutcome>) token =
         task {
             let started = Stopwatch.GetTimestamp()
-            let! outcome = check kind (clock.GetUtcNow()) token
+            let! outcome = operation (clock.GetUtcNow()) token
             let elapsed = int64 (Stopwatch.GetElapsedTime started).TotalMilliseconds
 
             match outcome with
@@ -56,6 +57,8 @@ type internal AuditService
                         maintenanceGeneration = generation
                     |}
         }
+
+    let run kind token = perform kind (check kind) token
 
     /// A scheduled run that cannot complete is reported and retried at its next interval.
     let attempt kind (token: CancellationToken) =
@@ -115,7 +118,8 @@ type internal AuditService
 
     /// Run before the writer accepts requests: if the check cannot run, startup fails visibly
     /// instead of serving unchecked authority.
-    member _.Startup token = run AuditCheck.Authority token
+    member _.Startup token =
+        perform AuditCheck.Authority startup token
 
     override _.ExecuteAsync token =
         task {

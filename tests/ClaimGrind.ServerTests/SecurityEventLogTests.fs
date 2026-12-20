@@ -80,6 +80,60 @@ let tests =
                     "The burst before the stop is flushed, and nothing is logged after it"
             }
 
+            test "an accepted history gap is logged with its activation and waived anchor" {
+                let clock = SetClock(DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero))
+                use writer = new StringWriter()
+                let log = SecurityEventLog.attach clock writer
+
+                let waived =
+                    ClaimGrind.Domain.LedgerPosition.create
+                        (ClaimGrind.Domain.Sequence.create 5L |> Option.get)
+                        (ClaimGrind.Domain.EntryHash.ofBytes (Array.create 32 0xabuy) |> Option.get)
+
+                let gap activation =
+                    {
+                        Activation = activation
+                        ActivatedAt = DateTimeOffset(2026, 12, 20, 9, 30, 0, TimeSpan.Zero)
+                        Reason = RestoreGapReason.WalUnavailable
+                        Waived = Some waived
+                    }
+
+                let first = Guid.Parse "10000000-0000-7000-8000-000000000009"
+                let second = Guid.Parse "10000000-0000-7000-8000-00000000000a"
+                SecurityEvents.reportAcceptedGaps [ gap first ]
+                // A second check within the interval is held back with its details.
+                SecurityEvents.reportAcceptedGaps [ gap first; gap second ]
+                log.Dispose()
+
+                let written =
+                    writer.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                    |> Array.map (fun line ->
+                        use document = JsonDocument.Parse line
+                        let root = document.RootElement
+
+                        root.GetProperty("event").GetString(),
+                        root.GetProperty("count").GetInt64(),
+                        [
+                            for item in root.GetProperty("details").EnumerateArray() ->
+                                item.GetProperty("activation").GetGuid(),
+                                item.GetProperty("reason").GetString(),
+                                item.GetProperty("waivedSequence").GetInt64(),
+                                item.GetProperty("waivedHash").GetString()
+                        ])
+
+                let hash = String.replicate 32 "ab"
+
+                Expect.equal
+                    written
+                    [|
+                        "HISTORY_GAP_ACCEPTED", 1L, [ first, "WAL_UNAVAILABLE", 5L, hash ]
+                        "HISTORY_GAP_ACCEPTED",
+                        2L,
+                        [ first, "WAL_UNAVAILABLE", 5L, hash; second, "WAL_UNAVAILABLE", 5L, hash ]
+                    |]
+                    "The first check is written at once; the held-back one carries its gaps at shutdown"
+            }
+
             test "an operation with nothing omitted reports nothing" {
                 let clock = SetClock(DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero))
                 use writer = new StringWriter()

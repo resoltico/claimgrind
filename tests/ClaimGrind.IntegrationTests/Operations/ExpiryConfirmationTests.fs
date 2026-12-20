@@ -267,7 +267,7 @@ let private confirmed () =
                 System.DateTimeOffset.UtcNow
                 token
              |> sync)
-            (VerificationResult.Verified cleared.Position)
+            (VerificationResult.Verified(cleared.Position, []))
             "Frontier updates and refusals append no business root"
     finally
         database.Fixture.Dispose()

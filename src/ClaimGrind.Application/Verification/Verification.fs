@@ -338,7 +338,8 @@ module internal Verification =
                         | Error error -> VerificationResult.Diverged error
                         | Ok() ->
                             Replay.complete expected state
-                            |> Result.map VerificationResult.Verified
+                            |> Result.map (fun position ->
+                                VerificationResult.Verified(position, []))
                             |> Result.defaultWith VerificationResult.Diverged
         }
 
@@ -428,10 +429,25 @@ module internal Verification =
                                         observedAt
                                         token
 
-                                return
-                                    trail
-                                    |> Result.map (fun () -> result)
-                                    |> Result.defaultWith VerificationResult.Diverged
+                                match trail, witnessed with
+                                | Error divergence, _ ->
+                                    return VerificationResult.Diverged divergence
+                                | Ok(), None -> return result
+                                | Ok(), Some witnessed ->
+                                    let! gaps =
+                                        DisclosureTrailVerification.acceptedGaps
+                                            witnessed.Source
+                                            installation.InstallationId
+                                            token
+
+                                    let notices =
+                                        gaps |> List.map VerificationNotice.HistoryGapAccepted
+
+                                    return
+                                        match result with
+                                        | VerificationResult.Verified(position, _) ->
+                                            VerificationResult.Verified(position, notices)
+                                        | diverged -> diverged
         }
 
     let private witnessedBy (source: NpgsqlDataSource) (witness: NpgsqlDataSource option) token =

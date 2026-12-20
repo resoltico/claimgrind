@@ -163,7 +163,7 @@ let internal erased fixture (actor: ServiceContext) =
 
 let internal position =
     function
-    | VerificationResult.Verified position -> position
+    | VerificationResult.Verified(position, _) -> position
     | VerificationResult.Diverged _ -> failtest "Expected consistent ledger"
 
 let internal diverged code =

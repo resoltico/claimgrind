@@ -16,17 +16,55 @@ module internal SecurityEventLog =
         {
             mutable LastWritten: DateTimeOffset option
             mutable Pending: int64
+            /// The latest details reported while a line was held back.
+            mutable Details: SecurityEventDetail list
         }
 
-    let private line event (count: int64) (correlation: Guid option) =
-        // Closed union tokens, counts and internally generated GUIDs only.
-        JsonSerializer.Serialize
+    let private detail =
+        function
+        | SecurityEventDetail.AcceptedGap gap ->
             {|
-                kind = "securityEvent"
-                event = SecurityEvent.token event
-                count = count
-                correlation = correlation |> Option.toNullable
+                activation = gap.Activation
+                activatedAt =
+                    gap.ActivatedAt.UtcDateTime.ToString(
+                        "O",
+                        Globalization.CultureInfo.InvariantCulture
+                    )
+                reason = RestoreGapReason.token gap.Reason
+                waivedSequence =
+                    gap.Waived
+                    |> Option.map (fun position ->
+                        ClaimGrind.Domain.Sequence.value position.Sequence)
+                    |> Option.toNullable
+                waivedHash =
+                    gap.Waived
+                    |> Option.map (fun position ->
+                        Convert.ToHexStringLower(
+                            ClaimGrind.Domain.EntryHash.toBytes position.EntryHash
+                        ))
+                    |> Option.toObj
             |}
+
+    let private line event (count: int64) (correlation: Guid option) details =
+        // Closed union tokens, counts, internally generated GUIDs, instants and ledger hashes only.
+        match details with
+        | [] ->
+            JsonSerializer.Serialize
+                {|
+                    kind = "securityEvent"
+                    event = SecurityEvent.token event
+                    count = count
+                    correlation = correlation |> Option.toNullable
+                |}
+        | details ->
+            JsonSerializer.Serialize
+                {|
+                    kind = "securityEvent"
+                    event = SecurityEvent.token event
+                    count = count
+                    correlation = correlation |> Option.toNullable
+                    details = details |> List.map detail
+                |}
 
     let private write (writer: TextWriter) (text: string) =
         try
@@ -40,20 +78,34 @@ module internal SecurityEventLog =
         let subscription =
             ClaimGrind.Application.Runtime.subscribeSecurityEvents (fun value ->
                 let window =
-                    windows.GetOrAdd(value.Event, fun _ -> { LastWritten = None; Pending = 0L })
+                    windows.GetOrAdd(
+                        value.Event,
+                        fun _ ->
+                            {
+                                LastWritten = None
+                                Pending = 0L
+                                Details = []
+                            }
+                    )
 
                 let due =
                     lock window (fun () ->
                         window.Pending <- window.Pending + int64 value.Count
+
+                        if not value.Details.IsEmpty then
+                            window.Details <- value.Details
+
                         let now = clock.GetUtcNow()
 
                         match window.LastWritten with
                         | Some last when now - last < interval -> None
                         | _ ->
                             let count = window.Pending
+                            let details = window.Details
                             window.Pending <- 0L
+                            window.Details <- []
                             window.LastWritten <- Some now
-                            Some(line value.Event count value.RequestCorrelation))
+                            Some(line value.Event count value.RequestCorrelation details))
 
                 due |> Option.iter (write writer))
 
@@ -62,12 +114,14 @@ module internal SecurityEventLog =
                 subscription.Dispose()
 
                 for pair in windows do
-                    let held =
+                    let held, details =
                         lock pair.Value (fun () ->
                             let count = pair.Value.Pending
+                            let details = pair.Value.Details
                             pair.Value.Pending <- 0L
-                            count)
+                            pair.Value.Details <- []
+                            count, details)
 
                     if held > 0L then
-                        write writer (line pair.Key held None)
+                        write writer (line pair.Key held None details)
         }

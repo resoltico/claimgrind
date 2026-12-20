@@ -88,9 +88,58 @@ type VerificationDivergence =
         Attachment: AttachmentEvidence option
     }
 
+/// Why the recovery witness owner accepted a restore that lacks acknowledged history.
+[<RequireQualifiedAccess>]
+type RestoreGapReason =
+    | WalUnavailable
+    | DiscontinuousHistory
+
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module RestoreGapReason =
+    let vocabulary =
+        Vocabulary.ofUnion<RestoreGapReason> "gapReason" TokenCasing.ScreamingSnake None
+
+    let token = Vocabulary.token vocabulary
+    let tryParse = Vocabulary.tryParse vocabulary
+
+/// A restore activated under a recorded gap: the ledger head the witness had anchored before it
+/// and that the restore did not have to hold.
+type AcceptedHistoryGap =
+    {
+        Activation: Guid
+        ActivatedAt: DateTimeOffset
+        Reason: RestoreGapReason
+        Waived: LedgerPosition option
+    }
+
+/// The kinds of notice a passing verification reports, by stable token.
+[<RequireQualifiedAccess>]
+type VerificationNoticeKind = | HistoryGapAccepted
+
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module VerificationNoticeKind =
+    let vocabulary =
+        Vocabulary.ofUnion<VerificationNoticeKind>
+            "verificationNotice"
+            TokenCasing.ScreamingSnake
+            None
+
+    let token = Vocabulary.token vocabulary
+
+/// What a passing verification also reports. A notice does not fail verification; it keeps an
+/// accepted loss of history visible on every run.
+[<RequireQualifiedAccess>]
+type VerificationNotice = HistoryGapAccepted of AcceptedHistoryGap
+
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module VerificationNotice =
+    let kind =
+        function
+        | VerificationNotice.HistoryGapAccepted _ -> VerificationNoticeKind.HistoryGapAccepted
+
 [<RequireQualifiedAccess>]
 type VerificationResult =
-    | Verified of LedgerPosition
+    | Verified of LedgerPosition * VerificationNotice list
     | Diverged of VerificationDivergence
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]

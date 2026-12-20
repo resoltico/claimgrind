@@ -447,6 +447,7 @@ let private probeGapAndProcessKills
     (witness: RecoveryWitness)
     witnessOwner
     witnessConnection
+    (witnessRuntimeConnection: string)
     (trusted: InstallationCheckpoint)
     (previous: WitnessPrimary)
     (early: NpgsqlDataSource)
@@ -677,6 +678,27 @@ let private probeGapAndProcessKills
                 active
                 "A fresh connection observes the committed activation after process kill"
 
+            // The accepted loss stays visible: every passing verification against the witness
+            // reports the gap activation as a notice.
+            let! verified =
+                Verification.verify
+                    early
+                    database.MasterKey
+                    None
+                    (Some witness.Source)
+                    DateTimeOffset.UtcNow
+                    token
+
+            match verified with
+            | VerificationResult.Verified(_, [ VerificationNotice.HistoryGapAccepted gap ]) ->
+                Expect.equal gap.Activation transition "The notice names the gap activation"
+
+                Expect.equal
+                    gap.Reason
+                    RestoreGapReason.WalUnavailable
+                    "The notice names the reason"
+            | other -> failtestf "A gap restore verifies with its notice: %A" other
+
             let! earlyAttempts =
                 DatabaseSession.read early token (fun connection ->
                     DatabaseSession.rows
@@ -772,6 +794,89 @@ let private probeGapAndProcessKills
                 failtestf
                     "A protected read after explicit gap admission must obtain a new witness acknowledgement: %A"
                     other
+
+            // A writer started on the gap-restored register reports the accepted gap once at its
+            // startup check and once at each full verification.
+            let observed = Collections.Concurrent.ConcurrentQueue<SecurityObservation>()
+
+            use _subscription =
+                ClaimGrind.Application.Runtime.subscribeSecurityEvents (fun value ->
+                    if
+                        value.Event = SecurityEvent.HistoryGapAccepted
+                        && value.Details
+                           |> List.exists (function
+                               | SecurityEventDetail.AcceptedGap gap -> gap.Activation = transition)
+                    then
+                        observed.Enqueue value)
+
+            let! opened =
+                ClaimGrind.Server.Composition.Runtime.openWitnessedConnection
+                    (endpoint database 5433 (PostgresFixture.runtimeConnectionString database))
+                    witnessRuntimeConnection
+                    database.MasterKey
+                    PostgresFixture.ledgerKey
+                    token
+
+            use writer =
+                match opened with
+                | Ok writer -> writer
+                | Error fault ->
+                    failwithf "The writer did not open on the restored register: %A" fault
+
+            let! opened =
+                ClaimGrind.Server.Composition.Runtime.openAuditor
+                    writer
+                    (endpoint database 5433 (PostgresFixture.auditorConnection database.Container))
+                    token
+
+            use auditor =
+                match opened with
+                | Ok auditor -> auditor
+                | Error fault ->
+                    failwithf "The auditor did not open on the restored register: %A" fault
+
+            let reported () =
+                observed.ToArray()
+                |> Array.map (fun value ->
+                    value.Count,
+                    value.Details
+                    |> List.map (function
+                        | SecurityEventDetail.AcceptedGap gap -> gap.Activation, gap.Reason))
+
+            let! started = auditor.Startup DateTimeOffset.UtcNow token
+
+            Expect.equal
+                started
+                AuditOutcome.Passed
+                "The startup check passes on the gap-restored register"
+
+            Expect.equal
+                (reported ())
+                [| 1, [ transition, RestoreGapReason.WalUnavailable ] |]
+                "The startup check reports the accepted gap exactly once"
+
+            let! authority = auditor.Check AuditCheck.Authority DateTimeOffset.UtcNow token
+            Expect.equal authority AuditOutcome.Passed "A scheduled authority check passes"
+
+            Expect.equal
+                (reported ()).Length
+                1
+                "A scheduled authority check does not report the gap"
+
+            let! full = auditor.Check AuditCheck.Full DateTimeOffset.UtcNow token
+
+            Expect.equal
+                full
+                AuditOutcome.Passed
+                "The full verification passes on the gap-restored register"
+
+            Expect.equal
+                (reported ())
+                [|
+                    1, [ transition, RestoreGapReason.WalUnavailable ]
+                    1, [ transition, RestoreGapReason.WalUnavailable ]
+                |]
+                "The full verification reports the accepted gap exactly once more"
 
             let secondTransition = Guid.NewGuid()
 
@@ -2127,6 +2232,7 @@ let private qualifyWitnessedRestore
                 witness
                 witnessOwner
                 witnessConnection
+                runtimeConnection
                 trusted
                 prepared
                 early
@@ -2575,6 +2681,52 @@ let private restoreBehindAnchor (source: NpgsqlDataSource) gapped =
 
             let! anchored = bind 5L anchoredHash
             Expect.isTrue anchored "A checkpoint that holds the anchored head is bound"
+
+        let! activated =
+            call
+                "SELECT claimgrind_witness.activate($1,$2,19,'00000002','0/200',$3::pg_lsn,'2030-01-02',$4,$5)"
+                [|
+                    box installation
+                    box attempt
+                    (if gapped then DatabaseSession.nullValue else box "0/150")
+                    box target
+                    box preparation
+                |]
+
+        Expect.isTrue activated "The bound target activates"
+
+        let! gaps =
+            DatabaseSession.rows
+                connection
+                "SELECT activation,reason,waived_sequence,waived_hash FROM claimgrind_witness.accepted_gaps($1)"
+                [| box installation |]
+                token
+
+        if gapped then
+            match gaps with
+            | [ row ] ->
+                Expect.equal
+                    (DatabaseSession.value<Guid> 0 row)
+                    attempt
+                    "The gap names its activation"
+
+                Expect.equal
+                    (DatabaseSession.value<string> 1 row)
+                    "WAL_UNAVAILABLE"
+                    "The gap names its reason"
+
+                Expect.equal
+                    (DatabaseSession.value<int64> 2 row)
+                    5L
+                    "The gap names the waived sequence"
+
+                Expect.equal
+                    (DatabaseSession.value<byte array> 3 row)
+                    anchoredHash
+                    "The gap names the waived hash"
+            | other -> failtestf "Expected one accepted gap, got %A" other
+        else
+            Expect.isEmpty gaps "A covering restore accepts no gap"
     }
 
 [<Tests>]
