@@ -75,7 +75,10 @@ PostgreSQL on a private network and listens only on a Unix socket in a volume it
 front. The front (`serve`) publishes the HTTPS port, serves the browser documents and relays API,
 sign-in and readiness requests to the writer. It runs as `CLAIMGRIND_FRONT_UID`, has its own
 network and no egress, and holds only its TLS certificate. The writer accepts socket connections
-only from that user, and rechecks every credential itself.
+only from that user, and rechecks every credential itself. The front waits at most 210 seconds
+for one relayed exchange, longer than any writer deadline; a writer that has not answered by then
+is reported as `INTERNAL` with phase `STARTED_UNCONFIRMED`, and an unreachable writer with phase
+`NOT_STARTED`.
 
 Set the public web origin and OIDC client settings for your issuer. Register the confidential
 browser client's redirect URI at the web origin plus the sign-in callback in the

@@ -68,6 +68,8 @@ module WriterTransport =
                 "retry-after"
                 "allow"
                 "referrer-policy"
+                "www-authenticate"
+                "vary"
             ]
 
     let private product (name: string) =
@@ -88,7 +90,52 @@ module WriterTransport =
         let lower = name.ToLowerInvariant()
 
         not (hopHeaders.Contains lower)
+        && not (
+            String.Equals(
+                name,
+                AuthMiddleware.RecoveryDocumentHeader,
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         && (ownedResponseHeaders.Contains lower || product name)
+
+    /// Why a relayed exchange ended without the writer's reply reaching the client.
+    [<RequireQualifiedAccess>]
+    type RelayFailure =
+        /// The client went away or stopped sending its body in time: close its connection.
+        | Dropped
+        /// The front refused the request body before the writer could act on it.
+        | Refused of HostFailureReason
+        /// The writer could not be reached, so nothing was dispatched.
+        | WriterUnreachable
+        /// The request may have reached the writer, which did not answer in time or at all.
+        | Unconfirmed
+
+    let rec private requestFault (error: exn | null) =
+        match error with
+        | null -> None
+        | :? BadHttpRequestException as fault -> Some fault
+        | other -> requestFault other.InnerException
+
+    /// Every way a relayed exchange can fail before the writer's reply starts, in one place.
+    let classify (clientGone: bool) (error: exn) =
+        match requestFault error with
+        | Some fault when fault.StatusCode = StatusCodes.Status413PayloadTooLarge ->
+            RelayFailure.Refused HostFailureReason.BodyTooLarge
+        | Some fault when fault.StatusCode = StatusCodes.Status408RequestTimeout ->
+            RelayFailure.Dropped
+        | Some _ -> RelayFailure.Refused HostFailureReason.InputInvalid
+        | None when clientGone -> RelayFailure.Dropped
+        | None ->
+            match error with
+            | :? HttpRequestException as failure when
+                failure.HttpRequestError = HttpRequestError.ConnectionError
+                ->
+                RelayFailure.WriterUnreachable
+            | :? HttpRequestException
+            | :? OperationCanceledException
+            | :? IOException -> RelayFailure.Unconfirmed
+            | _ -> raise (InvalidOperationException("Unexpected relay failure.", error))
 
     /// The connected peer's user ID on a Unix domain socket, when the platform reports one.
     let peerUser (socket: Socket) =
@@ -226,9 +273,14 @@ module WriterTransport =
         |> Option.defaultValue (request.Headers.ContainsKey "Transfer-Encoding")
 
     /// Relay one admitted request to the writer and its reply to the client.
-    let private forward (client: Client) (context: HttpContext) =
+    let private forward (client: Client) (recovery: byte array) (context: HttpContext) =
         task {
             let request = context.Request
+
+            use deadline =
+                CancellationTokenSource.CreateLinkedTokenSource context.RequestAborted
+
+            deadline.CancelAfter AdmissionPolicy.relayDeadline
 
             // The front's ceiling is the largest body the writer admits on this route; the writer
             // applies the exact limit, in its own gate order.
@@ -284,19 +336,24 @@ module WriterTransport =
             let! sent =
                 task {
                     try
-                        let! response = client.Send(message, context.RequestAborted)
+                        let! response = client.Send(message, deadline.Token)
                         return Ok response
-                    with :? HttpRequestException as error ->
-                        return Error error
+                    with error ->
+                        return Error(classify context.RequestAborted.IsCancellationRequested error)
                 }
 
             match sent with
-            | Error error when error.HttpRequestError = HttpRequestError.ConnectionError ->
+            | Error RelayFailure.Dropped ->
+                RouteSupport.abort DeliveryInterruption.ClientDisconnected context
+            | Error(RelayFailure.Refused reason) ->
+                HttpBody.closeHttp1 context
+                do! (RouteSupport.hostFailure context reason).ExecuteAsync context
+            | Error RelayFailure.WriterUnreachable ->
                 do!
                     (RouteSupport.hostFailure context HostFailureReason.BeforeDispatchFailed)
                         .ExecuteAsync
                         context
-            | Error _ ->
+            | Error RelayFailure.Unconfirmed ->
                 do!
                     (RouteSupport.hostFailure context HostFailureReason.DispatchUnconfirmed)
                         .ExecuteAsync
@@ -314,8 +371,17 @@ module WriterTransport =
                         context.Response.Headers[header.Key] <-
                             Microsoft.Extensions.Primitives.StringValues(Seq.toArray header.Value)
 
-                use! body = response.Content.ReadAsStreamAsync(context.RequestAborted)
-                do! body.CopyToAsync(context.Response.Body, context.RequestAborted)
+                if response.Headers.Contains AuthMiddleware.RecoveryDocumentHeader then
+                    do! AuthMiddleware.writeRecovery context recovery
+                else
+                    use! body = response.Content.ReadAsStreamAsync(deadline.Token)
+
+                    try
+                        do! body.CopyToAsync(context.Response.Body, deadline.Token)
+                    with :? OperationCanceledException when
+                        deadline.IsCancellationRequested
+                        && not context.RequestAborted.IsCancellationRequested ->
+                        RouteSupport.abort DeliveryInterruption.TransferDeadline context
         }
 
     let private writerPath (path: PathString) =
@@ -326,8 +392,13 @@ module WriterTransport =
                probe.Target <> HealthTarget.Live && path.Value = probe.Route.Path)
 
     /// Front middleware: the writer answers the API, sign-in and dependency probes.
-    let relay (client: Client) (context: HttpContext) (next: RequestDelegate) : Task =
+    let relay
+        (client: Client)
+        (recovery: byte array)
+        (context: HttpContext)
+        (next: RequestDelegate)
+        : Task =
         if writerPath context.Request.Path then
-            forward client context :> Task
+            forward client recovery context :> Task
         else
             next.Invoke context

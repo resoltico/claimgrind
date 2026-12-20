@@ -400,30 +400,16 @@ let private pushedLanguage () =
             "Temporary PAR failure keeps its declared body"
     }
 
-let private capturedRecoveryPage () =
+/// The writer has no public assets: a refused callback answers with the recovery marker and no
+/// body, and the front renders its own recovery document.
+let private writerRecoveryMarker () =
     task {
         let configuration = middlewareConfiguration ()
-        let assets = Directory.CreateTempSubdirectory("claimgrind-oidc-recovery-")
-
-        use _cleanup =
-            { new IDisposable with
-                member _.Dispose() = assets.Delete true
-            }
-
-        ClaimGrind.TestSupport.TestServerFixture.publishedInventory assets.FullName []
-        let recovery = Path.Combine(assets.FullName, "auth-recovery.html")
-        let expected = File.ReadAllBytes recovery
-        let inventory = PublicAssets.Inventory assets.FullName
-
-        let builder =
-            WebApplication.CreateBuilder(WebApplicationOptions(WebRootPath = assets.FullName))
-
+        let builder = WebApplication.CreateBuilder()
         builder.WebHost.UseTestServer() |> ignore
 
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider()
         |> ignore
-
-        builder.Services.AddSingleton inventory |> ignore
 
         AuthMiddleware.configure configuration (TimeSpan.FromHours 8.) builder.Services
 
@@ -441,8 +427,6 @@ let private capturedRecoveryPage () =
         use application = builder.Build()
         application.UseAuthentication() |> ignore
         do! application.StartAsync()
-
-        File.WriteAllText(recovery, "replacement recovery bytes")
         use browser = application.GetTestClient()
         browser.BaseAddress <- Uri "https://claimgrind.example.test"
         use! response = browser.GetAsync "/signin-oidc?error=access_denied"
@@ -450,21 +434,16 @@ let private capturedRecoveryPage () =
         Expect.equal
             response.StatusCode
             HttpStatusCode.Unauthorized
-            "The OIDC failure runs its recovery handler"
+            "The writer refuses the OIDC callback without public assets"
 
         Expect.isTrue (nonNull response.Headers.CacheControl).NoStore "Recovery cannot be cached"
 
-        Expect.equal
-            response.Content.Headers.ContentLength
-            (Nullable(int64 expected.Length))
-            "Recovery content length"
+        Expect.isTrue
+            (response.Headers.Contains AuthMiddleware.RecoveryDocumentHeader)
+            "The front is told to render its recovery document"
 
         let! actual = response.Content.ReadAsByteArrayAsync()
-
-        Expect.equal
-            actual
-            expected
-            "The recovery handler serves startup-verified bytes after replacement"
+        Expect.isEmpty actual "The writer sends no document of its own"
     }
 
 let private exclusiveCredentialMode () =
@@ -621,15 +600,6 @@ let private responseBodyControls () =
 let private callbackTokenExchange () =
     task {
         let config = middlewareConfiguration ()
-        let assets = Directory.CreateTempSubdirectory("claimgrind-callback-body-")
-
-        use _cleanup =
-            { new IDisposable with
-                member _.Dispose() = assets.Delete true
-            }
-
-        ClaimGrind.TestSupport.TestServerFixture.publishedInventory assets.FullName []
-        let inventory = PublicAssets.Inventory assets.FullName
         let mutable reply = "invalid_grant"
         let mutable exchanges = 0
 
@@ -674,15 +644,12 @@ let private callbackTokenExchange () =
                         Task.FromResult(new HttpResponseMessage(status, Content = body))
             }
 
-        let builder =
-            WebApplication.CreateBuilder(WebApplicationOptions(WebRootPath = assets.FullName))
-
+        let builder = WebApplication.CreateBuilder()
         builder.WebHost.UseTestServer() |> ignore
 
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider()
         |> ignore
 
-        builder.Services.AddSingleton inventory |> ignore
         AuthMiddleware.configure config (TimeSpan.FromHours 8.) builder.Services
 
         builder.Services.Configure<OpenIdConnectOptions>(
@@ -769,10 +736,11 @@ let private callbackTokenExchange () =
                 expected
                 "Callback recovery distinguishes invalid grants and provider stalls"
 
-            Expect.sequenceEqual
-                document
-                inventory.Recovery
-                "The browser receives only the fixed recovery page"
+            Expect.isEmpty document "The writer leaves the recovery document to the front"
+
+            Expect.isTrue
+                (response.Headers.Contains AuthMiddleware.RecoveryDocumentHeader)
+                "The front is told to render its recovery document"
 
         Expect.equal exchanges 8 "Every callback reached the real token-exchange path"
     }
@@ -851,7 +819,7 @@ let tests =
                 callbackTokenExchange
             testCaseTask "PAR sends the checked language on the private backchannel" pushedLanguage
             testCaseTask
-                "OIDC failure serves the captured recovery document after disk replacement"
-                capturedRecoveryPage
+                "a refused OIDC callback in the writer asks the front for its recovery document"
+                writerRecoveryMarker
             testCase "browser and bearer credentials never mix" exclusiveCredentialMode
         ]

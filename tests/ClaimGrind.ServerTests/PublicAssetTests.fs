@@ -401,6 +401,22 @@ let private serveViewer () =
             "The viewer has its own hash-pinned opaque sandbox"
 
         Expect.isFalse (response.Headers.Contains "X-Frame-Options") "The viewer can be framed"
+
+        let single name (reply: HttpResponseMessage) =
+            reply.Headers.GetValues name |> Seq.exactlyOne
+
+        // The sandboxed frame has an opaque origin, which a same-origin policy refuses to embed
+        // under the workspace's embedder policy; frame-ancestors still limits who frames it.
+        Expect.equal
+            (single "Cross-Origin-Resource-Policy" response)
+            "cross-origin"
+            "The opaque viewer frame can be embedded under require-corp"
+
+        Expect.equal
+            (single "Cross-Origin-Embedder-Policy" response)
+            "require-corp"
+            "The viewer keeps its own embedder policy"
+
         Expect.isTrue (response.Headers.CacheControl |> nonNull).NoStore "Fresh viewer navigation"
         Expect.isFalse (response.Headers.Contains "Set-Cookie") "No private session writes"
         let! served = response.Content.ReadAsByteArrayAsync()
@@ -426,6 +442,11 @@ let private serveViewer () =
             (workspace.Headers.GetValues "X-Frame-Options" |> Seq.exactlyOne)
             "DENY"
             "Workspace retains frame denial"
+
+        Expect.equal
+            (single "Cross-Origin-Resource-Policy" workspace)
+            "same-origin"
+            "Other replies stay same-origin resources"
 
         use! wrongMethod = host.Client.PostAsync(viewerPath, null)
 

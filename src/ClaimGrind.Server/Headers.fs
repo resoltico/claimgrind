@@ -110,7 +110,15 @@ module HttpHeaders =
 
         headers.["Permissions-Policy"] <- permissionsPolicy
         headers.["Cross-Origin-Opener-Policy"] <- "same-origin"
-        headers.["Cross-Origin-Resource-Policy"] <- "same-origin"
+        // The viewer is framed with an opaque sandbox origin. Firefox and WebKit refuse a
+        // same-origin resource there under the workspace's require-corp; it holds no private data
+        // and its frame-ancestors 'self' limits who can frame it.
+        headers.["Cross-Origin-Resource-Policy"] <-
+            if context.Items.ContainsKey viewerKey then
+                "cross-origin"
+            else
+                "same-origin"
+
         headers.["Cross-Origin-Embedder-Policy"] <- "require-corp"
         headers.["X-Robots-Tag"] <- "noindex, nofollow"
 

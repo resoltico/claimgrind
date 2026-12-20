@@ -34,6 +34,11 @@ module AuthMiddleware =
         |> List.exists (fun candidate ->
             String.Equals(candidate.Path, path.Value, StringComparison.OrdinalIgnoreCase))
 
+    /// The writer has no public assets. It answers a refused sign-in with this header and no body,
+    /// and the front renders its own recovery document in that reply.
+    [<Literal>]
+    let RecoveryDocumentHeader = "ClaimGrind-Recovery-Document"
+
     let internal writeRecovery (context: HttpContext) (document: byte array) =
         context.Response.ContentType <- "text/html; charset=utf-8"
         context.Response.Headers["Referrer-Policy"] <- "no-referrer"
@@ -225,10 +230,12 @@ module AuthMiddleware =
                     |> Option.map HostFailureReason.status
                     |> Option.defaultValue StatusCodes.Status401Unauthorized
 
-                let inventory =
-                    context.HttpContext.RequestServices.GetRequiredService<PublicAssets.Inventory>()
-
-                writeRecovery context.HttpContext inventory.Recovery)
+                let response = context.HttpContext.Response
+                response.Headers[RecoveryDocumentHeader] <- "sign-in"
+                response.Headers["Referrer-Policy"] <- "no-referrer"
+                HttpHeaders.noStore context.HttpContext
+                response.ContentLength <- Nullable 0L
+                Task.CompletedTask)
 
     let private bearer
         (syntheticRoot: X509Certificate2 option)

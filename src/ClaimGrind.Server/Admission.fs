@@ -25,6 +25,10 @@ module internal AdmissionPolicy =
     let csvDeliveries = 2
     let attachmentTransferDeadline = TimeSpan.FromSeconds 180.
 
+    /// The front's bound on one relayed exchange. It exceeds every writer deadline, so the
+    /// writer's own outcome arrives first; reaching it means the writer stalled.
+    let relayDeadline = attachmentTransferDeadline + TimeSpan.FromSeconds 30.
+
     let maximumQueuedWriters = 8
     let principalWriteQueue = 4
     let principalWriteQueueWait = TimeSpan.FromSeconds 2.

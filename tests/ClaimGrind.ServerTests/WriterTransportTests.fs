@@ -16,6 +16,7 @@ open Microsoft.AspNetCore.TestHost
 open Microsoft.Extensions.Hosting
 open Microsoft.Extensions.Logging
 open ClaimGrind.Server
+open ClaimGrind.Wire
 
 [<DllImport("libc", EntryPoint = "geteuid")>]
 extern uint32 private effectiveUserId()
@@ -48,27 +49,43 @@ let private startWriter (socket: string) (peer: uint32) (sink: TextWriter) (serv
                 served.Value <- served.Value + 1
                 let request = context.Request
 
-                context.Response.Headers["Set-Cookie"] <-
-                    "__Host-ClaimGrindSession=synthetic; Secure"
+                match request.Path.Value with
+                | "/signin-oidc" ->
+                    // The writer's refused-callback reply: a marker and no document.
+                    context.Response.StatusCode <- 401
+                    context.Response.Headers[AuthMiddleware.RecoveryDocumentHeader] <- "sign-in"
+                    context.Response.Headers["Referrer-Policy"] <- "no-referrer"
+                    context.Response.Headers.CacheControl <- "no-store, max-age=0"
+                    context.Response.ContentLength <- Nullable 0L
+                | "/api/challenge" ->
+                    context.Response.StatusCode <- 401
+                    context.Response.Headers.WWWAuthenticate <- "Bearer error=\"invalid_token\""
+                    context.Response.Headers.Vary <- "Authorization"
+                | _ ->
+                    do! request.Body.CopyToAsync Stream.Null
 
-                context.Response.Headers["ClaimGrind-Installation"] <- "synthetic-installation"
-                context.Response.Headers["X-Writer-Internal"] <- "withheld"
-                context.Response.Headers.CacheControl <- "no-store, no-transform, max-age=0"
-                context.Response.ContentType <- "application/json"
+                    context.Response.Headers["Set-Cookie"] <-
+                        "__Host-ClaimGrindSession=synthetic; Secure"
 
-                do!
-                    context.Response.WriteAsJsonAsync
-                        {|
-                            scheme = request.Scheme
-                            host = request.Host.Value
-                            client = string context.Connection.RemoteIpAddress
-                            headers =
-                                request.Headers.Keys
-                                |> Seq.map (fun name -> name.ToLowerInvariant())
-                                |> Seq.sort
-                                |> Seq.toArray
-                            forwarded = WriterTransport.forwardedRequestId context |> Option.toObj
-                        |}
+                    context.Response.Headers["ClaimGrind-Installation"] <- "synthetic-installation"
+                    context.Response.Headers["X-Writer-Internal"] <- "withheld"
+                    context.Response.Headers.CacheControl <- "no-store, no-transform, max-age=0"
+                    context.Response.ContentType <- "application/json"
+
+                    do!
+                        context.Response.WriteAsJsonAsync
+                            {|
+                                scheme = request.Scheme
+                                host = request.Host.Value
+                                client = string context.Connection.RemoteIpAddress
+                                headers =
+                                    request.Headers.Keys
+                                    |> Seq.map (fun name -> name.ToLowerInvariant())
+                                    |> Seq.sort
+                                    |> Seq.toArray
+                                forwarded =
+                                    WriterTransport.forwardedRequestId context |> Option.toObj
+                            |}
             }
             :> Task)
 
@@ -76,11 +93,22 @@ let private startWriter (socket: string) (peer: uint32) (sink: TextWriter) (serv
         return application
     }
 
-let private startFront (socket: string) =
+let private recoveryDocument = "<!doctype html><title>Synthetic recovery</title>"B
+
+/// The front over the test server, or over Kestrel on loopback with a small body limit.
+let private startFrontWith (socket: string) (kestrelBodyLimit: int64 option) =
     task {
         let builder = WebApplication.CreateBuilder()
         builder.Logging.ClearProviders() |> ignore
-        builder.WebHost.UseTestServer() |> ignore
+
+        match kestrelBodyLimit with
+        | None -> builder.WebHost.UseTestServer() |> ignore
+        | Some limit ->
+            builder.WebHost.ConfigureKestrel(fun options ->
+                options.Limits.MaxRequestBodySize <- Nullable limit
+                options.Listen(IPAddress.Loopback, 0))
+            |> ignore
+
         let application = builder.Build()
         let client = new WriterTransport.Client(socket)
 
@@ -106,7 +134,16 @@ let private startFront (socket: string) =
         )
         |> ignore
 
-        application.Use(Func<HttpContext, RequestDelegate, Task>(WriterTransport.relay client))
+        application.Use(
+            Func<HttpContext, RequestDelegate, Task>(
+                RouteSupport.handleFailures TextWriter.Null Threading.CancellationToken.None
+            )
+        )
+        |> ignore
+
+        application.Use(
+            Func<HttpContext, RequestDelegate, Task>(WriterTransport.relay client recoveryDocument)
+        )
         |> ignore
 
         application.Run(fun context ->
@@ -117,7 +154,13 @@ let private startFront (socket: string) =
         return application, client
     }
 
-let private withPair peer (action: HttpClient -> StringWriter -> int ref -> Task<unit>) =
+let private startFront socket = startFrontWith socket None
+
+let private withPairOn
+    kestrelBodyLimit
+    peer
+    (action: HttpClient -> StringWriter -> int ref -> Task<unit>)
+    =
     task {
         let directory = Directory.CreateTempSubdirectory "cgw-"
         let socket = Path.Combine(directory.FullName, "writer.sock")
@@ -126,11 +169,17 @@ let private withPair peer (action: HttpClient -> StringWriter -> int ref -> Task
 
         try
             let! writer = startWriter socket peer sink served
-            let! front, client = startFront socket
+            let! front, client = startFrontWith socket kestrelBodyLimit
 
             try
-                use http = front.GetTestClient()
-                http.BaseAddress <- origin
+                use http =
+                    match kestrelBodyLimit with
+                    | None ->
+                        let http = front.GetTestClient()
+                        http.BaseAddress <- origin
+                        http
+                    | Some _ -> new HttpClient(BaseAddress = Uri(Seq.head front.Urls))
+
                 do! action http sink served
             finally
                 (client :> IDisposable).Dispose()
@@ -141,6 +190,100 @@ let private withPair peer (action: HttpClient -> StringWriter -> int ref -> Task
         finally
             directory.Delete true
     }
+
+let private withPair peer action = withPairOn None peer action
+
+let private refusedCallback =
+    testTask "the front renders its recovery document for the writer's refused callback" {
+        do!
+            withPair (effectiveUserId ()) (fun http _ served ->
+                task {
+                    use! response = http.GetAsync "/signin-oidc?error=access_denied"
+                    let! body = response.Content.ReadAsByteArrayAsync()
+
+                    Expect.equal (int response.StatusCode) 401 "The writer's refusal status"
+                    Expect.equal served.Value 1 "The writer decided the callback"
+                    Expect.equal body recoveryDocument "The front's own recovery document"
+
+                    Expect.equal
+                        (string response.Content.Headers.ContentType)
+                        "text/html; charset=utf-8"
+                        "An HTML document"
+
+                    Expect.isTrue (nonNull response.Headers.CacheControl).NoStore "Not cached"
+
+                    Expect.isFalse
+                        (response.Headers.Contains AuthMiddleware.RecoveryDocumentHeader)
+                        "The marker stays between writer and front"
+                })
+    }
+
+let private challenge =
+    testTask "the writer's authentication challenge and variance reach the client" {
+        do!
+            withPair (effectiveUserId ()) (fun http _ _ ->
+                task {
+                    use! response = http.GetAsync "/api/challenge"
+                    Expect.equal (int response.StatusCode) 401 "The writer's status"
+
+                    Expect.equal
+                        (string response.Headers.WwwAuthenticate)
+                        "Bearer error=\"invalid_token\""
+                        "The bearer challenge"
+
+                    Expect.contains response.Headers.Vary "Authorization" "The variance"
+                })
+    }
+
+let private oversizedBody =
+    testTask "a body over the front's limit is refused as too large, not as a host failure" {
+        do!
+            withPairOn (Some 1024L) (effectiveUserId ()) (fun http _ _ ->
+                task {
+                    use content = new ByteArrayContent(Array.zeroCreate<byte> 65536)
+                    content.Headers.ContentType <- Headers.MediaTypeHeaderValue "application/json"
+                    use! response = http.PostAsync("/api/echo", content)
+                    let! body = response.Content.ReadAsStringAsync()
+
+                    Expect.equal (int response.StatusCode) 413 body
+                    Expect.stringContains body "BODY_TOO_LARGE" "The declared refusal"
+                })
+    }
+
+let private classified =
+    testCase "every relay failure kind maps to one outcome" (fun () ->
+        let fault (status: int) =
+            let request = BadHttpRequestException("synthetic", status) :> exn
+            let copy = IOException("synthetic", request) :> exn
+
+            HttpRequestException("Error while copying content to a stream.", copy) :> exn
+
+        let cases: (bool * exn * WriterTransport.RelayFailure) list =
+            [
+                false,
+                fault 413,
+                WriterTransport.RelayFailure.Refused HostFailureReason.BodyTooLarge
+                false, fault 408, WriterTransport.RelayFailure.Dropped
+                false,
+                fault 400,
+                WriterTransport.RelayFailure.Refused HostFailureReason.InputInvalid
+                true, OperationCanceledException(), WriterTransport.RelayFailure.Dropped
+                false, OperationCanceledException(), WriterTransport.RelayFailure.Unconfirmed
+                false,
+                HttpRequestException(HttpRequestError.ConnectionError, "synthetic"),
+                WriterTransport.RelayFailure.WriterUnreachable
+                false,
+                HttpRequestException(HttpRequestError.ResponseEnded, "synthetic"),
+                WriterTransport.RelayFailure.Unconfirmed
+                false, IOException "synthetic", WriterTransport.RelayFailure.Unconfirmed
+            ]
+
+        for clientGone, error, expected in cases do
+            Expect.equal (WriterTransport.classify clientGone error) expected (string error)
+
+        Expect.throwsT<InvalidOperationException>
+            (fun () -> WriterTransport.classify false (ArgumentException "synthetic") |> ignore)
+            "An unexpected failure is not a business outcome")
 
 let private relayed =
     testTask "the front relays allowlisted headers and the writer states the public request facts" {
@@ -322,6 +465,8 @@ let private allowlists =
                 "Pragma"
                 "Expires"
                 "ClaimGrind-Installation"
+                "WWW-Authenticate"
+                "Vary"
             ] do
             Expect.isTrue (WriterTransport.relaysResponseHeader name) $"{name} is returned"
 
@@ -331,4 +476,15 @@ let private allowlists =
 [<Tests>]
 let tests =
     testSequenced
-    <| testList "writer transport" [ allowlists; relayed; refusedPeer; directWithoutFront ]
+    <| testList
+        "writer transport"
+        [
+            allowlists
+            classified
+            relayed
+            refusedCallback
+            challenge
+            oversizedBody
+            refusedPeer
+            directWithoutFront
+        ]

@@ -350,7 +350,9 @@ let private configureFrontRoutes
     application.Use(Func<HttpContext, RequestDelegate, Task>(ApiRoutes.ingress))
     |> ignore
 
-    application.Use(Func<HttpContext, RequestDelegate, Task>(WriterTransport.relay writer))
+    application.Use(
+        Func<HttpContext, RequestDelegate, Task>(WriterTransport.relay writer files.Recovery)
+    )
     |> ignore
 
     HostRoutes.mapDocuments publicFiles application
