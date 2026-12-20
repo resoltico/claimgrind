@@ -132,6 +132,7 @@ let private signalled () =
                             do! Task.Delay 20
 
                     Expect.isTrue waiting "The published command reached real work before COMMIT"
+                    let signalledAt = timer.Elapsed
                     let kill = ProcessStartInfo("/bin/kill", UseShellExecute = false)
                     kill.ArgumentList.Add("-" + signal)
                     kill.ArgumentList.Add(string child.Id)
@@ -159,10 +160,11 @@ let private signalled () =
 
                     use reply = JsonDocument.Parse output
 
+                    // On failure, the child's diagnostics and the signal's timing name the path.
                     Expect.equal
                         (reply.RootElement.GetProperty("fault").GetString())
                         "CANCELLED"
-                        "Pre-dispatch cancellation is not outcome unknown"
+                        $"Pre-dispatch cancellation is not outcome unknown (SIG{signal} sent {signalledAt.TotalMilliseconds:F0} ms after polling for the lock wait began, child exited by {timer.Elapsed.TotalMilliseconds:F0} ms; stderr: {errors})"
 
                     AdministrationProcess.requireDiagnostics errors
 

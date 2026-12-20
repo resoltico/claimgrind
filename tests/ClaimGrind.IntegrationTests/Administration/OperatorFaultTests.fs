@@ -14,6 +14,66 @@ open ClaimGrind.Application.Storage
 open ClaimGrind.Application.Reads
 open ClaimGrind.Application.Execution
 open ClaimGrind.Application.Verification
+open ClaimGrind.TestSupport
+
+/// A maintenance change that waits on the ledger head past its lock timeout is a busy register:
+/// the owner may retry, and it is not reported as an internal failure.
+let private lockTimeoutUnavailable () =
+    task {
+        let! database = PostgresFixture.create ()
+
+        use _owned =
+            { new IDisposable with
+                member _.Dispose() = database.Fixture.Dispose()
+            }
+
+        let token = Threading.CancellationToken.None
+        let! _ = StoreFixtures.bootstrap database.Fixture
+        let! before = InstallationStatus.read database.AdminSource database.MasterKey token
+        use! holder = database.OwnerSource.OpenConnectionAsync()
+        use! held = holder.BeginTransactionAsync()
+        let! _ = Transactions.head holder token
+        let timer = Stopwatch.StartNew()
+
+        let! failure =
+            task {
+                try
+                    let! _ =
+                        RegisterMaintenanceStore.change
+                            database.AdminSource
+                            database.MasterKey
+                            (MaintenanceChange.Acquire(
+                                before.Maintenance.Generation,
+                                Guid.Parse "10000000-0000-4000-8000-000000000098"
+                            ))
+                            token
+
+                    return None
+                with error ->
+                    return Some error
+            }
+
+        do! held.RollbackAsync()
+
+        match failure with
+        | None -> failtest "The change cannot acquire the head while another transaction holds it"
+        | Some error ->
+            Expect.isGreaterThanOrEqual
+                timer.Elapsed
+                (TimeSpan.FromMilliseconds(float Transactions.timeouts.LockMilliseconds))
+                "The change waited for its lock timeout"
+
+            Expect.equal
+                (AdministrationFailures.classify error)
+                (AdministrationFailure.Fault OperatorFault.Unavailable)
+                $"A lock timeout is a retryable unavailable register: {error.GetType().Name}"
+    }
+
+[<Tests>]
+let lockTimeout =
+    testCaseAsync
+        "a maintenance change past its lock timeout is unavailable, not an internal failure"
+        (async { do! lockTimeoutUnavailable () |> Async.AwaitTask })
 
 [<Tests>]
 let tests =
@@ -69,6 +129,15 @@ let tests =
                             OperatorFault.ConnectionRejected
                             PostgresException("private provider secret", "ERROR", "ERROR", "42P01"),
                             OperatorFault.SchemaMismatch
+                            PostgresException("private lock secret", "ERROR", "ERROR", "55P03"),
+                            OperatorFault.Unavailable
+                            PostgresException(
+                                "private statement secret",
+                                "ERROR",
+                                "ERROR",
+                                "57014"
+                            ),
+                            OperatorFault.Unavailable
                             PostgresException("private provider secret", "ERROR", "ERROR", "42601"),
                             OperatorFault.InternalFailure
                             NpgsqlException("private connection secret"), OperatorFault.Unavailable
@@ -128,13 +197,14 @@ let tests =
                         FailureDiagnostics.listener.Subscribe(
                             { new IObserver<KeyValuePair<string, obj>> with
                                 member _.OnNext value =
+                                    // The listener is process-wide: fail only on this test's own events, so
+                                    // concurrent tests' observers still receive theirs.
                                     match Activity.Current with
                                     | null -> ()
                                     | current when current.TraceId = activity.TraceId ->
                                         observed.Enqueue(unbox value.Value)
+                                        failwith "observer detail must not escape"
                                     | _ -> ()
-
-                                    failwith "observer detail must not escape"
 
                                 member _.OnError _ = ()
                                 member _.OnCompleted() = ()

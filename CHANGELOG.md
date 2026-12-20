@@ -36,6 +36,10 @@
 - The witness owner can [correct a witness anchor](docs/operating.md#correcting-a-witness-anchor); the witness records each correction permanently.
 - `verify` lists every restore accepted under a recorded gap as a `HISTORY_GAP_ACCEPTED` notice, which the writer also logs at startup and each full verification; the exit code is unchanged.
 
+### Fixed
+
+- Owner commands that wait past their database lock or statement timeout fail with `UNAVAILABLE`, which may be retried, instead of `INTERNAL_FAILURE`.
+
 ### Security
 
 - Browser session tickets are sealed to their own database row, and the runtime login can no longer write session rows directly (GHSA-cx38-f752-cj5p).

@@ -313,6 +313,10 @@ module internal AdministrationFailures =
                 | "57P01"
                 | "57P02"
                 | "57P03" -> OperatorFault.Unavailable
+                // The lock and statement timeouts administration sets bound a busy register's
+                // wait; the change did not commit and may be retried.
+                | "55P03"
+                | "57014" -> OperatorFault.Unavailable
                 | code when code.StartsWith("08", StringComparison.Ordinal) ->
                     OperatorFault.Unavailable
                 | "CC001"
