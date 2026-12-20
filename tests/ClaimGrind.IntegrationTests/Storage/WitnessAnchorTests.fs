@@ -69,6 +69,22 @@ let private nextPosition (witnessed: WitnessedDatabase) =
         return through + 1L, Security.Cryptography.RandomNumberGenerator.GetBytes 32
     }
 
+/// The ledger head the witness anchors now; acknowledging it again is accepted.
+let private witnessedHead (witnessed: WitnessedDatabase) : objnull array =
+    task {
+        use! connection = witnessed.WitnessOwner.OpenConnectionAsync()
+
+        let! rows =
+            DatabaseSession.rows
+                connection
+                "SELECT ledger_sequence,ledger_hash FROM claimgrind_witness.anchor($1,NULL)"
+                [| box witnessed.Register.Installation.InstallationId |]
+                token
+
+        return [| rows.Head[0]; rows.Head[1] |]
+    }
+    |> fun work -> work.GetAwaiter().GetResult()
+
 /// The writer's ledger anchoring, as its authority check performs it.
 let private anchorLedger (witnessed: WitnessedDatabase) =
     ContinuousVerification.anchor
@@ -95,8 +111,9 @@ let private lsnRegressionRefused =
             let! accepted =
                 scalar<bool>
                     witnessed.Evidence.Source
-                    "SELECT claimgrind_witness.acknowledge_disclosure($1,$2,$3,$4,$5,'0/1'::pg_lsn,$6,$7)"
-                    (Array.append (identity witnessed) [| box id; box hash |])
+                    "SELECT claimgrind_witness.acknowledge_disclosure($1,$2,$3,$4,$5,'0/1'::pg_lsn,$6,$7,$8,$9)"
+                    (Array.concat
+                        [ identity witnessed; [| box id; box hash |]; witnessedHead witnessed ])
 
             Expect.isFalse accepted "A flushed position below the recorded one is refused"
             let! after = recordedLsn witnessed
@@ -123,10 +140,13 @@ let private futureDispatchRefused =
             let dispatch (scheduled: DateOnly) (authorized: DateOnly) id (hash: byte array) =
                 scalar<bool>
                     witnessed.Evidence.Source
-                    "SELECT claimgrind_witness.acknowledge_dispatch($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9,$10)"
-                    (Array.append
-                        (identity witnessed)
-                        [| box recorded; box scheduled; box authorized; box id; box hash |])
+                    "SELECT claimgrind_witness.acknowledge_dispatch($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9,$10,$11,$12)"
+                    (Array.concat
+                        [
+                            identity witnessed
+                            [| box recorded; box scheduled; box authorized; box id; box hash |]
+                            witnessedHead witnessed
+                        ])
 
             let! future = dispatch far far id hash
             Expect.isFalse future "A dispatch authorized a month ahead is refused"
@@ -298,6 +318,207 @@ let private rollbackDetectedByAudit =
             Expect.equal sequence head "The anchor stays at the register's real head"
         })
 
+/// The register is snapshotted, then writes a ledger entry that only a disclosure acknowledgement
+/// follows, with no authority check in between; the snapshot is then brought back. The restored
+/// database shares the cluster's WAL, so its flushed position is already past every acknowledged
+/// one, and the superuser generates more WAL before the check, as after R3.
+let private rolledBackAfterDisclosure work =
+    withWitness (fun witnessed ->
+        task {
+            let database = witnessed.Register
+            do! snapshot database "rolled_back_disclosed"
+
+            let! _ =
+                grantCaseWork database.Fixture (core database.Fixture database.Fixture.Owner)
+
+            do! disclose witnessed
+            let restoredName = "rolled_back_disclosed"
+
+            use superuser = restored (database.Container.GetConnectionString()) restoredName
+
+            use! churn = superuser.OpenConnectionAsync()
+
+            for statement in
+                [
+                    "CREATE TABLE public.churn AS SELECT g AS n, repeat('x',200) AS t FROM generate_series(1,20000) g"
+                    "DROP TABLE public.churn"
+                    "CHECKPOINT"
+                ] do
+                let! _ = DatabaseSession.execute churn statement [||] token
+                ()
+
+            use admin =
+                restored (PostgresFixture.adminConnection database.Container) restoredName
+
+            use auditor =
+                restored (PostgresFixture.auditorConnection database.Container) restoredName
+
+            use runtime =
+                restored (PostgresFixture.runtimeConnection database.Container) restoredName
+
+            do! work witnessed superuser admin auditor runtime
+        })
+
+let private authorityCheck (witnessed: WitnessedDatabase) auditor runtime =
+    ContinuousVerification.anchor
+        auditor
+        runtime
+        witnessed.Register.Installation
+        witnessed.Evidence
+        witnessed.Enrolled
+        token
+
+let private expectLedgerAnchor what (result: Result<unit, VerificationDivergence>) =
+    match result with
+    | Error found -> Expect.equal found.Finding VerificationFinding.LedgerAnchor what
+    | Ok() -> failtestf "%s: the rolled-back register was anchored" what
+
+let private disclosureAnchorsHead =
+    rolledBackAfterDisclosure (fun witnessed _ admin auditor runtime ->
+        task {
+            let! head =
+                scalar<int64>
+                    witnessed.Register.AdminSource
+                    "SELECT sequence FROM claimgrind.ledger_head"
+                    [||]
+
+            let! anchored = anchoredSequence witnessed
+            Expect.equal anchored head "A disclosure acknowledgement anchors the committed head"
+            let! checkedAnchor = authorityCheck witnessed auditor runtime
+            expectLedgerAnchor "The authority check names the ledger anchor" checkedAnchor
+            let! verification = verifyRolledBack admin witnessed
+
+            match verification with
+            | VerificationResult.Diverged found ->
+                Expect.equal
+                    found.Finding
+                    VerificationFinding.LedgerAnchor
+                    "verify names the ledger anchor"
+            | VerificationResult.Verified _ ->
+                failtest "verify accepted a register that lost a disclosure-acknowledged write"
+        })
+
+/// A detected rollback pauses the register: no case is served, and every later start re-detects
+/// it from the witness, even after someone clears the stored pause. Each "start" opens a new
+/// witnessed store and runs the writer's authority check and divergence record, as the writer's
+/// startup check does.
+let private rollbackRefusesReads =
+    rolledBackAfterDisclosure (fun witnessed superuser _ auditor runtime ->
+        task {
+            let database = witnessed.Register
+
+            let start () =
+                task {
+                    let fixture =
+                        { database.Fixture with
+                            Store =
+                                LedgerStore(
+                                    runtime,
+                                    database.Installation,
+                                    database.Cipher,
+                                    PostgresFixture.ledgerKey,
+                                    Transactions.timeouts,
+                                    witness = (witnessed.Evidence, witnessed.Enrolled)
+                                )
+                        }
+
+                    let! checkedAnchor = authorityCheck witnessed auditor runtime
+
+                    match checkedAnchor with
+                    | Error found ->
+                        let! _ =
+                            ContinuousVerification.record auditor AuditCheck.Authority found token
+
+                        ()
+                    | Ok() -> failtest "A start anchored the rolled-back register"
+
+                    return core fixture database.Fixture.Owner
+                }
+
+            let listed (service: _) =
+                Service.list
+                    service
+                    {
+                        ConsistentSnapshot = None
+                        Page = { AfterCursor = None; Limit = 50 }
+                        Filter = CaseListFilter.empty<string>
+                    }
+                    token
+
+            let expectRefused what outcome =
+                match outcome with
+                | Outcome.Failed CoreFault.StoreUnavailable -> ()
+                | other -> failtestf "%s: expected the declared refusal, got %A" what other
+
+            let! first = start ()
+            let! read = listed first
+            expectRefused "After detection no case is served" read
+            let! second = start ()
+            let! read = listed second
+            expectRefused "A restart keeps the refusal" read
+
+            let! _ =
+                scalar<int64>
+                    superuser
+                    "WITH cleared AS (UPDATE claimgrind.register_maintenance SET pause_id=NULL RETURNING 1) SELECT count(*) FROM cleared"
+                    [||]
+
+            let! third = start ()
+            let! read = listed third
+            expectRefused "A start after the stored pause was cleared re-detects the rollback" read
+        })
+
+/// After the rollback the superuser appends entries of its own up to the anchored sequence, with
+/// triggers off. The entry there carries another hash, so the anchor still does not hold.
+let private forgedAppendDetected =
+    rolledBackAfterDisclosure (fun witnessed superuser _ auditor runtime ->
+        task {
+            let! anchored = anchoredSequence witnessed
+            use! connection = superuser.OpenConnectionAsync()
+            use! transaction = connection.BeginTransactionAsync()
+
+            let! _ =
+                DatabaseSession.execute
+                    connection
+                    "SET LOCAL session_replication_role=replica"
+                    [||]
+                    token
+
+            let! _ =
+                DatabaseSession.execute
+                    connection
+                    """WITH RECURSIVE head AS (SELECT * FROM claimgrind.ledger ORDER BY sequence DESC LIMIT 1)
+                       INSERT INTO claimgrind.ledger
+                       SELECT (jsonb_populate_record(NULL::claimgrind.ledger,
+                                 to_jsonb(head) || jsonb_build_object(
+                                     'sequence', n,
+                                     'previous_hash', '\x' || encode(sha256(int8send(n-1)),'hex'),
+                                     'entry_hash', '\x' || encode(sha256(int8send(n)),'hex'),
+                                     'operation_id', gen_random_uuid()))).*
+                       FROM head, generate_series(head.sequence+1,$1) n"""
+                    [| box anchored |]
+                    token
+
+            let! _ =
+                DatabaseSession.execute
+                    connection
+                    "UPDATE claimgrind.ledger_head SET sequence=l.sequence,entry_hash=l.entry_hash FROM claimgrind.ledger l WHERE l.sequence=$1"
+                    [| box anchored |]
+                    token
+
+            do! transaction.CommitAsync()
+
+            let! held =
+                scalar<int64> superuser "SELECT max(sequence) FROM claimgrind.ledger" [||]
+
+            Expect.equal held anchored "The forged entries reach the anchored sequence"
+            let! checkedAnchor = authorityCheck witnessed auditor runtime
+
+            expectLedgerAnchor
+                "A forged entry at the anchored sequence does not hold the anchor"
+                checkedAnchor
+        })
+
 let private correctionRecorded =
     rolledBack (fun witnessed admin _ _ ->
         task {
@@ -385,6 +606,8 @@ let private freshPositionRetried =
                 Timeline = "00000001"
                 Flushed = flushed
                 CredentialFloor = None
+                LedgerSequence = 1L
+                LedgerHash = Array.zeroCreate 32
             }
 
         let admitted = primary "0/10"
@@ -492,6 +715,15 @@ let tests =
             testCaseAsync
                 "the authority check detects a register rolled back behind the ledger anchor"
                 rollbackDetectedByAudit
+            testCaseAsync
+                "a write followed only by a disclosure acknowledgement is anchored, and its rollback is detected past later WAL"
+                disclosureAnchorsHead
+            testCaseAsync
+                "a detected rollback serves no case, across restarts and a cleared pause"
+                rollbackRefusesReads
+            testCaseAsync
+                "a rollback followed by a forged append up to the anchored sequence is detected"
+                forgedAppendDetected
             testCaseAsync
                 "an owner correction re-anchors, is recorded and is permanent"
                 correctionRecorded

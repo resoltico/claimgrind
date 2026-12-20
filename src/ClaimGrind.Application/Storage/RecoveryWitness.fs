@@ -18,6 +18,9 @@ type internal WitnessPrimary =
         Timeline: string
         Flushed: string
         CredentialFloor: DateTimeOffset option
+        /// The ledger head committed when the position was read. Every acknowledgement anchors it.
+        LedgerSequence: int64
+        LedgerHash: byte array
     }
 
 module internal WitnessPrimary =
@@ -37,8 +40,10 @@ module internal WitnessPrimary =
                     connection
                     """SELECT i.generation, c.system_identifier,
                               left(pg_catalog.pg_walfile_name(pg_catalog.pg_current_wal_insert_lsn()),8),
-                              pg_catalog.pg_current_wal_flush_lsn()::text, i.primary_id, i.credential_floor
+                              pg_catalog.pg_current_wal_flush_lsn()::text, i.primary_id, i.credential_floor,
+                              h.sequence, h.entry_hash
                        FROM claimgrind.recovery_generation i CROSS JOIN pg_catalog.pg_control_system() c
+                            CROSS JOIN claimgrind.ledger_head h
                        WHERE NOT pg_catalog.pg_is_in_recovery() AND current_setting('fsync')='on'"""
                     [||]
                     token
@@ -54,6 +59,8 @@ module internal WitnessPrimary =
                         Flushed = DatabaseSession.value<string> 3 row
                         CredentialFloor =
                             DatabaseSession.optional<DateTime> 5 row |> Option.map DateTimeOffset
+                        LedgerSequence = DatabaseSession.value<int64> 6 row
+                        LedgerHash = DatabaseSession.value<byte array> 7 row
                     }
             | _ ->
                 return
@@ -212,8 +219,14 @@ type internal RecoveryWitness(source: NpgsqlDataSource, installationId: Guid) =
         call
             admission
             primary
-            "SELECT claimgrind_witness.acknowledge_disclosure($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8)"
-            [| box primary.Flushed; box position.Id; box position.Hash |]
+            "SELECT claimgrind_witness.acknowledge_disclosure($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9,$10)"
+            [|
+                box primary.Flushed
+                box position.Id
+                box position.Hash
+                box primary.LedgerSequence
+                box primary.LedgerHash
+            |]
             token
 
     member _.DispatchOpen(primary, scheduled: DateOnly, token) =
@@ -236,13 +249,15 @@ type internal RecoveryWitness(source: NpgsqlDataSource, installationId: Guid) =
         call
             admission
             primary
-            "SELECT claimgrind_witness.acknowledge_dispatch($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9,$10)"
+            "SELECT claimgrind_witness.acknowledge_dispatch($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9,$10,$11,$12)"
             [|
                 box primary.Flushed
                 box scheduled
                 box authorized
                 box position.Id
                 box position.Hash
+                box primary.LedgerSequence
+                box primary.LedgerHash
             |]
             token
 

@@ -58,7 +58,7 @@
 - The writer key ring is encrypted at rest under the installation data key; a plaintext key planted in the directory is ignored, not used.
 - Every actor-bound request logs its resolved requester through one shared composition; no route can omit it.
 - The writer checks people and role assignments against history at startup and every few minutes, and verifies fully each day; a divergence is recorded and pauses writes.
-- The writer anchors the ledger head at the recovery witness on each check; a register rolled back behind it fails the check and `verify` as `LEDGER_ANCHOR`.
+- Every recovery-witness acknowledgement anchors the ledger head; a register rolled back behind it serves no case and fails `verify` as `LEDGER_ANCHOR`, and a restore behind it needs a recorded gap.
 - The recovery witness refuses a flushed position below one it acknowledged and a digest authorized over a day from its own date, so its runtime login cannot stop digests.
 - The evaluation witness admits only its two logins over TLS, both databases log each connection, and the identity provider shares no network with them.
 - The evaluation identity provider requires 15-character passwords, runs read-only without its admin console, and reaches its database only over channel-bound TLS.

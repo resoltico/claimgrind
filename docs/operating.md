@@ -839,8 +839,12 @@ Activation records refer to the preparations that hold those values, and each fe
 for every successor. This checkpoint evidence covers the state admitted at enrollment or restore.
 For later business operations and expiry confirmations, retain current trusted checkpoints
 independently and preserve their WAL. An ordinary runtime change alone does not advance the
-witness's admitted checkpoint; the writer's [continuous verification](#continuous-verification)
-advances a separate ledger anchor, which activation resets to the admitted position.
+witness's admitted checkpoint; every disclosure, digest and
+[continuous verification](#continuous-verification) acknowledgement advances a separate ledger
+anchor to the head the primary had committed. A fence requires the restore checkpoint to hold that
+anchored head. Recording a gap lowers the requirement to the admitted position and accepts that
+acknowledged writes past it are lost; activation then records the anchor it replaced and resets
+it to the admitted position.
 The procedure relies on independent, authenticated witness storage, trusted operators and
 preserved recovery evidence. Restoring the witness along with the register defeats that
 independence. Protect witness backups separately and reconcile their coverage before resuming.
@@ -1248,8 +1252,10 @@ resume maintenance or read the seal key, sessions or browser flows.
   ledger position the witness anchored and that the primary has not flushed less than a position
   it acknowledged, then anchors the current ledger head at the witness. A register rolled back
   behind the anchor, as by a volume or snapshot restore outside
-  [Backups and restore](#backups-and-restore), is reported as `LEDGER_ANCHOR`. Writes committed
-  after the last anchoring and lost in such a rollback are not detected this way.
+  [Backups and restore](#backups-and-restore), is reported as `LEDGER_ANCHOR`, whatever WAL was
+  written since. Each disclosure and digest acknowledgement also anchors the committed head, so a
+  rollback is detected if it loses any write the witness acknowledged in either way. While the
+  finding holds, the register serves no case, and each start finds it again from the witness.
 - Every `CLAIMGRIND_AUDIT_FULL_HOURS` (default 24, 1–168) it runs the full verification. Each
   completed run, passed or diverged, is recorded in `claimgrind.full_audits` with the ledger head
   it covered and its finding, and signed with the ledger signing key; the next run is due that

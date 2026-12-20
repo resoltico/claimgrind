@@ -154,8 +154,32 @@ BEGIN
 END;
 $$;
 
--- Records a trail position the primary committed at or before the flushed position.
-CREATE FUNCTION claimgrind_witness.acknowledge_disclosure(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea)
+-- Advances the ledger anchor to the head the primary committed. A lower sequence, or another
+-- hash at the anchored sequence, is refused; a higher one is checked against the register's own
+-- entry at the anchored sequence whenever the register is verified. Every acknowledgement carries
+-- the head, so a write that only a disclosure acknowledged is anchored too.
+CREATE FUNCTION claimgrind_witness.advance_ledger(p_installation uuid,p_sequence bigint,p_hash bytea)
+RETURNS boolean LANGUAGE plpgsql SET search_path=pg_catalog, pg_temp AS $$
+DECLARE anchored_sequence bigint; anchored_hash bytea;
+BEGIN
+    SELECT coalesce(ledger_sequence,admitted_sequence),coalesce(ledger_hash,admitted_hash)
+    INTO anchored_sequence,anchored_hash
+    FROM claimgrind_witness.installations WHERE installation=p_installation;
+    IF NOT FOUND OR p_sequence IS NULL OR p_sequence NOT BETWEEN 1 AND 9007199254740991
+       OR octet_length(p_hash) IS DISTINCT FROM 32
+       OR p_sequence<anchored_sequence
+       OR (p_sequence=anchored_sequence AND p_hash<>anchored_hash) THEN
+        RETURN false;
+    END IF;
+    UPDATE claimgrind_witness.installations SET ledger_sequence=p_sequence,ledger_hash=p_hash
+    WHERE installation=p_installation;
+    RETURN true;
+END;
+$$;
+
+-- Records a trail position the primary committed at or before the flushed position, and the
+-- ledger head it had committed then.
+CREATE FUNCTION claimgrind_witness.acknowledge_disclosure(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea,bigint,bytea)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE v_generation integer; v_months smallint;
 BEGIN
@@ -163,7 +187,8 @@ BEGIN
     WHERE installation=$1 AND generation=$2 AND system_id=$3 AND timeline=$4 AND primary_id=$5
         AND transition IS NULL AND $6 > '0/0'::pg_lsn AND (disclosure_lsn IS NULL OR $6>=disclosure_lsn)
     FOR UPDATE;
-    IF NOT FOUND OR NOT claimgrind_witness.witness_position($1,v_generation,v_months,$7,$8) THEN
+    IF NOT FOUND OR NOT claimgrind_witness.witness_position($1,v_generation,v_months,$7,$8)
+       OR NOT claimgrind_witness.advance_ledger($1,$9,$10) THEN
         RETURN false;
     END IF;
     UPDATE claimgrind_witness.installations SET disclosure_lsn=greatest(disclosure_lsn,$6) WHERE installation=$1;
@@ -188,8 +213,8 @@ RETURNS boolean LANGUAGE sql SECURITY DEFINER STABLE SET search_path=pg_catalog,
     )
 $$;
 
--- Also records the digest's disclosure position, as acknowledge_disclosure does.
-CREATE FUNCTION claimgrind_witness.acknowledge_dispatch(uuid,uuid,bigint,text,uuid,pg_lsn,date,date,bigint,bytea)
+-- Also records the digest's disclosure position and ledger head, as acknowledge_disclosure does.
+CREATE FUNCTION claimgrind_witness.acknowledge_dispatch(uuid,uuid,bigint,text,uuid,pg_lsn,date,date,bigint,bytea,bigint,bytea)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE v_generation integer; v_months smallint;
 BEGIN
@@ -199,7 +224,8 @@ BEGIN
         AND claimgrind_witness.near_today($8) AND $7<=$8
         AND claimgrind_witness.dispatch_slot_open(suppress_through,latest_occurrence,$7)
     FOR UPDATE;
-    IF NOT FOUND OR NOT claimgrind_witness.witness_position($1,v_generation,v_months,$9,$10) THEN
+    IF NOT FOUND OR NOT claimgrind_witness.witness_position($1,v_generation,v_months,$9,$10)
+       OR NOT claimgrind_witness.advance_ledger($1,$11,$12) THEN
         RETURN false;
     END IF;
     UPDATE claimgrind_witness.installations
@@ -240,7 +266,9 @@ BEGIN
     VALUES (
         p_transition,p_installation,p_generation,current_primary.primary_id,
         current_primary.system_id,current_primary.timeline,current_primary.disclosure_lsn,
-        current_primary.admitted_sequence,current_primary.admitted_hash,current_primary.expiry_floor_ticks)
+        coalesce(current_primary.ledger_sequence,current_primary.admitted_sequence),
+        coalesce(current_primary.ledger_hash,current_primary.admitted_hash),
+        current_primary.expiry_floor_ticks)
     ON CONFLICT DO NOTHING;
 
     IF NOT FOUND THEN
@@ -316,9 +344,15 @@ BEGIN
         RETURN false;
     END IF;
 
-    UPDATE claimgrind_witness.transitions SET gap_reason=p_reason,gap_recorded_at=clock_timestamp()
-    WHERE installation=p_installation AND transition=p_transition
-        AND required_lsn IS NOT NULL AND fence_origin IS NULL AND sealed_digest IS NULL AND gap_reason IS NULL;
+    -- A gap accepts that acknowledged history past the admitted position is lost, so the restore
+    -- must hold the admitted position rather than the newest anchored head. The waived head stays
+    -- on the installation until activation records it.
+    UPDATE claimgrind_witness.transitions t
+    SET gap_reason=p_reason,gap_recorded_at=clock_timestamp(),
+        required_sequence=i.admitted_sequence,required_hash=i.admitted_hash
+    FROM claimgrind_witness.installations i
+    WHERE t.installation=p_installation AND t.transition=p_transition AND i.installation=t.installation
+        AND t.required_lsn IS NOT NULL AND t.fence_origin IS NULL AND t.sealed_digest IS NULL AND t.gap_reason IS NULL;
     IF FOUND THEN
         RETURN true;
     END IF;
@@ -409,6 +443,9 @@ CREATE TABLE claimgrind_witness.preparations (
         REFERENCES claimgrind_witness.transitions(installation,transition)
 );
 
+-- A restore checkpoint must hold the decision's required head: the newest head the witness
+-- anchored when it fenced, not only the position the installation was admitted at, since a
+-- checkpoint behind it would roll acknowledged writes back. Only a recorded gap lowers it.
 -- Prefix membership at a higher head is verified by replay on the target.
 -- The witness independently rejects a lower position or cutoff and a different hash at equality.
 CREATE FUNCTION claimgrind_witness.retains_checkpoint(bigint,bytea,bigint,bigint,bytea,bigint)
@@ -422,8 +459,11 @@ RETURNS boolean LANGUAGE sql SET search_path=pg_catalog, pg_temp AS $$
         SELECT installation FROM claimgrind_witness.installations
         WHERE installation=$1 AND transition=$2
             AND isfinite($11) AND (credential_floor IS NULL OR $11 >= credential_floor)
-            AND claimgrind_witness.retains_checkpoint(
-                $8,$9,$10,admitted_sequence,admitted_hash,expiry_floor_ticks)
+            AND EXISTS(SELECT FROM claimgrind_witness.fence_decisions d
+                       WHERE d.installation=$1 AND d.transition=$2
+                           AND claimgrind_witness.retains_checkpoint(
+                               $8,$9,$10,(d.decision).required_sequence,(d.decision).required_hash,
+                               (d.decision).required_expiry_ticks))
             AND EXISTS(SELECT FROM claimgrind_witness.transitions t
                        WHERE t.installation=$1 AND t.transition=$2 AND t.sealed_target=$3 AND t.sealed_digest=$6)
         FOR UPDATE
@@ -477,7 +517,8 @@ RETURNS boolean LANGUAGE sql SET search_path=pg_catalog, pg_temp AS $$
                     AND p.preparation_digest=$9 AND p.fence_digest=t.sealed_digest AND t.sealed_target=$8
                     AND claimgrind_witness.retains_checkpoint(
                         p.admitted_sequence,p.admitted_hash,p.expiry_floor_ticks,
-                        installations.admitted_sequence,installations.admitted_hash,installations.expiry_floor_ticks)
+                        (d.decision).required_sequence,(d.decision).required_hash,
+                        (d.decision).required_expiry_ticks)
                     AND claimgrind_witness.covers_disclosures(d.decision,$3,$4,$5,$6))
             AND $5>'0/0'::pg_lsn
             AND (latest_dispatch IS NULL OR $7 >= latest_dispatch)
@@ -522,24 +563,16 @@ RETURNS boolean LANGUAGE sql SET search_path=pg_catalog, pg_temp AS $$
     SELECT EXISTS(SELECT FROM admitted)
 $$;
 
--- Records the primary's committed ledger head. A lower sequence, a different hash at the anchored
--- sequence or a flushed position behind an acknowledged one is refused.
+-- Records the primary's committed ledger head, by advance_ledger's rule. A flushed position behind
+-- an acknowledged one is refused too.
 CREATE FUNCTION claimgrind_witness.acknowledge_ledger(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
-DECLARE anchored claimgrind_witness.installations;
 BEGIN
-    SELECT * INTO anchored FROM claimgrind_witness.installations
+    PERFORM FROM claimgrind_witness.installations
     WHERE installation=$1 AND generation=$2 AND system_id=$3 AND timeline=$4 AND primary_id=$5
         AND transition IS NULL AND $6>'0/0'::pg_lsn AND (disclosure_lsn IS NULL OR $6>=disclosure_lsn)
     FOR UPDATE;
-    IF NOT FOUND OR $7 IS NULL OR $7 NOT BETWEEN 1 AND 9007199254740991 OR octet_length($8) IS DISTINCT FROM 32
-       OR $7<coalesce(anchored.ledger_sequence,anchored.admitted_sequence)
-       OR ($7=coalesce(anchored.ledger_sequence,anchored.admitted_sequence)
-           AND $8<>coalesce(anchored.ledger_hash,anchored.admitted_hash)) THEN
-        RETURN false;
-    END IF;
-    UPDATE claimgrind_witness.installations SET ledger_sequence=$7,ledger_hash=$8 WHERE installation=$1;
-    RETURN true;
+    RETURN FOUND AND claimgrind_witness.advance_ledger($1,$7,$8);
 END;
 $$;
 
@@ -612,7 +645,7 @@ GRANT EXECUTE ON FUNCTION claimgrind_witness.is_active(uuid,uuid,bigint,text,uui
 GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_ledger(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.anchor(uuid,pg_lsn) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.positions(uuid,integer,bigint,bigint) TO claimgrind_witness_runtime;
-GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_disclosure(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea) TO claimgrind_witness_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_disclosure(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea,bigint,bytea) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.dispatch_open(uuid,uuid,bigint,text,uuid,date) TO claimgrind_witness_runtime;
-GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_dispatch(uuid,uuid,bigint,text,uuid,pg_lsn,date,date,bigint,bytea) TO claimgrind_witness_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_dispatch(uuid,uuid,bigint,text,uuid,pg_lsn,date,date,bigint,bytea,bigint,bytea) TO claimgrind_witness_runtime;
 COMMIT;

@@ -2481,6 +2481,118 @@ let private supersessionRace (source: NpgsqlDataSource) replacementFirst =
             "A restore that records a disclosure gap starts the next witnessed trail"
     }
 
+/// A restore must keep the newest ledger head the witness anchored, not only the position the
+/// installation was admitted at; a checkpoint behind it would roll acknowledged writes back. Only
+/// an explicitly recorded gap lowers the requirement to the admitted position.
+let private restoreBehindAnchor (source: NpgsqlDataSource) gapped =
+    task {
+        use! connection = source.OpenConnectionAsync token
+
+        let installation, generation, primary =
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()
+
+        let attempt, target = Guid.NewGuid(), Guid.NewGuid()
+        let preparation = Array.create 32 0x19uy
+        let admittedHash = Array.zeroCreate<byte> 32
+        let anchoredHash = Array.create 32 0x55uy
+
+        let! _ =
+            DatabaseSession.execute
+                connection
+                """INSERT INTO claimgrind_witness.installations(
+                       installation,generation,primary_id,system_id,timeline,disclosure_lsn,
+                       admitted_sequence,admitted_hash,expiry_floor_ticks,trail_months,ledger_sequence,ledger_hash)
+                   VALUES($1,$2,$3,19,'00000001','0/100',2,$4,1000,24,5,$5)"""
+                [|
+                    box installation
+                    box generation
+                    box primary
+                    box admittedHash
+                    box anchoredHash
+                |]
+                token
+
+        let call = booleanQuery connection
+
+        let! fenced =
+            call
+                "SELECT claimgrind_witness.fence($1,$2,$3)"
+                [| box installation; box generation; box attempt |]
+
+        Expect.isTrue fenced "The witness fences the original primary"
+
+        if gapped then
+            let! gap =
+                call
+                    "SELECT claimgrind_witness.record_gap($1,$2,'WAL_UNAVAILABLE')"
+                    [| box installation; box attempt |]
+
+            Expect.isTrue gap "The owner records an explicit gap"
+
+        // Without a gap the fork must cover the acknowledged disclosure position.
+        let! sealedAttempt =
+            call
+                """SELECT claimgrind_witness.seal_fence($1,$2,claimgrind_witness.fence_digest($1,$2),
+                           19,'00000002','0/200',$3::pg_lsn,$4,$5,$5)"""
+                [|
+                    box installation
+                    box attempt
+                    (if gapped then DatabaseSession.nullValue else box "0/150")
+                    box target
+                    box preparation
+                |]
+
+        Expect.isTrue sealedAttempt "The decision is sealed"
+
+        let bind (sequence: int64) (hash: byte array) =
+            call
+                """SELECT claimgrind_witness.prepare_target($1,$2,$3,19,'00000002',
+                           claimgrind_witness.fence_digest($1,$2),$4,$5,$6,1000,'2030-01-01'::timestamptz)"""
+                [|
+                    box installation
+                    box attempt
+                    box target
+                    box preparation
+                    box sequence
+                    box hash
+                |]
+
+        if gapped then
+            let! admitted = bind 2L admittedHash
+            Expect.isTrue admitted "A recorded gap accepts the admitted position"
+        else
+            let! admitted = bind 2L admittedHash
+
+            Expect.isFalse
+                admitted
+                "A checkpoint at the admitted position, behind the anchored head, is refused"
+
+            let! otherHash = bind 5L admittedHash
+
+            Expect.isFalse
+                otherHash
+                "A checkpoint at the anchored sequence with another hash is refused"
+
+            let! anchored = bind 5L anchoredHash
+            Expect.isTrue anchored "A checkpoint that holds the anchored head is bound"
+    }
+
+[<Tests>]
+let witnessRestoreBehindAnchor =
+    testCaseAsync
+        "witness refuses a restore checkpoint behind the anchored ledger head"
+        (async {
+            let witness = PostgresFixture.createWitness ()
+
+            try
+                let! _, owner = PostgresFixture.setupWitness witness token |> Async.AwaitTask
+                use source = NpgsqlDataSource.Create owner
+                do! restoreBehindAnchor source false |> Async.AwaitTask
+                do! restoreBehindAnchor source true |> Async.AwaitTask
+            finally
+                witness.DisposeAsync().AsTask().GetAwaiter().GetResult()
+        })
+
 [<Tests>]
 let witnessSupersessionRaces =
     testCaseAsync
