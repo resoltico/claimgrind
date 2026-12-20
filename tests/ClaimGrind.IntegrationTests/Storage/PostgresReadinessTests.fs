@@ -124,10 +124,11 @@ let private otherFailureNotReplaced () =
                 [
                     fun () ->
                         // PostgreSQL never runs, so readiness times out before any host-path check.
+                        // The PostgreSQL builder appends its own server arguments to the command, so
+                        // the shell ignores them as positional parameters and the container stays up.
                         PostgresFixture.configured (fun builder ->
                             builder
-                                .WithEntrypoint("sleep")
-                                .WithCommand("30")
+                                .WithEntrypoint("sh", "-c", "exec sleep 30", "sh")
                                 .WithWaitStrategy(
                                     Wait
                                         .ForUnixContainer()

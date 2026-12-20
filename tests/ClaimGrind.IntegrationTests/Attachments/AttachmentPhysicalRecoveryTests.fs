@@ -1255,7 +1255,16 @@ let private qualifyWitnessedRestore
 
         let sent () =
             task {
-                let! info = relay.GetStringAsync("info", token)
+                use! response = relay.GetAsync("info", token)
+                let! info = response.Content.ReadAsStringAsync token
+
+                if not response.IsSuccessStatusCode then
+                    failtestf
+                        "The relay API at %O answered %d with headers %O"
+                        relay.BaseAddress
+                        (int response.StatusCode)
+                        response.Headers
+
                 use parsed = Text.Json.JsonDocument.Parse info
 
                 return
