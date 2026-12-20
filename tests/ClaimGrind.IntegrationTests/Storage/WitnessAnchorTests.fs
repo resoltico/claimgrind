@@ -696,6 +696,57 @@ let private functionHygiene =
                 "A later owner function grants the runtime nothing through PUBLIC"
         })
 
+/// The witness runtime login may only acknowledge and read anchors. Recording a gap, which lowers
+/// what a restore must hold, and every other fence, restore or correction step stay with the
+/// witness owner's operator path.
+let private ownerOnlyFunctions =
+    withWitness (fun witnessed ->
+        task {
+            use! connection = witnessed.WitnessOwner.OpenConnectionAsync()
+
+            let! rows =
+                DatabaseSession.rows
+                    connection
+                    """SELECT p.proname FROM pg_catalog.pg_proc p
+                       WHERE p.pronamespace='claimgrind_witness'::regnamespace
+                         AND has_function_privilege('claimgrind_witness_runtime',p.oid,'EXECUTE')
+                       ORDER BY 1"""
+                    [||]
+                    token
+
+            Expect.equal
+                (rows |> List.map (DatabaseSession.value<string> 0))
+                [
+                    "acknowledge_disclosure"
+                    "acknowledge_dispatch"
+                    "acknowledge_ledger"
+                    "anchor"
+                    "dispatch_open"
+                    "is_active"
+                    "positions"
+                ]
+                "The witness runtime login executes exactly the reviewed functions"
+
+            let! refused =
+                task {
+                    try
+                        let! _ =
+                            scalar<bool>
+                                witnessed.Evidence.Source
+                                "SELECT claimgrind_witness.record_gap($1,$2,'WAL_UNAVAILABLE')"
+                                [|
+                                    box witnessed.Register.Installation.InstallationId
+                                    box (Guid.NewGuid())
+                                |]
+
+                        return None
+                    with :? PostgresException as error ->
+                        return Some error.SqlState
+                }
+
+            Expect.equal refused (Some "42501") "The witness runtime login cannot record a gap"
+        })
+
 [<Tests>]
 let tests =
     testSequenced
@@ -730,6 +781,9 @@ let tests =
             testCaseAsync
                 "disclosures racing for the witness are all acknowledged"
                 concurrentDisclosuresAcknowledge
+            testCaseAsync
+                "only the witness owner records gaps, fences, restores or corrects"
+                ownerOnlyFunctions
             testCaseAsync
                 "witness functions pin pg_temp and later functions grant PUBLIC nothing"
                 functionHygiene
