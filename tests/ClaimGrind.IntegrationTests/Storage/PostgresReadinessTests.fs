@@ -64,6 +64,92 @@ let private hostProtocol () =
         Expect.isFalse ready "TCP acceptance cannot stand in for a host PostgreSQL session"
     }
 
+/// PostgreSQL listening only inside the container: the in-container check passes, and the host
+/// forward accepts and drops every connection, as Docker Desktop's stalled forwards do.
+let private forwardStalled (builder: Testcontainers.PostgreSql.PostgreSqlBuilder) =
+    builder.WithCommand("-c", "listen_addresses=localhost")
+
+/// Starts containers from a sequence of builds through the fixture's start path, counting builds.
+let private startSequence (builds: (unit -> Testcontainers.PostgreSql.PostgreSqlContainer) list) =
+    task {
+        let remaining = Collections.Generic.Queue(builds)
+        let mutable built = 0
+
+        let! outcome =
+            task {
+                try
+                    let! container, replaced =
+                        PostgresFixture.startReady (fun () ->
+                            built <- built + 1
+                            Threading.Tasks.Task.FromResult(remaining.Dequeue () ()))
+
+                    do! container.DisposeAsync().AsTask()
+                    return Ok(List.length replaced)
+                with error ->
+                    return Error error
+            }
+
+        return built, outcome
+    }
+
+let private stalledForwardReplaced () =
+    task {
+        let! built, outcome =
+            startSequence
+                [
+                    fun () -> PostgresFixture.configured forwardStalled
+                    fun () -> PostgresFixture.configured id
+                ]
+
+        Expect.equal built 2 "The stalled container is replaced once"
+        Expect.equal outcome (Ok 1) "The replacement becomes ready and the replacement is reported"
+    }
+
+let private stalledForwardBounded () =
+    task {
+        let! built, outcome =
+            startSequence (List.replicate 4 (fun () -> PostgresFixture.configured forwardStalled))
+
+        Expect.equal built 3 "A forward that stays stalled is replaced at most twice"
+
+        match outcome with
+        | Error(:? TimeoutException) -> ()
+        | other -> failtestf "The last stalled start fails with its timeout: %A" other
+    }
+
+let private otherFailureNotReplaced () =
+    task {
+        let! built, outcome =
+            startSequence
+                [
+                    fun () ->
+                        // PostgreSQL never runs, so readiness times out before any host-path check.
+                        PostgresFixture.configured (fun builder ->
+                            builder
+                                .WithEntrypoint("sleep")
+                                .WithCommand("30")
+                                .WithWaitStrategy(
+                                    Wait
+                                        .ForUnixContainer()
+                                        .UntilCommandIsCompleted(
+                                            [| "pg_isready"; "--host"; "localhost" |],
+                                            fun wait ->
+                                                wait
+                                                    .WithInterval(TimeSpan.FromMilliseconds 250.)
+                                                    .WithTimeout(TimeSpan.FromSeconds 2.)
+                                                |> ignore
+                                        )
+                                ))
+                    fun () -> PostgresFixture.configured id
+                ]
+
+        Expect.equal built 1 "A readiness timeout before the host path is not replaced"
+
+        match outcome with
+        | Error(:? TimeoutException) -> ()
+        | other -> failtestf "The protocol timeout is reported: %A" other
+    }
+
 [<Tests>]
 let tests =
     testList
@@ -102,4 +188,13 @@ let tests =
             testCaseAsync
                 "running container without PostgreSQL times out"
                 (async { do! unavailableProtocol () |> Async.AwaitTask })
+            testCaseAsync
+                "a container whose host forward stalls is replaced"
+                (async { do! stalledForwardReplaced () |> Async.AwaitTask })
+            testCaseAsync
+                "a host forward that stays stalled is replaced at most twice"
+                (async { do! stalledForwardBounded () |> Async.AwaitTask })
+            testCaseAsync
+                "a readiness timeout before the host path is not replaced"
+                (async { do! otherFailureNotReplaced () |> Async.AwaitTask })
         ]

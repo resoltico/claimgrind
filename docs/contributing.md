@@ -362,6 +362,10 @@ With Testcontainers resource cleanup enabled, ordinary store fixtures copy a rea
 cluster into their own tmpfs, then provision their roles and register independently. Physical
 recovery and other explicitly fresh-cluster fixtures initialize their own data directories.
 See [PostgresFixture](../tests/ClaimGrind.TestSupport/PostgresFixture.fs).
+On macOS, Docker Desktop occasionally publishes a fixture's port with a forward that never reaches
+the container: PostgreSQL inside is ready, but the host session is reset or never answered. The
+fixture replaces such a container at most twice and logs `Owned PostgreSQL host forward did not
+answer`; a failed start prints every host-path readiness attempt.
 Tests discover vocabulary from product declarations; reviewed contract diffs, hand-authored business cases and [durable vectors](../tests/fixtures/durable-vectors.json)
 provide independent expectations. Builders supply inputs, never expected business outcomes. There is no
 fixture update mode. Keep `--zero-tests-policy=strict` and fail-on-focused controls.
@@ -385,6 +389,13 @@ cancellation must preserve leases until provider cleanup actually finishes.
 
 For an observed problem, the opt-in `CLAIMGRIND_TIMING=1` integration probe prints read timings.
 It is excluded from the gate, has no thresholds and writes no reports. It is not required verification.
+The opt-in fixture readiness loop starts `CLAIMGRIND_READINESS_STARTS` fixture containers,
+`CLAIMGRIND_READINESS_PARALLEL` at a time (default 2), and fails unless every start becomes ready.
+It is also excluded from the gate:
+
+```bash
+CLAIMGRIND_READINESS_STARTS=50 dotnet test --project tests/ClaimGrind.IntegrationTests --filter "FullyQualifiedName~opt-in fixture readiness loop"
+```
 
 ## Dependencies
 

@@ -602,13 +602,11 @@ let private publishedCommands () =
                 try
                     // Check actual --no-build Release inputs before constructing a database fixture.
                     let! binary = publish published |> Async.AwaitTask
-                    let database = PostgresFixture.emptyDurable ()
+                    let! database = PostgresFixture.startEmptyDurable () |> Async.AwaitTask
 
                     let! exercised =
                         async {
                             try
-                                do! database.StartAsync() |> Async.AwaitTask
-
                                 use bootstrap =
                                     NpgsqlDataSource.Create(database.GetConnectionString())
 

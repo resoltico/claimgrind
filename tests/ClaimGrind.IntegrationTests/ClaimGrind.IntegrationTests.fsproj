@@ -120,6 +120,7 @@
     <Compile Include="Verification/VerificationTests.fs" />
     <Compile Include="Operations/SubmissionStorage.fs" />
     <Compile Include="Storage/ReadTimingProbe.fs" />
+    <Compile Include="Storage/FixtureReadinessLoop.fs" />
     <Compile Include="Cases/CaseProjectionTests.fs" />
     <Compile Include="Cases/CaseLinkPostgresTests.fs" />
     <Compile Include="Cases/SummaryDisclosureTests.fs" />

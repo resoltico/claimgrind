@@ -66,6 +66,10 @@
 - The session cookie is `SameSite=Strict`, responses send COEP `require-corp`, and HSTS covers a public origin's subdomains for two years and is not sent for `localhost`.
 - The streaming collector runs read-only without capabilities, and the edge offers TLS 1.2 only with forward-secret AEAD suites.
 
+### Contributors
+
+- Integration fixtures replace a container whose Docker Desktop port forward never reaches PostgreSQL; an opt-in [readiness loop](docs/contributing.md) checks fixture starts.
+
 ## [0.2.0] - 2026-12-16
 
 ### Action required

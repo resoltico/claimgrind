@@ -85,10 +85,9 @@ let private refuses action =
 
 let private refusedInstallation identifier format load =
     async {
-        let database = PostgresFixture.empty ()
+        let! database = PostgresFixture.startEmpty () |> Async.AwaitTask
 
         try
-            do! database.StartAsync() |> Async.AwaitTask
             use bootstrap = NpgsqlDataSource.Create(database.GetConnectionString())
             do! PostgresFixture.createRoles bootstrap token |> Async.AwaitTask
             use source = NpgsqlDataSource.Create(PostgresFixture.adminConnection database)

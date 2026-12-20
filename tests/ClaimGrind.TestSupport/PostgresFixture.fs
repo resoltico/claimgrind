@@ -346,12 +346,13 @@ let private builder () =
 let private fixtureContainer (configure: PostgreSqlBuilder -> PostgreSqlBuilder) =
     builder().WithTmpfsMount(dataRoot) |> configure |> _.Build()
 
-let internal empty () = fixtureContainer (fun value -> value)
+
+/// A fixture container built with an extra configuration, for readiness tests.
+let internal configured configure = fixtureContainer configure
 
 let private durable (builder: PostgreSqlBuilder) =
     builder.WithCommand("-c", "fsync=on", "-c", "synchronous_commit=on")
 
-let internal emptyDurable () = fixtureContainer durable
 
 let private createSeed () =
     task {
@@ -490,23 +491,111 @@ let private admittedDatabase
         Installation = installation
     }
 
+/// A broken diagnostic sink must not bypass owned cleanup or replace setup failure.
+let private diagnostic (write: unit -> unit) =
+    try
+        write ()
+    with
+    | :? IO.IOException
+    | :? ObjectDisposedException -> ()
+
+/// Docker Desktop on macOS occasionally publishes a container port whose forward never reaches
+/// the container: the host accepts the TCP connection, then closes it or never answers, while
+/// PostgreSQL inside is ready, and a waited-on forward was still broken after 120 s. A container
+/// that passed the in-container check but whose host path did not answer within the host
+/// deadline is therefore replaced, at most this many times; every other start failure fails at
+/// once. Each replacement is logged with the attempts that condemned it.
+let private hostForwardReplacements = 2
+
+/// Starts a fixture container and returns it with the containers replaced on the way, each with
+/// its host-path attempts. On failure the container is removed and its attempts are printed.
+let internal startReady (build: unit -> Task<PostgreSqlContainer>) =
+    let rec start replaced =
+        task {
+            let! container = build ()
+            let mutable id = "CREATED_EVENT_NOT_OBSERVED"
+            container.Created.AddHandler(EventHandler(fun _ _ -> id <- container.Id))
+
+            let! failure =
+                task {
+                    try
+                        do! container.StartAsync()
+                        return None
+                    with error ->
+                        return Some error
+                }
+
+            let attempts = PostgresReadiness.Attempts.take id
+
+            match failure with
+            | None -> return container, List.rev replaced
+            | Some error ->
+                let hostForwardStalled =
+                    (error :? TimeoutException)
+                    && attempts
+                       |> List.exists (fun attempt ->
+                           attempt.StartsWith("tcp", StringComparison.Ordinal))
+
+                if hostForwardStalled && List.length replaced < hostForwardReplacements then
+                    diagnostic (fun () ->
+                        printfn
+                            "Owned PostgreSQL host forward did not answer; replacing container=%s last=%s"
+                            id
+                            (attempts |> List.tryLast |> Option.defaultValue "none"))
+
+                    do! container.DisposeAsync().AsTask()
+                    return! start ((id, attempts) :: replaced)
+                else
+                    diagnostic (fun () ->
+                        printfn
+                            "Owned PostgreSQL setup failed: container=%s stage=%A category=%s"
+                            id
+                            SetupStage.ContainerReadiness
+                            (failureCategory error)
+
+                        for attempt in attempts do
+                            printfn "  readiness attempt container=%s %s" id attempt)
+
+                    FixtureDisposal.afterFailure
+                        error
+                        [ fun () -> container.DisposeAsync().AsTask().GetAwaiter().GetResult() ]
+
+                    return Unchecked.defaultof<_>
+        }
+
+    start []
+
+/// A started fixture container without roles or schema, through the same start path.
+let internal startEmpty () =
+    task {
+        let! container, _ =
+            startReady (fun () -> Task.FromResult(fixtureContainer (fun builder -> builder)))
+
+        return container
+    }
+
+/// A started durable fixture container without roles or schema.
+let internal startEmptyDurable () =
+    task {
+        let! container, _ = startReady (fun () -> Task.FromResult(fixtureContainer durable))
+        return container
+    }
+
 let private createInZone seeded configure owner timeZone poolCapacity bootstrapOwner =
     task {
-        let! container =
-            if seeded && TestcontainersSettings.ResourceReaperEnabled then
-                seededFixture configure
-            else
-                Task.FromResult(fixtureContainer configure)
+        let! container, _ =
+            startReady (fun () ->
+                if seeded && TestcontainersSettings.ResourceReaperEnabled then
+                    seededFixture configure
+                else
+                    Task.FromResult(fixtureContainer configure))
 
         let mutable sources: NpgsqlDataSource list = []
         let mutable keyDisposal: (unit -> unit) list = []
-        let mutable stage = SetupStage.ContainerReadiness
-        let mutable ownedId = "CREATED_EVENT_NOT_OBSERVED"
-        container.Created.AddHandler(EventHandler(fun _ _ -> ownedId <- container.Id))
+        let mutable stage = SetupStage.DatabaseRoles
+        let ownedId = container.Id
 
         try
-            do! container.StartAsync()
-            stage <- SetupStage.DatabaseRoles
             let superuser = NpgsqlDataSource.Create(container.GetConnectionString())
             sources <- [ superuser ]
             do! createRoles superuser CancellationToken.None
@@ -611,16 +700,12 @@ let private createInZone seeded configure owner timeZone poolCapacity bootstrapO
                     keyFile
                     keyDisposal
         with error ->
-            // A broken diagnostic sink must not bypass owned cleanup or replace setup failure.
-            try
+            diagnostic (fun () ->
                 printfn
                     "Owned PostgreSQL setup failed: container=%s stage=%A category=%s"
                     ownedId
                     stage
-                    (failureCategory error)
-            with
-            | :? IO.IOException
-            | :? ObjectDisposedException -> ()
+                    (failureCategory error))
 
             disposalSteps container sources @ keyDisposal
             |> ClaimGrind.TestSupport.FixtureDisposal.afterFailure error
@@ -629,6 +714,32 @@ let private createInZone seeded configure owner timeZone poolCapacity bootstrapO
     }
 
 let private defaults builder = builder
+
+/// One fixture container start exactly as `create` starts it, then removed: how long it took,
+/// the containers replaced for a stalled host forward with their attempts, and the failure when
+/// it did not become ready.
+let internal readinessProbe () =
+    task {
+        let timer = Diagnostics.Stopwatch.StartNew()
+
+        let! started =
+            task {
+                try
+                    let! container, replaced =
+                        startReady (fun () ->
+                            if TestcontainersSettings.ResourceReaperEnabled then
+                                seededFixture defaults
+                            else
+                                Task.FromResult(fixtureContainer defaults))
+
+                    do! container.DisposeAsync().AsTask()
+                    return Ok replaced
+                with error ->
+                    return Error(failureCategory error)
+            }
+
+        return timer.Elapsed, started
+    }
 
 let internal createFor principal =
     createInZone true defaults principal "Etc/UTC" None false
