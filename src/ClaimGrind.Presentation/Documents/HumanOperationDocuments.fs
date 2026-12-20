@@ -237,6 +237,7 @@ module HumanOperationReply =
         | HumanExecuteResult.Failed _ -> ReplyKind.Failed
         | HumanExecuteResult.ReceiptUnavailable -> ReplyKind.ReceiptUnavailable
         | HumanExecuteResult.OutcomeUnknown -> ReplyKind.OutcomeUnknown
+        | HumanExecuteResult.CommittedUnanchored -> ReplyKind.CommittedUnanchored
 
     let classifyLookup (reply: HumanOperationReply<HumanLookupResult>) =
         match reply.Outcome with
@@ -260,7 +261,8 @@ module HumanOperationReply =
         | HumanExecuteResult.AlreadyAccepted _
         | HumanExecuteResult.Rejected _
         | HumanExecuteResult.ReceiptUnavailable
-        | HumanExecuteResult.OutcomeUnknown -> None
+        | HumanExecuteResult.OutcomeUnknown
+        | HumanExecuteResult.CommittedUnanchored -> None
 
     let faultLookup (reply: HumanOperationReply<HumanLookupResult>) =
         match reply.Outcome with

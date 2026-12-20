@@ -18,7 +18,11 @@ module internal QueryResults =
         | StoreFailure.Internal -> CoreFault.InternalError
         | StoreFailure.Unavailable -> CoreFault.StoreUnavailable
         | StoreFailure.SchemaMismatch -> CoreFault.SchemaMismatch
-        | _ -> CoreFault.StoreIntegrityError
+        // Writes without a reply kind for it ask the client to send again, which confirms it.
+        | StoreFailure.CommittedUnanchored -> CoreFault.StoreUnavailable
+        | StoreFailure.Integrity
+        | StoreFailure.Cancelled
+        | StoreFailure.CommitOutcomeUnknown -> CoreFault.StoreIntegrityError
 
     let failure =
         function

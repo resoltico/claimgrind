@@ -116,6 +116,7 @@ type internal RecoveryWitness(source: NpgsqlDataSource, installationId: Guid) =
     static let workloadCapacity = 4
     let admission = new SemaphoreSlim(workloadCapacity, workloadCapacity)
     let observation = new SemaphoreSlim(1, 1)
+    let anchoring = new SemaphoreSlim(1, 1)
 
     let call (permits: SemaphoreSlim) primary sql extra (token: CancellationToken) =
         task {
@@ -271,6 +272,23 @@ type internal RecoveryWitness(source: NpgsqlDataSource, installationId: Guid) =
             [| box primary.Flushed; box sequence; box hash |]
             token
 
+    /// Confirms in one call that this primary is still the active one and anchors its committed
+    /// ledger head. Only the ledger anchor calls it, one flight at a time.
+    member _.AnchorHead(primary, floor: DateTimeOffset option, token) =
+        call
+            anchoring
+            primary
+            """SELECT CASE WHEN claimgrind_witness.is_active($1,$2,$3,$4,$5,$9)
+                           THEN claimgrind_witness.acknowledge_ledger($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8)
+                           ELSE false END"""
+            [|
+                box primary.Flushed
+                box primary.LedgerSequence
+                box primary.LedgerHash
+                DatabaseSession.parameter floor
+            |]
+            token
+
     interface IDisposable with
         member _.Dispose() =
             try
@@ -278,6 +296,7 @@ type internal RecoveryWitness(source: NpgsqlDataSource, installationId: Guid) =
             finally
                 admission.Dispose()
                 observation.Dispose()
+                anchoring.Dispose()
 
 module internal WitnessAcknowledgement =
     /// The witness refuses a flushed position below one it recorded, which a rolled-back primary
@@ -312,6 +331,165 @@ module internal WitnessAcknowledgement =
                     remaining <- 0
 
             return result
+        }
+
+/// Anchors the committed ledger head in the recovery witness before the writer answers. Callers
+/// share flights: a caller waits for a flight that started after it asked, so that flight read the
+/// head after any commit the caller made and confirmed the primary active after the caller arrived.
+/// One flight runs at a time; callers that ask during a flight share the next one.
+type internal LedgerAnchor
+    (
+        witness: RecoveryWitness,
+        admitted: WitnessPrimary,
+        read: CancellationToken -> Threading.Tasks.Task<WitnessPrimary>
+    ) =
+    static let readBudget = TimeSpan.FromSeconds 2.
+    let sync = obj ()
+
+    let waiting =
+        Collections.Generic.List<Threading.Tasks.TaskCompletionSource<WitnessAdmission>>()
+
+    let mutable flying = false
+    let mutable current: Threading.Tasks.Task<WitnessAdmission> option = None
+    let mutable anchored: int64 option = None
+    let mutable flights = 0L
+
+    let fresh () =
+        task {
+            use deadline = new CancellationTokenSource(readBudget)
+
+            try
+                return! read deadline.Token
+            with
+            | :? NpgsqlException
+            | :? TimeoutException
+            | :? OperationCanceledException
+            | :? IO.IOException as error ->
+                FailureDiagnostics.report error
+
+                return
+                    raise (TimeoutException("The primary did not report its ledger head.", error))
+        }
+
+    let attempt () =
+        task {
+            Interlocked.Increment(&flights) |> ignore
+
+            try
+                let! first = fresh ()
+                let used = ref first
+
+                let! result =
+                    WitnessAcknowledgement.withFreshPosition fresh admitted first (fun primary ->
+                        used.Value <- primary
+
+                        witness.AnchorHead(
+                            primary,
+                            admitted.CredentialFloor,
+                            CancellationToken.None
+                        ))
+
+                if result = WitnessAdmission.Active then
+                    lock sync (fun () ->
+                        anchored <- Some(max used.Value.LedgerSequence (defaultArg anchored 0L)))
+
+                return result
+            with :? TimeoutException ->
+                return WitnessAdmission.Unavailable
+        }
+
+    let take () =
+        lock sync (fun () ->
+            if waiting.Count = 0 then
+                flying <- false
+                current <- None
+                [||]
+            else
+                let batch = waiting.ToArray()
+                waiting.Clear()
+                current <- Some batch[0].Task
+                batch)
+
+    let drain () =
+        task {
+            let mutable batch = take ()
+
+            while batch.Length > 0 do
+                try
+                    let! result = attempt ()
+
+                    for waiter in batch do
+                        waiter.TrySetResult result |> ignore
+                with error ->
+                    for waiter in batch do
+                        waiter.TrySetException error |> ignore
+
+                batch <- take ()
+        }
+
+    /// The highest ledger sequence a flight anchored; unknown until the first flight succeeds.
+    member _.Anchored = lock sync (fun () -> anchored)
+
+    /// Whether the witness has anchored a head at or after this sequence.
+    member _.Covers(sequence: int64) =
+        lock sync (fun () -> anchored |> Option.exists (fun head -> head >= sequence))
+
+    /// Flights started, for growth checks.
+    member _.Flights = Interlocked.Read(&flights)
+
+    /// Waits for a flight that starts after this call. Cancelling stops the wait, not the flight.
+    /// Joins the flight in progress when one runs and joinRunning allows it; otherwise waits for
+    /// the next flight, starting one when none is scheduled. One lock decides, so a caller never
+    /// misses a flight that started while it decided.
+    member private _.Await(joinRunning: bool, token: CancellationToken) =
+        let waiter =
+            Threading.Tasks.TaskCompletionSource<WitnessAdmission>(
+                Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously
+            )
+
+        let flight, start =
+            lock sync (fun () ->
+                match current with
+                | Some running when joinRunning -> running, false
+                | _ ->
+                    waiting.Add waiter
+
+                    if flying then
+                        waiter.Task, false
+                    else
+                        flying <- true
+                        waiter.Task, true)
+
+        if start then
+            Threading.Tasks.Task.Run(fun () -> drain () :> Threading.Tasks.Task) |> ignore
+
+        flight.WaitAsync token
+
+    /// Waits for a flight that starts after this call. Cancelling stops the wait, not the flight.
+    member this.Fresh(token: CancellationToken) = this.Await(false, token)
+
+    /// Waits until the witness anchored a head at or after this sequence. It joins a flight in
+    /// progress, whose head may already reach it, and otherwise the next flight. A flight that
+    /// starts after the first one this call awaited read the head after the commit, so at most
+    /// three flights are awaited.
+    member this.Ensure(sequence: int64, token: CancellationToken) =
+        task {
+            let mutable result = None
+            let mutable rounds = 0
+
+            while result.IsNone do
+                if this.Covers sequence then
+                    result <- Some WitnessAdmission.Active
+                elif rounds = 3 then
+                    result <- Some(invalidOp "Flights after the commit did not reach it.")
+                else
+                    rounds <- rounds + 1
+                    let! awaited = this.Await(true, token)
+
+                    if awaited <> WitnessAdmission.Active then
+                        result <- Some awaited
+
+            return result.Value
         }
 
 module internal WitnessEnrollment =

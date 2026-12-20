@@ -354,6 +354,13 @@ module ReplyCodecs =
                     | ExecuteResult.OutcomeUnknown -> Some()
                     | _ -> None)
                     (data nullValue)
+                variant
+                    "COMMITTED_UNANCHORED"
+                    (fun () -> ExecuteResult.CommittedUnanchored)
+                    (function
+                    | ExecuteResult.CommittedUnanchored -> Some()
+                    | _ -> None)
+                    (data nullValue)
             ]
 
     let execute =

@@ -1,4 +1,9 @@
-import { type ResponseFor, type RequestByEndpoint, endpoints } from "@contracts/client";
+import {
+  type ResponseFor,
+  type RequestByEndpoint,
+  endpoints,
+  matchesApplicationReplyStatus,
+} from "@contracts/client";
 import { readFile } from "node:fs/promises";
 import { type Page } from "@playwright/test";
 import { browserRequest, progress, sessionToken, installationId } from "./session-helpers";
@@ -57,7 +62,10 @@ export const applyPeople = async (page: Page, body: RequestByEndpoint["operation
       body: bytes,
     });
     const operationExecuteReply = reply.payload as ResponseFor<"operation.execute", "DATA">;
-    if (reply.status !== 200 || operationExecuteReply.representation !== "DATA") {
+    if (
+      !matchesApplicationReplyStatus(reply.payload, reply.status) ||
+      operationExecuteReply.representation !== "DATA"
+    ) {
       throw new Error("Synthetic people response is invalid.");
     }
     const { outcome } = operationExecuteReply;
@@ -68,7 +76,7 @@ export const applyPeople = async (page: Page, body: RequestByEndpoint["operation
     if (outcome.kind === "RECEIPT_UNAVAILABLE") {
       throw new Error("Synthetic people operation receipt unavailable; recover by operation ID.");
     }
-    if (outcome.kind !== "OUTCOME_UNKNOWN") {
+    if (outcome.kind !== "OUTCOME_UNKNOWN" && outcome.kind !== "COMMITTED_UNANCHORED") {
       const code = outcome.kind === "REJECTED" ? outcome.rejection.code : outcome.fault.code;
       throw new Error(`Synthetic people action ${outcome.kind}: ${code}`);
     }

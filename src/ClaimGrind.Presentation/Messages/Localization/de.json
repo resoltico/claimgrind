@@ -1419,6 +1419,11 @@
     "source": "eee61e7f5874",
     "machineMade": true
   },
+  "notice.committedUnanchored": {
+    "text": "Die Änderung wurde angewendet, aber vom Wiederherstellungszeugen noch nicht bestätigt. Senden Sie dieselbe Anfrage erneut, um sie zu bestätigen.",
+    "source": "a5e456144d8e",
+    "machineMade": true
+  },
   "notice.responseTimeout": {
     "text": "ClaimGrind hat nicht rechtzeitig geantwortet.",
     "source": "e2db7dbcad83",

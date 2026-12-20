@@ -1150,10 +1150,10 @@ If the retry is refused before execution, the CLI reports that the request was n
 
 Set CLAIMGRIND_WEB_CORE_PERMITS and CLAIMGRIND_WEB_CORE_QUEUE within the bounds declared by
 [AdmissionPolicy](../src/ClaimGrind.Server/Admission.fs). The private runtime connection string must
-enable pooling and reserve `2 * CORE_PERMITS + 6` connections, or 14 with the default permits.
-That covers both actor workloads, four session operations, one primary observation and one
-housekeeping worker. Add one slot when digest dispatch is enabled. The witness pool needs four
-protected-work slots and a separate observation slot. Other processes and owner tools need
+enable pooling and reserve `2 * CORE_PERMITS + 7` connections, or 15 with the default permits.
+That covers both actor workloads, four session operations, one primary observation, one
+housekeeping worker and the ledger anchor. Add one slot when digest dispatch is enabled. The witness
+pool needs four protected-work slots, a separate observation slot and a ledger-anchor slot. Other processes and owner tools need
 separate capacity planning. `POOL_CAPACITY_INSUFFICIENT` identifies inadequate capacity.
 
 Cancellation does not free a permit while provider cleanup still runs. Operation lookup releases

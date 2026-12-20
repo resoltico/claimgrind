@@ -149,7 +149,9 @@ module internal OperationQueries =
                 | Ok(Verdict.Replay _) -> Outcome.Failed CoreFault.StoreIntegrityError, None
                 | Ok(Verdict.Refuse refusal) -> Outcome.Rejected refusal, None
                 | Ok(Verdict.Fail fault) -> Outcome.Failed fault, None
-                | Error(StoreFailure.Cancelled | StoreFailure.CommitOutcomeUnknown) ->
+                | Error StoreFailure.Cancelled
+                | Error StoreFailure.CommitOutcomeUnknown
+                | Error StoreFailure.CommittedUnanchored ->
                     Outcome.Failed CoreFault.StoreUnavailable, None
                 | Error failure -> QueryResults.failure failure, None
         }

@@ -50,6 +50,8 @@ type ExecuteResult =
     | Failed of CoreFault
     | ReceiptUnavailable
     | OutcomeUnknown
+    /// The change was recorded but the recovery witness has not confirmed it yet.
+    | CommittedUnanchored
 
 type ExecuteReply =
     {

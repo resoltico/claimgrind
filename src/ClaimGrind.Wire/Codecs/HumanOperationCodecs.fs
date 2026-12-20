@@ -102,6 +102,7 @@ module HumanOperationCodecs =
                 |> namedTaggedVariant "Failed"
                 unitVariant "RECEIPT_UNAVAILABLE" HumanExecuteResult.ReceiptUnavailable
                 unitVariant "OUTCOME_UNKNOWN" HumanExecuteResult.OutcomeUnknown
+                unitVariant "COMMITTED_UNANCHORED" HumanExecuteResult.CommittedUnanchored
             ]
         |> reply "HumanExecuteReply"
 

@@ -74,6 +74,8 @@ let tests =
                                             "REJECTED"
                                             "FAILED"
                                             "OUTCOME_UNKNOWN"
+                                            "COMMITTED_UNANCHORED"
+                                            "RECEIPT_UNAVAILABLE"
                                         ]
                                 | ActorEndpoint.Query QueryTaskId.OperationGet ->
                                     set

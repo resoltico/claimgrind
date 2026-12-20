@@ -214,6 +214,28 @@ let private coreUnknown (fixture: PublishedFixture.Fixture) =
 
     oneAcceptance fixture operationId
 
+/// The witness stalls the moment the change commits, so the writer answers it as unwitnessed. The
+/// CLI sends the same request once more after Retry-After; by then the witness is back and the
+/// one recorded change is confirmed.
+let private unwitnessedResend (fixture: PublishedFixture.Fixture) =
+    let source, operationId = authored fixture
+    let stalled = fixture.StallWitnessAfterNextCommit()
+
+    let released =
+        task {
+            let! stall = stalled
+            do! stall.ReleaseAfterWaiterGivesUp()
+        }
+
+    try
+        run fixture fixture.Environment source 0 |> require "ALREADY_ACCEPTED" |> ignore
+    finally
+        Expect.isTrue
+            (released.Wait(TimeSpan.FromSeconds 30.))
+            "The witness stalled at the commit and came back"
+
+    oneAcceptance fixture operationId
+
 let qualify fixture =
     let source, operationId = authored fixture
     let retained = Array.copy source
@@ -223,3 +245,4 @@ let qualify fixture =
     oneAcceptance fixture operationId
     exactBytes fixture "authored-request" retained source
     coreUnknown fixture
+    unwitnessedResend fixture

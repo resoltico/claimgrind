@@ -116,12 +116,7 @@ module RemoteServiceCall =
         content
 
     let private retryDelay (reply: CliReply) (response: HttpResponseMessage) =
-        match reply.Frame.Result with
-        | FrameResult.HostFailure failure when
-            failure.Code = HostFailureCode.RateLimited
-            && (ChangeConsequence.hostFailure failure.Phase).CanResendExact
-            && not (ChangeConsequence.hostFailure failure.Phase).MayHaveRecorded
-            ->
+        let advised () =
             let delay =
                 match Option.ofObj response.Headers.RetryAfter with
                 | Some header when header.Delta.HasValue -> header.Delta.Value
@@ -129,7 +124,39 @@ module RemoteServiceCall =
                 | _ -> TimeSpan.FromSeconds 1.
 
             Some(TimeSpan.FromTicks(Math.Clamp(delay.Ticks, 0L, TimeSpan.FromSeconds(5.).Ticks)))
+
+        match reply.Frame.Result with
+        | FrameResult.HostFailure failure when
+            failure.Code = HostFailureCode.RateLimited
+            && (ChangeConsequence.hostFailure failure.Phase).CanResendExact
+            && not (ChangeConsequence.hostFailure failure.Phase).MayHaveRecorded
+            ->
+            advised ()
+        // The exact request confirms a change the recovery witness has not yet anchored.
+        | FrameResult.Reply value when
+            (ChangeConsequence.reply value.Class |> fst).Settlement =
+                OperationSettlement.Unwitnessed
+            ->
+            advised ()
         | _ -> None
+
+    let private unwitnessed (reply: CliReply) =
+        match reply.Frame.Result with
+        | FrameResult.Reply value ->
+            (ChangeConsequence.reply value.Class |> fst).Settlement =
+                OperationSettlement.Unwitnessed
+        | _ -> false
+
+    /// The first reply already says the change was recorded. A resend that does not settle the
+    /// operation, such as a refusal before writing, must not replace it.
+    let private afterResend (first: CliReply) (resent: CliReply) =
+        let settles =
+            match resent.Frame.Result with
+            | FrameResult.Reply value ->
+                ChangeConsequence.settlesRecovery (ChangeConsequence.reply value.Class |> fst)
+            | _ -> false
+
+        if unwitnessed first && not settles then first else resent
 
     let private sendOnce
         (client: HttpClient)
@@ -220,7 +247,7 @@ module RemoteServiceCall =
                 try
                     do! System.Threading.Tasks.Task.Delay(delay, deadline.Token)
                     let! reply, _ = send ()
-                    return reply
+                    return afterResend first reply
                 with :? OperationCanceledException ->
                     return first
         }

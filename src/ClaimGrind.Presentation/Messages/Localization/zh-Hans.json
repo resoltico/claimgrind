@@ -1419,6 +1419,11 @@
     "source": "eee61e7f5874",
     "machineMade": true
   },
+  "notice.committedUnanchored": {
+    "text": "更改已应用，但恢复见证尚未确认。请再次发送相同的请求以确认。",
+    "source": "a5e456144d8e",
+    "machineMade": true
+  },
   "notice.responseTimeout": {
     "text": "ClaimGrind 未及时响应。",
     "source": "e2db7dbcad83",

@@ -1619,6 +1619,12 @@
       "change"
     ]
   },
+  "notice.committedUnanchored": {
+    "text": "The change was applied but is not yet confirmed by the recovery witness. Send the same request again to confirm it.",
+    "terms": [
+      "change"
+    ]
+  },
   "notice.responseTimeout": {
     "text": "ClaimGrind did not respond in time.",
     "terms": []

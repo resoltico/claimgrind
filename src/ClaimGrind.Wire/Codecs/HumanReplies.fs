@@ -199,6 +199,7 @@ module HumanReplies =
                 | ExecuteResult.Failed value -> HumanExecuteResult.Failed value
                 | ExecuteResult.ReceiptUnavailable -> HumanExecuteResult.ReceiptUnavailable
                 | ExecuteResult.OutcomeUnknown -> HumanExecuteResult.OutcomeUnknown
+                | ExecuteResult.CommittedUnanchored -> HumanExecuteResult.CommittedUnanchored
         }
 
     let lookup (reply: OperationReply<OperationLookupResult>) =

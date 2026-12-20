@@ -63,8 +63,27 @@ type private RuntimeResource
         witness: (RecoveryWitness * WitnessPrimary) option
     ) =
 
+    let anchor =
+        witness
+        |> Option.map (fun (store, admitted) ->
+            LedgerAnchor(
+                store,
+                admitted,
+                fun token ->
+                    DatabaseSession.read source token (fun connection ->
+                        WitnessPrimary.read connection token)
+            ))
+
     member _.Store =
-        LedgerStore(source, installation, cipher, signer, Transactions.timeouts, ?witness = witness)
+        LedgerStore(
+            source,
+            installation,
+            cipher,
+            signer,
+            Transactions.timeouts,
+            ?witness = witness,
+            ?anchor = anchor
+        )
         :> IStore
 
     member _.Installation = installation
@@ -73,14 +92,15 @@ type private RuntimeResource
     member _.Witness = witness
     member _.Signer = signer
 
+    member _.Anchor = anchor
+
+    /// An actor request is admitted by a flight that confirms the primary active and anchors the
+    /// ledger head after the request arrived; an observation only checks the primary.
     member _.WitnessAdmission observation token =
-        match witness with
-        | Some(store, primary) ->
-            if observation then
-                store.Observe(primary, token)
-            else
-                store.Admission(primary, token)
-        | None -> Task.FromResult WitnessAdmission.Active
+        match witness, anchor with
+        | Some(store, primary), _ when observation -> store.Observe(primary, token)
+        | _, Some anchor -> anchor.Fresh token
+        | _ -> Task.FromResult WitnessAdmission.Active
 
     interface IRuntime with
         member _.Calendar = calendar
@@ -309,7 +329,8 @@ module Runtime =
         | :? IO.IOException -> true
         | _ -> false
 
-    let minimumWitnessPoolCapacity = RecoveryWitness.WorkloadCapacity + 1
+    /// Protected work, one observation and one ledger-anchor flight.
+    let minimumWitnessPoolCapacity = RecoveryWitness.WorkloadCapacity + 2
 
     let internal store (runtime: IRuntime) = (runtime :?> RuntimeResource).Store
 

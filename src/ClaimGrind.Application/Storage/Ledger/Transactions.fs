@@ -163,7 +163,9 @@ module internal Transactions =
                 return Ok(result, evidence)
             })
 
-    let read source token action =
+    /// A read-only snapshot with the ledger head sequence it observes, read in the snapshot's
+    /// first statement so that every later statement sees the same history.
+    let readAtHead source token action =
         task {
 
             try
@@ -175,15 +177,25 @@ module internal Transactions =
                             let! rows =
                                 DatabaseSession.rows
                                     connection
-                                    ("SELECT " + timeoutExpressions + ",clock_timestamp()")
+                                    ("SELECT "
+                                     + timeoutExpressions
+                                     + ",clock_timestamp(),(SELECT sequence FROM claimgrind.ledger_head)")
                                     (timeoutParameters timeouts)
                                     token
 
                             let observedAt = DatabaseSession.instant 3 rows.Head
-                            return! action connection observedAt
+                            let head = DatabaseSession.value<int64> 4 rows.Head
+                            let! value = action connection observedAt
+                            return value, head
                         })
 
                 return Ok value
             with error ->
                 return Error(failure false error)
+        }
+
+    let read source token action =
+        task {
+            let! result = readAtHead source token action
+            return result |> Result.map fst
         }

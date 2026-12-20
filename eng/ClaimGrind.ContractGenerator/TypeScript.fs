@@ -225,7 +225,16 @@ module TypeScript =
             "const temporaryApplicationStatus = "
             + string ApplicationReplyHttp.temporaryStatus
             + ";"
-            """export const matchesApplicationReplyStatus = (value:unknown,status:number):boolean => { const object = (part:unknown):part is { readonly outcome?: unknown; readonly kind?: unknown; readonly fault?: unknown; readonly code?: unknown } => typeof part==="object"&&part!==null&&!Array.isArray(part); const result = object(value)&&"outcome" in value ? value.outcome : value; const temporary = object(result)&&result.kind===failedApplicationReply&&object(result.fault)&&result.fault.code===temporaryApplicationFault; return status===(temporary?temporaryApplicationStatus:200); };"""
+            "const unwitnessedApplicationReply = "
+            + quote ApplicationReplyHttp.unwitnessed
+            + ";"
+            "const unwitnessedApplicationStatus = "
+            + string ApplicationReplyHttp.unwitnessedStatus
+            + ";"
+            "export const unwitnessedRetryAfterSeconds = "
+            + string ApplicationReplyHttp.unwitnessedRetryAfterSeconds
+            + ";"
+            """export const matchesApplicationReplyStatus = (value:unknown,status:number):boolean => { const object = (part:unknown):part is { readonly outcome?: unknown; readonly kind?: unknown; readonly fault?: unknown; readonly code?: unknown } => typeof part==="object"&&part!==null&&!Array.isArray(part); const result = object(value)&&"outcome" in value ? value.outcome : value; const temporary = object(result)&&result.kind===failedApplicationReply&&object(result.fault)&&result.fault.code===temporaryApplicationFault; if (object(result)&&result.kind===unwitnessedApplicationReply) { return status===unwitnessedApplicationStatus; } return status===(temporary?temporaryApplicationStatus:200); };"""
             "const hostFailures = "
             + (HostFailureReason.all
                |> List.map (fun reason ->

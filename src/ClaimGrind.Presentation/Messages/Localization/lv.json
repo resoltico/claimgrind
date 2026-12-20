@@ -1429,6 +1429,11 @@
     "source": "eee61e7f5874",
     "machineMade": true
   },
+  "notice.committedUnanchored": {
+    "text": "Izmaiņa tika piemērota, bet atkopšanas liecinieks to vēl nav apstiprinājis. Lai to apstiprinātu, nosūtiet to pašu pieprasījumu vēlreiz.",
+    "source": "a5e456144d8e",
+    "machineMade": true
+  },
   "notice.responseTimeout": {
     "text": "ClaimGrind neatbildēja laikā.",
     "source": "e2db7dbcad83",

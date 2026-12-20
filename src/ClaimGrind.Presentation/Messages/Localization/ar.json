@@ -1429,6 +1429,11 @@
     "source": "eee61e7f5874",
     "machineMade": true
   },
+  "notice.committedUnanchored": {
+    "text": "طُبِّق هذا التغيير لكن شاهد الاسترداد لم يؤكده بعد. أرسل الطلب نفسه مجددًا لتأكيده.",
+    "source": "a5e456144d8e",
+    "machineMade": true
+  },
   "notice.responseTimeout": {
     "text": "لم يستجب ClaimGrind في الوقت المحدد.",
     "source": "e2db7dbcad83",

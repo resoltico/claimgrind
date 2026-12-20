@@ -1419,6 +1419,11 @@
     "source": "eee61e7f5874",
     "machineMade": true
   },
+  "notice.committedUnanchored": {
+    "text": "更改已套用，但復原見證尚未確認。請再次發送相同的請求以確認。",
+    "source": "a5e456144d8e",
+    "machineMade": true
+  },
   "notice.responseTimeout": {
     "text": "ClaimGrind 未及時響應。",
     "source": "e2db7dbcad83",

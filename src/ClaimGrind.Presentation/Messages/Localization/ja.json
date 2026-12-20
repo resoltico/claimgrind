@@ -1419,6 +1419,11 @@
     "source": "eee61e7f5874",
     "machineMade": true
   },
+  "notice.committedUnanchored": {
+    "text": "変更は適用されましたが、復旧ウィットネスによってまだ確認されていません。確認するには同じリクエストを再送信してください。",
+    "source": "a5e456144d8e",
+    "machineMade": true
+  },
   "notice.responseTimeout": {
     "text": "ClaimGrindが制限時間内に応答しませんでした。",
     "source": "e2db7dbcad83",

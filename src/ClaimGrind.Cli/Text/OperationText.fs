@@ -204,13 +204,20 @@ module internal OperationText =
             | HumanExecuteResult.ReceiptUnavailable ->
                 [
                     ReplyTextFormat.label rendering "notice.receiptUnavailable"
-                    ReplyTextFormat.label rendering "input.operationId.label"
+                    ReplyTextFormat.label rendering "field.operationId.label"
                     + " "
                     + value.OperationId.ToString("D")
                 ]
             | HumanExecuteResult.OutcomeUnknown ->
                 [
                     ReplyTextFormat.label rendering (CliMessages.key CliMessage.UncertainDelivery)
+                ]
+            | HumanExecuteResult.CommittedUnanchored ->
+                [
+                    ReplyTextFormat.label rendering "notice.committedUnanchored"
+                    ReplyTextFormat.label rendering "field.operationId.label"
+                    + " "
+                    + value.OperationId.ToString("D")
                 ]
         | RepresentationReply.Data _ -> invalidOp "Human text requires a HUMAN response."
 

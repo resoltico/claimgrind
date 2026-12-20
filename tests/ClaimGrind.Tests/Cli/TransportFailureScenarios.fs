@@ -31,7 +31,9 @@ let internal resultExits () =
                 "REJECTED", 2
                 "NOT_ACCEPTED", 2
                 "FAILED", 3
+                "RECEIPT_UNAVAILABLE", 3
                 "OUTCOME_UNKNOWN", 4
+                "COMMITTED_UNANCHORED", 4
                 "PENDING", 4
             ]
 
@@ -325,6 +327,81 @@ let internal retryRateLimit () =
         "One busy explanation"
 
     Expect.contains lines "The request was not sent." "A rate-limited change never started"
+
+/// Sends one execute whose replies follow the given sequence and returns the CLI's reply with the
+/// request bodies it sent.
+let private executeAnswered (replies: (int * byte array) list) =
+    let bodies = ResizeArray<byte array>()
+    let invocation = frame "operation.execute"
+
+    use handler =
+        new Handler(fun (request: HttpRequestMessage) ->
+            task {
+                let! bytes = (nonNull request.Content).ReadAsByteArrayAsync()
+                bodies.Add bytes
+                let status, body = replies[min (bodies.Count - 1) (replies.Length - 1)]
+                let reply = response status (echoedBody invocation body)
+
+                if status = ApplicationReplyHttp.unwitnessedStatus then
+                    reply.Headers.RetryAfter <-
+                        System.Net.Http.Headers.RetryConditionHeaderValue TimeSpan.Zero
+
+                return reply
+            })
+
+    send handler invocation, List.ofSeq bodies
+
+let private executeSample kind =
+    samples "operation.execute"
+    |> List.find (fun body ->
+        use document = JsonDocument.Parse(ReadOnlyMemory<byte> body)
+        let root = document.RootElement
+        let mutable outcome = Unchecked.defaultof<JsonElement>
+
+        root.TryGetProperty("outcome", &outcome)
+        && outcome.GetProperty("kind").GetString() = kind)
+
+let private replyKind (reply: CliReply) =
+    match reply.Frame.Result with
+    | FrameResult.Reply value -> Some(ReplyKind.token value.Class)
+    | _ -> None
+
+let internal resendUnwitnessed () =
+    let unwitnessed = 202, executeSample "COMMITTED_UNANCHORED"
+
+    let reply, bodies =
+        executeAnswered [ unwitnessed; 200, executeSample "ALREADY_ACCEPTED" ]
+
+    Expect.hasLength bodies 2 "An unwitnessed change is sent once more"
+    Expect.sequenceEqual bodies[0] bodies[1] "The resend carries the identical request"
+    Expect.equal (replyKind reply) (Some "ALREADY_ACCEPTED") "The resend confirms the one change"
+    Expect.equal reply.ExitCode 0 "A confirmed change succeeds"
+
+    let stillUnwitnessed, bodies = executeAnswered [ unwitnessed ]
+    Expect.hasLength bodies 2 "The CLI resends only once"
+
+    Expect.equal
+        (replyKind stillUnwitnessed)
+        (Some "COMMITTED_UNANCHORED")
+        "A change still unwitnessed stays unconfirmed"
+
+    Expect.equal stillUnwitnessed.ExitCode 4 "An unconfirmed change keeps the uncertain exit"
+
+    let refused, bodies =
+        executeAnswered
+            [
+                unwitnessed
+                503, HostFailureCodecs.encode HostFailureReason.WitnessUnavailable
+            ]
+
+    Expect.hasLength bodies 2 "The resend was sent"
+
+    Expect.equal
+        (replyKind refused)
+        (Some "COMMITTED_UNANCHORED")
+        "A resend refused before writing does not hide the recorded change"
+
+    Expect.equal refused.ExitCode 4 "The recorded change stays unconfirmed"
 
 let internal malformedBusinessInput () =
     let original = frame "operation.execute"

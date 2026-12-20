@@ -225,6 +225,8 @@ let tests =
                                     "REJECTED"
                                     "FAILED"
                                     "OUTCOME_UNKNOWN"
+                                    "COMMITTED_UNANCHORED"
+                                    "RECEIPT_UNAVAILABLE"
                                 ]
                             "operation.get",
                             set [ "ACCEPTED"; "PENDING"; "NOT_ACCEPTED"; "REJECTED"; "FAILED" ]

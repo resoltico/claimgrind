@@ -186,6 +186,47 @@ let private responseStatuses () =
                 (HostFailureReason.status reason = status)
                 "HTTP response status permits exactly its fixed typed failure policies."
 
+    let execute =
+        (document |> child "paths").AsObject()
+        |> Seq.collect (fun path -> (nonNull path.Value).AsObject() |> Seq.map (_.Value >> nonNull))
+        |> Seq.find (fun operation ->
+            (operation |> child "operationId").GetValue<string>() = "operation.execute")
+
+    let admits status kind =
+        let schema =
+            execute
+            |> child "responses"
+            |> child status
+            |> child "content"
+            |> child "application/json"
+            |> child "schema"
+
+        let root = JsonObject()
+        root["components"] <- (document |> child "components").DeepClone()
+        root["allOf"] <- JsonArray(schema.DeepClone())
+
+        let validator =
+            JsonSchema.FromText(root.ToJsonString(), BuildOptions(Dialect = Dialect.Draft202012))
+
+        use body =
+            JsonDocument.Parse(
+                $"""{{"operationId":"10000000-0000-7000-8000-000000000001","outcome":{{"kind":"{kind}","data":null}},"representation":"DATA"}}"""
+            )
+
+        evaluate validator body.RootElement
+
+    for status, kind, admitted in
+        [
+            "202", "COMMITTED_UNANCHORED", true
+            "200", "COMMITTED_UNANCHORED", false
+            "202", "OUTCOME_UNKNOWN", false
+            "200", "OUTCOME_UNKNOWN", true
+        ] do
+        Expect.equal
+            (admits status kind)
+            admitted
+            $"HTTP {status} admits {kind} exactly when the contract declares it"
+
 let private securityRequirements () =
     use document = JsonDocument.Parse(emitted ())
 
@@ -237,10 +278,27 @@ let private sharedFailures () =
         for operation in (nonNull path.Value).AsObject() do
             let responses = nonNull operation.Value |> child "responses" |> _.AsObject()
 
+            let ledgerExecution =
+                (nonNull operation.Value |> child "x-claimgrind-effect").GetValue<string>() =
+                    "LEDGER_EXECUTION"
+
             Expect.equal
                 (responses |> Seq.map _.Key |> Set.ofSeq)
-                (Set.add "200" expected)
-                "Every endpoint retains the failure statuses"
+                (Set.add "200" expected |> if ledgerExecution then Set.add "202" else id)
+                "Every endpoint retains the failure statuses; ledger executions add the unwitnessed reply"
+
+            if ledgerExecution then
+                let unwitnessed = responses["202"] |> nonNull
+
+                Expect.isTrue
+                    ((unwitnessed |> child "headers" |> child "Retry-After" |> child "required")
+                        .GetValue<bool>())
+                    "An unwitnessed reply tells the client when to send the same request again"
+
+                Expect.stringContains
+                    (unwitnessed.ToJsonString())
+                    "\"const\":\"COMMITTED_UNANCHORED\""
+                    "Status 202 carries only the unwitnessed reply"
 
             for status in Set.remove "503" expected do
                 let reference = responses[status] |> nonNull

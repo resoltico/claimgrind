@@ -19,6 +19,8 @@ module internal AdmissionPolicy =
     let sessions = 4
     let primaryObservation = 1
     let housekeeping = 1
+    /// The writer's one ledger-anchor flight reads the primary's head.
+    let ledgerAnchor = 1
     let digest = 1
     let maximumCorePermits = 4
     let attachmentTransfers = 2
@@ -36,7 +38,7 @@ module internal AdmissionPolicy =
     let maximumPartitions = ingress
     // The witness observes its own pool. This count covers primary work only.
     let minimumPoolCapacity permits =
-        2 * permits + sessions + primaryObservation + housekeeping
+        2 * permits + sessions + primaryObservation + housekeeping + ledgerAnchor
 
 /// Capacity rejection before an action must not be mistaken for an invalid or expired ticket.
 type internal AdmissionRejectedException() =

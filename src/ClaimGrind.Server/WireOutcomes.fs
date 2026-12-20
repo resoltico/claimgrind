@@ -20,6 +20,11 @@ type private EncodedJsonResult(bytes: byte array, status: int) =
         member _.ExecuteAsync context =
             task {
                 context.Response.StatusCode <- status
+
+                if status = ApplicationReplyHttp.unwitnessedStatus then
+                    context.Response.Headers.RetryAfter <-
+                        string ApplicationReplyHttp.unwitnessedRetryAfterSeconds
+
                 context.Response.ContentType <- "application/json; charset=utf-8"
                 context.Response.ContentLength <- int64 bytes.Length
 

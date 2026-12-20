@@ -46,6 +46,9 @@ export const resultNotice = (result: ApiResult<EndpointOutcome>): Notice => {
   if (outcome.kind === "OUTCOME_UNKNOWN") {
     return localNotice("outcomeUnknown");
   }
+  if (outcome.kind === "COMMITTED_UNANCHORED") {
+    return localNotice("committedUnanchored");
+  }
   return localNotice("incomplete");
 };
 export const isDisclosureRefused = (

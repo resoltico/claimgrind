@@ -18,6 +18,7 @@ module internal OperationService =
         function
         | StoreFailure.Cancelled -> ExecuteResult.Failed CoreFault.StoreUnavailable
         | StoreFailure.CommitOutcomeUnknown -> ExecuteResult.OutcomeUnknown
+        | StoreFailure.CommittedUnanchored -> ExecuteResult.CommittedUnanchored
         | failure -> ExecuteResult.Failed(QueryResults.fault failure)
 
     let private context (services: ServiceContext) (tx: ReadTx) commit =

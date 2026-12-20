@@ -20,6 +20,8 @@ type internal StoreFailure =
     | Integrity
     | Cancelled
     | CommitOutcomeUnknown
+    /// The change committed, but the recovery witness has not anchored it.
+    | CommittedUnanchored
 
 type internal StoredCase =
     {

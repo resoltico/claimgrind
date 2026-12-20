@@ -192,6 +192,7 @@ module internal DisclosureReads =
             Released(ExecuteResult.Rejected refusal)
         | ExecuteResult.ReceiptUnavailable -> Released ExecuteResult.ReceiptUnavailable
         | ExecuteResult.OutcomeUnknown -> Released ExecuteResult.OutcomeUnknown
+        | ExecuteResult.CommittedUnanchored -> Released ExecuteResult.CommittedUnanchored
         | _ -> Released(ExecuteResult.Failed CoreFault.StoreIntegrityError)
 
     let executeReceipt replayed (Released outcome) =

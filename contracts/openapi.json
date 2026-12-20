@@ -24,7 +24,8 @@
     "REJECTED": "REFUSED",
     "FAILED": "UNRESOLVED",
     "RECEIPT_UNAVAILABLE": "RECORDED",
-    "OUTCOME_UNKNOWN": "UNRESOLVED"
+    "OUTCOME_UNKNOWN": "UNRESOLVED",
+    "COMMITTED_UNANCHORED": "UNWITNESSED"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "info": {
@@ -144,6 +145,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -416,6 +453,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -546,6 +619,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -818,6 +927,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -983,6 +1128,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -1255,6 +1436,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -1425,6 +1642,99 @@
                           }
                         ]
                       }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "HTTP 202",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ExecuteReply"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "kind"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "const": "COMMITTED_UNANCHORED"
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "outcome"
+                          ],
+                          "properties": {
+                            "outcome": {
+                              "type": "object",
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "const": "COMMITTED_UNANCHORED"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   ]
                 }
@@ -1692,6 +2002,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -1857,6 +2203,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -2129,6 +2511,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -2294,6 +2712,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -2566,6 +3020,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -2731,6 +3221,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -3003,6 +3529,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -3168,6 +3730,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -3440,6 +4038,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -3605,6 +4239,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -3877,6 +4547,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -4042,6 +4748,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -4314,6 +5056,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -4479,6 +5257,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -4751,6 +5565,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -4916,6 +5766,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -5188,6 +6074,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -5353,6 +6275,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -5625,6 +6583,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -5790,6 +6784,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -6062,6 +7092,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -6227,6 +7293,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -6499,6 +7601,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -6664,6 +7802,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -6936,6 +8110,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -7101,6 +8311,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -7373,6 +8619,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -7538,6 +8820,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -7810,6 +9128,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -7975,6 +9329,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -8247,6 +9637,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -8412,6 +9838,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -8684,6 +10146,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -8849,6 +10347,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -9121,6 +10655,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -9286,6 +10856,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -9558,6 +11164,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -9723,6 +11365,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -9995,6 +11673,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -10160,6 +11874,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -10432,6 +12182,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -10597,6 +12383,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -10869,6 +12691,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -11034,6 +12892,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -11306,6 +13200,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -11471,6 +13401,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -11743,6 +13709,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -11979,6 +13981,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -12251,6 +14289,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -12469,6 +14543,99 @@
                           }
                         ]
                       }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "HTTP 202",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ExecuteReply"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "kind"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "const": "COMMITTED_UNANCHORED"
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "outcome"
+                          ],
+                          "properties": {
+                            "outcome": {
+                              "type": "object",
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "const": "COMMITTED_UNANCHORED"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   ]
                 }
@@ -12736,6 +14903,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -12941,6 +15144,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -13214,6 +15453,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -13412,6 +15687,42 @@
                                     }
                                   }
                                 ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
                               }
                             }
                           }
@@ -13687,6 +15998,42 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
@@ -26528,6 +28875,9 @@
           },
           {
             "$ref": "#/components/schemas/ExecuteResult.OUTCOME_UNKNOWN"
+          },
+          {
+            "$ref": "#/components/schemas/ExecuteResult.COMMITTED_UNANCHORED"
           }
         ],
         "discriminator": {
@@ -26538,7 +28888,8 @@
             "REJECTED": "#/components/schemas/DataRejected",
             "FAILED": "#/components/schemas/Failed",
             "RECEIPT_UNAVAILABLE": "#/components/schemas/ExecuteResult.RECEIPT_UNAVAILABLE",
-            "OUTCOME_UNKNOWN": "#/components/schemas/ExecuteResult.OUTCOME_UNKNOWN"
+            "OUTCOME_UNKNOWN": "#/components/schemas/ExecuteResult.OUTCOME_UNKNOWN",
+            "COMMITTED_UNANCHORED": "#/components/schemas/ExecuteResult.COMMITTED_UNANCHORED"
           }
         }
       },
@@ -26567,6 +28918,22 @@
           },
           "data": {
             "$ref": "#/components/schemas/OperationReceipt"
+          }
+        },
+        "required": [
+          "kind",
+          "data"
+        ]
+      },
+      "ExecuteResult.COMMITTED_UNANCHORED": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "COMMITTED_UNANCHORED"
+          },
+          "data": {
+            "type": "null"
           }
         },
         "required": [
@@ -28129,6 +30496,9 @@
           },
           {
             "$ref": "#/components/schemas/HumanExecuteResult.OUTCOME_UNKNOWN"
+          },
+          {
+            "$ref": "#/components/schemas/HumanExecuteResult.COMMITTED_UNANCHORED"
           }
         ],
         "discriminator": {
@@ -28139,7 +30509,8 @@
             "REJECTED": "#/components/schemas/HumanRejected",
             "FAILED": "#/components/schemas/Failed",
             "RECEIPT_UNAVAILABLE": "#/components/schemas/HumanExecuteResult.RECEIPT_UNAVAILABLE",
-            "OUTCOME_UNKNOWN": "#/components/schemas/HumanExecuteResult.OUTCOME_UNKNOWN"
+            "OUTCOME_UNKNOWN": "#/components/schemas/HumanExecuteResult.OUTCOME_UNKNOWN",
+            "COMMITTED_UNANCHORED": "#/components/schemas/HumanExecuteResult.COMMITTED_UNANCHORED"
           }
         }
       },
@@ -28173,6 +30544,18 @@
         "required": [
           "kind",
           "document"
+        ]
+      },
+      "HumanExecuteResult.COMMITTED_UNANCHORED": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "COMMITTED_UNANCHORED"
+          }
+        },
+        "required": [
+          "kind"
         ]
       },
       "HumanExecuteResult.OUTCOME_UNKNOWN": {

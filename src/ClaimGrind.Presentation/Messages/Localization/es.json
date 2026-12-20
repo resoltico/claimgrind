@@ -1419,6 +1419,11 @@
     "source": "eee61e7f5874",
     "machineMade": true
   },
+  "notice.committedUnanchored": {
+    "text": "El cambio se aplicó, pero el testigo de recuperación aún no lo ha confirmado. Envía la misma solicitud de nuevo para confirmarlo.",
+    "source": "a5e456144d8e",
+    "machineMade": true
+  },
   "notice.responseTimeout": {
     "text": "ClaimGrind no respondió a tiempo.",
     "source": "e2db7dbcad83",

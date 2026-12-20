@@ -25,6 +25,9 @@ type internal WriteTx
 
     member val PersonProjected = false with get, private set
 
+    /// The highest ledger sequence this transaction appended, if any.
+    member val Appended: int64 option = None with get, private set
+
     member _.Head = head
 
     member _.DrawCaseReference() =
@@ -36,7 +39,7 @@ type internal WriteTx
     member _.NewPayloadNonce() =
         System.Security.Cryptography.RandomNumberGenerator.GetBytes 32
 
-    member private _.AppendCore
+    member private this.AppendCore
         (entry: RetainedOperation, attachment: AttachmentWritePayload option)
         =
         task {
@@ -56,6 +59,8 @@ type internal WriteTx
                             token
                     | None -> OperationStorage.append connection cipher signer entry token
 
+                let sequence = Sequence.value entry.Root.Header.Sequence
+                this.Appended <- Some(max sequence (defaultArg this.Appended 0L))
                 return ()
             finally
                 ApplicationMetrics.appended (System.Diagnostics.Stopwatch.GetElapsedTime started)

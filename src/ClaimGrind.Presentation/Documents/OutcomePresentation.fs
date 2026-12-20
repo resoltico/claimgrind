@@ -32,7 +32,8 @@ module OutcomePresentation =
         | ExecuteResult.AlreadyAccepted _
         | ExecuteResult.Rejected _
         | ExecuteResult.ReceiptUnavailable
-        | ExecuteResult.OutcomeUnknown -> None
+        | ExecuteResult.OutcomeUnknown
+        | ExecuteResult.CommittedUnanchored -> None
 
     let recommendedAction outcome =
         Outcome.fold
@@ -55,6 +56,7 @@ module OutcomePresentation =
         | ExecuteResult.Failed _ -> ReplyKind.Failed
         | ExecuteResult.ReceiptUnavailable -> ReplyKind.ReceiptUnavailable
         | ExecuteResult.OutcomeUnknown -> ReplyKind.OutcomeUnknown
+        | ExecuteResult.CommittedUnanchored -> ReplyKind.CommittedUnanchored
 
     let classifyOperationGet =
         function

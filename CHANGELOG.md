@@ -21,9 +21,13 @@
 - Reach the server over TLS 1.3, or TLS 1.2 with an ECDHE AEAD suite: the Linux front refuses other suites, TLS 1.1 and HTTP/3.
 - Run `serve` and `serve-writer` as an unprivileged user; both refuse root with `PRIVILEGED_PROCESS`.
 - Give the streaming edge's TLS directory and correlation `headers.conf` to UID 101: the edge runs as `nginx` with no capabilities and a read-only root.
+- Reserve one more pooled connection for the ledger anchor: `2 * CORE_PERMITS + 7` on the primary (15 by default) and 6 on the witness; smaller pools are refused at startup.
+- Handle HTTP 202 [`COMMITTED_UNANCHORED`](docs/integrating.md#operation-lookup) by sending the same request again after `Retry-After`: the change is recorded but not yet witnessed.
 
 ### Changes
 
+- The writer answers a change or a read only once the recovery witness anchors the ledger head behind it; requests waiting on the witness share its next round trip.
+- The CLI and Web client send a `COMMITTED_UNANCHORED` change once more after `Retry-After`; unless that settles it, the CLI exits 4 and both keep it for recovery.
 - The writer's [full verification](docs/operating.md#continuous-verification) is due an interval after its last signed completion record, so restarts do not postpone it.
 - Ledger entries are signed and sealed with the login that appended them, and `verify` reports an entry recording another login as `LEDGER_ATTRIBUTION`.
 - Identity provider guidance covers failed-login throttling, restricted client scope and role mappings, and MFA for Owner and Data steward accounts.

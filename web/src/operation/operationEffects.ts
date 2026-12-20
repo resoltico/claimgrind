@@ -1,4 +1,4 @@
-import { replyKinds } from "@contracts/client";
+import { replyKinds, unwitnessedRetryAfterSeconds } from "@contracts/client";
 import { recoveryLookup, type RecoveryReply } from "../recovery/recoveryLookup";
 import {
   apiEndpoints,
@@ -330,22 +330,38 @@ const executeOwnedAttempt = async (
       if (upload !== undefined && signal === undefined) {
         throw new Error("Attachment upload requires an owned cancellation signal.");
       }
-      const reply =
+      const send = (first: boolean) =>
         upload !== undefined && signal !== undefined
-          ? await service.uploadAttachment(
+          ? service.uploadAttachment(
               executing.source.prepared,
               upload,
               effect.identity.credential,
               scope.installationId,
               signal,
-              firstWrite,
+              first,
             )
-          : await service.execute(
+          : service.execute(
               executing.source.prepared,
               effect.identity.credential,
               scope.installationId,
-              firstWrite,
+              first,
             );
+      const active = () => stillCurrent() && signal?.aborted !== true;
+      let reply = await send(firstWrite);
+      // The same request confirms a change the recovery witness has not yet anchored.
+      if (changeConsequence(reply).settlement === "UNWITNESSED" && active()) {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, unwitnessedRetryAfterSeconds * 1000);
+        });
+        if (active()) {
+          // A resend that does not settle the operation, such as a refusal before writing,
+          // must not replace the reply that says the change was recorded.
+          const resent = await send(false);
+          if (changeConsequence(resent).settlesRecovery) {
+            reply = resent;
+          }
+        }
+      }
       const consequence = changeConsequence(reply);
       return {
         action: completion(executing, reply, consequence, upload === undefined),

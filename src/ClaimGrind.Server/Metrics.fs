@@ -48,7 +48,8 @@ module internal WebMetrics =
         | ReplyKind.Rejected -> RequestMetricResult.Refused
         | ReplyKind.Failed
         | ReplyKind.ReceiptUnavailable
-        | ReplyKind.OutcomeUnknown -> RequestMetricResult.Failed
+        | ReplyKind.OutcomeUnknown
+        | ReplyKind.CommittedUnanchored -> RequestMetricResult.Failed
         | ReplyKind.Accepted -> RequestMetricResult.Accepted
         | ReplyKind.Succeeded
         | ReplyKind.Reviewed

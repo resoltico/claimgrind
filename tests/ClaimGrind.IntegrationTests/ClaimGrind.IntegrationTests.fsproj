@@ -141,6 +141,7 @@
     <Compile Include="Ledger/LedgerForgeryTests.fs" />
     <Compile Include="Storage/DisclosureTrailTamperTests.fs" />
     <Compile Include="Storage/WitnessAnchorTests.fs" />
+    <Compile Include="Storage/CommitAnchorTests.fs" />
     <Compile Include="Administration/OwnerOperationsTests.fs" />
     <Compile Include="Administration/CheckpointCommandTests.fs" />
     <Compile Include="Sessions/SessionTerminationTests.fs" />

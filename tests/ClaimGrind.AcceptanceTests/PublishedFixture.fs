@@ -367,6 +367,41 @@ let private initialize
                 (PostgresFixture.runtimeConnection postgres)
     }
 
+/// A held witness installation row. Anchoring waits on it until its lock budget runs out.
+type WitnessStall(connection: NpgsqlConnection, transaction: NpgsqlTransaction) =
+    let waiters () =
+        use command =
+            new NpgsqlCommand(
+                "SELECT count(*) FROM pg_locks WHERE NOT granted",
+                connection,
+                transaction
+            )
+
+        command.ExecuteScalar() |> nonNull |> unbox<int64>
+
+    /// Releases the row once a request has waited on it and given up, so the writer has answered
+    /// that request without the witness.
+    member _.ReleaseAfterWaiterGivesUp() =
+        task {
+            let deadline = DateTime.UtcNow.AddSeconds 30.
+            let mutable seen = false
+            let mutable waiting = true
+
+            while waiting do
+                if DateTime.UtcNow > deadline then
+                    invalidOp "No request waited on the stalled witness and gave up."
+
+                let count = waiters ()
+                seen <- seen || count > 0L
+                waiting <- not seen || count > 0L
+
+                if waiting then
+                    do! Task.Delay 10
+
+            do! transaction.RollbackAsync()
+            do! connection.DisposeAsync()
+        }
+
 type Fixture(?corePermits: int) =
     let postgresImage, initdbArguments = PostgresBaseline.configuration ()
     let ownedDirectory = FixtureCleanup.OwnedDirectory()
@@ -493,6 +528,38 @@ type Fixture(?corePermits: int) =
         commitProxy
         |> Option.defaultWith (fun () -> invalidOp "The owned database proxy is not started.")
         |> fun proxy -> proxy.Arm 1
+
+    /// Holds the witness's installation row from the moment the next change commits, before the
+    /// writer learns of the commit, so that only anchoring that change meets the stalled witness.
+    /// The returned task completes with the hold once it is taken.
+    member this.StallWitnessAfterNextCommit() =
+        let held =
+            TaskCompletionSource<WitnessStall>(TaskCreationOptions.RunContinuationsAsynchronously)
+
+        let stall () =
+            let connection =
+                new NpgsqlConnection(
+                    File.ReadAllText(Path.Combine(this.Directory, "witness-owner.connection"))
+                )
+
+            connection.Open()
+            let transaction = connection.BeginTransaction()
+
+            use command =
+                new NpgsqlCommand(
+                    "SELECT 1 FROM claimgrind_witness.installations FOR UPDATE",
+                    connection,
+                    transaction
+                )
+
+            command.ExecuteNonQuery() |> ignore
+            held.TrySetResult(WitnessStall(connection, transaction)) |> ignore
+
+        commitProxy
+        |> Option.defaultWith (fun () -> invalidOp "The owned database proxy is not started.")
+        |> fun proxy -> proxy.ArmAction(1, stall) |> ignore
+
+        held.Task
 
     member _.RequestWebStop() =
         web

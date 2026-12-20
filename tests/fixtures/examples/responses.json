@@ -2568,6 +2568,20 @@
       "valid": true
     },
     {
+      "name": "operation.execute.committed-unanchored",
+      "endpoint": "operation.execute",
+      "status": 202,
+      "value": {
+        "operationId": "10000000-0000-7000-8000-000000000001",
+        "outcome": {
+          "kind": "COMMITTED_UNANCHORED",
+          "data": null
+        },
+        "representation": "DATA"
+      },
+      "valid": true
+    },
+    {
       "name": "CORE_STORE_UNAVAILABLE",
       "endpoint": "context",
       "status": 503,

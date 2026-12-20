@@ -1419,6 +1419,11 @@
     "source": "eee61e7f5874",
     "machineMade": true
   },
+  "notice.committedUnanchored": {
+    "text": "변경이 적용되었지만 복구 감시자가 아직 확인하지 않았습니다. 확인하려면 같은 요청을 다시 보내세요.",
+    "source": "a5e456144d8e",
+    "machineMade": true
+  },
   "notice.responseTimeout": {
     "text": "ClaimGrind가 시간 내에 응답하지 않았습니다.",
     "source": "e2db7dbcad83",

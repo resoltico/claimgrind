@@ -376,6 +376,7 @@ type HumanExecuteResult =
     | Failed of CoreFault
     | ReceiptUnavailable
     | OutcomeUnknown
+    | CommittedUnanchored
 
 [<RequireQualifiedAccess>]
 type HumanLookupResult =

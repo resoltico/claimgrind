@@ -23,12 +23,46 @@ type internal LedgerStore
         signer: LedgerSigningKey,
         settings,
         ?caseReferenceEntropy: unit -> byte array,
-        ?witness: RecoveryWitness * WitnessPrimary
+        ?witness: RecoveryWitness * WitnessPrimary,
+        ?anchor: LedgerAnchor
     ) =
     static let drawEntropy () =
         System.Security.Cryptography.RandomNumberGenerator.GetBytes CaseReference.EntropyBytes
 
     let caseReferenceEntropy = defaultArg caseReferenceEntropy drawEntropy
+
+    /// A read answers only from history the recovery witness has anchored.
+    let anchoredRead token (read: Task<Result<'value * int64, StoreFailure>>) =
+        task {
+            match! read with
+            | Ok(value, head) ->
+                match anchor with
+                | Some anchor when not (anchor.Covers head) ->
+                    match! anchor.Ensure(head, token) with
+                    | WitnessAdmission.Active -> return Ok value
+                    | _ -> return Error StoreFailure.Unavailable
+                | _ -> return Ok value
+            | Error failure -> return Error failure
+        }
+
+    /// A recorded change is answered only once the recovery witness anchored a head at or after
+    /// it: a flight that starts after the commit reads such a head. A replayed change is already
+    /// covered when the anchor reaches the head its transaction observed.
+    let anchoredChange token (sequence: int64 option) =
+        task {
+            match anchor with
+            | None -> return true
+            | Some anchor ->
+                try
+                    let! admission =
+                        match sequence with
+                        | Some sequence -> anchor.Ensure(sequence, token)
+                        | None -> anchor.Fresh token
+
+                    return admission = WitnessAdmission.Active
+                with :? OperationCanceledException ->
+                    return false
+        }
 
     static member InTransaction
         (connection, installation, cipher, signer, head, observedAt, token, requester)
@@ -49,7 +83,8 @@ type internal LedgerStore
         member _.KeyAttachment attachment = cipher.KeyAttachment attachment
 
         member _.Context query =
-            Transactions.read source query.CancellationToken (fun connection observedAt ->
+            anchoredRead query.CancellationToken
+            <| Transactions.readAtHead source query.CancellationToken (fun connection observedAt ->
                 task {
                     do! Baseline.requireExpected installation connection query.CancellationToken
 
@@ -118,7 +153,8 @@ type internal LedgerStore
                  CancellationToken = token
              })
             =
-            Transactions.read source token (fun connection observedAt ->
+            anchoredRead token
+            <| Transactions.readAtHead source token (fun connection observedAt ->
                 task {
                     do! Baseline.requireExpected installation connection token
 
@@ -189,12 +225,15 @@ type internal LedgerStore
             let run () =
                 task {
                     let mutable personProjected = false
+                    let observedHead = ref 0L
+                    let appended = ref None
 
                     let! result =
                         Transactions.write source settings token (fun connection ->
                             task {
                                 do! Baseline.requireExpected installation connection token
                                 let! head, observedAt = Transactions.head connection token
+                                observedHead.Value <- Sequence.value head.Sequence
                                 FailureDiagnostics.phase FailurePhase.Read
 
                                 if operation.RequiresEncryption then
@@ -227,6 +266,7 @@ type internal LedgerStore
 
                                         let! outcome = operation.Work tx
                                         personProjected <- tx.PersonProjected
+                                        appended.Value <- tx.Appended
                                         return outcome
                                     }
 
@@ -262,7 +302,17 @@ type internal LedgerStore
                                 token
                     | _ -> ()
 
-                    return result
+                    let! anchored =
+                        match result with
+                        | Ok(Verdict.Proceed _) -> anchoredChange token appended.Value
+                        | Ok(Verdict.Replay _) -> anchoredChange token (Some observedHead.Value)
+                        | _ -> Task.FromResult true
+
+                    return
+                        if anchored then
+                            result
+                        else
+                            Error StoreFailure.CommittedUnanchored
                 }
 
             if not operation.RequiresEncryption then

@@ -193,7 +193,7 @@ let private limits () =
 let private poolCapacity () =
     configured (fun directory connection ->
         let witness = Path.Combine(directory, "witness.connection")
-        File.WriteAllText(witness, "Host=localhost;Maximum Pool Size=5")
+        File.WriteAllText(witness, "Host=localhost;Maximum Pool Size=6")
         File.SetUnixFileMode(witness, UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
 
         Environment.SetEnvironmentVariable(
@@ -225,18 +225,18 @@ let private poolCapacity () =
 
         rejects
             connection
-            "Host=localhost;Maximum Pool Size=13"
-            "Fourteen primary slots are required"
+            "Host=localhost;Maximum Pool Size=14"
+            "Fifteen primary slots are required"
 
         rejects connection "Host=localhost;Pooling=false" "The primary must pool"
-        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=14")
+        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=15")
 
         rejects
             witness
-            "Host=localhost;Maximum Pool Size=4"
-            "The witness needs a fifth slot for observation"
+            "Host=localhost;Maximum Pool Size=5"
+            "The witness needs a sixth slot for the ledger anchor"
 
-        File.WriteAllText(witness, "Host=localhost;Maximum Pool Size=5")
+        File.WriteAllText(witness, "Host=localhost;Maximum Pool Size=6")
         rejects auditor "Host=localhost;Pooling=false" "The auditor must pool"
         File.WriteAllText(auditor, "Host=localhost;Maximum Pool Size=1")
 

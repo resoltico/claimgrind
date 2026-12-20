@@ -177,6 +177,12 @@ module OpenApi =
 
         object [ "anyOf", array [ details; requires "outcome" details ] ]
 
+    let private unwitnessedReply =
+        let details =
+            requires "kind" (object [ "const", text ApplicationReplyHttp.unwitnessed ])
+
+        object [ "anyOf", array [ details; requires "outcome" details ] ]
+
     let private applicationSchema output temporary =
         object
             [
@@ -188,13 +194,49 @@ module OpenApi =
                             temporaryReply
                         else
                             object [ "not", temporaryReply ]
+                        object [ "not", unwitnessedReply ]
                     ]
             ]
+
+    /// A change recorded but not yet anchored by the recovery witness. It is not final: the
+    /// client sends the same request again after Retry-After seconds, which confirms it.
+    let private unwitnessedResponse output =
+        object
+            [
+                "description", text ("HTTP " + string ApplicationReplyHttp.unwitnessedStatus)
+                "headers",
+                object
+                    [
+                        "Retry-After",
+                        object
+                            [
+                                "required", JsonValue.Boolean true
+                                "schema",
+                                object [ "type", text "integer"; "minimum", JsonValue.Integer 0L ]
+                            ]
+                    ]
+                "content",
+                object
+                    [
+                        "application/json",
+                        object
+                            [
+                                "schema",
+                                object [ "allOf", array [ schema output; unwitnessedReply ] ]
+                            ]
+                    ]
+            ]
+
+    let private ledgerExecutionResponses effect output =
+        if effect = EndpointEffect.LedgerExecution then
+            [ string ApplicationReplyHttp.unwitnessedStatus, unwitnessedResponse output ]
+        else
+            []
 
     let private applicationContent output =
         object [ "application/json", object [ "schema", applicationSchema output false ] ]
 
-    let private withHostResponses output success =
+    let private withHostResponsesAnd extra output success =
         let failures =
             hostResponses
             |> List.map (fun (code, name, response) ->
@@ -228,10 +270,13 @@ module OpenApi =
                 else
                     code, object [ "$ref", text ("#/components/responses/" + name) ])
 
-        object (("200", success) :: failures)
+        object (("200", success) :: extra @ failures)
 
-    let private responses output =
-        withHostResponses
+    let private withHostResponses output success = withHostResponsesAnd [] output success
+
+    let private responses effect output =
+        withHostResponsesAnd
+            (ledgerExecutionResponses effect output)
             output
             (object [ "description", text "HTTP 200"; "content", applicationContent output ])
 
@@ -269,7 +314,7 @@ module OpenApi =
                 "x-claimgrind-effect", text (EndpointEffect.token endpoint.Effect)
                 "parameters", array parameters
                 "security", security endpoint.Token
-                "responses", responses endpoint.OutputSchema
+                "responses", responses endpoint.Effect endpoint.OutputSchema
             ]
 
         object (
@@ -545,7 +590,10 @@ module OpenApi =
 
         let result =
             if upload then
-                withHostResponses
+                withHostResponsesAnd
+                    (ledgerExecutionResponses
+                        EndpointEffect.LedgerExecution
+                        Api.operationExecute.Output.Schema)
                     Api.operationExecute.Output.Schema
                     (object
                         [

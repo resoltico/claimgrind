@@ -14,6 +14,8 @@ type ReplyKind =
     | Failed
     | ReceiptUnavailable
     | OutcomeUnknown
+    /// The change was recorded but the recovery witness has not confirmed it yet.
+    | CommittedUnanchored
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module ReplyKind =
@@ -31,6 +33,8 @@ type OperationSettlement =
     | Pending
     | Refused
     | Unresolved
+    /// Recorded, but not yet confirmed by the recovery witness; sending it again confirms it.
+    | Unwitnessed
 
 module OperationSettlement =
     let vocabulary =
@@ -47,7 +51,8 @@ module OperationSettlement =
         | OperationSettlement.NotRecorded -> true
         | OperationSettlement.Pending
         | OperationSettlement.Refused
-        | OperationSettlement.Unresolved -> false
+        | OperationSettlement.Unresolved
+        | OperationSettlement.Unwitnessed -> false
 
 [<RequireQualifiedAccess>]
 type ExecutionPhase =
@@ -110,6 +115,8 @@ module ChangeConsequence =
         | ReplyKind.Failed ->
             consequence OperationSettlement.Unresolved false false true, ReplyDisposition.Failed
         | ReplyKind.OutcomeUnknown -> unknown, ReplyDisposition.Unconfirmed
+        | ReplyKind.CommittedUnanchored ->
+            consequence OperationSettlement.Unwitnessed true true true, ReplyDisposition.Unconfirmed
 
     let hostFailure =
         function

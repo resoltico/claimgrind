@@ -36,6 +36,7 @@ let private expectedExit =
     | "FAILED" -> 3
     | "RECEIPT_UNAVAILABLE" -> 3
     | "OUTCOME_UNKNOWN"
+    | "COMMITTED_UNANCHORED"
     | "PENDING" -> 4
     | _ -> failtest "The authored reply requires a declared outcome kind."
 

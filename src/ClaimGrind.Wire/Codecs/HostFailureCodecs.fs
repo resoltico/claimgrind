@@ -144,14 +144,26 @@ module ApplicationReplyHttp =
     let temporaryFault = CoreFault.token CoreFault.StoreUnavailable
     let failed = ReplyKind.token ReplyKind.Failed
 
+    /// A recorded change the recovery witness has not anchored is not final: the client sends the
+    /// same request again after Retry-After seconds.
+    let unwitnessedStatus = 202
+    let unwitnessed = ReplyKind.token ReplyKind.CommittedUnanchored
+    let unwitnessedRetryAfterSeconds = 1
+
     let statusFor (value: JsonValue) =
         let outcome = JsonValue.tryMember "outcome" value |> Option.defaultValue value
+        let kind = JsonValue.tryMember "kind" outcome
 
         let temporary =
-            JsonValue.tryMember "kind" outcome = Some(JsonValue.String failed)
+            kind = Some(JsonValue.String failed)
             && (JsonValue.tryMember "fault" outcome |> Option.bind (JsonValue.tryMember "code")) =
                 Some(JsonValue.String temporaryFault)
 
-        if temporary then temporaryStatus else 200
+        if kind = Some(JsonValue.String unwitnessed) then
+            unwitnessedStatus
+        elif temporary then
+            temporaryStatus
+        else
+            200
 
     let matchesStatus status value = statusFor value = status

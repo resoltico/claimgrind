@@ -75,9 +75,13 @@ let private carries (text: string) (bytes: byte array) =
 /// Count head-lock commits globally, so staging and acceptance may use different connections.
 type private Control() =
     let gate = obj ()
-    let mutable armed: (int * TaskCompletionSource) option = None
 
-    member _.Arm(commitNumber) =
+    let mutable armed: (int * TaskCompletionSource * (unit -> unit) option) option =
+        None
+
+    /// Without an action the selected commit's reply is withheld; with one, the action runs once
+    /// the actual server committed and the reply is then forwarded.
+    member _.Arm(commitNumber, action) =
         if commitNumber < 1 then
             invalidArg (nameof commitNumber) "Select a positive head-write commit."
 
@@ -88,19 +92,19 @@ type private Control() =
             let completion =
                 TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
 
-            armed <- Some(commitNumber, completion)
+            armed <- Some(commitNumber, completion, action)
             completion.Task)
 
     member _.Take() =
         lock gate (fun () ->
             match armed with
             | None -> None
-            | Some(remaining, completion) when remaining > 1 ->
-                armed <- Some(remaining - 1, completion)
+            | Some(remaining, completion, action) when remaining > 1 ->
+                armed <- Some(remaining - 1, completion, action)
                 None
-            | Some(_, completion) ->
+            | Some(_, completion, action) ->
                 armed <- None
-                Some completion)
+                Some(completion, action))
 
 type private Transaction() =
     let gate = obj ()
@@ -165,11 +169,16 @@ let private backend (relay: BackendRelay) =
         let interception = if transaction.Commit bytes then control.Take() else None
 
         match interception with
-        | Some completion ->
+        | Some(completion, None) ->
             // The actual server emitted COMMIT completion. Withhold it from Npgsql.
             close ()
             completion.TrySetResult() |> ignore
             false
+        | Some(completion, Some action) ->
+            // The actual server committed; act before Npgsql learns of it.
+            action ()
+            completion.TrySetResult() |> ignore
+            true
         | None -> true
 
     task {
@@ -249,7 +258,8 @@ type Proxy(host: string, port: int) =
         }
 
     member _.Port = (listener.LocalEndpoint :?> IPEndPoint).Port
-    member _.Arm(commitNumber) = control.Arm commitNumber
+    member _.Arm(commitNumber) = control.Arm(commitNumber, None)
+    member _.ArmAction(commitNumber, action) = control.Arm(commitNumber, Some action)
 
     interface IDisposable with
         member _.Dispose() =

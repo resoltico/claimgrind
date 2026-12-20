@@ -607,6 +607,12 @@ lookup visibility returns `RESOURCE_UNAVAILABLE`. Keep the original operation an
 while access is unresolved. A final `NOT_ACCEPTED` settles absence for the original ID.
 Treat `PENDING` and transport failures as unresolved, and keep the original ID after a lost reply.
 
+The writer answers a change only after the recovery witness anchors it. When the change is recorded
+but the witness cannot anchor it yet, execution returns HTTP 202 with `COMMITTED_UNANCHORED` and
+`Retry-After`. The result is not final: send the exact original request again after that delay, and
+the reply confirms the one recorded change. The CLI and Web client send it once more themselves; if
+it is still unconfirmed, the CLI exits 4 and both keep the operation for recovery.
+
 After a restore, the same guarantees apply to earlier outcomes covered by the verified ledger prefix
 and expiry cutoff or by verified WAL replay. The operator must establish coverage of the particular
 earlier observation. A lookup describes the restored history. Its `NOT_ACCEPTED` response alone

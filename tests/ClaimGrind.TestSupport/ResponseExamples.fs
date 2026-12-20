@@ -612,6 +612,8 @@ let internal replies () : IEndpointOutput list =
                 ExecuteResult.Rejected(Refusal.Access AccessRefusal.ResourceUnavailable)
                 ExecuteResult.Failed CoreFault.StoreUnavailable
                 ExecuteResult.OutcomeUnknown
+                ExecuteResult.CommittedUnanchored
+                ExecuteResult.ReceiptUnavailable
             ] do
             let reply =
                 {

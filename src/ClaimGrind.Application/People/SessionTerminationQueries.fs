@@ -176,7 +176,7 @@ module internal SessionTerminationQueries =
                     }
 
             match result with
-            | Error StoreFailure.CommitOutcomeUnknown ->
+            | Error(StoreFailure.CommitOutcomeUnknown | StoreFailure.CommittedUnanchored) ->
                 return DisclosureReads.safeTermination (SessionTerminationResult.OutcomeUnknown)
             | Error StoreFailure.Cancelled ->
                 return
