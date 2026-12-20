@@ -393,6 +393,11 @@ seal derived from the same private key. A database credential alone therefore ca
 history, and an entry altered in place without the key fails every read and `verify` with
 `SIGNATURE`.
 
+The signature and seal also cover the database login that appends the entry, and each entry records
+it: the runtime login for application operations, the administration login for operator
+operations. Storage refuses an append through any other login, and an entry that records another
+login fails every read and `verify` with `LEDGER_ATTRIBUTION`; treat it like `SIGNATURE`.
+
 Set `CLAIMGRIND_LEDGER_KEY_FILE` in Web to the absolute path of the private key file. Administration
 reads it only for `initialize` and `recover-owner`, which append to the ledger; other owner commands
 run without it. Web refuses to start with `RUNTIME_LEDGER_KEY_MISMATCH`, and administration with
@@ -496,6 +501,11 @@ directory from storage that service protects.
 Hosts sharing the database, key ring and application identity can share sessions. Logout takes effect
 across hosts, though previously admitted work may finish. Session deadlines survive restart. Storage
 or key failures close authentication; inspect sanitized diagnostics.
+
+The database keeps only a SHA-256 digest of each browser's session key, and each stored ticket is
+sealed to its own row: its key digest, person, credential and deadlines. A ticket copied to another
+row does not open. The runtime login creates, extends and ends sessions only through database
+functions that never move activity into the future and never recreate an ended session.
 
 **End my ClaimGrind browser sessions** in Settings or on the access screen deletes every stored
 browser ticket for the current account and its reserved sign-in identities. A verified requester
@@ -1035,8 +1045,8 @@ revoke the credential held by its database or identity provider.
    grant nothing. If only projections diverged, follow
    [Register-write maintenance](#register-write-maintenance) to fence writes and run `rebuild`,
    then run `verify` again. The runtime credential alone cannot append ledger entries, because
-   storage requires a seal from the [ledger signing key](#ledger-signing-key). A `SIGNATURE` or
-   `STATE_SEQUENCE` finding means ledger history itself was altered. `rebuild` refuses it. A
+   storage requires a seal from the [ledger signing key](#ledger-signing-key). A `SIGNATURE`,
+   `LEDGER_ATTRIBUTION` or `STATE_SEQUENCE` finding means ledger history itself was altered. `rebuild` refuses it. A
    `DISCLOSURE_TRAIL` or `DISCLOSURE_ANCHOR` finding means disclosure evidence was altered, and a
    `LEDGER_ANCHOR` finding means the register was rolled back or its history replaced; `rebuild`
    repairs neither. In either case keep traffic fenced and restore from a backup taken

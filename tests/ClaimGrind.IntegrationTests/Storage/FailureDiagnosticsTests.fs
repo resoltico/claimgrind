@@ -248,7 +248,7 @@ let tests =
                             let! _ =
                                 DatabaseSession.execute
                                     owner
-                                    "REVOKE SELECT, DELETE ON claimgrind.sessions FROM claimgrind_runtime"
+                                    "REVOKE SELECT ON claimgrind.sessions FROM claimgrind_runtime; REVOKE EXECUTE ON FUNCTION claimgrind.claim_session(text), claimgrind.end_expired_sessions(timestamptz,integer) FROM claimgrind_runtime"
                                     [||]
                                     CancellationToken.None
 

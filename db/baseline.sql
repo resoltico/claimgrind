@@ -671,7 +671,9 @@ DECLARE head claimgrind.ledger_head%ROWTYPE; item jsonb; n integer;
         effect claimgrind.ledger_effects%ROWTYPE; attachment_link jsonb; blob_identity uuid; related_case uuid;
         blob_length bigint; blob_digest bytea; consumed_payload boolean:=false;
 BEGIN
-    IF p_seal IS NULL OR p_hash IS NULL OR p_seal IS DISTINCT FROM claimgrind.hmac_sha256((SELECT seal_key FROM claimgrind.ledger_seal WHERE singleton),p_hash) THEN
+    -- The seal covers the entry hash and this session's login, which the entry records.
+    IF p_seal IS NULL OR p_hash IS NULL OR p_seal IS DISTINCT FROM claimgrind.hmac_sha256((SELECT seal_key FROM claimgrind.ledger_seal WHERE singleton),
+           sha256(convert_to('claimgrind ledger entry v2','UTF8')||'\x00'::bytea||p_hash||convert_to(session_user,'UTF8'))) THEN
         RAISE EXCEPTION 'operation is not sealed by the ledger key' USING ERRCODE='CC004';
     END IF;
     SELECT * INTO STRICT head FROM claimgrind.ledger_head WHERE singleton FOR UPDATE;
@@ -795,6 +797,9 @@ BEGIN
     IF p_actor IS NULL THEN
         RAISE EXCEPTION 'application operations require an acting person' USING ERRCODE='CC004';
     END IF;
+    IF session_user <> 'claimgrind_runtime' THEN
+        RAISE EXCEPTION 'application operations append through the runtime login' USING ERRCODE='CC004';
+    END IF;
     PERFORM claimgrind.accept_operation(p_installation,p_sequence,p_previous_hash,p_hash,p_format,p_operation,p_actor,p_recorded_at,p_business_date,p_aggregate_kind,p_task,p_structure,p_effects,p_compartments,p_attachment_payload,p_signature,p_seal);
 END;
 $$;
@@ -803,6 +808,9 @@ $$;
 CREATE FUNCTION claimgrind.append_operator_operation(p_installation uuid,p_sequence bigint,p_previous_hash bytea,p_hash bytea,p_format smallint,p_operation uuid,p_recorded_at timestamptz,p_aggregate_kind text,p_task text,p_structure jsonb,p_effects jsonb,p_compartments jsonb,p_signature bytea,p_seal bytea)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
+    IF session_user <> 'claimgrind_admin' THEN
+        RAISE EXCEPTION 'operator operations append through the administration login' USING ERRCODE='CC004';
+    END IF;
     PERFORM claimgrind.accept_operation(p_installation,p_sequence,p_previous_hash,p_hash,p_format,p_operation,NULL,p_recorded_at,NULL,p_aggregate_kind,p_task,p_structure,p_effects,p_compartments,NULL,p_signature,p_seal);
 END;
 $$;
@@ -1403,11 +1411,14 @@ CREATE TABLE claimgrind.session_termination_results (
 );
 CREATE INDEX session_termination_expiry ON claimgrind.session_termination_results(requested_at);
 
+-- Rows are keyed by the SHA-256 digest of the cookie key; the key itself is never stored. The writer
+-- seals each ticket to its row's digest, principal, credential and deadlines, and writes rows only
+-- through the definers below.
 CREATE TABLE claimgrind.sessions (
-    session_key text PRIMARY KEY CHECK (session_key COLLATE "C" ~ '^[0-9a-f]{64}$'),
+    key_digest text COLLATE "C" PRIMARY KEY CHECK (key_digest ~ '^[0-9a-f]{64}$'),
     principal_key text COLLATE "C" NOT NULL CHECK (principal_key ~ '^[0-9a-f]{64}$'),
     protected_ticket bytea NOT NULL CHECK (octet_length(protected_ticket) BETWEEN 1 AND 1048576),
-    payload_version integer NOT NULL CHECK (payload_version = 1),
+    payload_version integer NOT NULL CHECK (payload_version = 2),
     recovery_generation uuid NOT NULL,
     credential_actor uuid,
     credential_generation bigint CHECK (credential_generation BETWEEN 1 AND 9007199254740991),
@@ -1419,7 +1430,85 @@ CREATE TABLE claimgrind.sessions (
     CHECK (absolute_expiry > created_at AND last_activity >= created_at)
 );
 CREATE INDEX sessions_expiry ON claimgrind.sessions (absolute_expiry);
-CREATE INDEX sessions_principal ON claimgrind.sessions (principal_key,session_key);
+CREATE INDEX sessions_principal ON claimgrind.sessions (principal_key,key_digest);
+
+-- An ended session's digest is kept until its sealed deadline, so its row can never be recreated.
+CREATE TABLE claimgrind.ended_sessions (
+    key_digest text COLLATE "C" PRIMARY KEY CHECK (key_digest ~ '^[0-9a-f]{64}$'),
+    retained_until timestamptz NOT NULL CHECK (isfinite(retained_until))
+);
+CREATE INDEX ended_sessions_retention ON claimgrind.ended_sessions (retained_until);
+
+CREATE FUNCTION claimgrind.create_session(
+    p_digest text, p_principal text, p_ticket bytea, p_recovery uuid, p_actor uuid, p_generation bigint,
+    p_created timestamptz, p_expiry timestamptz, p_idle double precision)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    IF p_created IS NULL OR p_created < clock_timestamp() - interval '5 minutes'
+           OR p_created > clock_timestamp() + interval '5 seconds' THEN
+        RAISE EXCEPTION 'a session starts at the database present' USING ERRCODE='CC005';
+    END IF;
+    IF EXISTS (SELECT FROM claimgrind.ended_sessions WHERE key_digest=p_digest) THEN
+        RAISE EXCEPTION 'an ended session cannot be recreated' USING ERRCODE='CC004';
+    END IF;
+    INSERT INTO claimgrind.sessions(key_digest,protected_ticket,payload_version,created_at,absolute_expiry,
+        last_activity,idle_seconds,principal_key,recovery_generation,credential_actor,credential_generation)
+    VALUES (p_digest,p_ticket,2,p_created,p_expiry,p_created,p_idle,p_principal,p_recovery,p_actor,p_generation);
+END $$;
+
+-- Locks the row for the caller's transaction; definer rights do not widen what the caller may write.
+CREATE FUNCTION claimgrind.claim_session(p_digest text)
+RETURNS TABLE(protected_ticket bytea, payload_version integer, absolute_expiry timestamptz,
+    last_activity timestamptz, idle_seconds double precision, principal_key text, recovery_generation uuid,
+    credential_actor uuid, credential_generation bigint)
+LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+    SELECT s.protected_ticket,s.payload_version,s.absolute_expiry,s.last_activity,s.idle_seconds,
+           s.principal_key,s.recovery_generation,s.credential_actor,s.credential_generation
+    FROM claimgrind.sessions s WHERE s.key_digest=p_digest FOR UPDATE
+$$;
+
+-- Activity only moves forward and never past the database present.
+CREATE FUNCTION claimgrind.touch_session(p_digest text, p_at timestamptz)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+    UPDATE claimgrind.sessions SET last_activity=least(p_at,clock_timestamp())
+    WHERE key_digest=p_digest AND least(p_at,clock_timestamp()) > last_activity
+$$;
+
+CREATE FUNCTION claimgrind.renew_session(p_digest text, p_ticket bytea)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+    UPDATE claimgrind.sessions SET protected_ticket=p_ticket WHERE key_digest=p_digest
+$$;
+
+CREATE FUNCTION claimgrind.end_sessions(p_digests text[])
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE ended bigint;
+BEGIN
+    INSERT INTO claimgrind.ended_sessions(key_digest,retained_until)
+        SELECT key_digest,absolute_expiry FROM claimgrind.sessions WHERE key_digest=ANY(p_digests)
+        ON CONFLICT (key_digest) DO NOTHING;
+    DELETE FROM claimgrind.sessions WHERE key_digest=ANY(p_digests);
+    GET DIAGNOSTICS ended = ROW_COUNT;
+    RETURN ended;
+END $$;
+
+CREATE FUNCTION claimgrind.end_principal_sessions(p_principals text[])
+RETURNS bigint LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+    SELECT claimgrind.end_sessions(coalesce(array_agg(key_digest),'{}'))
+    FROM claimgrind.sessions WHERE principal_key=ANY(p_principals)
+$$;
+
+-- Ends at most p_limit expired sessions, skipping rows other transactions hold, and drops spent tombstones.
+CREATE FUNCTION claimgrind.end_expired_sessions(p_at timestamptz, p_limit integer)
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE at timestamptz := least(p_at,clock_timestamp()); expired text[];
+BEGIN
+    DELETE FROM claimgrind.ended_sessions WHERE retained_until <= at;
+    SELECT coalesce(array_agg(key_digest),'{}') INTO expired FROM (
+        SELECT key_digest FROM claimgrind.sessions
+        WHERE absolute_expiry <= at OR last_activity + idle_seconds * interval '1 second' <= at
+        ORDER BY absolute_expiry,key_digest LIMIT greatest(p_limit,0) FOR UPDATE SKIP LOCKED) c;
+    RETURN claimgrind.end_sessions(expired);
+END $$;
 
 -- Deferred structural erasure safeguards check the final transaction, including every owned projection.
 -- Ordinary note removal is covered by its accepted note effect; rebuilding projections is allowed.
@@ -1604,9 +1693,12 @@ GRANT SELECT, UPDATE(position,termination_floor) ON claimgrind.browser_flow_orde
 GRANT SELECT, INSERT, DELETE ON claimgrind.browser_flows TO claimgrind_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON claimgrind.browser_session_cuts TO claimgrind_runtime;
 GRANT SELECT, INSERT, DELETE ON claimgrind.session_termination_results TO claimgrind_runtime;
-GRANT SELECT, INSERT, DELETE ON claimgrind.sessions TO claimgrind_runtime;
--- Session identity and original deadlines are immutable for runtime writers.
-GRANT UPDATE(protected_ticket,last_activity) ON claimgrind.sessions TO claimgrind_runtime;
+-- Runtime writers reach session rows only through the session definers.
+GRANT SELECT ON claimgrind.sessions TO claimgrind_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind.create_session(text,text,bytea,uuid,uuid,bigint,timestamptz,timestamptz,double precision),
+    claimgrind.claim_session(text), claimgrind.touch_session(text,timestamptz), claimgrind.renew_session(text,bytea),
+    claimgrind.end_sessions(text[]), claimgrind.end_principal_sessions(text[]),
+    claimgrind.end_expired_sessions(timestamptz,integer) TO claimgrind_runtime;
 
 -- ---------------------------------------------------------------------------------------------
 -- Administration privileges. The admin login owns nothing: it cannot run DDL, disable or alter

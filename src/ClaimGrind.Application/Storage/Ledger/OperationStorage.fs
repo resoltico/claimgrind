@@ -174,10 +174,21 @@ module internal OperationStorage =
                 [| binary |]
         | _ -> invalidOp "Verified attachment bytes require an accepted attachment descriptor."
 
-    /// Storage appends only a sealed entry; the signature authenticates it to every reader.
+    /// The login an entry's kind of authority appends through.
+    let internal appendingLogin authority =
+        match authority with
+        | Authority.Actor _ -> LedgerAttestation.applicationLogin
+        | Authority.Operator -> LedgerAttestation.operatorLogin
+
+    /// Storage appends only a sealed entry; the signature authenticates it, with the login that
+    /// appends it, to every reader.
     let private signed (signer: LedgerSigningKey) (entry: RetainedOperation) values =
-        let hash = EntryHash.toBytes entry.Root.Hash
-        Array.append values [| box (signer.Sign hash); box (signer.Seal hash) |]
+        let attested =
+            LedgerAttestation.digest
+                (EntryHash.toBytes entry.Root.Hash)
+                (appendingLogin entry.Root.Header.Authority)
+
+        Array.append values [| box (signer.Sign attested); box (signer.Seal attested) |]
 
     /// Operator authority has no actor, business date or attachment; storage admits it only
     /// through the administration append.
@@ -278,7 +289,7 @@ module internal OperationStorage =
     let private rootColumns =
         "sequence,previous_hash,entry_hash,installation_format,actor_id,recorded_at,"
         + DatabaseSession.dateExpression "business_date"
-        + ",structure::text,task,signature"
+        + ",structure::text,task,signature,session_role"
 
     let private effectColumns =
         "effect_index,(jsonb_build_object('aggregate',jsonb_build_object('kind',aggregate_kind,'id',aggregate_id),'part',jsonb_build_object('kind',part_kind,'id',part_id),'revision',revision,'naturalKey',natural_key,'retained',retained,'erases',CASE WHEN erases_kind IS NOT NULL THEN jsonb_build_object('kind',erases_kind,'id',erases_id) END,'compartment',compartment) - array_remove(ARRAY[CASE WHEN natural_key IS NULL THEN 'naturalKey' END,CASE WHEN retained IS NULL THEN 'retained' END,CASE WHEN erases_kind IS NULL THEN 'erases' END,CASE WHEN compartment IS NULL THEN 'compartment' END],NULL))::text"
@@ -349,9 +360,20 @@ module internal OperationStorage =
             |> admitted
 
         // Restore proved the hash covers the content; the signature proves the pinned key accepted
-        // that hash. A content fault therefore keeps its own finding.
+        // that hash from the recorded login. A content fault therefore keeps its own finding, and
+        // a recorded login other than the one the authority appends through keeps its own.
+        let login = DatabaseSession.value<string> 10 row
+
+        if login <> appendingLogin header.Authority then
+            raise (LedgerAttributionException())
+
         if
-            not (ledger.Verifies(EntryHash.toBytes hash, DatabaseSession.value<byte array> 9 row))
+            not (
+                ledger.Verifies(
+                    LedgerAttestation.digest (EntryHash.toBytes hash) login,
+                    DatabaseSession.value<byte array> 9 row
+                )
+            )
         then
             raise (LedgerSignatureException())
 
@@ -519,7 +541,7 @@ module internal OperationStorage =
                     // an earlier broken link or invalid root before forcing this restoration.
                     return
                         roots
-                        |> List.groupBy (DatabaseSession.value<Guid> 10)
+                        |> List.groupBy (DatabaseSession.value<Guid> 11)
                         |> List.map (fun (operation, matches) ->
                             operation,
                             fun () ->

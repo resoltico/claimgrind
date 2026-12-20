@@ -86,7 +86,7 @@ let run (database: PostgresFixture.Database) =
             (storage.Create(
                 SessionResults.principal,
                 None,
-                (fun _ -> [| 1uy |]),
+                (fun _ _ -> [| 1uy |]),
                 None,
                 TimeSpan.FromMinutes 30.,
                 TimeSpan.FromHours 8.,
@@ -104,7 +104,7 @@ let run (database: PostgresFixture.Database) =
         let! _ =
             DatabaseSession.rows
                 holder
-                "SELECT session_key FROM claimgrind.sessions WHERE session_key=$1 FOR UPDATE"
+                "SELECT key_digest FROM claimgrind.sessions WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex') FOR UPDATE"
                 [| box first |]
                 token
 

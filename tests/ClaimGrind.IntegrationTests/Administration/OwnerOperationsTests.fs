@@ -267,7 +267,7 @@ let private actionState (database: PostgresFixture.Database) =
             sessions.Create(
                 SessionResults.principal,
                 None,
-                (fun _ -> [| 1uy |]),
+                (fun _ _ -> [| 1uy |]),
                 None,
                 TimeSpan.FromMinutes 30.,
                 TimeSpan.FromHours 8.,
@@ -360,7 +360,7 @@ let private pruning (database: PostgresFixture.Database) =
             sessions.Create(
                 SessionResults.principal,
                 None,
-                (fun _ -> [| 1uy |]),
+                (fun _ _ -> [| 1uy |]),
                 None,
                 TimeSpan.FromMinutes 30.,
                 TimeSpan.FromHours 8.,
@@ -370,7 +370,7 @@ let private pruning (database: PostgresFixture.Database) =
         do!
             sql
                 database
-                "INSERT INTO claimgrind.sessions(session_key,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) SELECT lpad(to_hex(n),64,'0'),decode('01','hex'),1,clock_timestamp()-interval '3 hours',clock_timestamp()-interval '1 hour',clock_timestamp()-interval '2 hours',1800,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation) FROM generate_series(1,7) n"
+                "INSERT INTO claimgrind.sessions(key_digest,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) SELECT lpad(to_hex(n),64,'0'),decode('01','hex'),2,clock_timestamp()-interval '3 hours',clock_timestamp()-interval '1 hour',clock_timestamp()-interval '2 hours',1800,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation) FROM generate_series(1,7) n"
                 [||]
 
         let! before = inspectSchemaStatus database
@@ -537,7 +537,7 @@ let private pruneConcurrency (database: PostgresFixture.Database) =
             sessions.Create(
                 SessionResults.principal,
                 None,
-                (fun _ -> [| 1uy |]),
+                (fun _ _ -> [| 1uy |]),
                 None,
                 TimeSpan.FromMinutes 30.,
                 TimeSpan.FromHours 8.,
@@ -547,7 +547,7 @@ let private pruneConcurrency (database: PostgresFixture.Database) =
         do!
             sql
                 database
-                "INSERT INTO claimgrind.sessions(session_key,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) SELECT lpad(to_hex(n),64,'0'),decode('01','hex'),1,clock_timestamp()-interval '3 hours',clock_timestamp()-interval '1 hour',clock_timestamp()-interval '2 hours',1800,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation) FROM generate_series(1,8) n"
+                "INSERT INTO claimgrind.sessions(key_digest,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) SELECT lpad(to_hex(n),64,'0'),decode('01','hex'),2,clock_timestamp()-interval '3 hours',clock_timestamp()-interval '1 hour',clock_timestamp()-interval '2 hours',1800,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation) FROM generate_series(1,8) n"
                 [||]
 
         let first =
@@ -567,7 +567,13 @@ let private pruneConcurrency (database: PostgresFixture.Database) =
                 token
 
         let renewal =
-            sessions.Renew(live.Value, SessionResults.principal, [| 2uy |], (fun _ -> true), token)
+            sessions.Renew(
+                live.Value,
+                SessionResults.principal,
+                (fun _ -> [| 2uy |]),
+                (fun _ _ -> true),
+                token
+            )
 
         let logout = sessions.Remove(live.Value, SessionEndReason.Logout, token)
         let! batches = Task.WhenAll(first, second)

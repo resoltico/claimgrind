@@ -124,23 +124,27 @@ type internal OidcTicketStore
         protection: IDataProtectionProvider,
         diagnose: string -> unit
     ) =
-    let protector =
-        protection.CreateProtector("ClaimGrind.Server.DatabaseSessionTicket.1")
+    // Each ticket is sealed to its row: the cookie key digest, principal, credential and deadlines.
+    // A ticket copied to another row, or a row whose facts were changed, does not open.
+    let protector binding =
+        protection.CreateProtector(
+            "ClaimGrind.Server.DatabaseSessionTicket.2",
+            SessionBinding.purposes binding
+        )
 
-    let protect ticket =
+    let protect binding ticket =
         let clear = TicketSerializer.Default.Serialize ticket
 
         try
             if clear.Length > 524288 then
                 invalidOp "The OIDC session ticket is too large."
 
-            protector.Protect clear
+            (protector binding).Protect clear
         finally
             CryptographicOperations.ZeroMemory clear
 
-    // The persisted envelope has its own purpose. Random row keys never contain identity data.
-    let decode bytes =
-        let clear = protector.Unprotect bytes
+    let decode binding bytes =
+        let clear = (protector binding).Unprotect bytes
 
         try
             if clear.Length > 524288 then
@@ -170,12 +174,25 @@ type internal OidcTicketStore
         |> Result.map AuthenticatedPrincipals.key
         |> Result.defaultWith (fun _ -> raise (InvalidDataException "Invalid session principal."))
 
-    let associated expected credential bytes =
+    /// The ticket's own credential must state the facts its row carries.
+    let describes (binding: SessionBinding) credential =
+        match credential with
+        | Some BrowserCredential.StatusOnly ->
+            binding.CredentialActor.IsNone && binding.CredentialGeneration.IsNone
+        | Some(BrowserCredential.Protected(installation, recovery, actor, generation)) ->
+            installation = binding.Installation
+            && recovery = binding.RecoveryGeneration
+            && Some(ActorId.value actor) = binding.CredentialActor
+            && Some(Sequence.value generation) = binding.CredentialGeneration
+        | None -> false
+
+    let associated expected credential binding bytes =
         try
-            decode bytes
+            decode binding bytes
             |> Option.exists (fun ticket ->
                 PrincipalKey.naturalKey (principal ticket) = expected
-                && (BrowserTicket.credential ticket.Properties) = credential)
+                && (BrowserTicket.credential ticket.Properties) = credential
+                && describes binding credential)
         with
         | :? CryptographicException
         | :? InvalidDataException
@@ -198,10 +215,10 @@ type internal OidcTicketStore
                     raise (BrowserSignInRejectedException())
                 | _ -> None
 
-            let seal credential =
+            let seal binding credential =
                 ticket.Properties.Items.Remove BrowserTicket.flowProperty |> ignore
                 BrowserTicket.bind ticket.Properties credential
-                protect ticket
+                protect binding ticket
 
             let expiry = ticket.Properties.ExpiresUtc |> Option.ofNullable
 
@@ -229,7 +246,7 @@ type internal OidcTicketStore
                     storage.Renew(
                         key,
                         principal ticket,
-                        protect ticket,
+                        (fun binding -> protect binding ticket),
                         associated
                             (PrincipalKey.naturalKey (principal ticket))
                             (BrowserTicket.credential ticket.Properties),
@@ -251,10 +268,10 @@ type internal OidcTicketStore
                 | None -> return null
                 | Some stored ->
                     try
-                        match decode stored.Payload with
+                        match decode stored.Binding stored.Payload with
                         | Some ticket when
-                            PrincipalKey.naturalKey (principal ticket) = stored.PrincipalKey
-                            && (BrowserTicket.credential ticket.Properties).IsSome
+                            PrincipalKey.naturalKey (principal ticket) = stored.Binding.PrincipalKey
+                            && describes stored.Binding (BrowserTicket.credential ticket.Properties)
                             ->
                             return (ticket: AuthenticationTicket | null)
                         | _ ->

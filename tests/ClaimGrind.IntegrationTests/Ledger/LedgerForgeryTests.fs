@@ -637,6 +637,85 @@ let private repinnedKey (database: PostgresFixture.Database) =
             | Error other -> failtestf "Expected DataKeyInvalid with %s, received %A" name other
     }
 
+/// An entry records the login that appended it. A rewritten login is its own finding, and the
+/// appends refuse any login but the one their authority uses.
+let private rewrittenAttribution (database: PostgresFixture.Database) =
+    task {
+        let fixture = database.Fixture
+        let! owner = caseWorker fixture
+
+        let! opened =
+            Service.executeSubmission
+                owner
+                (request
+                    fixture
+                    51
+                    "attribution"
+                    0L
+                    "case.open"
+                    (Submissions.fields (RegistrationInput.values registration)))
+                token
+
+        accepted opened |> ignore
+        let! _ = verified database
+        let! last = head database
+        let sequence = Sequence.create last |> Option.get
+
+        do!
+            guardedSql
+                database
+                "UPDATE claimgrind.ledger SET session_role='claimgrind_admin' WHERE sequence=$1"
+                [| box last |]
+
+        let! verification =
+            Verification.verify
+                database.AdminSource
+                database.MasterKey
+                None
+                None
+                System.DateTimeOffset.UtcNow
+                token
+
+        match verification with
+        | VerificationResult.Diverged divergence ->
+            Expect.equal
+                divergence.Finding
+                VerificationFinding.LedgerAttribution
+                "Verify names the rewritten attribution"
+
+            Expect.equal divergence.Sequence (Some sequence) "Verify names the rewritten entry"
+        | other -> failtestf "Verify accepted a rewritten attribution: %A" other
+
+        let refusal statement =
+            task {
+                use! connection = database.SuperuserSource.OpenConnectionAsync()
+
+                try
+                    let! _ = DatabaseSession.execute connection statement [||] token
+                    return None
+                with :? PostgresException as error ->
+                    return Some(error.SqlState, error.MessageText)
+            }
+
+        let! application =
+            refusal
+                "SELECT claimgrind.append_operation(NULL,NULL,NULL,NULL,NULL,NULL,'00000000-0000-4000-8000-000000000001',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)"
+
+        let! operator =
+            refusal
+                "SELECT claimgrind.append_operator_operation(NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)"
+
+        Expect.equal
+            application
+            (Some("CC004", "application operations append through the runtime login"))
+            "The application append refuses any login but the runtime login"
+
+        Expect.equal
+            operator
+            (Some("CC004", "operator operations append through the administration login"))
+            "The operator append refuses any login but the administration login"
+    }
+
 [<Tests>]
 let tests =
     testList
@@ -669,4 +748,7 @@ let tests =
             testCaseAsync
                 "a ledger key repinned and re-signed without the master key does not open"
                 (run repinnedKey)
+            testCaseAsync
+                "a rewritten appending login is its own finding and appends check their login"
+                (run rewrittenAttribution)
         ]

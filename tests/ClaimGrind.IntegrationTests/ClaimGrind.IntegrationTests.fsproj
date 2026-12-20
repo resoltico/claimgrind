@@ -138,6 +138,7 @@
     <Compile Include="Administration/OwnerOperationsTests.fs" />
     <Compile Include="Administration/CheckpointCommandTests.fs" />
     <Compile Include="Sessions/SessionTerminationTests.fs" />
+    <Compile Include="Sessions/SessionTicketBindingTests.fs" />
     <Compile Include="Administration/OperatorFaultProcessTests.fs" />
     <Compile Include="Administration/AdministrationSignalTests.fs" />
     <Compile Include="Verification/ProjectionRebuildTests.fs" />

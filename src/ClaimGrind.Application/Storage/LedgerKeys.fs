@@ -4,6 +4,19 @@ open System
 open System.Security.Cryptography
 open System.Text
 
+/// The database login that appended a ledger entry is part of what its signature and seal attest.
+module LedgerAttestation =
+    let private domain = Encoding.ASCII.GetBytes "claimgrind ledger entry v2"
+
+    /// SHA-256 over the domain, the entry hash and the appending login; storage computes the same
+    /// digest from its own session login before it accepts the seal.
+    let digest (entryHash: byte array) (login: string) =
+        SHA256.HashData(Array.concat [ domain; [| 0uy |]; entryHash; Encoding.UTF8.GetBytes login ])
+
+    /// The login each kind of authority appends through, as the baseline grants it.
+    let applicationLogin = "claimgrind_runtime"
+    let operatorLogin = "claimgrind_admin"
+
 /// Verifies ledger entry signatures with an installation's pinned ECDSA P-256 public key.
 [<Sealed>]
 type LedgerVerifier internal (publicKey: byte array) =

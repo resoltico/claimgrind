@@ -27,6 +27,8 @@ module internal VerificationRows =
             VerificationChecks.capture sequence finding read
         with
         | :? LedgerSignatureException -> Error(divergence sequence VerificationFinding.Signature)
+        | :? LedgerAttributionException ->
+            Error(divergence sequence VerificationFinding.LedgerAttribution)
         | :? RecordCorruptException -> Error(divergence sequence finding)
 
     let private grant row =

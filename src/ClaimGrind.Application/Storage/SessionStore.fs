@@ -38,9 +38,19 @@ module internal SessionRows =
     let flowLifetime = TimeSpan.FromMinutes 15.
 
     let maximumPayload = 1048576
-    // Every operational expiry query uses the same database-instant deadline predicate.
+    // Status counts use the same database-instant deadline predicate as end_expired_sessions.
     let expiredPredicate =
         "(absolute_expiry <= $1 OR last_activity + idle_seconds * interval '1 second' <= $1)"
+
+    /// Rows are keyed by the digest of the cookie key, so the stored table never holds a usable key.
+    let digest (key: string) =
+        Convert.ToHexStringLower(SHA256.HashData(Text.Encoding.UTF8.GetBytes key))
+
+    let private count connection statement (parameters: objnull array) token =
+        task {
+            let! rows = DatabaseSession.rows connection statement parameters token
+            return int (DatabaseSession.value<int64> 0 (List.exactlyOne rows))
+        }
 
     let admitPayload (payload: byte array) =
         if payload.Length = 0 || payload.Length > maximumPayload then
@@ -68,11 +78,7 @@ module internal SessionRows =
         }
 
     let remove connection key token =
-        DatabaseSession.execute
-            connection
-            "DELETE FROM claimgrind.sessions WHERE session_key=$1"
-            [| box key |]
-            token
+        count connection "SELECT claimgrind.end_sessions(ARRAY[$1])" [| box (digest key) |] token
 
     let pruneFlows connection (instant: DateTimeOffset) token =
         task {
@@ -132,9 +138,9 @@ module internal SessionRows =
                     token
 
             return!
-                DatabaseSession.execute
+                count
                     connection
-                    "DELETE FROM claimgrind.sessions WHERE principal_key=ANY($1::text[])"
+                    "SELECT claimgrind.end_principal_sessions($1::text[])"
                     [| box keys |]
                     token
         }
@@ -142,15 +148,28 @@ module internal SessionRows =
     let lockRow connection key token =
         DatabaseSession.rows
             connection
-            "SELECT protected_ticket,payload_version,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation,credential_actor,credential_generation FROM claimgrind.sessions WHERE session_key=$1 FOR UPDATE"
-            [| box key |]
+            "SELECT protected_ticket,payload_version,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation,credential_actor,credential_generation FROM claimgrind.claim_session($1)"
+            [| box (digest key) |]
             token
+
+    /// The facts the row's ticket must have been sealed to.
+    let binding (installation: Installation) key row =
+        {
+            KeyDigest = digest key
+            PrincipalKey = DatabaseSession.value<string> 5 row
+            Installation = installation.InstallationId
+            RecoveryGeneration = DatabaseSession.value<Guid> 6 row
+            CredentialActor = DatabaseSession.optional<Guid> 7 row
+            CredentialGeneration = DatabaseSession.optional<int64> 8 row
+            AbsoluteExpiry = DatabaseSession.instant 2 row
+            IdleSeconds = DatabaseSession.value<double> 4 row
+        }
 
     let private wellFormed row =
         let idle = DatabaseSession.value<double> 4 row
         let payload = DatabaseSession.value<byte array> 0 row
 
-        DatabaseSession.value<int> 1 row = 1
+        DatabaseSession.value<int> 1 row = 2
         && payload.Length > 0
         && payload.Length <= maximumPayload
         && Double.IsFinite idle
@@ -239,14 +258,8 @@ module internal SessionRows =
                     return result
                 })
 
-    let cleanup connection instant token =
-        DatabaseSession.execute
-            connection
-            ("DELETE FROM claimgrind.sessions WHERE session_key IN (SELECT session_key FROM claimgrind.sessions WHERE "
-             + expiredPredicate
-             + " ORDER BY absolute_expiry LIMIT 128 FOR UPDATE SKIP LOCKED)")
-            [| box instant |]
-            token
+    let cleanup connection (instant: DateTimeOffset) token =
+        count connection "SELECT claimgrind.end_expired_sessions($1,128)" [| box instant |] token
 
 [<Sealed>]
 type internal SessionStore(source: NpgsqlDataSource, installation: Installation) =
@@ -346,9 +359,6 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                         let credential =
                             Credentials.browser installation.InstallationId instant state proof
 
-                        let payload = protect credential
-                        SessionRows.admitPayload payload
-
                         let actor, generation =
                             match credential with
                             | BrowserCredential.StatusOnly -> None, None
@@ -379,20 +389,35 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
 
                         let key = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes 32)
 
+                        let binding =
+                            {
+                                KeyDigest = SessionRows.digest key
+                                PrincipalKey = PrincipalKey.naturalKey principal
+                                Installation = installation.InstallationId
+                                RecoveryGeneration = state.RecoveryGeneration
+                                CredentialActor = actor
+                                CredentialGeneration = generation
+                                AbsoluteExpiry = deadline
+                                IdleSeconds = idle.TotalSeconds
+                            }
+
+                        let payload = protect binding credential
+                        SessionRows.admitPayload payload
+
                         let! _ =
                             DatabaseSession.execute
                                 connection
-                                "INSERT INTO claimgrind.sessions(session_key,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation,credential_actor,credential_generation) VALUES($1,$2,1,$3,$4,$3,$5,$6,$7,$8,$9)"
+                                "SELECT claimgrind.create_session($1,$2,$3,$4,$5,$6,$7,$8,$9)"
                                 [|
-                                    box key
+                                    box binding.KeyDigest
+                                    box binding.PrincipalKey
                                     box payload
-                                    box instant
-                                    box deadline
-                                    box idle.TotalSeconds
-                                    box (PrincipalKey.naturalKey principal)
                                     box state.RecoveryGeneration
                                     DatabaseSession.parameter actor
                                     DatabaseSession.parameter generation
+                                    box instant
+                                    box deadline
+                                    box idle.TotalSeconds
                                 |]
                                 token
 
@@ -413,31 +438,34 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                     let! _ =
                         DatabaseSession.execute
                             connection
-                            "UPDATE claimgrind.sessions SET last_activity=$2 WHERE session_key=$1"
-                            [| box key; box instant |]
+                            "SELECT claimgrind.touch_session($1,$2)"
+                            [| box (SessionRows.digest key); box instant |]
                             token
 
                     return
                         SessionChanges.unchanged (
                             Some
                                 {
-                                    PrincipalKey = DatabaseSession.value<string> 5 row
+                                    Binding = SessionRows.binding installation key row
                                     Payload = DatabaseSession.value<byte array> 0 row
                                 }
                         )
                 })
 
-        member _.Renew(key, principal, payload, validateExisting, token) =
+        member _.Renew(key, principal, protect, validateExisting, token) =
             task {
-                SessionRows.admitPayload payload
-
                 let! changes =
                     SessionRows.withRow source installation key token (fun connection _ row ->
                         task {
+                            let binding = SessionRows.binding installation key row
+
                             if
-                                DatabaseSession.value<string> 5 row
-                                <> PrincipalKey.naturalKey principal
-                                || not (validateExisting (DatabaseSession.value<byte array> 0 row))
+                                binding.PrincipalKey <> PrincipalKey.naturalKey principal
+                                || not (
+                                    validateExisting
+                                        binding
+                                        (DatabaseSession.value<byte array> 0 row)
+                                )
                             then
                                 let! removed = SessionRows.remove connection key token
 
@@ -447,11 +475,14 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                                         Ended = List.replicate removed SessionEndReason.Invalid
                                     }
                             else
+                                let payload = protect binding
+                                SessionRows.admitPayload payload
+
                                 let! _ =
                                     DatabaseSession.execute
                                         connection
-                                        "UPDATE claimgrind.sessions SET protected_ticket=$2 WHERE session_key=$1"
-                                        [| box key; box payload |]
+                                        "SELECT claimgrind.renew_session($1,$2)"
+                                        [| box binding.KeyDigest; box payload |]
                                         token
 
                                 return SessionChanges.unchanged (Some())

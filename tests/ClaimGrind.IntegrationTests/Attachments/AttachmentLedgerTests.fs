@@ -58,7 +58,7 @@ let private append
                         'commitment',repeat('11',32),'nonce',lpad(to_hex(next),152,'0'),
                         'nonceFingerprint',lpad(to_hex(next),64,'0'),'payload',repeat('a5',46))) END,
                     $9::bytea,decode(repeat('00',64),'hex'),
-                    claimgrind.hmac_sha256($12::bytea,decode(lpad(to_hex(next),64,'0'),'hex')))
+                    claimgrind.hmac_sha256($12::bytea,sha256(convert_to('claimgrind ledger entry v2','UTF8')||'\x00'::bytea||decode(lpad(to_hex(next),64,'0'),'hex')||convert_to('claimgrind_runtime','UTF8'))))
                 FROM current_head CROSS JOIN effect
                 """
                 [|
@@ -340,12 +340,13 @@ let private exercise (database: PostgresFixture.Database) =
         // even with no case projection to clear alongside them.
         do!
             task {
-                use! transaction = owner.BeginTransactionAsync()
-                do! erase owner
+                // Application appends go through the runtime login, which storage records and checks.
+                use! transaction = runtime.BeginTransactionAsync()
+                do! erase runtime
 
                 let! rows =
                     DatabaseSession.rows
-                        owner
+                        runtime
                         "SELECT (SELECT count(*) FROM claimgrind.attachment_blobs WHERE case_id=$1 AND payload IS NOT NULL),(SELECT count(*) FROM claimgrind.attachment_references WHERE case_id=$1 AND blob_id IS NOT NULL),(SELECT count(*) FROM claimgrind.case_attachments WHERE case_id=$1),(SELECT count(*) FROM claimgrind.ledger_compartments WHERE owner_kind='FAMILY' AND owner_id=$1 AND payload IS NOT NULL)"
                         [| box firstCase |]
                         token

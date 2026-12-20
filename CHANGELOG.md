@@ -24,6 +24,7 @@
 
 ### Changes
 
+- Ledger entries are signed and sealed with the login that appended them, and `verify` reports an entry recording another login as `LEDGER_ATTRIBUTION`.
 - Identity provider guidance covers failed-login throttling, restricted client scope and role mappings, and MFA for Owner and Data steward accounts.
 - Request logs name the refusing check in `gate` for every request-gate refusal, while wire refusal codes are unchanged.
 - Request logs record `INTEGRITY_FAILED` for replies that failed on stored-record integrity.
@@ -35,6 +36,7 @@
 
 ### Security
 
+- Browser session tickets are sealed to their own database row, and the runtime login can no longer write session rows directly (GHSA-cx38-f752-cj5p).
 - Evaluation CAs admit only `localhost` with its subdomains and exactly `postgres` and `witness`, last 31 days, and lose their key once setup ends or fails.
 - The evaluation realm temporarily locks accounts after repeated failed logins and disables full scope on its clients.
 - Access, the last-Owner check, assignee choices and digest delivery follow accepted history; altered `actors` or `grants` rows fail the request instead of granting access.
@@ -45,7 +47,7 @@
 - The schema owner cannot log in, and administration uses a login that owns nothing, so neither login can change the schema, disable guards or read the seal key.
 - Replacing the pinned ledger public key without the master key now stops the installation opening.
 - Register, witness and restore-provider functions search `pg_temp` last, and functions added later grant `PUBLIC` nothing.
-- After primary runtime credential exposure, verify under maintenance; a `SIGNATURE`, `STATE_SEQUENCE` or `DISCLOSURE_*` finding needs a restore from a backup taken before the exposure.
+- After runtime credential exposure, verify under maintenance; a `SIGNATURE`, `LEDGER_ATTRIBUTION`, `STATE_SEQUENCE` or `DISCLOSURE_*` finding needs a restore from a pre-exposure backup.
 - Request logs use the resolved requester where available instead of inferring an actor from accepted receipts.
 - The internet-facing front holds no database login, key, key ring or identity secret; only its user can reach the writer.
 - Disclosure events are signed, sealed and hash-chained; `verify` reports an added or changed event, or one removed inside the chain, as `DISCLOSURE_TRAIL`.

@@ -29,12 +29,12 @@ let private prepare database =
         do!
             execute
                 database
-                "INSERT INTO claimgrind.sessions(session_key,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) SELECT lpad(to_hex(n),64,'0'),decode('01','hex'),1,clock_timestamp(),clock_timestamp()+interval '8 hours',clock_timestamp(),1800,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation) FROM generate_series(1,10000) n"
+                "INSERT INTO claimgrind.sessions(key_digest,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) SELECT lpad(to_hex(n),64,'0'),decode('01','hex'),2,clock_timestamp(),clock_timestamp()+interval '8 hours',clock_timestamp(),1800,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation) FROM generate_series(1,10000) n"
 
         do!
             execute
                 database
-                "INSERT INTO claimgrind.sessions(session_key,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) VALUES (repeat('f',64),decode('01','hex'),1,clock_timestamp()-interval '2 hours',clock_timestamp()-interval '1 hour',clock_timestamp()-interval '2 hours',1800,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation))"
+                "INSERT INTO claimgrind.sessions(key_digest,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) VALUES (repeat('f',64),decode('01','hex'),2,clock_timestamp()-interval '2 hours',clock_timestamp()-interval '1 hour',clock_timestamp()-interval '2 hours',1800,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation))"
 
         do!
             execute
@@ -57,7 +57,7 @@ let private waitForCleanup (database: PostgresFixture.Database) =
             let! rows =
                 DatabaseSession.rows
                     connection
-                    "SELECT EXISTS(SELECT FROM pg_stat_activity WHERE wait_event_type='Lock' AND wait_event='advisory' AND query LIKE 'DELETE FROM claimgrind.sessions%')"
+                    "SELECT EXISTS(SELECT FROM pg_stat_activity WHERE wait_event_type='Lock' AND wait_event='advisory' AND query LIKE '%claimgrind.end_expired_sessions(%')"
                     [||]
                     token
 
@@ -89,7 +89,7 @@ let run (database: PostgresFixture.Database) =
             store.Create(
                 SessionResults.principal,
                 None,
-                (fun _ -> [| 1uy |]),
+                (fun _ _ -> [| 1uy |]),
                 None,
                 TimeSpan.FromMinutes 30.,
                 TimeSpan.FromHours 8.,

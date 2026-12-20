@@ -148,10 +148,49 @@ module internal CredentialFreshness =
             let retry = DateTimeOffset.FromUnixTimeSeconds seconds
             if observed < retry then Some retry else None
 
-/// Principal metadata is checked against the protected ticket by the cookie adapter.
+/// The stored facts a protected session ticket is sealed to. A ticket opens only under the row that
+/// carries the same facts, so no writer can move a ticket to another cookie key, principal,
+/// credential or deadline.
+type SessionBinding =
+    {
+        /// Lowercase hexadecimal SHA-256 of the cookie's session key; the key itself is never stored.
+        KeyDigest: string
+        PrincipalKey: string
+        Installation: Guid
+        RecoveryGeneration: Guid
+        CredentialActor: Guid option
+        CredentialGeneration: int64 option
+        AbsoluteExpiry: DateTimeOffset
+        IdleSeconds: double
+    }
+
+module SessionBinding =
+    /// Ordered, culture-invariant purposes for the ticket protector.
+    let purposes binding =
+        let optional format value =
+            value |> Option.map format |> Option.defaultValue "-"
+
+        [|
+            binding.KeyDigest
+            binding.PrincipalKey
+            binding.Installation.ToString("D")
+            binding.RecoveryGeneration.ToString("D")
+            optional (fun (value: Guid) -> value.ToString("D")) binding.CredentialActor
+            optional
+                (fun (value: int64) -> value.ToString(Globalization.CultureInfo.InvariantCulture))
+                binding.CredentialGeneration
+            binding.AbsoluteExpiry
+                .ToUnixTimeMilliseconds()
+                .ToString(Globalization.CultureInfo.InvariantCulture)
+            BitConverter
+                .DoubleToInt64Bits(binding.IdleSeconds)
+                .ToString(Globalization.CultureInfo.InvariantCulture)
+        |]
+
+/// A stored ticket and the row facts it must have been sealed to.
 type StoredSessionTicket =
     {
-        PrincipalKey: string
+        Binding: SessionBinding
         Payload: byte array
     }
 
@@ -162,7 +201,7 @@ type ISessionStore =
     abstract Create:
         PrincipalKey *
         (Guid * HumanAuthentication) option *
-        (BrowserCredential -> byte array) *
+        (SessionBinding -> BrowserCredential -> byte array) *
         DateTimeOffset option *
         TimeSpan *
         TimeSpan *
@@ -172,8 +211,13 @@ type ISessionStore =
     abstract Retrieve:
         string * CancellationToken -> Task<SessionChanges<StoredSessionTicket option>>
 
+    /// Replaces the ticket after checking the stored one; both are sealed to the row's binding.
     abstract Renew:
-        string * PrincipalKey * byte array * (byte array -> bool) * CancellationToken ->
+        string *
+        PrincipalKey *
+        (SessionBinding -> byte array) *
+        (SessionBinding -> byte array -> bool) *
+        CancellationToken ->
             Task<SessionChanges<unit>>
 
     abstract Remove: string * SessionEndReason * CancellationToken -> Task<SessionChanges<unit>>

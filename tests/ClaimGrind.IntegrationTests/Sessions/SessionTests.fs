@@ -22,7 +22,7 @@ let private create (store: ISessionStore) =
     (store.Create(
         SessionResults.principal,
         None,
-        (fun _ -> payload),
+        (fun _ _ -> payload),
         None,
         TimeSpan.FromMinutes 30.,
         TimeSpan.FromHours 8.,
@@ -44,7 +44,7 @@ let private lifetime (database: PostgresFixture.Database) key =
         let! rows =
             DatabaseSession.rows
                 connection
-                "SELECT absolute_expiry,idle_seconds FROM claimgrind.sessions WHERE session_key=$1"
+                "SELECT absolute_expiry,idle_seconds FROM claimgrind.sessions WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex')"
                 [| box key |]
                 token
 
@@ -71,7 +71,13 @@ let private lifecycle (database: PostgresFixture.Database) =
         let! beforeRenewal = lifetime database key
 
         do!
-            (second.Renew(key, SessionResults.principal, [| 4uy; 5uy |], (fun _ -> true), token)
+            (second.Renew(
+                key,
+                SessionResults.principal,
+                (fun _ -> [| 4uy; 5uy |]),
+                (fun _ _ -> true),
+                token
+             )
              |> SessionResults.value)
 
         let! afterRenewal = lifetime database key
@@ -86,7 +92,13 @@ let private lifecycle (database: PostgresFixture.Database) =
         do! (first.Remove(key, SessionEndReason.Logout, token) |> SessionResults.value)
 
         do!
-            (second.Renew(key, SessionResults.principal, payload, (fun _ -> true), token)
+            (second.Renew(
+                key,
+                SessionResults.principal,
+                (fun _ -> payload),
+                (fun _ _ -> true),
+                token
+             )
              |> SessionResults.value)
 
         let! removed = (restarted.Retrieve(key, token) |> SessionResults.payload)
@@ -103,7 +115,7 @@ let private deadlines (database: PostgresFixture.Database) =
         do!
             sql
                 database
-                "UPDATE claimgrind.sessions SET last_activity=clock_timestamp()+interval '1 hour' WHERE session_key=$1"
+                "UPDATE claimgrind.sessions SET last_activity=clock_timestamp()+interval '1 hour' WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex')"
                 [| box key |]
 
         let! backward = (store.Retrieve(key, token) |> SessionResults.payload)
@@ -113,7 +125,7 @@ let private deadlines (database: PostgresFixture.Database) =
         do!
             sql
                 database
-                "UPDATE claimgrind.sessions SET created_at=clock_timestamp()-interval '1 hour',last_activity=clock_timestamp()-interval '30 minutes' WHERE session_key=$1"
+                "UPDATE claimgrind.sessions SET created_at=clock_timestamp()-interval '1 hour',last_activity=clock_timestamp()-interval '30 minutes' WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex')"
                 [| box idle |]
 
         let! expired = (store.Retrieve(idle, token) |> SessionResults.payload)
@@ -123,11 +135,17 @@ let private deadlines (database: PostgresFixture.Database) =
         do!
             sql
                 database
-                "UPDATE claimgrind.sessions SET created_at=clock_timestamp()-interval '2 hours',absolute_expiry=clock_timestamp()-interval '1 hour' WHERE session_key=$1"
+                "UPDATE claimgrind.sessions SET created_at=clock_timestamp()-interval '2 hours',absolute_expiry=clock_timestamp()-interval '1 hour' WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex')"
                 [| box absolute |]
 
         do!
-            (store.Renew(absolute, SessionResults.principal, payload, (fun _ -> true), token)
+            (store.Renew(
+                absolute,
+                SessionResults.principal,
+                (fun _ -> payload),
+                (fun _ _ -> true),
+                token
+             )
              |> SessionResults.value)
 
         let! ended = (store.Retrieve(absolute, token) |> SessionResults.payload)
@@ -144,7 +162,7 @@ let private deadlineAfterLock (database: PostgresFixture.Database) =
         do!
             sql
                 database
-                "UPDATE claimgrind.sessions SET absolute_expiry=clock_timestamp()+interval '300 milliseconds' WHERE session_key=$1"
+                "UPDATE claimgrind.sessions SET absolute_expiry=clock_timestamp()+interval '300 milliseconds' WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex')"
                 [| box key |]
 
         use! connection = database.OwnerSource.OpenConnectionAsync()
@@ -153,7 +171,7 @@ let private deadlineAfterLock (database: PostgresFixture.Database) =
         let! _ =
             DatabaseSession.rows
                 connection
-                "SELECT session_key FROM claimgrind.sessions WHERE session_key=$1 FOR UPDATE"
+                "SELECT key_digest FROM claimgrind.sessions WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex') FOR UPDATE"
                 [| box key |]
                 token
 
@@ -207,12 +225,18 @@ let private logoutRace (database: PostgresFixture.Database) =
         let! _ =
             DatabaseSession.execute
                 connection
-                "DELETE FROM claimgrind.sessions WHERE session_key=$1"
+                "DELETE FROM claimgrind.sessions WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex')"
                 [| box key |]
                 token
 
         let renewal =
-            (second.Renew(key, SessionResults.principal, payload, (fun _ -> true), token)
+            (second.Renew(
+                key,
+                SessionResults.principal,
+                (fun _ -> payload),
+                (fun _ _ -> true),
+                token
+             )
              |> SessionResults.value)
 
         let retrieval = (first.Retrieve(key, token) |> SessionResults.payload)
@@ -240,7 +264,7 @@ let private independentRows (database: PostgresFixture.Database) =
         let! _ =
             DatabaseSession.rows
                 connection
-                "SELECT session_key FROM claimgrind.sessions WHERE session_key=$1 FOR UPDATE"
+                "SELECT key_digest FROM claimgrind.sessions WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex') FOR UPDATE"
                 [| box blockedKey |]
                 token
 
@@ -275,7 +299,7 @@ let private boundedWait (database: PostgresFixture.Database) =
         let! _ =
             DatabaseSession.rows
                 connection
-                "SELECT session_key FROM claimgrind.sessions WHERE session_key=$1 FOR UPDATE"
+                "SELECT key_digest FROM claimgrind.sessions WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex') FOR UPDATE"
                 [| box key |]
                 token
 
@@ -320,7 +344,7 @@ let private capacity (database: PostgresFixture.Database) =
         do!
             sql
                 database
-                "INSERT INTO claimgrind.sessions(session_key,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) SELECT lpad(to_hex(n),64,'0'),decode('01','hex'),1,clock_timestamp(),clock_timestamp()+interval '8 hours',clock_timestamp(),1800,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation) FROM generate_series(1,10000) n"
+                "INSERT INTO claimgrind.sessions(key_digest,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) SELECT lpad(to_hex(n),64,'0'),decode('01','hex'),2,clock_timestamp(),clock_timestamp()+interval '8 hours',clock_timestamp(),1800,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation) FROM generate_series(1,10000) n"
                 [||]
 
         let store =
@@ -333,7 +357,7 @@ let private capacity (database: PostgresFixture.Database) =
                 store.Create(
                     SessionResults.principal,
                     None,
-                    (fun _ -> payload),
+                    (fun _ _ -> payload),
                     Some(DateTimeOffset.UtcNow.AddMinutes(-1.0)),
                     TimeSpan.FromMinutes 30.,
                     TimeSpan.FromHours 8.,

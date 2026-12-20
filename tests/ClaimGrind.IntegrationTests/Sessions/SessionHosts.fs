@@ -74,6 +74,32 @@ let private routes (app: WebApplication) =
     app.MapPost("/check", Func<HttpContext, Task>(check)) |> ignore
 
 
+let private issued =
+    System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.Ordinal)
+
+/// The cookie key of the newest session a test host created for a principal. Rows keep only digests.
+let issuedKey principalKey = issued[principalKey]
+
+type private RecordingStore(inner: ISessionStore) =
+    interface ISessionStore with
+        member _.StartFlow token = inner.StartFlow token
+
+        member _.Create(principal, login, protect, expiry, idle, absolute, token) =
+            task {
+                let! changes =
+                    inner.Create(principal, login, protect, expiry, idle, absolute, token)
+
+                issued[PrincipalKey.naturalKey principal] <- changes.Value
+                return changes
+            }
+
+        member _.Retrieve(key, token) = inner.Retrieve(key, token)
+
+        member _.Renew(key, principal, protect, validate, token) =
+            inner.Renew(key, principal, protect, validate, token)
+
+        member _.Remove(key, reason, token) = inner.Remove(key, reason, token)
+
 let host directory (database: PostgresFixture.Database) extraRoutes =
     task {
         let builder = WebApplication.CreateBuilder()
@@ -85,7 +111,7 @@ let host directory (database: PostgresFixture.Database) extraRoutes =
             (KeyRingSeal(database.Cipher.SealKeyRing, database.Cipher.OpenKeyRing))
             (Uri "https://issuer.example/")
             (TimeSpan.FromMinutes 30.)
-            (SessionStore(database.RuntimeSource, database.Installation))
+            (RecordingStore(SessionStore(database.RuntimeSource, database.Installation)))
             builder.Services
 
         AuthMiddleware.configure

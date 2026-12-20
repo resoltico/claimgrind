@@ -288,7 +288,7 @@ let private commandPath () =
 
             ClaimGrind.Application.Storage.DatabaseSession.execute
                 blocker
-                "WITH observed AS MATERIALIZED(SELECT clock_timestamp() AS instant) INSERT INTO claimgrind.sessions(session_key,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) SELECT repeat('b',64),decode('01','hex'),1,instant,instant+interval '1 hour',instant,3600,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation) FROM observed"
+                "WITH observed AS MATERIALIZED(SELECT clock_timestamp() AS instant) INSERT INTO claimgrind.sessions(key_digest,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) SELECT repeat('b',64),decode('01','hex'),2,instant,instant+interval '1 hour',instant,3600,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation) FROM observed"
                 [||]
                 CancellationToken.None
             |> _.GetAwaiter().GetResult()

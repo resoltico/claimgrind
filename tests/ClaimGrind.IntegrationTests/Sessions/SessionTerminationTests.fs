@@ -40,7 +40,7 @@ let private create (store: ISessionStore) principal =
     store.Create(
         principal,
         None,
-        (fun _ -> [| 1uy |]),
+        (fun _ _ -> [| 1uy |]),
         None,
         TimeSpan.FromMinutes 30.,
         TimeSpan.FromHours 8.,
@@ -144,7 +144,7 @@ let private scopeAndPermission (database: PostgresFixture.Database) =
             let! _ =
                 DatabaseSession.execute
                     restricted
-                    "UPDATE claimgrind.sessions SET principal_key=$1 WHERE session_key=$2"
+                    "UPDATE claimgrind.sessions SET principal_key=$1 WHERE key_digest=encode(sha256(convert_to($2,'UTF8')),'hex')"
                     [| box (PrincipalKey.naturalKey other); box humanTicket |]
                     token
 
@@ -287,7 +287,10 @@ let private scopeAndPermission (database: PostgresFixture.Database) =
         completed 1L true selfFromPerson
         let! ownerRemoved = store.Retrieve(ownerTicket, token) |> SessionResults.payload
         Expect.isNone ownerRemoved "Owner termination targeting the caller reports self scope"
-        let! _ = store.Renew(humanTicket, human, [| 2uy |], (fun _ -> true), token)
+
+        let! _ =
+            store.Renew(humanTicket, human, (fun _ -> [| 2uy |]), (fun _ _ -> true), token)
+
         let! stillRemoved = store.Retrieve(humanTicket, token) |> SessionResults.payload
         Expect.isNone stillRemoved "Renewal cannot recreate a deleted ticket"
     }
@@ -312,7 +315,7 @@ let private creationCut (database: PostgresFixture.Database) =
         let! _ =
             DatabaseSession.rows
                 holder
-                "SELECT session_key FROM claimgrind.sessions WHERE session_key=$1 FOR UPDATE"
+                "SELECT key_digest FROM claimgrind.sessions WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex') FOR UPDATE"
                 [| box before |]
                 token
 
@@ -340,7 +343,7 @@ let private creationCut (database: PostgresFixture.Database) =
             store.Create(
                 actor,
                 Some(id, proof),
-                (fun _ -> [| 1uy |]),
+                (fun _ _ -> [| 1uy |]),
                 None,
                 TimeSpan.FromMinutes 30.,
                 TimeSpan.FromHours 8.,
@@ -402,7 +405,7 @@ let private heldLedgerHead (database: PostgresFixture.Database) =
                         AuthenticatedAt = now
                     }
                 ),
-                (fun _ -> [| 1uy |]),
+                (fun _ _ -> [| 1uy |]),
                 None,
                 TimeSpan.FromMinutes 30.,
                 TimeSpan.FromHours 8.,
@@ -440,7 +443,7 @@ let private staleStatusOnly (database: PostgresFixture.Database) =
                         AuthenticatedAt = now
                     }
                 ),
-                (fun credential ->
+                (fun _ credential ->
                     match credential with
                     | BrowserCredential.Protected _ ->
                         evidence <- Some credential
@@ -652,14 +655,7 @@ let private retrieveRenewAndAdmittedWork (database: PostgresFixture.Database) =
             use! _issuedForRetrieval = firstClient.GetAsync "https://localhost/issue"
             use! connection = database.OwnerSource.OpenConnectionAsync()
 
-            let! rows =
-                DatabaseSession.rows
-                    connection
-                    "SELECT session_key FROM claimgrind.sessions WHERE principal_key=$1"
-                    [| box (PrincipalKey.naturalKey actor) |]
-                    token
-
-            let key = DatabaseSession.value<string> 0 (List.exactlyOne rows)
+            let key = SessionHosts.issuedKey (PrincipalKey.naturalKey actor)
 
             let firstStore =
                 first.Services
@@ -683,7 +679,7 @@ let private retrieveRenewAndAdmittedWork (database: PostgresFixture.Database) =
             let! _ =
                 DatabaseSession.rows
                     connection
-                    "SELECT session_key FROM claimgrind.sessions WHERE session_key=$1 FOR UPDATE"
+                    "SELECT key_digest FROM claimgrind.sessions WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex') FOR UPDATE"
                     [| box key |]
                     token
 
@@ -700,21 +696,14 @@ let private retrieveRenewAndAdmittedWork (database: PostgresFixture.Database) =
             Expect.isNull missing "Retrieval after revocation commit refuses the old ticket"
             use! issued = firstClient.GetAsync "https://localhost/issue"
 
-            let! rows =
-                DatabaseSession.rows
-                    connection
-                    "SELECT session_key FROM claimgrind.sessions WHERE principal_key=$1"
-                    [| box (PrincipalKey.naturalKey actor) |]
-                    token
-
-            let key = DatabaseSession.value<string> 0 (List.exactlyOne rows)
+            let key = SessionHosts.issuedKey (PrincipalKey.naturalKey actor)
             let! ticket = firstStore.RetrieveAsync key
             use! held = connection.BeginTransactionAsync()
 
             let! _ =
                 DatabaseSession.rows
                     connection
-                    "SELECT session_key FROM claimgrind.sessions WHERE session_key=$1 FOR UPDATE"
+                    "SELECT key_digest FROM claimgrind.sessions WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex') FOR UPDATE"
                     [| box key |]
                     token
 
@@ -740,20 +729,13 @@ let private retrieveRenewAndAdmittedWork (database: PostgresFixture.Database) =
 
             use! mismatched = firstClient.GetAsync "https://localhost/issue"
 
-            let! rows =
-                DatabaseSession.rows
-                    connection
-                    "SELECT session_key FROM claimgrind.sessions WHERE principal_key=$1"
-                    [| box (PrincipalKey.naturalKey actor) |]
-                    token
-
-            let mismatchedKey = DatabaseSession.value<string> 0 (List.exactlyOne rows)
+            let mismatchedKey = SessionHosts.issuedKey (PrincipalKey.naturalKey actor)
             let other = principal "metadata-other"
 
             let! _ =
                 DatabaseSession.execute
                     connection
-                    "UPDATE claimgrind.sessions SET principal_key=$2 WHERE session_key=$1"
+                    "UPDATE claimgrind.sessions SET principal_key=$2 WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex')"
                     [| box mismatchedKey; box (PrincipalKey.naturalKey other) |]
                     token
 
@@ -769,14 +751,7 @@ let private retrieveRenewAndAdmittedWork (database: PostgresFixture.Database) =
             Expect.isNull absent "Metadata mismatch removes the invalid ticket"
             use! _current = firstClient.GetAsync "https://localhost/issue"
 
-            let! rows =
-                DatabaseSession.rows
-                    connection
-                    "SELECT session_key FROM claimgrind.sessions WHERE principal_key=$1"
-                    [| box (PrincipalKey.naturalKey actor) |]
-                    token
-
-            let currentKey = DatabaseSession.value<string> 0 (List.exactlyOne rows)
+            let currentKey = SessionHosts.issuedKey (PrincipalKey.naturalKey actor)
             let! validTicket = firstStore.RetrieveAsync currentKey
 
             let otherTicket =
@@ -795,7 +770,7 @@ let private retrieveRenewAndAdmittedWork (database: PostgresFixture.Database) =
             let! _ =
                 DatabaseSession.execute
                     connection
-                    "UPDATE claimgrind.sessions SET protected_ticket=(SELECT protected_ticket FROM claimgrind.sessions WHERE session_key=$2) WHERE session_key=$1"
+                    "UPDATE claimgrind.sessions SET protected_ticket=(SELECT protected_ticket FROM claimgrind.sessions WHERE key_digest=encode(sha256(convert_to($2,'UTF8')),'hex')) WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex')"
                     [| box currentKey; box otherKey |]
                     token
 

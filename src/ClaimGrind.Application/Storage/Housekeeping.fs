@@ -42,17 +42,10 @@ module internal Housekeeping =
                     do! SessionRows.pruneResults connection instant token
                     do! SessionRows.pruneFlows connection instant token
 
-                    let sessionsSql =
-                        "WITH candidates AS MATERIALIZED (SELECT session_key FROM claimgrind.sessions WHERE "
-                        + SessionRows.expiredPredicate
-                        + " ORDER BY absolute_expiry,session_key LIMIT $2 FOR UPDATE SKIP LOCKED), deleted AS (DELETE FROM claimgrind.sessions s USING candidates c WHERE s.session_key=c.session_key AND "
-                        + SessionRows.expiredPredicate
-                        + " RETURNING 1) SELECT count(*) FROM deleted"
-
                     let! sessions =
                         DatabaseSession.rows
                             connection
-                            sessionsSql
+                            "SELECT claimgrind.end_expired_sessions($1,$2)"
                             [| box instant; box limit |]
                             token
 

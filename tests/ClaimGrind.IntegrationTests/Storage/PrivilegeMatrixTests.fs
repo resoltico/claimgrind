@@ -51,9 +51,23 @@ let private expected: (string * string * string * string) list =
         "column", "browser_flow_order.termination_floor", "claimgrind_runtime", "UPDATE"
         "column", "credential_publications.confirmed_at", "claimgrind_runtime", "UPDATE"
         "column", "credential_publications.generation", "claimgrind_runtime", "UPDATE"
-        "column", "sessions.last_activity", "claimgrind_runtime", "UPDATE"
-        "column", "sessions.protected_ticket", "claimgrind_runtime", "UPDATE"
         "function", "claimgrind.advance_expiry_frontier(bigint)", "claimgrind_runtime", "EXECUTE"
+        "function", "claimgrind.claim_session(text)", "claimgrind_runtime", "EXECUTE"
+        "function",
+        "claimgrind.create_session(text,text,bytea,uuid,uuid,bigint,timestamp with time zone,timestamp with time zone,double precision)",
+        "claimgrind_runtime",
+        "EXECUTE"
+        "function",
+        "claimgrind.end_expired_sessions(timestamp with time zone,integer)",
+        "claimgrind_runtime",
+        "EXECUTE"
+        "function", "claimgrind.end_principal_sessions(text[])", "claimgrind_runtime", "EXECUTE"
+        "function", "claimgrind.end_sessions(text[])", "claimgrind_runtime", "EXECUTE"
+        "function", "claimgrind.renew_session(text,bytea)", "claimgrind_runtime", "EXECUTE"
+        "function",
+        "claimgrind.touch_session(text,timestamp with time zone)",
+        "claimgrind_runtime",
+        "EXECUTE"
         "function",
         "claimgrind.append_operation(uuid,bigint,bytea,bytea,smallint,uuid,uuid,timestamp with time zone,date,text,text,jsonb,jsonb,jsonb,bytea,bytea,bytea)",
         "claimgrind_runtime",
@@ -149,8 +163,6 @@ let private expected: (string * string * string * string) list =
         "table", "session_termination_results", "claimgrind_runtime", "DELETE"
         "table", "session_termination_results", "claimgrind_runtime", "INSERT"
         "table", "session_termination_results", "claimgrind_runtime", "SELECT"
-        "table", "sessions", "claimgrind_runtime", "DELETE"
-        "table", "sessions", "claimgrind_runtime", "INSERT"
         "table", "sessions", "claimgrind_runtime", "SELECT"
         // Administration: no ownership, no TRIGGER or TRUNCATE, no seal read, operator append only.
         "column", "browser_flow_order.position", "claimgrind_admin", "UPDATE"

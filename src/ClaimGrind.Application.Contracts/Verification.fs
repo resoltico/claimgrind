@@ -58,6 +58,9 @@ type VerificationFinding =
     /// The register is behind, or no longer holds, the ledger position the recovery witness
     /// anchored, as after a volume or snapshot rollback or rewritten history.
     | LedgerAnchor
+    /// A ledger entry records a database login other than the one its kind of authority appends
+    /// through: the runtime login for application operations, administration for operator ones.
+    | LedgerAttribution
 
 [<RequireQualifiedAccess>]
 type AttachmentEvidenceIssue =

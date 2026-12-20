@@ -286,6 +286,13 @@ let private updateRoot =
 let private rootParameters (parameters: (obj | null) array) =
     Array.append [| parameters[1] |] parameters[2..11]
 
+let private attested (root: OperationRoot) =
+    LedgerAttestation.digest
+        (EntryHash.toBytes root.Hash)
+        (match root.Header.Authority with
+         | Authority.Actor _ -> LedgerAttestation.applicationLogin
+         | Authority.Operator -> LedgerAttestation.operatorLogin)
+
 /// The rewrite holds the ledger signing key too, so it reaches the semantic check it targets.
 let private replaceRoot connection cipher (signer: LedgerSigningKey) (root: OperationRoot) =
     task {
@@ -298,7 +305,7 @@ let private replaceRoot connection cipher (signer: LedgerSigningKey) (root: Oper
             DatabaseSession.execute
                 connection
                 "UPDATE claimgrind.ledger SET signature=$2 WHERE sequence=$1"
-                [| parameters[1]; box (signer.Sign(EntryHash.toBytes root.Hash)) |]
+                [| parameters[1]; box (signer.Sign(attested root)) |]
                 token
 
         let! _ =

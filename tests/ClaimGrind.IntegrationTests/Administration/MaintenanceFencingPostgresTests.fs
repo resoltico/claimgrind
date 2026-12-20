@@ -186,7 +186,7 @@ let private snapshot (database: PostgresFixture.Database) =
         let! rows =
             DatabaseSession.rows
                 connection
-                "SELECT jsonb_build_object('actors',(SELECT jsonb_agg(to_jsonb(a) ORDER BY actor_id) FROM claimgrind.actors a),'grants',(SELECT jsonb_agg(to_jsonb(g) ORDER BY granted_sequence,granted_effect_index) FROM claimgrind.grants g),'cases',(SELECT jsonb_agg(to_jsonb(c) ORDER BY case_id) FROM claimgrind.cases c),'work',(SELECT jsonb_agg(to_jsonb(w) ORDER BY case_id) FROM claimgrind.case_work w),'notes',(SELECT jsonb_agg(to_jsonb(n) ORDER BY note_id) FROM claimgrind.notes n),'payments',(SELECT jsonb_agg(to_jsonb(p) ORDER BY payment_id) FROM claimgrind.case_payments p),'reminders',(SELECT jsonb_agg(to_jsonb(r) ORDER BY reminder_id) FROM claimgrind.reminders r),'sessions',(SELECT jsonb_agg(to_jsonb(s) ORDER BY session_key) FROM claimgrind.sessions s),'head',(SELECT to_jsonb(h) FROM claimgrind.ledger_head h))::text"
+                "SELECT jsonb_build_object('actors',(SELECT jsonb_agg(to_jsonb(a) ORDER BY actor_id) FROM claimgrind.actors a),'grants',(SELECT jsonb_agg(to_jsonb(g) ORDER BY granted_sequence,granted_effect_index) FROM claimgrind.grants g),'cases',(SELECT jsonb_agg(to_jsonb(c) ORDER BY case_id) FROM claimgrind.cases c),'work',(SELECT jsonb_agg(to_jsonb(w) ORDER BY case_id) FROM claimgrind.case_work w),'notes',(SELECT jsonb_agg(to_jsonb(n) ORDER BY note_id) FROM claimgrind.notes n),'payments',(SELECT jsonb_agg(to_jsonb(p) ORDER BY payment_id) FROM claimgrind.case_payments p),'reminders',(SELECT jsonb_agg(to_jsonb(r) ORDER BY reminder_id) FROM claimgrind.reminders r),'sessions',(SELECT jsonb_agg(to_jsonb(s) ORDER BY key_digest) FROM claimgrind.sessions s),'head',(SELECT to_jsonb(h) FROM claimgrind.ledger_head h))::text"
                 [||]
                 token
 
@@ -240,7 +240,7 @@ let private queuedCommand rebuild (database: PostgresFixture.Database) =
             store.Create(
                 principal,
                 None,
-                (fun _ -> [| 1uy |]),
+                (fun _ _ -> [| 1uy |]),
                 None,
                 TimeSpan.FromMinutes 30.,
                 TimeSpan.FromHours 8.,

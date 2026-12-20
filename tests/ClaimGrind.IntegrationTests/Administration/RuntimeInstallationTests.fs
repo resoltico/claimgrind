@@ -188,7 +188,7 @@ let private retarget () =
                     correct.Create(
                         SessionResults.principal,
                         None,
-                        (fun _ -> [| 1uy |]),
+                        (fun _ _ -> [| 1uy |]),
                         None,
                         TimeSpan.FromMinutes 5.,
                         TimeSpan.FromHours 1.,
@@ -208,7 +208,7 @@ let private retarget () =
                                 runtime.Sessions.Create(
                                     SessionResults.principal,
                                     None,
-                                    (fun _ -> [| 2uy |]),
+                                    (fun _ _ -> [| 2uy |]),
                                     None,
                                     TimeSpan.FromMinutes 5.,
                                     TimeSpan.FromHours 1.,
@@ -225,8 +225,8 @@ let private retarget () =
                                 runtime.Sessions.Renew(
                                     session.Value,
                                     SessionResults.principal,
-                                    [| 2uy |],
-                                    (fun _ -> true),
+                                    (fun _ -> [| 2uy |]),
+                                    (fun _ _ -> true),
                                     token
                                 ) in
 
@@ -251,7 +251,7 @@ let private retarget () =
                 let! _ =
                     DatabaseSession.execute
                         seed
-                        "INSERT INTO claimgrind.sessions(session_key,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) VALUES(repeat('a',64),decode('01','hex'),1,clock_timestamp()-interval '3 hours',clock_timestamp()-interval '1 hour',clock_timestamp()-interval '2 hours',1800,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation))"
+                        "INSERT INTO claimgrind.sessions(key_digest,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) VALUES(repeat('a',64),decode('01','hex'),2,clock_timestamp()-interval '3 hours',clock_timestamp()-interval '1 hour',clock_timestamp()-interval '2 hours',1800,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation))"
                         [||]
                         token
 
@@ -305,7 +305,7 @@ let private retarget () =
                 let! preserved =
                     DatabaseSession.rows
                         check
-                        "SELECT (SELECT count(*) FROM claimgrind.sessions WHERE session_key=repeat('a',64)),expired_before_ticks FROM claimgrind.ledger_head WHERE singleton"
+                        "SELECT (SELECT count(*) FROM claimgrind.sessions WHERE key_digest=repeat('a',64)),expired_before_ticks FROM claimgrind.ledger_head WHERE singleton"
                         [||]
                         token
 

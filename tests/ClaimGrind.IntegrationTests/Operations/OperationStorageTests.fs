@@ -18,9 +18,16 @@ open ClaimGrind.TestSupport.StoreFixtures
 
 
 /// Direct append arguments sealed with the fixture's ledger key, so storage reaches the structural
-/// check a test targets. Storage seals only the entry hash; mutating other arguments keeps the seal.
+let private attested (root: OperationRoot) =
+    LedgerAttestation.digest
+        (EntryHash.toBytes root.Hash)
+        (match root.Header.Authority with
+         | Authority.Actor _ -> LedgerAttestation.applicationLogin
+         | Authority.Operator -> LedgerAttestation.operatorLogin)
+
+/// check a test targets. Storage seals only the entry hash and login; mutating other arguments keeps the seal.
 let private sealedParameters cipher (root: OperationRoot) =
-    let hash = EntryHash.toBytes root.Hash
+    let hash = attested root
 
     Array.append
         (OperationStorage.parameters cipher root)
@@ -162,7 +169,7 @@ let private storage () =
 
             use connection =
                 match root.Header.Authority with
-                | Authority.Operator -> database.OwnerSource.OpenConnection()
+                | Authority.Operator -> database.AdminSource.OpenConnection()
                 | Authority.Actor _ -> database.RuntimeSource.OpenConnection()
 
             use transaction = connection.BeginTransaction()

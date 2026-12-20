@@ -29,6 +29,10 @@ type internal RecordCorruptException(reason: string) =
 type internal LedgerSignatureException() =
     inherit RecordCorruptException("A ledger entry signature does not verify.")
 
+/// A ledger entry that records a login other than the one its authority appends through.
+type internal LedgerAttributionException() =
+    inherit RecordCorruptException("A ledger entry records an unexpected appending login.")
+
 /// Rows share an immutable column lookup for their result set and own their captured values.
 type internal NamedRow private (ordinals: Dictionary<string, int>, values: obj array) =
     member _.TryValue name =

@@ -322,21 +322,32 @@ let private ticketPayloads (fixture: PublishedFixture.Fixture) =
 
         use! connection = source.OpenConnectionAsync()
 
+        // The row facts each ticket is sealed to, written out here independently of the writer.
         use command =
             new NpgsqlCommand(
-                "SELECT session_key,protected_ticket FROM claimgrind.sessions",
+                """SELECT s.key_digest,s.principal_key,i.installation_id::text,s.recovery_generation::text,
+                          coalesce(s.credential_actor::text,'-'),coalesce(s.credential_generation::text,'-'),
+                          (extract(epoch FROM s.absolute_expiry)*1000)::bigint::text,s.idle_seconds,s.protected_ticket
+                   FROM claimgrind.sessions s CROSS JOIN claimgrind.installation i""",
                 connection
             )
 
         use! reader = command.ExecuteReaderAsync()
-        let rows = ResizeArray<string * byte array>()
+        let rows = ResizeArray<string * string array * byte array>()
         let mutable reading = true
 
         while reading do
             let! found = reader.ReadAsync()
 
             if found then
-                rows.Add((reader.GetString 0, reader.GetFieldValue<byte array> 1))
+                let idle =
+                    BitConverter
+                        .DoubleToInt64Bits(reader.GetDouble 7)
+                        .ToString(Globalization.CultureInfo.InvariantCulture)
+
+                let purposes = Array.append (Array.init 7 reader.GetString) [| idle |]
+
+                rows.Add((reader.GetString 0, purposes, reader.GetFieldValue<byte array> 8))
             else
                 reading <- false
 
@@ -352,13 +363,19 @@ let private keyRingServices (fixture: PublishedFixture.Fixture) directory =
 let private keyRingProvider fixture directory =
     (keyRingServices fixture directory).GetRequiredService<IDataProtectionProvider>()
 
-let private ticketBoundary (fixture: PublishedFixture.Fixture) sessionKey (payload: byte array) =
+let private ticketBoundary
+    (fixture: PublishedFixture.Fixture)
+    (keyDigest: string)
+    (purposes: string array)
+    (payload: byte array)
+    =
     // An independent reader still needs the installation key: the ring is sealed at rest.
     let provider =
         keyRingProvider fixture fixture.WebEnvironment["CLAIMGRIND_WEB_KEY_RING_DIRECTORY"]
 
     let clear =
-        provider.CreateProtector("ClaimGrind.Server.DatabaseSessionTicket.1").Unprotect payload
+        provider.CreateProtector("ClaimGrind.Server.DatabaseSessionTicket.2", purposes).Unprotect
+            payload
 
     let idToken =
         try
@@ -409,18 +426,22 @@ let private ticketBoundary (fixture: PublishedFixture.Fixture) sessionKey (paylo
         match browser.Principal.Claims |> Seq.toList with
         | [ claim ] ->
             claim.Type = "Microsoft.AspNetCore.Authentication.Cookies-SessionId"
-            && claim.Value = sessionKey
+            && Convert.ToHexStringLower(SHA256.HashData(Text.Encoding.UTF8.GetBytes claim.Value)) =
+                keyDigest
             && browser.Properties.Items.Count = 0
         | _ -> false
 
-    Expect.isTrue lookupOnly "The cookie ticket carries only the database session lookup key"
+    Expect.isTrue
+        lookupOnly
+        "The cookie ticket carries only the session lookup key, and the row keeps only its digest"
+
     idToken
 
 let private newKeyProtectsTicket (fixture: PublishedFixture.Fixture) keyId oldPayload =
     task {
         let! payloads = ticketPayloads fixture
         Expect.equal payloads.Length 2 "Both independently protected live session rows are present"
-        let newer = payloads |> List.map snd |> List.filter ((<>) oldPayload)
+        let newer = payloads |> List.filter (fun (_, _, payload) -> payload <> oldPayload)
         Expect.equal newer.Length 1 "Only the new ticket differs from the preserved original row"
         let directory = Path.Combine(fixture.Directory, "new-key-only")
 
@@ -440,10 +461,14 @@ let private newKeyProtectsTicket (fixture: PublishedFixture.Fixture) keyId oldPa
 
             let provider = keyRingProvider fixture directory
             // These persisted purpose names are deliberately asserted independently of the writer.
-            let protector =
-                provider.CreateProtector("ClaimGrind.Server.DatabaseSessionTicket.1")
+            let _, newerPurposes, newerPayload = newer.Head
+            let old = payloads |> List.find (fun (_, _, payload) -> payload = oldPayload)
+            let _, oldPurposes, _ = old
 
-            let clear = protector.Unprotect newer.Head
+            let protector =
+                provider.CreateProtector("ClaimGrind.Server.DatabaseSessionTicket.2", newerPurposes)
+
+            let clear = protector.Unprotect newerPayload
 
             try
                 Expect.isNotNull
@@ -453,7 +478,12 @@ let private newKeyProtectsTicket (fixture: PublishedFixture.Fixture) keyId oldPa
                 CryptographicOperations.ZeroMemory clear
 
             Expect.throwsT<CryptographicException>
-                (fun () -> protector.Unprotect oldPayload |> ignore)
+                (fun () ->
+                    provider
+                        .CreateProtector("ClaimGrind.Server.DatabaseSessionTicket.2", oldPurposes)
+                        .Unprotect
+                        oldPayload
+                    |> ignore)
                 "The old live ticket independently requires a retained old key"
         finally
             Directory.Delete(directory, true)
@@ -463,8 +493,8 @@ let private rollover (fixture: PublishedFixture.Fixture) before =
     task {
         let! originalPayloads = ticketPayloads fixture
         Expect.equal originalPayloads.Length 1 "One original protected ticket precedes rollover"
-        let originalKey, originalTicket = originalPayloads.Head
-        let idToken = ticketBoundary fixture originalKey originalTicket
+        let originalDigest, originalPurposes, originalTicket = originalPayloads.Head
+        let idToken = ticketBoundary fixture originalDigest originalPurposes originalTicket
 
         let directory =
             DirectoryInfo fixture.WebEnvironment["CLAIMGRIND_WEB_KEY_RING_DIRECTORY"]

@@ -19,10 +19,30 @@ let principal =
     |> Result.toOption
     |> Option.get
 
+/// Synthetic row facts for storage fakes; real rows supply their own.
+let binding (principal: ClaimGrind.Domain.PrincipalKey) =
+    {
+        KeyDigest = String.replicate 64 "0"
+        PrincipalKey = ClaimGrind.Domain.PrincipalKey.naturalKey principal
+        Installation = System.Guid.Empty
+        RecoveryGeneration = System.Guid.Empty
+        CredentialActor = None
+        CredentialGeneration = None
+        AbsoluteExpiry = System.DateTimeOffset.UnixEpoch.AddYears 100
+        IdleSeconds = 1800.
+    }
+
 let stored payload =
     {
-        StoredSessionTicket.PrincipalKey = ClaimGrind.Domain.PrincipalKey.naturalKey principal
+        StoredSessionTicket.Binding = binding principal
         Payload = payload
+    }
+
+/// What a storage fake keeps when the adapter seals a status-only ticket for a principal.
+let statusTicket principal (protect: SessionBinding -> BrowserCredential -> byte array) =
+    {
+        StoredSessionTicket.Binding = binding principal
+        Payload = protect (binding principal) BrowserCredential.StatusOnly
     }
 
 let payload (pending: Task<SessionChanges<StoredSessionTicket option>>) =

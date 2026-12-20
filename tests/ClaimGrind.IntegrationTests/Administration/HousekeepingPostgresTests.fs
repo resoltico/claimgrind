@@ -19,7 +19,7 @@ let private seed database count =
         do!
             sql
                 database
-                "INSERT INTO claimgrind.sessions(session_key,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) SELECT lpad(to_hex(n),64,'0'),decode('01','hex'),1,clock_timestamp()-interval '3 hours',clock_timestamp()-interval '1 hour',clock_timestamp()-interval '2 hours',1800,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation) FROM generate_series(1,$1) n"
+                "INSERT INTO claimgrind.sessions(key_digest,protected_ticket,payload_version,created_at,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation) SELECT lpad(to_hex(n),64,'0'),decode('01','hex'),2,clock_timestamp()-interval '3 hours',clock_timestamp()-interval '1 hour',clock_timestamp()-interval '2 hours',1800,repeat('b',64),(SELECT generation FROM claimgrind.recovery_generation) FROM generate_series(1,$1) n"
                 [| box count |]
 
         do!
@@ -52,7 +52,7 @@ let private lockedRenewal (database: PostgresFixture.Database) =
         let! _ =
             DatabaseSession.rows
                 holder
-                "SELECT session_key FROM claimgrind.sessions WHERE session_key=lpad('1',64,'0') FOR UPDATE"
+                "SELECT key_digest FROM claimgrind.sessions WHERE key_digest=lpad('1',64,'0') FOR UPDATE"
                 [||]
                 token
 
@@ -79,7 +79,7 @@ let private lockedRenewal (database: PostgresFixture.Database) =
         let! _ =
             DatabaseSession.execute
                 holder
-                "UPDATE claimgrind.sessions SET absolute_expiry=clock_timestamp()+interval '1 hour',last_activity=clock_timestamp() WHERE session_key=lpad('1',64,'0'); UPDATE claimgrind.access_request SET last_seen=clock_timestamp() WHERE subject='expired-1'"
+                "UPDATE claimgrind.sessions SET absolute_expiry=clock_timestamp()+interval '1 hour',last_activity=clock_timestamp() WHERE key_digest=lpad('1',64,'0'); UPDATE claimgrind.access_request SET last_seen=clock_timestamp() WHERE subject='expired-1'"
                 [||]
                 token
 

@@ -28,7 +28,7 @@ BEGIN
   compartments:=jsonb_build_array(jsonb_build_object('ordinal',0,'owner',jsonb_build_object('kind',CASE a WHEN 'FAMILY' THEN 'FAMILY' ELSE 'PROFILE' END,'id',aggregate_id),'commitment',repeat('11',32),'nonce',lpad(to_hex(n),152,'0'),'nonceFingerprint',lpad(to_hex(n),64,'0'),'payload',repeat('a5',46)));
  END IF;
  hash:=decode(lpad(to_hex(n),64,'0'),'hex');
- PERFORM claimgrind.append_operation(i,n,h.entry_hash,hash,p_format,gen_random_uuid(),'00000000-0000-4000-8000-000000000001',clock_timestamp(),CASE a WHEN 'PERSON' THEN NULL ELSE DATE '2026-11-16' END,a,'sample.change',jsonb_build_object('binding','{}'::jsonb,'retained','{}'::jsonb),jsonb_build_array(effect),compartments,NULL,decode(repeat('00',64),'hex'),claimgrind.hmac_sha256(decode('SEAL_KEY_HEX','hex'),hash));
+ PERFORM claimgrind.append_operation(i,n,h.entry_hash,hash,p_format,gen_random_uuid(),'00000000-0000-4000-8000-000000000001',clock_timestamp(),CASE a WHEN 'PERSON' THEN NULL ELSE DATE '2026-11-16' END,a,'sample.change',jsonb_build_object('binding','{}'::jsonb,'retained','{}'::jsonb),jsonb_build_array(effect),compartments,NULL,decode(repeat('00',64),'hex'),claimgrind.hmac_sha256(decode('SEAL_KEY_HEX','hex'),sha256(convert_to('claimgrind ledger entry v2','UTF8')||'\x00'::bytea||hash||convert_to('claimgrind_runtime','UTF8'))));
 END;
 $$;
 -- Test-only: the synthetic seal lets storage reach the structural check each case targets.
