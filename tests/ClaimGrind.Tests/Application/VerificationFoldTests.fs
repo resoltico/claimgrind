@@ -195,7 +195,7 @@ let tests =
                         |> Compartment.content
                         |> Option.get
                         |> fst
-                        |> Convert.ToHexString
+                        |> Fold.nonceKey
 
                     let reused =
                         { state with

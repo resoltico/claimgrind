@@ -31,17 +31,23 @@ type internal FoldState =
         Principals: Map<PrincipalKey, Set<ActorId>>
         Parts: Map<CompartmentOwner, Map<PartKind * Guid, PartChange>>
         Origins: Map<PartKind * Guid, SubjectStamp>
-        PartOwners: Map<PartKind * Guid, CompartmentOwner>
         Summaries: Map<CaseId, Attribution>
         ReportDates: Map<CaseId, CaseReportDates>
         Accepted: Set<OperationId>
         NaturalKeys: Map<PartKind * string, Guid>
-        Nonces: Set<string>
+        /// Each accepted compartment nonce, by Fold.nonceKey.
+        Nonces: Set<UInt128>
         Missing: Map<CompartmentOwner, EffectPosition list>
         Present: Map<CompartmentOwner, EffectPosition list>
     }
 
 module internal Fold =
+    /// A nonce's fixed-size identity: the first 128 bits of its SHA-256. Equal nonces always have
+    /// equal keys, and distinct nonces share one only through a SHA-256 collision.
+    let nonceKey (nonce: byte array) =
+        let digest = Security.Cryptography.SHA256.HashData nonce
+        Buffers.Binary.BinaryPrimitives.ReadUInt128BigEndian(ReadOnlySpan digest)
+
     let initial =
         {
             Head = LedgerPosition.genesis
@@ -50,7 +56,6 @@ module internal Fold =
             Principals = Map.empty
             Parts = Map.empty
             Origins = Map.empty
-            PartOwners = Map.empty
             Summaries = Map.empty
             ReportDates = Map.empty
             Accepted = Set.empty
@@ -279,7 +284,6 @@ module internal Fold =
                             Ok
                                 { state with
                                     Parts = Map.add owner (Map.add key change parts) state.Parts
-                                    PartOwners = Map.add key owner state.PartOwners
                                     Origins =
                                         if Map.containsKey key state.Origins then
                                             state.Origins
@@ -351,7 +355,7 @@ module internal Fold =
         |> List.fold
             (fun result (change: PartChange) ->
                 result
-                |> Result.bind (fun (parts, owners) ->
+                |> Result.bind (fun (parts, added) ->
                     let key = change.Kind, change.PartId
 
                     let owner = PartChange.owner change
@@ -362,17 +366,18 @@ module internal Fold =
                         |> Option.map _.Revision
                         |> Option.defaultValue Revision.zero
 
+                    // A known part sits in exactly one owner's parts, which are never removed,
+                    // so a part keeps its owner when it is new or already among this owner's.
+                    let known = Map.containsKey key state.Origins || Set.contains key added
+
                     if
-                        (Map.tryFind key owners |> Option.forall ((=) owner))
+                        (not known || Map.containsKey key owned)
                         && PartChange.successor prior change.Revision
                     then
-                        Ok(
-                            Map.add owner (Map.add key change owned) parts,
-                            Map.add key owner owners
-                        )
+                        Ok(Map.add owner (Map.add key change owned) parts, Set.add key added)
                     else
                         Error(FoldProblem.State RecordViolation.InvalidRevisionSequence)))
-            (Ok(state.Parts, state.PartOwners))
+            (Ok(state.Parts, Set.empty))
         |> Result.map ignore
 
     let private rejected =
@@ -549,7 +554,7 @@ module internal Fold =
                             let nonces =
                                 record.Root.Structure.Compartments
                                 |> List.choose (
-                                    Compartment.content >> Option.map (fst >> Convert.ToHexString)
+                                    Compartment.content >> Option.map (fst >> nonceKey)
                                 )
 
                             if

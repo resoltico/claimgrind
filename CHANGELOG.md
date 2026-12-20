@@ -46,6 +46,7 @@
 - Browser session tickets are sealed to their own database row, and the runtime login can no longer write session rows directly (GHSA-cx38-f752-cj5p).
 - Credential publications are written only through a definer at the database clock, so the runtime login cannot backdate when an identity became usable (GHSA-vqpf-mg96-4q4m).
 - Access requests carry a writer-held MAC; a request planted or rewritten with the runtime login is neither listed to owners nor shown as pending (GHSA-vqpf-mg96-4q4m).
+- A person's `authorityVersion` comes from authenticated history, so rewritten stored grant values no longer move it.
 - Evaluation CAs admit only `localhost` with its subdomains and exactly `postgres` and `witness`, last 31 days, and lose their key once setup ends or fails.
 - The evaluation realm temporarily locks accounts after repeated failed logins and disables full scope on its clients.
 - Access, the last-Owner check, assignee choices and digest delivery follow accepted history; altered `actors` or `grants` rows fail the request instead of granting access.

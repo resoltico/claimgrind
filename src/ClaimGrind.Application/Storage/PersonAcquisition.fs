@@ -25,6 +25,8 @@ module internal PersonAcquisition =
             Sequence: int64
             Operation: Guid
             Person: Person
+            /// The latest sequence at which an authenticated change of this person carried grants.
+            AuthorityVersion: int64
         }
 
     /// Folds by installation and person at the latest accepted revision they cover. Accepted
@@ -80,7 +82,13 @@ module internal PersonAcquisition =
             tx.CancellationToken
 
     /// The person as complete accepted history defines it, from authenticated records.
-    let private folded (tx: ReadTx) id =
+    let private grantVersion version (change: PartChange) =
+        match change.Value with
+        | PartValue.Person value when not value.Grants.IsEmpty ->
+            max version (Sequence.value (EffectPosition.sequence change.Stamp.Position))
+        | _ -> version
+
+    let private foldedEntry (tx: ReadTx) id =
         task {
             let key = struct (tx.InstallationId, ActorId.value id)
 
@@ -99,7 +107,7 @@ module internal PersonAcquisition =
                     && DatabaseSession.value<int64> 1 first = fold.Sequence
                     && DatabaseSession.value<Guid> 2 first = fold.Operation
                     ->
-                    Threading.Tasks.Task.FromResult(Some fold.Person, rest)
+                    Threading.Tasks.Task.FromResult(Some fold, rest)
                 | None, rows -> Threading.Tasks.Task.FromResult(None, rows)
                 | Some _, _ ->
                     folds.TryRemove key |> ignore
@@ -110,12 +118,12 @@ module internal PersonAcquisition =
                     }
 
             match start, rows with
-            | Some person, [] -> return person
+            | Some fold, [] -> return fold
             | _ ->
                 let! changes = changes tx id rows
 
                 let person =
-                    Person.extend start changes
+                    Person.extend (start |> Option.map _.Person) changes
                     |> Result.defaultWith (fun _ ->
                         corrupt "Person history does not fold to a valid person.")
 
@@ -124,19 +132,34 @@ module internal PersonAcquisition =
                 if folds.Count >= foldCapacity then
                     folds.Clear()
 
-                folds[key] <-
+                let fold =
                     {
                         Revision = DatabaseSession.value<int64> 0 last
                         Sequence = DatabaseSession.value<int64> 1 last
                         Operation = DatabaseSession.value<Guid> 2 last
                         Person = person
+                        AuthorityVersion =
+                            changes
+                            |> List.fold
+                                grantVersion
+                                (start |> Option.map _.AuthorityVersion |> Option.defaultValue 0L)
                     }
 
-                return person
+                folds[key] <- fold
+                return fold
+        }
+
+    let private folded tx id =
+        task {
+            let! fold = foldedEntry tx id
+            return fold.Person
         }
 
     /// Enabled human installation Owners as accepted history defines them, independent of the
     /// access projections. Candidates are people any accepted change granted or revoked Owner.
+    /// The stored grants only select candidates; each is folded from authenticated records, so a
+    /// rewritten grant fails authentication or hides an owner. Hiding one lowers the count, which
+    /// only makes protectOwner refuse more; full verification reports the rewrite.
     let enabledHumanOwners (tx: ReadTx) =
         task {
             let! rows =
@@ -291,18 +314,11 @@ module internal PersonAcquisition =
             | _ -> return corrupt "A natural person key has multiple owners."
         }
 
+    /// The latest sequence whose authenticated change of the person carried grants.
     let authorityVersion (tx: ReadTx) actor =
         task {
-            let! rows =
-                DatabaseSession.rows
-                    tx.Connection
-                    """SELECT coalesce(max(operation_sequence),0)
-                       FROM claimgrind.ledger_effects
-                       WHERE part_kind='PERSON' AND part_id=$1 AND jsonb_array_length(retained->'grants')>0"""
-                    [| box (ActorId.value actor) |]
-                    tx.CancellationToken
-
-            return DatabaseSession.value<int64> 0 (List.exactlyOne rows)
+            let! fold = foldedEntry tx actor
+            return fold.AuthorityVersion
         }
 
     let reservedKeys (tx: ReadTx) actor =

@@ -55,6 +55,7 @@
     <Compile Include="Application/FullAuditScheduleTests.fs" />
     <Compile Include="Application/OperationReplayTests.fs" />
     <Compile Include="Application/FoldGrowthTests.fs" />
+    <Compile Include="Application/FoldOwnershipTests.fs" />
     <Compile Include="Domain/RepresentationTests.fs" />
     <Compile Include="Domain/AttachmentPolicyTests.fs" />
     <Compile Include="Contract/FinancialStateCodecTests.fs" />

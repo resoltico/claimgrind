@@ -117,7 +117,8 @@ let uniqueNonce (number: int) =
     BitConverter.TryWriteBytes(Span(nonce, 0, 4), number) |> ignore
     nonce
 
-let buildWithNonce nonce mutate (state: FoldState) number requester token binding values =
+/// The record an entry would carry, with its changes passed through `mutate`, not yet folded.
+let recordWithNonce nonce mutate (state: FoldState) number requester token binding values =
     let id = operation number
 
     let selected =
@@ -183,6 +184,12 @@ let buildWithNonce nonce mutate (state: FoldState) number requester token bindin
         RetainedOperation.create header declaration.Id binding values changes (fun () ->
             nonce number)
         |> required
+
+    record, changes
+
+let buildWithNonce nonce mutate (state: FoldState) number requester token binding values =
+    let record, changes =
+        recordWithNonce nonce mutate state number requester token binding values
 
     let next = Fold.apply state changes |> required
 
