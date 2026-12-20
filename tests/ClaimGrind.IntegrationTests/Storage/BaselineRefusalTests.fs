@@ -197,7 +197,7 @@ let private incompatibleWitness identity =
                     WitnessPrimary.read connection token)
                 |> Async.AwaitTask
 
-            let! before = dump earlier |> Async.AwaitTask
+            let! before = dump earlier.Container |> Async.AwaitTask
             let! mainBefore = dump database.Container |> Async.AwaitTask
 
             let! opened =
@@ -257,7 +257,7 @@ let private incompatibleWitness identity =
 
             Expect.isTrue restoreRefused "Earlier witness cannot supply restore evidence"
 
-            let! after = dump earlier |> Async.AwaitTask
+            let! after = dump earlier.Container |> Async.AwaitTask
             let! mainAfter = dump database.Container |> Async.AwaitTask
             Expect.equal after before "Earlier witness remains byte-identical"
             Expect.equal mainAfter mainBefore "No change to the final primary"

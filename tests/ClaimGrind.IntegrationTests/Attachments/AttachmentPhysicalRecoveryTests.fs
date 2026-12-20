@@ -1139,12 +1139,14 @@ let private probeGapAndProcessKills
 
 let private qualifyWitnessedRestore
     (database: PostgresFixture.Database)
-    (witnessDatabase: Testcontainers.PostgreSql.PostgreSqlContainer)
+    (witness: PostgresFixture.WitnessContainer)
     =
     task {
         // The recovered digest is authorized on a simulated business day two days ahead.
         let! runtimeConnection, witnessConnection =
-            PostgresFixture.setupWitnessForSimulatedDays witnessDatabase token
+            PostgresFixture.setupWitnessForSimulatedDays witness token
+
+        let witnessDatabase = witness.Container
 
         use witnessOwner = NpgsqlDataSource.Create witnessConnection
         let installation = database.Installation

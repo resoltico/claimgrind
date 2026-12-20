@@ -123,7 +123,7 @@ let internal reserveCipherFor (database: Database) operations token =
 
 let internal reserveCipher database token = reserveCipherFor database 1 token
 
-let internal createWitness () =
+let private witnessContainer () =
     let image, arguments = PostgresBaseline.configuration ()
 
     Testcontainers.PostgreSql
@@ -132,64 +132,11 @@ let internal createWitness () =
         .WithTmpfsMount("/var/lib/postgresql")
         .WithCommand("-c", "fsync=on")
         .WithLabel("claimgrind.test", "independent-disclosure-witness")
+        .WithWaitStrategy(PostgresReadiness.strategy ())
         .Build()
 
 let internal witnessSchema () =
     IO.File.ReadAllText(IO.Path.Combine(RepositoryRoot.find (), "db", "witness.sql"))
-
-let internal setupWitnessFrom schema (container: PostgreSqlContainer) token =
-    task {
-        do! container.StartAsync token
-        let ownerPassword = Guid.NewGuid().ToString("N")
-        let runtimePassword = Guid.NewGuid().ToString("N")
-        let original = container.GetConnectionString()
-        use source = NpgsqlDataSource.Create original
-        use! connection = source.OpenConnectionAsync token
-
-        let! _ =
-            DatabaseSession.execute
-                connection
-                $"""CREATE ROLE claimgrind_witness_owner LOGIN PASSWORD '{ownerPassword}';
-                    CREATE ROLE claimgrind_witness_runtime LOGIN NOINHERIT PASSWORD '{runtimePassword}';
-                    GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system()
-                        TO claimgrind_witness_owner, claimgrind_witness_runtime;
-                    ALTER DATABASE postgres OWNER TO claimgrind_witness_owner;
-                    REVOKE ALL ON DATABASE postgres FROM PUBLIC;
-                    GRANT CONNECT ON DATABASE postgres TO claimgrind_witness_runtime;
-                    SET ROLE claimgrind_witness_owner;"""
-                [||]
-                token
-
-        let! _ = DatabaseSession.execute connection schema [||] token
-
-        let connectionString role password =
-            NpgsqlConnectionStringBuilder(original, Username = role, Password = password)
-                .ConnectionString
-
-        return
-            connectionString "claimgrind_witness_runtime" runtimePassword,
-            connectionString "claimgrind_witness_owner" ownerPassword
-    }
-
-let internal setupWitness container token =
-    setupWitnessFrom (witnessSchema ()) container token
-
-/// The witness schema with its date bound lifted, for tests that simulate business days the
-/// witness's real clock cannot follow. WitnessAnchorTests checks the bound with the real schema.
-let internal witnessSchemaForSimulatedDays () =
-    let schema = witnessSchema ()
-
-    let bound =
-        """SELECT isfinite($1) AND $1 BETWEEN (clock_timestamp() AT TIME ZONE 'UTC')::date-1
-                                  AND (clock_timestamp() AT TIME ZONE 'UTC')::date+1"""
-
-    if not (schema.Contains bound) then
-        invalidOp "The witness date bound changed; update the simulated-day witness schema."
-
-    schema.Replace(bound, "SELECT isfinite($1)")
-
-let internal setupWitnessForSimulatedDays container token =
-    setupWitnessFrom (witnessSchemaForSimulatedDays ()) container token
 
 let private withKeyBytes action =
     let bytes = RandomNumberGenerator.GetBytes MasterKey.Size
@@ -509,7 +456,7 @@ let private hostForwardReplacements = 2
 
 /// Starts a fixture container and returns it with the containers replaced on the way, each with
 /// its host-path attempts. On failure the container is removed and its attempts are printed.
-let internal startReady (build: unit -> Task<PostgreSqlContainer>) =
+let internal startReadyWith (token: CancellationToken) (build: unit -> Task<PostgreSqlContainer>) =
     let rec start replaced =
         task {
             let! container = build ()
@@ -519,7 +466,7 @@ let internal startReady (build: unit -> Task<PostgreSqlContainer>) =
             let! failure =
                 task {
                     try
-                        do! container.StartAsync()
+                        do! container.StartAsync token
                         return None
                     with error ->
                         return Some error
@@ -564,6 +511,97 @@ let internal startReady (build: unit -> Task<PostgreSqlContainer>) =
         }
 
     start []
+
+let internal startReady build =
+    startReadyWith CancellationToken.None build
+
+/// A recovery-witness container that starts through the same path as store fixtures, so a
+/// container whose host forward never answers is replaced. Created unstarted; provisioning
+/// starts it.
+type WitnessContainer() =
+    let mutable current: PostgreSqlContainer option = None
+
+    /// The started container.
+    member _.Container =
+        current
+        |> Option.defaultWith (fun () -> invalidOp "The witness container has not started.")
+
+    member internal _.Start token =
+        task {
+            match current with
+            | Some _ -> invalidOp "The witness container has already started."
+            | None ->
+                let! container, _ =
+                    startReadyWith token (fun () -> Task.FromResult(witnessContainer ()))
+
+                current <- Some container
+        }
+
+    member _.DisposeAsync() =
+        match current with
+        | Some container -> container.DisposeAsync()
+        | None -> ValueTask.CompletedTask
+
+    interface IAsyncDisposable with
+        member this.DisposeAsync() = this.DisposeAsync()
+
+let internal createWitness () = new WitnessContainer()
+
+let internal setupWitnessFrom schema (witness: WitnessContainer) token =
+    task {
+        do! witness.Start token
+        let container = witness.Container
+        let ownerPassword = Guid.NewGuid().ToString("N")
+        let runtimePassword = Guid.NewGuid().ToString("N")
+        let original = container.GetConnectionString()
+        use source = NpgsqlDataSource.Create original
+        use! connection = source.OpenConnectionAsync token
+
+        let! _ =
+            DatabaseSession.execute
+                connection
+                $"""CREATE ROLE claimgrind_witness_owner LOGIN PASSWORD '{ownerPassword}';
+                    CREATE ROLE claimgrind_witness_runtime LOGIN NOINHERIT PASSWORD '{runtimePassword}';
+                    GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system()
+                        TO claimgrind_witness_owner, claimgrind_witness_runtime;
+                    ALTER DATABASE postgres OWNER TO claimgrind_witness_owner;
+                    REVOKE ALL ON DATABASE postgres FROM PUBLIC;
+                    GRANT CONNECT ON DATABASE postgres TO claimgrind_witness_runtime;
+                    SET ROLE claimgrind_witness_owner;"""
+                [||]
+                token
+
+        let! _ = DatabaseSession.execute connection schema [||] token
+
+        let connectionString role password =
+            NpgsqlConnectionStringBuilder(original, Username = role, Password = password)
+                .ConnectionString
+
+        return
+            connectionString "claimgrind_witness_runtime" runtimePassword,
+            connectionString "claimgrind_witness_owner" ownerPassword
+    }
+
+let internal setupWitness container token =
+    setupWitnessFrom (witnessSchema ()) container token
+
+/// The witness schema with its date bound lifted, for tests that simulate business days the
+/// witness's real clock cannot follow. WitnessAnchorTests checks the bound with the real schema.
+let internal witnessSchemaForSimulatedDays () =
+    let schema = witnessSchema ()
+
+    let bound =
+        """SELECT isfinite($1) AND $1 BETWEEN (clock_timestamp() AT TIME ZONE 'UTC')::date-1
+                                  AND (clock_timestamp() AT TIME ZONE 'UTC')::date+1"""
+
+    if not (schema.Contains bound) then
+        invalidOp "The witness date bound changed; update the simulated-day witness schema."
+
+    schema.Replace(bound, "SELECT isfinite($1)")
+
+let internal setupWitnessForSimulatedDays container token =
+    setupWitnessFrom (witnessSchemaForSimulatedDays ()) container token
+
 
 /// A started fixture container without roles or schema, through the same start path.
 let internal startEmpty () =

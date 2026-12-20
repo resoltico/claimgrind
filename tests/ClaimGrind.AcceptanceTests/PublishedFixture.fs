@@ -174,8 +174,8 @@ let private initializeWitness
     }
 
 let private startPrerequisites
-    (postgres: PostgreSqlContainer)
-    (witness: PostgreSqlContainer)
+    (postgres: CancellationToken -> Task)
+    (witness: CancellationToken -> Task)
     (identity: IdentityServer.Identity)
     =
     task {
@@ -197,8 +197,8 @@ let private startPrerequisites
                     return raise error
             }
 
-        let databaseReady = ready "PostgreSQL" (fun token -> postgres.StartAsync token)
-        let witnessReady = ready "witness" (fun token -> witness.StartAsync token)
+        let databaseReady = ready "PostgreSQL" postgres
+        let witnessReady = ready "witness" witness
 
         let identityReady =
             ready "identity" (fun token -> identity.Start(identityHttp, token) :> Task)
@@ -372,10 +372,30 @@ type Fixture(?corePermits: int) =
     let ownedDirectory = FixtureCleanup.OwnedDirectory()
     let directory = ownedDirectory.Path
     let root = ClaimGrind.TestSupport.RepositoryRoot.find ()
-    let postgres = database postgresImage initdbArguments (Guid.NewGuid().ToString("N"))
 
-    let witness =
+    let mutable postgres =
+        database postgresImage initdbArguments (Guid.NewGuid().ToString("N"))
+
+    let mutable witness =
         database postgresImage initdbArguments ("witness-" + Guid.NewGuid().ToString("N"))
+
+    /// Starts a container through the fixture start path, which replaces a container whose host
+    /// forward never answers; `assign` always holds the latest container, so disposal finds it.
+    let startOwned (first: PostgreSqlContainer) prefix (assign: PostgreSqlContainer -> unit) token =
+        let builds = ref 0
+
+        PostgresFixture.startReadyWith token (fun () ->
+            builds.Value <- builds.Value + 1
+
+            let container =
+                if builds.Value = 1 then
+                    first
+                else
+                    database postgresImage initdbArguments (prefix + Guid.NewGuid().ToString("N"))
+
+            assign container
+            Task.FromResult container)
+        :> Task
 
     let mutable web: PublishedProcesses.Web option = None
     let mutable commitProxy: CommitReplyProxy.Proxy option = None
@@ -730,7 +750,13 @@ type Fixture(?corePermits: int) =
             cli <- cliPayload
             webBinary <- serverPayload
             admin <- webBinary
-            do! startPrerequisites postgres witness identity
+
+            do!
+                startPrerequisites
+                    (startOwned postgres "" (fun container -> postgres <- container))
+                    (startOwned witness "witness-" (fun container -> witness <- container))
+                    identity
+
             adminEnvironment["CLAIMGRIND_DATA_KEY_FILE"] <- dataKeyFile
             adminEnvironment["CLAIMGRIND_LEDGER_KEY_FILE"] <- ledgerKeyFile
 
