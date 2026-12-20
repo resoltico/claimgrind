@@ -62,6 +62,15 @@ type FailureDiagnostic =
         Methods: string array
     }
 
+/// One security event and how many occurrences one operation observed, with the request that
+/// observed it when there was one.
+type SecurityObservation =
+    {
+        Event: SecurityEvent
+        Count: int
+        RequestCorrelation: Guid option
+    }
+
 
 /// A read snapshot, not a history verification or an all-process drain assertion.
 type InstallationStatus =

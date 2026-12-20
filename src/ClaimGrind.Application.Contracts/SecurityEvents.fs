@@ -1,0 +1,18 @@
+namespace ClaimGrind.Application.Contracts
+
+open ClaimGrind.Domain
+
+/// Security-relevant observations the core reports for operators. Each has a stable token; the
+/// adapters that log them choose their format and rate.
+[<RequireQualifiedAccess>]
+type SecurityEvent =
+    /// Stored access requests that did not verify were omitted from a read.
+    | AccessRequestUnverified
+
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module SecurityEvent =
+    let vocabulary =
+        Vocabulary.ofUnion<SecurityEvent> "securityEvent" TokenCasing.ScreamingSnake None
+
+    let all = Vocabulary.entries vocabulary
+    let token = Vocabulary.token vocabulary

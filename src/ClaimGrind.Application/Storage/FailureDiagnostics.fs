@@ -180,6 +180,34 @@ module internal FailureDiagnostics =
         }
 
 /// Production hosts consume only sanitized values; no provider or exception crosses this seam.
+/// Security events storage observes, delivered to subscribed adapters.
+module internal SecurityEvents =
+    let private observers =
+        Collections.Concurrent.ConcurrentDictionary<Guid, SecurityObservation -> unit>()
+
+    let subscribe observer =
+        let key = Guid.NewGuid()
+        observers[key] <- observer
+
+        { new IDisposable with
+            member _.Dispose() = observers.TryRemove key |> ignore
+        }
+
+    let report event count =
+        if count > 0 then
+            let value =
+                {
+                    Event = event
+                    Count = count
+                    RequestCorrelation = FailureDiagnostics.correlation.Value
+                }
+
+            for observer in observers.Values do
+                try
+                    observer value
+                with _ ->
+                    ()
+
 module internal StorageDiagnostics =
     let subscribe observer = FailureDiagnostics.subscribe observer
 

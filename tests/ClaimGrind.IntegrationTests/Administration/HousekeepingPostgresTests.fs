@@ -25,7 +25,7 @@ let private seed database count =
         do!
             sql
                 database
-                "INSERT INTO claimgrind.access_request(principal_key,issuer,principal_kind,subject,first_seen,last_seen) SELECT key,'https://issuer.example/','HUMAN','expired-'||n,clock_timestamp()-interval '32 days',clock_timestamp()-interval '31 days' FROM unnest($1::text[]) WITH ORDINALITY AS seed(key,n)"
+                "INSERT INTO claimgrind.access_request(principal_key,issuer,principal_kind,subject,first_seen,last_seen,mac) SELECT key,'https://issuer.example/','HUMAN','expired-'||n,clock_timestamp()-interval '32 days',clock_timestamp()-interval '31 days',decode(repeat('00',32),'hex') FROM unnest($1::text[]) WITH ORDINALITY AS seed(key,n)"
                 [|
                     box (
                         Array.init count (fun index ->
@@ -41,7 +41,7 @@ let private lockedRenewal (database: PostgresFixture.Database) =
         do!
             sql
                 database
-                "INSERT INTO claimgrind.access_request(principal_key,issuer,principal_kind,subject,first_seen,last_seen) VALUES($1,'https://issuer.example/','HUMAN','fresh',clock_timestamp(),clock_timestamp())"
+                "INSERT INTO claimgrind.access_request(principal_key,issuer,principal_kind,subject,first_seen,last_seen,mac) VALUES($1,'https://issuer.example/','HUMAN','fresh',clock_timestamp(),clock_timestamp(),decode(repeat('00',32),'hex'))"
                 [| box (humanPrincipalKey "https://issuer.example/" "fresh") |]
 
         do! enterMaintenance database

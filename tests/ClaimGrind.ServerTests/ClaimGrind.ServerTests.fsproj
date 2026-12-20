@@ -46,6 +46,7 @@
     <Compile Include="CsvExportTests.fs" />
     <Compile Include="WriterTransportTests.fs" />
     <Compile Include="AuditScheduleTests.fs" />
+    <Compile Include="SecurityEventLogTests.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/ClaimGrind.RecordFormat/ClaimGrind.RecordFormat.fsproj" />

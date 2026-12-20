@@ -119,6 +119,7 @@ type internal InstallationCipher
     let exportCursorKey = derive "export-cursor" (active.ToByteArray(true))
     // Survives encryption rotation so one principal keeps one tag for the installation's life.
     let principalTagKey = derive "principal-tag" Array.empty
+    let accessRequestKey = derive "access-request-row" Array.empty
     // The web key ring is replaceable: a lost ring only signs browsers out.
     let keyRingKey = derive "web-key-ring" Array.empty
 
@@ -288,9 +289,15 @@ type internal InstallationCipher
 
         Convert.ToBase64String(mac, 0, 16).TrimEnd('=').Replace('+', '-').Replace('/', '_')
 
+    /// HMAC-SHA-256 of an access-request row's canonical encoding, under a key only holders of
+    /// the installation data key derive.
+    member _.AccessRequestMac(canonical: byte array) =
+        HMACSHA256.HashData(accessRequestKey, canonical)
+
     interface IDisposable with
         member _.Dispose() =
             CryptographicOperations.ZeroMemory key
+            CryptographicOperations.ZeroMemory accessRequestKey
             CryptographicOperations.ZeroMemory attachmentKey
             CryptographicOperations.ZeroMemory saltKey
             CryptographicOperations.ZeroMemory exportCursorKey

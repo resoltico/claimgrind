@@ -567,7 +567,9 @@ Access requests identify the sign-in by issuer and subject. Names and email addr
 the provider. Review the email verification status and confirm the exact subject before admission.
 Requests grant no rights, expire after 30 elapsed UTC days and are capped at 1,000. Admission removes a matching
 request. Dismissal grants nothing, and a later sign-in can create another request. Names become
-profiles only after an owner enters and confirms them.
+profiles only after an owner enters and confirms them. The writer authenticates each stored request with a key
+derived from the installation data key; a request it did not record, or one changed in storage, is
+not listed and does not count as pending, and the requester's next sign-in replaces it.
 
 ## Disclosure trail
 

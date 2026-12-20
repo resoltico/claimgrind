@@ -22,19 +22,76 @@ module internal AccessRequests =
 
     let expiredPredicate alias = $"{alias}last_seen<$1::timestamptz"
 
+    /// The stored columns, in this order, that a row's MAC covers.
+    let columns =
+        "principal_kind,issuer,subject,first_seen,last_seen,name,preferred_username,email,email_verified,principal_key,mac"
+
+    /// A length-prefixed encoding of every column but the MAC; instants in the microseconds
+    /// storage keeps.
+    let private canonical (row: obj array) =
+        use buffer = new IO.MemoryStream()
+        use writer = new IO.BinaryWriter(buffer)
+
+        let text (value: string option) =
+            match value with
+            | None -> writer.Write 0uy
+            | Some value ->
+                let bytes = Text.Encoding.UTF8.GetBytes value
+                writer.Write 1uy
+                writer.Write bytes.Length
+                writer.Write bytes
+
+        // Stored rows hold DateTime; a row about to be written holds the DateTimeOffset it binds.
+        let instant index =
+            let utc =
+                match row[index] with
+                | :? DateTimeOffset as value -> value.UtcTicks
+                | _ -> (DatabaseSession.instant index row).UtcTicks
+
+            writer.Write((utc - utc % 10L - DateTimeOffset.UnixEpoch.UtcTicks) / 10L)
+
+        writer.Write(Text.Encoding.ASCII.GetBytes "claimgrind access request v1")
+        text (Some(DatabaseSession.value<string> 0 row))
+        text (Some(DatabaseSession.value<string> 1 row))
+        text (Some(DatabaseSession.value<string> 2 row))
+        instant 3
+        instant 4
+        text (DatabaseSession.optional<string> 5 row)
+        text (DatabaseSession.optional<string> 6 row)
+        text (DatabaseSession.optional<string> 7 row)
+        writer.Write(DatabaseSession.value<bool> 8 row)
+        text (Some(DatabaseSession.value<string> 9 row))
+        writer.Flush()
+        buffer.ToArray()
+
+    /// The installation's MAC of a row read with `columns`.
+    let mac (cipher: InstallationCipher) (row: obj array) = cipher.AccessRequestMac(canonical row)
+
+    /// True when the row's MAC is the installation's MAC of its other columns.
+    let private verifies (cipher: InstallationCipher) (row: obj array) =
+        match DatabaseSession.optional<byte array> 10 row with
+        | Some mac ->
+            Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                ReadOnlySpan(cipher.AccessRequestMac(canonical row)),
+                ReadOnlySpan mac
+            )
+        | None -> false
+
     let pending (tx: ReadTx) principal =
         task {
             let! rows =
                 DatabaseSession.rows
                     tx.Connection
-                    "SELECT 1 FROM claimgrind.access_request WHERE principal_key=$1 AND last_seen >= $2"
+                    $"SELECT {columns} FROM claimgrind.access_request WHERE principal_key=$1 AND last_seen >= $2"
                     [|
                         box (PrincipalKey.naturalKey principal)
                         box (AccessRequest.cutoff tx.ObservedAt)
                     |]
                     tx.CancellationToken
 
-            return not rows.IsEmpty
+            let verified, omitted = rows |> List.partition (verifies tx.Cipher)
+            SecurityEvents.report SecurityEvent.AccessRequestUnverified omitted.Length
+            return not verified.IsEmpty
         }
 
     let parameters principal =
@@ -53,7 +110,16 @@ module internal AccessRequests =
             (Array.append (parameters principal) [| box (PrincipalKey.naturalKey principal) |])
             token
 
-    let refresh connection principal (claims: RequesterClaims) observed token =
+    /// Records or refreshes the requester's row. A stored row that does not verify is replaced as
+    /// if absent, so no unverified value survives into a newly authenticated row.
+    let refresh
+        (cipher: InstallationCipher)
+        connection
+        principal
+        (claims: RequesterClaims)
+        observed
+        token
+        =
         task {
             // The capacity lock follows the write head and principal locks.
             let! _ =
@@ -63,23 +129,52 @@ module internal AccessRequests =
                     [||]
                     token
 
+            let key = PrincipalKey.naturalKey principal
+
+            let! existing =
+                DatabaseSession.rows
+                    connection
+                    $"SELECT {columns} FROM claimgrind.access_request WHERE principal_key=$1 FOR UPDATE"
+                    [| box key |]
+                    token
+
+            let observed: DateTimeOffset = observed
+
+            let firstSeen, lastSeen =
+                match existing with
+                | [ row ] when verifies cipher row ->
+                    DatabaseSession.instant 3 row, max (DatabaseSession.instant 4 row) observed
+                | _ -> observed, observed
+
             let hint value =
                 DatabaseSession.parameter (value |> Option.map PartyName.format)
+
+            let values =
+                Array.append
+                    (parameters principal)
+                    [|
+                        box firstSeen
+                        box lastSeen
+                        hint claims.Name
+                        hint claims.PreferredUsername
+                        hint claims.Email
+                        box claims.EmailVerified
+                        box key
+                    |]
+
+            let mac =
+                values
+                |> Array.map (function
+                    | null -> DBNull.Value :> obj
+                    | value -> value)
+                |> canonical
+                |> cipher.AccessRequestMac
 
             let! changed =
                 DatabaseSession.execute
                     connection
-                    "INSERT INTO claimgrind.access_request(principal_kind,issuer,subject,first_seen,last_seen,name,preferred_username,email,email_verified,principal_key) VALUES ($1,$2,$3,$4,$4,$5,$6,$7,$8,$9) ON CONFLICT (principal_key) DO UPDATE SET last_seen=greatest(access_request.last_seen,EXCLUDED.last_seen),name=EXCLUDED.name,preferred_username=EXCLUDED.preferred_username,email=EXCLUDED.email,email_verified=EXCLUDED.email_verified WHERE access_request.principal_kind=EXCLUDED.principal_kind AND access_request.issuer=EXCLUDED.issuer AND access_request.subject=EXCLUDED.subject"
-                    (Array.append
-                        (parameters principal)
-                        [|
-                            box observed
-                            hint claims.Name
-                            hint claims.PreferredUsername
-                            hint claims.Email
-                            box claims.EmailVerified
-                            box (PrincipalKey.naturalKey principal)
-                        |])
+                    "INSERT INTO claimgrind.access_request(principal_kind,issuer,subject,first_seen,last_seen,name,preferred_username,email,email_verified,principal_key,mac) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (principal_key) DO UPDATE SET first_seen=EXCLUDED.first_seen,last_seen=EXCLUDED.last_seen,name=EXCLUDED.name,preferred_username=EXCLUDED.preferred_username,email=EXCLUDED.email,email_verified=EXCLUDED.email_verified,mac=EXCLUDED.mac WHERE access_request.principal_kind=EXCLUDED.principal_kind AND access_request.issuer=EXCLUDED.issuer AND access_request.subject=EXCLUDED.subject"
+                    (Array.append values [| box mac |])
                     token
 
             if changed <> 1 then
@@ -127,7 +222,9 @@ module internal AccessRequests =
                  |> Option.map (DateTimeOffset >> AccessRequest.expiresAt))
         }
 
-    let page connection (query: PageQuery) token =
+    /// A page of verified requests. A row that does not verify is omitted from the page but still
+    /// counts for its position, so continuation is unchanged.
+    let page (cipher: InstallationCipher) connection (query: PageQuery) token =
         task {
             let seen, key =
                 match query.After with
@@ -137,7 +234,7 @@ module internal AccessRequests =
             let! rows =
                 DatabaseSession.rows
                     connection
-                    ("SELECT principal_kind,issuer,subject,first_seen,last_seen,name,preferred_username,email,email_verified,principal_key FROM claimgrind.access_request WHERE NOT ("
+                    ($"SELECT {columns} FROM claimgrind.access_request WHERE NOT ("
                      + expiredPredicate ""
                      + ") AND ($2::timestamptz IS NULL OR last_seen<$2 OR (last_seen=$2 AND principal_key>$3)) ORDER BY last_seen DESC,principal_key LIMIT $4")
                     [|
@@ -148,8 +245,19 @@ module internal AccessRequests =
                     |]
                     token
 
+            let position (row: obj array) =
+                {
+                    AccessRequestPosition.LastSeen = DatabaseSession.instant 4 row
+                    PrincipalKey = DatabaseSession.value<string> 9 row
+                }
+
+            let window = List.truncate query.Limit rows
+
+            let verified, omitted = window |> List.partition (verifies cipher)
+            SecurityEvents.report SecurityEvent.AccessRequestUnverified omitted.Length
+
             let items =
-                rows
+                verified
                 |> List.map (fun row ->
                     let kind =
                         DatabaseSession.value<string> 0 row
@@ -187,19 +295,12 @@ module internal AccessRequests =
                                 (DatabaseSession.value<bool> 8 row)
                     })
 
-            let visible = List.truncate query.Limit items
-
             return
                 ({
-                    Items = visible
+                    Items = items
                     Next =
-                        if items.Length > query.Limit then
-                            List.tryLast visible
-                            |> Option.map (fun value ->
-                                {
-                                    AccessRequestPosition.LastSeen = value.LastSeen
-                                    PrincipalKey = PrincipalKey.naturalKey value.Principal
-                                })
+                        if rows.Length > query.Limit then
+                            List.tryLast window |> Option.map position
                         else
                             None
                 }

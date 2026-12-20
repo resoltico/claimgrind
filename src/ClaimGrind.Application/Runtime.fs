@@ -253,6 +253,7 @@ module Runtime =
         StorageDiagnostics.correlate correlation
 
     let subscribeFailures observer = StorageDiagnostics.subscribe observer
+    let subscribeSecurityEvents observer = SecurityEvents.subscribe observer
 
     /// Read the configured pool without opening a connection or choosing a workload size.
     let connectionPoolCapacity (connectionString: string) =

@@ -33,6 +33,29 @@ let private rows (database: PostgresFixture.Database) statement =
         return! DatabaseSession.rows connection statement [||] token
     }
 
+/// Recomputes every stored request's MAC, as the writer would after recording these values.
+let private resealed (database: PostgresFixture.Database) =
+    task {
+        use! connection = database.OwnerSource.OpenConnectionAsync()
+
+        let! stored =
+            DatabaseSession.rows
+                connection
+                $"SELECT {AccessRequests.columns} FROM claimgrind.access_request"
+                [||]
+                token
+
+        for row in stored do
+            let! _ =
+                DatabaseSession.execute
+                    connection
+                    "UPDATE claimgrind.access_request SET mac=$1 WHERE principal_key=$2"
+                    [| box (AccessRequests.mac database.Cipher row); row[9] |]
+                    token
+
+            ()
+    }
+
 let private unregistered claims outcome =
     match outcome with
     | Outcome.Succeeded {
@@ -176,7 +199,7 @@ let private bounded (database: PostgresFixture.Database) =
         do!
             sql
                 database
-                "INSERT INTO claimgrind.access_request(principal_key,principal_kind,issuer,subject,first_seen,last_seen) SELECT key,'HUMAN','https://issuer.example/','expired-'||n,clock_timestamp()-INTERVAL '31 days',clock_timestamp()-INTERVAL '31 days' FROM unnest($1::text[]) WITH ORDINALITY AS seed(key,n)"
+                "INSERT INTO claimgrind.access_request(principal_key,principal_kind,issuer,subject,first_seen,last_seen,mac) SELECT key,'HUMAN','https://issuer.example/','expired-'||n,clock_timestamp()-INTERVAL '31 days',clock_timestamp()-INTERVAL '31 days',decode(repeat('00',32),'hex') FROM unnest($1::text[]) WITH ORDINALITY AS seed(key,n)"
                 [|
                     box (
                         Array.init 120 (fun index ->
@@ -205,7 +228,7 @@ let private bounded (database: PostgresFixture.Database) =
         do!
             sql
                 database
-                "INSERT INTO claimgrind.access_request(principal_key,principal_kind,issuer,subject,first_seen,last_seen) SELECT key,'HUMAN','https://issuer.example/','capacity-'||n,clock_timestamp()-INTERVAL '1 hour',clock_timestamp()-INTERVAL '1 hour' FROM unnest($1::text[]) WITH ORDINALITY AS seed(key,n)"
+                "INSERT INTO claimgrind.access_request(principal_key,principal_kind,issuer,subject,first_seen,last_seen,mac) SELECT key,'HUMAN','https://issuer.example/','capacity-'||n,clock_timestamp()-INTERVAL '1 hour',clock_timestamp()-INTERVAL '1 hour',decode(repeat('00',32),'hex') FROM unnest($1::text[]) WITH ORDINALITY AS seed(key,n)"
                 [|
                     box (
                         Array.init 1000 (fun index ->
@@ -379,7 +402,7 @@ let private administration (database: PostgresFixture.Database) =
         do!
             sql
                 database
-                "INSERT INTO claimgrind.access_request(principal_key,principal_kind,issuer,subject,first_seen,last_seen) VALUES ($1,'HUMAN','https://issuer.example/','expired-admin',clock_timestamp()-INTERVAL '31 days',clock_timestamp()-INTERVAL '31 days')"
+                "INSERT INTO claimgrind.access_request(principal_key,principal_kind,issuer,subject,first_seen,last_seen,mac) VALUES ($1,'HUMAN','https://issuer.example/','expired-admin',clock_timestamp()-INTERVAL '31 days',clock_timestamp()-INTERVAL '31 days',decode(repeat('00',32),'hex'))"
                 [| box (humanPrincipalKey "https://issuer.example/" "expired-admin") |]
 
         let! before = verified database
@@ -499,6 +522,8 @@ let private mutableContinuation (database: PostgresFixture.Database) =
                 "UPDATE claimgrind.access_request SET first_seen=clock_timestamp()-INTERVAL '1 day',last_seen=clock_timestamp()-CASE subject WHEN 'audit-a' THEN INTERVAL '1 hour' WHEN 'audit-b' THEN INTERVAL '2 hours' ELSE INTERVAL '3 hours' END"
                 [||]
 
+        do! resealed database
+
         let! first = Service.accessRequests owner { AfterCursor = None; Limit = 1 } token
         let first = read first
         Expect.equal (first.Items |> List.map _.Principal) [ newest ] "Fixture starts at A"
@@ -544,6 +569,8 @@ let private utcExpiry (database: PostgresFixture.Database) =
                 database
                 "UPDATE claimgrind.access_request SET first_seen=$1,last_seen=CASE subject WHEN 'dst-oldest' THEN $1 ELSE $2 END"
                 [| box seen; box (seen.AddDays 1.) |]
+
+        do! resealed database
 
         let at instant =
             Service.mapStore
@@ -610,6 +637,104 @@ let private utcExpiry (database: PostgresFixture.Database) =
             "Expiry changes membership without a database write"
     }
 
+/// A request the writer did not record, or one rewritten in storage, is neither listed to the
+/// owner nor reported to its requester as pending; a refresh replaces it with a verified row.
+let private unverifiedRequests (database: PostgresFixture.Database) =
+    task {
+        let! owner = bootstrap database.Fixture
+        let genuine = principal PrincipalKind.Human "genuine"
+        let planted = principal PrincipalKind.Human "planted"
+        let claims = RequesterClaims.admit (Some "Genuine hint") None None false
+        let caller = core database.Fixture genuine |> Service.withClaims claims
+        let! requested = Service.requestAccess caller () token
+        Expect.equal requested (Outcome.Succeeded()) "A never-bound human can request access"
+
+        use! runtime = database.RuntimeSource.OpenConnectionAsync()
+
+        let! _ =
+            DatabaseSession.execute
+                runtime
+                "INSERT INTO claimgrind.access_request(principal_key,principal_kind,issuer,subject,first_seen,last_seen,name,mac) VALUES ($1,'HUMAN','https://issuer.example/','planted',clock_timestamp(),clock_timestamp(),'Chief Executive',decode(repeat('00',32),'hex'))"
+                [| box (PrincipalKey.naturalKey planted) |]
+                token
+
+        let listedPrincipals () =
+            task {
+                let! listed = Service.accessRequests owner { AfterCursor = None; Limit = 10 } token
+                return (read listed).Items |> List.map _.Principal
+            }
+
+        let observed = Collections.Concurrent.ConcurrentQueue<SecurityObservation>()
+        use _events = Runtime.subscribeSecurityEvents observed.Enqueue
+        let! listed = listedPrincipals ()
+        Expect.equal listed [ genuine ] "A planted request is not listed"
+
+        Expect.exists
+            observed
+            (fun value -> value.Event = SecurityEvent.AccessRequestUnverified && value.Count = 1)
+            "The omission is reported as a security event"
+
+        let! plantedState = Service.context (core database.Fixture planted) () token
+        unregistered RequesterClaims.empty plantedState
+
+        let! _ =
+            DatabaseSession.execute
+                runtime
+                "UPDATE claimgrind.access_request SET name='Chief Executive' WHERE subject='genuine'"
+                [||]
+                token
+
+        let! rewritten = listedPrincipals ()
+        Expect.isEmpty rewritten "A rewritten request is not listed"
+        let! refreshed = Service.requestAccess caller () token
+        Expect.equal refreshed (Outcome.Succeeded()) "The requester can refresh"
+        let! restored = listedPrincipals ()
+        Expect.equal restored [ genuine ] "A refresh records a verified row again"
+
+        let! names =
+            rows database "SELECT name FROM claimgrind.access_request WHERE subject='genuine'"
+
+        Expect.equal
+            (DatabaseSession.value<string> 0 names.Head)
+            "Genuine hint"
+            "The refresh keeps only verified values"
+    }
+
+/// Residual, recorded in SECURITY.md: the MAC proves a row was recorded by the writer, not that
+/// it is current. The runtime login can put back a dismissed request verbatim while it is unexpired.
+let private replayedRequest (database: PostgresFixture.Database) =
+    task {
+        let! owner = bootstrap database.Fixture
+        let human = principal PrincipalKind.Human "replayed"
+        let! requested = Service.requestAccess (core database.Fixture human) () token
+        Expect.equal requested (Outcome.Succeeded()) "A never-bound human can request access"
+
+        let columns =
+            "principal_key,principal_kind,issuer,subject,first_seen,last_seen,name,preferred_username,email,email_verified,mac"
+
+        let! kept = rows database $"SELECT {columns} FROM claimgrind.access_request"
+
+        let! dismissed =
+            Service.dismissAccessRequest owner (PrincipalKey.toInput human) token
+
+        Expect.equal dismissed (Outcome.Succeeded()) "The owner dismisses the request"
+        use! runtime = database.RuntimeSource.OpenConnectionAsync()
+
+        let! _ =
+            DatabaseSession.execute
+                runtime
+                $"INSERT INTO claimgrind.access_request({columns}) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)"
+                kept.Head
+                token
+
+        let! listed = Service.accessRequests owner { AfterCursor = None; Limit = 10 } token
+
+        Expect.equal
+            ((read listed).Items |> List.map _.Principal)
+            [ human ]
+            "A verbatim replay within the expiry window is listed again"
+    }
+
 [<Tests>]
 let tests =
     testList
@@ -628,6 +753,12 @@ let tests =
                 "own states refresh hints and preserve kind-aware identities"
                 (run lifecycle)
             testCaseAsync "expiry is bounded and concurrent capacity stays capped" (run bounded)
+            testCaseAsync
+                "a planted or rewritten request is neither listed nor pending"
+                (run unverifiedRequests)
+            testCaseAsync
+                "a dismissed request replayed verbatim is listed again (residual)"
+                (run replayedRequest)
             testCaseAsync
                 "people snapshot follows principal lock after registration commits"
                 (run lockRace)

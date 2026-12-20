@@ -34,7 +34,7 @@ module internal PeopleReads =
     let accessRequestPage (tx: ReadTx) (query: AccessRequests.PageQuery) =
         let connection = tx.Connection
         let token = tx.CancellationToken
-        AccessRequests.page connection query token
+        AccessRequests.page tx.Cipher connection query token
 
     let actorPage
         (tx: ReadTx)

@@ -125,6 +125,7 @@
     <Compile Include="Cases/SummaryDisclosureTests.fs" />
     <Compile Include="Storage/SchemaTests.fs" />
     <Compile Include="Storage/PrivilegeMatrixTests.fs" />
+    <Compile Include="Storage/CredentialPublicationTests.fs" />
     <Compile Include="Storage/BaselineRefusalTests.fs" />
     <Compile Include="Paging/PaginationTests.fs" />
     <Compile Include="People/GrantPaginationTests.fs" />

@@ -155,6 +155,7 @@ module internal AccessRequestQueries =
                                     | None ->
                                         do!
                                             AccessRequests.refresh
+                                                tx.Cipher
                                                 tx.Connection
                                                 principal
                                                 services.Claims

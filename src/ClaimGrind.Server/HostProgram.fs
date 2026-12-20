@@ -597,6 +597,7 @@ let serve () =
 let serveWriter () =
     refusePrivileged Environment.IsPrivilegedProcess
     use _diagnostics = StorageFailureLog.attach Console.Error
+    use _securityEvents = SecurityEventLog.attach TimeProvider.System Console.Error
     hosted runWriterAsync
 
 let runCommand action =

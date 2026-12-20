@@ -17,6 +17,7 @@
     <Compile Include="Requester.fs" />
     <Compile Include="Receipts.fs" />
     <Compile Include="Verification.fs" />
+    <Compile Include="SecurityEvents.fs" />
     <Compile Include="Timeline.fs" />
     <Compile Include="ViewCounts.fs" />
     <Compile Include="CasePages.fs" />

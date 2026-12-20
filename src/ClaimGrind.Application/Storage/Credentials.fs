@@ -54,22 +54,13 @@ module internal Credentials =
                 }
         }
 
-    /// This statement's MVCC snapshot only sees committed generations. Its clock sample
-    /// is taken during execution, after the snapshot, and the upsert never replaces
-    /// a newer publication. Absent publication grants no provider authority.
+    /// The definer's MVCC snapshot only sees committed generations. Its clock sample is taken
+    /// during execution, after the snapshot, and it never replaces a newer publication. Absent
+    /// publication grants no provider authority.
     let settle connection token =
-        DatabaseSession.execute
+        DatabaseSession.rows
             connection
-            """WITH observed AS MATERIALIZED(SELECT clock_timestamp() AS instant)
-               INSERT INTO claimgrind.credential_publications(actor_id,generation,confirmed_at)
-               SELECT a.actor_id,a.credential_generation,o.instant
-               FROM claimgrind.actors a CROSS JOIN observed o
-               LEFT JOIN claimgrind.credential_publications p ON p.actor_id=a.actor_id
-               WHERE a.credential_generation > coalesce(p.generation,0)
-               AND o.instant >= greatest(a.credential_cutoff,p.confirmed_at)
-               AND abs(extract(epoch FROM (o.instant-$1::timestamptz))) <= $2
-               ON CONFLICT(actor_id) DO UPDATE SET generation=EXCLUDED.generation,confirmed_at=EXCLUDED.confirmed_at
-               WHERE credential_publications.generation < EXCLUDED.generation"""
+            "SELECT claimgrind.settle_credential_publications($1,$2)"
             [|
                 box (TimeProvider.System.GetUtcNow())
                 box CredentialFreshness.maximumLead.TotalSeconds

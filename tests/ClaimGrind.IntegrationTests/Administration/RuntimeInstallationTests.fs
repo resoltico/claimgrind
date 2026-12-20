@@ -258,7 +258,7 @@ let private retarget () =
                 let! _ =
                     DatabaseSession.execute
                         seed
-                        "INSERT INTO claimgrind.access_request(principal_key,issuer,principal_kind,subject,first_seen,last_seen) VALUES($1,'https://issuer.example/','HUMAN','expired-foreign',clock_timestamp()-interval '40 days',clock_timestamp()-interval '35 days')"
+                        "INSERT INTO claimgrind.access_request(principal_key,issuer,principal_kind,subject,first_seen,last_seen,mac) VALUES($1,'https://issuer.example/','HUMAN','expired-foreign',clock_timestamp()-interval '40 days',clock_timestamp()-interval '35 days',decode(repeat('00',32),'hex'))"
                         [|
                             box (
                                 StoreFixtures.humanPrincipalKey

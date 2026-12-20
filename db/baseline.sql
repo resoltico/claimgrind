@@ -1009,6 +1009,28 @@ CREATE TABLE claimgrind.credential_publications (
     confirmed_at timestamptz NOT NULL CHECK (isfinite(confirmed_at))
 );
 
+-- Publishes each committed credential generation at this server's clock, never earlier than its
+-- cutoff or a newer publication. Writers reach the table only through this function, so no
+-- caller chooses the confirmation instant. The caller supplies its own clock and the largest
+-- lead the core tolerates; a writer whose clock disagrees publishes nothing.
+CREATE FUNCTION claimgrind.settle_credential_publications(p_observed timestamptz,p_lead double precision)
+RETURNS bigint LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+    WITH observed AS MATERIALIZED(SELECT clock_timestamp() AS instant),
+    settled AS (
+        INSERT INTO claimgrind.credential_publications(actor_id,generation,confirmed_at)
+        SELECT a.actor_id,a.credential_generation,o.instant
+        FROM claimgrind.actors a CROSS JOIN observed o
+        LEFT JOIN claimgrind.credential_publications p ON p.actor_id=a.actor_id
+        WHERE a.credential_generation > coalesce(p.generation,0)
+        AND o.instant >= greatest(a.credential_cutoff,p.confirmed_at)
+        AND abs(extract(epoch FROM (o.instant-p_observed))) <= p_lead
+        ON CONFLICT(actor_id) DO UPDATE SET generation=EXCLUDED.generation,confirmed_at=EXCLUDED.confirmed_at
+        WHERE credential_publications.generation < EXCLUDED.generation
+        RETURNING 1
+    )
+    SELECT count(*) FROM settled;
+$$;
+
 CREATE INDEX actors_display_name ON claimgrind.actors USING gin (display_name_search public.gin_trgm_ops);
 CREATE INDEX actors_contact ON claimgrind.actors USING gin (contact_search public.gin_trgm_ops);
 
@@ -1095,7 +1117,10 @@ CREATE TABLE claimgrind.access_request (
     name text CHECK (name IS NULL OR (char_length(name) BETWEEN 1 AND 200 AND claimgrind.is_interchange_text(name))),
     preferred_username text CHECK (preferred_username IS NULL OR (char_length(preferred_username) BETWEEN 1 AND 200 AND claimgrind.is_interchange_text(preferred_username))),
     email text CHECK (email IS NULL OR (char_length(email) BETWEEN 1 AND 200 AND claimgrind.is_interchange_text(email))),
-    email_verified boolean NOT NULL DEFAULT false CHECK (email IS NOT NULL OR NOT email_verified)
+    email_verified boolean NOT NULL DEFAULT false CHECK (email IS NOT NULL OR NOT email_verified),
+    -- HMAC-SHA-256 of every other column under a key derived from the installation data key; the
+    -- writer omits a row that does not verify.
+    mac bytea NOT NULL CHECK (octet_length(mac)=32)
 );
 CREATE INDEX access_request_seen ON claimgrind.access_request(last_seen DESC,principal_key);
 
@@ -1717,7 +1742,8 @@ GRANT EXECUTE ON FUNCTION claimgrind.read_disclosure_trail(uuid,uuid,text,timest
 GRANT EXECUTE ON FUNCTION claimgrind.disclosure_trail_upper_bound() TO claimgrind_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind.prune_disclosure_trail(timestamptz,integer) TO claimgrind_runtime;
 
-GRANT SELECT, INSERT, UPDATE(generation,confirmed_at) ON claimgrind.credential_publications TO claimgrind_runtime;
+GRANT SELECT ON claimgrind.credential_publications TO claimgrind_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind.settle_credential_publications(timestamptz,double precision) TO claimgrind_runtime;
 GRANT SELECT, UPDATE(position,termination_floor) ON claimgrind.browser_flow_order TO claimgrind_runtime;
 GRANT SELECT, INSERT, DELETE ON claimgrind.browser_flows TO claimgrind_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON claimgrind.browser_session_cuts TO claimgrind_runtime;
@@ -1751,7 +1777,7 @@ GRANT UPDATE(wrapped_data_key) ON claimgrind.installation TO claimgrind_admin;
 GRANT INSERT, UPDATE(active) ON claimgrind.encryption_generations TO claimgrind_admin;
 GRANT UPDATE(generation,primary_id,reopen_pending,credential_floor) ON claimgrind.recovery_generation TO claimgrind_admin;
 GRANT UPDATE(generation,pause_id,publication_generation) ON claimgrind.register_maintenance TO claimgrind_admin;
-GRANT INSERT, UPDATE(generation,confirmed_at) ON claimgrind.credential_publications TO claimgrind_admin;
+GRANT EXECUTE ON FUNCTION claimgrind.settle_credential_publications(timestamptz,double precision) TO claimgrind_admin;
 GRANT SELECT, INSERT, UPDATE, DELETE ON claimgrind.actors, claimgrind.cases, claimgrind.case_parties,
     claimgrind.case_payments, claimgrind.case_payment_totals, claimgrind.case_work, claimgrind.reminders,
     claimgrind.notes, claimgrind.case_links TO claimgrind_admin;

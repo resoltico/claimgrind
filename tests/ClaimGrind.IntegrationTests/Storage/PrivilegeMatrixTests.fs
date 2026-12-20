@@ -49,8 +49,6 @@ let private expected: (string * string * string * string) list =
     [
         "column", "browser_flow_order.position", "claimgrind_runtime", "UPDATE"
         "column", "browser_flow_order.termination_floor", "claimgrind_runtime", "UPDATE"
-        "column", "credential_publications.confirmed_at", "claimgrind_runtime", "UPDATE"
-        "column", "credential_publications.generation", "claimgrind_runtime", "UPDATE"
         "function", "claimgrind.advance_expiry_frontier(bigint)", "claimgrind_runtime", "EXECUTE"
         "function", "claimgrind.claim_session(text)", "claimgrind_runtime", "EXECUTE"
         "function",
@@ -64,6 +62,10 @@ let private expected: (string * string * string * string) list =
         "function", "claimgrind.end_principal_sessions(text[])", "claimgrind_runtime", "EXECUTE"
         "function", "claimgrind.end_sessions(text[])", "claimgrind_runtime", "EXECUTE"
         "function", "claimgrind.renew_session(text,bytea)", "claimgrind_runtime", "EXECUTE"
+        "function",
+        "claimgrind.settle_credential_publications(timestamp with time zone,double precision)",
+        "claimgrind_runtime",
+        "EXECUTE"
         "function",
         "claimgrind.touch_session(text,timestamp with time zone)",
         "claimgrind_runtime",
@@ -134,7 +136,6 @@ let private expected: (string * string * string * string) list =
         "table", "cases", "claimgrind_runtime", "INSERT"
         "table", "cases", "claimgrind_runtime", "SELECT"
         "table", "cases", "claimgrind_runtime", "UPDATE"
-        "table", "credential_publications", "claimgrind_runtime", "INSERT"
         "table", "credential_publications", "claimgrind_runtime", "SELECT"
         "table", "digest_retention", "claimgrind_runtime", "SELECT"
         "table", "digest_runs", "claimgrind_runtime", "INSERT"
@@ -166,8 +167,6 @@ let private expected: (string * string * string * string) list =
         "table", "sessions", "claimgrind_runtime", "SELECT"
         // Administration: no ownership, no TRIGGER or TRUNCATE, no seal read, operator append only.
         "column", "browser_flow_order.position", "claimgrind_admin", "UPDATE"
-        "column", "credential_publications.confirmed_at", "claimgrind_admin", "UPDATE"
-        "column", "credential_publications.generation", "claimgrind_admin", "UPDATE"
         "column", "encryption_generations.active", "claimgrind_admin", "UPDATE"
         "column", "installation.wrapped_data_key", "claimgrind_admin", "UPDATE"
         "column", "recovery_generation.credential_floor", "claimgrind_admin", "UPDATE"
@@ -184,6 +183,10 @@ let private expected: (string * string * string * string) list =
         "EXECUTE"
         "function", "claimgrind.is_interchange_text(text)", "claimgrind_admin", "EXECUTE"
         "function", "claimgrind.lock_ledger_head()", "claimgrind_admin", "EXECUTE"
+        "function",
+        "claimgrind.settle_credential_publications(timestamp with time zone,double precision)",
+        "claimgrind_admin",
+        "EXECUTE"
         "function",
         "claimgrind.repair_attachment_payload(uuid,uuid,bigint,integer,bigint,bytea,bytea)",
         "claimgrind_admin",
@@ -232,7 +235,6 @@ let private expected: (string * string * string * string) list =
         "table", "cases", "claimgrind_admin", "INSERT"
         "table", "cases", "claimgrind_admin", "SELECT"
         "table", "cases", "claimgrind_admin", "UPDATE"
-        "table", "credential_publications", "claimgrind_admin", "INSERT"
         "table", "credential_publications", "claimgrind_admin", "SELECT"
         "table", "digest_retention", "claimgrind_admin", "SELECT"
         "table", "digest_runs", "claimgrind_admin", "SELECT"

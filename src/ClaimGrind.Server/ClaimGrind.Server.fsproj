@@ -25,6 +25,7 @@
     <Compile Include="MasterKeyFile.fs" />
     <Compile Include="StartupDiagnostics.fs" />
     <Compile Include="StorageFailureLog.fs" />
+    <Compile Include="SecurityEventLog.fs" />
     <Compile Include="PrivateInputs.fs" />
     <Compile Include="AuthFoundation.fs" />
     <Compile Include="PrivateTrustRoot.fs" />
