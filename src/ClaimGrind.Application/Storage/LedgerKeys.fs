@@ -115,7 +115,8 @@ module LedgerVerifier =
 /// The ledger signing key admitted from a private file at a host boundary. It signs every accepted
 /// entry and derives the seal that storage requires before it appends one.
 [<Sealed>]
-type LedgerSigningKey internal (key: ECDsa, publicKey: byte array, sealKey: byte array) =
+type LedgerSigningKey
+    internal (key: ECDsa, publicKey: byte array, sealKey: byte array, witnessKey: byte array) =
     /// The public half as DER SubjectPublicKeyInfo, as an installation pins it.
     member _.PublicKey = Array.copy publicKey
 
@@ -132,13 +133,24 @@ type LedgerSigningKey internal (key: ECDsa, publicKey: byte array, sealKey: byte
 
     member internal _.SealKey = Array.copy sealKey
 
+    /// HMAC-SHA-256 under the key the recovery witness holds, so only a holder of the ledger key
+    /// can acknowledge to it.
+    member _.AcknowledgeWitness(message: byte array) =
+        HMACSHA256.HashData(witnessKey, message)
+
+    member internal _.WitnessKey = Array.copy witnessKey
+
     interface IDisposable with
         member _.Dispose() =
             key.Dispose()
             CryptographicOperations.ZeroMemory sealKey
+            CryptographicOperations.ZeroMemory witnessKey
 
 module LedgerSigningKey =
     let private sealInfo = Encoding.ASCII.GetBytes "claimgrind ledger seal v1"
+
+    let private witnessInfo =
+        Encoding.ASCII.GetBytes "claimgrind witness acknowledgement v1"
 
     /// Admits a PKCS#8 PEM ECDSA P-256 private key and nothing else.
     let admit (pem: string) =
@@ -165,8 +177,15 @@ module LedgerSigningKey =
                 None
             | scalar ->
                 let sealKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, scalar, 32, [||], sealInfo)
+
+                let witnessKey =
+                    HKDF.DeriveKey(HashAlgorithmName.SHA256, scalar, 32, [||], witnessInfo)
+
                 CryptographicOperations.ZeroMemory scalar
-                Some(new LedgerSigningKey(key, key.ExportSubjectPublicKeyInfo(), sealKey))
+
+                Some(
+                    new LedgerSigningKey(key, key.ExportSubjectPublicKeyInfo(), sealKey, witnessKey)
+                )
         with
         | :? ArgumentException
         | :? CryptographicException ->

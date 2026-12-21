@@ -93,7 +93,7 @@ module Replies =
         |> build
 
 
-    /// A restore accepted under a recorded gap: the activation, its reason and the anchor waived.
+    /// A restore accepted under a recorded gap, or an anchor correction: what each waived.
     let private verificationNotice =
         tagged
             "VerificationNotice"
@@ -102,13 +102,15 @@ module Replies =
                     (VerificationNoticeKind.token VerificationNoticeKind.HistoryGapAccepted)
                     VerificationNotice.HistoryGapAccepted
                     (function
-                    | VerificationNotice.HistoryGapAccepted gap -> Some gap)
-                    (record (fun activation activatedAt reason waived ->
+                    | VerificationNotice.HistoryGapAccepted gap -> Some gap
+                    | _ -> None)
+                    (record (fun activation activatedAt reason waived waivedDisclosures ->
                         {
                             Activation = activation
                             ActivatedAt = activatedAt
                             Reason = reason
                             Waived = waived
+                            WaivedDisclosures = waivedDisclosures
                         })
                      |> field "activation" _.Activation uuid
                      |> field "activatedAt" _.ActivatedAt instant
@@ -116,7 +118,33 @@ module Replies =
                          "reason"
                          _.Reason
                          (enumeration (Vocabulary.entries RestoreGapReason.vocabulary))
-                     |> field "waived" _.Waived (nullable administrativePosition))
+                     |> field "waived" _.Waived (nullable administrativePosition)
+                     |> field
+                         "waivedDisclosures"
+                         _.WaivedDisclosures
+                         (integer 0L SafeInteger.Maximum))
+                variant
+                    (VerificationNoticeKind.token VerificationNoticeKind.AnchorCorrected)
+                    VerificationNotice.AnchorCorrected
+                    (function
+                    | VerificationNotice.AnchorCorrected correction -> Some correction
+                    | _ -> None)
+                    (record (fun correction correctedAt reason waived waivedDisclosures ->
+                        {
+                            Correction = correction
+                            CorrectedAt = correctedAt
+                            Reason = reason
+                            Waived = waived
+                            WaivedDisclosures = waivedDisclosures
+                        })
+                     |> field "correction" _.Correction (integer 1L SafeInteger.Maximum)
+                     |> field "correctedAt" _.CorrectedAt instant
+                     |> field "reason" _.Reason (boundedText 1 500)
+                     |> field "waived" _.Waived administrativePosition
+                     |> field
+                         "waivedDisclosures"
+                         _.WaivedDisclosures
+                         (integer 0L SafeInteger.Maximum))
             ]
 
     let private divergenceCodec =

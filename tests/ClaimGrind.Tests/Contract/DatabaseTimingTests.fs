@@ -64,6 +64,7 @@ let notices =
                         System.DateTimeOffset(2026, 12, 20, 9, 30, 0, System.TimeSpan.Zero)
                     Reason = RestoreGapReason.WalUnavailable
                     Waived = Some LedgerPosition.genesis
+                    WaivedDisclosures = 4L
                 }
 
             let result =
@@ -90,6 +91,11 @@ let notices =
                     (field "reason" notice)
                     (JsonValue.String "WAL_UNAVAILABLE")
                     "The gap reason"
+
+                Expect.equal
+                    (field "waivedDisclosures" notice)
+                    (JsonValue.Integer 4L)
+                    "The waived disclosure positions"
             | other -> failtestf "Expected one notice, got %A" other
 
             match Codec.decode Limits.MaximumResponseBytes Replies.codec bytes with

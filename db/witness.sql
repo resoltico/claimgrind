@@ -2,7 +2,7 @@
 -- This database and its backups are independent of the ClaimGrind register.
 BEGIN;
 CREATE SCHEMA claimgrind_witness;
-COMMENT ON SCHEMA claimgrind_witness IS 'claimgrind-format-7-signed-disclosure-link';
+COMMENT ON SCHEMA claimgrind_witness IS 'claimgrind-format-8-keyed-witness';
 REVOKE ALL ON SCHEMA claimgrind_witness FROM PUBLIC;
 -- Functions created by the witness owner grant PUBLIC nothing.
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
@@ -27,6 +27,12 @@ CREATE TABLE claimgrind_witness.installations (
     trail_generation integer NOT NULL DEFAULT 1 CHECK (trail_generation>0),
     -- The Core retention the installation was enrolled with; the witness keeps positions as long.
     trail_months smallint NOT NULL CHECK (trail_months BETWEEN 1 AND 1200),
+    -- The register's ledger public key (DER SubjectPublicKeyInfo) when it enrolled. verify reports a
+    -- register that pins another key as not the one the witness anchored.
+    ledger_public_key bytea NOT NULL CHECK (octet_length(ledger_public_key)=91),
+    -- Derived from the ledger signing key. Every acknowledgement carries an HMAC under it, so a
+    -- witness login alone cannot acknowledge.
+    acknowledgement_key bytea NOT NULL CHECK (octet_length(acknowledgement_key)=32),
     -- The newest ledger head the primary acknowledged. It only moves forward; until the first
     -- acknowledgement after enrollment or activation the admitted position is the anchor.
     ledger_sequence bigint CHECK (ledger_sequence BETWEEN 1 AND 9007199254740991),
@@ -158,6 +164,38 @@ $$;
 -- hash at the anchored sequence, is refused; a higher one is checked against the register's own
 -- entry at the anchored sequence whenever the register is verified. Every acknowledgement carries
 -- the head, so a write that only a disclosure acknowledged is anchored too.
+CREATE FUNCTION claimgrind_witness.hmac_sha256(p_key bytea,p_message bytea)
+RETURNS bytea LANGUAGE plpgsql IMMUTABLE STRICT SET search_path=pg_catalog, pg_temp AS $$
+DECLARE block bytea:=p_key||decode(repeat('00',64-octet_length(p_key)),'hex'); inner_pad bytea:=block; outer_pad bytea:=block; n integer;
+BEGIN
+    IF octet_length(p_key)>64 THEN RAISE EXCEPTION 'acknowledgement key exceeds one block'; END IF;
+    FOR n IN 0..63 LOOP
+        inner_pad:=set_byte(inner_pad,n,get_byte(block,n) # 54);
+        outer_pad:=set_byte(outer_pad,n,get_byte(block,n) # 92);
+    END LOOP;
+    RETURN sha256(outer_pad||sha256(inner_pad||p_message));
+END $$;
+
+-- A length-prefixed field of an acknowledgement message.
+CREATE FUNCTION claimgrind_witness.field(bytea)
+RETURNS bytea LANGUAGE sql IMMUTABLE STRICT SET search_path=pg_catalog, pg_temp AS $$
+    SELECT int4send(octet_length($1))||$1
+$$;
+
+-- Whether p_mac is the HMAC, under the installation's acknowledgement key, of the acknowledgement:
+-- its kind, the primary it names, the flushed position and the kind's own fields.
+CREATE FUNCTION claimgrind_witness.acknowledged(
+    p_kind text,p_installation uuid,p_generation uuid,p_system bigint,p_timeline text,p_primary uuid,
+    p_flushed pg_lsn,p_fields bytea,p_mac bytea)
+RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog, pg_temp AS $$
+    SELECT coalesce((
+        SELECT p_mac=claimgrind_witness.hmac_sha256(i.acknowledgement_key,
+            convert_to('claimgrind witness '||p_kind||' v1','UTF8')||uuid_send(p_installation)
+            ||uuid_send(p_generation)||int8send(p_system)||claimgrind_witness.field(convert_to(p_timeline,'UTF8'))
+            ||uuid_send(p_primary)||claimgrind_witness.field(convert_to(p_flushed::text,'UTF8'))||p_fields)
+        FROM claimgrind_witness.installations i WHERE i.installation=p_installation),false)
+$$;
+
 CREATE FUNCTION claimgrind_witness.advance_ledger(p_installation uuid,p_sequence bigint,p_hash bytea)
 RETURNS boolean LANGUAGE plpgsql SET search_path=pg_catalog, pg_temp AS $$
 DECLARE anchored_sequence bigint; anchored_hash bytea;
@@ -179,10 +217,14 @@ $$;
 
 -- Records a trail position the primary committed at or before the flushed position, and the
 -- ledger head it had committed then.
-CREATE FUNCTION claimgrind_witness.acknowledge_disclosure(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea,bigint,bytea)
+CREATE FUNCTION claimgrind_witness.acknowledge_disclosure(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea,bigint,bytea,bytea)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE v_generation integer; v_months smallint;
 BEGIN
+    IF NOT claimgrind_witness.acknowledged('acknowledge_disclosure',$1,$2,$3,$4,$5,$6,
+        int8send($7)||claimgrind_witness.field($8)||int8send($9)||claimgrind_witness.field($10),$11) THEN
+        RETURN false;
+    END IF;
     SELECT trail_generation,trail_months INTO v_generation,v_months FROM claimgrind_witness.installations
     WHERE installation=$1 AND generation=$2 AND system_id=$3 AND timeline=$4 AND primary_id=$5
         AND transition IS NULL AND $6 > '0/0'::pg_lsn AND (disclosure_lsn IS NULL OR $6>=disclosure_lsn)
@@ -214,10 +256,15 @@ RETURNS boolean LANGUAGE sql SECURITY DEFINER STABLE SET search_path=pg_catalog,
 $$;
 
 -- Also records the digest's disclosure position and ledger head, as acknowledge_disclosure does.
-CREATE FUNCTION claimgrind_witness.acknowledge_dispatch(uuid,uuid,bigint,text,uuid,pg_lsn,date,date,bigint,bytea,bigint,bytea)
+CREATE FUNCTION claimgrind_witness.acknowledge_dispatch(uuid,uuid,bigint,text,uuid,pg_lsn,date,date,bigint,bytea,bigint,bytea,bytea)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE v_generation integer; v_months smallint;
 BEGIN
+    IF NOT isfinite($7) OR NOT isfinite($8) OR NOT claimgrind_witness.acknowledged('acknowledge_dispatch',$1,$2,$3,$4,$5,$6,
+        int4send($7-DATE '2000-01-01')||int4send($8-DATE '2000-01-01')||int8send($9)||claimgrind_witness.field($10)
+        ||int8send($11)||claimgrind_witness.field($12),$13) THEN
+        RETURN false;
+    END IF;
     SELECT trail_generation,trail_months INTO v_generation,v_months FROM claimgrind_witness.installations
     WHERE installation=$1 AND generation=$2 AND system_id=$3 AND timeline=$4 AND primary_id=$5
         AND transition IS NULL AND $6>'0/0'::pg_lsn AND (disclosure_lsn IS NULL OR $6>=disclosure_lsn)
@@ -494,6 +541,9 @@ CREATE TABLE claimgrind_witness.activations (
     suppress_through date NOT NULL CHECK (isfinite(suppress_through)),
     -- The trail generation before activation. A gap restore starts the next one.
     prior_trail_generation integer NOT NULL,
+    -- The restored trail's newest position. A gap restore keeps checking the earlier generation's
+    -- positions up to it and reports the rest as waived.
+    kept_through bigint NOT NULL CHECK (kept_through BETWEEN 0 AND 9007199254740991),
     -- The ledger anchor this activation replaced.
     prior_ledger_sequence bigint,
     prior_ledger_hash bytea,
@@ -503,7 +553,7 @@ CREATE TABLE claimgrind_witness.activations (
         REFERENCES claimgrind_witness.preparations(installation,transition)
 );
 
-CREATE FUNCTION claimgrind_witness.activate(uuid,uuid,bigint,text,pg_lsn,pg_lsn,date,uuid,bytea)
+CREATE FUNCTION claimgrind_witness.activate(uuid,uuid,bigint,text,pg_lsn,pg_lsn,date,uuid,bytea,bigint)
 RETURNS boolean LANGUAGE sql SET search_path=pg_catalog, pg_temp AS $$
     WITH previous AS MATERIALIZED (
         SELECT * FROM claimgrind_witness.installations
@@ -525,8 +575,8 @@ RETURNS boolean LANGUAGE sql SET search_path=pg_catalog, pg_temp AS $$
             AND (suppress_through IS NULL OR $7 >= suppress_through)
         FOR UPDATE
     ), activation AS (
-        INSERT INTO claimgrind_witness.activations(installation,generation,system_id,timeline,old_required_lsn,admitted_lsn,suppress_through,prior_trail_generation,prior_ledger_sequence,prior_ledger_hash)
-        SELECT installation,$2,$3,$4,disclosure_lsn,$5,$7,trail_generation,ledger_sequence,ledger_hash FROM previous
+        INSERT INTO claimgrind_witness.activations(installation,generation,system_id,timeline,old_required_lsn,admitted_lsn,suppress_through,prior_trail_generation,prior_ledger_sequence,prior_ledger_hash,kept_through)
+        SELECT installation,$2,$3,$4,disclosure_lsn,$5,$7,trail_generation,ledger_sequence,ledger_hash,$10 FROM previous
         RETURNING installation,generation
     ), published AS (
         UPDATE claimgrind_witness.installations i
@@ -565,9 +615,13 @@ $$;
 
 -- Records the primary's committed ledger head, by advance_ledger's rule. A flushed position behind
 -- an acknowledged one is refused too.
-CREATE FUNCTION claimgrind_witness.acknowledge_ledger(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea)
+CREATE FUNCTION claimgrind_witness.acknowledge_ledger(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea,bytea)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 BEGIN
+    IF NOT claimgrind_witness.acknowledged('acknowledge_ledger',$1,$2,$3,$4,$5,$6,
+        int8send($7)||claimgrind_witness.field($8),$9) THEN
+        RETURN false;
+    END IF;
     PERFORM FROM claimgrind_witness.installations
     WHERE installation=$1 AND generation=$2 AND system_id=$3 AND timeline=$4 AND primary_id=$5
         AND transition IS NULL AND $6>'0/0'::pg_lsn AND (disclosure_lsn IS NULL OR $6>=disclosure_lsn)
@@ -581,13 +635,14 @@ $$;
 -- With the primary's current flushed position, also says whether the primary is behind a
 -- position it acknowledged, as after a volume or snapshot rollback.
 CREATE FUNCTION claimgrind_witness.anchor(p_installation uuid,p_flushed pg_lsn)
-RETURNS TABLE(trail_generation integer,through bigint,ledger_sequence bigint,ledger_hash bytea,behind boolean)
+RETURNS TABLE(trail_generation integer,through bigint,ledger_sequence bigint,ledger_hash bytea,behind boolean,
+    ledger_public_key bytea)
 LANGUAGE sql SECURITY DEFINER STABLE SET search_path=pg_catalog, pg_temp AS $$
     SELECT i.trail_generation,
            coalesce((SELECT max(d.id) FROM claimgrind_witness.disclosures d
                      WHERE d.installation=i.installation AND d.trail_generation=i.trail_generation),0),
            coalesce(i.ledger_sequence,i.admitted_sequence),coalesce(i.ledger_hash,i.admitted_hash),
-           coalesce(p_flushed<i.disclosure_lsn,false)
+           coalesce(p_flushed<i.disclosure_lsn,false),i.ledger_public_key
     FROM claimgrind_witness.installations i WHERE i.installation=p_installation
 $$;
 
@@ -605,9 +660,12 @@ $$;
 -- Every activation that a recorded gap allowed, with the ledger anchor it waived. verify reports
 -- each as a notice on every run, so an accepted loss of history stays visible.
 CREATE FUNCTION claimgrind_witness.accepted_gaps(p_installation uuid)
-RETURNS TABLE(activation uuid,activated_at timestamptz,reason text,waived_sequence bigint,waived_hash bytea)
+RETURNS TABLE(activation uuid,activated_at timestamptz,reason text,waived_sequence bigint,waived_hash bytea,
+    waived_disclosures bigint)
 LANGUAGE sql SECURITY DEFINER STABLE SET search_path=pg_catalog, pg_temp AS $$
-    SELECT a.generation,a.activated_at,(d.decision).gap_reason,a.prior_ledger_sequence,a.prior_ledger_hash
+    SELECT a.generation,a.activated_at,(d.decision).gap_reason,a.prior_ledger_sequence,a.prior_ledger_hash,
+           (SELECT count(*) FROM claimgrind_witness.disclosures w WHERE w.installation=a.installation
+                AND w.trail_generation=a.prior_trail_generation AND w.id>a.kept_through)
     FROM claimgrind_witness.activations a
     JOIN claimgrind_witness.fence_decisions d ON d.installation=a.installation AND d.transition=a.generation
     WHERE a.installation=p_installation AND (d.decision).gap_reason IS NOT NULL
@@ -623,6 +681,9 @@ CREATE TABLE claimgrind_witness.corrections (
     prior_ledger_sequence bigint NOT NULL,
     prior_ledger_hash bytea NOT NULL,
     prior_trail_generation integer NOT NULL,
+    -- The register's newest trail position the owner states it still holds. verify keeps checking
+    -- the earlier generation's positions up to it and reports the rest as waived.
+    kept_through bigint NOT NULL CHECK (kept_through BETWEEN 0 AND 9007199254740991),
     ledger_sequence bigint NOT NULL CHECK (ledger_sequence BETWEEN 1 AND 9007199254740991),
     ledger_hash bytea NOT NULL CHECK (octet_length(ledger_hash)=32)
 );
@@ -633,15 +694,15 @@ $$;
 CREATE TRIGGER corrections_guard_rows BEFORE UPDATE OR DELETE ON claimgrind_witness.corrections FOR EACH ROW EXECUTE FUNCTION claimgrind_witness.permanent_correction();
 CREATE TRIGGER corrections_guard_truncate BEFORE TRUNCATE ON claimgrind_witness.corrections FOR EACH STATEMENT EXECUTE FUNCTION claimgrind_witness.permanent_correction();
 
-CREATE FUNCTION claimgrind_witness.correct_anchor(p_installation uuid,p_reason text,p_sequence bigint,p_hash bytea)
+CREATE FUNCTION claimgrind_witness.correct_anchor(p_installation uuid,p_reason text,p_sequence bigint,p_hash bytea,p_kept_through bigint)
 RETURNS bigint LANGUAGE plpgsql SET search_path=pg_catalog, pg_temp AS $$
 DECLARE current claimgrind_witness.installations; recorded bigint;
 BEGIN
     SELECT * INTO STRICT current FROM claimgrind_witness.installations WHERE installation=p_installation FOR UPDATE;
     INSERT INTO claimgrind_witness.corrections(installation,reason,prior_ledger_sequence,prior_ledger_hash,
-        prior_trail_generation,ledger_sequence,ledger_hash)
+        prior_trail_generation,kept_through,ledger_sequence,ledger_hash)
     VALUES (p_installation,p_reason,coalesce(current.ledger_sequence,current.admitted_sequence),
-        coalesce(current.ledger_hash,current.admitted_hash),current.trail_generation,p_sequence,p_hash)
+        coalesce(current.ledger_hash,current.admitted_hash),current.trail_generation,p_kept_through,p_sequence,p_hash)
     RETURNING id INTO recorded;
     UPDATE claimgrind_witness.installations
     SET ledger_sequence=p_sequence,ledger_hash=p_hash,trail_generation=trail_generation+1,disclosure_lsn=NULL
@@ -650,15 +711,49 @@ BEGIN
 END;
 $$;
 
+-- Every correction, with the anchor it replaced and how many acknowledged trail positions past the
+-- kept one it waived. verify reports each as a notice on every run.
+CREATE FUNCTION claimgrind_witness.anchor_corrections(p_installation uuid)
+RETURNS TABLE(correction bigint,corrected_at timestamptz,reason text,waived_sequence bigint,waived_hash bytea,
+    waived_disclosures bigint)
+LANGUAGE sql SECURITY DEFINER STABLE SET search_path=pg_catalog, pg_temp AS $$
+    SELECT c.id,c.corrected_at,c.reason,c.prior_ledger_sequence,c.prior_ledger_hash,
+           (SELECT count(*) FROM claimgrind_witness.disclosures w WHERE w.installation=c.installation
+                AND w.trail_generation=c.prior_trail_generation AND w.id>c.kept_through)
+    FROM claimgrind_witness.corrections c WHERE c.installation=p_installation
+    ORDER BY c.id
+$$;
+
+-- Every trail generation a correction or gap restore superseded, with its newest retained position
+-- at or before the kept one. verify checks those positions as it checks the current generation's.
+CREATE FUNCTION claimgrind_witness.superseded_trails(p_installation uuid)
+RETURNS TABLE(trail_generation integer,held_through bigint)
+LANGUAGE sql SECURITY DEFINER STABLE SET search_path=pg_catalog, pg_temp AS $$
+    SELECT b.generation,coalesce((
+        SELECT max(w.id) FROM claimgrind_witness.disclosures w
+        WHERE w.installation=p_installation AND w.trail_generation=b.generation AND w.id<=b.kept_through),0)
+    FROM (
+        SELECT prior_trail_generation AS generation,kept_through FROM claimgrind_witness.corrections
+        WHERE installation=p_installation
+        UNION ALL
+        SELECT a.prior_trail_generation,a.kept_through FROM claimgrind_witness.activations a
+        JOIN claimgrind_witness.fence_decisions d ON d.installation=a.installation AND d.transition=a.generation
+        WHERE a.installation=p_installation AND (d.decision).gap_reason IS NOT NULL
+    ) b
+    ORDER BY 1
+$$;
+
 REVOKE ALL ON ALL TABLES IN SCHEMA claimgrind_witness FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA claimgrind_witness FROM PUBLIC;
 GRANT USAGE ON SCHEMA claimgrind_witness TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.is_active(uuid,uuid,bigint,text,uuid,timestamptz) TO claimgrind_witness_runtime;
-GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_ledger(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea) TO claimgrind_witness_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_ledger(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea,bytea) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.anchor(uuid,pg_lsn) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.positions(uuid,integer,bigint,bigint) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.accepted_gaps(uuid) TO claimgrind_witness_runtime;
-GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_disclosure(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea,bigint,bytea) TO claimgrind_witness_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind_witness.anchor_corrections(uuid) TO claimgrind_witness_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind_witness.superseded_trails(uuid) TO claimgrind_witness_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_disclosure(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea,bigint,bytea,bytea) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.dispatch_open(uuid,uuid,bigint,text,uuid,date) TO claimgrind_witness_runtime;
-GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_dispatch(uuid,uuid,bigint,text,uuid,pg_lsn,date,date,bigint,bytea,bigint,bytea) TO claimgrind_witness_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_dispatch(uuid,uuid,bigint,text,uuid,pg_lsn,date,date,bigint,bytea,bigint,bytea,bytea) TO claimgrind_witness_runtime;
 COMMIT;

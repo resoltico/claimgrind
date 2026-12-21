@@ -486,7 +486,7 @@ module internal RestoreAdmission =
             task {
                 let! publication, _ = observe ()
 
-                let! current, saved, businessDate =
+                let! current, saved, businessDate, trailHead =
                     RegisterMaintenanceStore.confirmWith
                         source
                         masterKey
@@ -532,12 +532,17 @@ module internal RestoreAdmission =
                                     ClaimGrind.Application.Storage.BusinessCalendar.resolve
                                         publication.Installation.BusinessTimeZone
 
+                                // The restored trail's newest position: a gap restore keeps the
+                                // witness checking earlier positions up to it.
+                                let! trail = DisclosureStorage.head connection token
+
                                 return
                                     primary,
                                     saved,
                                     calendar.DateAt(
                                         DatabaseSession.instant 0 (List.exactlyOne rows)
-                                    )
+                                    ),
+                                    trail.Id
                             })
 
                 let seal = commitment transition saved
@@ -599,6 +604,7 @@ module internal RestoreAdmission =
                             fork
                             suppression
                             seal
+                            trailHead
                             token
 
                     return if activated then Ok saved.Report else notAdmitted ()

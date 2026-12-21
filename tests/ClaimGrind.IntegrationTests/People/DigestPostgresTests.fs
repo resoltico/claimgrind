@@ -139,6 +139,7 @@ let private integration
             WitnessEnrollment.enroll
                 database.OwnerSource
                 independent
+                PostgresFixture.ledgerKey
                 database.Installation.InstallationId
                 token
             |> Async.AwaitTask
@@ -146,7 +147,8 @@ let private integration
         use evidence =
             new RecoveryWitness(
                 NpgsqlDataSource.Create runtimeWitness,
-                database.Installation.InstallationId
+                database.Installation.InstallationId,
+                PostgresFixture.ledgerKey
             )
 
         let! active = evidence.IsActive(enrolled, token) |> Async.AwaitTask
@@ -962,7 +964,8 @@ let private integration
                 use uncertainWitness =
                     new RecoveryWitness(
                         throughProxy witnessSettings ackProxy,
-                        installation.InstallationId
+                        installation.InstallationId,
+                        PostgresFixture.ledgerKey
                     )
 
                 let! generation =

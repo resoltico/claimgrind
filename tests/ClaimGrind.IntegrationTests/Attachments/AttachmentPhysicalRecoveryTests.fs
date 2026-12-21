@@ -697,6 +697,34 @@ let private probeGapAndProcessKills
                     gap.Reason
                     RestoreGapReason.WalUnavailable
                     "The notice names the reason"
+
+                // The restored trail keeps the replaced generation checked up to its head; only
+                // positions past it are waived.
+                let! restoredHead =
+                    DatabaseSession.read early token (fun connection ->
+                        DisclosureStorage.head connection token)
+
+                let! counts =
+                    DatabaseSession.read witnessOwner token (fun connection ->
+                        DatabaseSession.rows
+                            connection
+                            """SELECT count(*) FILTER (WHERE d.id<=$3),count(*) FILTER (WHERE d.id>$3)
+                               FROM claimgrind_witness.disclosures d
+                               JOIN claimgrind_witness.activations a
+                                 ON a.installation=d.installation AND d.trail_generation=a.prior_trail_generation
+                               WHERE a.installation=$1 AND a.generation=$2"""
+                            [| box installation; box transition; box restoredHead.Id |]
+                            token)
+
+                Expect.isGreaterThan
+                    (DatabaseSession.value<int64> 0 counts.Head)
+                    0L
+                    "The restored trail holds positions the witness acknowledged"
+
+                Expect.equal
+                    gap.WaivedDisclosures
+                    (DatabaseSession.value<int64> 1 counts.Head)
+                    "The notice counts the positions past the restored trail"
             | other -> failtestf "A gap restore verifies with its notice: %A" other
 
             let! earlyAttempts =
@@ -805,7 +833,8 @@ let private probeGapAndProcessKills
                         value.Event = SecurityEvent.HistoryGapAccepted
                         && value.Details
                            |> List.exists (function
-                               | SecurityEventDetail.AcceptedGap gap -> gap.Activation = transition)
+                               | SecurityEventDetail.AcceptedGap gap -> gap.Activation = transition
+                               | SecurityEventDetail.AnchorCorrection _ -> false)
                     then
                         observed.Enqueue value)
 
@@ -841,7 +870,9 @@ let private probeGapAndProcessKills
                     value.Count,
                     value.Details
                     |> List.map (function
-                        | SecurityEventDetail.AcceptedGap gap -> gap.Activation, gap.Reason))
+                        | SecurityEventDetail.AcceptedGap gap -> gap.Activation, gap.Reason
+                        | SecurityEventDetail.AnchorCorrection _ ->
+                            failtest "No anchor was corrected"))
 
             let! started = auditor.Startup DateTimeOffset.UtcNow token
 
@@ -1156,13 +1187,15 @@ let private qualifyWitnessedRestore
             WitnessEnrollment.enroll
                 database.OwnerSource
                 witnessOwner
+                PostgresFixture.ledgerKey
                 installation.InstallationId
                 token
 
         use witness =
             new RecoveryWitness(
                 NpgsqlDataSource.Create runtimeConnection,
-                installation.InstallationId
+                installation.InstallationId,
+                PostgresFixture.ledgerKey
             )
 
         let storage =
@@ -2291,8 +2324,10 @@ let private decisionRace (source: NpgsqlDataSource) gapFirst =
             DatabaseSession.execute
                 first
                 """INSERT INTO claimgrind_witness.installations(
-                       installation,generation,primary_id,system_id,timeline,disclosure_lsn,admitted_sequence,admitted_hash,trail_months)
-                   VALUES($1,$2,$3,19,'00000001','0/100',1,decode(repeat('00',32),'hex'),24)"""
+                       installation,generation,primary_id,system_id,timeline,disclosure_lsn,admitted_sequence,admitted_hash,trail_months,
+                       ledger_public_key,acknowledgement_key)
+                   VALUES($1,$2,$3,19,'00000001','0/100',1,decode(repeat('00',32),'hex'),24,
+                       decode(repeat('00',91),'hex'),decode(repeat('00',32),'hex'))"""
                 [| box installation; box generation; box target |]
                 token
 
@@ -2403,8 +2438,9 @@ let private supersessionRace (source: NpgsqlDataSource) replacementFirst =
                 first
                 """INSERT INTO claimgrind_witness.installations(
                        installation,generation,primary_id,system_id,timeline,disclosure_lsn,latest_occurrence,latest_dispatch,suppress_through,
-                       admitted_sequence,admitted_hash,expiry_floor_ticks,trail_months)
-                   VALUES($1,$2,$3,19,'00000001','0/100','2029-12-31','2030-01-01','2030-01-02',2,decode(repeat('00',32),'hex'),1000,24)"""
+                       admitted_sequence,admitted_hash,expiry_floor_ticks,trail_months,ledger_public_key,acknowledgement_key)
+                   VALUES($1,$2,$3,19,'00000001','0/100','2029-12-31','2030-01-01','2030-01-02',2,decode(repeat('00',32),'hex'),1000,24,
+                       decode(repeat('00',91),'hex'),decode(repeat('00',32),'hex'))"""
                 [| box installation; box generation; box primary |]
                 token
 
@@ -2479,7 +2515,7 @@ let private supersessionRace (source: NpgsqlDataSource) replacementFirst =
         let activate connection transition primaryId =
             call
                 connection
-                "SELECT claimgrind_witness.activate($1,$2,19,'00000002','0/200',NULL,'2030-01-02',$3,$4)"
+                "SELECT claimgrind_witness.activate($1,$2,19,'00000002','0/200',NULL,'2030-01-02',$3,$4,0)"
                 [| box installation; box transition; box primaryId; box preparation |]
 
         let! sealedAttempt = seal first attempt target preparation
@@ -2618,8 +2654,10 @@ let private restoreBehindAnchor (source: NpgsqlDataSource) gapped =
                 connection
                 """INSERT INTO claimgrind_witness.installations(
                        installation,generation,primary_id,system_id,timeline,disclosure_lsn,
-                       admitted_sequence,admitted_hash,expiry_floor_ticks,trail_months,ledger_sequence,ledger_hash)
-                   VALUES($1,$2,$3,19,'00000001','0/100',2,$4,1000,24,5,$5)"""
+                       admitted_sequence,admitted_hash,expiry_floor_ticks,trail_months,ledger_sequence,ledger_hash,
+                       ledger_public_key,acknowledgement_key)
+                   VALUES($1,$2,$3,19,'00000001','0/100',2,$4,1000,24,5,$5,
+                       decode(repeat('00',91),'hex'),decode(repeat('00',32),'hex'))"""
                 [|
                     box installation
                     box generation
@@ -2695,7 +2733,7 @@ let private restoreBehindAnchor (source: NpgsqlDataSource) gapped =
 
         let! activated =
             call
-                "SELECT claimgrind_witness.activate($1,$2,19,'00000002','0/200',$3::pg_lsn,'2030-01-02',$4,$5)"
+                "SELECT claimgrind_witness.activate($1,$2,19,'00000002','0/200',$3::pg_lsn,'2030-01-02',$4,$5,0)"
                 [|
                     box installation
                     box attempt

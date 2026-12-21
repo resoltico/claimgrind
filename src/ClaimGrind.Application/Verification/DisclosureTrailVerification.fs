@@ -118,6 +118,8 @@ module internal DisclosureTrailVerification =
             LedgerHash: byte array
             /// The primary's flushed position, when given, is behind one it acknowledged.
             Behind: bool
+            /// The ledger public key the register pinned when it enrolled.
+            LedgerPublicKey: byte array
         }
 
     /// The witness's current anchors for this installation, or nothing when it is not enrolled.
@@ -129,7 +131,7 @@ module internal DisclosureTrailVerification =
             let! rows =
                 DatabaseSession.rows
                     connection
-                    "SELECT trail_generation,through,ledger_sequence,ledger_hash,behind FROM claimgrind_witness.anchor($1,$2::pg_lsn)"
+                    "SELECT trail_generation,through,ledger_sequence,ledger_hash,behind,ledger_public_key FROM claimgrind_witness.anchor($1,$2::pg_lsn)"
                     [| box installation; DatabaseSession.parameter flushed |]
                     token
 
@@ -144,6 +146,7 @@ module internal DisclosureTrailVerification =
                         LedgerSequence = DatabaseSession.value<int64> 2 row
                         LedgerHash = DatabaseSession.value<byte array> 3 row
                         Behind = DatabaseSession.value<bool> 4 row
+                        LedgerPublicKey = DatabaseSession.value<byte array> 5 row
                     })
         }
 
@@ -155,7 +158,7 @@ module internal DisclosureTrailVerification =
             let! rows =
                 DatabaseSession.rows
                     connection
-                    "SELECT activation,activated_at,reason,waived_sequence,waived_hash FROM claimgrind_witness.accepted_gaps($1)"
+                    "SELECT activation,activated_at,reason,waived_sequence,waived_hash,waived_disclosures FROM claimgrind_witness.accepted_gaps($1)"
                     [| box installation |]
                     token
 
@@ -188,11 +191,66 @@ module internal DisclosureTrailVerification =
                         ActivatedAt = DatabaseSession.instant 1 row
                         Reason = reason
                         Waived = waived
+                        WaivedDisclosures = DatabaseSession.value<int64> 5 row
                     })
         }
 
-    /// Witnessed positions in (lower, upper], in id order.
-    let private positions installation (witness: Witnessed) lower upper token =
+    /// The witness owner's anchor corrections, oldest first.
+    let anchorCorrections (witness: NpgsqlDataSource) (installation: Guid) token =
+        task {
+            use! connection = witness.OpenConnectionAsync(token)
+
+            let! rows =
+                DatabaseSession.rows
+                    connection
+                    "SELECT correction,corrected_at,reason,waived_sequence,waived_hash,waived_disclosures FROM claimgrind_witness.anchor_corrections($1)"
+                    [| box installation |]
+                    token
+
+            return
+                rows
+                |> List.map (fun row ->
+                    let waived =
+                        match
+                            ClaimGrind.Domain.Sequence.create (DatabaseSession.value<int64> 3 row),
+                            ClaimGrind.Domain.EntryHash.ofBytes (
+                                DatabaseSession.value<byte array> 4 row
+                            )
+                        with
+                        | Some sequence, Some hash ->
+                            ClaimGrind.Domain.LedgerPosition.create sequence hash
+                        | _ -> raise (RecordCorruptException "Invalid corrected witness anchor.")
+
+                    {
+                        Correction = DatabaseSession.value<int64> 0 row
+                        CorrectedAt = DatabaseSession.instant 1 row
+                        Reason = DatabaseSession.value<string> 2 row
+                        Waived = waived
+                        WaivedDisclosures = DatabaseSession.value<int64> 5 row
+                    })
+        }
+
+    /// Each trail generation a correction or gap restore superseded, with its newest position at or
+    /// before the one kept then.
+    let private supersededTrails (witness: NpgsqlDataSource) (installation: Guid) token =
+        task {
+            use! connection = witness.OpenConnectionAsync(token)
+
+            let! rows =
+                DatabaseSession.rows
+                    connection
+                    "SELECT trail_generation,held_through FROM claimgrind_witness.superseded_trails($1)"
+                    [| box installation |]
+                    token
+
+            return
+                rows
+                |> List.map (fun row ->
+                    DatabaseSession.value<int> 0 row, DatabaseSession.value<int64> 1 row)
+        }
+
+    /// Witnessed positions of a trail generation in (lower, upper], in id order.
+    let private positions installation (witness: Witnessed) (generation: int) lower upper token =
         task {
             if upper <= lower then
                 return []
@@ -203,7 +261,7 @@ module internal DisclosureTrailVerification =
                     DatabaseSession.rows
                         connection
                         "SELECT id,entry_hash FROM claimgrind_witness.positions($1,$2,$3,$4)"
-                        [| box installation; box witness.Generation; box lower; box upper |]
+                        [| box installation; box generation; box lower; box upper |]
                         token
 
                 return
@@ -226,6 +284,17 @@ module internal DisclosureTrailVerification =
         =
         task {
             let! head = DisclosureStorage.head connection token
+
+            // The current generation up to the newest witnessed position, and every superseded
+            // one up to the position kept when it was superseded.
+            let! checkedGenerations =
+                task {
+                    match witness with
+                    | None -> return []
+                    | Some witness ->
+                        let! superseded = supersededTrails witness.Source installation token
+                        return (witness.Generation, witness.Through) :: superseded
+                }
 
             let recent = Queue<DateTimeOffset * Guid>()
             let seen = HashSet<Guid>()
@@ -300,17 +369,19 @@ module internal DisclosureTrailVerification =
                 | Some witness when failure.IsNone && rows.Length > 0 ->
                     let first = rows[0].Id
 
-                    let! witnessedRows =
-                        positions
-                            installation
-                            witness
-                            (first - 1L)
-                            (min after witness.Through)
-                            token
+                    for generation, through in checkedGenerations do
+                        let! witnessedRows =
+                            positions
+                                installation
+                                witness
+                                generation
+                                (first - 1L)
+                                (min after through)
+                                token
 
-                    for id, hash in witnessedRows do
-                        if not (equal rows[int (id - first)].Entry hash) then
-                            fail VerificationFinding.DisclosureAnchor
+                        for id, hash in witnessedRows do
+                            if not (equal rows[int (id - first)].Entry hash) then
+                                fail VerificationFinding.DisclosureAnchor
                 | _ -> ()
 
             match failure with
@@ -326,10 +397,11 @@ module internal DisclosureTrailVerification =
 
                 if fst last <> head.Id || not (equal (snd last) head.Hash) then
                     return diverged VerificationFinding.DisclosureTrail
+                else if
+                    checkedGenerations |> List.exists (fun (_, through) -> through > fst last)
+                then
+                    // The witness recorded positions the trail no longer holds.
+                    return diverged VerificationFinding.DisclosureAnchor
                 else
-                    match witness with
-                    | Some witness when witness.Through > fst last ->
-                        // The witness recorded positions the trail no longer holds.
-                        return diverged VerificationFinding.DisclosureAnchor
-                    | _ -> return Ok()
+                    return Ok()
         }

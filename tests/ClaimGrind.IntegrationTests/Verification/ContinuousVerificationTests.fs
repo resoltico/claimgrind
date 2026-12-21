@@ -114,7 +114,7 @@ let private authorityTamperPauses database =
             | _ -> failtest "The tamper is still present"
 
             let! count = scalar<int64> database "SELECT count(*) FROM claimgrind.divergences"
-            Expect.equal count 2L "Each detection is recorded"
+            Expect.equal count 1L "A repeated detection in the same pause is recorded once"
         })
 
 /// Full verification covers what the bounded check does not, such as a rewritten head.
@@ -310,12 +310,29 @@ let private auditorBounds (database: PostgresFixture.Database) =
 
         use! connection = auditor.OpenConnectionAsync()
 
+        for _ in 1..2 do
+            let! _ =
+                DatabaseSession.rows
+                    connection
+                    "SELECT claimgrind.record_divergence('FULL','HEAD',NULL)"
+                    [||]
+                    token
+
+            ()
+
         let! _ =
             DatabaseSession.rows
                 connection
-                "SELECT claimgrind.record_divergence('FULL','HEAD',NULL)"
+                "SELECT claimgrind.record_divergence('FULL','SIGNATURE',7)"
                 [||]
                 token
+
+        let! distinct =
+            scalar<int64>
+                database
+                "SELECT count(*) FROM claimgrind.divergences WHERE audit_check='FULL'"
+
+        Expect.equal distinct 2L "Each distinct finding is recorded once in a pause"
 
         let! removable = refused database.OwnerSource "DELETE FROM claimgrind.divergences"
         Expect.isTrue removable "Recorded divergences are permanent, even for the owner"

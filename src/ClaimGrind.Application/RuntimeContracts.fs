@@ -73,7 +73,9 @@ type SecurityObservation =
         Details: SecurityEventDetail list
     }
 
-and [<RequireQualifiedAccess>] SecurityEventDetail = AcceptedGap of AcceptedHistoryGap
+and [<RequireQualifiedAccess>] SecurityEventDetail =
+    | AcceptedGap of AcceptedHistoryGap
+    | AnchorCorrection of AnchorCorrection
 
 
 /// A read snapshot, not a history verification or an all-process drain assertion.

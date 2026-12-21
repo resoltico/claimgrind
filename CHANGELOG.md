@@ -37,8 +37,8 @@
 - `verify` also checks the disclosure trail, and with `CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE` set, the position the recovery witness acknowledged.
 - Writer request logs add `principalTag`, a keyed per-installation tag of the sign-in identity, on every authenticated request.
 - `verify` no longer needs administration authority; any login that owns nothing may run it, including `claimgrind_auditor`.
-- The witness owner can [correct a witness anchor](docs/operating.md#correcting-a-witness-anchor); the witness records each correction permanently.
-- `verify` lists every restore accepted under a recorded gap as a `HISTORY_GAP_ACCEPTED` notice, which the writer also logs at startup and each full verification; the exit code is unchanged.
+- The witness owner can [correct a witness anchor](docs/operating.md#correcting-a-witness-anchor), stating the disclosure trail position kept; the witness records each correction permanently.
+- `verify` lists each gap restore as `HISTORY_GAP_ACCEPTED` and each anchor correction as `ANCHOR_CORRECTED`, with the disclosure positions it waived; the writer logs both too.
 - `verify` and the writer's startup replay take time proportional to ledger length and check signatures and decryption on several cores; findings are unchanged.
 
 ### Fixed
@@ -68,9 +68,11 @@
 - The recovery witness keeps every acknowledged disclosure position; `verify` reports a trail that lacks or changed one as `DISCLOSURE_ANCHOR`.
 - The writer key ring is encrypted at rest under the installation data key; a plaintext key planted in the directory is ignored, not used.
 - Every actor-bound request logs its resolved requester through one shared composition; no route can omit it.
-- The writer checks people and role assignments against history at startup and every few minutes, and verifies fully each day; a divergence is recorded and pauses writes.
+- The writer checks people and role assignments against history at startup and every few minutes, and verifies fully each day; a divergence is recorded once per pause and pauses writes.
 - Every recovery-witness acknowledgement anchors the ledger head; a register rolled back behind it serves no case and fails `verify` as `LEDGER_ANCHOR`, and a restore behind it needs a recorded gap.
 - The recovery witness refuses a flushed position below one it acknowledged and a digest authorized over a day from its own date, so its runtime login cannot stop digests.
+- Witness acknowledgements carry an HMAC under a key derived from the ledger key, and the witness pins the ledger public key, so a witness login alone cannot acknowledge.
+- After an anchor correction or gap restore, `verify` keeps checking the earlier disclosure trail up to the position kept, so neither can hide a removed event.
 - The evaluation witness admits only its two logins over TLS, both databases log each connection, and the identity provider shares no network with them.
 - The evaluation identity provider requires 15-character passwords, runs read-only without its admin console, and reaches its database only over channel-bound TLS.
 - The session cookie is `SameSite=Strict`, responses send COEP `require-corp`, and HSTS covers a public origin's subdomains for two years and is not sent for `localhost`.

@@ -218,6 +218,13 @@ module internal SecurityEvents =
             gaps.Length
             (gaps |> List.map SecurityEventDetail.AcceptedGap)
 
+    /// One observation for every anchor correction the witness lists, as for accepted gaps.
+    let reportAnchorCorrections (corrections: AnchorCorrection list) =
+        publish
+            SecurityEvent.AnchorCorrected
+            corrections.Length
+            (corrections |> List.map SecurityEventDetail.AnchorCorrection)
+
 module internal StorageDiagnostics =
     let subscribe observer = FailureDiagnostics.subscribe observer
 

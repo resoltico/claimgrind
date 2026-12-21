@@ -401,10 +401,12 @@ type Administration
 
             use target = InstallationCheck.dataSource connection
 
+            let signer = signing ()
+
             let! primary =
-                WitnessEnrollment.enroll source target installation.InstallationId token
+                WitnessEnrollment.enroll source target signer installation.InstallationId token
             // Enrollment is idempotent for the exact already admitted primary.
-            let witness = new RecoveryWitness(target, installation.InstallationId)
+            let witness = new RecoveryWitness(target, installation.InstallationId, signer)
             let! active = witness.IsActive(primary, token)
 
             if not active then

@@ -234,7 +234,9 @@ let beginRestore (source: NpgsqlDataSource) (witness: NpgsqlDataSource) =
         let enrolled = DatabaseSession.value<bool> 0 rows.Head
 
         if not enrolled then
-            let! _ = WitnessEnrollment.enroll source witness installation token
+            let! _ =
+                WitnessEnrollment.enroll source witness PostgresFixture.ledgerKey installation token
+
             ()
 
         use! connection = witness.OpenConnectionAsync token

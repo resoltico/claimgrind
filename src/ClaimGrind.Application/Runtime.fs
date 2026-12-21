@@ -236,9 +236,17 @@ type private AuditorResource(source: NpgsqlDataSource, runtime: RuntimeResource)
                                     verifiedHead <- Some position
 
                                     notices
-                                    |> List.map (function
-                                        | VerificationNotice.HistoryGapAccepted gap -> gap)
+                                    |> List.choose (function
+                                        | VerificationNotice.HistoryGapAccepted gap -> Some gap
+                                        | VerificationNotice.AnchorCorrected _ -> None)
                                     |> SecurityEvents.reportAcceptedGaps
+
+                                    notices
+                                    |> List.choose (function
+                                        | VerificationNotice.AnchorCorrected correction ->
+                                            Some correction
+                                        | VerificationNotice.HistoryGapAccepted _ -> None)
+                                    |> SecurityEvents.reportAnchorCorrections
 
                                     Ok()
                                 | VerificationResult.Diverged found -> Error found
@@ -284,6 +292,14 @@ type private AuditorResource(source: NpgsqlDataSource, runtime: RuntimeResource)
                             token
 
                     SecurityEvents.reportAcceptedGaps gaps
+
+                    let! corrections =
+                        DisclosureTrailVerification.anchorCorrections
+                            witness.Source
+                            runtime.Installation.InstallationId
+                            token
+
+                    SecurityEvents.reportAnchorCorrections corrections
                 | _ -> ()
 
                 return outcome
@@ -388,7 +404,11 @@ module Runtime =
                                 let target = InstallationCheck.dataSource settings.ConnectionString
 
                                 let witness =
-                                    new RecoveryWitness(target, installation.InstallationId)
+                                    new RecoveryWitness(
+                                        target,
+                                        installation.InstallationId,
+                                        ledgerKey
+                                    )
 
                                 ownedWitness <- Some witness
 

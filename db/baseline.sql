@@ -27,7 +27,7 @@
 CREATE EXTENSION pg_trgm WITH SCHEMA public VERSION '1.6';
 
 CREATE SCHEMA claimgrind;
-COMMENT ON SCHEMA claimgrind IS 'claimgrind-format-7-signed-disclosure-link';
+COMMENT ON SCHEMA claimgrind IS 'claimgrind-format-8-keyed-witness';
 REVOKE ALL ON SCHEMA claimgrind FROM PUBLIC;
 -- Functions created by the owner, now or by any later hand-applied change, grant PUBLIC nothing.
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
@@ -154,7 +154,9 @@ CREATE TABLE claimgrind.divergences (
     finding text NOT NULL CHECK (finding ~ '^[A-Z][A-Z_]{0,63}$'),
     sequence bigint CHECK (sequence BETWEEN 1 AND 9007199254740991),
     detected_by name NOT NULL DEFAULT session_user,
-    maintenance_generation bigint NOT NULL CHECK (maintenance_generation BETWEEN 1 AND 9007199254740991)
+    maintenance_generation bigint NOT NULL CHECK (maintenance_generation BETWEEN 1 AND 9007199254740991),
+    -- One row per distinct finding in a pause: repeated detection of the same finding adds nothing.
+    UNIQUE NULLS NOT DISTINCT (maintenance_generation, audit_check, finding, sequence)
 );
 CREATE FUNCTION claimgrind.permanent_divergence()
 RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
@@ -176,7 +178,8 @@ BEGIN
         RETURNING * INTO current;
     END IF;
     INSERT INTO claimgrind.divergences(audit_check,finding,sequence,maintenance_generation)
-    VALUES (p_check,p_finding,p_sequence,current.generation);
+    VALUES (p_check,p_finding,p_sequence,current.generation)
+    ON CONFLICT (maintenance_generation, audit_check, finding, sequence) DO NOTHING;
     RETURN current.generation;
 END;
 $$;

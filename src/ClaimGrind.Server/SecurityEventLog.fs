@@ -20,30 +20,38 @@ module internal SecurityEventLog =
             mutable Details: SecurityEventDetail list
         }
 
-    let private detail =
+    let private instant (value: DateTimeOffset) =
+        value.UtcDateTime.ToString("O", Globalization.CultureInfo.InvariantCulture)
+
+    let private hash (position: ClaimGrind.Domain.LedgerPosition) =
+        Convert.ToHexStringLower(ClaimGrind.Domain.EntryHash.toBytes position.EntryHash)
+
+    let private detail: SecurityEventDetail -> objnull =
         function
         | SecurityEventDetail.AcceptedGap gap ->
-            {|
-                activation = gap.Activation
-                activatedAt =
-                    gap.ActivatedAt.UtcDateTime.ToString(
-                        "O",
-                        Globalization.CultureInfo.InvariantCulture
-                    )
-                reason = RestoreGapReason.token gap.Reason
-                waivedSequence =
-                    gap.Waived
-                    |> Option.map (fun position ->
-                        ClaimGrind.Domain.Sequence.value position.Sequence)
-                    |> Option.toNullable
-                waivedHash =
-                    gap.Waived
-                    |> Option.map (fun position ->
-                        Convert.ToHexStringLower(
-                            ClaimGrind.Domain.EntryHash.toBytes position.EntryHash
-                        ))
-                    |> Option.toObj
-            |}
+            box
+                {|
+                    activation = gap.Activation
+                    activatedAt = instant gap.ActivatedAt
+                    reason = RestoreGapReason.token gap.Reason
+                    waivedSequence =
+                        gap.Waived
+                        |> Option.map (fun position ->
+                            ClaimGrind.Domain.Sequence.value position.Sequence)
+                        |> Option.toNullable
+                    waivedHash = gap.Waived |> Option.map hash |> Option.toObj
+                    waivedDisclosures = gap.WaivedDisclosures
+                |}
+        // The owner's free-text reason stays out of the log; verify reports it.
+        | SecurityEventDetail.AnchorCorrection correction ->
+            box
+                {|
+                    correction = correction.Correction
+                    correctedAt = instant correction.CorrectedAt
+                    waivedSequence = ClaimGrind.Domain.Sequence.value correction.Waived.Sequence
+                    waivedHash = hash correction.Waived
+                    waivedDisclosures = correction.WaivedDisclosures
+                |}
 
     let private line event (count: int64) (correlation: Guid option) details =
         // Closed union tokens, counts, internally generated GUIDs, instants and ledger hashes only.

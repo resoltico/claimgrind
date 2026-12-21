@@ -566,6 +566,7 @@ let withWitness (work: WitnessedDatabase -> System.Threading.Tasks.Task<unit>) =
                 WitnessEnrollment.enroll
                     database.OwnerSource
                     owner
+                    PostgresFixture.ledgerKey
                     database.Installation.InstallationId
                     token
                 |> Async.AwaitTask
@@ -573,7 +574,8 @@ let withWitness (work: WitnessedDatabase -> System.Threading.Tasks.Task<unit>) =
             use evidence =
                 new RecoveryWitness(
                     NpgsqlDataSource.Create runtimeWitness,
-                    database.Installation.InstallationId
+                    database.Installation.InstallationId,
+                    PostgresFixture.ledgerKey
                 )
 
             let store =

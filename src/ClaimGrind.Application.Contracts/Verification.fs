@@ -56,7 +56,8 @@ type VerificationFinding =
     /// The disclosure trail no longer holds the position the recovery witness anchored.
     | DisclosureAnchor
     /// The register is behind, or no longer holds, the ledger position the recovery witness
-    /// anchored, as after a volume or snapshot rollback or rewritten history.
+    /// anchored, as after a volume or snapshot rollback or rewritten history, or it pins another
+    /// ledger key than the witness enrolled.
     | LedgerAnchor
     /// A ledger entry records a database login other than the one its kind of authority appends
     /// through: the runtime login for application operations, administration for operator ones.
@@ -103,18 +104,33 @@ module RestoreGapReason =
     let tryParse = Vocabulary.tryParse vocabulary
 
 /// A restore activated under a recorded gap: the ledger head the witness had anchored before it
-/// and that the restore did not have to hold.
+/// and that the restore did not have to hold, and how many acknowledged disclosure positions past
+/// the restored trail it waived.
 type AcceptedHistoryGap =
     {
         Activation: Guid
         ActivatedAt: DateTimeOffset
         Reason: RestoreGapReason
         Waived: LedgerPosition option
+        WaivedDisclosures: int64
+    }
+
+/// A correction the witness owner recorded: the ledger anchor it replaced, the owner's reason, and
+/// how many acknowledged disclosure positions past the trail position the owner kept it waived.
+type AnchorCorrection =
+    {
+        Correction: int64
+        CorrectedAt: DateTimeOffset
+        Reason: string
+        Waived: LedgerPosition
+        WaivedDisclosures: int64
     }
 
 /// The kinds of notice a passing verification reports, by stable token.
 [<RequireQualifiedAccess>]
-type VerificationNoticeKind = | HistoryGapAccepted
+type VerificationNoticeKind =
+    | HistoryGapAccepted
+    | AnchorCorrected
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module VerificationNoticeKind =
@@ -129,13 +145,16 @@ module VerificationNoticeKind =
 /// What a passing verification also reports. A notice does not fail verification; it keeps an
 /// accepted loss of history visible on every run.
 [<RequireQualifiedAccess>]
-type VerificationNotice = HistoryGapAccepted of AcceptedHistoryGap
+type VerificationNotice =
+    | HistoryGapAccepted of AcceptedHistoryGap
+    | AnchorCorrected of AnchorCorrection
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module VerificationNotice =
     let kind =
         function
         | VerificationNotice.HistoryGapAccepted _ -> VerificationNoticeKind.HistoryGapAccepted
+        | VerificationNotice.AnchorCorrected _ -> VerificationNoticeKind.AnchorCorrected
 
 [<RequireQualifiedAccess>]
 type VerificationResult =

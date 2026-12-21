@@ -223,6 +223,7 @@ let private incompatibleWitness identity =
                             WitnessEnrollment.enroll
                                 database.OwnerSource
                                 oldWitness
+                                PostgresFixture.ledgerKey
                                 database.Installation.InstallationId
                                 token
 
@@ -282,6 +283,8 @@ let tests =
                     "claimgrind-format-5-witness-anchor"
                     // The development identity whose disclosure signatures covered only content.
                     "claimgrind-format-6-attributed-anchor"
+                    // The development identity whose witness took unauthenticated acknowledgements.
+                    "claimgrind-format-7-signed-disclosure-link"
                 ] do
                 testCaseAsync
                     ($"witness identity {identity} refuses runtime enrollment and restore without mutation")
@@ -318,6 +321,12 @@ let tests =
             testCaseAsync
                 "the earlier development identity format-6-attributed-anchor refuses without mutation"
                 (let identity = "claimgrind-format-6-attributed-anchor"
+
+                 refusedInstallation identity (int16 InstallationFormat.Current) (fun () ->
+                     baselineWithIdentity identity |> Encoding.UTF8.GetBytes))
+            testCaseAsync
+                "the earlier development identity format-7-signed-disclosure-link refuses without mutation"
+                (let identity = "claimgrind-format-7-signed-disclosure-link"
 
                  refusedInstallation identity (int16 InstallationFormat.Current) (fun () ->
                      baselineWithIdentity identity |> Encoding.UTF8.GetBytes))

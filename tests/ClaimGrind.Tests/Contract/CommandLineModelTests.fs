@@ -107,6 +107,7 @@ let tests =
                                             DateTimeOffset(2026, 12, 20, 9, 30, 0, TimeSpan.Zero)
                                         Reason = RestoreGapReason.WalUnavailable
                                         Waived = Some position
+                                        WaivedDisclosures = 3L
                                     }
                                 VerificationNotice.HistoryGapAccepted
                                     {
@@ -116,6 +117,16 @@ let tests =
                                             DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero)
                                         Reason = RestoreGapReason.DiscontinuousHistory
                                         Waived = None
+                                        WaivedDisclosures = 0L
+                                    }
+                                VerificationNotice.AnchorCorrected
+                                    {
+                                        Correction = 1L
+                                        CorrectedAt =
+                                            DateTimeOffset(2026, 12, 20, 11, 0, 0, TimeSpan.Zero)
+                                        Reason = "Synthetic rollback accepted after investigation."
+                                        Waived = position
+                                        WaivedDisclosures = 2L
                                     }
                             ],
                             12L

@@ -11,6 +11,9 @@ type SecurityEvent =
     /// The recovery witness lists a restore its owner accepted under a recorded gap. Reported at
     /// the writer's startup check and at each full verification while the witness keeps it.
     | HistoryGapAccepted
+    /// The recovery witness lists a correction of its anchor by its owner. Reported where an
+    /// accepted gap is.
+    | AnchorCorrected
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module SecurityEvent =

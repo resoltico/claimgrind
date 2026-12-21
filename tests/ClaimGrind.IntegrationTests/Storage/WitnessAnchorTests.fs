@@ -52,6 +52,31 @@ let private identity (witnessed: WitnessedDatabase) : objnull array =
         box witnessed.Enrolled.PrimaryId
     |]
 
+/// The HMAC the writer sends with an acknowledgement, under the test ledger key.
+let private mac (witnessed: WitnessedDatabase) kind (flushed: string) fields : objnull =
+    box (
+        PostgresFixture.ledgerKey.AcknowledgeWitness(
+            AcknowledgementMessage.message
+                kind
+                witnessed.Register.Installation.InstallationId
+                { witnessed.Enrolled with
+                    Flushed = flushed
+                }
+                fields
+        )
+    )
+
+let private ledgerFields (head: objnull array) =
+    [
+        AcknowledgementMessage.int64 (unbox<int64> head[0])
+        AcknowledgementMessage.field (unbox<byte array> head[1])
+    ]
+
+let private disclosureFields (id: int64) (hash: byte array) head =
+    AcknowledgementMessage.int64 id
+    :: AcknowledgementMessage.field hash
+    :: ledgerFields head
+
 let private recordedLsn (witnessed: WitnessedDatabase) =
     scalar<string>
         witnessed.WitnessOwner
@@ -111,9 +136,20 @@ let private lsnRegressionRefused =
             let! accepted =
                 scalar<bool>
                     witnessed.Evidence.Source
-                    "SELECT claimgrind_witness.acknowledge_disclosure($1,$2,$3,$4,$5,'0/1'::pg_lsn,$6,$7,$8,$9)"
+                    "SELECT claimgrind_witness.acknowledge_disclosure($1,$2,$3,$4,$5,'0/1'::pg_lsn,$6,$7,$8,$9,$10)"
                     (Array.concat
-                        [ identity witnessed; [| box id; box hash |]; witnessedHead witnessed ])
+                        [
+                            identity witnessed
+                            [| box id; box hash |]
+                            witnessedHead witnessed
+                            [|
+                                mac
+                                    witnessed
+                                    "acknowledge_disclosure"
+                                    "0/1"
+                                    (disclosureFields id hash (witnessedHead witnessed))
+                            |]
+                        ])
 
             Expect.isFalse accepted "A flushed position below the recorded one is refused"
             let! after = recordedLsn witnessed
@@ -140,12 +176,21 @@ let private futureDispatchRefused =
             let dispatch (scheduled: DateOnly) (authorized: DateOnly) id (hash: byte array) =
                 scalar<bool>
                     witnessed.Evidence.Source
-                    "SELECT claimgrind_witness.acknowledge_dispatch($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9,$10,$11,$12)"
+                    "SELECT claimgrind_witness.acknowledge_dispatch($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9,$10,$11,$12,$13)"
                     (Array.concat
                         [
                             identity witnessed
                             [| box recorded; box scheduled; box authorized; box id; box hash |]
                             witnessedHead witnessed
+                            [|
+                                mac
+                                    witnessed
+                                    "acknowledge_dispatch"
+                                    recorded
+                                    (AcknowledgementMessage.date scheduled
+                                     :: AcknowledgementMessage.date authorized
+                                     :: disclosureFields id hash (witnessedHead witnessed))
+                            |]
                         ])
 
             let! future = dispatch far far id hash
@@ -189,8 +234,19 @@ let private ledgerAnchorForwardOnly =
             let acknowledge (sequence: int64) (hash: byte array) =
                 scalar<bool>
                     witnessed.Evidence.Source
-                    "SELECT claimgrind_witness.acknowledge_ledger($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8)"
-                    (Array.append (identity witnessed) [| box recorded; box sequence; box hash |])
+                    "SELECT claimgrind_witness.acknowledge_ledger($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9)"
+                    (Array.append
+                        (identity witnessed)
+                        [|
+                            box recorded
+                            box sequence
+                            box hash
+                            mac
+                                witnessed
+                                "acknowledge_ledger"
+                                recorded
+                                (ledgerFields [| box sequence; box hash |])
+                        |])
 
             let other = Security.Cryptography.RandomNumberGenerator.GetBytes 32
             let! lower = acknowledge (sequence - 1L) other
@@ -199,6 +255,139 @@ let private ledgerAnchorForwardOnly =
             Expect.isFalse rewritten "Another hash at the anchored position is refused"
             let! after = anchoredSequence witnessed
             Expect.equal after sequence "The anchor does not move backwards"
+        })
+
+/// A witness login without the ledger key cannot acknowledge: an acknowledgement whose HMAC is not
+/// under the key the witness holds changes nothing, even one that would raise the flushed position.
+let private forgedAcknowledgementRefused =
+    withWitness (fun witnessed ->
+        task {
+            do! disclose witnessed
+            let! recorded = recordedLsn witnessed
+            let! id, hash = nextPosition witnessed
+            let raised = "FFFFFFFF/FFFFFFFF"
+
+            let acknowledge (signature: objnull) =
+                scalar<bool>
+                    witnessed.Evidence.Source
+                    "SELECT claimgrind_witness.acknowledge_disclosure($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9,$10,$11)"
+                    (Array.concat
+                        [
+                            identity witnessed
+                            [| box raised; box id; box hash |]
+                            witnessedHead witnessed
+                            [| signature |]
+                        ])
+
+            let fields = disclosureFields id hash (witnessedHead witnessed)
+
+            let message =
+                AcknowledgementMessage.message
+                    "acknowledge_disclosure"
+                    witnessed.Register.Installation.InstallationId
+                    { witnessed.Enrolled with
+                        Flushed = raised
+                    }
+                    fields
+
+            let forged =
+                Security.Cryptography.HMACSHA256.HashData(
+                    Security.Cryptography.RandomNumberGenerator.GetBytes 32,
+                    message
+                )
+
+            let! accepted = acknowledge (box forged)
+            Expect.isFalse accepted "An acknowledgement under another key is refused"
+            let! missing = acknowledge (DatabaseSession.parameter (None: byte array option))
+            Expect.isFalse missing "An acknowledgement without an HMAC is refused"
+            let! after = recordedLsn witnessed
+            Expect.equal after recorded "The flushed position does not move"
+
+            let! held =
+                scalar<int64>
+                    witnessed.WitnessOwner
+                    "SELECT count(*) FROM claimgrind_witness.disclosures WHERE installation=$1 AND id=$2"
+                    [| box witnessed.Register.Installation.InstallationId; box id |]
+
+            Expect.equal held 0L "The forged position is not recorded"
+
+            let! anchoredBefore = anchoredSequence witnessed
+            let ahead = anchoredBefore + 1000L
+            let aheadHash = Security.Cryptography.RandomNumberGenerator.GetBytes 32
+
+            let! ledger =
+                scalar<bool>
+                    witnessed.Evidence.Source
+                    "SELECT claimgrind_witness.acknowledge_ledger($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9)"
+                    (Array.append
+                        (identity witnessed)
+                        [| box recorded; box ahead; box aheadHash; box forged |])
+
+            Expect.isFalse ledger "A ledger acknowledgement under another key is refused"
+            let! anchoredAfter = anchoredSequence witnessed
+            Expect.equal anchoredAfter anchoredBefore "The ledger anchor does not move"
+            let today = DateOnly.FromDateTime DateTime.UtcNow
+
+            let! dispatch =
+                scalar<bool>
+                    witnessed.Evidence.Source
+                    "SELECT claimgrind_witness.acknowledge_dispatch($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9,$10,$11,$12,$13)"
+                    (Array.concat
+                        [
+                            identity witnessed
+                            [| box recorded; box today; box today; box id; box hash |]
+                            witnessedHead witnessed
+                            [| box forged |]
+                        ])
+
+            Expect.isFalse dispatch "A dispatch acknowledgement under another key is refused"
+
+            // The same acknowledgement under the ledger key is accepted, so only the HMAC differed.
+            let! signed = acknowledge (mac witnessed "acknowledge_disclosure" raised fields)
+            Expect.isTrue signed "The acknowledgement under the ledger key is accepted"
+        })
+
+/// The witness pins the ledger public key the register enrolled with; a register checked against a
+/// witness that pinned another key is not the one the witness anchored.
+let private pinnedLedgerKey =
+    withWitness (fun witnessed ->
+        task {
+            do! disclose witnessed
+
+            let! pinned =
+                scalar<byte array>
+                    witnessed.WitnessOwner
+                    "SELECT ledger_public_key FROM claimgrind_witness.installations WHERE installation=$1"
+                    [| box witnessed.Register.Installation.InstallationId |]
+
+            Expect.equal
+                pinned
+                PostgresFixture.ledgerKey.PublicKey
+                "Enrollment pins the register's ledger public key"
+
+            let! anchored = anchorLedger witnessed
+            Expect.equal anchored (Ok()) "The register matches the key it enrolled with"
+
+            use other =
+                Security.Cryptography.ECDsa.Create(
+                    Security.Cryptography.ECCurve.NamedCurves.nistP256
+                )
+
+            let! _ =
+                scalar<int>
+                    witnessed.WitnessOwner
+                    "WITH moved AS (UPDATE claimgrind_witness.installations SET ledger_public_key=$2 WHERE installation=$1 RETURNING 1) SELECT count(*)::int FROM moved"
+                    [|
+                        box witnessed.Register.Installation.InstallationId
+                        box (other.ExportSubjectPublicKeyInfo())
+                    |]
+
+            let! repinned = anchorLedger witnessed
+
+            match repinned with
+            | Error found ->
+                Expect.equal found.Finding VerificationFinding.LedgerAnchor "Another pinned key"
+            | Ok() -> failtest "A register under another pinned key was anchored"
         })
 
 /// Copies the register database as it is now, as a volume or VM snapshot would.
@@ -543,8 +732,8 @@ let private correctionRecorded =
             let correct (source: NpgsqlDataSource) =
                 scalar<int64>
                     source
-                    "SELECT claimgrind_witness.correct_anchor($1,'Synthetic rollback accepted after investigation.',$2,$3)"
-                    [| box installation; box sequence; box hash |]
+                    "SELECT claimgrind_witness.correct_anchor($1,'Synthetic rollback accepted after investigation.',$2,$3,$4)"
+                    [| box installation; box sequence; box hash; box 0L |]
 
             Expect.throwsT<PostgresException>
                 (fun () -> (correct witnessed.Evidence.Source).GetAwaiter().GetResult() |> ignore)
@@ -574,6 +763,143 @@ let private correctionRecorded =
                         }
                         |> fun work -> work.GetAwaiter().GetResult())
                     $"A correction is permanent: {statement}"
+        })
+
+/// The register discloses twice and is snapshotted, then discloses once more, which the witness
+/// acknowledges; the snapshot is then brought back, so its trail lacks the newest witnessed position.
+let private rolledBackTrail work =
+    withWitness (fun witnessed ->
+        task {
+            let database = witnessed.Register
+            do! disclose witnessed
+            do! disclose witnessed
+            do! snapshot database "rolled_back_trail"
+            do! disclose witnessed
+
+            use superuser =
+                restored (database.Container.GetConnectionString()) "rolled_back_trail"
+
+            use admin =
+                restored (PostgresFixture.adminConnection database.Container) "rolled_back_trail"
+
+            do! work witnessed superuser admin
+        })
+
+let private correctionReason =
+    "Synthetic trail rollback accepted after investigation."
+
+/// Corrects the anchor to the rolled-back register's ledger head, keeping trail positions through
+/// `kept`; returns the rolled-back trail's head.
+let private correctRolledBack (witnessed: WitnessedDatabase) (admin: NpgsqlDataSource) kept =
+    task {
+        use! connection = admin.OpenConnectionAsync()
+
+        let! rows =
+            DatabaseSession.rows
+                connection
+                "SELECT l.sequence,l.entry_hash,d.id FROM claimgrind.ledger_head l CROSS JOIN claimgrind.disclosure_head d"
+                [||]
+                token
+
+        let row = rows.Head
+        let trailHead = DatabaseSession.value<int64> 2 row
+
+        let! _ =
+            scalar<int64>
+                witnessed.WitnessOwner
+                "SELECT claimgrind_witness.correct_anchor($1,$2,$3,$4,$5)"
+                [|
+                    box witnessed.Register.Installation.InstallationId
+                    box correctionReason
+                    box (DatabaseSession.value<int64> 0 row)
+                    box (DatabaseSession.value<byte array> 1 row)
+                    box (kept trailHead: int64)
+                |]
+
+        return trailHead
+    }
+
+/// A correction starts a new trail generation without hiding the one it replaced: verify keeps
+/// checking the replaced generation's positions up to the one the owner kept, and lists the
+/// correction with the positions past it on every run.
+let private correctionKeepsEarlierTrail =
+    rolledBackTrail (fun witnessed superuser admin ->
+        task {
+            let! witnessedThrough =
+                scalar<int64>
+                    witnessed.WitnessOwner
+                    "SELECT max(id) FROM claimgrind_witness.disclosures WHERE installation=$1"
+                    [| box witnessed.Register.Installation.InstallationId |]
+
+            let! trailHead = correctRolledBack witnessed admin (fun head -> head)
+            Expect.equal witnessedThrough (trailHead + 1L) "The witness holds one position more"
+            let! verification = verifyRolledBack admin witnessed
+
+            match verification with
+            | VerificationResult.Verified(_, notices) ->
+                match notices with
+                | [ VerificationNotice.AnchorCorrected correction ] ->
+                    Expect.equal correction.Reason correctionReason "The owner's reason"
+                    Expect.equal correction.WaivedDisclosures 1L "The position past the kept one"
+                | other -> failtestf "Expected the correction as a notice, got %A" other
+            | other -> failtestf "The corrected register verifies: %A" other
+
+            // Removing the newest row the correction kept is still detected.
+            use! connection = superuser.OpenConnectionAsync()
+
+            let! _ =
+                DatabaseSession.execute
+                    connection
+                    """ALTER TABLE claimgrind.disclosure_trail DISABLE TRIGGER USER;
+                       ALTER TABLE claimgrind.disclosure_head DISABLE TRIGGER USER;
+                       DELETE FROM claimgrind.disclosure_trail WHERE id=(SELECT max(id) FROM claimgrind.disclosure_trail);
+                       UPDATE claimgrind.disclosure_head h SET id=t.id,entry_hash=t.entry_hash
+                       FROM (SELECT id,entry_hash FROM claimgrind.disclosure_trail ORDER BY id DESC LIMIT 1) t;
+                       ALTER TABLE claimgrind.disclosure_trail ENABLE TRIGGER USER;
+                       ALTER TABLE claimgrind.disclosure_head ENABLE TRIGGER USER"""
+                    [||]
+                    token
+
+            let! withoutWitness =
+                Verification.verify
+                    admin
+                    witnessed.Register.MasterKey
+                    None
+                    None
+                    DateTimeOffset.UtcNow
+                    token
+
+            match withoutWitness with
+            | VerificationResult.Verified _ -> ()
+            | other -> failtestf "Without the witness the shortened trail verifies: %A" other
+
+            let! shortened = verifyRolledBack admin witnessed
+
+            match shortened with
+            | VerificationResult.Diverged found ->
+                Expect.equal
+                    found.Finding
+                    VerificationFinding.DisclosureAnchor
+                    "A kept position is missing"
+            | VerificationResult.Verified _ ->
+                failtest "verify accepted a trail missing a position the correction kept"
+        })
+
+/// A correction that keeps positions the trail does not hold does not verify.
+let private correctionKeepsOnlyHeld =
+    rolledBackTrail (fun witnessed _ admin ->
+        task {
+            let! _ = correctRolledBack witnessed admin (fun head -> head + 1L)
+            let! verification = verifyRolledBack admin witnessed
+
+            match verification with
+            | VerificationResult.Diverged found ->
+                Expect.equal
+                    found.Finding
+                    VerificationFinding.DisclosureAnchor
+                    "The kept position is missing"
+            | VerificationResult.Verified _ ->
+                failtest "verify accepted a correction keeping a position the trail lacks"
         })
 
 let private concurrentDisclosuresAcknowledge =
@@ -722,9 +1048,11 @@ let private ownerOnlyFunctions =
                     "acknowledge_dispatch"
                     "acknowledge_ledger"
                     "anchor"
+                    "anchor_corrections"
                     "dispatch_open"
                     "is_active"
                     "positions"
+                    "superseded_trails"
                 ]
                 "The witness runtime login executes exactly the reviewed functions"
 
@@ -758,6 +1086,12 @@ let tests =
                 "an acknowledged flushed position below the recorded one is refused"
                 lsnRegressionRefused
             testCaseAsync
+                "an acknowledgement without the ledger key's HMAC changes nothing"
+                forgedAcknowledgementRefused
+            testCaseAsync
+                "a register under another ledger key than the witness pinned is not anchored"
+                pinnedLedgerKey
+            testCaseAsync
                 "a digest dispatch authorized far in the future is refused"
                 futureDispatchRefused
             testCaseAsync "the ledger anchor moves forward only" ledgerAnchorForwardOnly
@@ -779,6 +1113,12 @@ let tests =
             testCaseAsync
                 "an owner correction re-anchors, is recorded and is permanent"
                 correctionRecorded
+            testCaseAsync
+                "a correction keeps the replaced trail checked and reports what it waived"
+                correctionKeepsEarlierTrail
+            testCaseAsync
+                "a correction keeping positions the trail lacks does not verify"
+                correctionKeepsOnlyHeld
             testCaseAsync
                 "disclosures racing for the witness are all acknowledged"
                 concurrentDisclosuresAcknowledge

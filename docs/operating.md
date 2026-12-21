@@ -608,10 +608,12 @@ refuses a second hash for a recorded position. `verify` checks every retained ev
 `CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE` is set, it also reports `DISCLOSURE_ANCHOR` when the
 trail lacks or changed a position the witness recorded, or the witness never enrolled the
 installation, and `LEDGER_ANCHOR` when the register no longer holds the ledger position the
-witness anchored. A restore that records a disclosure gap starts a new witnessed trail; the witness
-keeps the earlier positions. Every passing `verify` against the witness also lists each restore
-activated under a recorded gap in `notices`, as `HISTORY_GAP_ACCEPTED` with the activation, its
-reason, when it happened and the ledger anchor it waived. A notice does not change the exit code.
+witness anchored. A restore that records a disclosure gap, and an anchor correction, start a new
+witnessed trail; `verify` keeps checking the earlier trail up to the position the restored or
+corrected trail held. Every passing `verify` against the witness also lists each restore activated
+under a recorded gap in `notices`, as `HISTORY_GAP_ACCEPTED` with the activation, its reason, when
+it happened, the ledger anchor it waived and `waivedDisclosures`, and each correction as
+`ANCHOR_CORRECTED`. A notice does not change the exit code.
 
 ## Daily reminder digest
 
@@ -1283,9 +1285,11 @@ to the next line's `count`, and a stop writes what is held back. `ACCESS_REQUEST
 counts stored access requests that a read omitted because they did not verify.
 `HISTORY_GAP_ACCEPTED` is written at the startup check and at each full verification while the
 recovery witness lists a restore accepted under a recorded gap; its `details` name each one's
-`activation`, `activatedAt`, `reason`, `waivedSequence` and `waivedHash`. Alert on
-`ACCESS_REQUEST_UNVERIFIED`; confirm each `HISTORY_GAP_ACCEPTED` activation against your restore
-records.
+`activation`, `activatedAt`, `reason`, `waivedSequence`, `waivedHash` and `waivedDisclosures`.
+`ANCHOR_CORRECTED` is written at the same points for each correction of the witness anchor; its
+`details` name each one's `correction`, `correctedAt`, `waivedSequence`, `waivedHash` and
+`waivedDisclosures`, but not the owner's reason. Alert on `ACCESS_REQUEST_UNVERIFIED`; confirm each
+`HISTORY_GAP_ACCEPTED` activation and `ANCHOR_CORRECTED` correction against your records.
 
 `verify` needs no administration authority: any login that owns nothing may run it, including the
 auditor's.
@@ -1295,22 +1299,31 @@ auditor's.
 The witness refuses to move its anchors backwards: a lower ledger position, another hash at the
 anchored one, a flushed position below one it acknowledged, or a digest authorized more than a day
 from the witness's own date. After a rollback outside the restore procedure, reads stay refused and
-every authority check reports `LEDGER_ANCHOR` until the witness owner corrects the anchor. A stolen
-witness runtime credential can also raise the recorded flushed position and block reads the same
-way; it cannot move an anchor backwards.
+every authority check reports `LEDGER_ANCHOR` until the witness owner corrects the anchor. Every
+acknowledgement carries an HMAC under a key derived from the ledger signing key, which the witness
+received at enrollment, so a stolen witness runtime credential alone cannot acknowledge anything or
+raise the recorded flushed position. The witness also pins the ledger public key the register
+enrolled with; a register that pins another key fails the authority check and `verify` with
+`LEDGER_ANCHOR`.
 
 Correct an anchor only after the investigation has accepted the register's current history, for
-example after verifying it against a trusted checkpoint. Read the ledger `position` from `status`
-and, as `claimgrind_witness_owner` on the witness database, run:
+example after verifying it against a trusted checkpoint. Read the ledger `position` from `status`,
+and the disclosure trail's newest position as the administration login with
+`SELECT id FROM claimgrind.disclosure_head`. Then, as `claimgrind_witness_owner` on the witness
+database, run:
 
 ```sql
 SELECT claimgrind_witness.correct_anchor(
-    '<installation-id>', '<reason, 1 to 500 characters>', <sequence>, decode('<entryHash>', 'hex'));
+    '<installation-id>', '<reason, 1 to 500 characters>', <sequence>, decode('<entryHash>', 'hex'),
+    <disclosure-head-id>);
 ```
 
 The witness records every correction permanently in `claimgrind_witness.corrections`, with the
-prior anchors, the role and the time. The correction starts a new witnessed disclosure trail and
-keeps the earlier positions as evidence. Then resume the paused register as above.
+prior anchors, the kept trail position, the role and the time. The correction starts a new witnessed
+disclosure trail. `verify` keeps checking the earlier trail's positions up to the kept one, so a
+trail that lacks one of them fails with `DISCLOSURE_ANCHOR`, and lists the correction in `notices`
+on every run as `ANCHOR_CORRECTED`, with its reason, the anchor it replaced and `waivedDisclosures`,
+the number of acknowledged positions past the kept one. Then resume the paused register as above.
 
 ## Verification and reconstruction
 

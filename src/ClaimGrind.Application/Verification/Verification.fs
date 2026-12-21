@@ -395,7 +395,8 @@ module internal Verification =
     /// The checks after admission, against a cipher the caller owns.
     /// The register must still hold the ledger position the recovery witness anchored: the entry
     /// at the anchored sequence, with the anchored hash. The chain makes that the whole prefix. A
-    /// register rolled back behind the anchor, or whose history was rewritten, does not.
+    /// register rolled back behind the anchor, or whose history was rewritten, does not, and
+    /// neither does one that pins another ledger key than it enrolled with.
     let internal ledgerAnchored
         connection
         (witnessed: DisclosureTrailVerification.Witnessed)
@@ -405,13 +406,16 @@ module internal Verification =
             let! rows =
                 DatabaseSession.rows
                     connection
-                    "SELECT entry_hash FROM claimgrind.ledger WHERE sequence=$1"
+                    """SELECT l.entry_hash,i.ledger_public_key FROM claimgrind.ledger l
+                       CROSS JOIN claimgrind.installation i WHERE l.sequence=$1"""
                     [| box witnessed.LedgerSequence |]
                     token
 
             let held =
                 match rows with
-                | [ row ] -> DatabaseSession.value<byte array> 0 row = witnessed.LedgerHash
+                | [ row ] ->
+                    DatabaseSession.value<byte array> 0 row = witnessed.LedgerHash
+                    && DatabaseSession.value<byte array> 1 row = witnessed.LedgerPublicKey
                 | _ -> false
 
             return
@@ -490,8 +494,16 @@ module internal Verification =
                                             installation.InstallationId
                                             token
 
+                                    let! corrections =
+                                        DisclosureTrailVerification.anchorCorrections
+                                            witnessed.Source
+                                            installation.InstallationId
+                                            token
+
                                     let notices =
-                                        gaps |> List.map VerificationNotice.HistoryGapAccepted
+                                        (gaps |> List.map VerificationNotice.HistoryGapAccepted)
+                                        @ (corrections
+                                           |> List.map VerificationNotice.AnchorCorrected)
 
                                     return
                                         match result with

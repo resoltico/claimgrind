@@ -111,8 +111,54 @@ type WitnessAdmission =
     | Busy
     | Unavailable
 
-/// No case, actor, or disclosure content enters these calls.
-type internal RecoveryWitness(source: NpgsqlDataSource, installationId: Guid) =
+/// The message an acknowledgement's HMAC covers, as `claimgrind_witness.acknowledged` rebuilds it:
+/// the kind, the primary it names, its flushed position and the kind's own fields. Variable-length
+/// fields carry a 32-bit big-endian length; integers are big-endian; UUIDs are in RFC 4122 order.
+module internal AcknowledgementMessage =
+    let private int32Bytes (value: int) =
+        let bytes = Array.zeroCreate<byte> 4
+        Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(), value)
+        bytes
+
+    let int64 (value: int64) =
+        let bytes = Array.zeroCreate<byte> 8
+        Buffers.Binary.BinaryPrimitives.WriteInt64BigEndian(bytes.AsSpan(), value)
+        bytes
+
+    let field (bytes: byte array) =
+        Array.append (int32Bytes bytes.Length) bytes
+
+    let private epoch = DateOnly(2000, 1, 1).DayNumber
+
+    /// Days since 2000-01-01, as PostgreSQL subtracts dates.
+    let date (value: DateOnly) = int32Bytes (value.DayNumber - epoch)
+
+    let private text (value: string) =
+        field (Text.Encoding.UTF8.GetBytes value)
+
+    let message
+        (kind: string)
+        (installation: Guid)
+        (primary: WitnessPrimary)
+        (fields: byte array list)
+        =
+        Array.concat (
+            [
+                Text.Encoding.UTF8.GetBytes $"claimgrind witness {kind} v1"
+                installation.ToByteArray(true)
+                primary.Generation.ToByteArray(true)
+                int64 primary.SystemId
+                text primary.Timeline
+                primary.PrimaryId.ToByteArray(true)
+                text primary.Flushed
+            ]
+            @ fields
+        )
+
+/// No case, actor, or disclosure content enters these calls. Each acknowledgement carries an HMAC
+/// under the key derived from the ledger signing key, which the witness holds from enrollment.
+type internal RecoveryWitness
+    (source: NpgsqlDataSource, installationId: Guid, signer: LedgerSigningKey) =
     static let workloadCapacity = 4
     let admission = new SemaphoreSlim(workloadCapacity, workloadCapacity)
     let observation = new SemaphoreSlim(1, 1)
@@ -192,6 +238,13 @@ type internal RecoveryWitness(source: NpgsqlDataSource, installationId: Guid) =
                     permits.Release() |> ignore
         }
 
+    let mac kind primary fields =
+        box (
+            signer.AcknowledgeWitness(
+                AcknowledgementMessage.message kind installationId primary fields
+            )
+        )
+
     let active operation =
         task {
             let! result = operation
@@ -220,13 +273,22 @@ type internal RecoveryWitness(source: NpgsqlDataSource, installationId: Guid) =
         call
             admission
             primary
-            "SELECT claimgrind_witness.acknowledge_disclosure($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9,$10)"
+            "SELECT claimgrind_witness.acknowledge_disclosure($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9,$10,$11)"
             [|
                 box primary.Flushed
                 box position.Id
                 box position.Hash
                 box primary.LedgerSequence
                 box primary.LedgerHash
+                mac
+                    "acknowledge_disclosure"
+                    primary
+                    [
+                        AcknowledgementMessage.int64 position.Id
+                        AcknowledgementMessage.field position.Hash
+                        AcknowledgementMessage.int64 primary.LedgerSequence
+                        AcknowledgementMessage.field primary.LedgerHash
+                    ]
             |]
             token
 
@@ -250,7 +312,7 @@ type internal RecoveryWitness(source: NpgsqlDataSource, installationId: Guid) =
         call
             admission
             primary
-            "SELECT claimgrind_witness.acknowledge_dispatch($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9,$10,$11,$12)"
+            "SELECT claimgrind_witness.acknowledge_dispatch($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9,$10,$11,$12,$13)"
             [|
                 box primary.Flushed
                 box scheduled
@@ -259,6 +321,17 @@ type internal RecoveryWitness(source: NpgsqlDataSource, installationId: Guid) =
                 box position.Hash
                 box primary.LedgerSequence
                 box primary.LedgerHash
+                mac
+                    "acknowledge_dispatch"
+                    primary
+                    [
+                        AcknowledgementMessage.date scheduled
+                        AcknowledgementMessage.date authorized
+                        AcknowledgementMessage.int64 position.Id
+                        AcknowledgementMessage.field position.Hash
+                        AcknowledgementMessage.int64 primary.LedgerSequence
+                        AcknowledgementMessage.field primary.LedgerHash
+                    ]
             |]
             token
 
@@ -268,8 +341,16 @@ type internal RecoveryWitness(source: NpgsqlDataSource, installationId: Guid) =
         call
             admission
             primary
-            "SELECT claimgrind_witness.acknowledge_ledger($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8)"
-            [| box primary.Flushed; box sequence; box hash |]
+            "SELECT claimgrind_witness.acknowledge_ledger($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$9)"
+            [|
+                box primary.Flushed
+                box sequence
+                box hash
+                mac
+                    "acknowledge_ledger"
+                    primary
+                    [ AcknowledgementMessage.int64 sequence; AcknowledgementMessage.field hash ]
+            |]
             token
 
     /// Confirms in one call that this primary is still the active one and anchors its committed
@@ -279,13 +360,20 @@ type internal RecoveryWitness(source: NpgsqlDataSource, installationId: Guid) =
             anchoring
             primary
             """SELECT CASE WHEN claimgrind_witness.is_active($1,$2,$3,$4,$5,$9)
-                           THEN claimgrind_witness.acknowledge_ledger($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8)
+                           THEN claimgrind_witness.acknowledge_ledger($1,$2,$3,$4,$5,$6::pg_lsn,$7,$8,$10)
                            ELSE false END"""
             [|
                 box primary.Flushed
                 box primary.LedgerSequence
                 box primary.LedgerHash
                 DatabaseSession.parameter floor
+                mac
+                    "acknowledge_ledger"
+                    primary
+                    [
+                        AcknowledgementMessage.int64 primary.LedgerSequence
+                        AcknowledgementMessage.field primary.LedgerHash
+                    ]
             |]
             token
 
@@ -493,7 +581,13 @@ type internal LedgerAnchor
         }
 
 module internal WitnessEnrollment =
-    let enroll (source: NpgsqlDataSource) (witness: NpgsqlDataSource) installation token =
+    let enroll
+        (source: NpgsqlDataSource)
+        (witness: NpgsqlDataSource)
+        (signer: LedgerSigningKey)
+        installation
+        token
+        =
         task {
             let! primary, eligible, checkpoint =
                 DatabaseSession.read source token (fun connection ->
@@ -503,10 +597,10 @@ module internal WitnessEnrollment =
                         let! rows =
                             DatabaseSession.rows
                                 connection
-                                """SELECT i.installation_id=$1 AND m.publication_generation=0
+                                """SELECT i.installation_id=$1 AND i.ledger_public_key=$2 AND m.publication_generation=0
                                     AND NOT EXISTS(SELECT FROM claimgrind.disclosure_trail)
                                     FROM claimgrind.installation i CROSS JOIN claimgrind.register_maintenance m"""
-                                [| box installation |]
+                                [| box installation; box signer.PublicKey |]
                                 token
 
                         let! checkpoint = CheckpointEvidence.read connection installation token
@@ -538,8 +632,9 @@ module internal WitnessEnrollment =
                                         connection
                                         """INSERT INTO claimgrind_witness.installations(
                                                installation,generation,system_id,timeline,primary_id,
-                                               admitted_sequence,admitted_hash,expiry_floor_ticks,trail_months)
-                                       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9 WHERE current_setting('fsync')='on'
+                                               admitted_sequence,admitted_hash,expiry_floor_ticks,trail_months,
+                                               ledger_public_key,acknowledgement_key)
+                                       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11 WHERE current_setting('fsync')='on'
                                        ON CONFLICT DO NOTHING"""
                                         [|
                                             box installation
@@ -553,6 +648,8 @@ module internal WitnessEnrollment =
                                                 checkpoint.ExpiredBefore |> Option.map _.UtcTicks
                                             )
                                             box (int16 DisclosureTrail.retentionMonths)
+                                            box signer.PublicKey
+                                            box signer.WitnessKey
                                         |]
                                         token
 
@@ -846,6 +943,7 @@ module internal WitnessRestore =
         fork
         suppression
         (preparation: byte array)
+        (keptThrough: int64)
         token
         =
         DatabaseSession.transaction source IsolationLevel.ReadCommitted token (fun connection tx ->
@@ -857,7 +955,7 @@ module internal WitnessRestore =
                     DatabaseSession.rows
                         connection
                         """SELECT CASE WHEN current_setting('fsync')='on' THEN
-                               claimgrind_witness.activate($1,$2,$3,$4,$5::pg_lsn,$6::pg_lsn,$7,$8,$9)
+                               claimgrind_witness.activate($1,$2,$3,$4,$5::pg_lsn,$6::pg_lsn,$7,$8,$9,$10)
                                ELSE false END"""
                         [|
                             box installation
@@ -869,6 +967,7 @@ module internal WitnessRestore =
                             box suppression
                             box primary.PrimaryId
                             box preparation
+                            box keptThrough
                         |]
                         token
 
