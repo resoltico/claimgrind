@@ -32,7 +32,7 @@ let tests =
                 (fun () ->
                     let record = publicRecord ()
                     let root = record.Root
-                    // Independent Python struct/uuid/hashlib calculation: 588 bytes, .NET UTC ticks below.
+                    // Independent Python struct/uuid/hashlib calculation: 593 bytes, .NET UTC ticks below.
                     Expect.equal
                         root.Header.RecordedAt.UtcTicks
                         639297792000000000L
@@ -40,7 +40,7 @@ let tests =
 
                     Expect.equal
                         (EntryHash.toBytes root.Hash |> Convert.ToHexStringLower)
-                        "bc05444db79b771df6fc288c23bb261bf5f4102b53a5c5df94fe57d51420c7a0"
+                        "fcd248dc89e907ccb1223acfea2a3f33f9d284070a4912229389340271100d49"
                         "Literal SHA-256 vector"
 
                     Expect.equal
@@ -163,6 +163,25 @@ let tests =
                             []
                             precedingWitnessAnchor)
                         "The preceding development format-5 root cannot restore"
+
+                    // The same contents under the preceding development identity
+                    // claimgrind-format-6-attributed-anchor, by the same independent calculation.
+                    let precedingAttributedAnchor =
+                        EntryHash.ofBytes (
+                            Convert.FromHexString
+                                "bc05444db79b771df6fc288c23bb261bf5f4102b53a5c5df94fe57d51420c7a0"
+                        )
+                        |> Option.get
+
+                    Expect.isError
+                        (restoreWith
+                            root.Header
+                            (TaskId.token root.Structure.Task)
+                            (OperationRoot.structureBytes root)
+                            (OperationRoot.effectBytes root)
+                            []
+                            precedingAttributedAnchor)
+                        "The preceding development format-6 root cannot restore"
 
                     let previousGrammar =
                         Convert.FromHexString

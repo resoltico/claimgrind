@@ -93,7 +93,15 @@ let signedDisclosure
                     box actor
                     box row.EventId
                     box digest
-                    box (PostgresFixture.ledgerKey.Sign digest)
+                    box (
+                        PostgresFixture.ledgerKey.Sign(
+                            DisclosureStorage.DisclosureChain.signedLink
+                                installation
+                                (head.Id + 1L)
+                                head.Hash
+                                digest
+                        )
+                    )
                     box head.Hash
                     box entry
                 |]

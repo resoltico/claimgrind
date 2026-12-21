@@ -7,4 +7,4 @@ module InstallationFormat =
 
     /// Binds stores and ledger roots to this grammar independently of public format numbering.
     [<Literal>]
-    let Identity = "claimgrind-format-6-attributed-anchor"
+    let Identity = "claimgrind-format-7-signed-disclosure-link"

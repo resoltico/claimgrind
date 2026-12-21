@@ -74,7 +74,8 @@ module internal DisclosureTrailVerification =
                 Attachment = None
             }
 
-    /// Each row's content digest and signature, checked in parallel with one verifier per thread.
+    /// Each row's content digest and its signature over the row's link, checked in parallel with one
+    /// verifier per thread.
     let private authentic installation (verifier: LedgerVerifier) (rows: TrailRow array) =
         let mutable failed = 0
 
@@ -87,7 +88,12 @@ module internal DisclosureTrailVerification =
 
                 if
                     not (equal (DisclosureChain.digest installation row.Stored) row.Digest)
-                    || not (local.Verifies(row.Digest, row.Signature))
+                    || not (
+                        local.Verifies(
+                            DisclosureChain.signedLink installation row.Id row.Previous row.Digest,
+                            row.Signature
+                        )
+                    )
                 then
                     Interlocked.Exchange(&failed, 1) |> ignore
 

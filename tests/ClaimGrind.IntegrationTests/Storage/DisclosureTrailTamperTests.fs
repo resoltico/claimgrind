@@ -105,7 +105,31 @@ let private ownerDelete (database: PostgresFixture.Database) =
                    WHERE id=(SELECT min(id)+1 FROM claimgrind.disclosure_trail)"""
 
         Expect.equal changed 1 "The owner-level attacker deleted one row"
-        do! expectDetected database "a deleted row"
+        do! expectDetected database "a deleted row left out of the chain"
+    }
+
+/// The owner deletes a middle row, renumbers the rows after it and recomputes their chain hashes and
+/// the head, so ids stay gap-free and every link hash is consistent. Only the writer's signature over
+/// each row's link, which names its id and previous hash, can expose it without the witness.
+let private ownerRelink (database: PostgresFixture.Database) =
+    task {
+        do! recorded database
+
+        let! changed =
+            owner
+                database
+                """ALTER TABLE claimgrind.disclosure_trail DISABLE TRIGGER disclosure_trail_guard;
+                   DELETE FROM claimgrind.disclosure_trail WHERE id=2;
+                   UPDATE claimgrind.disclosure_trail t
+                   SET id=2,previous_hash=p.entry_hash,
+                       entry_hash=sha256(convert_to('claimgrind disclosure chain v1','UTF8')||p.entry_hash||t.content_digest)
+                   FROM claimgrind.disclosure_trail p WHERE t.id=3 AND p.id=1;
+                   UPDATE claimgrind.disclosure_head h SET id=2,entry_hash=t.entry_hash
+                   FROM claimgrind.disclosure_trail t WHERE t.id=2;
+                   ALTER TABLE claimgrind.disclosure_trail ENABLE TRIGGER disclosure_trail_guard"""
+
+        Expect.equal changed 3 "The owner-level attacker deleted one row and re-linked the rest"
+        do! expectDetected database "a deleted row with the chain re-linked"
     }
 
 let private ownerAlter (database: PostgresFixture.Database) =
@@ -233,9 +257,12 @@ let private prefixDelete (database: PostgresFixture.Database) =
         do! expectDetected database "a deleted retained prefix"
     }
 
+let private next (head: DisclosureStorage.DisclosurePosition) = head.Id + 1L, head.Hash
+
 let private appendRefusal
     (database: PostgresFixture.Database)
     recordedAt
+    (position: DisclosureStorage.DisclosurePosition -> int64 * byte array)
     (seal: byte array -> byte array)
     =
     task {
@@ -243,18 +270,42 @@ let private appendRefusal
         use! connection = database.RuntimeSource.OpenConnectionAsync()
         let digest = Array.create 32 7uy
 
+        let! locked =
+            DatabaseSession.rows
+                connection
+                "SELECT head_id,head_hash FROM claimgrind.lock_disclosure_head()"
+                [||]
+                token
+
+        let id, previous =
+            position
+                {
+                    DisclosureStorage.DisclosurePosition.Id =
+                        DatabaseSession.value<int64> 0 locked.Head
+                    Hash = DatabaseSession.value<byte array> 1 locked.Head
+                }
+
+        let link =
+            DisclosureStorage.DisclosureChain.signedLink
+                database.Installation.InstallationId
+                id
+                previous
+                digest
+
         try
             let! _ =
                 DatabaseSession.execute
                     connection
-                    "SELECT claimgrind.append_disclosure($1,$2,$3,'CASE_READ',NULL,NULL,'SUCCEEDED',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,$4,$5,$6)"
+                    "SELECT claimgrind.append_disclosure($1,$2,$3,'CASE_READ',NULL,NULL,'SUCCEEDED',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,$4,$5,$6,$7,$8)"
                     [|
                         box (Guid.NewGuid())
                         box recordedAt
                         box (ActorId.value victim)
+                        box id
+                        box previous
                         box digest
                         box (Array.zeroCreate<byte> 64)
-                        box (seal digest)
+                        box (seal link)
                     |]
                     token
 
@@ -266,7 +317,7 @@ let private appendRefusal
 let private unsealedAppend (database: PostgresFixture.Database) =
     task {
         let! outcome =
-            appendRefusal database DateTimeOffset.UtcNow (fun _ -> Array.zeroCreate 32)
+            appendRefusal database DateTimeOffset.UtcNow next (fun _ -> Array.zeroCreate 32)
 
         Expect.equal outcome (Some "CC004") "Storage refuses a disclosure without the ledger seal"
     }
@@ -277,12 +328,28 @@ let private backdatedAppend (database: PostgresFixture.Database) =
             appendRefusal
                 database
                 (DateTimeOffset.UtcNow.AddHours(-1.))
+                next
                 (DisclosureStorage.DisclosureChain.seal PostgresFixture.ledgerKey)
 
         Expect.equal
             outcome
             (Some "CC005")
             "Storage refuses a sealed disclosure outside its time window"
+    }
+
+let private misplacedAppend (database: PostgresFixture.Database) =
+    task {
+        let! outcome =
+            appendRefusal
+                database
+                DateTimeOffset.UtcNow
+                (fun head -> head.Id + 2L, head.Hash)
+                (DisclosureStorage.DisclosureChain.seal PostgresFixture.ledgerKey)
+
+        Expect.equal
+            outcome
+            (Some "CC001")
+            "Storage refuses a sealed disclosure whose link does not extend the head"
     }
 
 /// A database with an enrolled witness and a store that acknowledges every disclosure there.
@@ -458,7 +525,10 @@ let tests =
             testCaseAsync
                 "the runtime credential cannot insert disclosure evidence"
                 (run runtimeInsert)
-            testCaseAsync "verify detects a deleted disclosure row" (run ownerDelete)
+            testCaseAsync "verify detects a deleted disclosure row left unlinked" (run ownerDelete)
+            testCaseAsync
+                "verify detects a deleted disclosure row with the chain re-linked"
+                (run ownerRelink)
             testCaseAsync "verify detects an altered disclosure row" (run ownerAlter)
             testCaseAsync "verify detects an inserted disclosure row" (run ownerInsert)
             testCaseAsync
@@ -467,6 +537,9 @@ let tests =
             testCaseAsync
                 "storage refuses a disclosure outside its time window"
                 (run backdatedAppend)
+            testCaseAsync
+                "storage refuses a sealed disclosure that does not extend the head"
+                (run misplacedAppend)
             testCaseAsync
                 "verify accepts a pruned trail with its boundary row"
                 (run legitimatePrune)

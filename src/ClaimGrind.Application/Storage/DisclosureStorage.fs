@@ -40,7 +40,10 @@ module internal DisclosureStorage =
             Text.Encoding.ASCII.GetBytes "claimgrind disclosure event v1"
 
         let private sealDomain =
-            Text.Encoding.ASCII.GetBytes "claimgrind disclosure seal v1"
+            Text.Encoding.ASCII.GetBytes "claimgrind disclosure seal v2"
+
+        let private linkDomain =
+            Text.Encoding.ASCII.GetBytes "claimgrind disclosure link v2"
 
         let private chainDomain =
             Text.Encoding.ASCII.GetBytes "claimgrind disclosure chain v1"
@@ -93,9 +96,26 @@ module internal DisclosureStorage =
             writer.Flush()
             Security.Cryptography.SHA256.HashData(stream.ToArray())
 
-        /// The seal storage requires: HMAC under the ledger seal key, domain-separated from entries.
-        let seal (signer: LedgerSigningKey) (digest: byte array) =
-            signer.Seal(Array.append sealDomain digest)
+        /// What the writer signs and seals for one row: SHA-256 over the installation, the row's
+        /// chain id, the previous hash and the content digest. Re-linking rows changes it.
+        let signedLink
+            (installation: Guid)
+            (id: int64)
+            (previous: byte array)
+            (digest: byte array)
+            =
+            let position = Array.zeroCreate<byte> 8
+            Buffers.Binary.BinaryPrimitives.WriteInt64BigEndian(Span position, id)
+
+            Security.Cryptography.SHA256.HashData(
+                Array.concat
+                    [ linkDomain; installation.ToByteArray(true); position; previous; digest ]
+            )
+
+        /// The seal storage requires: HMAC under the ledger seal key over the signed link,
+        /// domain-separated from entries.
+        let seal (signer: LedgerSigningKey) (signedLink: byte array) =
+            signer.Seal(Array.append sealDomain signedLink)
 
         /// The link storage computes when it appends; verify recomputes it independently.
         let link (previous: byte array) (digest: byte array) =
@@ -154,12 +174,23 @@ module internal DisclosureStorage =
             let recordedAt = DatabaseSession.instant 0 (List.exactlyOne clock)
             let row = stored (Guid.NewGuid()) recordedAt event
             let digest = DisclosureChain.digest installation row
-            let signature = signer.Sign digest
+
+            let! locked =
+                DatabaseSession.rows
+                    connection
+                    "SELECT head_id,head_hash FROM claimgrind.lock_disclosure_head()"
+                    [||]
+                    token
+
+            let head = List.exactlyOne locked
+            let id = DatabaseSession.value<int64> 0 head + 1L
+            let previous = DatabaseSession.value<byte array> 1 head
+            let link = DisclosureChain.signedLink installation id previous digest
 
             let! appended =
                 DatabaseSession.rows
                     connection
-                    "SELECT appended_id,appended_hash FROM claimgrind.append_disclosure($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::uuid[],$16::uuid[],$17,$18,$19)"
+                    "SELECT appended_id,appended_hash FROM claimgrind.append_disclosure($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::uuid[],$16::uuid[],$17,$18,$19,$20,$21)"
                     [|
                         box row.EventId
                         box row.RecordedAt
@@ -177,9 +208,11 @@ module internal DisclosureStorage =
                         DatabaseSession.parameter row.DisclosedCount
                         DatabaseSession.parameter row.DisclosedCases
                         DatabaseSession.parameter row.DisclosedPeople
+                        box id
+                        box previous
                         box digest
-                        box signature
-                        box (DisclosureChain.seal signer digest)
+                        box (signer.Sign link)
+                        box (DisclosureChain.seal signer link)
                     |]
                     token
 

@@ -27,7 +27,7 @@
 CREATE EXTENSION pg_trgm WITH SCHEMA public VERSION '1.6';
 
 CREATE SCHEMA claimgrind;
-COMMENT ON SCHEMA claimgrind IS 'claimgrind-format-6-attributed-anchor';
+COMMENT ON SCHEMA claimgrind IS 'claimgrind-format-7-signed-disclosure-link';
 REVOKE ALL ON SCHEMA claimgrind FROM PUBLIC;
 -- Functions created by the owner, now or by any later hand-applied change, grant PUBLIC nothing.
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
@@ -1240,23 +1240,40 @@ RETURNS bigint LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,p
     SELECT id FROM claimgrind.disclosure_head WHERE singleton
 $$;
 
--- Appends one disclosure the writer signed and sealed. The seal is HMAC-SHA-256 under the ledger
--- seal key over a domain prefix and the content digest, so the runtime credential alone cannot
--- record evidence. The content digest and signature are checked by verify, which recomputes the
--- digest from the stored fields. recorded_at is the database clock the writer read in this
--- transaction; the bound refuses replayed seals.
+-- Locks the chain head in the caller's transaction and returns it, so the writer can sign the link
+-- of the row it appends next.
+CREATE FUNCTION claimgrind.lock_disclosure_head(OUT head_id bigint, OUT head_hash bytea)
+LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+    SELECT id,entry_hash FROM claimgrind.disclosure_head WHERE singleton FOR UPDATE
+$$;
+
+-- Appends one disclosure the writer signed and sealed at the chain position it locked. The
+-- writer's signature and seal cover the link: SHA-256 over a domain prefix, the installation, the
+-- row id, the previous hash and the content digest. The seal is HMAC-SHA-256 under the ledger seal
+-- key over that link, so the runtime credential alone cannot record evidence; verify checks the
+-- signature over the link it rebuilds from the stored row, so rows cannot be deleted and re-linked
+-- without the writer's key. recorded_at is the database clock the writer read in this transaction;
+-- the bound refuses replayed seals.
 CREATE FUNCTION claimgrind.append_disclosure(
     p_event uuid, p_recorded_at timestamptz, p_actor uuid, p_kind text, p_case uuid, p_attachment uuid,
     p_outcome text, p_export_query text, p_export_filtered boolean, p_export_paged boolean,
     p_export_order text, p_export_grouping text, p_export_row_count integer, p_disclosed_count integer,
-    p_disclosed_cases uuid[], p_disclosed_people uuid[], p_digest bytea, p_signature bytea, p_seal bytea,
+    p_disclosed_cases uuid[], p_disclosed_people uuid[], p_id bigint, p_previous bytea,
+    p_digest bytea, p_signature bytea, p_seal bytea,
     OUT appended_id bigint, OUT appended_hash bytea)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
-DECLARE head_id bigint; head_hash bytea;
+DECLARE head_id bigint; head_hash bytea; link bytea;
 BEGIN
-    IF p_digest IS NULL OR octet_length(p_digest)<>32 OR p_seal IS DISTINCT FROM claimgrind.hmac_sha256(
+    IF p_digest IS NULL OR octet_length(p_digest)<>32 OR p_id IS NULL OR p_previous IS NULL
+       OR octet_length(p_previous)<>32 THEN
+        RAISE EXCEPTION 'disclosure is not sealed by the ledger key' USING ERRCODE='CC004';
+    END IF;
+    link:=sha256(convert_to('claimgrind disclosure link v2','UTF8')
+        ||uuid_send((SELECT installation_id FROM claimgrind.installation WHERE singleton))
+        ||int8send(p_id)||p_previous||p_digest);
+    IF p_seal IS DISTINCT FROM claimgrind.hmac_sha256(
            (SELECT seal_key FROM claimgrind.ledger_seal WHERE singleton),
-           convert_to('claimgrind disclosure seal v1','UTF8')||p_digest) THEN
+           convert_to('claimgrind disclosure seal v2','UTF8')||link) THEN
         RAISE EXCEPTION 'disclosure is not sealed by the ledger key' USING ERRCODE='CC004';
     END IF;
     IF p_recorded_at IS NULL OR p_recorded_at<clock_timestamp()-interval '5 minutes'
@@ -1264,6 +1281,9 @@ BEGIN
         RAISE EXCEPTION 'disclosure time is outside the append window' USING ERRCODE='CC005';
     END IF;
     SELECT h.id,h.entry_hash INTO STRICT head_id,head_hash FROM claimgrind.disclosure_head h WHERE singleton FOR UPDATE;
+    IF p_id<>head_id+1 OR p_previous<>head_hash THEN
+        RAISE EXCEPTION 'disclosure does not extend the current head' USING ERRCODE='CC001';
+    END IF;
     appended_id:=head_id+1;
     appended_hash:=sha256(convert_to('claimgrind disclosure chain v1','UTF8')||head_hash||p_digest);
     INSERT INTO claimgrind.disclosure_trail(id,recorded_at,actor_id,kind,case_id,attachment_id,outcome,
@@ -1737,7 +1757,8 @@ GRANT EXECUTE ON FUNCTION claimgrind.is_interchange_text(text) TO claimgrind_run
 
 
 GRANT SELECT ON claimgrind.access_request_generation, claimgrind.disclosure_retention TO claimgrind_runtime;
-GRANT EXECUTE ON FUNCTION claimgrind.append_disclosure(uuid,timestamptz,uuid,text,uuid,uuid,text,text,boolean,boolean,text,text,integer,integer,uuid[],uuid[],bytea,bytea,bytea) TO claimgrind_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind.lock_disclosure_head() TO claimgrind_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind.append_disclosure(uuid,timestamptz,uuid,text,uuid,uuid,text,text,boolean,boolean,text,text,integer,integer,uuid[],uuid[],bigint,bytea,bytea,bytea,bytea) TO claimgrind_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind.read_disclosure_trail(uuid,uuid,text,timestamptz,timestamptz,timestamptz,bigint,bigint,integer) TO claimgrind_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind.disclosure_trail_upper_bound() TO claimgrind_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind.prune_disclosure_trail(timestamptz,integer) TO claimgrind_runtime;

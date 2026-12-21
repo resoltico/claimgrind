@@ -64,7 +64,7 @@
 - After runtime credential exposure, verify under maintenance; a `SIGNATURE`, `LEDGER_ATTRIBUTION`, `STATE_SEQUENCE` or `DISCLOSURE_*` finding needs a restore from a pre-exposure backup.
 - Request logs use the resolved requester where available instead of inferring an actor from accepted receipts.
 - The internet-facing front holds no database login, key, key ring or identity secret; only its user can reach the writer.
-- Disclosure events are signed, sealed and hash-chained; `verify` reports an added or changed event, or one removed inside the chain, as `DISCLOSURE_TRAIL`.
+- Disclosure events are signed and sealed over their content, position and previous hash; `verify` reports one added, changed or removed inside the chain, even re-linked, as `DISCLOSURE_TRAIL`.
 - The recovery witness keeps every acknowledged disclosure position; `verify` reports a trail that lacks or changed one as `DISCLOSURE_ANCHOR`.
 - The writer key ring is encrypted at rest under the installation data key; a plaintext key planted in the directory is ignored, not used.
 - Every actor-bound request logs its resolved requester through one shared composition; no route can omit it.

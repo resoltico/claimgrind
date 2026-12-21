@@ -595,10 +595,11 @@ An operation may already have committed when its receipt is unavailable. Use the
 operation ID for a fresh lookup. Housekeeping prunes records older than 24 calendar months in
 bounded batches using UTC. Whole-case erasure leaves trail records until that cutoff.
 
-Each event is signed with the [ledger signing key](#ledger-signing-key) and linked by hash to
-the event before it. Storage numbers events without gaps, takes their time from the database
-clock and accepts an event only with a seal from that key, so database credentials cannot add or
-change events, or remove one inside the chain, unnoticed. Removing the newest events is noticed
+Each event is linked by hash to the event before it, and signed with the
+[ledger signing key](#ledger-signing-key) over its content, its position and the hash it links
+to. Storage numbers events without gaps, takes their time from the database clock and accepts an
+event only with a seal from that key over the same link, so database credentials cannot add or
+change events, or remove one inside the chain and re-link the rest, unnoticed. Removing the newest events is noticed
 only against the recovery witness. Pruning removes the oldest expired events and keeps the newest
 expired one as the start of the retained chain. The recovery witness records the position and
 hash of every event it acknowledges, keeps them for the retention period by its own clock, and

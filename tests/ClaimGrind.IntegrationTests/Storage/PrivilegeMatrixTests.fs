@@ -75,9 +75,10 @@ let private expected: (string * string * string * string) list =
         "claimgrind_runtime",
         "EXECUTE"
         "function",
-        "claimgrind.append_disclosure(uuid,timestamp with time zone,uuid,text,uuid,uuid,text,text,boolean,boolean,text,text,integer,integer,uuid[],uuid[],bytea,bytea,bytea)",
+        "claimgrind.append_disclosure(uuid,timestamp with time zone,uuid,text,uuid,uuid,text,text,boolean,boolean,text,text,integer,integer,uuid[],uuid[],bigint,bytea,bytea,bytea,bytea)",
         "claimgrind_runtime",
         "EXECUTE"
+        "function", "claimgrind.lock_disclosure_head()", "claimgrind_runtime", "EXECUTE"
         "function", "claimgrind.digest_observed_at()", "claimgrind_runtime", "EXECUTE"
         "function", "claimgrind.disclosure_trail_upper_bound()", "claimgrind_runtime", "EXECUTE"
         "function", "claimgrind.erasure_relationships(uuid)", "claimgrind_runtime", "EXECUTE"
