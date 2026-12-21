@@ -136,7 +136,6 @@ module internal RouteSupport =
     let actorAdmission context =
         function
         | ActorAdmissionFailure.Stopping -> hostFailure context HostFailureReason.RuntimeStopping
-        | ActorAdmissionFailure.WitnessBusy -> hostFailure context HostFailureReason.RateLimited
         | ActorAdmissionFailure.WitnessUnavailable ->
             hostFailure context HostFailureReason.WitnessUnavailable
         | ActorAdmissionFailure.WitnessInactive ->

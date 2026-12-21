@@ -40,6 +40,8 @@ type FailurePhase =
     | Commit
     | Session
     | Housekeeping
+    /// A recovery-witness call on an open connection.
+    | Call
     | Cleanup
 
 [<RequireQualifiedAccess>]
@@ -58,6 +60,8 @@ type FailureDiagnostic =
         RequestCorrelation: Guid option
         Dependency: StorageDependency
         Phase: FailurePhase
+        /// Time spent in the phase when it failed; none when no attempt was being timed.
+        Elapsed: TimeSpan option
         Classification: FailureClass
         Methods: string array
     }
@@ -76,6 +80,9 @@ type SecurityObservation =
 and [<RequireQualifiedAccess>] SecurityEventDetail =
     | AcceptedGap of AcceptedHistoryGap
     | AnchorCorrection of AnchorCorrection
+    /// How long the recovery witness was unavailable, and how many replies were refused or sent
+    /// unanchored for want of it.
+    | WitnessOutage of duration: TimeSpan * refused: int64
 
 
 /// A read snapshot, not a history verification or an all-process drain assertion.

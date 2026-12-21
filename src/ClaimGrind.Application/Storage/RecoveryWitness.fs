@@ -108,8 +108,55 @@ module internal WitnessCluster =
 type WitnessAdmission =
     | Active
     | Inactive
-    | Busy
     | Unavailable
+
+/// Whether the witness answers, as its calls find it. One failed call opens an outage and one
+/// answered call ends it; each change is reported once, however many requests meet it.
+[<Sealed>]
+type internal WitnessAvailability() =
+    let sync = obj ()
+    let mutable answeredAt = Diagnostics.Stopwatch.GetTimestamp()
+    let mutable outageSince: int64 option = None
+    let mutable refused = 0L
+
+    do ApplicationMetrics.witnessAvailable true
+
+    /// The witness answered, whatever it decided.
+    member _.Answered() =
+        lock sync (fun () ->
+            answeredAt <- Diagnostics.Stopwatch.GetTimestamp()
+
+            match outageSince with
+            | None -> ()
+            | Some since ->
+                let count = refused
+                outageSince <- None
+                refused <- 0L
+                ApplicationMetrics.witnessAvailable true
+
+                SecurityEvents.reportWitnessRecovered
+                    (Diagnostics.Stopwatch.GetElapsedTime(since, answeredAt))
+                    count)
+
+    /// A call that started at this timestamp got no answer. One answered since then is later
+    /// evidence, so the failure opens no outage.
+    member _.Failed(started: int64) =
+        lock sync (fun () ->
+            if outageSince.IsNone && started >= answeredAt then
+                outageSince <- Some started
+                ApplicationMetrics.witnessAvailable false
+                SecurityEvents.report SecurityEvent.WitnessUnavailable 1)
+
+    /// A reply was refused, or sent unanchored, because the witness did not answer.
+    member _.Refused() =
+        lock sync (fun () ->
+            if outageSince.IsSome then
+                refused <- refused + 1L)
+
+    member _.OutageExceeds(duration: TimeSpan) =
+        lock sync (fun () ->
+            outageSince
+            |> Option.exists (fun since -> Diagnostics.Stopwatch.GetElapsedTime since > duration))
 
 /// The message an acknowledgement's HMAC covers, as `claimgrind_witness.acknowledged` rebuilds it:
 /// the kind, the primary it names, its flushed position and the kind's own fields. Variable-length
@@ -163,79 +210,143 @@ type internal RecoveryWitness
     let admission = new SemaphoreSlim(workloadCapacity, workloadCapacity)
     let observation = new SemaphoreSlim(1, 1)
     let anchoring = new SemaphoreSlim(1, 1)
+    let availability = WitnessAvailability()
 
+    /// Opening a connection takes about eight round trips and a call on an open one about four,
+    /// so each has its own budget. Waiting for a permit counts as opening.
+    static let openBudget = TimeSpan.FromSeconds 3.
+    static let callBudget = TimeSpan.FromSeconds 1.
+    /// How long past a budget the provider may take to report the failure itself.
+    static let settling = TimeSpan.FromMilliseconds 250.
+
+    /// Confirms the witness is independent and runs one statement in its own transaction.
+    let transact primary sql extra (answering: unit -> unit) ct =
+        DatabaseSession.transaction source IsolationLevel.ReadCommitted ct (fun connection tx ->
+            task {
+                answering ()
+                FailureDiagnostics.phase FailurePhase.Call
+
+                let! _ =
+                    DatabaseSession.execute
+                        connection
+                        "SET LOCAL statement_timeout='750ms'; SET LOCAL lock_timeout='750ms'; SET LOCAL synchronous_commit='local'"
+                        [||]
+                        ct
+
+                let! independent = WitnessCluster.isIndependent primary.SystemId connection ct
+
+                if not independent then
+                    return WitnessAdmission.Inactive
+                else
+                    let! result =
+                        DatabaseSession.rows
+                            connection
+                            sql
+                            (Array.append
+                                [|
+                                    box installationId
+                                    box primary.Generation
+                                    box primary.SystemId
+                                    box primary.Timeline
+                                    box primary.PrimaryId
+                                |]
+                                extra)
+                            ct
+
+                    do! DatabaseSession.commit tx ct
+
+                    return
+                        if DatabaseSession.value<bool> 0 (List.exactlyOne result) then
+                            WitnessAdmission.Active
+                        else
+                            WitnessAdmission.Inactive
+            })
+
+    /// Answers within the budgets whatever the provider does. On a silent path the provider can
+    /// take several more seconds to give a cancelled command up; it then finishes by itself,
+    /// holding its permit, and an answer that arrives that late is not one the caller had.
     let call (permits: SemaphoreSlim) primary sql extra (token: CancellationToken) =
         task {
             use _dependency = FailureDiagnostics.within StorageDependency.Witness
             token.ThrowIfCancellationRequested()
+            let deadline = CancellationTokenSource.CreateLinkedTokenSource token
+            let expiry = new CancellationTokenSource()
 
-            if not (permits.Wait(0)) then
-                return WitnessAdmission.Busy
-            else
-                use deadline = CancellationTokenSource.CreateLinkedTokenSource token
-                deadline.CancelAfter(TimeSpan.FromSeconds 1.)
-                let ct = deadline.Token
+            let allow (budget: TimeSpan) =
+                deadline.CancelAfter budget
+                expiry.CancelAfter(budget + settling)
 
-                try
+            allow openBudget
+
+            let expired =
+                Threading.Tasks.TaskCompletionSource<WitnessAdmission>(
+                    Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously
+                )
+
+            expiry.Token.Register(fun () ->
+                expired.TrySetResult WitnessAdmission.Unavailable |> ignore)
+            |> ignore
+
+            let started = ref (Diagnostics.Stopwatch.GetTimestamp())
+
+            let work =
+                task {
                     try
-                        return!
-                            DatabaseSession.transaction
-                                source
-                                IsolationLevel.ReadCommitted
-                                ct
-                                (fun connection tx ->
-                                    task {
-                                        let! _ =
-                                            DatabaseSession.execute
-                                                connection
-                                                "SET LOCAL statement_timeout='750ms'; SET LOCAL lock_timeout='750ms'; SET LOCAL synchronous_commit='local'"
-                                                [||]
-                                                ct
+                        let! admitted =
+                            task {
+                                try
+                                    do! permits.WaitAsync deadline.Token
+                                    return true
+                                with :? OperationCanceledException when
+                                    not token.IsCancellationRequested ->
+                                    // The calls holding the permits decide whether the witness
+                                    // answers.
+                                    return false
+                            }
 
-                                        let! independent =
-                                            WitnessCluster.isIndependent
-                                                primary.SystemId
-                                                connection
-                                                ct
+                        if not admitted then
+                            return WitnessAdmission.Unavailable
+                        else
+                            try
+                                try
+                                    started.Value <- Diagnostics.Stopwatch.GetTimestamp()
 
-                                        if not independent then
-                                            return WitnessAdmission.Inactive
-                                        else
-                                            let! result =
-                                                DatabaseSession.rows
-                                                    connection
-                                                    sql
-                                                    (Array.append
-                                                        [|
-                                                            box installationId
-                                                            box primary.Generation
-                                                            box primary.SystemId
-                                                            box primary.Timeline
-                                                            box primary.PrimaryId
-                                                        |]
-                                                        extra)
-                                                    ct
+                                    let! answer =
+                                        transact
+                                            primary
+                                            sql
+                                            extra
+                                            (fun () -> allow callBudget)
+                                            deadline.Token
 
-                                            do! DatabaseSession.commit tx ct
+                                    if not expired.Task.IsCompleted then
+                                        availability.Answered()
 
-                                            return
-                                                if
-                                                    DatabaseSession.value<bool>
-                                                        0
-                                                        (List.exactlyOne result)
-                                                then
-                                                    WitnessAdmission.Active
-                                                else
-                                                    WitnessAdmission.Inactive
-                                    })
-                    with
-                    | _ when token.IsCancellationRequested ->
-                        return raise (OperationCanceledException(token))
-                    | (:? NpgsqlException | :? TimeoutException | :? OperationCanceledException | :? IO.IOException | :? AdministrationOutcomeUnknownException) as error ->
-                        FailureDiagnostics.report error
-                        return WitnessAdmission.Unavailable
-                finally
-                    permits.Release() |> ignore
+                                    return answer
+                                with
+                                | _ when token.IsCancellationRequested ->
+                                    return raise (OperationCanceledException(token))
+                                | (:? NpgsqlException | :? TimeoutException | :? OperationCanceledException | :? IO.IOException | :? AdministrationOutcomeUnknownException) ->
+                                    // The transaction reported the failure with its phase and
+                                    // elapsed time.
+                                    if not expired.Task.IsCompleted then
+                                        availability.Failed started.Value
+
+                                    return WitnessAdmission.Unavailable
+                            finally
+                                permits.Release() |> ignore
+                    finally
+                        deadline.Dispose()
+                        expiry.Dispose()
+                }
+
+            let! first = Threading.Tasks.Task.WhenAny(work, expired.Task)
+
+            if obj.ReferenceEquals(first, expired.Task) then
+                token.ThrowIfCancellationRequested()
+                availability.Failed started.Value
+
+            return! first
         }
 
     let mac kind primary fields =
@@ -252,6 +363,18 @@ type internal RecoveryWitness
         }
 
     static member WorkloadCapacity = workloadCapacity
+    static member OpenBudget = openBudget
+    static member CallBudget = callBudget
+
+    /// On a path that delivers nothing the provider ignores cancellation while it connects, and
+    /// cancels a command by connecting again and waiting, for as long as a command may run, for the
+    /// server to close. Its own timeouts are what end these.
+    static member Bound(settings: NpgsqlConnectionStringBuilder) =
+        settings.Timeout <- int openBudget.TotalSeconds
+        settings.CommandTimeout <- int callBudget.TotalSeconds
+        settings.CancellationTimeout <- 500
+
+    member _.Availability = availability
 
     member private _.Check(permits, primary, token) =
         call
@@ -379,12 +502,9 @@ type internal RecoveryWitness
 
     interface IDisposable with
         member _.Dispose() =
-            try
-                source.Dispose()
-            finally
-                admission.Dispose()
-                observation.Dispose()
-                anchoring.Dispose()
+            // The permits hold no wait handle, and a call the provider is still giving up releases
+            // its permit after this.
+            source.Dispose()
 
 module internal WitnessAcknowledgement =
     /// The witness refuses a flushed position below one it recorded, which a rolled-back primary
@@ -535,9 +655,15 @@ type internal LedgerAnchor
                 Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously
             )
 
+        // Once an outage outlasts a connection attempt, one flight at a time tests the witness
+        // and callers that would wait for it are refused at once, holding no request permit.
+        let known = witness.Availability.OutageExceeds RecoveryWitness.OpenBudget
+
         let flight, start =
             lock sync (fun () ->
                 match current with
+                | _ when known && flying ->
+                    Threading.Tasks.Task.FromResult WitnessAdmission.Unavailable, false
                 | Some running when joinRunning -> running, false
                 | _ ->
                     waiting.Add waiter
@@ -553,8 +679,18 @@ type internal LedgerAnchor
 
         flight.WaitAsync token
 
+    member private _.Counted result =
+        if result = WitnessAdmission.Unavailable then
+            witness.Availability.Refused()
+
+        result
+
     /// Waits for a flight that starts after this call. Cancelling stops the wait, not the flight.
-    member this.Fresh(token: CancellationToken) = this.Await(false, token)
+    member this.Fresh(token: CancellationToken) =
+        task {
+            let! result = this.Await(false, token)
+            return this.Counted result
+        }
 
     /// Waits until the witness anchored a head at or after this sequence. It joins a flight in
     /// progress, whose head may already reach it, and otherwise the next flight. A flight that
@@ -577,7 +713,7 @@ type internal LedgerAnchor
                     if awaited <> WitnessAdmission.Active then
                         result <- Some awaited
 
-            return result.Value
+            return this.Counted result.Value
         }
 
 module internal WitnessEnrollment =

@@ -125,7 +125,8 @@ two logins over TLS with SCRAM, and require a client certificate naming the role
 `claimgrind_witness_admin`: start from the [witness access rules](../deployment/witness-hba.conf), set the database name to yours, and point `ssl_ca_file` at the administration client CA. Set
 `ssl_min_protocol_version=TLSv1.3` and `log_connections`, use the witness server’s own trusted TLS configuration, and preserve its storage
 and recovery independently from the register. The two databases must run on independent
-PostgreSQL instances. The [witness SQL](../db/witness.sql) grants the runtime functions for
+PostgreSQL instances. Place the witness within 150 ms round trip of the writer; see
+[witness distance and outages](#witness-distance-and-outages). The [witness SQL](../db/witness.sql) grants the runtime functions for
 checking the active generation, acknowledging disclosures and checking and acknowledging digest
 dispatch.
 For external primary provisioning, grant the administration and runtime roles execute permission on
@@ -896,11 +897,42 @@ The `gate` field names the request check that refused the request, such as `HOST
 A reply that failed because a stored record did not pass its integrity checks records `outcome: INTEGRITY_FAILED`.
 Static files and browser workspace documents are outside that request log.
 
-Each component has one in-flight observation, a two-second observation budget and six-second
-success freshness. HTTP probes read the snapshots only. Expired work retains its slot through
+Each component has one in-flight observation and six-second success freshness. An observation may
+take two seconds, or five for the witness, whose own budgets decide first. HTTP probes read the snapshots only. Expired work retains its slot through
 provider cleanup and cannot turn the snapshot green. Observations never replace the independent
 witness check on protected operations. Protected responses require a committed disclosure and an
 independent acknowledgement. The primary connection returns before waiting for that acknowledgement.
+
+### Witness distance and outages
+
+The writer allows three seconds to open a witness connection and one second for a call on an open
+one. Opening takes about eight round trips and a call about four, one after another, so distance
+costs more than the witness's own work:
+
+| Round trip | Open a connection | Call on an open connection | First request on a new connection |
+|---|---|---|---|
+| 0 ms | 0.02 s | under 0.01 s | 0.02 s |
+| 100 ms | 0.84 s | 0.41 s | 1.26 s |
+| 150 ms | 1.24 s | 0.61 s | 1.86 s |
+| 200 ms | 1.64 s | 0.81 s | 2.46 s |
+| 250 ms | 2.04 s | over budget | refused |
+
+These were measured over TLS through a delaying relay on an otherwise idle machine. Up to 150 ms is
+supported. At 200 ms a call has a fifth of its budget left for load, and at 250 ms every call fails.
+Every request waits for at least one call, so prefer a nearby witness on independent infrastructure.
+
+While the witness does not answer, protected requests are refused with `WITNESS_UNAVAILABLE` and a
+change that was already recorded is answered `COMMITTED_UNANCHORED`. A request waits at most 8.5
+seconds for the witness: the rest of one attempt and one of its own, each at most 4.25 seconds. Once
+an outage has lasted three seconds, one request at a time tests the witness and the others are
+refused at once. While the first attempts run, waiting requests hold their admission, so others can
+be refused with `RATE_LIMITED`. `/health/ready` and `/health/recovery` fail within about six
+seconds; `/health/live` stays successful, because restarting the writer does not help.
+
+The writer logs `WITNESS_UNAVAILABLE` and `WITNESS_RECOVERED` as [security events](#continuous-verification),
+and publishes the gauge `claimgrind.witness.available` as 1 or 0. In `storageFailure` records with
+dependency `Witness`, phase `Open` means that no connection was made in time, `Call` or `Commit`
+that an open one did not answer; `elapsedMs` states how long that phase ran.
 
 Use readiness to remove a host from traffic and liveness to detect a failed host. If multiple hosts
 lose readiness together while alive, check the shared register and witness before restarting hosts.
@@ -959,7 +991,7 @@ idle. The server publishes the `ClaimGrind` meter and bounded storage-failure di
 use endpoint/result labels. The `ABANDONED` request outcome has metric result `abandoned`. Fresh
 write acceptances have metric result `accepted`.
 Production storage diagnostics are bounded `storageFailure` records with
-`phase`, `classification`, a distinct internal `attempt` GUID and an internal request/command
+`phase`, `elapsedMs` in that phase, `classification`, a distinct internal `attempt` GUID and an internal request/command
 `correlation` GUID where available. Request logs share that correlation. Primary failures and cleanup
 failures are distinct; diagnostics cannot replace confirmed outcomes or commit uncertainty. Records
 exclude submitted values, credentials, SQL, provider messages, paths and incoming correlation strings.
@@ -1123,7 +1155,8 @@ can merge senders that publish identical gate labels, which can hide another pro
 For current in-flight work, use the absolute `claimgrind.admission.active` gauge by gate. The host
 publishes a fresh snapshot every five seconds, including zero counts. The collector aggregates
 on its own interval. The started and finished counters describe admission events and may lose
-samples during a collector outage.
+samples during a collector outage. Alert when `claimgrind.witness.available` is 0; see
+[witness distance and outages](#witness-distance-and-outages).
 
 ## Request admission
 
@@ -1284,15 +1317,18 @@ evidence requires, then take over the pause with its generation and pause ID fro
 resume. Nothing resumes automatically.
 
 The writer also writes `securityEvent` lines to standard error, each with `event`, `count` and
-`correlation`. Each event kind writes at most one line a minute; occurrences in between are added
-to the next line's `count`, and a stop writes what is held back. `ACCESS_REQUEST_UNVERIFIED`
+`correlation`. Each event kind writes at most one line a minute; occurrences in between are counted
+on one line once that minute ends, and a stop writes what is held back. `ACCESS_REQUEST_UNVERIFIED`
 counts stored access requests that a read omitted because they did not verify.
 `HISTORY_GAP_ACCEPTED` is written at the startup check and at each full verification while the
 recovery witness lists a restore accepted under a recorded gap; its `details` name each one's
 `activation`, `activatedAt`, `reason`, `waivedSequence`, `waivedHash` and `waivedDisclosures`.
 `ANCHOR_CORRECTED` is written at the same points for each correction of the witness anchor; its
 `details` name each one's `correction`, `correctedAt`, `waivedSequence`, `waivedHash` and
-`waivedDisclosures`, but not the owner's reason. Alert on `ACCESS_REQUEST_UNVERIFIED`; confirm each
+`waivedDisclosures`, but not the owner's reason. `WITNESS_UNAVAILABLE` is written once when the
+recovery witness stops answering and `WITNESS_RECOVERED` once when it answers again, with
+`durationMs` and `refused`, the replies refused or sent unanchored meanwhile; a line that covers
+several recoveries adds them up. Alert on `ACCESS_REQUEST_UNVERIFIED` and `WITNESS_UNAVAILABLE`; confirm each
 `HISTORY_GAP_ACCEPTED` activation and `ANCHOR_CORRECTED` correction against your records.
 
 `verify` needs no administration authority: any login that owns nothing may run it, including the

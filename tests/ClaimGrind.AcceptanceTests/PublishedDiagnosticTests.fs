@@ -168,6 +168,7 @@ let private qualify () =
                         [
                             "kind"
                             "phase"
+                            "elapsedMs"
                             "classification"
                             "attempt"
                             "correlation"

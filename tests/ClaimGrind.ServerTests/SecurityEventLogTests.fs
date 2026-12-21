@@ -14,6 +14,16 @@ type private SetClock(start: DateTimeOffset) =
     inherit TimeProvider()
     member val Now = start with get, set
     override this.GetUtcNow() = this.Now
+    member val Tick = ignore with get, set
+
+    override this.CreateTimer(callback, state, _, _) =
+        this.Tick <- fun () -> callback.Invoke state
+
+        { new Threading.ITimer with
+            member _.Change(_, _) = true
+            member _.Dispose() = this.Tick <- ignore
+            member _.DisposeAsync() = Threading.Tasks.ValueTask()
+        }
 
 let private lines (writer: StringWriter) =
     writer.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
@@ -178,6 +188,107 @@ let tests =
                 Expect.isFalse
                     (written.Contains "synthetic operator reason")
                     "The operator's free text stays out of the log"
+            }
+
+            test "an outage held back by an earlier one is written once the interval ends" {
+                let clock = SetClock(DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero))
+                use writer = new StringWriter()
+                use _log = SecurityEventLog.attach clock writer
+                let unavailable = "securityEvent", "WITNESS_UNAVAILABLE", 1L
+                let recovered = "securityEvent", "WITNESS_RECOVERED", 1L
+                SecurityEvents.report SecurityEvent.WitnessUnavailable 1
+                SecurityEvents.reportWitnessRecovered (TimeSpan.FromSeconds 2.) 3L
+
+                Expect.equal
+                    (lines writer)
+                    [| unavailable; recovered |]
+                    "An outage and its recovery are both written at once"
+
+                // The second outage starts within the interval and does not end.
+                SecurityEvents.report SecurityEvent.WitnessUnavailable 1
+                clock.Tick()
+                Expect.hasLength (lines writer) 2 "The interval still runs"
+                clock.Now <- clock.Now + SecurityEventLog.interval
+                clock.Tick()
+
+                Expect.equal
+                    (lines writer)
+                    [| unavailable; recovered; unavailable |]
+                    "It is written without waiting for another event"
+
+                clock.Tick()
+                Expect.hasLength (lines writer) 3 "Nothing is left to write"
+            }
+
+            test "one gauge follows the witness, and an answer outranks an older failure" {
+                let events = Collections.Generic.List<SecurityEvent>()
+
+                use _subscription = SecurityEvents.subscribe (fun value -> events.Add value.Event)
+
+                let mutable gauge = -1L
+                use listener = new Diagnostics.Metrics.MeterListener()
+
+                listener.InstrumentPublished <-
+                    Action<_, _>(fun instrument listener ->
+                        if instrument.Name = "claimgrind.witness.available" then
+                            listener.EnableMeasurementEvents instrument)
+
+                listener.SetMeasurementEventCallback<int64>(fun _ value _ _ -> gauge <- value)
+                listener.Start()
+
+                let observed () =
+                    listener.RecordObservableInstruments()
+                    gauge
+
+                let begun = Diagnostics.Stopwatch.GetTimestamp()
+                let availability = WitnessAvailability()
+                availability.Answered()
+                availability.Failed begun
+                Expect.equal (observed ()) 1L "A call begun before the last answer proves nothing"
+                Expect.isEmpty events "And opens no outage"
+
+                for _ in 1..3 do
+                    availability.Failed(Diagnostics.Stopwatch.GetTimestamp())
+
+                Expect.equal (observed ()) 0L "The gauge shows the outage"
+
+                for _ in 1..3 do
+                    availability.Answered()
+
+                Expect.equal (observed ()) 1L "And its end"
+
+                Expect.equal
+                    (List.ofSeq events)
+                    [ SecurityEvent.WitnessUnavailable; SecurityEvent.WitnessRecovered ]
+                    "Each change is reported once"
+            }
+
+            test "recoveries held back together add up their outages" {
+                let clock = SetClock(DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero))
+                use writer = new StringWriter()
+                use _log = SecurityEventLog.attach clock writer
+
+                for seconds, refused in [ 1., 10L; 2., 20L; 4., 40L ] do
+                    SecurityEvents.reportWitnessRecovered (TimeSpan.FromSeconds seconds) refused
+
+                clock.Now <- clock.Now + SecurityEventLog.interval
+                clock.Tick()
+
+                let written =
+                    writer.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                    |> Array.map (fun line ->
+                        use document = JsonDocument.Parse line
+                        let root = document.RootElement
+                        let outage = root.GetProperty("details")[0]
+
+                        root.GetProperty("count").GetInt64(),
+                        outage.GetProperty("durationMs").GetInt64(),
+                        outage.GetProperty("refused").GetInt64())
+
+                Expect.equal
+                    written
+                    [| 1L, 1000L, 10L; 2L, 6000L, 60L |]
+                    "The held line covers both outages it counts"
             }
 
             test "an operation with nothing omitted reports nothing" {

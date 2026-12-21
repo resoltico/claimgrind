@@ -14,6 +14,11 @@ type SecurityEvent =
     /// The recovery witness lists a correction of its anchor by its owner. Reported where an
     /// accepted gap is.
     | AnchorCorrected
+    /// The recovery witness stopped answering. Until it answers again, no protected request is
+    /// served. Reported once per outage.
+    | WitnessUnavailable
+    /// The recovery witness answered again. Reported once per outage.
+    | WitnessRecovered
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module SecurityEvent =

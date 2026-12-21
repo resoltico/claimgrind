@@ -14,7 +14,6 @@ open ClaimGrind.Server
 [<RequireQualifiedAccess>]
 type internal ActorAdmissionFailure =
     | Stopping
-    | WitnessBusy
     | WitnessUnavailable
     | WitnessInactive
 
@@ -127,8 +126,6 @@ type private RuntimeResource(storage: ClaimGrind.Application.IRuntime) =
                         ClaimGrind.Application.Runtime.witnessAdmission storage cancellation
 
                     match witness with
-                    | Storage.WitnessAdmission.Busy ->
-                        return Error ActorAdmissionFailure.WitnessBusy
                     | Storage.WitnessAdmission.Unavailable ->
                         return Error ActorAdmissionFailure.WitnessUnavailable
                     | Storage.WitnessAdmission.Inactive ->

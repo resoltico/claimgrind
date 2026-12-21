@@ -61,6 +61,7 @@
     <Compile Include="Cases/NotesPostgresTests.fs" />
     <Compile Include="Attachments/AttachmentPostgresTests.fs" />
     <Compile Include="Fixtures/CommitProxy.fs" />
+    <Compile Include="Fixtures/WitnessLink.fs" />
     <Compile Include="Administration/AdministrationProcess.fs" />
     <Compile Include="Attachments/AttachmentPhysicalRecoveryTests.fs" />
     <Compile Include="Attachments/AttachmentVerificationTests.fs" />
@@ -142,6 +143,7 @@
     <Compile Include="Storage/DisclosureTrailTamperTests.fs" />
     <Compile Include="Storage/WitnessAnchorTests.fs" />
     <Compile Include="Storage/CommitAnchorTests.fs" />
+    <Compile Include="Storage/WitnessOutageTests.fs" />
     <Compile Include="Administration/OwnerOperationsTests.fs" />
     <Compile Include="Administration/CheckpointCommandTests.fs" />
     <Compile Include="Sessions/SessionTerminationTests.fs" />

@@ -7,9 +7,13 @@ open System.Threading.Tasks
 /// A component owns one observation through provider cleanup. HTTP only reads the snapshot.
 [<Sealed>]
 type internal Readiness
-    (probe: CancellationToken -> Task<bool>, stopping: CancellationToken, clock: TimeProvider) =
+    (
+        probe: CancellationToken -> Task<bool>,
+        budget: TimeSpan,
+        stopping: CancellationToken,
+        clock: TimeProvider
+    ) =
     let interval = TimeSpan.FromSeconds 2.
-    let budget = TimeSpan.FromSeconds 2.
     let freshness = TimeSpan.FromSeconds 6.
     let sync = obj ()
     let mutable activeSince = None

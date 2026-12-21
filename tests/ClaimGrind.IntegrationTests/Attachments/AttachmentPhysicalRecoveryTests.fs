@@ -836,7 +836,8 @@ let private probeGapAndProcessKills
                         && value.Details
                            |> List.exists (function
                                | SecurityEventDetail.AcceptedGap gap -> gap.Activation = transition
-                               | SecurityEventDetail.AnchorCorrection _ -> false)
+                               | SecurityEventDetail.AnchorCorrection _
+                               | SecurityEventDetail.WitnessOutage _ -> false)
                     then
                         observed.Enqueue value)
 
@@ -873,8 +874,9 @@ let private probeGapAndProcessKills
                     value.Details
                     |> List.map (function
                         | SecurityEventDetail.AcceptedGap gap -> gap.Activation, gap.Reason
-                        | SecurityEventDetail.AnchorCorrection _ ->
-                            failtest "No anchor was corrected"))
+                        | SecurityEventDetail.AnchorCorrection _
+                        | SecurityEventDetail.WitnessOutage _ ->
+                            failtest "The event names accepted gaps only"))
 
             let! started = auditor.Startup DateTimeOffset.UtcNow token
 

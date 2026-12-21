@@ -241,15 +241,20 @@ let private configureWriterRoutes
 
     let stopping = application.Lifetime.ApplicationStopping
 
-    let observe probe =
-        Readiness(probe, stopping, TimeProvider.System)
+    let observe budget probe =
+        Readiness(probe, budget, stopping, TimeProvider.System)
 
-    let primary = observe runtime.Ready
-    let recovery = observe runtime.RecoveryReady
+    let localBudget = TimeSpan.FromSeconds 2.
+
+    let primary = observe localBudget runtime.Ready
+
+    let recovery =
+        observe ClaimGrind.Application.Runtime.witnessObservationBudget runtime.RecoveryReady
+
     let issuer = application.Services.GetRequiredService<IssuerMetadata>()
 
     let identity =
-        observe (fun token ->
+        observe localBudget (fun token ->
             task {
                 let! result = issuer.GetFresh token
                 return Result.isOk result

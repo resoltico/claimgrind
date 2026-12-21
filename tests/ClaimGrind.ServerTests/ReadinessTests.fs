@@ -47,6 +47,7 @@ let private overdueRefresh () =
                 (fun _ ->
                     calls <- calls + 1
                     if calls = 2 then pending.Task else Task.FromResult true),
+                TimeSpan.FromSeconds 2.,
                 CancellationToken.None,
                 clock
             )
@@ -104,6 +105,7 @@ let tests =
                                     completion.Task
                                 else
                                     Task.FromResult true),
+                            TimeSpan.FromSeconds 2.,
                             CancellationToken.None,
                             TimeProvider.System
                         )
@@ -156,6 +158,7 @@ let tests =
                                     Task.FromResult true
                                 else
                                     Task.FromException<bool>(InvalidOperationException())),
+                            TimeSpan.FromSeconds 2.,
                             stopping.Token,
                             TimeProvider.System
                         )

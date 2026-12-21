@@ -212,11 +212,12 @@ type internal LedgerStore
                                 primary
                                 (fun primary -> evidence.Acknowledge(primary, position, token))
 
-                        return
-                            if acknowledged = WitnessAdmission.Active then
-                                Ok()
-                            else
-                                Error StoreFailure.Unavailable
+                        match acknowledged with
+                        | WitnessAdmission.Active -> return Ok()
+                        | WitnessAdmission.Unavailable ->
+                            evidence.Availability.Refused()
+                            return Error StoreFailure.Unavailable
+                        | WitnessAdmission.Inactive -> return Error StoreFailure.Unavailable
                 }
 
         member _.Write(operation) =

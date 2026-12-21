@@ -548,6 +548,8 @@ type internal WitnessedDatabase =
         WitnessInspector: NpgsqlDataSource
         /// The writer's witness client, with the witness runtime login.
         Evidence: RecoveryWitness
+        /// The connection string of that login, for tests that open their own client.
+        RuntimeWitness: string
         Enrolled: WitnessPrimary
     }
 
@@ -600,6 +602,7 @@ let withWitness (work: WitnessedDatabase -> System.Threading.Tasks.Task<unit>) =
                         WitnessAdmin = owner
                         WitnessInspector = inspector
                         Evidence = evidence
+                        RuntimeWitness = runtimeWitness
                         Enrolled = enrolled
                     }
                 |> Async.AwaitTask

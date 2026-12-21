@@ -348,6 +348,13 @@ module Runtime =
     /// Protected work, one observation and one ledger-anchor flight.
     let minimumWitnessPoolCapacity = RecoveryWitness.WorkloadCapacity + 2
 
+    /// The longest a witness observation can take to report failure, with a margin so the witness's
+    /// own budgets, not the observer's, decide it.
+    let witnessObservationBudget =
+        RecoveryWitness.OpenBudget
+        + RecoveryWitness.CallBudget
+        + TimeSpan.FromSeconds 1.
+
     let internal store (runtime: IRuntime) = (runtime :?> RuntimeResource).Store
 
     let witnessAdmission (runtime: IRuntime) token =
@@ -395,7 +402,7 @@ module Runtime =
                                 let settings = NpgsqlConnectionStringBuilder connection
                                 InstallationCheck.transport settings
 
-                                settings.CancellationTimeout <- 500
+                                RecoveryWitness.Bound settings
 
                                 let! primary =
                                     DatabaseSession.read source cancellationToken (fun conn ->

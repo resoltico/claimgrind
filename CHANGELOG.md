@@ -28,6 +28,9 @@
 ### Changes
 
 - The writer answers a change or a read only once the recovery witness anchors the ledger head behind it; requests waiting on the witness share its next round trip.
+- The writer reaches a recovery witness up to 150 ms away, and refuses within 8.5 seconds when it is silent; see [witness distance](docs/operating.md#witness-distance-and-outages).
+- The writer logs `WITNESS_UNAVAILABLE` and `WITNESS_RECOVERED` once per outage and publishes the `claimgrind.witness.available` gauge.
+- `storageFailure` records add `elapsedMs`, the time spent in the failing phase, and name a recovery-witness call as phase `Call`.
 - The CLI and Web client send a `COMMITTED_UNANCHORED` change once more after `Retry-After`; unless that settles it, the CLI exits 4 and both keep it for recovery.
 - The writer's [full verification](docs/operating.md#continuous-verification) is due an interval after its last signed completion record, so restarts do not postpone it.
 - Ledger entries are signed and sealed with the login that appended them, and `verify` reports an entry recording another login as `LEDGER_ATTRIBUTION`.

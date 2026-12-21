@@ -15,6 +15,7 @@ module internal FailureDiagnostics =
         {
             Correlation: Guid
             mutable Phase: FailurePhase
+            mutable Entered: int64
             mutable Reported: bool
         }
 
@@ -73,6 +74,7 @@ module internal FailureDiagnostics =
                 {
                     Correlation = Guid.NewGuid()
                     Phase = phase
+                    Entered = Stopwatch.GetTimestamp()
                     Reported = false
                 }
 
@@ -81,9 +83,12 @@ module internal FailureDiagnostics =
         }
 
     let phase value =
-        current.Value |> Option.iter (fun context -> context.Phase <- value)
+        current.Value
+        |> Option.iter (fun context ->
+            context.Phase <- value
+            context.Entered <- Stopwatch.GetTimestamp())
 
-    let reportAt phase (error: exn) =
+    let private reportAfter elapsed phase (error: exn) =
         // Observer failures must never affect business results or provider cleanup.
         try
             let context = current.Value
@@ -121,6 +126,7 @@ module internal FailureDiagnostics =
                         RequestCorrelation = correlation.Value
                         Dependency = target ()
                         Phase = phase
+                        Elapsed = elapsed
                         Classification =
                             match error with
                             | :? InstallationConfigurationException -> FailureClass.Installation
@@ -142,6 +148,14 @@ module internal FailureDiagnostics =
                 listener.Write("Failure", value)
         with _ ->
             ()
+
+    let reportAt phase error =
+        let elapsed =
+            current.Value
+            |> Option.filter (fun context -> context.Phase = phase)
+            |> Option.map (fun context -> Stopwatch.GetElapsedTime context.Entered)
+
+        reportAfter elapsed phase error
 
     let report (error: exn) =
         match error with
@@ -165,18 +179,22 @@ module internal FailureDiagnostics =
 
     /// Synchronous owner disposal follows the same bounded reporting policy as async cleanup.
     let cleanupSync dispose =
+        let started = Stopwatch.GetTimestamp()
+
         try
             dispose ()
         with error ->
-            reportAt FailurePhase.Cleanup error
+            reportAfter (Some(Stopwatch.GetElapsedTime started)) FailurePhase.Cleanup error
 
     /// Cleanup cannot overwrite either a confirmed result or the primary failure.
     let cleanup (dispose: unit -> Threading.Tasks.ValueTask) =
         task {
+            let started = Stopwatch.GetTimestamp()
+
             try
                 do! dispose ()
             with error ->
-                reportAt FailurePhase.Cleanup error
+                reportAfter (Some(Stopwatch.GetElapsedTime started)) FailurePhase.Cleanup error
         }
 
 /// Production hosts consume only sanitized values; no provider or exception crosses this seam.
@@ -224,6 +242,12 @@ module internal SecurityEvents =
             SecurityEvent.AnchorCorrected
             corrections.Length
             (corrections |> List.map SecurityEventDetail.AnchorCorrection)
+
+    let reportWitnessRecovered duration refused =
+        publish
+            SecurityEvent.WitnessRecovered
+            1
+            [ SecurityEventDetail.WitnessOutage(duration, refused) ]
 
 module internal StorageDiagnostics =
     let subscribe observer = FailureDiagnostics.subscribe observer

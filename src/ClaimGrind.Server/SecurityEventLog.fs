@@ -7,16 +7,18 @@ open ClaimGrind.Application
 open ClaimGrind.Application.Contracts
 
 /// Writes core security events as JSON lines. Each event kind writes at most one line per
-/// interval; occurrences in between are counted and carried by the next line, so a flood of
-/// planted rows cannot flood the log. Disposing the log writes what it still holds.
+/// interval; occurrences in between are counted and written by one line once the interval ends, so
+/// a flood of planted rows cannot flood the log and no event waits for another to be seen.
+/// Disposing the log writes what it still holds.
 module internal SecurityEventLog =
     let interval = TimeSpan.FromMinutes 1.
+    let private flushPeriod = TimeSpan.FromSeconds 5.
 
     type private Window =
         {
             mutable LastWritten: DateTimeOffset option
             mutable Pending: int64
-            /// The latest details reported while a line was held back.
+            /// Details reported while a line was held back: the latest list, or one combined outage.
             mutable Details: SecurityEventDetail list
         }
 
@@ -53,6 +55,23 @@ module internal SecurityEventLog =
                     waivedDisclosures = correction.WaivedDisclosures
                 |}
 
+        | SecurityEventDetail.WitnessOutage(duration, refused) ->
+            box
+                {|
+                    durationMs = int64 duration.TotalMilliseconds
+                    refused = refused
+                |}
+
+    /// A check lists everything it knows each time, so its latest details replace earlier ones.
+    /// Each outage is reported once, so held ones add up.
+    let private combine held reported =
+        match held, reported with
+        | held, [] -> held
+        | [ SecurityEventDetail.WitnessOutage(earlier, refused) ],
+          [ SecurityEventDetail.WitnessOutage(later, more) ] ->
+            [ SecurityEventDetail.WitnessOutage(earlier + later, refused + more) ]
+        | _, reported -> reported
+
     let private line event (count: int64) (correlation: Guid option) details =
         // Closed union tokens, counts, internally generated GUIDs, instants and ledger hashes only.
         match details with
@@ -83,6 +102,18 @@ module internal SecurityEventLog =
     let attach (clock: TimeProvider) (writer: TextWriter) =
         let windows = Collections.Concurrent.ConcurrentDictionary<SecurityEvent, Window>()
 
+        /// Takes what a window holds, unless its interval still runs.
+        let take window now =
+            match window.LastWritten with
+            | _ when window.Pending = 0L -> None
+            | Some last when now - last < interval -> None
+            | _ ->
+                let held = window.Pending, window.Details
+                window.Pending <- 0L
+                window.Details <- []
+                window.LastWritten <- Some now
+                Some held
+
         let subscription =
             ClaimGrind.Application.Runtime.subscribeSecurityEvents (fun value ->
                 let window =
@@ -100,25 +131,26 @@ module internal SecurityEventLog =
                     lock window (fun () ->
                         window.Pending <- window.Pending + int64 value.Count
 
-                        if not value.Details.IsEmpty then
-                            window.Details <- value.Details
+                        window.Details <- combine window.Details value.Details
 
-                        let now = clock.GetUtcNow()
-
-                        match window.LastWritten with
-                        | Some last when now - last < interval -> None
-                        | _ ->
-                            let count = window.Pending
-                            let details = window.Details
-                            window.Pending <- 0L
-                            window.Details <- []
-                            window.LastWritten <- Some now
-                            Some(line value.Event count value.RequestCorrelation details))
+                        take window (clock.GetUtcNow())
+                        |> Option.map (fun (count, details) ->
+                            line value.Event count value.RequestCorrelation details))
 
                 due |> Option.iter (write writer))
 
+        let flush _ =
+            for pair in windows do
+                lock pair.Value (fun () -> take pair.Value (clock.GetUtcNow()))
+                |> Option.iter (fun (count, details) ->
+                    write writer (line pair.Key count None details))
+
+        let timer =
+            clock.CreateTimer(Threading.TimerCallback flush, null, flushPeriod, flushPeriod)
+
         { new IDisposable with
             member _.Dispose() =
+                timer.Dispose()
                 subscription.Dispose()
 
                 for pair in windows do

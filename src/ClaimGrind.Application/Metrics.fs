@@ -21,5 +21,20 @@ module internal ApplicationMetrics =
         with _ ->
             ()
 
+    // Negative until a process has opened a witness, so processes without one publish no sample.
+    let mutable private witness = -1L
+
+    let private _witnessAvailable =
+        meter.CreateObservableGauge<int64>(
+            "claimgrind.witness.available",
+            Func<Collections.Generic.IEnumerable<Measurement<int64>>>(fun () ->
+                match Threading.Volatile.Read &witness with
+                | value when value < 0L -> Seq.empty
+                | value -> Seq.singleton (Measurement value))
+        )
+
+    let witnessAvailable available =
+        Threading.Volatile.Write(&witness, (if available then 1L else 0L))
+
     let appended elapsed = record append elapsed
     let waited elapsed = record headWait elapsed

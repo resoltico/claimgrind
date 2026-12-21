@@ -34,6 +34,10 @@ module internal StorageFailureLog =
                             correlation = value.RequestCorrelation |> Option.toNullable
                             dependency = string value.Dependency
                             phase = string value.Phase
+                            elapsedMs =
+                                value.Elapsed
+                                |> Option.map (fun elapsed -> int64 elapsed.TotalMilliseconds)
+                                |> Option.toNullable
                             classification = string value.Classification
                         |}
 
