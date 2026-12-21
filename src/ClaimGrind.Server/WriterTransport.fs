@@ -11,6 +11,7 @@ open System.Threading.Tasks
 open Microsoft.AspNetCore.Connections
 open Microsoft.AspNetCore.Connections.Features
 open Microsoft.AspNetCore.Http
+open Microsoft.AspNetCore.Http.Features
 open ClaimGrind.Wire
 
 /// The local transport between the internet-facing Web front and the writer, which alone holds
@@ -219,6 +220,15 @@ module WriterTransport =
             context.Request.Headers.Remove ForwardedClientHeader |> ignore
             next.Invoke context
 
+    /// Writer middleware: every later check and route sees the decoded path, so a target that is
+    /// not already in that form is refused before any of them.
+    let exactTarget (context: HttpContext) (next: RequestDelegate) : Task =
+        if RequestTarget.canonical context then
+            next.Invoke context
+        else
+            HttpHeaders.noStore context
+            (RouteSupport.gateFailure context GateFailure.TargetRejected).ExecuteAsync context
+
     /// The front's connection pool to the writer socket.
     type Client(socketPath: string) =
         let handler =
@@ -266,14 +276,29 @@ module WriterTransport =
         interface IDisposable with
             member _.Dispose() = client.Dispose()
 
-    let private bodyAllowed (request: HttpRequest) =
-        request.ContentLength
-        |> Option.ofNullable
-        |> Option.map (fun length -> length > 0L)
-        |> Option.defaultValue (request.Headers.ContainsKey "Transfer-Encoding")
+    /// HTTP/2 needs no header to announce a body, so the server's own framing decides. A declared
+    /// length counts as well: reading a body that never came refuses the request, where leaving it
+    /// out would turn it into a valid empty one.
+    let private carriesBody (context: HttpContext) =
+        match context.Features.Get<IHttpRequestBodyDetectionFeature>() |> Option.ofObj with
+        | Some detection ->
+            detection.CanHaveBody || context.Request.ContentLength.GetValueOrDefault 0L > 0L
+        | None -> invalidOp "The server does not state whether a request has a body."
+
+    /// The writer's address for a target, without the parsing that would normalize it.
+    let private address (target: string) =
+        let mutable asSent =
+            UriCreationOptions(DangerousDisablePathAndQueryCanonicalization = true)
+
+        Uri("http://writer" + target, &asSent)
 
     /// Relay one admitted request to the writer and its reply to the client.
-    let private forward (client: Client) (recovery: byte array) (context: HttpContext) =
+    let private forward
+        (client: Client)
+        (recovery: byte array)
+        (target: string)
+        (context: HttpContext)
+        =
         task {
             let request = context.Request
 
@@ -292,17 +317,15 @@ module WriterTransport =
                     (AttachmentTransport.maximumUploadBytes Limits.MaximumRequestBytes)
                     context
 
-            let target = request.Path.Value + request.QueryString.Value
-
             use message =
                 new HttpRequestMessage(
                     HttpMethod(request.Method),
-                    Uri("http://writer" + target),
+                    address target,
                     Version = HttpVersion.Version11,
                     VersionPolicy = HttpVersionPolicy.RequestVersionExact
                 )
 
-            if bodyAllowed request then
+            if carriesBody context then
                 let content = new StreamContent(request.Body)
                 content.Headers.ContentLength <- request.ContentLength
                 message.Content <- content
@@ -380,8 +403,13 @@ module WriterTransport =
                         do! body.CopyToAsync(context.Response.Body, deadline.Token)
                     with :? OperationCanceledException when
                         deadline.IsCancellationRequested
-                        && not context.RequestAborted.IsCancellationRequested ->
-                        RouteSupport.abort DeliveryInterruption.TransferDeadline context
+                        || context.RequestAborted.IsCancellationRequested ->
+                        RouteSupport.abort
+                            (if context.RequestAborted.IsCancellationRequested then
+                                 DeliveryInterruption.ClientDisconnected
+                             else
+                                 DeliveryInterruption.TransferDeadline)
+                            context
         }
 
     let private writerPath (path: PathString) =
@@ -399,6 +427,10 @@ module WriterTransport =
         (next: RequestDelegate)
         : Task =
         if writerPath context.Request.Path then
-            forward client recovery context :> Task
+            match RequestTarget.relayable context with
+            | Some target -> forward client recovery target context :> Task
+            | None ->
+                HttpHeaders.noStore context
+                (RouteSupport.gateFailure context GateFailure.TargetRejected).ExecuteAsync context
         else
             next.Invoke context

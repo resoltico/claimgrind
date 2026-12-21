@@ -297,6 +297,9 @@ server() {
     build_native "${project}"
     tests "${project}" Release 20m
   done
+  # Seeded, so a failure repeats; see eng/README.md for longer runs.
+  build_native eng/ClaimGrind.RelayFuzz/ClaimGrind.RelayFuzz.fsproj
+  dotnet run --project eng/ClaimGrind.RelayFuzz --configuration Release --no-build
 }
 
 install_browsers() {

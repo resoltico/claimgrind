@@ -12,6 +12,7 @@ open Expecto
 open Microsoft.AspNetCore.Builder
 open Microsoft.AspNetCore.Hosting
 open Microsoft.AspNetCore.Http
+open Microsoft.AspNetCore.Http.Features
 open Microsoft.AspNetCore.TestHost
 open Microsoft.Extensions.Hosting
 open Microsoft.Extensions.Logging
@@ -44,6 +45,9 @@ let private startWriter (socket: string) (peer: uint32) (sink: TextWriter) (serv
         )
         |> ignore
 
+        application.Use(Func<HttpContext, RequestDelegate, Task>(WriterTransport.exactTarget))
+        |> ignore
+
         application.Run(fun context ->
             task {
                 served.Value <- served.Value + 1
@@ -62,7 +66,8 @@ let private startWriter (socket: string) (peer: uint32) (sink: TextWriter) (serv
                     context.Response.Headers.WWWAuthenticate <- "Bearer error=\"invalid_token\""
                     context.Response.Headers.Vary <- "Authorization"
                 | _ ->
-                    do! request.Body.CopyToAsync Stream.Null
+                    use body = new MemoryStream()
+                    do! request.Body.CopyToAsync body
 
                     context.Response.Headers["Set-Cookie"] <-
                         "__Host-ClaimGrindSession=synthetic; Secure"
@@ -75,6 +80,8 @@ let private startWriter (socket: string) (peer: uint32) (sink: TextWriter) (serv
                     do!
                         context.Response.WriteAsJsonAsync
                             {|
+                                target = RequestTarget.raw context
+                                bodyLength = body.Length
                                 scheme = request.Scheme
                                 host = request.Host.Value
                                 client = string context.Connection.RemoteIpAddress
@@ -95,18 +102,21 @@ let private startWriter (socket: string) (peer: uint32) (sink: TextWriter) (serv
 
 let private recoveryDocument = "<!doctype html><title>Synthetic recovery</title>"B
 
-/// The front over the test server, or over Kestrel on loopback with a small body limit.
-let private startFrontWith (socket: string) (kestrelBodyLimit: int64 option) =
+/// The front over the test server, or over Kestrel on loopback with a body limit and protocol.
+let private startFrontWith
+    (socket: string)
+    (kestrel: (int64 * Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols) option)
+    =
     task {
         let builder = WebApplication.CreateBuilder()
         builder.Logging.ClearProviders() |> ignore
 
-        match kestrelBodyLimit with
+        match kestrel with
         | None -> builder.WebHost.UseTestServer() |> ignore
-        | Some limit ->
+        | Some(limit, protocols) ->
             builder.WebHost.ConfigureKestrel(fun options ->
                 options.Limits.MaxRequestBodySize <- Nullable limit
-                options.Listen(IPAddress.Loopback, 0))
+                options.Listen(IPAddress.Loopback, 0, fun listen -> listen.Protocols <- protocols))
             |> ignore
 
         let application = builder.Build()
@@ -154,13 +164,10 @@ let private startFrontWith (socket: string) (kestrelBodyLimit: int64 option) =
         return application, client
     }
 
-let private startFront socket = startFrontWith socket None
+let private http1 = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1
+let private http2 = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2
 
-let private withPairOn
-    kestrelBodyLimit
-    peer
-    (action: HttpClient -> StringWriter -> int ref -> Task<unit>)
-    =
+let private withPairOn kestrel peer (action: HttpClient -> StringWriter -> int ref -> Task<unit>) =
     task {
         let directory = Directory.CreateTempSubdirectory "cgw-"
         let socket = Path.Combine(directory.FullName, "writer.sock")
@@ -169,11 +176,11 @@ let private withPairOn
 
         try
             let! writer = startWriter socket peer sink served
-            let! front, client = startFrontWith socket kestrelBodyLimit
+            let! front, client = startFrontWith socket kestrel
 
             try
                 use http =
-                    match kestrelBodyLimit with
+                    match kestrel with
                     | None ->
                         let http = front.GetTestClient()
                         http.BaseAddress <- origin
@@ -238,7 +245,7 @@ let private challenge =
 let private oversizedBody =
     testTask "a body over the front's limit is refused as too large, not as a host failure" {
         do!
-            withPairOn (Some 1024L) (effectiveUserId ()) (fun http _ _ ->
+            withPairOn (Some(1024L, http1)) (effectiveUserId ()) (fun http _ _ ->
                 task {
                     use content = new ByteArrayContent(Array.zeroCreate<byte> 65536)
                     content.Headers.ContentType <- Headers.MediaTypeHeaderValue "application/json"
@@ -249,6 +256,122 @@ let private oversizedBody =
                     Expect.stringContains body "BODY_TOO_LARGE" "The declared refusal"
                 })
     }
+
+/// Bytes on the wire, because an HTTP client normalizes what it sends.
+let private rawExchange (address: Uri) (request: string) =
+    task {
+        use client = new TcpClient()
+        do! client.ConnectAsync(address.Host, address.Port)
+        use stream = client.GetStream()
+        do! stream.WriteAsync(ReadOnlyMemory(Text.Encoding.Latin1.GetBytes request))
+        use reader = new StreamReader(stream, Text.Encoding.Latin1)
+        return! reader.ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds 10.)
+    }
+
+let private targetsAsSent =
+    testTask "a target reaches the writer as sent, and the writer refuses one it would normalize" {
+        do!
+            withPairOn (Some(1024L, http1)) (effectiveUserId ()) (fun http _ served ->
+                task {
+                    let get target =
+                        rawExchange
+                            (nonNull http.BaseAddress)
+                            $"GET {target} HTTP/1.1\r\nHost: front\r\nConnection: close\r\n\r\n"
+
+                    let exact = "/api/echo?x=%2e%2e&y=%252e&z=/../a"
+                    let! reply = get exact
+                    let start, finish = reply.IndexOf '{', reply.LastIndexOf '}'
+                    use document = JsonDocument.Parse(reply.Substring(start, finish - start + 1))
+
+                    Expect.equal
+                        (document.RootElement.GetProperty("target").GetString())
+                        exact
+                        "The query keeps its escapes and dot segments"
+
+                    Expect.equal served.Value 1 "The exact path is served"
+
+                    for target in
+                        [
+                            "/api/%252e%252e/health/ready"
+                            "/api/%65cho"
+                            "/x/../api/echo"
+                            "http://front/api/echo"
+                            "/api/echo?x=\ty"
+                        ] do
+                        let! reply = get target
+                        Expect.stringStarts reply "HTTP/1.1 404" target
+                        Expect.stringContains reply "ENDPOINT_MISSING" target
+
+                    Expect.equal served.Value 1 "No normalized target is served"
+                })
+    }
+
+let private streamedHttp2Body =
+    testTask "an HTTP/2 body without a declared length reaches the writer whole" {
+        do!
+            withPairOn (Some(65536L, http2)) (effectiveUserId ()) (fun http _ _ ->
+                task {
+                    use request =
+                        new HttpRequestMessage(
+                            HttpMethod.Post,
+                            "/api/echo",
+                            Version = HttpVersion.Version20,
+                            VersionPolicy = HttpVersionPolicy.RequestVersionExact
+                        )
+
+                    // A chunked request over HTTP/2 sends no length and no transfer coding.
+                    request.Content <- new ByteArrayContent(Array.zeroCreate<byte> 5000)
+                    request.Headers.TransferEncodingChunked <- Nullable true
+                    use! response = http.SendAsync request
+                    let! body = response.Content.ReadAsStringAsync()
+                    Expect.equal (int response.StatusCode) 200 body
+                    use document = JsonDocument.Parse body
+
+                    Expect.equal
+                        (document.RootElement.GetProperty("bodyLength").GetInt64())
+                        5000L
+                        "The writer reads the whole body"
+                })
+    }
+
+let private targetRules =
+    testCase "a target is canonical or relayable only as sent" (fun () ->
+        let context (method: string) (target: string) (path: string) =
+            let context = DefaultHttpContext()
+            context.Request.Method <- method
+            context.Request.Path <- PathString path
+
+            (context.Features.GetRequiredFeature<IHttpRequestFeature>()).RawTarget <- target
+
+            context
+
+        for target, path, expected in
+            [
+                "/api/echo", "/api/echo", true
+                "/api/echo?a=%2e", "/api/echo", true
+                "/api/%65cho", "/api/echo", false
+                "/api/x/../echo", "/api/echo", false
+                "http://front/api/echo", "/api/echo", false
+                "*", "", false
+            ] do
+            Expect.equal (RequestTarget.canonical (context "GET" target path)) expected target
+
+        for method, target, expected in
+            [
+                "GET", "/api/%252e?x=/../y", true
+                "GET", "/api/a b", false
+                "GET", "/api/a\r\nX: y", false
+                "GET", "/api/a\tb", false
+                "GET", "/api/a\127b", false
+                "GET", "/api/\u00e9", false
+                "GET", "/api/a#b", false
+                "GET", "http://front/api/echo", false
+                "get", "/api/echo", false
+            ] do
+            Expect.equal
+                (RequestTarget.relayable (context method target "/api/echo"))
+                (if expected then Some target else None)
+                $"{method} {target}")
 
 let private classified =
     testCase "every relay failure kind maps to one outcome" (fun () ->
@@ -485,6 +608,9 @@ let tests =
             refusedCallback
             challenge
             oversizedBody
+            targetRules
+            targetsAsSent
+            streamedHttp2Body
             refusedPeer
             directWithoutFront
         ]

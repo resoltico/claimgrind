@@ -44,6 +44,7 @@
     <Compile Include="PublicAssets.fs" />
     <Compile Include="HostPaths.fs" />
     <Compile Include="GateFailure.fs" />
+    <Compile Include="RequestTarget.fs" />
     <Compile Include="RequestLog.fs" />
     <Compile Include="AuthMiddleware.fs" />
     <Compile Include="NativeCatalog.fs" />

@@ -12,6 +12,7 @@
   <Project Path="tests/ClaimGrind.IntegrationTests/ClaimGrind.IntegrationTests.fsproj" />
   <Project Path="src/ClaimGrind.HostSecurity/ClaimGrind.HostSecurity.fsproj" />
   <Project Path="eng/ClaimGrind.ContractGenerator/ClaimGrind.ContractGenerator.fsproj" />
+  <Project Path="eng/ClaimGrind.RelayFuzz/ClaimGrind.RelayFuzz.fsproj" />
   <Project Path="src/ClaimGrind.Server/ClaimGrind.Server.fsproj" />
   <Project Path="tests/ClaimGrind.ServerTests/ClaimGrind.ServerTests.fsproj" />
   <Project Path="src/ClaimGrind.Cli/ClaimGrind.Cli.fsproj" />

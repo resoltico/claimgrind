@@ -302,6 +302,8 @@ type Web(binary, environment: IReadOnlyDictionary<string, string>, directory, ?l
 
         new Service([ binary; "serve" ], settings, directory, logPrefix)
 
+    member _.WriterSocket = socket
+
     member _.HasExited = writer.HasExited || front.HasExited
 
     /// Stop the writer first so it drains in-flight work while the front still relays replies.

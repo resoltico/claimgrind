@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../src/ClaimGrind.Server/ClaimGrind.Server.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Wire/ClaimGrind.Wire.fsproj" />
+    <Compile Include="Generators.fs" />
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+</Project>

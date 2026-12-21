@@ -162,6 +162,7 @@ module internal RouteSupport =
         | GateFailure.HostMismatch
         | GateFailure.PeerRejected
         | GateFailure.NotHttps -> HostFailureReason.ConnectionRejected
+        | GateFailure.TargetRejected -> HostFailureReason.EndpointMissing
         | GateFailure.OriginRejected
         | GateFailure.FetchMetadataRejected
         | GateFailure.BearerOriginPresent -> HostFailureReason.OriginRejected

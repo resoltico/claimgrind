@@ -95,6 +95,16 @@ let private qualify () =
         do!
             sql
                 "DROP VIEW claimgrind.baseline_identity; ALTER TABLE claimgrind.diagnostic_identity RENAME TO baseline_identity; DROP FUNCTION claimgrind.diagnostic_failure()"
+
+        // The writer checks the target itself: only one of these is a health route as sent.
+        let! exact = fixture.WriterStatus "/health/live"
+        let! encoded = fixture.WriterStatus "/health/%6cive"
+
+        Expect.equal
+            (exact, encoded)
+            ("200", "404")
+            "The published writer serves exact targets only"
+
         // The response can arrive before request middleware writes its final log record.
         do! fixture.StopAndCaptureWeb(TimeSpan.FromSeconds 30.)
 
@@ -118,6 +128,13 @@ let private qualify () =
             |> Array.map JsonDocument.Parse
 
         try
+            Expect.exists
+                entries
+                (fun value ->
+                    let found, gate = value.RootElement.TryGetProperty("gate") in
+                    found && gate.GetString() = "TARGET_REJECTED")
+                "The refused target is logged with its cause"
+
             let requests =
                 entries
                 |> Array.filter (fun value ->

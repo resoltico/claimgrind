@@ -9,6 +9,8 @@ type GateFailure =
     | HostMismatch
     | PeerRejected
     | NotHttps
+    /// The path only names a route once decoded or normalized, or cannot be relayed as sent.
+    | TargetRejected
     | OriginRejected
     | FetchMetadataRejected
     | BearerOriginPresent

@@ -6,4 +6,5 @@ open System.Runtime.CompilerServices
 [<assembly: InternalsVisibleTo("ClaimGrind.ServerTests")>]
 [<assembly: InternalsVisibleTo("ClaimGrind.IntegrationTests")>]
 [<assembly: InternalsVisibleTo("ClaimGrind.TestSupport")>]
+[<assembly: InternalsVisibleTo("ClaimGrind.RelayFuzz")>]
 do ()

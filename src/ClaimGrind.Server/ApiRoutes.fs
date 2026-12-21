@@ -171,18 +171,10 @@ module internal ApiRoutes =
         task {
             if context.Request.Path.StartsWithSegments(PathString "/api") then
                 let exactPath =
-                    let path = Option.ofObj context.Request.Path.Value
-
-                    match
-                        context.Features.Get<IHttpRequestFeature>()
-                        |> Option.ofObj
-                        |> Option.map _.RawTarget
-                    with
-                    | Some raw when raw.Length > 0 ->
-                        let query = raw.IndexOf '?'
-                        let target = if query < 0 then raw else raw.Substring(0, query)
-                        if Some target = path then path else None
-                    | _ -> path
+                    if RequestTarget.canonical context then
+                        Option.ofObj context.Request.Path.Value
+                    else
+                        None
 
                 match exactPath |> Option.bind (fun path -> Map.tryFind path methods) with
                 | Some method when context.Request.Method = method -> do! next.Invoke context

@@ -8,6 +8,7 @@ open System.Collections.Generic
 open System.IO
 open System.Net.Http
 open System.Net.Security
+open System.Net.Sockets
 open System.Security.Cryptography.X509Certificates
 open System.Text.Json
 open System.Threading
@@ -591,6 +592,26 @@ type Fixture(?corePermits: int) =
 
         web <- None
         (current :> IDisposable).Dispose()
+
+    /// The published writer's own reply status, without the front's checks before it.
+    member _.WriterStatus(target: string) =
+        task {
+            let socket = (web |> Option.get).WriterSocket
+
+            use client =
+                new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified)
+
+            do! client.ConnectAsync(UnixDomainSocketEndPoint socket)
+            use stream = new NetworkStream(client, true)
+
+            let request =
+                $"GET {target} HTTP/1.1\r\nHost: writer\r\nClaimGrind-Forwarded-Client: 127.0.0.1\r\nConnection: close\r\n\r\n"
+
+            do! stream.WriteAsync(ReadOnlyMemory(System.Text.Encoding.ASCII.GetBytes request))
+            use reader = new StreamReader(stream)
+            let! reply = reader.ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds 30.)
+            return reply.Split(' ')[1]
+        }
 
     member this.StopAndCaptureWeb(bound) =
         task {

@@ -239,6 +239,9 @@ let private configureWriterRoutes
     )
     |> ignore
 
+    application.Use(Func<HttpContext, RequestDelegate, Task>(WriterTransport.exactTarget))
+    |> ignore
+
     let stopping = application.Lifetime.ApplicationStopping
 
     let observe budget probe =
