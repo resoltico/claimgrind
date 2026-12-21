@@ -7,6 +7,58 @@ open ClaimGrind.Application.Storage
 open ClaimGrind.Domain
 
 module internal DigestDispatch =
+    /// Sends an authorized digest once its evidence is acknowledged, before its deadline and only
+    /// if the recipient is unchanged. SMTP itself cannot be undone by a change during the send.
+    let deliver
+        source
+        installation
+        (acknowledge: CancellationToken -> Task<bool>)
+        (send:
+            Released<EmailAddress * Map<DigestCountKind, int64>>
+                -> CancellationToken
+                -> Task<DigestRelayResult>)
+        (authorization: DigestStorage.Authorization)
+        (token: CancellationToken)
+        =
+        task {
+            let mutable outcome = DigestOutcome.FailedBeforeAcceptance
+
+            try
+                let remaining = DigestStorage.remaining authorization
+
+                if remaining > TimeSpan.Zero && not token.IsCancellationRequested then
+                    use deadline = CancellationTokenSource.CreateLinkedTokenSource token
+                    deadline.CancelAfter remaining
+
+                    match!
+                        DisclosureReads.releaseDigest
+                            (acknowledge deadline.Token)
+                            authorization.Payload
+                    with
+                    | Some released ->
+                        let! addressed =
+                            DigestStorage.stillAddressed
+                                source
+                                installation
+                                authorization
+                                deadline.Token
+
+                        if addressed && not deadline.IsCancellationRequested then
+                            outcome <- DigestOutcome.Unknown
+                            let! relay = send released deadline.Token
+
+                            outcome <-
+                                match relay with
+                                | DigestRelayResult.Accepted -> DigestOutcome.RelayAccepted
+                                | DigestRelayResult.Refused -> DigestOutcome.FailedBeforeAcceptance
+                                | DigestRelayResult.Uncertain -> DigestOutcome.Unknown
+                    | _ -> ()
+            with error ->
+                FailureDiagnostics.report error
+
+            return outcome
+        }
+
     let run
         source
         installation
@@ -68,32 +120,8 @@ module internal DigestDispatch =
 
         let dispatch (authorization: DigestStorage.Authorization) =
             task {
-                let mutable outcome = DigestOutcome.FailedBeforeAcceptance
-
-                try
-                    let remaining = DigestStorage.remaining authorization
-
-                    if remaining > TimeSpan.Zero && not token.IsCancellationRequested then
-                        use deadline = CancellationTokenSource.CreateLinkedTokenSource token
-                        deadline.CancelAfter remaining
-
-                        match!
-                            DisclosureReads.releaseDigest
-                                (acknowledge authorization deadline.Token)
-                                authorization.Payload
-                        with
-                        | Some released when not deadline.IsCancellationRequested ->
-                            outcome <- DigestOutcome.Unknown
-                            let! relay = send released deadline.Token
-
-                            outcome <-
-                                match relay with
-                                | DigestRelayResult.Accepted -> DigestOutcome.RelayAccepted
-                                | DigestRelayResult.Refused -> DigestOutcome.FailedBeforeAcceptance
-                                | DigestRelayResult.Uncertain -> DigestOutcome.Unknown
-                        | _ -> ()
-                with error ->
-                    FailureDiagnostics.report error
+                let! outcome =
+                    deliver source installation (acknowledge authorization) send authorization token
 
                 do! finish authorization.AttemptId outcome
             }

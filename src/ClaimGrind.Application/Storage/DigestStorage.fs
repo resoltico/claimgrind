@@ -15,6 +15,7 @@ module internal DigestStorage =
     type Authorization =
         {
             AttemptId: Guid
+            Actor: ActorId
             Occurrence: DigestOccurrence
             BusinessDate: DateOnly
             RequestedAt: int64
@@ -222,6 +223,7 @@ module internal DigestStorage =
                                 Some
                                     {
                                         AttemptId = attemptId
+                                        Actor = actor
                                         Occurrence = occurrence
                                         BusinessDate = today
                                         RequestedAt = requestedAt
@@ -233,6 +235,26 @@ module internal DigestStorage =
                                     }
                     | _ -> return None
                 })
+
+    /// Whether the person still receives digests at the authorized address. The authorization's
+    /// transaction ended before its evidence was acknowledged, so the person may have changed.
+    let stillAddressed source installation (authorization: Authorization) token =
+        DatabaseSession.read source token (fun connection ->
+            task {
+                do! admitted installation connection token
+
+                let! rows =
+                    DatabaseSession.rows
+                        connection
+                        "SELECT EXISTS(SELECT FROM claimgrind.actors WHERE actor_id=$1 AND enabled AND digest_email=$2)"
+                        [|
+                            box (ActorId.value authorization.Actor)
+                            box (EmailAddress.format (fst authorization.Payload))
+                        |]
+                        token
+
+                return DatabaseSession.value<bool> 0 (List.exactlyOne rows)
+            })
 
     let private decodeOutcome value =
         Vocabulary.tryParse DigestOutcome.vocabulary value

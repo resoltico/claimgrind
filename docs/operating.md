@@ -663,7 +663,10 @@ ClaimGrind reserves the attempt and commits count-free disclosure evidence toget
 witness must acknowledge the committed WAL and both dates before SMTP. The send has a one-minute
 budget, and acknowledgement can arrive on a later business date. Durable outcomes are
 `RELAY_ACCEPTED`, `FAILED_BEFORE_ACCEPTANCE` and `UNKNOWN`. Relay acceptance confirms submission
-to the relay. A later worker records expired incomplete authorizations as unknown. ClaimGrind never
+to the relay. If the recipient's address was changed or erased, or the person disabled, between
+authorization and sending, nothing is sent and the attempt fails before acceptance; the next
+occurrence uses the current address. A change made while SMTP is under way comes too late. A later
+worker records expired incomplete authorizations as unknown. ClaimGrind never
 automatically resends an authorized attempt.
 
 Monitor `digest_runs` log summaries for durable outcome counts, in-flight attempts and expired
@@ -1208,12 +1211,12 @@ unsettled. Check that change separately.
 
 The writer allows three seconds to open a connection to the primary, ten seconds for a command and
 500 ms for a cancellation response, whatever `runtime.connection` says. When the network to the
-primary goes silent, a request already at work there waits about 13 seconds, or 16 over TLS, for the
-command and the attempt to cancel it. A change cut off before its commit is refused. One cut off
+primary goes silent, a request already at work there waits about 13 seconds for the command and the
+attempt to cancel it. A change cut off before its commit is refused. One cut off
 during its commit is answered `OUTCOME_UNKNOWN`, because it may be recorded; sending the same request
 again settles it. Requests that arrive during the silence are refused within about five seconds,
 as `WITNESS_UNAVAILABLE`, because admission reads the ledger head from the primary first. A read
-abandoned on the silent path can delay admission for the same 13 to 16 seconds after the network
+abandoned on the silent path can delay admission for the same 13 seconds after the network
 returns. PostgreSQL ends a transaction cut off in the middle after 15 seconds and frees the ledger
 head, for which other writers wait until then.
 
@@ -1317,7 +1320,7 @@ resume maintenance or read the seal key, sessions or browser flows.
   verification at once when it starts with no record, an overdue one, one whose signature does not
   verify (`auditScheduleUnverified`) or one whose head is not in the ledger
   (`auditScheduleBeyondLedger`). Recording a run never resumes a pause.
-- Before every digest send, the recipient's address must equal its accepted history.
+- Every digest is authorized only for an address that equals the recipient's accepted history.
 
 Each run writes one event to standard error: `auditPassed`, `auditUnavailable` with the check and
 error type, `auditScheduleUnverified`, `auditScheduleBeyondLedger`, or `auditDiverged` with the check, the finding and the maintenance generation. A

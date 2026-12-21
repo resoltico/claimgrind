@@ -48,6 +48,7 @@
 
 ### Fixed
 
+- A daily digest is not sent when its recipient was disabled, or their address changed or erased, between its authorization and sending.
 - Owner commands that wait past their database lock or statement timeout fail with `UNAVAILABLE`, which may be retried, instead of `INTERNAL_FAILURE`.
 
 ### Security
