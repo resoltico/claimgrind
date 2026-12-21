@@ -303,28 +303,36 @@ let private concurrentWriters writers =
             Expect.isLessThanOrEqual flights (int64 writers) "Writers add at most one flight each"
         })
 
-/// Returns once a flight has read the primary's head and waits on the stalled witness. Lock waits
-/// are visible to every role in pg_locks, unlike pg_stat_activity's wait events.
-let private flightWaiting (witnessed: WitnessedDatabase) =
-    task {
-        let deadline = DateTime.UtcNow.AddSeconds 30.
-        let mutable waiting = true
+/// An anchor whose first flight reads the ledger head and then stays in progress until released.
+/// The test decides when the flight continues, so no witness or read deadline can end it first.
+let private heldAnchorOf (witnessed: WitnessedDatabase) =
+    let headRead =
+        TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
 
-        while waiting do
-            let! blocked =
-                scalar<int64>
-                    witnessed.WitnessAdmin
-                    "SELECT count(*) FROM pg_locks WHERE NOT granted"
-                    [||]
+    let release =
+        TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
 
-            waiting <- blocked = 0L
+    let anchor =
+        LedgerAnchor(
+            witnessed.Evidence,
+            witnessed.Enrolled,
+            fun token ->
+                task {
+                    let! primary =
+                        DatabaseSession.read
+                            witnessed.Register.RuntimeSource
+                            token
+                            (fun connection -> WitnessPrimary.read connection token)
 
-            if waiting then
-                if DateTime.UtcNow > deadline then
-                    failtest "The flight never waited on the stalled witness"
+                    headRead.TrySetResult() |> ignore
+                    do! release.Task
+                    return primary
+                }
+        )
 
-                do! Task.Delay 10
-    }
+    anchor,
+    headRead.Task.WaitAsync(TimeSpan.FromSeconds 30.),
+    (fun () -> release.TrySetResult() |> ignore)
 
 /// A commit made while a flight is in progress may be past the head that flight read. Waiting for
 /// that commit's anchor joins the flight and, when it falls short, waits for the next one, which
@@ -332,15 +340,13 @@ let private flightWaiting (witnessed: WitnessedDatabase) =
 let private ensureOutlastsEarlierFlight =
     withWitness (fun witnessed ->
         task {
-            let anchor = anchorOf witnessed
+            let anchor, headRead, release = heldAnchorOf witnessed
             let! worker = caseWorkerOf witnessed (unwitnessedStoreOf witnessed)
             let! before = mainHead witnessed
-            let! hold = stall witnessed.WitnessInspector
-            let mutable held = Some hold
 
             try
                 let earlier = anchor.Fresh token
-                do! flightWaiting witnessed
+                do! headRead
 
                 let flights = anchor.Flights
                 let mutable ensured = []
@@ -362,8 +368,7 @@ let private ensureOutlastsEarlierFlight =
                     before
                     "The changes commit past the earlier flight's head"
 
-                do! hold.DisposeAsync()
-                held <- None
+                release ()
                 let! earlierResult = earlier
                 Expect.equal earlierResult WitnessAdmission.Active "The earlier flight succeeds"
                 let! results = Task.WhenAll ensured
@@ -379,9 +384,7 @@ let private ensureOutlastsEarlierFlight =
                     1L
                     "Commits made during a flight share the one flight that follows it"
             finally
-                match held with
-                | Some hold -> hold.DisposeAsync().AsTask().GetAwaiter().GetResult()
-                | None -> ()
+                release ()
         })
 
 /// A wait for a commit joins a flight in progress that read a head at or after it, adding no
@@ -389,32 +392,27 @@ let private ensureOutlastsEarlierFlight =
 let private ensureJoinsCoveringFlight =
     withWitness (fun witnessed ->
         task {
-            let anchor = anchorOf witnessed
+            let anchor, headRead, release = heldAnchorOf witnessed
             let! worker = caseWorkerOf witnessed (unwitnessedStoreOf witnessed)
 
             let! opened =
                 Service.executeSubmission worker (opening witnessed.Register.Fixture 45) token
 
             let committed = Sequence.value (accepted opened).Position.Sequence
-            let! hold = stall witnessed.WitnessInspector
-            let mutable held = Some hold
 
             try
                 let running = anchor.Fresh token
-                do! flightWaiting witnessed
+                do! headRead
                 let flights = anchor.Flights
                 let ensured = anchor.Ensure(committed, token)
-                do! hold.DisposeAsync()
-                held <- None
+                release ()
                 let! _ = running
                 let! result = ensured
                 Expect.equal result WitnessAdmission.Active "The commit is anchored"
                 Expect.equal anchor.Anchored (Some committed) "The running flight reached it"
                 Expect.equal anchor.Flights flights "The wait joined the running flight"
             finally
-                match held with
-                | Some hold -> hold.DisposeAsync().AsTask().GetAwaiter().GetResult()
-                | None -> ()
+                release ()
         })
 
 [<Tests>]
