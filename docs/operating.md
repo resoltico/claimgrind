@@ -917,9 +917,10 @@ costs more than the witness's own work:
 | 200 ms | 1.64 s | 0.81 s | 2.46 s |
 | 250 ms | 2.04 s | over budget | refused |
 
-These were measured over TLS through a delaying relay on an otherwise idle machine. Up to 150 ms is
-supported. At 200 ms a call has a fifth of its budget left for load, and at 250 ms every call fails.
-Every request waits for at least one call, so prefer a nearby witness on independent infrastructure.
+These were measured over TLS 1.2 through a delaying relay on an otherwise idle machine; the TLS 1.3
+handshake the witness requires takes one round trip less to open. Up to 150 ms is supported. At
+200 ms a call has a fifth of its budget left for load, and at 250 ms every call fails. Every request
+waits for at least one call, so prefer a nearby witness on independent infrastructure.
 
 While the witness does not answer, protected requests are refused with `WITNESS_UNAVAILABLE` and a
 change that was already recorded is answered `COMMITTED_UNANCHORED`. A request waits at most 8.5
@@ -1201,6 +1202,19 @@ read capacity after the snapshot and provider cleanup. Definitive confirmation u
 queue while ingress stays bounded. An overload response leaves an earlier uncertain operation
 unsettled. Check that change separately.
 
+### Waits on the primary database
+
+The writer allows three seconds to open a connection to the primary, ten seconds for a command and
+500 ms for a cancellation response, whatever `runtime.connection` says. When the network to the
+primary goes silent, a request already at work there waits about 13 seconds, or 16 over TLS, for the
+command and the attempt to cancel it. A change cut off before its commit is refused. One cut off
+during its commit is answered `OUTCOME_UNKNOWN`, because it may be recorded; sending the same request
+again settles it. Requests that arrive during the silence are refused within about five seconds,
+as `WITNESS_UNAVAILABLE`, because admission reads the ledger head from the primary first. A read
+abandoned on the silent path can delay admission for the same 13 to 16 seconds after the network
+returns. PostgreSQL ends a transaction cut off in the middle after 15 seconds and frees the ledger
+head, for which other writers wait until then.
+
 ### Attachment transfer budgets
 
 The service reserves at most two simultaneous attachment transfers per process and one per
@@ -1225,10 +1239,6 @@ Attachment intake applies the blocked-suffix list to the canonical saved name. T
 decision rule used during replay. Before 1.0, changing it requires a fresh installation. Malware
 scanning is the deployment operator's responsibility. Recipients control when and how they open
 downloads.
-
-The evaluation connection profile sets a three-second provider connection timeout, a ten-second
-command timeout and a 500 ms cancellation-response wait for the primary. Driver and network
-cleanup can outlast these settings.
 
 CSV reserves one delivery per principal and two per process before materializing up to 4 MiB each.
 At most 8 MiB of completed CSV output can be retained across the two delivery slots. Materialization

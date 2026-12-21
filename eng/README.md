@@ -16,7 +16,7 @@ the applicable final stages once, choosing CI or local execution as their owner.
 | [ci_policy.py](ci_policy.py) | Selects qualification work and checks required GitHub job results and .NET servicing consistency |
 | [validate_advisories.py](validate_advisories.py) | Checks native advisory report coverage before interpreting findings |
 | [ContractGenerator](ClaimGrind.ContractGenerator/Program.fs) | Generates tracked contracts and prepares resolved browser catalogs through the shared Presentation language policy |
-| [RelayFuzz](ClaimGrind.RelayFuzz/Program.fs) | Sends seeded HTTP/1.1 and HTTP/2 requests through the front's relay and requires the writer to receive each as sent, in the server stage. Run more with `dotnet run --project eng/ClaimGrind.RelayFuzz -- CASES SEED`. |
+| [RelayFuzz](ClaimGrind.RelayFuzz/Program.fs) | Sends seeded HTTP/1.1 and HTTP/2 requests through the front's relay and requires the writer to receive each as sent, in the server stage. It covers neither TLS nor faults in how Kestrel itself parses a request. Run more with `dotnet run --project eng/ClaimGrind.RelayFuzz -- CASES SEED`. |
 | [generate-cli-unicode.py](generate-cli-unicode.py) | Regenerates CLI break, direction and katakana-run properties from the pinned Unicode Character Database. Pass the extracted UCD directory and use `--check` to verify the resource. |
 | [prepare-browser-catalogs.sh](prepare-browser-catalogs.sh) | Restores the pinned SDK project and emits the browser catalog input under `web/artifacts/catalogs` |
 | [third-party-notices.json](licenses/third-party-notices.json) | Reviewed package/apphost notices; native and acceptance checks verify actual publication contents |

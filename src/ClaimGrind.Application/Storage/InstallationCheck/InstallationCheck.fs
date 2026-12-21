@@ -41,6 +41,19 @@ module internal InstallationCheck =
         settings.GssEncryptionMode <- GssEncryptionMode.Disable
         NpgsqlDataSource.Create settings.ConnectionString
 
+    let requestOpenBudget = TimeSpan.FromSeconds 3.
+    let requestCommandBudget = TimeSpan.FromSeconds 10.
+
+    /// Bounds every wait of a request on the register, whatever the connection string says. On a
+    /// path that delivers nothing only the provider's own timeouts end a wait: it ignores
+    /// cancellation while it connects, and cancels a command by connecting again.
+    let requestSource (connectionString: string) =
+        let settings = NpgsqlConnectionStringBuilder connectionString
+        settings.Timeout <- int requestOpenBudget.TotalSeconds
+        settings.CommandTimeout <- int requestCommandBudget.TotalSeconds
+        settings.CancellationTimeout <- 500
+        dataSource settings.ConnectionString
+
     let transport (settings: NpgsqlConnectionStringBuilder) =
         let loopback (host: string) =
             match IPAddress.TryParse host with

@@ -384,7 +384,7 @@ module Runtime =
             let mutable ownedWitness: RecoveryWitness option = None
 
             try
-                let source = InstallationCheck.dataSource connectionString
+                let source = InstallationCheck.requestSource connectionString
                 owned <- Some source
 
                 let! installation, cipher, calendar, rules =

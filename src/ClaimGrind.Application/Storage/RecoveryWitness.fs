@@ -366,6 +366,9 @@ type internal RecoveryWitness
     static member OpenBudget = openBudget
     static member CallBudget = callBudget
 
+    /// What a provider gets, once a budget is spent, to report the failure itself.
+    static member Settling = settling
+
     /// On a path that delivers nothing the provider ignores cancellation while it connects, and
     /// cancels a command by connecting again and waiting, for as long as a command may run, for the
     /// server to close. Its own timeouts are what end these.
@@ -554,6 +557,9 @@ type internal LedgerAnchor
     static let readBudget = TimeSpan.FromSeconds 2.
     let sync = obj ()
 
+    /// One read at a time, so that reads abandoned on a silent path hold one pooled connection.
+    let reading = new SemaphoreSlim(1)
+
     let waiting =
         Collections.Generic.List<Threading.Tasks.TaskCompletionSource<WitnessAdmission>>()
 
@@ -564,10 +570,25 @@ type internal LedgerAnchor
 
     let fresh () =
         task {
-            use deadline = new CancellationTokenSource(readBudget)
+            let deadline = new CancellationTokenSource(readBudget)
+
+            let work =
+                task {
+                    try
+                        do! reading.WaitAsync deadline.Token
+
+                        try
+                            return! read deadline.Token
+                        finally
+                            reading.Release() |> ignore
+                    finally
+                        deadline.Dispose()
+                }
 
             try
-                return! read deadline.Token
+                // On a silent path the provider ends the read long after its cancellation; the
+                // requests waiting for this flight do not wait for that.
+                return! work.WaitAsync(readBudget + RecoveryWitness.Settling)
             with
             | :? NpgsqlException
             | :? TimeoutException
