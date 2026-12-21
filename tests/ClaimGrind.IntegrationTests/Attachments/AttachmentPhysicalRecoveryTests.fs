@@ -704,8 +704,10 @@ let private probeGapAndProcessKills
                     DatabaseSession.read early token (fun connection ->
                         DisclosureStorage.head connection token)
 
+                use inspector = NpgsqlDataSource.Create(witnessDatabase.GetConnectionString())
+
                 let! counts =
-                    DatabaseSession.read witnessOwner token (fun connection ->
+                    DatabaseSession.read inspector token (fun connection ->
                         DatabaseSession.rows
                             connection
                             """SELECT count(*) FILTER (WHERE d.id<=$3),count(*) FILTER (WHERE d.id>$3)
@@ -1006,7 +1008,7 @@ let private probeGapAndProcessKills
             let! retained =
                 ownerSql
                     witnessDatabase
-                    $"SELECT reason FROM claimgrind_witness.gaps WHERE installation='{installation:D}' ORDER BY recorded_at;"
+                    $"SELECT gap_reason FROM claimgrind_witness.transitions WHERE installation='{installation:D}' AND gap_reason IS NOT NULL ORDER BY gap_recorded_at;"
 
             Expect.equal
                 (retained.Stdout.Trim().Split('\n') |> Array.toList)
@@ -1180,6 +1182,10 @@ let private qualifyWitnessedRestore
         let witnessDatabase = witness.Container
 
         use witnessOwner = NpgsqlDataSource.Create witnessConnection
+
+        use witnessInspector =
+            NpgsqlDataSource.Create(PostgresFixture.witnessOwnerSession witness)
+
         let installation = database.Installation
         let! initial = bootstrap database.Fixture
 
@@ -1362,7 +1368,7 @@ let private qualifyWitnessedRestore
             distinct
             "A different endpoint spelling still identifies the same provider cluster"
 
-        use! blocking = witnessOwner.OpenConnectionAsync token
+        use! blocking = witnessInspector.OpenConnectionAsync token
         use! lockTransaction = blocking.BeginTransactionAsync token
 
         let! _ =
@@ -1472,7 +1478,7 @@ let private qualifyWitnessedRestore
             "The admitted original primary actually passed one digest to the isolated relay"
 
         let! witnessedDates =
-            DatabaseSession.read witnessOwner token (fun connection ->
+            DatabaseSession.read witnessInspector token (fun connection ->
                 DatabaseSession.rows
                     connection
                     "SELECT latest_occurrence,latest_dispatch FROM claimgrind_witness.installations WHERE installation=$1"
@@ -2291,7 +2297,10 @@ let private booleanQuery connection sql parameters =
         return DatabaseSession.value<bool> 0 (List.exactlyOne rows)
     }
 
-let private expectLock observer (contender: NpgsqlConnection) =
+/// Whether the contender was seen waiting on a lock. The observer needs a superuser session: any
+/// other role sees another login's waits as absent. Callers settle the contender before they assert
+/// on the answer, so a failure never disposes a connection with a command in flight.
+let private waitedOnLock observer (contender: NpgsqlConnection) =
     task {
         let deadline = Stopwatch.StartNew()
         let mutable waiting = false
@@ -2308,14 +2317,14 @@ let private expectLock observer (contender: NpgsqlConnection) =
             if not waiting then
                 do! Task.Delay(10, token)
 
-        Expect.isTrue waiting "The second owner command really waits on PostgreSQL"
+        return waiting
     }
 
-let private decisionRace (source: NpgsqlDataSource) gapFirst =
+let private decisionRace (source: NpgsqlDataSource) (inspector: NpgsqlDataSource) gapFirst =
     task {
         use! first = source.OpenConnectionAsync token
         use! second = source.OpenConnectionAsync token
-        use! observer = source.OpenConnectionAsync token
+        use! observer = inspector.OpenConnectionAsync token
 
         let installation, generation, target, transition =
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()
@@ -2401,9 +2410,10 @@ let private decisionRace (source: NpgsqlDataSource) gapFirst =
             else
                 gap second
 
-        do! expectLock observer second
+        let! waited = waitedOnLock observer second
         do! transaction.CommitAsync token
         let! accepted = contender
+        Expect.isTrue waited "The second owner command really waits on PostgreSQL"
         Expect.isFalse accepted "The waiting command cannot replace the committed decision"
 
         let! observed = digest observer
@@ -2421,11 +2431,15 @@ let private decisionRace (source: NpgsqlDataSource) gapFirst =
             Expect.isTrue retried "The exact seal can be retried"
     }
 
-let private supersessionRace (source: NpgsqlDataSource) replacementFirst =
+let private supersessionRace
+    (source: NpgsqlDataSource)
+    (inspector: NpgsqlDataSource)
+    replacementFirst
+    =
     task {
         use! first = source.OpenConnectionAsync token
         use! second = source.OpenConnectionAsync token
-        use! observer = source.OpenConnectionAsync token
+        use! observer = inspector.OpenConnectionAsync token
 
         let installation, generation, primary =
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()
@@ -2549,9 +2563,10 @@ let private supersessionRace (source: NpgsqlDataSource) replacementFirst =
             else
                 supersede second attempt replacement
 
-        do! expectLock observer second
+        let! waited = waitedOnLock observer second
         do! transaction.CommitAsync token
         let! accepted = contender
+        Expect.isTrue waited "The second owner command really waits on PostgreSQL"
         Expect.isFalse accepted "The losing mutation is refused after the lock clears"
 
         if replacementFirst then
@@ -2571,8 +2586,9 @@ let private supersessionRace (source: NpgsqlDataSource) replacementFirst =
             let! coherent =
                 call
                     first
-                    """SELECT count(*)=1 AND min(reason)='WAL_UNAVAILABLE'
-                       FROM claimgrind_witness.gaps WHERE installation=$1"""
+                    """SELECT count(*)=1 AND min(gap_reason)='WAL_UNAVAILABLE'
+                       FROM claimgrind_witness.transitions
+                       WHERE installation=$1 AND gap_reason IS NOT NULL"""
                     [| box installation |]
 
             Expect.isTrue coherent "Supersession adds no new gap record"
@@ -2786,8 +2802,8 @@ let witnessRestoreBehindAnchor =
             let witness = PostgresFixture.createWitness ()
 
             try
-                let! _, owner = PostgresFixture.setupWitness witness token |> Async.AwaitTask
-                use source = NpgsqlDataSource.Create owner
+                let! _ = PostgresFixture.setupWitness witness token |> Async.AwaitTask
+                use source = NpgsqlDataSource.Create(PostgresFixture.witnessOwnerSession witness)
                 do! restoreBehindAnchor source false |> Async.AwaitTask
                 do! restoreBehindAnchor source true |> Async.AwaitTask
             finally
@@ -2802,10 +2818,11 @@ let witnessSupersessionRaces =
             let witness = PostgresFixture.createWitness ()
 
             try
-                let! _, owner = PostgresFixture.setupWitness witness token |> Async.AwaitTask
-                use source = NpgsqlDataSource.Create owner
-                do! supersessionRace source true |> Async.AwaitTask
-                do! supersessionRace source false |> Async.AwaitTask
+                let! _ = PostgresFixture.setupWitness witness token |> Async.AwaitTask
+                use source = NpgsqlDataSource.Create(PostgresFixture.witnessOwnerSession witness)
+                use inspector = NpgsqlDataSource.Create(witness.Container.GetConnectionString())
+                do! supersessionRace source inspector true |> Async.AwaitTask
+                do! supersessionRace source inspector false |> Async.AwaitTask
             finally
                 witness.DisposeAsync().AsTask().GetAwaiter().GetResult()
         })
@@ -2818,10 +2835,11 @@ let witnessDecisionRaces =
             let witness = PostgresFixture.createWitness ()
 
             try
-                let! _, owner = PostgresFixture.setupWitness witness token |> Async.AwaitTask
-                use source = NpgsqlDataSource.Create owner
-                do! decisionRace source true |> Async.AwaitTask
-                do! decisionRace source false |> Async.AwaitTask
+                let! _ = PostgresFixture.setupWitness witness token |> Async.AwaitTask
+                use source = NpgsqlDataSource.Create(PostgresFixture.witnessOwnerSession witness)
+                use inspector = NpgsqlDataSource.Create(witness.Container.GetConnectionString())
+                do! decisionRace source inspector true |> Async.AwaitTask
+                do! decisionRace source inspector false |> Async.AwaitTask
             finally
                 witness.DisposeAsync().AsTask().GetAwaiter().GetResult()
         })

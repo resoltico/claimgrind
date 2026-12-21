@@ -551,7 +551,7 @@ let internal setupWitnessFrom schema (witness: WitnessContainer) token =
     task {
         do! witness.Start token
         let container = witness.Container
-        let ownerPassword = Guid.NewGuid().ToString("N")
+        let adminPassword = Guid.NewGuid().ToString("N")
         let runtimePassword = Guid.NewGuid().ToString("N")
         let original = container.GetConnectionString()
         use source = NpgsqlDataSource.Create original
@@ -560,13 +560,14 @@ let internal setupWitnessFrom schema (witness: WitnessContainer) token =
         let! _ =
             DatabaseSession.execute
                 connection
-                $"""CREATE ROLE claimgrind_witness_owner LOGIN PASSWORD '{ownerPassword}';
+                $"""CREATE ROLE claimgrind_witness_owner NOLOGIN;
                     CREATE ROLE claimgrind_witness_runtime LOGIN NOINHERIT PASSWORD '{runtimePassword}';
+                    CREATE ROLE claimgrind_witness_admin LOGIN NOINHERIT PASSWORD '{adminPassword}';
                     GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system()
-                        TO claimgrind_witness_owner, claimgrind_witness_runtime;
+                        TO claimgrind_witness_owner, claimgrind_witness_runtime, claimgrind_witness_admin;
                     ALTER DATABASE postgres OWNER TO claimgrind_witness_owner;
                     REVOKE ALL ON DATABASE postgres FROM PUBLIC;
-                    GRANT CONNECT ON DATABASE postgres TO claimgrind_witness_runtime;
+                    GRANT CONNECT ON DATABASE postgres TO claimgrind_witness_runtime, claimgrind_witness_admin;
                     SET ROLE claimgrind_witness_owner;"""
                 [||]
                 token
@@ -579,11 +580,20 @@ let internal setupWitnessFrom schema (witness: WitnessContainer) token =
 
         return
             connectionString "claimgrind_witness_runtime" runtimePassword,
-            connectionString "claimgrind_witness_owner" ownerPassword
+            connectionString "claimgrind_witness_admin" adminPassword
     }
 
 let internal setupWitness container token =
     setupWitnessFrom (witnessSchema ()) container token
+
+/// The witness superuser's session as the schema owner, for tests that seed or inspect witness
+/// tables directly. No deployed login can do this: the owner cannot log in.
+let internal witnessOwnerSession (witness: WitnessContainer) =
+    NpgsqlConnectionStringBuilder(
+        witness.Container.GetConnectionString(),
+        Options = "-c role=claimgrind_witness_owner"
+    )
+        .ConnectionString
 
 /// The witness schema with its date bound lifted, for tests that simulate business days the
 /// witness's real clock cannot follow. WitnessAnchorTests checks the bound with the real schema.

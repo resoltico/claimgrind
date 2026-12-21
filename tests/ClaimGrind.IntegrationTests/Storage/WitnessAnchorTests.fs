@@ -79,7 +79,7 @@ let private disclosureFields (id: int64) (hash: byte array) head =
 
 let private recordedLsn (witnessed: WitnessedDatabase) =
     scalar<string>
-        witnessed.WitnessOwner
+        witnessed.WitnessInspector
         "SELECT disclosure_lsn::text FROM claimgrind_witness.installations WHERE installation=$1"
         [| box witnessed.Register.Installation.InstallationId |]
 
@@ -87,7 +87,7 @@ let private nextPosition (witnessed: WitnessedDatabase) =
     task {
         let! through =
             scalar<int64>
-                witnessed.WitnessOwner
+                witnessed.WitnessInspector
                 "SELECT coalesce(max(id),0) FROM claimgrind_witness.disclosures WHERE installation=$1"
                 [| box witnessed.Register.Installation.InstallationId |]
 
@@ -97,7 +97,7 @@ let private nextPosition (witnessed: WitnessedDatabase) =
 /// The ledger head the witness anchors now; acknowledging it again is accepted.
 let private witnessedHead (witnessed: WitnessedDatabase) : objnull array =
     task {
-        use! connection = witnessed.WitnessOwner.OpenConnectionAsync()
+        use! connection = witnessed.WitnessAdmin.OpenConnectionAsync()
 
         let! rows =
             DatabaseSession.rows
@@ -122,7 +122,7 @@ let private anchorLedger (witnessed: WitnessedDatabase) =
 
 let private anchoredSequence (witnessed: WitnessedDatabase) =
     scalar<int64>
-        witnessed.WitnessOwner
+        witnessed.WitnessAdmin
         "SELECT ledger_sequence FROM claimgrind_witness.anchor($1,NULL)"
         [| box witnessed.Register.Installation.InstallationId |]
 
@@ -157,7 +157,7 @@ let private lsnRegressionRefused =
 
             let! held =
                 scalar<int64>
-                    witnessed.WitnessOwner
+                    witnessed.WitnessInspector
                     "SELECT count(*) FROM claimgrind_witness.disclosures WHERE installation=$1 AND id=$2"
                     [| box witnessed.Register.Installation.InstallationId; box id |]
 
@@ -198,7 +198,7 @@ let private futureDispatchRefused =
 
             let! unmoved =
                 scalar<bool>
-                    witnessed.WitnessOwner
+                    witnessed.WitnessInspector
                     "SELECT latest_occurrence IS NULL FROM claimgrind_witness.installations WHERE installation=$1"
                     [| box witnessed.Register.Installation.InstallationId |]
 
@@ -305,7 +305,7 @@ let private forgedAcknowledgementRefused =
 
             let! held =
                 scalar<int64>
-                    witnessed.WitnessOwner
+                    witnessed.WitnessInspector
                     "SELECT count(*) FROM claimgrind_witness.disclosures WHERE installation=$1 AND id=$2"
                     [| box witnessed.Register.Installation.InstallationId; box id |]
 
@@ -356,7 +356,7 @@ let private pinnedLedgerKey =
 
             let! pinned =
                 scalar<byte array>
-                    witnessed.WitnessOwner
+                    witnessed.WitnessInspector
                     "SELECT ledger_public_key FROM claimgrind_witness.installations WHERE installation=$1"
                     [| box witnessed.Register.Installation.InstallationId |]
 
@@ -375,7 +375,7 @@ let private pinnedLedgerKey =
 
             let! _ =
                 scalar<int>
-                    witnessed.WitnessOwner
+                    witnessed.WitnessInspector
                     "WITH moved AS (UPDATE claimgrind_witness.installations SET ledger_public_key=$2 WHERE installation=$1 RETURNING 1) SELECT count(*)::int FROM moved"
                     [|
                         box witnessed.Register.Installation.InstallationId
@@ -444,7 +444,7 @@ let private verifyRolledBack admin (witnessed: WitnessedDatabase) =
         admin
         witnessed.Register.MasterKey
         None
-        (Some witnessed.WitnessOwner)
+        (Some witnessed.WitnessAdmin)
         DateTimeOffset.UtcNow
         token
 
@@ -739,7 +739,7 @@ let private correctionRecorded =
                 (fun () -> (correct witnessed.Evidence.Source).GetAwaiter().GetResult() |> ignore)
                 "The witness runtime login cannot correct the anchor"
 
-            let! recorded = correct witnessed.WitnessOwner
+            let! recorded = correct witnessed.WitnessAdmin
             Expect.isGreaterThan recorded 0L "The correction is recorded"
 
             let! verification = verifyRolledBack admin witnessed
@@ -757,7 +757,7 @@ let private correctionRecorded =
                 Expect.throwsT<PostgresException>
                     (fun () ->
                         task {
-                            use! connection = witnessed.WitnessOwner.OpenConnectionAsync()
+                            use! connection = witnessed.WitnessInspector.OpenConnectionAsync()
                             let! _ = DatabaseSession.execute connection statement [||] token
                             return ()
                         }
@@ -806,7 +806,7 @@ let private correctRolledBack (witnessed: WitnessedDatabase) (admin: NpgsqlDataS
 
         let! _ =
             scalar<int64>
-                witnessed.WitnessOwner
+                witnessed.WitnessAdmin
                 "SELECT claimgrind_witness.correct_anchor($1,$2,$3,$4,$5)"
                 [|
                     box witnessed.Register.Installation.InstallationId
@@ -827,7 +827,7 @@ let private correctionKeepsEarlierTrail =
         task {
             let! witnessedThrough =
                 scalar<int64>
-                    witnessed.WitnessOwner
+                    witnessed.WitnessInspector
                     "SELECT max(id) FROM claimgrind_witness.disclosures WHERE installation=$1"
                     [| box witnessed.Register.Installation.InstallationId |]
 
@@ -993,7 +993,7 @@ let private functionHygiene =
         task {
             let! unpinned =
                 scalar<int64>
-                    witnessed.WitnessOwner
+                    witnessed.WitnessAdmin
                     "SELECT count(*) FROM pg_catalog.pg_proc p WHERE p.pronamespace='claimgrind_witness'::regnamespace AND NOT COALESCE('search_path=pg_catalog, pg_temp' = ANY(p.proconfig), false)"
                     [||]
 
@@ -1002,18 +1002,18 @@ let private functionHygiene =
                 0L
                 "Every witness function pins search_path to pg_catalog, pg_temp"
 
-            use! connection = witnessed.WitnessOwner.OpenConnectionAsync()
+            use! connection = witnessed.WitnessInspector.OpenConnectionAsync()
 
             let! _ =
                 DatabaseSession.execute
                     connection
-                    "CREATE FUNCTION claimgrind_witness.scratch_probe() RETURNS integer LANGUAGE sql SET search_path=pg_catalog, pg_temp AS 'SELECT 1'"
+                    "SET ROLE claimgrind_witness_owner; CREATE FUNCTION claimgrind_witness.scratch_probe() RETURNS integer LANGUAGE sql SET search_path=pg_catalog, pg_temp AS 'SELECT 1'"
                     [||]
                     token
 
             let! callable =
                 scalar<bool>
-                    witnessed.WitnessOwner
+                    witnessed.WitnessAdmin
                     "SELECT has_function_privilege('claimgrind_witness_runtime','claimgrind_witness.scratch_probe()','EXECUTE')"
                     [||]
 
@@ -1024,11 +1024,11 @@ let private functionHygiene =
 
 /// The witness runtime login may only acknowledge and read anchors. Recording a gap, which lowers
 /// what a restore must hold, and every other fence, restore or correction step stay with the
-/// witness owner's operator path.
+/// witness administration login.
 let private ownerOnlyFunctions =
     withWitness (fun witnessed ->
         task {
-            use! connection = witnessed.WitnessOwner.OpenConnectionAsync()
+            use! connection = witnessed.WitnessAdmin.OpenConnectionAsync()
 
             let! rows =
                 DatabaseSession.rows
@@ -1076,6 +1076,197 @@ let private ownerOnlyFunctions =
             Expect.equal refused (Some "42501") "The witness runtime login cannot record a gap"
         })
 
+/// The witness administration login reaches the witness only through the reviewed definers: it
+/// holds no privilege on any table or view, cannot create in the schema and is no member of the
+/// owner, and the owner cannot log in at all.
+let private adminOnlyThroughDefiners =
+    withWitness (fun witnessed ->
+        task {
+            let! executable =
+                task {
+                    use! connection = witnessed.WitnessInspector.OpenConnectionAsync()
+
+                    let! rows =
+                        DatabaseSession.rows
+                            connection
+                            """SELECT p.proname,p.oid::regprocedure::text,p.prosecdef,
+                                      EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+                                             WHERE a.grantee=0)
+                               FROM pg_catalog.pg_proc p
+                               WHERE p.pronamespace='claimgrind_witness'::regnamespace
+                                 AND has_function_privilege('claimgrind_witness_admin',p.oid,'EXECUTE')"""
+                            [||]
+                            token
+
+                    return
+                        rows
+                        |> List.map (fun row ->
+                            DatabaseSession.value<string> 0 row,
+                            DatabaseSession.value<string> 1 row,
+                            DatabaseSession.value<bool> 2 row,
+                            DatabaseSession.value<bool> 3 row)
+                }
+
+            Expect.equal
+                (executable
+                 |> List.map (fun (name, _, _, _) -> name)
+                 |> List.sortWith (fun a b -> String.CompareOrdinal(a, b)))
+                [
+                    "accepted_gaps"
+                    "activate"
+                    "anchor"
+                    "anchor_corrections"
+                    "correct_anchor"
+                    "credential_clock"
+                    "enroll"
+                    "fence"
+                    "fence_state"
+                    "installation_state"
+                    "is_active"
+                    "positions"
+                    "prepare_target"
+                    "record_gap"
+                    "seal_fence"
+                    "supersede_lost_target"
+                    "superseded_trails"
+                    "transition_states"
+                    "widen_reopen_floor"
+                ]
+                "The witness administration login executes exactly the reviewed functions"
+
+            for name, _, definer, toPublic in executable do
+                Expect.isTrue definer $"{name} runs as its owner"
+                Expect.isFalse toPublic $"{name} grants PUBLIC nothing"
+
+            // Each one is callable: whatever the call answers, it is not a privilege refusal.
+            for name, signature, _, _ in executable do
+                let arguments =
+                    signature.Substring(signature.IndexOf '(' + 1).TrimEnd(')').Split(',')
+                    |> Array.filter (fun part -> part.Trim() <> "")
+                    |> Array.map (fun part -> $"NULL::{part.Trim()}")
+                    |> String.concat ","
+
+                let! state =
+                    task {
+                        try
+                            use! connection = witnessed.WitnessAdmin.OpenConnectionAsync()
+                            use! transaction = connection.BeginTransactionAsync()
+
+                            let! _ =
+                                DatabaseSession.rows
+                                    connection
+                                    $"SELECT * FROM claimgrind_witness.{name}({arguments})"
+                                    [||]
+                                    token
+
+                            do! transaction.RollbackAsync()
+                            return None
+                        with :? PostgresException as error ->
+                            return Some error.SqlState
+                    }
+
+                Expect.notEqual state (Some "42501") $"The administration login may call {name}"
+
+            let! relations =
+                task {
+                    use! connection = witnessed.WitnessInspector.OpenConnectionAsync()
+
+                    let! rows =
+                        DatabaseSession.rows
+                            connection
+                            """SELECT c.relname,c.relkind::text,
+                                      has_table_privilege('claimgrind_witness_admin',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+                                      OR has_any_column_privilege('claimgrind_witness_admin',c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
+                               FROM pg_catalog.pg_class c
+                               WHERE c.relnamespace='claimgrind_witness'::regnamespace AND c.relkind IN ('r','v','p','m')
+                               ORDER BY 1"""
+                            [||]
+                            token
+
+                    return
+                        rows
+                        |> List.map (fun row ->
+                            DatabaseSession.value<string> 0 row,
+                            DatabaseSession.value<string> 1 row,
+                            DatabaseSession.value<bool> 2 row)
+                }
+
+            Expect.isGreaterThan relations.Length 6 "Every witness table and view is checked"
+
+            let refused statement =
+                task {
+                    try
+                        use! connection = witnessed.WitnessAdmin.OpenConnectionAsync()
+                        let! _ = DatabaseSession.execute connection statement [||] token
+                        return None
+                    with :? PostgresException as error ->
+                        return Some error.SqlState
+                }
+
+            for name, kind, privileged in relations do
+                Expect.isFalse privileged $"The administration login holds no privilege on {name}"
+
+                if kind = "r" then
+                    // Every witness table names its installation.
+                    for statement in
+                        [
+                            $"INSERT INTO claimgrind_witness.{name} DEFAULT VALUES"
+                            $"UPDATE claimgrind_witness.{name} SET installation=installation WHERE false"
+                            $"DELETE FROM claimgrind_witness.{name} WHERE false"
+                        ] do
+                        let! state = refused statement
+                        Expect.equal state (Some "42501") $"Refused for privilege: {statement}"
+
+            let! created = refused "CREATE TABLE claimgrind_witness.admin_probe(n integer)"
+
+            Expect.equal
+                created
+                (Some "42501")
+                "The administration login cannot create in the schema"
+
+            let! assumed = refused "SET ROLE claimgrind_witness_owner"
+            Expect.equal assumed (Some "42501") "The administration login cannot become the owner"
+
+            let! ownerLogin =
+                task {
+                    use! connection = witnessed.WitnessInspector.OpenConnectionAsync()
+
+                    let! rows =
+                        DatabaseSession.rows
+                            connection
+                            "SELECT rolcanlogin FROM pg_catalog.pg_roles WHERE rolname='claimgrind_witness_owner'"
+                            [||]
+                            token
+
+                    return DatabaseSession.value<bool> 0 rows.Head
+                }
+
+            Expect.isFalse ownerLogin "The witness owner cannot log in"
+
+            let ownerAttempt =
+                NpgsqlConnectionStringBuilder(
+                    witnessed.WitnessAdmin.ConnectionString,
+                    Username = "claimgrind_witness_owner",
+                    Password = Guid.NewGuid().ToString("N"),
+                    Pooling = false
+                )
+
+            let! loggedIn =
+                task {
+                    try
+                        use connection = new NpgsqlConnection(ownerAttempt.ConnectionString)
+                        do! connection.OpenAsync()
+                        return None
+                    with :? PostgresException as error ->
+                        return Some error.SqlState
+                }
+
+            Expect.isTrue
+                (loggedIn |> Option.exists (fun state -> state.StartsWith "28"))
+                $"The server refuses a login as the witness owner: {loggedIn}"
+
+        })
+
 [<Tests>]
 let tests =
     testSequenced
@@ -1114,6 +1305,9 @@ let tests =
                 "an owner correction re-anchors, is recorded and is permanent"
                 correctionRecorded
             testCaseAsync
+                "the witness administration login reaches the witness only through the reviewed definers"
+                adminOnlyThroughDefiners
+            testCaseAsync
                 "a correction keeps the replaced trail checked and reports what it waived"
                 correctionKeepsEarlierTrail
             testCaseAsync
@@ -1123,7 +1317,7 @@ let tests =
                 "disclosures racing for the witness are all acknowledged"
                 concurrentDisclosuresAcknowledge
             testCaseAsync
-                "only the witness owner records gaps, fences, restores or corrects"
+                "only witness administration records gaps, fences, restores or corrects"
                 ownerOnlyFunctions
             testCaseAsync
                 "witness functions pin pg_temp and later functions grant PUBLIC nothing"

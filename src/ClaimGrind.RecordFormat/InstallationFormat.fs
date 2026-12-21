@@ -7,4 +7,4 @@ module InstallationFormat =
 
     /// Binds stores and ledger roots to this grammar independently of public format numbering.
     [<Literal>]
-    let Identity = "claimgrind-format-8-keyed-witness"
+    let Identity = "claimgrind-format-9-witness-administration"

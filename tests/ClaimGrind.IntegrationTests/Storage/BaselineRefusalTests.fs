@@ -285,6 +285,8 @@ let tests =
                     "claimgrind-format-6-attributed-anchor"
                     // The development identity whose witness took unauthenticated acknowledgements.
                     "claimgrind-format-7-signed-disclosure-link"
+                    // The development identity whose witness administration was the owner's login.
+                    "claimgrind-format-8-keyed-witness"
                 ] do
                 testCaseAsync
                     ($"witness identity {identity} refuses runtime enrollment and restore without mutation")
@@ -327,6 +329,12 @@ let tests =
             testCaseAsync
                 "the earlier development identity format-7-signed-disclosure-link refuses without mutation"
                 (let identity = "claimgrind-format-7-signed-disclosure-link"
+
+                 refusedInstallation identity (int16 InstallationFormat.Current) (fun () ->
+                     baselineWithIdentity identity |> Encoding.UTF8.GetBytes))
+            testCaseAsync
+                "the earlier development identity format-8-keyed-witness refuses without mutation"
+                (let identity = "claimgrind-format-8-keyed-witness"
 
                  refusedInstallation identity (int16 InstallationFormat.Current) (fun () ->
                      baselineWithIdentity identity |> Encoding.UTF8.GetBytes))

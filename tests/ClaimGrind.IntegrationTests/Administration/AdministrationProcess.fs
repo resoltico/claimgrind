@@ -227,7 +227,7 @@ let beginRestore (source: NpgsqlDataSource) (witness: NpgsqlDataSource) =
             DatabaseSession.read witness token (fun connection ->
                 DatabaseSession.rows
                     connection
-                    "SELECT EXISTS(SELECT FROM claimgrind_witness.installations WHERE installation=$1)"
+                    "SELECT EXISTS(SELECT FROM claimgrind_witness.installation_state($1))"
                     [| box installation |]
                     token)
 

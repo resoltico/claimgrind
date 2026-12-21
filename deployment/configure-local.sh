@@ -82,19 +82,26 @@ leaf identity 'DNS:identity.localhost'
 leaf identity-db 'DNS:identity-db'
 leaf front 'DNS:localhost'
 rm -f "${configuration}/ca.key"
-# Administration authenticates to PostgreSQL with a client certificate from its own CA, separate from
-# the server trust root. PostgreSQL maps the certificate CN to the role; the CA key is discarded.
+# Administration authenticates to PostgreSQL and the witness with one client certificate per role, from
+# its own CA, separate from the server trust root. The certificate CN names the role; the CA key is discarded.
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -sha256 -days 31 \
   -subj '/CN=ClaimGrind local administration client CA' \
   -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
   -keyout "${configuration}/client-ca.key" -out "${configuration}/postgres/client-ca.pem" >/dev/null 2>&1
-openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -sha256 -subj '/CN=claimgrind_admin' \
-  -addext 'extendedKeyUsage=clientAuth' -addext 'keyUsage=critical,digitalSignature' \
-  -keyout "${configuration}/administration/admin.key" -out "${configuration}/administration/admin.csr" >/dev/null 2>&1
-openssl x509 -req -in "${configuration}/administration/admin.csr" -CA "${configuration}/postgres/client-ca.pem" \
-  -CAkey "${configuration}/client-ca.key" -set_serial "0x$(openssl rand -hex 16)" -days 30 -sha256 -copy_extensions copy \
-  -out "${configuration}/administration/admin.pem" >/dev/null 2>&1
-rm -f "${configuration}/administration/admin.csr" "${configuration}/client-ca.key"
+client_certificate() {
+  local name="$1" role="$2"
+  openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -sha256 -subj "/CN=${role}" \
+    -addext 'extendedKeyUsage=clientAuth' -addext 'keyUsage=critical,digitalSignature' \
+    -keyout "${configuration}/administration/${name}.key" -out "${configuration}/administration/${name}.csr" >/dev/null 2>&1
+  openssl x509 -req -in "${configuration}/administration/${name}.csr" -CA "${configuration}/postgres/client-ca.pem" \
+    -CAkey "${configuration}/client-ca.key" -set_serial "0x$(openssl rand -hex 16)" -days 30 -sha256 -copy_extensions copy \
+    -out "${configuration}/administration/${name}.pem" >/dev/null 2>&1
+  rm -f "${configuration}/administration/${name}.csr"
+}
+client_certificate admin claimgrind_admin
+client_certificate witness-admin claimgrind_witness_admin
+cp "${configuration}/postgres/client-ca.pem" "${configuration}/witness/client-ca.pem"
+rm -f "${configuration}/client-ca.key"
 openssl pkcs12 -export -in "${configuration}/front/server.pem" -inkey "${configuration}/front/server.key" \
   -certfile "${configuration}/ca.pem" -passout pass: -out "${configuration}/front/server.pfx" >/dev/null 2>&1
 # The PFX carries the front's key; only the public leaf stays beside it.
@@ -104,7 +111,7 @@ admin_password="$(openssl rand -hex 32)"
 runtime_password="$(openssl rand -hex 32)"
 auditor_password="$(openssl rand -hex 32)"
 witness_superuser="$(openssl rand -hex 32)"
-witness_owner="$(openssl rand -hex 32)"
+witness_admin="$(openssl rand -hex 32)"
 witness_runtime="$(openssl rand -hex 32)"
 identity_superuser="$(openssl rand -hex 32)"
 identity_database="$(openssl rand -hex 32)"
@@ -123,9 +130,9 @@ printf '%s\n' "Host=postgres;Database=claimgrind;Username=claimgrind_runtime;Pas
 # Continuous verification reads the whole register; its command timeout bounds one batch, not the run.
 printf '%s\n' "Host=postgres;Database=claimgrind;Username=claimgrind_auditor;Password=${auditor_password};SSL Mode=VerifyFull;Channel Binding=Require;Root Certificate=/etc/claimgrind/runtime/ca.pem;Timeout=3;Command Timeout=120;Cancellation Timeout=500" >"${configuration}/writer/auditor.connection"
 printf '%s' "${witness_superuser}" >"${configuration}/witness/superuser.password"
-printf '%s' "${witness_owner}" >"${configuration}/witness/owner.password"
+printf '%s' "${witness_admin}" >"${configuration}/witness/admin.password"
 printf '%s' "${witness_runtime}" >"${configuration}/witness/runtime.password"
-printf '%s\n' "Host=witness;Database=witness;Username=claimgrind_witness_owner;Password=${witness_owner};SSL Mode=VerifyFull;Channel Binding=Require;Root Certificate=/etc/claimgrind/ca.pem" >"${configuration}/administration/witness.connection"
+printf '%s\n' "Host=witness;Database=witness;Username=claimgrind_witness_admin;Password=${witness_admin};SSL Mode=VerifyFull;Channel Binding=Require;Root Certificate=/etc/claimgrind/ca.pem;SSL Certificate=/etc/claimgrind/witness-admin.pem;SSL Key=/etc/claimgrind/witness-admin.key" >"${configuration}/administration/witness.connection"
 printf '%s\n' "Host=witness;Database=witness;Username=claimgrind_witness_runtime;Password=${witness_runtime};SSL Mode=VerifyFull;Channel Binding=Require;Root Certificate=/etc/claimgrind/runtime/ca.pem;Timeout=3;Command Timeout=5" >"${configuration}/writer/witness.connection"
 cp "${configuration}/ca.pem" "${configuration}/writer/ca.pem"
 cp "${configuration}/ca.pem" "${configuration}/front/ca.pem"
@@ -225,7 +232,7 @@ docker run --rm --name "${project}-permissions" --label claimgrind.configuration
   --network none --read-only --mount "type=bind,\"source=${mount_configuration}\",target=/config" \
   --user 0 --entrypoint /bin/sh "${postgres_image}" \
   -c "set -eu; chown -R 999:999 /config/postgres /config/witness /config/identity-db; chown -R 1000:1000 /config/identity; chown -R ${front_uid}:${claimgrind_gid} /config/front"
-unset superuser_password admin_password runtime_password auditor_password witness_superuser witness_owner witness_runtime identity_superuser identity_database web_secret service_secret owner_login
+unset superuser_password admin_password runtime_password auditor_password witness_superuser witness_admin witness_runtime identity_superuser identity_database web_secret service_secret owner_login
 printf 'Created fresh local configuration. Username: owner. Password file: %s/owner-login.password\n' "${configuration}"
 printf 'The password is temporary: the first sign-in replaces it and enrols an authenticator app.\n'
 printf 'After the first start, delete %s/identity/realm/claimgrind.json; Keycloak keeps the realm in its database.\n' "${configuration}"

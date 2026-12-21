@@ -152,7 +152,7 @@ let private checkLookupCapacity
                 use witness =
                     NpgsqlDataSource.Create(
                         File.ReadAllText(
-                            Path.Combine(fixture.Directory, "witness-owner.connection")
+                            Path.Combine(fixture.Directory, "witness-inspector.connection")
                         )
                     )
 

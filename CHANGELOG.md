@@ -9,6 +9,7 @@
 - Generate a private P-256 [ledger signing key](docs/operating.md#ledger-signing-key), set `CLAIMGRIND_LEDGER_KEY_FILE` for Web, `initialize` and `recover-owner`, and back it up.
 - [Provision](docs/operating.md#postgresql-database-profile) a NOLOGIN schema owner, a `claimgrind_admin` login with a client certificate, and the baseline before `initialize`.
 - Initialize the [evaluation stack](docs/getting-started.md) with `run --rm administration` before `up`; `up` no longer runs the administration service.
+- Provision the witness owner as NOLOGIN with a `claimgrind_witness_admin` login and client certificate, and put it in `CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE`.
 - Point `CLAIMGRIND_ADMIN_CONNECTION_FILE` at the `claimgrind_admin` connection with its client certificate; owner commands refuse the schema owner and any role that owns the database.
 - Run `serve-writer` beside `serve`, set `CLAIMGRIND_FRONT_UID` and split Web inputs into `writer/` and `front/` as the [operating guide](docs/operating.md) lists.
 - Move database, key, key-ring, identity and digest settings from `serve` to `serve-writer`; `serve` needs only its certificate and `CLAIMGRIND_WRITER_SOCKET`.
@@ -37,7 +38,7 @@
 - `verify` also checks the disclosure trail, and with `CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE` set, the position the recovery witness acknowledged.
 - Writer request logs add `principalTag`, a keyed per-installation tag of the sign-in identity, on every authenticated request.
 - `verify` no longer needs administration authority; any login that owns nothing may run it, including `claimgrind_auditor`.
-- The witness owner can [correct a witness anchor](docs/operating.md#correcting-a-witness-anchor), stating the disclosure trail position kept; the witness records each correction permanently.
+- Witness administration can [correct a witness anchor](docs/operating.md#correcting-a-witness-anchor), stating the disclosure trail position kept; the witness records each correction permanently.
 - `verify` lists each gap restore as `HISTORY_GAP_ACCEPTED` and each anchor correction as `ANCHOR_CORRECTED`, with the disclosure positions it waived; the writer logs both too.
 - `verify` and the writer's startup replay take time proportional to ledger length and check signatures and decryption on several cores; findings are unchanged.
 

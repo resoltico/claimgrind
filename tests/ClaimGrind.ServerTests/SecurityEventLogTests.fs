@@ -96,6 +96,7 @@ let tests =
                         ActivatedAt = DateTimeOffset(2026, 12, 20, 9, 30, 0, TimeSpan.Zero)
                         Reason = RestoreGapReason.WalUnavailable
                         Waived = Some waived
+                        WaivedDisclosures = 3L
                     }
 
                 let first = Guid.Parse "10000000-0000-7000-8000-000000000009"
@@ -118,7 +119,8 @@ let tests =
                                 item.GetProperty("activation").GetGuid(),
                                 item.GetProperty("reason").GetString(),
                                 item.GetProperty("waivedSequence").GetInt64(),
-                                item.GetProperty("waivedHash").GetString()
+                                item.GetProperty("waivedHash").GetString(),
+                                item.GetProperty("waivedDisclosures").GetInt64()
                         ])
 
                 let hash = String.replicate 32 "ab"
@@ -126,12 +128,56 @@ let tests =
                 Expect.equal
                     written
                     [|
-                        "HISTORY_GAP_ACCEPTED", 1L, [ first, "WAL_UNAVAILABLE", 5L, hash ]
+                        "HISTORY_GAP_ACCEPTED", 1L, [ first, "WAL_UNAVAILABLE", 5L, hash, 3L ]
                         "HISTORY_GAP_ACCEPTED",
                         2L,
-                        [ first, "WAL_UNAVAILABLE", 5L, hash; second, "WAL_UNAVAILABLE", 5L, hash ]
+                        [
+                            first, "WAL_UNAVAILABLE", 5L, hash, 3L
+                            second, "WAL_UNAVAILABLE", 5L, hash, 3L
+                        ]
                     |]
                     "The first check is written at once; the held-back one carries its gaps at shutdown"
+            }
+
+            test "an anchor correction is logged with what it waived but not the operator's reason" {
+                let clock = SetClock(DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero))
+                use writer = new StringWriter()
+                let log = SecurityEventLog.attach clock writer
+
+                SecurityEvents.reportAnchorCorrections
+                    [
+                        {
+                            Correction = 4L
+                            CorrectedAt = DateTimeOffset(2026, 12, 20, 9, 30, 0, TimeSpan.Zero)
+                            Reason = "synthetic operator reason"
+                            Waived =
+                                ClaimGrind.Domain.LedgerPosition.create
+                                    (ClaimGrind.Domain.Sequence.create 5L |> Option.get)
+                                    (ClaimGrind.Domain.EntryHash.ofBytes (Array.create 32 0xabuy)
+                                     |> Option.get)
+                            WaivedDisclosures = 6L
+                        }
+                    ]
+
+                log.Dispose()
+                let written = writer.ToString()
+                use document = JsonDocument.Parse written
+                let root = document.RootElement
+                let item = root.GetProperty("details")[0]
+
+                Expect.equal
+                    (root.GetProperty("event").GetString(),
+                     root.GetProperty("count").GetInt64(),
+                     item.GetProperty("correction").GetInt64(),
+                     item.GetProperty("waivedSequence").GetInt64(),
+                     item.GetProperty("waivedHash").GetString(),
+                     item.GetProperty("waivedDisclosures").GetInt64())
+                    ("ANCHOR_CORRECTED", 1L, 4L, 5L, String.replicate 32 "ab", 6L)
+                    "The correction and what it waived are logged"
+
+                Expect.isFalse
+                    (written.Contains "synthetic operator reason")
+                    "The operator's free text stays out of the log"
             }
 
             test "an operation with nothing omitted reports nothing" {

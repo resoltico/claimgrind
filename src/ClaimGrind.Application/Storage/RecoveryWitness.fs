@@ -630,12 +630,7 @@ module internal WitnessEnrollment =
                                 let! _ =
                                     DatabaseSession.execute
                                         connection
-                                        """INSERT INTO claimgrind_witness.installations(
-                                               installation,generation,system_id,timeline,primary_id,
-                                               admitted_sequence,admitted_hash,expiry_floor_ticks,trail_months,
-                                               ledger_public_key,acknowledgement_key)
-                                       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11 WHERE current_setting('fsync')='on'
-                                       ON CONFLICT DO NOTHING"""
+                                        "SELECT claimgrind_witness.enroll($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)"
                                         [|
                                             box installation
                                             box primary.Generation
@@ -688,21 +683,11 @@ module internal WitnessRestore =
                 let! rows =
                     DatabaseSession.rows
                         connection
-                        """SELECT system_id,timeline,disclosure_lsn::text,latest_dispatch,suppress_through,
-                                  (d.decision).gap_reason IS NOT NULL,
-                                  i.transition IS NULL, primary_id,
-                                  claimgrind_witness.fence_digest(i.installation,$2),
-                                  (SELECT sealed_digest FROM claimgrind_witness.transitions t
-                                   WHERE t.installation=i.installation AND t.transition=$2),
-                                  (SELECT preparation_digest FROM claimgrind_witness.preparations p
-                                   WHERE p.installation=i.installation AND p.transition=$2),
-                                  (SELECT sealed_approval FROM claimgrind_witness.transitions t
-                                   WHERE t.installation=i.installation AND t.transition=$2),
-                                  (d.decision).checkpoint_digest,(d.decision).required_sequence,
-                                  (d.decision).required_hash,(d.decision).required_expiry_ticks,i.credential_floor,i.latest_occurrence
-                           FROM claimgrind_witness.installations i
-                           JOIN claimgrind_witness.fence_decisions d ON d.installation=i.installation AND d.transition=$2
-                           WHERE i.installation=$1 AND (i.transition=$2 OR (i.transition IS NULL AND generation=$2))"""
+                        """SELECT system_id,timeline,disclosure_lsn,latest_dispatch,suppress_through,gap,already_active,
+                                  primary_id,fence_digest,sealed_digest,preparation_digest,sealed_approval,
+                                  checkpoint_digest,required_sequence,required_hash,required_expiry_ticks,
+                                  credential_floor,latest_occurrence
+                           FROM claimgrind_witness.fence_state($1,$2)"""
                         [| box installation; box transition |]
                         token
 
@@ -880,7 +865,7 @@ module internal WitnessRestore =
                 let! rows =
                     DatabaseSession.rows
                         connection
-                        "SELECT clock_timestamp(),credential_floor FROM claimgrind_witness.installations WHERE installation=$1 AND transition=$2"
+                        "SELECT observed_at,credential_floor FROM claimgrind_witness.credential_clock($1,$2)"
                         [| box installation; box transition |]
                         token
 

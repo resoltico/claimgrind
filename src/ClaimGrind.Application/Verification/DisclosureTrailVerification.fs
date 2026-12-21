@@ -150,7 +150,7 @@ module internal DisclosureTrailVerification =
                     })
         }
 
-    /// The restores the witness owner accepted under a recorded gap, oldest first.
+    /// The restores accepted at the witness under a recorded gap, oldest first.
     let acceptedGaps (witness: NpgsqlDataSource) (installation: Guid) token =
         task {
             use! connection = witness.OpenConnectionAsync(token)
@@ -195,7 +195,7 @@ module internal DisclosureTrailVerification =
                     })
         }
 
-    /// The witness owner's anchor corrections, oldest first.
+    /// The anchor corrections recorded at the witness, oldest first.
     let anchorCorrections (witness: NpgsqlDataSource) (installation: Guid) token =
         task {
             use! connection = witness.OpenConnectionAsync(token)

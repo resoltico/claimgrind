@@ -248,12 +248,15 @@ verify_database_network() {
   database_probe postgres claimgrind claimgrind_admin postgres/admin.password verify-full certificate
   database_probe postgres claimgrind claimgrind_admin postgres/admin.password disable refused
   database_probe postgres claimgrind postgres "" verify-full refused
-  # The witness admits only its two logins, only over TLS 1.3, only to its database.
+  # The witness admits only its two logins, only over TLS 1.3, only to its database; its owner has
+  # no login and its administration needs a client certificate.
   database_probe witness witness claimgrind_witness_runtime witness/runtime.password verify-full admitted channel_binding=require
   database_probe witness witness claimgrind_witness_runtime witness/runtime.password verify-full protocol ssl_max_protocol_version=TLSv1.2
   database_probe witness witness claimgrind_witness_runtime witness/runtime.password disable refused
   database_probe witness witness postgres witness/superuser.password verify-full refused
-  database_probe witness postgres claimgrind_witness_owner witness/owner.password verify-full refused
+  database_probe witness witness claimgrind_witness_owner "" verify-full refused
+  database_probe witness witness claimgrind_witness_admin witness/admin.password verify-full certificate
+  database_probe witness postgres claimgrind_witness_admin witness/admin.password verify-full refused
   # Each server records who connected. Capture first: grep -q closing the pipe early would fail it.
   local server_log
   server_log="$(docker logs "${database}" 2>&1)"
@@ -704,6 +707,8 @@ services:
       - "${config}/ca.pem:/etc/claimgrind/ca.pem:ro"
       - "${config}/administration/admin.pem:/etc/claimgrind/admin.pem:ro"
       - "${config}/administration/admin.key:/etc/claimgrind/admin.key:ro"
+      - "${config}/administration/witness-admin.pem:/etc/claimgrind/witness-admin.pem:ro"
+      - "${config}/administration/witness-admin.key:/etc/claimgrind/witness-admin.key:ro"
     networks: [database, evaluation]
   writer:
     image: ${web_image}

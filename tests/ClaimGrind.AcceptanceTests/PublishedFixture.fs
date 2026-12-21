@@ -131,17 +131,18 @@ let private initializeWitness
     task {
         use source = NpgsqlDataSource.Create(container.GetConnectionString())
         use! connection = source.OpenConnectionAsync()
-        let ownerPassword = Guid.NewGuid().ToString("N")
+        let adminPassword = Guid.NewGuid().ToString("N")
         let runtimePassword = Guid.NewGuid().ToString("N")
 
         use setup =
             new NpgsqlCommand(
-                $"""CREATE ROLE claimgrind_witness_owner LOGIN PASSWORD '{ownerPassword}';
+                $"""CREATE ROLE claimgrind_witness_owner NOLOGIN;
                 CREATE ROLE claimgrind_witness_runtime LOGIN NOINHERIT PASSWORD '{runtimePassword}';
-                GRANT CONNECT ON DATABASE postgres TO claimgrind_witness_runtime;
+                CREATE ROLE claimgrind_witness_admin LOGIN NOINHERIT PASSWORD '{adminPassword}';
+                GRANT CONNECT ON DATABASE postgres TO claimgrind_witness_runtime, claimgrind_witness_admin;
                 ALTER DATABASE postgres OWNER TO claimgrind_witness_owner;
                 REVOKE ALL ON DATABASE postgres FROM PUBLIC;
-                GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO claimgrind_witness_owner, claimgrind_witness_runtime;
+                GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO claimgrind_witness_owner, claimgrind_witness_runtime, claimgrind_witness_admin;
                 SET ROLE claimgrind_witness_owner;""",
                 connection
             )
@@ -153,12 +154,22 @@ let private initializeWitness
 
         let! _ = schema.ExecuteNonQueryAsync()
 
-        let owner =
+        let administration =
             NpgsqlConnectionStringBuilder(
                 container.GetConnectionString(),
-                Username = "claimgrind_witness_owner",
-                Password = ownerPassword
+                Username = "claimgrind_witness_admin",
+                Password = adminPassword
             )
+
+        // The superuser's session as the owner, for tests that hold locks on the witness tables.
+        let inspector =
+            NpgsqlConnectionStringBuilder(
+                container.GetConnectionString(),
+                Options = "-c role=claimgrind_witness_owner"
+            )
+
+        FixtureFiles.text directory "witness-inspector.connection" inspector.ConnectionString
+        |> ignore
 
         let runtime =
             NpgsqlConnectionStringBuilder(
@@ -168,7 +179,7 @@ let private initializeWitness
             )
 
         environment["CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE"] <-
-            FixtureFiles.text directory "witness-owner.connection" owner.ConnectionString
+            FixtureFiles.text directory "witness-admin.connection" administration.ConnectionString
 
         return FixtureFiles.text directory "witness-runtime.connection" runtime.ConnectionString
     }
@@ -539,7 +550,7 @@ type Fixture(?corePermits: int) =
         let stall () =
             let connection =
                 new NpgsqlConnection(
-                    File.ReadAllText(Path.Combine(this.Directory, "witness-owner.connection"))
+                    File.ReadAllText(Path.Combine(this.Directory, "witness-inspector.connection"))
                 )
 
             connection.Open()
@@ -772,7 +783,7 @@ type Fixture(?corePermits: int) =
         use command =
             new NpgsqlCommand(
                 """SELECT claimgrind_witness.fence($1,generation,$2)
-               FROM claimgrind_witness.installations WHERE installation=$1""",
+               FROM claimgrind_witness.installation_state($1)""",
                 connection
             )
 

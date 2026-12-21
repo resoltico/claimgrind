@@ -89,7 +89,7 @@ type VerificationDivergence =
         Attachment: AttachmentEvidence option
     }
 
-/// Why the recovery witness owner accepted a restore that lacks acknowledged history.
+/// Why an operator accepted, at the recovery witness, a restore that lacks acknowledged history.
 [<RequireQualifiedAccess>]
 type RestoreGapReason =
     | WalUnavailable
@@ -115,7 +115,7 @@ type AcceptedHistoryGap =
         WaivedDisclosures: int64
     }
 
-/// A correction the witness owner recorded: the ledger anchor it replaced, the owner's reason, and
+/// A correction recorded at the witness: the ledger anchor it replaced, the owner's reason, and
 /// how many acknowledged disclosure positions past the trail position the owner kept it waived.
 type AnchorCorrection =
     {

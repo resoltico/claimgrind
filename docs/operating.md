@@ -95,7 +95,7 @@ Prepare these paths under the absolute `CLAIMGRIND_CONFIG_DIR`.
 | `ledger.key` | The private ledger signing key: an ECDSA P-256 key in PKCS#8 PEM, mounted read-only by the writer and administration. Generate it with `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256` and set mode 0600. See [Ledger signing key](#ledger-signing-key). |
 | `postgres/superuser.password` | Separate bootstrap password for `postgres`, mounted only in PostgreSQL. Use 64 lowercase hexadecimal characters and mode 0600. |
 | `postgres/admin.password`, `postgres/runtime.password`, `postgres/auditor.password` | Separate passwords for `claimgrind_admin`, `claimgrind_runtime` and the read-only `claimgrind_auditor`. Use 64 lowercase hexadecimal characters for each. The schema owner `claimgrind_owner` cannot log in and has no password. |
-| `postgres/client-ca.pem` | The administration client CA: PostgreSQL accepts `claimgrind_admin` only with a certificate it issued whose CN is `claimgrind_admin`. Keep its private key offline. |
+| `postgres/client-ca.pem` | The administration client CA: PostgreSQL accepts `claimgrind_admin`, and the witness accepts `claimgrind_witness_admin`, only with a certificate it issued whose CN is that role. Give each server a copy and keep the CA private key offline. |
 | `ca.pem` | PostgreSQL trust root for the Compose database health probe. It is public: mode 0644, readable by UID 999. |
 | `postgres/server.pem`, `postgres/server.key` | PostgreSQL TLS certificate for the `postgres` hostname and its private key. PostgreSQL runs as the image's `postgres` user (UID and GID 999) with no capabilities: give the `postgres` directory and its files to 999 with mode 0700 and 0600, or keep the key root-owned with mode 0640 and group 999. Use an RSA or ECDSA certificate with a SHA-256 or stronger signature; channel binding does not support Ed25519 or RSA-PSS server certificates. |
 | `front/server.pfx` | A passwordless PFX with one private key, its publicly trusted HTTPS leaf certificate for the web origin, and all required intermediate certificates. Give the `front` directory and file to `CLAIMGRIND_FRONT_UID`; nothing else goes in it. |
@@ -103,7 +103,8 @@ Prepare these paths under the absolute `CLAIMGRIND_CONFIG_DIR`.
 | `writer/runtime.connection`, `writer/ca.pem` | Runtime connection string and the PostgreSQL trust root. Set `Root Certificate=/etc/claimgrind/runtime/ca.pem`. |
 | `writer/auditor.connection` | The `claimgrind_auditor` connection string for [continuous verification](#continuous-verification), with verified TLS and a command timeout long enough for one verification batch. |
 | `administration/admin.connection`, `administration/ca.pem`, `administration/admin.pem`, `administration/admin.key` | Administration connection string, the PostgreSQL trust root, and the administration client certificate and its private key (mode 0600). Set `Root Certificate=/etc/claimgrind/administration/ca.pem;SSL Certificate=/etc/claimgrind/administration/admin.pem;SSL Key=/etc/claimgrind/administration/admin.key`. |
-| `writer/witness.connection`, `administration/witness.connection` | Separate runtime and owner connections to the independent recovery witness. Use verified TLS and each role’s own credential. |
+| `writer/witness.connection`, `administration/witness.connection` | Separate `claimgrind_witness_runtime` and `claimgrind_witness_admin` connections to the independent recovery witness. Use verified TLS and each role’s own credential. |
+| `administration/witness-admin.pem`, `administration/witness-admin.key` | The witness administration client certificate, whose CN is `claimgrind_witness_admin`, and its private key (mode 0600). Set `SSL Certificate` and `SSL Key` to their mounted paths in `administration/witness.connection`. |
 | `key-ring/` | Persistent writer key ring directory with mode 0700. |
 
 Use `Host=postgres;Database=claimgrind;SSL Mode=VerifyFull;Channel Binding=Require` in every connection, with the username and
@@ -114,17 +115,21 @@ and `CLAIMGRIND_GID`, and give the key ring directory to that UID. Use a differe
 For suspected runtime or OIDC credential exposure, see
 [Credential exposure and replacement](#credential-exposure-and-replacement).
 
-Provision a dedicated PostgreSQL witness for each installation before initialization. Give its database owner the
-`claimgrind_witness_owner` login and create an unprivileged `claimgrind_witness_runtime` login.
-Use the owner to apply [witness.sql](../db/witness.sql). Restrict database connections to the
-two roles over TLS with SCRAM: start from the [witness access rules](../deployment/witness-hba.conf) and set the database name to yours. Set
+Provision a dedicated PostgreSQL witness for each installation before initialization. Create
+`claimgrind_witness_owner` as a NOLOGIN role that owns the database, and two unprivileged NOINHERIT
+logins, `claimgrind_witness_runtime` and `claimgrind_witness_admin`. As the witness cluster
+administrator, `SET ROLE claimgrind_witness_owner` and apply [witness.sql](../db/witness.sql); the
+[evaluation role script](../deployment/witness-roles.sh) shows the exact statements. Neither login
+holds a table privilege: each may only execute the functions the schema grants it. Restrict database connections to the
+two logins over TLS with SCRAM, and require a client certificate naming the role for
+`claimgrind_witness_admin`: start from the [witness access rules](../deployment/witness-hba.conf), set the database name to yours, and point `ssl_ca_file` at the administration client CA. Set
 `ssl_min_protocol_version=TLSv1.3` and `log_connections`, use the witness server’s own trusted TLS configuration, and preserve its storage
 and recovery independently from the register. The two databases must run on independent
 PostgreSQL instances. The [witness SQL](../db/witness.sql) grants the runtime functions for
 checking the active generation, acknowledging disclosures and checking and acknowledging digest
 dispatch.
 For external primary provisioning, grant the administration and runtime roles execute permission on
-`pg_catalog.pg_control_system()`. Grant the same function to both witness credentials in the
+`pg_catalog.pg_control_system()`. Grant the same function to all three witness roles in the
 witness database. ClaimGrind compares the connected PostgreSQL system identifiers. Install
 [restore-provider.sql](../db/restore-provider.sql) as the register cluster administrator so
 administration can verify the current timeline history. Neither application role needs replication
@@ -723,8 +728,8 @@ frontier. Capture evidence while traffic is isolated or account for activity aft
 Observations newer than every independently retained trusted checkpoint cannot be recovered from
 that evidence.
 
-1. Fence the installation in the independent witness before replay. Use the witness owner
-   connection and retain a single fresh transition UUID and the currently active generation.
+1. Fence the installation in the independent witness before replay. Connect as
+   `claimgrind_witness_admin` and retain a single fresh transition UUID and the currently active generation.
    Check the returned row and read it back after an uncertain acknowledgement. An exact retry of
    the pending fence can reuse its ID and original generation. A conflicting pending fence or a
    retired transition ID is refused without changing the active installation.
@@ -736,7 +741,7 @@ that evidence.
    COMMIT;
    SELECT generation, system_id, timeline, disclosure_lsn, transition, latest_occurrence, latest_dispatch, suppress_through,
           admitted_sequence, encode(admitted_hash, 'hex') AS admitted_hash, expiry_floor_ticks
-   FROM claimgrind_witness.installations WHERE installation = :'installation'::uuid;
+   FROM claimgrind_witness.installation_state(:'installation'::uuid);
    ```
 
 2. Remove all old hosts from ingress, stop and drain them, and isolate outbound SMTP. Check that
@@ -745,7 +750,7 @@ that evidence.
    For point-in-time recovery, preserve the archived WAL segments and timeline history files.
    Recover at least through the witnessed flush position on its branch. A higher position on
    a timeline that forked before that position cannot cover the old history.
-3. Keep the target isolated and acquire its maintenance handle. The witness owner connection
+3. Keep the target isolated and acquire its maintenance handle. The witness administration connection
    is read from `CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE`. Supply the original transition in
    `CLAIMGRIND_RESTORE_TRANSITION`. Supply the actual archived history file for the promoted
    target in `CLAIMGRIND_RESTORE_HISTORY_FILE`, using PostgreSQL's original filename in a private
@@ -761,8 +766,8 @@ that evidence.
 
 4. If retained history or the trusted prefix differs, preserve both the target and the verification
    findings, and recover the missing data. Rebuild mismatched projections from verified history
-   with the same maintenance handle. When disclosure coverage cannot be recovered, only the
-   witness owner may record a gap for the original transition. Use `WAL_UNAVAILABLE` or
+   with the same maintenance handle. When disclosure coverage cannot be recovered, only
+   `claimgrind_witness_admin` may record a gap for the original transition. Use `WAL_UNAVAILABLE` or
    `DISCONTINUOUS_HISTORY`. Review the required position and retain the recorded decision.
    Record any required gap before admission seals the decision. An unavailable witness leaves the
    transition fenced.
@@ -772,9 +777,8 @@ that evidence.
    SET LOCAL synchronous_commit = local;
    SELECT claimgrind_witness.record_gap(:'installation'::uuid, :'transition'::uuid, :'reason');
    COMMIT;
-   SELECT * FROM claimgrind_witness.gaps WHERE installation = :'installation'::uuid;
-   SELECT transition, prior_generation, fence_origin, gap_reason, sealed_at
-   FROM claimgrind_witness.transitions WHERE installation = :'installation'::uuid;
+   SELECT transition, prior_generation, fence_origin, required_lsn, gap_reason, gap_recorded_at, sealed_at
+   FROM claimgrind_witness.transition_states(:'installation'::uuid);
    ```
 
 5. Restore admission verifies the retained ledger, projections, supplied trusted prefix and
@@ -797,8 +801,8 @@ that evidence.
    Review later erasures and affected copies before opening traffic.
 
    If a sealed attempt's target is permanently lost before activation, keep ingress and SMTP
-   isolated. Preserve any surviving target and preparation evidence. As the witness owner,
-   compare the pending transition with the lost attempt and supply a fresh transition ID.
+   isolated. Preserve any surviving target and preparation evidence. As
+   `claimgrind_witness_admin`, compare the pending transition with the lost attempt and supply a fresh transition ID.
 
    ```sql
    BEGIN;
@@ -807,9 +811,9 @@ that evidence.
        :'installation'::uuid, :'lost_transition'::uuid, :'replacement_transition'::uuid);
    COMMIT;
    SELECT generation, transition, disclosure_lsn, latest_occurrence, latest_dispatch, suppress_through
-   FROM claimgrind_witness.installations WHERE installation = :'installation'::uuid;
+   FROM claimgrind_witness.installation_state(:'installation'::uuid);
    SELECT transition, supersedes, fence_origin, superseded_at, sealed_at, sealed_target
-   FROM claimgrind_witness.transitions WHERE installation = :'installation'::uuid;
+   FROM claimgrind_witness.transition_states(:'installation'::uuid);
    ```
 
    Check that the command returns true and the replacement is pending. If its acknowledgement
@@ -837,7 +841,7 @@ that evidence.
    Restore SMTP egress only after the old hosts have been drained and isolated.
 
 The witness prevents silent loss of acknowledged disclosure evidence under this procedure.
-It cannot recreate missing WAL. A recorded gap remains visible in the witness's `gaps` view after
+It cannot recreate missing WAL. A recorded gap remains visible through `transition_states` after
 later restorations. The `activations` table records the accepted branch and suppression date.
 Enrollment and each activation retain the admitted ledger sequence, hash and expiry cutoff.
 Activation records refer to the preparations that hold those values, and each fence retains them
@@ -1299,7 +1303,7 @@ auditor's.
 The witness refuses to move its anchors backwards: a lower ledger position, another hash at the
 anchored one, a flushed position below one it acknowledged, or a digest authorized more than a day
 from the witness's own date. After a rollback outside the restore procedure, reads stay refused and
-every authority check reports `LEDGER_ANCHOR` until the witness owner corrects the anchor. Every
+every authority check reports `LEDGER_ANCHOR` until an operator corrects the anchor. Every
 acknowledgement carries an HMAC under a key derived from the ledger signing key, which the witness
 received at enrollment, so a stolen witness runtime credential alone cannot acknowledge anything or
 raise the recorded flushed position. The witness also pins the ledger public key the register
@@ -1309,7 +1313,7 @@ enrolled with; a register that pins another key fails the authority check and `v
 Correct an anchor only after the investigation has accepted the register's current history, for
 example after verifying it against a trusted checkpoint. Read the ledger `position` from `status`,
 and the disclosure trail's newest position as the administration login with
-`SELECT id FROM claimgrind.disclosure_head`. Then, as `claimgrind_witness_owner` on the witness
+`SELECT id FROM claimgrind.disclosure_head`. Then, as `claimgrind_witness_admin` on the witness
 database, run:
 
 ```sql
@@ -1319,7 +1323,7 @@ SELECT claimgrind_witness.correct_anchor(
 ```
 
 The witness records every correction permanently in `claimgrind_witness.corrections`, with the
-prior anchors, the kept trail position, the role and the time. The correction starts a new witnessed
+prior anchors, the kept trail position, the login and the time. The correction starts a new witnessed
 disclosure trail. `verify` keeps checking the earlier trail's positions up to the kept one, so a
 trail that lacks one of them fails with `DISCLOSURE_ANCHOR`, and lists the correction in `notices`
 on every run as `ANCHOR_CORRECTED`, with its reason, the anchor it replaced and `waivedDisclosures`,

@@ -542,8 +542,10 @@ type internal WitnessedDatabase =
     {
         Register: PostgresFixture.Database
         WitnessedStore: IStore
-        /// The witness owner's connection, which administration uses.
-        WitnessOwner: NpgsqlDataSource
+        /// The witness administration login, which administration uses.
+        WitnessAdmin: NpgsqlDataSource
+        /// The witness database's superuser, for tests that inspect or tamper with its tables.
+        WitnessInspector: NpgsqlDataSource
         /// The writer's witness client, with the witness runtime login.
         Evidence: RecoveryWitness
         Enrolled: WitnessPrimary
@@ -557,10 +559,11 @@ let withWitness (work: WitnessedDatabase -> System.Threading.Tasks.Task<unit>) =
         try
             let! _ = bootstrap database.Fixture |> Async.AwaitTask
 
-            let! runtimeWitness, witnessOwner =
+            let! runtimeWitness, witnessAdmin =
                 PostgresFixture.setupWitness witness token |> Async.AwaitTask
 
-            use owner = NpgsqlDataSource.Create witnessOwner
+            use owner = NpgsqlDataSource.Create witnessAdmin
+            use inspector = NpgsqlDataSource.Create(witness.Container.GetConnectionString())
 
             let! enrolled =
                 WitnessEnrollment.enroll
@@ -594,7 +597,8 @@ let withWitness (work: WitnessedDatabase -> System.Threading.Tasks.Task<unit>) =
                     {
                         Register = database
                         WitnessedStore = store
-                        WitnessOwner = owner
+                        WitnessAdmin = owner
+                        WitnessInspector = inspector
                         Evidence = evidence
                         Enrolled = enrolled
                     }

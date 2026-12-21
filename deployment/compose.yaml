@@ -75,7 +75,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD_FILE: /etc/claimgrind-witness/superuser.password
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
-    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/claimgrind-witness/server.pem, -c, ssl_key_file=/etc/claimgrind-witness/server.key, -c, hba_file=/etc/claimgrind-witness-hba.conf, -c, ssl_min_protocol_version=TLSv1.3, -c, "log_connections=receipt,authentication,authorization"]
+    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/claimgrind-witness/server.pem, -c, ssl_key_file=/etc/claimgrind-witness/server.key, -c, ssl_ca_file=/etc/claimgrind-witness/client-ca.pem, -c, hba_file=/etc/claimgrind-witness-hba.conf, -c, ssl_min_protocol_version=TLSv1.3, -c, "log_connections=receipt,authentication,authorization"]
     volumes:
       - witness-data:/var/lib/postgresql
       - type: bind

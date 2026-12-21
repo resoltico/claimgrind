@@ -2,7 +2,7 @@
 -- This database and its backups are independent of the ClaimGrind register.
 BEGIN;
 CREATE SCHEMA claimgrind_witness;
-COMMENT ON SCHEMA claimgrind_witness IS 'claimgrind-format-8-keyed-witness';
+COMMENT ON SCHEMA claimgrind_witness IS 'claimgrind-format-9-witness-administration';
 REVOKE ALL ON SCHEMA claimgrind_witness FROM PUBLIC;
 -- Functions created by the witness owner grant PUBLIC nothing.
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
@@ -101,12 +101,6 @@ CREATE TABLE claimgrind_witness.transitions (
 ALTER TABLE claimgrind_witness.installations
     ADD FOREIGN KEY (installation,transition)
     REFERENCES claimgrind_witness.transitions(installation,transition);
-
-CREATE VIEW claimgrind_witness.gaps AS
-    SELECT installation,transition,prior_generation,system_id,timeline,required_lsn,
-           gap_reason AS reason,gap_recorded_at AS recorded_at
-    FROM claimgrind_witness.transitions
-    WHERE gap_reason IS NOT NULL;
 
 -- Each successor has its own preparation seal and refers to the original
 -- coverage decision and checkpoint, including any gap recorded before sealing.
@@ -285,7 +279,7 @@ END;
 $$;
 
 CREATE FUNCTION claimgrind_witness.fence(p_installation uuid,p_generation uuid,p_transition uuid)
-RETURNS boolean LANGUAGE plpgsql SET search_path=pg_catalog, pg_temp AS $$
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE
     current_primary claimgrind_witness.installations%ROWTYPE;
 BEGIN
@@ -330,7 +324,7 @@ $$;
 
 CREATE FUNCTION claimgrind_witness.supersede_lost_target(
     p_installation uuid,p_expected uuid,p_replacement uuid)
-RETURNS boolean LANGUAGE plpgsql SET search_path=pg_catalog, pg_temp AS $$
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE
     pending uuid;
 BEGIN
@@ -377,7 +371,7 @@ END
 $$;
 
 CREATE FUNCTION claimgrind_witness.record_gap(p_installation uuid,p_transition uuid,p_reason text)
-RETURNS boolean LANGUAGE plpgsql SET search_path=pg_catalog, pg_temp AS $$
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 BEGIN
     -- Lock the pending installation first. Both decision commands then update the
     -- same transition row, which also protects against a stale transaction snapshot.
@@ -438,7 +432,7 @@ CREATE FUNCTION claimgrind_witness.seal_fence(
     p_installation uuid,p_transition uuid,p_expected bytea,
     p_system_id bigint,p_timeline text,p_flushed pg_lsn,p_fork pg_lsn,
     p_target uuid,p_approval bytea,p_checkpoint bytea)
-RETURNS boolean LANGUAGE plpgsql SET search_path=pg_catalog, pg_temp AS $$
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 BEGIN
     PERFORM 1 FROM claimgrind_witness.installations
     WHERE installation=p_installation AND transition=p_transition FOR UPDATE;
@@ -501,7 +495,7 @@ RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog, pg_temp AS $$
 $$;
 
 CREATE FUNCTION claimgrind_witness.prepare_target(uuid,uuid,uuid,bigint,text,bytea,bytea,bigint,bytea,bigint,timestamptz)
-RETURNS boolean LANGUAGE sql SET search_path=pg_catalog, pg_temp AS $$
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
     WITH fenced AS MATERIALIZED (
         SELECT installation FROM claimgrind_witness.installations
         WHERE installation=$1 AND transition=$2
@@ -554,7 +548,7 @@ CREATE TABLE claimgrind_witness.activations (
 );
 
 CREATE FUNCTION claimgrind_witness.activate(uuid,uuid,bigint,text,pg_lsn,pg_lsn,date,uuid,bytea,bigint)
-RETURNS boolean LANGUAGE sql SET search_path=pg_catalog, pg_temp AS $$
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
     WITH previous AS MATERIALIZED (
         SELECT * FROM claimgrind_witness.installations
         WHERE installation=$1 AND transition=$2
@@ -602,7 +596,7 @@ RETURNS boolean LANGUAGE sql SET search_path=pg_catalog, pg_temp AS $$
 $$;
 
 CREATE FUNCTION claimgrind_witness.widen_reopen_floor(uuid,uuid,uuid,bigint,text,date)
-RETURNS boolean LANGUAGE sql SET search_path=pg_catalog, pg_temp AS $$
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
     WITH admitted AS (
         UPDATE claimgrind_witness.installations
         SET suppress_through=greatest(suppress_through,latest_dispatch,$6)
@@ -695,7 +689,7 @@ CREATE TRIGGER corrections_guard_rows BEFORE UPDATE OR DELETE ON claimgrind_witn
 CREATE TRIGGER corrections_guard_truncate BEFORE TRUNCATE ON claimgrind_witness.corrections FOR EACH STATEMENT EXECUTE FUNCTION claimgrind_witness.permanent_correction();
 
 CREATE FUNCTION claimgrind_witness.correct_anchor(p_installation uuid,p_reason text,p_sequence bigint,p_hash bytea,p_kept_through bigint)
-RETURNS bigint LANGUAGE plpgsql SET search_path=pg_catalog, pg_temp AS $$
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE current claimgrind_witness.installations; recorded bigint;
 BEGIN
     SELECT * INTO STRICT current FROM claimgrind_witness.installations WHERE installation=p_installation FOR UPDATE;
@@ -743,6 +737,81 @@ LANGUAGE sql SECURITY DEFINER STABLE SET search_path=pg_catalog, pg_temp AS $$
     ORDER BY 1
 $$;
 
+-- The administration login reaches the witness only through the definers below. None of them
+-- returns the acknowledgement key.
+
+-- Enrolls a fresh installation at its admitted position, pinning its ledger public key and
+-- acknowledgement key. An exact repeat changes nothing.
+CREATE FUNCTION claimgrind_witness.enroll(
+    p_installation uuid,p_generation uuid,p_system_id bigint,p_timeline text,p_primary_id uuid,
+    p_admitted_sequence bigint,p_admitted_hash bytea,p_expiry_floor_ticks bigint,p_trail_months smallint,
+    p_ledger_public_key bytea,p_acknowledgement_key bytea)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+    INSERT INTO claimgrind_witness.installations(
+        installation,generation,system_id,timeline,primary_id,admitted_sequence,admitted_hash,
+        expiry_floor_ticks,trail_months,ledger_public_key,acknowledgement_key)
+    SELECT p_installation,p_generation,p_system_id,p_timeline,p_primary_id,p_admitted_sequence,p_admitted_hash,
+        p_expiry_floor_ticks,p_trail_months,p_ledger_public_key,p_acknowledgement_key
+    WHERE current_setting('fsync')='on'
+    ON CONFLICT DO NOTHING
+$$;
+
+-- The fence a restore of this transition proceeds under, while pending or once active.
+CREATE FUNCTION claimgrind_witness.fence_state(p_installation uuid,p_transition uuid)
+RETURNS TABLE(system_id bigint,timeline text,disclosure_lsn text,latest_dispatch date,suppress_through date,
+    gap boolean,already_active boolean,primary_id uuid,fence_digest bytea,sealed_digest bytea,
+    preparation_digest bytea,sealed_approval bytea,checkpoint_digest bytea,required_sequence bigint,
+    required_hash bytea,required_expiry_ticks bigint,credential_floor timestamptz,latest_occurrence date)
+LANGUAGE sql SECURITY DEFINER STABLE SET search_path=pg_catalog, pg_temp AS $$
+    SELECT i.system_id,i.timeline,i.disclosure_lsn::text,i.latest_dispatch,i.suppress_through,
+           (d.decision).gap_reason IS NOT NULL,
+           i.transition IS NULL,i.primary_id,
+           claimgrind_witness.fence_digest(i.installation,p_transition),
+           (SELECT t.sealed_digest FROM claimgrind_witness.transitions t
+            WHERE t.installation=i.installation AND t.transition=p_transition),
+           (SELECT p.preparation_digest FROM claimgrind_witness.preparations p
+            WHERE p.installation=i.installation AND p.transition=p_transition),
+           (SELECT t.sealed_approval FROM claimgrind_witness.transitions t
+            WHERE t.installation=i.installation AND t.transition=p_transition),
+           (d.decision).checkpoint_digest,(d.decision).required_sequence,
+           (d.decision).required_hash,(d.decision).required_expiry_ticks,i.credential_floor,i.latest_occurrence
+    FROM claimgrind_witness.installations i
+    JOIN claimgrind_witness.fence_decisions d ON d.installation=i.installation AND d.transition=p_transition
+    WHERE i.installation=p_installation AND (i.transition=p_transition OR (i.transition IS NULL AND i.generation=p_transition))
+$$;
+
+-- The witness's clock and credential floor while this transition is pending.
+CREATE FUNCTION claimgrind_witness.credential_clock(p_installation uuid,p_transition uuid)
+RETURNS TABLE(observed_at timestamptz,credential_floor timestamptz)
+LANGUAGE sql SECURITY DEFINER STABLE SET search_path=pg_catalog, pg_temp AS $$
+    SELECT clock_timestamp(),i.credential_floor FROM claimgrind_witness.installations i
+    WHERE i.installation=p_installation AND i.transition=p_transition
+$$;
+
+-- What the documented restore procedure reads back: the installation's current state, without
+-- its keys.
+CREATE FUNCTION claimgrind_witness.installation_state(p_installation uuid)
+RETURNS TABLE(generation uuid,primary_id uuid,system_id bigint,timeline text,disclosure_lsn pg_lsn,transition uuid,
+    latest_occurrence date,latest_dispatch date,suppress_through date,admitted_sequence bigint,admitted_hash bytea,
+    expiry_floor_ticks bigint,trail_generation integer,ledger_sequence bigint,ledger_hash bytea)
+LANGUAGE sql SECURITY DEFINER STABLE SET search_path=pg_catalog, pg_temp AS $$
+    SELECT generation,primary_id,system_id,timeline,disclosure_lsn,transition,latest_occurrence,latest_dispatch,
+           suppress_through,admitted_sequence,admitted_hash,expiry_floor_ticks,trail_generation,
+           ledger_sequence,ledger_hash
+    FROM claimgrind_witness.installations WHERE installation=p_installation
+$$;
+
+-- Every transition of the installation, with its gap, seal and supersession.
+CREATE FUNCTION claimgrind_witness.transition_states(p_installation uuid)
+RETURNS TABLE(transition uuid,prior_generation uuid,required_lsn pg_lsn,gap_reason text,gap_recorded_at timestamptz,
+    sealed_at timestamptz,sealed_target uuid,supersedes uuid,fence_origin uuid,superseded_at timestamptz)
+LANGUAGE sql SECURITY DEFINER STABLE SET search_path=pg_catalog, pg_temp AS $$
+    SELECT transition,prior_generation,required_lsn,gap_reason,gap_recorded_at,sealed_at,sealed_target,
+           supersedes,fence_origin,superseded_at
+    FROM claimgrind_witness.transitions WHERE installation=p_installation
+    ORDER BY coalesce(sealed_at,gap_recorded_at),transition
+$$;
+
 REVOKE ALL ON ALL TABLES IN SCHEMA claimgrind_witness FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA claimgrind_witness FROM PUBLIC;
 GRANT USAGE ON SCHEMA claimgrind_witness TO claimgrind_witness_runtime;
@@ -756,4 +825,28 @@ GRANT EXECUTE ON FUNCTION claimgrind_witness.superseded_trails(uuid) TO claimgri
 GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_disclosure(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea,bigint,bytea,bytea) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.dispatch_open(uuid,uuid,bigint,text,uuid,date) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_dispatch(uuid,uuid,bigint,text,uuid,pg_lsn,date,date,bigint,bytea,bigint,bytea,bytea) TO claimgrind_witness_runtime;
+-- The administration login: the restore, enrollment and correction definers, and what verify and
+-- the restore procedure read. No table, no CREATE, no membership in the owner.
+GRANT USAGE ON SCHEMA claimgrind_witness TO claimgrind_witness_admin;
+GRANT EXECUTE ON FUNCTION
+    claimgrind_witness.enroll(uuid,uuid,bigint,text,uuid,bigint,bytea,bigint,smallint,bytea,bytea),
+    claimgrind_witness.fence(uuid,uuid,uuid),
+    claimgrind_witness.supersede_lost_target(uuid,uuid,uuid),
+    claimgrind_witness.record_gap(uuid,uuid,text),
+    claimgrind_witness.seal_fence(uuid,uuid,bytea,bigint,text,pg_lsn,pg_lsn,uuid,bytea,bytea),
+    claimgrind_witness.prepare_target(uuid,uuid,uuid,bigint,text,bytea,bytea,bigint,bytea,bigint,timestamptz),
+    claimgrind_witness.activate(uuid,uuid,bigint,text,pg_lsn,pg_lsn,date,uuid,bytea,bigint),
+    claimgrind_witness.widen_reopen_floor(uuid,uuid,uuid,bigint,text,date),
+    claimgrind_witness.correct_anchor(uuid,text,bigint,bytea,bigint),
+    claimgrind_witness.fence_state(uuid,uuid),
+    claimgrind_witness.credential_clock(uuid,uuid),
+    claimgrind_witness.installation_state(uuid),
+    claimgrind_witness.transition_states(uuid),
+    claimgrind_witness.is_active(uuid,uuid,bigint,text,uuid,timestamptz),
+    claimgrind_witness.anchor(uuid,pg_lsn),
+    claimgrind_witness.positions(uuid,integer,bigint,bigint),
+    claimgrind_witness.accepted_gaps(uuid),
+    claimgrind_witness.anchor_corrections(uuid),
+    claimgrind_witness.superseded_trails(uuid)
+TO claimgrind_witness_admin;
 COMMIT;

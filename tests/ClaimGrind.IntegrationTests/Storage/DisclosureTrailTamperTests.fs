@@ -355,7 +355,7 @@ let private misplacedAppend (database: PostgresFixture.Database) =
 /// A database with an enrolled witness and a store that acknowledges every disclosure there.
 let private witnessed (work: PostgresFixture.Database -> IStore -> NpgsqlDataSource -> Task<unit>) =
     withWitness (fun witnessed ->
-        work witnessed.Register witnessed.WitnessedStore witnessed.WitnessOwner)
+        work witnessed.Register witnessed.WitnessedStore witnessed.WitnessAdmin)
 
 let private recordWith (store: IStore) =
     task {
@@ -456,10 +456,12 @@ let private launderedCut =
 
 /// Witnessed positions older than the enrolled retention go, a few per acknowledgement.
 let private witnessPrunes =
-    witnessed (fun database store witness ->
+    withWitness (fun witnessed ->
         task {
+            let database = witnessed.Register
+            let store = witnessed.WitnessedStore
             do! recordWith store
-            use! connection = witness.OpenConnectionAsync()
+            use! connection = witnessed.WitnessInspector.OpenConnectionAsync()
 
             let count () =
                 task {
@@ -499,9 +501,9 @@ let private unenrolledWitness =
         try
             do! recorded database |> Async.AwaitTask
 
-            let! _, witnessOwner = PostgresFixture.setupWitness witness token |> Async.AwaitTask
+            let! _, witnessAdmin = PostgresFixture.setupWitness witness token |> Async.AwaitTask
 
-            use independent = NpgsqlDataSource.Create witnessOwner
+            use independent = NpgsqlDataSource.Create witnessAdmin
             let! verification = verifyAt database (Some independent) |> Async.AwaitTask
 
             match verification with

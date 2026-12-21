@@ -102,24 +102,30 @@ let private admittedOwner directory =
     let administration name =
         Path.Combine(configuration directory, "administration", name)
 
-    let adminConnection = File.ReadAllText(administration "admin.connection")
+    Expect.isFalse
+        (File.Exists(Path.Combine(configuration directory, "witness/owner.password")))
+        "No witness owner password is generated"
 
-    for fragment in
+    for connection, role, certificate in
         [
-            "Username=claimgrind_admin;"
-            "SSL Mode=VerifyFull;"
-            "SSL Certificate=/etc/claimgrind/admin.pem;"
-            "SSL Key=/etc/claimgrind/admin.key"
+            "admin.connection", "claimgrind_admin", "admin"
+            "witness.connection", "claimgrind_witness_admin", "witness-admin"
         ] do
-        Expect.stringContains
-            adminConnection
-            fragment
-            "The administration connection presents its certificate"
+        let text = File.ReadAllText(administration connection)
 
-    Expect.equal
-        (File.GetUnixFileMode(administration "admin.key"))
-        (UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
-        "The administration client key has mode 0600"
+        for fragment in
+            [
+                $"Username={role};"
+                "SSL Mode=VerifyFull;"
+                $"SSL Certificate=/etc/claimgrind/{certificate}.pem;"
+                $"SSL Key=/etc/claimgrind/{certificate}.key"
+            ] do
+            Expect.stringContains text fragment $"{connection} presents its own certificate"
+
+        Expect.equal
+            (File.GetUnixFileMode(administration $"{certificate}.key"))
+            (UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
+            $"The {role} client key has mode 0600"
 
     // Every generated database connection passes the remote transport rule: verified TLS with
     // channel binding required.
@@ -208,20 +214,30 @@ let private admittedOwner directory =
             File.ReadAllText(Path.Combine(configuration directory, "postgres/client-ca.pem"))
         )
 
-    use adminCertificate =
-        Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(
-            File.ReadAllText(administration "admin.pem")
-        )
-
     Expect.equal
-        (adminCertificate.GetNameInfo(
-            Security.Cryptography.X509Certificates.X509NameType.SimpleName,
-            false
-        ))
-        "claimgrind_admin"
-        "The client certificate names the administration role"
+        (File.ReadAllText(Path.Combine(configuration directory, "witness/client-ca.pem")))
+        (File.ReadAllText(Path.Combine(configuration directory, "postgres/client-ca.pem")))
+        "The register and the witness trust the same administration client CA"
 
-    Expect.equal adminCertificate.Issuer clientCa.Subject "The administration client CA issued it"
+    for name, role in
+        [
+            "admin.pem", "claimgrind_admin"
+            "witness-admin.pem", "claimgrind_witness_admin"
+        ] do
+        use certificate =
+            Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(
+                File.ReadAllText(administration name)
+            )
+
+        Expect.equal
+            (certificate.GetNameInfo(
+                Security.Cryptography.X509Certificates.X509NameType.SimpleName,
+                false
+            ))
+            role
+            "The client certificate names its administration role"
+
+        Expect.equal certificate.Issuer clientCa.Subject "The administration client CA issued it"
 
     Expect.notEqual
         clientCa.Subject
@@ -231,7 +247,13 @@ let private admittedOwner directory =
             .Subject
         "Client authentication has its own CA, separate from the server trust root"
 
-    for discarded in [ "ca.key"; "client-ca.key"; "administration/admin.csr" ] do
+    for discarded in
+        [
+            "ca.key"
+            "client-ca.key"
+            "administration/admin.csr"
+            "administration/witness-admin.csr"
+        ] do
         Expect.isFalse
             (File.Exists(Path.Combine(configuration directory, discarded)))
             $"{discarded} is discarded"

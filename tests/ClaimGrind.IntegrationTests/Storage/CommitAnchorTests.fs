@@ -31,7 +31,7 @@ let private mainHead (witnessed: WitnessedDatabase) =
 
 let private witnessAnchor (witnessed: WitnessedDatabase) =
     scalar<int64>
-        witnessed.WitnessOwner
+        witnessed.WitnessAdmin
         "SELECT ledger_sequence FROM claimgrind_witness.anchor($1,NULL)"
         [| box witnessed.Register.Installation.InstallationId |]
 
@@ -159,7 +159,7 @@ let private unwitnessedThenConfirmed =
                 let! first =
                     Service.executeSubmission
                         { worker with
-                            Store = stallingAfterWork store witnessed.WitnessOwner held
+                            Store = stallingAfterWork store witnessed.WitnessInspector held
                         }
                         submission
                         token
@@ -223,7 +223,7 @@ let private readsRequireAnchoredHistory =
                         CancellationToken = token
                     }
 
-            let! hold = stall witnessed.WitnessOwner
+            let! hold = stall witnessed.WitnessInspector
 
             try
                 let! refused = read ()
@@ -313,7 +313,7 @@ let private flightWaiting (witnessed: WitnessedDatabase) =
         while waiting do
             let! blocked =
                 scalar<int64>
-                    witnessed.WitnessOwner
+                    witnessed.WitnessAdmin
                     "SELECT count(*) FROM pg_locks WHERE NOT granted"
                     [||]
 
@@ -335,7 +335,7 @@ let private ensureOutlastsEarlierFlight =
             let anchor = anchorOf witnessed
             let! worker = caseWorkerOf witnessed (unwitnessedStoreOf witnessed)
             let! before = mainHead witnessed
-            let! hold = stall witnessed.WitnessOwner
+            let! hold = stall witnessed.WitnessInspector
             let mutable held = Some hold
 
             try
@@ -396,7 +396,7 @@ let private ensureJoinsCoveringFlight =
                 Service.executeSubmission worker (opening witnessed.Register.Fixture 45) token
 
             let committed = Sequence.value (accepted opened).Position.Sequence
-            let! hold = stall witnessed.WitnessOwner
+            let! hold = stall witnessed.WitnessInspector
             let mutable held = Some hold
 
             try
