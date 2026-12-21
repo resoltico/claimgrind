@@ -61,6 +61,7 @@
     <Compile Include="Reads/TransactionPages.fs" />
     <Compile Include="Reads/PartyStorage.fs" />
     <Compile Include="Reads/RegisterReads.fs" />
+    <Compile Include="Storage/PersonFolds.fs" />
     <Compile Include="Storage/PersonAcquisition.fs" />
     <Compile Include="Reads/AccessReads.fs" />
     <Compile Include="Reads/CaseLinkStorage.fs" />

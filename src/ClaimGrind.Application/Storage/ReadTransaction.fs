@@ -43,6 +43,10 @@ type internal ReadTx
         export.Credential <- this.Credential
         export
 
+    /// Whether this transaction sees ledger entries it has not committed.
+    abstract SeesUncommitted: bool
+    default _.SeesUncommitted = false
+
     member val Credential: (PrincipalKey * VerifiedCredential) option = None with get, set
     /// Every transaction names who observes the requester it resolves; there is no default.
     member _.RequesterResolved = requesterResolved

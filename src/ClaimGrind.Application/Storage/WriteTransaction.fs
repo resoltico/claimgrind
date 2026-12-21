@@ -4,6 +4,7 @@ open System
 open System.Threading
 open Npgsql
 open ClaimGrind.Domain
+open ClaimGrind.Domain.Changes
 open ClaimGrind.Application
 open ClaimGrind.Application.Contracts
 open ClaimGrind.RecordFormat
@@ -23,10 +24,17 @@ type internal WriteTx
     ) =
     inherit ReadTx(connection, installation, cipher, observedAt, token, requesterResolved)
 
+    let mutable appending = false
+
     member val PersonProjected = false with get, private set
 
     /// The highest ledger sequence this transaction appended, if any.
     member val Appended: int64 option = None with get, private set
+
+    /// People whose profile this transaction erased, with the erasing revision.
+    member val ErasedProfiles: (Guid * int64) list = [] with get, private set
+
+    override _.SeesUncommitted = appending
 
     member _.Head = head
 
@@ -45,6 +53,7 @@ type internal WriteTx
         task {
             FailureDiagnostics.phase FailurePhase.Append
             let started = System.Diagnostics.Stopwatch.GetTimestamp()
+            appending <- true
 
             try
                 let! _ =
@@ -61,6 +70,16 @@ type internal WriteTx
 
                 let sequence = Sequence.value entry.Root.Header.Sequence
                 this.Appended <- Some(max sequence (defaultArg this.Appended 0L))
+
+                this.ErasedProfiles <-
+                    entry.Changes
+                    |> List.choose (fun change ->
+                        match change.Erases with
+                        | Some(CompartmentOwner.Profile person) ->
+                            Some(ActorId.value person, Revision.value change.Revision)
+                        | _ -> None)
+                    |> List.append this.ErasedProfiles
+
                 return ()
             finally
                 ApplicationMetrics.appended (System.Diagnostics.Stopwatch.GetElapsedTime started)

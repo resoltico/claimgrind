@@ -226,6 +226,7 @@ type internal LedgerStore
             let run () =
                 task {
                     let mutable personProjected = false
+                    let mutable erasedProfiles = []
                     let observedHead = ref 0L
                     let appended = ref None
 
@@ -267,6 +268,7 @@ type internal LedgerStore
 
                                         let! outcome = operation.Work tx
                                         personProjected <- tx.PersonProjected
+                                        erasedProfiles <- tx.ErasedProfiles
                                         appended.Value <- tx.Appended
                                         return outcome
                                     }
@@ -292,6 +294,17 @@ type internal LedgerStore
 
                                 return verdict, commit
                             })
+
+                    match result with
+                    | Ok(Verdict.Proceed _)
+                    // The commit may have succeeded without being confirmed.
+                    | Error _ ->
+                        for person, revision in erasedProfiles do
+                            PersonAcquisition.folds.Erase(
+                                struct (installation.InstallationId, person),
+                                revision
+                            )
+                    | _ -> ()
 
                     match result with
                     | Ok(Verdict.Proceed _) when personProjected ->

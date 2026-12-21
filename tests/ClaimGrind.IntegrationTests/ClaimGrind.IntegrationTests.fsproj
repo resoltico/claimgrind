@@ -139,6 +139,7 @@
     <Compile Include="History/HistoricalHttpTests.fs" />
     <Compile Include="Storage/DatabaseScenarios.fs" />
     <Compile Include="People/AuthorityProjectionTamperTests.fs" />
+    <Compile Include="People/PersonFoldCacheTests.fs" />
     <Compile Include="Ledger/LedgerForgeryTests.fs" />
     <Compile Include="Storage/DisclosureTrailTamperTests.fs" />
     <Compile Include="Storage/WitnessAnchorTests.fs" />

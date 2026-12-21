@@ -18,25 +18,9 @@ type internal PrincipalAssociation =
 module internal PersonAcquisition =
     let private corrupt message = raise (RecordCorruptException message)
 
-    [<NoComparison>]
-    type private Fold =
-        {
-            Revision: int64
-            Sequence: int64
-            Operation: Guid
-            Person: Person
-            /// The latest sequence at which an authenticated change of this person carried grants.
-            AuthorityVersion: int64
-        }
-
-    /// Folds by installation and person at the latest accepted revision they cover. Accepted
-    /// records are append-only, so a later revision extends a cached fold; any disagreement at
-    /// the cached revision discards it and refolds from the first change. The bound keeps memory
-    /// proportional to the people active since the last reset, not to history length.
-    let private folds =
-        Collections.Concurrent.ConcurrentDictionary<struct (Guid * Guid), Fold>()
-
-    let private foldCapacity = 16384
+    /// Shared by every transaction of the process. A kept fold is used only for the ledger entry
+    /// it ends at; on any disagreement it is dropped and the person refolded from the first change.
+    let folds = PersonFolds(32L * 1024L * 1024L)
 
     let private changes (tx: ReadTx) id rows =
         task {
@@ -77,25 +61,22 @@ module internal PersonAcquisition =
     let private acceptedFrom (tx: ReadTx) id (revision: int64) =
         DatabaseSession.rows
             tx.Connection
-            "SELECT e.revision,e.operation_sequence,l.operation_id,e.effect_index FROM claimgrind.ledger_effects e JOIN claimgrind.ledger l ON l.sequence=e.operation_sequence WHERE e.part_kind='PERSON' AND e.part_id=$1 AND e.revision>=$2 ORDER BY e.revision"
+            "SELECT e.revision,l.entry_hash,l.operation_id,e.effect_index FROM claimgrind.ledger_effects e JOIN claimgrind.ledger l ON l.sequence=e.operation_sequence WHERE e.part_kind='PERSON' AND e.part_id=$1 AND e.revision>=$2 ORDER BY e.revision"
             [| box (ActorId.value id); box revision |]
             tx.CancellationToken
 
-    /// The person as complete accepted history defines it, from authenticated records.
     let private grantVersion version (change: PartChange) =
         match change.Value with
         | PartValue.Person value when not value.Grants.IsEmpty ->
             max version (Sequence.value (EffectPosition.sequence change.Stamp.Position))
         | _ -> version
 
+    /// The person as complete accepted history defines it, from authenticated records.
     let private foldedEntry (tx: ReadTx) id =
         task {
             let key = struct (tx.InstallationId, ActorId.value id)
 
-            let cached =
-                match folds.TryGetValue key with
-                | true, fold -> Some fold
-                | _ -> None
+            let cached = folds.Find key
 
             let! rows =
                 acceptedFrom tx id (cached |> Option.map _.Revision |> Option.defaultValue 0L)
@@ -104,13 +85,12 @@ module internal PersonAcquisition =
                 match cached, rows with
                 | Some fold, first :: rest when
                     DatabaseSession.value<int64> 0 first = fold.Revision
-                    && DatabaseSession.value<int64> 1 first = fold.Sequence
-                    && DatabaseSession.value<Guid> 2 first = fold.Operation
+                    && DatabaseSession.value<byte array> 1 first = fold.EntryHash
                     ->
                     Threading.Tasks.Task.FromResult(Some fold, rest)
                 | None, rows -> Threading.Tasks.Task.FromResult(None, rows)
                 | Some _, _ ->
-                    folds.TryRemove key |> ignore
+                    folds.Forget key
 
                     task {
                         let! rows = acceptedFrom tx id 0L
@@ -129,14 +109,10 @@ module internal PersonAcquisition =
 
                 let last = List.last rows
 
-                if folds.Count >= foldCapacity then
-                    folds.Clear()
-
                 let fold =
                     {
                         Revision = DatabaseSession.value<int64> 0 last
-                        Sequence = DatabaseSession.value<int64> 1 last
-                        Operation = DatabaseSession.value<Guid> 2 last
+                        EntryHash = DatabaseSession.value<byte array> 1 last
                         Person = person
                         AuthorityVersion =
                             changes
@@ -145,7 +121,10 @@ module internal PersonAcquisition =
                                 (start |> Option.map _.AuthorityVersion |> Option.defaultValue 0L)
                     }
 
-                folds[key] <- fold
+                // What this transaction appended may yet be rolled back; a later one refolds it.
+                if not tx.SeesUncommitted then
+                    folds.Keep(key, fold)
+
                 return fold
         }
 

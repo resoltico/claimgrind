@@ -1033,6 +1033,8 @@ after erasure. It checks the retained opening effect for its issued reference, C
 used to generate an accepted reference or the contents of erased private facts. Authority identity and
 grants remain.
 
+The writer drops an erased profile from its memory once the erasure commits.
+
 Profile erasure removes saved name/contact and earlier profile payloads/nonces, including private search
 projections. Sign-in identity, enabled state, grants and work references remain. References show a former
 account and short ID. A later profile update is a new recorded profile.
