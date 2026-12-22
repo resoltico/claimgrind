@@ -271,13 +271,18 @@ module internal DisclosureTrailVerification =
         }
 
     /// Whether the register still holds the newest position the witness anchored in its current
-    /// trail generation, with the hash the witness recorded: two indexed reads, so the writer
-    /// checks it before it is ready and never extends a trail the witness does not anchor. A
-    /// position older than the oldest retained row is left to the full verification.
+    /// trail generation, with the hash the witness recorded: a few indexed reads, so the writer
+    /// checks it before it is ready and never extends a trail the witness does not anchor. Only
+    /// retention pruning removes that position legitimately, and it always keeps a signed boundary
+    /// row recorded before the retention cutoff; so a trail that no longer holds the position
+    /// passes only when its oldest row is such a boundary at `observedAt`, the rule and clock the
+    /// full verification applies to the first retained row.
     let headAnchored
         (connection: NpgsqlConnection)
         (installation: Guid)
+        (verifier: LedgerVerifier)
         (witness: Witnessed)
+        (observedAt: DateTimeOffset)
         token
         =
         task {
@@ -296,11 +301,32 @@ module internal DisclosureTrailVerification =
                 let oldest = DatabaseSession.optional<int64> 1 row
                 let stored = DatabaseSession.optional<byte array> 2 row
 
-                if head < witness.Through then
+                match oldest with
+                | _ when head < witness.Through ->
                     return diverged VerificationFinding.DisclosureAnchor
-                elif oldest |> Option.forall (fun oldest -> witness.Through < oldest) then
-                    return Ok()
-                else
+                | None -> return diverged VerificationFinding.DisclosureAnchor
+                | Some oldest when witness.Through < oldest ->
+                    let! boundary =
+                        DatabaseSession.rows
+                            connection
+                            $"SELECT {columns} FROM claimgrind.disclosure_trail WHERE id=$1"
+                            [| box oldest |]
+                            token
+
+                    let boundary = boundary |> List.exactlyOne |> trailRow
+
+                    return
+                        if
+                            boundary.Stored.RecordedAt < DisclosureTrail.cutoff observedAt
+                            && equal
+                                (DisclosureChain.link boundary.Previous boundary.Digest)
+                                boundary.Entry
+                            && authentic installation verifier [| boundary |]
+                        then
+                            Ok()
+                        else
+                            diverged VerificationFinding.DisclosureAnchor
+                | Some _ ->
                     let! anchored =
                         positions
                             installation

@@ -1395,8 +1395,10 @@ resume maintenance or read the seal key, sessions or browser flows.
   finding holds, the register serves no case, and each start finds it again from the witness.
   It also confirms that the disclosure trail still holds the newest position the witness anchored
   in its current trail generation, with the hash the witness recorded; a trail rolled back behind
-  it is reported as `DISCLOSURE_ANCHOR` before the writer is ready. Older trail history is checked
-  only by the full verification.
+  it, or cut past it, is reported as `DISCLOSURE_ANCHOR` before the writer is ready. Only retention
+  pruning removes that position legitimately; the trail then passes only when its oldest row is a
+  signed pruning boundary recorded before the retention cutoff. Older trail history is checked only
+  by the full verification.
 - Every `CLAIMGRIND_AUDIT_FULL_HOURS` (default 24, 1–168) it runs the full verification. Each
   completed run, passed or diverged, is recorded in `claimgrind.full_audits` with the ledger head
   it covered and its finding, and signed with the ledger signing key; the next run is due that

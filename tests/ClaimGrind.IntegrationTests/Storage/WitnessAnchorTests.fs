@@ -116,8 +116,10 @@ let private anchorLedger (witnessed: WitnessedDatabase) =
         witnessed.Register.AuditorSource
         witnessed.Register.RuntimeSource
         witnessed.Register.Installation
+        witnessed.Register.Cipher.Ledger
         witnessed.Evidence
         witnessed.Enrolled
+        DateTimeOffset.UtcNow
         token
 
 let private anchoredSequence (witnessed: WitnessedDatabase) =
@@ -649,8 +651,10 @@ let private rollbackDetectedByAudit =
                     auditor
                     runtime
                     witnessed.Register.Installation
+                    witnessed.Register.Cipher.Ledger
                     witnessed.Evidence
                     witnessed.Enrolled
+                    DateTimeOffset.UtcNow
                     token
 
             match checkedAnchor with
@@ -718,8 +722,10 @@ let private authorityCheck (witnessed: WitnessedDatabase) auditor runtime =
         auditor
         runtime
         witnessed.Register.Installation
+        witnessed.Register.Cipher.Ledger
         witnessed.Evidence
         witnessed.Enrolled
+        DateTimeOffset.UtcNow
         token
 
 let private expectLedgerAnchor what (result: Result<unit, VerificationDivergence>) =
@@ -1022,8 +1028,10 @@ let private trailRollbackRefusedBeforeReady =
                             auditor
                             runtime
                             witnessed.Register.Installation
+                            witnessed.Register.Cipher.Ledger
                             witnessed.Evidence
                             witnessed.Enrolled
+                            DateTimeOffset.UtcNow
                             token
 
                     match checkedTrail with
@@ -1035,6 +1043,154 @@ let private trailRollbackRefusedBeforeReady =
                     | Ok() ->
                         failtest "A trail behind its witness anchor passed the authority check"
                 })
+    }
+
+/// Appends one disclosure row recorded at `recordedAt`, signed by the test ledger key over the
+/// content as recorded at `signedAt`: equal instants give an authentic row, different ones a row
+/// whose time was rewritten with its digests recomputed but without the ledger key.
+let private appendRecorded
+    (witnessed: WitnessedDatabase)
+    (recordedAt: DateTimeOffset)
+    (signedAt: DateTimeOffset)
+    =
+    task {
+        let installation = witnessed.Register.Installation.InstallationId
+        use! connection = witnessed.Register.OwnerSource.OpenConnectionAsync()
+        let! head = DisclosureStorage.head connection token
+
+        let stored (at: DateTimeOffset) : DisclosureStorage.StoredDisclosure =
+            {
+                EventId = Guid.Parse "b0a4da77-0000-4000-8000-000000000001"
+                RecordedAt = at
+                ActorId = Guid.Parse "b0a4da77-0000-4000-8000-000000000002"
+                Kind = "CASE_READ"
+                CaseId = None
+                AttachmentId = None
+                Outcome = "SUCCEEDED"
+                ExportQuery = None
+                ExportFiltered = None
+                ExportPaged = None
+                ExportOrder = None
+                ExportGrouping = None
+                ExportRowCount = None
+                DisclosedCount = None
+                DisclosedCases = None
+                DisclosedPeople = None
+            }
+
+        let row = stored recordedAt
+        let digest = DisclosureStorage.DisclosureChain.digest installation row
+        let entry = DisclosureStorage.DisclosureChain.link head.Hash digest
+        let id = head.Id + 1L
+
+        let signedLink =
+            DisclosureStorage.DisclosureChain.signedLink
+                installation
+                id
+                head.Hash
+                (DisclosureStorage.DisclosureChain.digest installation (stored signedAt))
+
+        let signature = PostgresFixture.ledgerKey.Sign signedLink
+
+        let! _ =
+            DatabaseSession.execute
+                connection
+                "WITH added AS (INSERT INTO claimgrind.disclosure_trail(id,recorded_at,actor_id,kind,outcome,event_id,content_digest,signature,previous_hash,entry_hash) VALUES ($1,$2,$3,'CASE_READ','SUCCEEDED',$4,$5,$6,$7,$8) RETURNING id,entry_hash) UPDATE claimgrind.disclosure_head h SET id=added.id,entry_hash=added.entry_hash FROM added"
+                [|
+                    box id
+                    box recordedAt
+                    box row.ActorId
+                    box row.EventId
+                    box digest
+                    box signature
+                    box head.Hash
+                    box entry
+                |]
+                token
+
+        // The stored digest and link are consistent with the stored row; only the signature can
+        // tell a rewritten time.
+        let verifies =
+            witnessed.Register.Cipher.Ledger.Verifies(
+                DisclosureStorage.DisclosureChain.signedLink installation id head.Hash digest,
+                signature
+            )
+
+        return verifies
+    }
+
+/// Removes trail rows through `id` as the superuser with triggers off: what pruning would remove,
+/// or a deletion that bypasses it.
+let private removeThrough (witnessed: WitnessedDatabase) (id: int64) =
+    task {
+        use! superuser = witnessed.Register.SuperuserSource.OpenConnectionAsync()
+
+        let! _ =
+            DatabaseSession.execute superuser "SET session_replication_role=replica" [||] token
+
+        let! _ =
+            DatabaseSession.execute
+                superuser
+                "DELETE FROM claimgrind.disclosure_trail WHERE id<=$1"
+                [| box id |]
+                token
+
+        return ()
+    }
+
+/// One witnessed disclosure at position 1, then a row the witness never anchored at position 2,
+/// then position 1 removed, so the trail no longer holds the witness's newest position.
+let private pastAnchor recordedAt signedAt =
+    task {
+        let mutable outcome = None
+
+        do!
+            withWitness (fun witnessed ->
+                task {
+                    do! disclose witnessed
+                    let! verifies = appendRecorded witnessed recordedAt signedAt
+                    do! removeThrough witnessed 1L
+                    let! checkedTrail = anchorLedger witnessed
+                    outcome <- Some(verifies, checkedTrail)
+                })
+
+        return Option.get outcome
+    }
+
+let private refusedAsAnchor (checkedTrail: Result<unit, VerificationDivergence>) message =
+    match checkedTrail with
+    | Error found -> Expect.equal found.Finding VerificationFinding.DisclosureAnchor message
+    | Ok() -> failtest message
+
+/// A recent row after a deleted witnessed position is no pruning boundary.
+let private deletionPastAnchorRefused =
+    async {
+        let now = DateTimeOffset.UtcNow
+        let! verifies, checkedTrail = pastAnchor now now |> Async.AwaitTask
+        Expect.isTrue verifies "The remaining row is authentic"
+        refusedAsAnchor checkedTrail "Rows deleted past the witness's position are named"
+    }
+
+/// An authentic row recorded before the retention cutoff is the boundary pruning keeps.
+let private prunedPastAnchorPasses =
+    async {
+        let expired =
+            DateTimeOffset.UtcNow.AddMonths(-(DisclosureTrail.retentionMonths + 1))
+
+        let! verifies, checkedTrail = pastAnchor expired expired |> Async.AwaitTask
+        Expect.isTrue verifies "The boundary row is authentic"
+        Expect.isOk checkedTrail "A trail pruned past the witness's position passes"
+    }
+
+/// The same expired-looking boundary, but signed over its true, recent time: its digest and link
+/// agree with the rewritten row, and only the signature check can refuse it.
+let private forgedBoundaryRefused =
+    async {
+        let now = DateTimeOffset.UtcNow
+        let expired = now.AddMonths(-(DisclosureTrail.retentionMonths + 1))
+        let! verifies, checkedTrail = pastAnchor expired now |> Async.AwaitTask
+        Expect.isFalse verifies "The rewritten boundary's signature does not verify"
+        refusedAsAnchor checkedTrail "A boundary whose time was rewritten is named"
     }
 
 let private correctionReason =
@@ -1569,6 +1725,15 @@ let tests =
             testCaseAsync
                 "the authority check refuses a trail behind its witness anchor"
                 trailRollbackRefusedBeforeReady
+            testCaseAsync
+                "the authority check refuses a trail deleted past its witness anchor"
+                deletionPastAnchorRefused
+            testCaseAsync
+                "the authority check accepts a trail pruned past its witness anchor"
+                prunedPastAnchorPasses
+            testCaseAsync
+                "the authority check refuses a pruning boundary whose time was rewritten"
+                forgedBoundaryRefused
             testCaseAsync
                 "the witness administration login reaches the witness only through the reviewed definers"
                 adminOnlyThroughDefiners

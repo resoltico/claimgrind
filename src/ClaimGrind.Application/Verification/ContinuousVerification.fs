@@ -76,15 +76,18 @@ module internal ContinuousVerification =
             })
 
     /// Checks that the register still holds the ledger position and the newest disclosure trail
-    /// position the recovery witness anchored, and that the primary is not behind a position it acknowledged, then anchors the current
-    /// head there. A witness that refuses or cannot be reached is a failure to check, not a
+    /// position the recovery witness anchored, and that the primary is not behind a position it
+    /// acknowledged, then anchors the current head there. `observedAt` decides, as in the full
+    /// verification, whether a pruned trail's oldest row is past retention. A witness that refuses or cannot be reached is a failure to check, not a
     /// divergence; the next check retries.
     let anchor
         (auditor: NpgsqlDataSource)
         (runtime: NpgsqlDataSource)
         (installation: Installation)
+        (verifier: LedgerVerifier)
         (witness: RecoveryWitness)
         (admitted: WitnessPrimary)
+        (observedAt: DateTimeOffset)
         (token: CancellationToken)
         =
         task {
@@ -116,7 +119,9 @@ module internal ContinuousVerification =
                                 DisclosureTrailVerification.headAnchored
                                     connection
                                     installation.InstallationId
+                                    verifier
                                     witnessed
+                                    observedAt
                                     token
 
                             let anchored = ledger |> Result.bind (fun () -> trail)

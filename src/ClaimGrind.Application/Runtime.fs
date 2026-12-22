@@ -236,8 +236,10 @@ type private AuditorResource(source: NpgsqlDataSource, runtime: RuntimeResource)
                                         source
                                         runtime.Source
                                         runtime.Installation
+                                        runtime.Cipher.Ledger
                                         witness
                                         admitted
+                                        observedAt
                                         token
                             | _ -> return people
                         }
