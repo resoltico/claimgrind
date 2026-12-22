@@ -8,8 +8,9 @@ the front requires as the TLS server name and Host header.
 Each connection sends a POST that announces a 65000-byte JSON body and then sends 300 bytes a
 second. A connection the front closes or refuses is opened again until SECONDS pass. Prints one
 JSON line: how many requests the front refused as busy (429), how many it closed while their body
-was still arriving (with 408 or no answer), how many got any other answer, and the most requests
-held open at once.
+was still arriving (with 408 or no answer), how many got any other answer, the most connections
+open at once, and the most requests still unanswered 3 seconds after they were sent. The front
+refuses a request beyond the client's share at once, so those are the requests it admitted.
 """
 
 import json
@@ -31,13 +32,24 @@ server_name = authority.rsplit(":", 1)[0]
 context = ssl.create_default_context(cafile=ca)
 stop = time.monotonic() + seconds
 lock = threading.Lock()
-counts = {"refused": 0, "closed": 0, "other": 0, "held": 0, "mostHeld": 0}
+counts = {"refused": 0, "closed": 0, "other": 0, "open": 0, "mostOpen": 0, "mostUnanswered": 0}
+admitted_after = 3.0
+waiting = {}
 
 
 def count(name, change=1):
     with lock:
         counts[name] += change
-        counts["mostHeld"] = max(counts["mostHeld"], counts["held"])
+        counts["mostOpen"] = max(counts["mostOpen"], counts["open"])
+
+
+def unanswered():
+    while time.monotonic() < stop:
+        now = time.monotonic()
+        with lock:
+            held = sum(1 for sent in waiting.values() if now - sent >= admitted_after)
+            counts["mostUnanswered"] = max(counts["mostUnanswered"], held)
+        time.sleep(0.2)
 
 
 def request():
@@ -60,7 +72,9 @@ def attacker():
         except OSError:
             time.sleep(0.2)
             continue
-        count("held")
+        count("open")
+        with lock:
+            waiting[id(stream)] = time.monotonic()
         try:
             while time.monotonic() < stop:
                 try:
@@ -78,13 +92,17 @@ def attacker():
         except OSError:
             count("closed")
         finally:
-            count("held", -1)
+            with lock:
+                waiting.pop(id(stream), None)
+            count("open", -1)
             stream.close()
 
 
 threads = [threading.Thread(target=attacker, daemon=True) for _ in range(connections)]
+threads.append(threading.Thread(target=unanswered, daemon=True))
 for thread in threads:
     thread.start()
 for thread in threads:
     thread.join(seconds + 35)
+del counts["open"]
 print(json.dumps(counts, sort_keys=True), flush=True)

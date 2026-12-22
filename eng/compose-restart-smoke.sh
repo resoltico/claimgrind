@@ -852,8 +852,20 @@ verify_front_tls() {
 
 # One host holding hundreds of slow requests takes only its own share of the front, which drops
 # them for their data rate, while another client keeps being answered.
+# GET /api/session without a contract header: the route's own answer, after the client share.
+session_answer() {
+  curl --silent --output "$1" --write-out '%{http_code}' --max-time 5 \
+    --cacert "${config}/ca.pem" "https://localhost:${web_port}/api/session" || true
+}
+
 verify_client_share() {
-  local web network summary status statuses=() attack
+  local web network summary status statuses=() attack index=0 contract
+  contract='{"hostFailure":{"code":"CONTRACT_MISMATCH","phase":"NOT_STARTED"}}'
+  if [[ "$(session_answer "${work}/session-baseline.json")" != 409 \
+      || "$(cat "${work}/session-baseline.json")" != "${contract}" ]]; then
+    printf 'Without load, GET /api/session must answer 409 %s.\n' "${contract}" >&2
+    return 1
+  fi
   web="$("${compose[@]}" ps --quiet web)"
   network="$(networks_of "${web}" | head -n 1)"
   cp "${config}/ca.pem" "${work}/slow-ca.pem"
@@ -865,21 +877,24 @@ verify_client_share() {
     >"${work}/slow-clients.json" 2>"${work}/slow-clients.err" &
   attack=$!
   sleep 8
-  for _ in $(seq 1 10); do
-    statuses+=("$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 \
-      --cacert "${config}/ca.pem" "https://localhost:${web_port}/api/session" || true)")
+  for index in $(seq 1 10); do
+    statuses+=("$(session_answer "${work}/session-${index}.json")")
     sleep 2
   done
   wait "${attack}"
   summary="$(cat "${work}/slow-clients.json")"
+  index=0
   for status in "${statuses[@]}"; do
-    if [[ "${status}" == 429 || "${status}" == 000 ]]; then
-      printf 'Another client got %s while one host held slow requests: %s; %s\n' "${status}" "${statuses[*]}" "${summary}" >&2
+    index=$((index + 1))
+    if [[ "${status}" != 409 || "$(cat "${work}/session-${index}.json")" != "${contract}" ]]; then
+      printf 'Another client got %s, not the unloaded answer, while one host held slow requests: %s; %s\n' \
+        "${status}" "${statuses[*]}" "${summary}" >&2
       return 1
     fi
   done
-  if ! python3 -I -c 'import json,sys; c=json.loads(sys.argv[1]); sys.exit(0 if c["refused"] > 0 and c["closed"] > 0 and c["other"] == 0 else 1)' "${summary}"; then
-    printf 'The front must refuse and drop the slow host, and answer it nothing else: %s\n' "${summary}" >&2
+  # mostUnanswered counts requests the front admitted and held; its share per client is 32.
+  if ! python3 -I -c 'import json,sys; c=json.loads(sys.argv[1]); sys.exit(0 if c["refused"] > 0 and c["closed"] > 0 and c["other"] == 0 and 0 < c["mostUnanswered"] <= 32 else 1)' "${summary}"; then
+    printf 'The front must hold at most 32 of the slow host, refuse and drop the rest, and answer it nothing else: %s\n' "${summary}" >&2
     return 1
   fi
   echo "Another client was answered (${statuses[*]}) while one host held slow requests: ${summary}"
