@@ -1,7 +1,11 @@
 namespace ClaimGrind.RecordFormat
 
 open ClaimGrind.ValueFormat
+open System
+open System.Buffers
+open System.Buffers.Binary
 open System.Security.Cryptography
+open System.Text
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Changes
 open ClaimGrind.Json
@@ -44,56 +48,88 @@ module OperationRoot =
         effectValues root
         |> List.map (fun (index, value) -> index, CanonicalWriter.bytes value)
 
-    let private bytes (value: OperationStructure) =
+    /// The operation hash: SHA-256 over the same frames OperationFrames defines, appended in order
+    /// without building the framed bytes.
+    let private hash (value: OperationStructure) =
         let header = value.Header
+        use sha = IncrementalHash.CreateHash HashAlgorithmName.SHA256
+        let scratch = Array.zeroCreate<byte> 16
+        let encoded = ArrayBufferWriter<byte>(1024)
 
-        Array.concat
-            [
-                OperationFrames.text "ClaimGrind.Operation"
-                OperationFrames.u32 (uint32 InstallationFormat.Current)
-                OperationFrames.text InstallationFormat.Identity
-                OperationFrames.uuid header.InstallationId
-                OperationFrames.i64 (Sequence.value header.Sequence)
-                EntryHash.toBytes header.PreviousHash
-                OperationFrames.uuid (OperationId.value header.OperationId)
-                (match header.Authority with
-                 | Authority.Actor actor ->
-                     Array.append [| 1uy |] (OperationFrames.uuid (ActorId.value actor))
-                 | Authority.Operator -> [| 2uy |])
-                OperationFrames.i64 header.RecordedAt.UtcTicks
-                (match header.BusinessDate with
-                 | None -> [| 0uy |]
-                 | Some date -> Array.append [| 1uy |] (OperationFrames.u32 (uint32 date.DayNumber)))
-                OperationFrames.text (TaskId.token value.Task)
-                BindingCodecs.binding.Write value.Binding
-                |> CanonicalWriter.bytes
-                |> OperationFrames.frame
-                InputMapCodecs.stored.Write value.Retained
-                |> CanonicalWriter.bytes
-                |> OperationFrames.frame
-                OperationFrames.u32 (uint32 value.Effects.Length)
-                value.Effects
-                |> List.mapi (fun index effect ->
-                    Array.append
-                        (OperationFrames.u32 (uint32 index))
-                        ((OperationPublicCodecs.effect header index).Write effect
-                         |> CanonicalWriter.bytes
-                         |> OperationFrames.frame))
-                |> Array.concat
-                OperationFrames.u32 (uint32 value.Compartments.Length)
-                value.Compartments
-                |> List.map (fun compartment ->
-                    Array.append
-                        (CompartmentDescriptor.bytes compartment.Descriptor
-                         |> OperationFrames.frame)
-                        compartment.Commitment)
-                |> Array.concat
-            ]
+        let u32 (number: uint32) =
+            BinaryPrimitives.WriteUInt32BigEndian(scratch.AsSpan(0, 4), number)
+            sha.AppendData(scratch, 0, 4)
+
+        let i64 (number: int64) =
+            BinaryPrimitives.WriteInt64BigEndian(scratch.AsSpan(0, 8), number)
+            sha.AppendData(scratch, 0, 8)
+
+        let tag (value: byte) =
+            scratch[0] <- value
+            sha.AppendData(scratch, 0, 1)
+
+        let uuid (value: Guid) =
+            let mutable written = 0
+
+            if not (value.TryWriteBytes(scratch.AsSpan(), true, &written)) then
+                invalidOp "A UUID is sixteen bytes."
+
+            sha.AppendData(scratch, 0, 16)
+
+        let framed (bytes: byte array) =
+            u32 (uint32 bytes.Length)
+            sha.AppendData bytes
+
+        let canonical json =
+            encoded.Clear()
+            CanonicalWriter.writeTo encoded json
+            u32 (uint32 encoded.WrittenCount)
+            sha.AppendData encoded.WrittenSpan
+
+        framed (Encoding.UTF8.GetBytes "ClaimGrind.Operation")
+        u32 (uint32 InstallationFormat.Current)
+        framed (Encoding.UTF8.GetBytes InstallationFormat.Identity)
+        uuid header.InstallationId
+        i64 (Sequence.value header.Sequence)
+        sha.AppendData(EntryHash.toBytes header.PreviousHash)
+        uuid (OperationId.value header.OperationId)
+
+        match header.Authority with
+        | Authority.Actor actor ->
+            tag 1uy
+            uuid (ActorId.value actor)
+        | Authority.Operator -> tag 2uy
+
+        i64 header.RecordedAt.UtcTicks
+
+        match header.BusinessDate with
+        | None -> tag 0uy
+        | Some date ->
+            tag 1uy
+            u32 (uint32 date.DayNumber)
+
+        framed (Encoding.UTF8.GetBytes(TaskId.token value.Task))
+        canonical (BindingCodecs.binding.Write value.Binding)
+        canonical (InputMapCodecs.stored.Write value.Retained)
+        u32 (uint32 value.Effects.Length)
+
+        value.Effects
+        |> List.iteri (fun index effect ->
+            u32 (uint32 index)
+            canonical ((OperationPublicCodecs.effect header index).Write effect))
+
+        u32 (uint32 value.Compartments.Length)
+
+        for compartment in value.Compartments do
+            framed (CompartmentDescriptor.bytes compartment.Descriptor)
+            sha.AppendData compartment.Commitment
+
+        sha.GetHashAndReset()
 
     let private bind structure =
         {
             StructureValue = structure
-            HashValue = bytes structure |> SHA256.HashData |> EntryHash.ofBytes |> Option.get
+            HashValue = hash structure |> EntryHash.ofBytes |> Option.get
         }
 
     let private declared (structure: OperationStructure) =

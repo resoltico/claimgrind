@@ -1,5 +1,7 @@
 namespace ClaimGrind.RecordFormat
 
+open System
+open System.Buffers
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Changes
 open ClaimGrind.Json
@@ -162,7 +164,10 @@ module RetainedOperation =
 
                     Codec.decode Compartment.MaximumContentBytes codec payload
                     |> Result.bind (fun value ->
-                        if codec.Write value |> CanonicalWriter.bytes = payload then
+                        let encoded = ArrayBufferWriter<byte>(payload.Length)
+                        CanonicalWriter.writeTo encoded (codec.Write value)
+
+                        if encoded.WrittenSpan.SequenceEqual(ReadOnlySpan payload) then
                             Ok value
                         else
                             Error

@@ -670,7 +670,11 @@ module internal Fold =
                                             ReportDates = dates
                                             Head = record.Root.Position
                                             Accepted = Set.add header.OperationId next.Accepted
-                                            Nonces = Set.union state.Nonces (Set.ofList nonces)
+                                            Nonces =
+                                                List.fold
+                                                    (fun set nonce -> Set.add nonce set)
+                                                    state.Nonces
+                                                    nonces
                                             Missing = missing
                                             Present = present
                                         }))))
