@@ -291,6 +291,41 @@ let tests =
                     "The held line covers both outages it counts"
             }
 
+            test "a held identity trust line keeps every cause it counts" {
+                let clock = SetClock(DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero))
+                use writer = new StringWriter()
+                use _log = SecurityEventLog.attach clock writer
+
+                let lost cause =
+                    SecurityEvents.reportWith
+                        SecurityEvent.IdentityTrustLost
+                        [ ClaimGrind.Application.SecurityEventDetail.IdentityTrust cause ]
+
+                // The first loss opens the window; the next two wait for it to end.
+                lost IdentityTrustCause.KeysInvalid
+                lost IdentityTrustCause.IssuerChanged
+                lost IdentityTrustCause.DiscoveryNotFound
+                clock.Now <- clock.Now + SecurityEventLog.interval
+                clock.Tick()
+
+                let written =
+                    writer.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                    |> Array.map (fun line ->
+                        use document = JsonDocument.Parse line
+                        let root = document.RootElement
+
+                        root.GetProperty("count").GetInt64(),
+                        [
+                            for detail in root.GetProperty("details").EnumerateArray() ->
+                                detail.GetProperty("cause").GetString()
+                        ])
+
+                Expect.equal
+                    written
+                    [| 1L, [ "KEYS_INVALID" ]; 2L, [ "ISSUER_CHANGED"; "DISCOVERY_NOT_FOUND" ] |]
+                    "A later cause does not hide an earlier one"
+            }
+
             test "a lost identity trust names its cause" {
                 let clock = SetClock(DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero))
                 use writer = new StringWriter()

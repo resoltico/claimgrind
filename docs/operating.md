@@ -1423,7 +1423,8 @@ recovery witness stops answering and `WITNESS_RECOVERED` once when it answers ag
 `durationMs` and `refused`, the replies refused or sent unanchored meanwhile; a line that covers
 several recoveries adds them up. `PEER_SHARES_WRITER_USER` is written once at startup when the
 admitted front user is the writer's own. `IDENTITY_TRUST_LOST` is written once each time issuer
-discovery or signing keys the writer had trusted are refused, with `cause` one of
+discovery or signing keys the writer had trusted are refused; its `details` give each distinct
+`cause` the line counts, in the order first seen, one of
 `DISCOVERY_NOT_FOUND` (such as a lost realm), `DISCOVERY_REFUSED`, `ISSUER_CHANGED`,
 `METADATA_INVALID`, `KEYS_REFUSED`, `KEYS_INVALID` or `TLS_REFUSED`; trust established again resets
 it. Alert on `ACCESS_REQUEST_UNVERIFIED`, `WITNESS_UNAVAILABLE`, `IDENTITY_TRUST_LOST` and

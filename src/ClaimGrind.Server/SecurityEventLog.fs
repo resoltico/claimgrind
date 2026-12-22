@@ -68,10 +68,19 @@ module internal SecurityEventLog =
                 |}
 
     /// A check lists everything it knows each time, so its latest details replace earlier ones.
-    /// Each outage is reported once, so held ones add up.
+    /// Each outage is reported once, so held ones add up. Each loss of identity trust names its
+    /// own cause, so a held line keeps every distinct cause in the order first seen: a later cause
+    /// must not hide an earlier one, such as a changed issuer followed by a missing one.
     let private combine held reported =
+        let identityTrust =
+            List.forall (function
+                | SecurityEventDetail.IdentityTrust _ -> true
+                | _ -> false)
+
         match held, reported with
         | held, [] -> held
+        | held, reported when identityTrust held && identityTrust reported ->
+            held @ (reported |> List.filter (fun detail -> not (List.contains detail held)))
         | [ SecurityEventDetail.WitnessOutage(earlier, refused) ],
           [ SecurityEventDetail.WitnessOutage(later, more) ] ->
             [ SecurityEventDetail.WitnessOutage(earlier + later, refused + more) ]
