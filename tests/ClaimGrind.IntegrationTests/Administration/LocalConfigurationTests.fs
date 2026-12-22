@@ -149,7 +149,7 @@ let private admittedOwner directory =
             "postgres"
             "witness"
             "identity"
-            "identity/realm"
+            "identity-import"
             "identity-db"
             "writer"
             "front"
@@ -186,7 +186,7 @@ let private admittedOwner directory =
     use realm =
         JsonDocument.Parse(
             File.ReadAllText(
-                Path.Combine(configuration directory, "identity/realm/claimgrind.json")
+                Path.Combine(configuration directory, "identity-import/claimgrind.json")
             )
         )
 
@@ -538,6 +538,82 @@ let private assertBootstrapSecret (document: JsonDocument) =
                     outside
                     $"The {service.Name} service cannot access the bootstrap secret"
 
+/// The realm reaches Keycloak only through the one-shot import; databases count as healthy only once
+/// their real server answers on TCP; the writer starts after the witness.
+let private assertStartOrder (services: JsonElement) =
+    let condition (service: string) (dependency: string) =
+        match services.GetProperty(service).GetProperty("depends_on").TryGetProperty dependency with
+        | true, entry -> entry.GetProperty("condition").GetString()
+        | _ -> null
+
+    let strings (element: JsonElement) =
+        element.EnumerateArray()
+        |> Seq.map (fun item -> item.GetString() |> nonNull)
+        |> List.ofSeq
+
+    let volumes (service: string) =
+        services.GetProperty(service).GetProperty("volumes").EnumerateArray()
+        |> List.ofSeq
+
+    let source (volume: JsonElement) =
+        match volume.TryGetProperty "source" with
+        | true, value ->
+            Path.GetFileName(value.GetString() |> nonNull |> Path.TrimEndingDirectorySeparator)
+        | _ -> ""
+
+    Expect.equal
+        (condition "writer" "witness")
+        "service_healthy"
+        "The writer waits for a healthy witness"
+
+    Expect.equal
+        (condition "identity" "identity-import")
+        "service_completed_successfully"
+        "Keycloak starts only after the realm import succeeded"
+
+    let identity = services.GetProperty "identity"
+
+    Expect.isFalse
+        (strings (identity.GetProperty "command")
+         |> List.exists (fun argument -> argument.Contains("import", StringComparison.Ordinal)))
+        "Keycloak never imports a realm at startup"
+
+    for volume in volumes "identity" do
+        Expect.notEqual
+            (source volume)
+            "identity-import"
+            "Keycloak does not mount the import directory"
+
+        Expect.notEqual
+            (volume.GetProperty("target").GetString())
+            "/opt/keycloak/data/import"
+            "Keycloak has no import directory"
+
+    let importer = services.GetProperty "identity-import"
+
+    Expect.equal
+        (importer.GetProperty("user").GetString())
+        "1000"
+        "The import runs as the realm file's owner"
+
+    Expect.equal (importer.GetProperty("restart").GetString()) "no" "The import runs once per start"
+
+    let writable =
+        volumes "identity-import"
+        |> List.filter (fun volume ->
+            match volume.TryGetProperty "read_only" with
+            | true, value -> not (value.GetBoolean())
+            | _ -> true)
+        |> List.map source
+
+    Expect.equal writable [ "identity-import" ] "The import may delete only its own file"
+
+    for service, database in [ "witness", "witness"; "identity-db", "keycloak" ] do
+        Expect.equal
+            (strings (services.GetProperty(service).GetProperty("healthcheck").GetProperty "test"))
+            [ "CMD"; "pg_isready"; "-h"; "127.0.0.1"; "-U"; "postgres"; "-d"; database ]
+            $"{service} is healthy only once its server answers on TCP"
+
 let private composePaths directory =
     async {
         let root = ClaimGrind.TestSupport.RepositoryRoot.find ()
@@ -585,6 +661,7 @@ let private composePaths directory =
                 $"{service} does not wait on administration"
 
         assertFront services
+        assertStartOrder services
 
         let production = Path.Combine(root, "deployment/production")
 
@@ -763,12 +840,28 @@ let private lineBreaks directory =
 
 let private printedStart directory (output: string) =
     async {
-        let prefix = "Start in Bash: "
+        let lines = output.Split '\n'
 
-        let command =
-            output.Split '\n'
-            |> Array.find (fun line -> line.StartsWith(prefix, StringComparison.Ordinal))
-            |> fun line -> line.Substring prefix.Length
+        let printed (prefix: string) =
+            lines
+            |> Array.findIndex (fun line -> line.StartsWith(prefix, StringComparison.Ordinal))
+            |> fun index -> index, lines[index].Substring prefix.Length
+
+        // The documented sequence: build and initialize through the named service, then start.
+        let initializeAt, initialize = printed "Initialize in Bash: "
+        let startAt, command = printed "Start in Bash: "
+        Expect.isLessThan initializeAt startAt "Initialization is printed before the start"
+
+        Expect.isTrue
+            (initialize.EndsWith(" run --build --rm administration", StringComparison.Ordinal))
+            "Initialization builds and runs the administration service once"
+
+        Expect.isTrue (command.EndsWith(" up -d", StringComparison.Ordinal)) "The start only starts"
+
+        Expect.equal
+            (initialize.Substring(0, initialize.Length - " run --build --rm administration".Length))
+            (command.Substring(0, command.Length - " up -d".Length))
+            "Both commands name the same configuration"
 
         let start = ProcessStartInfo("bash", UseShellExecute = false)
         start.RedirectStandardOutput <- true
@@ -814,8 +907,68 @@ let private producerRoundtrip () =
             Directory.Delete(directory, true)
     }
 
+/// The streaming credential is written for two readers that each own their copy: the front its
+/// key and the edge its header file. The script prints both hand-overs and refuses a privileged or
+/// shared front account.
+let private correlationOwnership () =
+    async {
+        let directory = Directory.CreateTempSubdirectory("claimgrind-correlation-").FullName
+
+        let script =
+            Path.Combine(
+                ClaimGrind.TestSupport.RepositoryRoot.find (),
+                "deployment/streaming/configure-correlation.sh"
+            )
+
+        let run target (frontUid: string) =
+            let start = ProcessStartInfo("bash", UseShellExecute = false)
+            start.RedirectStandardOutput <- true
+            start.RedirectStandardError <- true
+            start.ArgumentList.Add script
+            start.ArgumentList.Add target
+            start.ArgumentList.Add frontUid
+            AdministrationProcess.execute start |> Async.AwaitTask
+
+        try
+            let target = Path.Combine(directory, "edge credential")
+            let! code, output, _ = run target "64980"
+            Expect.equal code 0 "The credential is generated"
+
+            for file in [ "edge.key"; "headers.conf" ] do
+                Expect.equal
+                    (File.GetUnixFileMode(Path.Combine(target, file)))
+                    (UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
+                    $"{file} has mode 0600"
+
+            let quoted file =
+                Path.Combine(target, file).Replace(" ", "\\ ")
+
+            let key = quoted "edge.key"
+            let headers = quoted "headers.conf"
+
+            Expect.equal
+                (output.Trim())
+                $"As root, give the front its key and the edge its header file: chown 64980 {key} && chown 101:101 {headers}"
+                "The front's account receives the key and the edge's the header file"
+
+            for refused in [ "0"; "101"; "front"; "-1"; "4294967295" ] do
+                let refusedTarget = Path.Combine(directory, "refused " + refused)
+                let! code, _, _ = run refusedTarget refused
+                Expect.equal code 2 $"Front account {refused} is refused"
+                Expect.isFalse (Directory.Exists refusedTarget) "A refused account writes nothing"
+        finally
+            Directory.Delete(directory, true)
+    }
+
 [<Tests>]
 let tests =
-    testCaseAsync
-        "local configuration producer emits an admitted owner input"
-        (producerRoundtrip ())
+    testList
+        "local configuration"
+        [
+            testCaseAsync
+                "local configuration producer emits an admitted owner input"
+                (producerRoundtrip ())
+            testCaseAsync
+                "streaming correlation credential belongs to its readers"
+                (correlationOwnership ())
+        ]

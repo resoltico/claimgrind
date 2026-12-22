@@ -1133,9 +1133,9 @@ Set `CLAIMGRIND_PROXY_TLS_NAME` to the DNS name in the ClaimGrind server certifi
 on `CLAIMGRIND_HOST_PORT` and preserves the configured public Host through verified upstream TLS.
 Set the production port and bind address explicitly.
 
-Run `bash deployment/streaming/configure-correlation.sh NEW_DIRECTORY` as the account that owns
-the front inputs (`CLAIMGRIND_FRONT_UID`), then, as root, give `headers.conf` in it to UID 101, as
-the script prints; the edge cannot read it otherwise. Set `CLAIMGRIND_EDGE_CORRELATION_DIR` to that private directory. The edge replaces
+Run `bash deployment/streaming/configure-correlation.sh NEW_DIRECTORY FRONT_UID` with the value of
+`CLAIMGRIND_FRONT_UID`, then, as root, run the `chown` commands it prints: `edge.key` goes to the front
+and `headers.conf` to UID 101, and neither can read the credential otherwise. Set `CLAIMGRIND_EDGE_CORRELATION_DIR` to that private directory. The edge replaces
 both correlation headers. The front checks the shared credential before logging the edge-generated
 identifier. Match `edgeRequestId` in front and edge logs, including gateway failures that already
 reached the front, then the front's `correlation` to the writer's `frontCorrelation`. A connection failure before the host receives the request has only an edge record.

@@ -112,8 +112,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     networks: [storage]
     pids_limit: 256
+    # Initialization runs a server on the socket alone; TCP answers only once the real one runs.
     healthcheck:
-      test: [CMD, pg_isready, -h, /var/run/postgresql, -U, postgres, -d, witness]
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, witness]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -159,8 +160,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     networks: [identity-storage]
     pids_limit: 256
+    # Initialization runs a server on the socket alone; TCP answers only once the real one runs.
     healthcheck:
-      test: [CMD, pg_isready, -h, /var/run/postgresql, -U, postgres, -d, keycloak]
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, keycloak]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -188,7 +190,6 @@ services:
       - --https-certificate-file=/etc/claimgrind-identity/server.pem
       - --https-certificate-key-file=/etc/claimgrind-identity/server.key
       - --hostname=https://identity.localhost:${CLAIMGRIND_IDENTITY_PORT:-5444}
-      - --import-realm
     # The identity provider shares no network with either ClaimGrind database.
     networks:
       identity:
@@ -200,12 +201,6 @@ services:
       - type: bind
         source: ${CLAIMGRIND_CONFIG_DIR}/identity
         target: /etc/claimgrind-identity
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${CLAIMGRIND_CONFIG_DIR}/identity/realm
-        target: /opt/keycloak/data/import
         read_only: true
         bind:
           create_host_path: false
@@ -232,7 +227,52 @@ services:
     depends_on:
       identity-db:
         condition: service_healthy
+      identity-import:
+        condition: service_completed_successfully
     restart: unless-stopped
+
+  # Imports the generated realm into the identity database once, then deletes the file and its
+  # client secrets. It runs as the file's owner; later starts find no file and exit at once.
+  identity-import:
+    image: ${CLAIMGRIND_COMPOSE_PROJECT}-identity
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile
+      target: identity
+    user: "1000"
+    mem_limit: 2g
+    pids_limit: 512
+    entrypoint: [/bin/bash, -ec]
+    command:
+      - >-
+        realm=/opt/claimgrind-identity-import/claimgrind.json;
+        if [[ -e "$$realm" ]]; then
+        /opt/keycloak/bin/kc.sh --config-file=/etc/claimgrind-identity/keycloak.conf import --optimized --file "$$realm" --override false;
+        rm -- "$$realm";
+        fi
+    networks: [identity-storage]
+    volumes:
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR}/identity
+        target: /etc/claimgrind-identity
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CLAIMGRIND_CONFIG_DIR}/identity-import
+        target: /opt/claimgrind-identity-import
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+      - /opt/keycloak/data:rw,nosuid,nodev,size=64m,uid=1000,gid=0,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      identity-db:
+        condition: service_healthy
+    restart: "no"
 
   # Only an explicit `run` reaches the administration login; `up` never starts it.
   administration:
@@ -340,6 +380,8 @@ services:
     pids_limit: 1024
     depends_on:
       postgres:
+        condition: service_healthy
+      witness:
         condition: service_healthy
       identity:
         condition: service_healthy

@@ -281,6 +281,31 @@ verify_database_containers() {
   echo 'PostgreSQL and the witness run as postgres with read-only roots.'
 }
 
+# The one-shot import loaded the realm and deleted its file; Keycloak neither mounts the import
+# directory nor imports at startup.
+verify_realm_import() {
+  local importer identity
+  importer="$("${compose[@]}" ps --all --quiet identity-import)"
+  identity="$("${compose[@]}" ps --quiet identity)"
+  if [[ "$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}} {{.Config.User}}' "${importer}")" != 'exited 0 1000' ]]; then
+    printf 'The realm import must run once as the file owner and succeed.\n' >&2
+    return 1
+  fi
+  # The directory belongs to the importer, so only root may look inside it on a Linux host.
+  if ! docker run --rm --pull never --network none --user 0 --read-only \
+      --mount "type=bind,source=${config}/identity-import,target=/import,readonly" \
+      --entrypoint /bin/sh "${postgres_image}" -c 'test -d /import && test ! -e /import/claimgrind.json'; then
+    printf 'The realm import left its file and client secrets behind.\n' >&2
+    return 1
+  fi
+  if docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' "${identity}" | grep -F 'identity-import' \
+      || docker inspect --format '{{json .Config.Cmd}}' "${identity}" | grep -F 'import'; then
+    printf 'Keycloak must neither mount the import directory nor import at startup.\n' >&2
+    return 1
+  fi
+  echo 'The realm was imported once and its file deleted; Keycloak never reads the import directory.'
+}
+
 # The front runs as its own user with no storage login, key, key ring or identity secret.
 verify_front_isolation() {
   local web front_uid
@@ -657,6 +682,7 @@ verify_cold_identity_dependency() {
 verify_database_owner
 verify_database_network
 verify_database_containers
+verify_realm_import
 verify_front_isolation
 verify_owner_commands
 verify_cold_identity_dependency
@@ -668,16 +694,13 @@ verify_front_tls
 verify_privileged_refusal
 verify_container_settings identity 512
 verify_container_settings identity-db 256
+verify_container_settings identity-import 512
 # Administration runs only as a one-off; keep one stopped run to inspect its settings.
 administration_probe="${evaluation_project}-administration-settings"
 "${compose[@]}" run --no-deps -T --name "${administration_probe}" administration status >/dev/null
 verify_container_settings administration 256 "${administration_probe}"
 docker rm "${administration_probe}" >/dev/null
 
-# Keycloak keeps the realm in its database; the import file, with its client secrets, can go.
-docker run --rm --network none --user 0 --read-only \
-  --mount "type=bind,source=${config}/identity/realm,target=/realm" \
-  --entrypoint /bin/rm "${postgres_image}" /realm/claimgrind.json
 "${compose[@]}" down --timeout 20
 start
 restarted_installation="$(set -e; installation_id INITIALIZATION_SKIPPED)"

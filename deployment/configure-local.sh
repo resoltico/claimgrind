@@ -59,7 +59,7 @@ mkdir -m 700 "${configuration}/key-ring"
 openssl rand -out "${configuration}/data.key" 32
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "${configuration}/ledger.key" 2>/dev/null
 # Each directory is handed to the one service user that reads it; no other user may list it.
-for directory in postgres witness identity identity/realm identity-db writer front administration; do mkdir -m 700 "${configuration}/${directory}"; done
+for directory in postgres witness identity identity-import identity-db writer front administration; do mkdir -m 700 "${configuration}/${directory}"; done
 openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 31 -subj '/CN=ClaimGrind local evaluation CA' \
   -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
   -addext 'nameConstraints=critical,permitted;DNS:localhost,permitted;DNS:postgres,permitted;DNS:witness,permitted;DNS:identity-db,excluded;DNS:.postgres,excluded;DNS:.witness,excluded;DNS:.identity-db' \
@@ -146,7 +146,9 @@ db-url=jdbc:postgresql://identity-db:5432/keycloak?sslmode=verify-full&sslrootce
 db-username=keycloak
 db-password=${identity_database}
 CONF
-cat >"${configuration}/identity/realm/claimgrind.json" <<JSON
+# The realm, with its client secrets, is read once: the identity-import service imports it into
+# the identity database and deletes it. Keycloak itself never mounts this directory.
+cat >"${configuration}/identity-import/claimgrind.json" <<JSON
 {"realm":"claimgrind","enabled":true,"sslRequired":"all","loginWithEmailAllowed":false,"displayName":"ClaimGrind","loginTheme":"claimgrind","internationalizationEnabled":true,"supportedLocales":["en","lv","ar","ko","zh-Hans","zh-Hant","ja","es","de"],"defaultLocale":"en","bruteForceProtected":true,"bruteForceStrategy":"MULTIPLE","failureFactor":10,"waitIncrementSeconds":60,"maxFailureWaitSeconds":900,"maxDeltaTimeSeconds":43200,"quickLoginCheckMilliSeconds":1000,"minimumQuickLoginWaitSeconds":60,"permanentLockout":false,"passwordPolicy":"length(15) and maxLength(128) and notUsername and notEmail and passwordHistory(5)","otpPolicyType":"totp","otpPolicyAlgorithm":"HmacSHA1","otpPolicyDigits":6,"otpPolicyPeriod":30,"otpPolicyCodeReusable":false,"clients":[
 {"clientId":"claimgrind-web","enabled":true,"publicClient":false,"fullScopeAllowed":false,"secret":"${web_secret}","standardFlowEnabled":true,"directAccessGrantsEnabled":false,"redirectUris":["https://localhost:${web_port}${sign_in_callback}"],"attributes":{"pkce.code.challenge.method":"S256","post.logout.redirect.uris":"https://localhost:${web_port}/"}},
 {"clientId":"claimgrind-cli","enabled":true,"publicClient":true,"fullScopeAllowed":false,"standardFlowEnabled":true,"directAccessGrantsEnabled":false,"redirectUris":["http://127.0.0.1"],"attributes":{"pkce.code.challenge.method":"S256"},"protocolMappers":[{"name":"api","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper","config":{"included.custom.audience":"claimgrind-api","id.token.claim":"false","access.token.claim":"true"}},{"name":"claimgrind-principal","protocol":"openid-connect","protocolMapper":"oidc-hardcoded-claim-mapper","config":{"claim.name":"claimgrind_principal","claim.value":"human","jsonType.label":"String","id.token.claim":"false","access.token.claim":"true"}}]},
@@ -231,12 +233,11 @@ mount_configuration="${configuration//\"/\"\"}"
 docker run --rm --name "${project}-permissions" --label claimgrind.configuration="${project}" \
   --network none --read-only --mount "type=bind,\"source=${mount_configuration}\",target=/config" \
   --user 0 --entrypoint /bin/sh "${postgres_image}" \
-  -c "set -eu; chown -R 999:999 /config/postgres /config/witness /config/identity-db; chown -R 1000:1000 /config/identity; chown -R ${front_uid}:${claimgrind_gid} /config/front"
+  -c "set -eu; chown -R 999:999 /config/postgres /config/witness /config/identity-db; chown -R 1000:1000 /config/identity /config/identity-import; chown -R ${front_uid}:${claimgrind_gid} /config/front"
 unset superuser_password admin_password runtime_password auditor_password witness_superuser witness_admin witness_runtime identity_superuser identity_database web_secret service_secret owner_login
 printf 'Created fresh local configuration. Username: owner. Password file: %s/owner-login.password\n' "${configuration}"
 printf 'The password is temporary: the first sign-in replaces it and enrols an authenticator app.\n'
-printf 'After the first start, delete %s/identity/realm/claimgrind.json; Keycloak keeps the realm in its database.\n' "${configuration}"
 printf 'Use the isolated browser profile and public CA. Leaf certificates expire after 30 days.\n'
 printf 'CLI setup in Bash\nclaimgrind() { XDG_CONFIG_HOME=%q XDG_STATE_HOME=%q command claimgrind "$@"; }\nclaimgrind configure --show\n' \
   "${configuration}/cli" "${configuration}/cli-state"
-printf 'Prepare source: bash eng/source-archive.sh SOURCE.tar.gz\nStart in Bash: docker compose --env-file %q -f deployment/compose.yaml up --build -d\n' "${configuration}/compose.env"
+printf 'Prepare source: bash eng/source-archive.sh SOURCE.tar.gz\nInitialize in Bash: docker compose --env-file %q -f deployment/compose.yaml run --build --rm administration\nStart in Bash: docker compose --env-file %q -f deployment/compose.yaml up -d\n' "${configuration}/compose.env" "${configuration}/compose.env"

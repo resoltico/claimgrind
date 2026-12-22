@@ -22,6 +22,7 @@
 - Reach the server over TLS 1.3, or TLS 1.2 with an ECDHE AEAD suite: the Linux front refuses other suites, TLS 1.1 and HTTP/3.
 - Run `serve` and `serve-writer` as an unprivileged user; both refuse root with `PRIVILEGED_PROCESS`.
 - Give the streaming edge's TLS directory and correlation `headers.conf` to UID 101: the edge runs as `nginx` with no capabilities and a read-only root.
+- Pass `CLAIMGRIND_FRONT_UID` to `configure-correlation.sh` and run the `chown` it prints, which gives `edge.key` to the front; otherwise the front cannot read it.
 - Reserve one more pooled connection for the ledger anchor: `2 * CORE_PERMITS + 7` on the primary (15 by default) and 6 on the witness; smaller pools are refused at startup.
 - Handle HTTP 202 [`COMMITTED_UNANCHORED`](docs/integrating.md#operation-lookup) by sending the same request again after `Retry-After`: the change is recorded but not yet witnessed.
 
@@ -44,6 +45,7 @@
 - `verify` no longer needs administration authority; any login that owns nothing may run it, including `claimgrind_auditor`.
 - Witness administration can [correct a witness anchor](docs/operating.md#correcting-a-witness-anchor), stating the disclosure trail position kept; the witness records each correction permanently.
 - `verify` lists each gap restore as `HISTORY_GAP_ACCEPTED` and each anchor correction as `ANCHOR_CORRECTED`, with the disclosure positions it waived; the writer logs both too.
+- Evaluation Compose starts the writer once the witness is healthy, and the witness and identity database count as healthy only once their real server listens.
 - `verify` and the writer's startup replay take time proportional to ledger length and check signatures and decryption on several cores; findings are unchanged.
 
 ### Fixed
@@ -83,6 +85,7 @@
 - After an anchor correction or gap restore, `verify` keeps checking the earlier disclosure trail up to the position kept, so neither can hide a removed event.
 - The evaluation witness admits only its two logins over TLS, both databases log each connection, and the identity provider shares no network with them.
 - The evaluation identity provider requires 15-character passwords, runs read-only without its admin console, and reaches its database only over channel-bound TLS.
+- A one-shot `identity-import` service loads the evaluation realm and deletes its file and client secrets; Keycloak no longer mounts or imports realms at startup.
 - The session cookie is `SameSite=Strict`, responses send COEP `require-corp`, and HSTS covers a public origin's subdomains for two years and is not sent for `localhost`.
 - The streaming collector runs read-only without capabilities, and the edge offers TLS 1.2 only with forward-secret AEAD suites.
 

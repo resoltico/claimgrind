@@ -58,7 +58,8 @@ database refuses initialization; inspect `claimgrind-server status` after an unc
 
 Require a successful initializer exit before `up`, then a healthy Web service; repeat `ps -a` while startup is in progress.
 Web is the HTTPS front; the `writer` service holds the database logins, keys and sign-in, and Web
-relays to it. The evaluation Compose startup waits for the identity provider before starting the writer. The HTTPS host
+relays to it. The evaluation Compose startup waits for the witness and the identity provider before starting the writer;
+`identity-import` stays listed as exited once it has loaded the realm. The HTTPS host
 reports local readiness separately from [identity readiness](operating.md#access-review-and-sessions).
 PostgreSQL has no host port and the identity management listener listens on container loopback. The service uses a read-only root/configuration, bounded temporary
 storage and a protected persistent key ring. Tickets live in PostgreSQL.
@@ -145,9 +146,9 @@ That password is temporary. At the first sign-in the identity provider asks for 
 at least 15 characters and has you enrol an authenticator app; every later sign-in asks for its
 six-digit code. Keep the new password in a password manager.
 
-The identity provider keeps the realm in its own PostgreSQL database after the first start. Once
-you have signed in, delete `identity/realm/claimgrind.json` from the configuration directory: it
-holds the client secrets and is not read again.
+At the first start the one-shot `identity-import` service loads the realm into the identity
+provider's own PostgreSQL database and deletes `identity-import/claimgrind.json`, which holds the
+client secrets. The identity provider never reads that directory itself.
 
 The evaluation owner already has installation-scope CASE_HANDLER, PAYMENT_RECORDER and DATA_STEWARD
 roles. Open Cases directly after sign-in. OWNER alone administers authority; the evaluation grants add
