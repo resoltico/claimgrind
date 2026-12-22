@@ -997,7 +997,9 @@ The writer logs `WITNESS_UNAVAILABLE` and `WITNESS_RECOVERED` as [security event
 and publishes the gauge `claimgrind.witness.available` as 1 or 0. In `storageFailure` records with
 dependency `Witness`, phase `Admission` means that every witness connection was busy for the whole
 budget, `Open` that no connection was made in time, and `Call` or `Commit` that an open one did not
-answer; `elapsedMs` states how long that phase ran. Each such lapse is its own record.
+answer; `elapsedMs` states how long that phase ran. Each such lapse is its own record. A lapse whose
+connection stays silent can be followed, tens of seconds later, by a `Cancelled` record for the same
+call when the provider gives the command up; it is not an operator cancellation.
 
 Use readiness to remove a host from traffic and liveness to detect a failed host. If multiple hosts
 lose readiness together while alive, check the shared register and witness before restarting hosts.
