@@ -67,24 +67,20 @@ module internal SecurityEventLog =
                     cause = IdentityTrustCause.token cause
                 |}
 
-    /// A check lists everything it knows each time, so its latest details replace earlier ones.
-    /// Each outage is reported once, so held ones add up. Each loss of identity trust names its
-    /// own cause, so a held line keeps every distinct cause in the order first seen: a later cause
-    /// must not hide an earlier one, such as a changed issuer followed by a missing one.
+    /// Each outage is reported once, so held ones add up. Every other detail names something a
+    /// check or an observation found, so a held line keeps each distinct one, by its whole record,
+    /// in the order first seen: what a later report no longer lists, such as an accepted gap
+    /// removed between two checks or an earlier cause of lost identity trust, stays visible. The
+    /// union never exceeds what the reports in one interval listed, which without this log's rate
+    /// limit would each have been written in full.
     let private combine held reported =
-        let identityTrust =
-            List.forall (function
-                | SecurityEventDetail.IdentityTrust _ -> true
-                | _ -> false)
-
         match held, reported with
         | held, [] -> held
-        | held, reported when identityTrust held && identityTrust reported ->
-            held @ (reported |> List.filter (fun detail -> not (List.contains detail held)))
         | [ SecurityEventDetail.WitnessOutage(earlier, refused) ],
           [ SecurityEventDetail.WitnessOutage(later, more) ] ->
             [ SecurityEventDetail.WitnessOutage(earlier + later, refused + more) ]
-        | _, reported -> reported
+        | held, reported ->
+            held @ (reported |> List.filter (fun detail -> not (List.contains detail held)))
 
     let private line event (count: int64) (correlation: Guid option) details =
         // Closed union tokens, counts, internally generated GUIDs, instants and ledger hashes only.

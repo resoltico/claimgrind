@@ -149,6 +149,102 @@ let tests =
                     "The first check is written at once; the held-back one carries its gaps at shutdown"
             }
 
+            test "a held gap line keeps a gap a later check no longer lists" {
+                let clock = SetClock(DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero))
+                use writer = new StringWriter()
+                let log = SecurityEventLog.attach clock writer
+
+                let gap activation reason =
+                    {
+                        Activation = activation
+                        ActivatedAt = DateTimeOffset(2026, 12, 20, 9, 30, 0, TimeSpan.Zero)
+                        Reason = reason
+                        Waived = None
+                        WaivedDisclosures = 0L
+                    }
+
+                let kept = Guid.Parse "10000000-0000-7000-8000-00000000000b"
+                let removed = Guid.Parse "10000000-0000-7000-8000-00000000000c"
+                SecurityEvents.reportAcceptedGaps [ gap kept RestoreGapReason.WalUnavailable ]
+                // Within the interval: a gap appears, then a check no longer lists it, and the
+                // kept one changes its reason, which makes it another record.
+                SecurityEvents.reportAcceptedGaps
+                    [
+                        gap kept RestoreGapReason.WalUnavailable
+                        gap removed RestoreGapReason.WalUnavailable
+                    ]
+
+                SecurityEvents.reportAcceptedGaps [ gap kept RestoreGapReason.DiscontinuousHistory ]
+                log.Dispose()
+
+                let written =
+                    writer.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                    |> Array.map (fun line ->
+                        use document = JsonDocument.Parse line
+                        let root = document.RootElement
+
+                        root.GetProperty("count").GetInt64(),
+                        [
+                            for item in root.GetProperty("details").EnumerateArray() ->
+                                item.GetProperty("activation").GetGuid(),
+                                item.GetProperty("reason").GetString()
+                        ])
+
+                Expect.equal
+                    written
+                    [|
+                        1L, [ kept, "WAL_UNAVAILABLE" ]
+                        3L,
+                        [
+                            kept, "WAL_UNAVAILABLE"
+                            removed, "WAL_UNAVAILABLE"
+                            kept, "DISCONTINUOUS_HISTORY"
+                        ]
+                    |]
+                    "The held line lists every gap its checks listed, each record once"
+            }
+
+            test "a held correction line keeps a correction a later check no longer lists" {
+                let clock = SetClock(DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero))
+                use writer = new StringWriter()
+                let log = SecurityEventLog.attach clock writer
+
+                let correction number =
+                    {
+                        Correction = number
+                        CorrectedAt = DateTimeOffset(2026, 12, 20, 9, 30, 0, TimeSpan.Zero)
+                        Reason = "synthetic operator reason"
+                        Waived =
+                            ClaimGrind.Domain.LedgerPosition.create
+                                (ClaimGrind.Domain.Sequence.create 5L |> Option.get)
+                                (ClaimGrind.Domain.EntryHash.ofBytes (Array.create 32 0xabuy)
+                                 |> Option.get)
+                        WaivedDisclosures = 0L
+                    }
+
+                SecurityEvents.reportAnchorCorrections [ correction 1L ]
+                SecurityEvents.reportAnchorCorrections [ correction 1L; correction 2L ]
+                SecurityEvents.reportAnchorCorrections [ correction 1L ]
+                log.Dispose()
+
+                let written =
+                    writer.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                    |> Array.map (fun line ->
+                        use document = JsonDocument.Parse line
+                        let root = document.RootElement
+
+                        root.GetProperty("count").GetInt64(),
+                        [
+                            for item in root.GetProperty("details").EnumerateArray() ->
+                                item.GetProperty("correction").GetInt64()
+                        ])
+
+                Expect.equal
+                    written
+                    [| 1L, [ 1L ]; 3L, [ 1L; 2L ] |]
+                    "The held line lists the correction the last check no longer lists"
+            }
+
             test "an anchor correction is logged with what it waived but not the operator's reason" {
                 let clock = SetClock(DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero))
                 use writer = new StringWriter()

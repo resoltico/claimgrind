@@ -1420,7 +1420,9 @@ recovery witness lists a restore accepted under a recorded gap; its `details` na
 `activation`, `activatedAt`, `reason`, `waivedSequence`, `waivedHash` and `waivedDisclosures`.
 `ANCHOR_CORRECTED` is written at the same points for each correction of the witness anchor; its
 `details` name each one's `correction`, `correctedAt`, `waivedSequence`, `waivedHash` and
-`waivedDisclosures`, but not the owner's reason. `WITNESS_UNAVAILABLE` is written once when the
+`waivedDisclosures`, but not the owner's reason. A line held back within its minute lists each
+distinct gap or correction that the checks it counts listed, in the order first seen, including one
+a later check no longer lists; its `count` adds up the listed items. `WITNESS_UNAVAILABLE` is written once when the
 recovery witness stops answering and `WITNESS_RECOVERED` once when it answers again, with
 `durationMs` and `refused`, the replies refused or sent unanchored meanwhile; a line that covers
 several recoveries adds them up. `PEER_SHARES_WRITER_USER` is written once at startup when the
