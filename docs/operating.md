@@ -335,7 +335,9 @@ connection strings or provider messages. Syntax omissions still return structure
 application Owner alone grants no case access.
 
 Administration registers SIGINT/SIGTERM handling before database I/O on Unix and console cancellation
-on supported platforms. A cancelled command answers within half a second, whatever the database or the
+on supported platforms. A command started with SIGINT ignored, as a non-interactive shell starts a
+background job, keeps ignoring it, as POSIX programs do; stop such a command with SIGTERM. A
+cancelled command answers within half a second, whatever the database or the
 network does. If the work has not ended by then, the process answers and exits, and the database rolls
 back the open transaction: the answer is `CANCELLED` when the command sent no COMMIT and
 `OUTCOME_UNKNOWN` when it did. A lock or statement timeout that ends a wait after cancellation was

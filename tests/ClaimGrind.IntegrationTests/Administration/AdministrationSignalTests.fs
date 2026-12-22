@@ -19,6 +19,53 @@ open ClaimGrind.Application.Verification
 open ClaimGrind.TestSupport
 open ClaimGrind.IntegrationTests.VerificationSupport
 
+/// This process's SIGINT disposition. A child inherits an ignored SIGINT: a non-interactive shell
+/// starts background jobs that way, and the owner command then rightly never sees the signal. The
+/// handler is the first field of `struct sigaction` on macOS and glibc; the rest stays as saved.
+module private InterruptDisposition =
+    [<System.Runtime.InteropServices.DllImport("libc", EntryPoint = "sigaction", SetLastError = true)>]
+    extern int private readAction(int signal, nativeint action, byte[] previous)
+
+    [<System.Runtime.InteropServices.DllImport("libc", EntryPoint = "sigaction", SetLastError = true)>]
+    extern int private writeAction(int signal, byte[] action, nativeint previous)
+
+    let private interrupt = 2
+    let private size = 256
+    let private ignore' = 1n
+
+    let private read () =
+        let saved = Array.zeroCreate<byte> size
+
+        if readAction (interrupt, 0n, saved) <> 0 then
+            failtest "sigaction could not read the SIGINT disposition"
+
+        saved
+
+    let private handler (action: byte array) =
+        BitConverter.ToInt64(action, 0) |> nativeint
+
+    let private write (action: byte array) =
+        if writeAction (interrupt, action, 0n) <> 0 then
+            failtest "sigaction could not set the SIGINT disposition"
+
+    let private only (target: nativeint) =
+        let action = Array.zeroCreate<byte> size
+        BitConverter.TryWriteBytes(Span<byte>(action, 0, 8), int64 target) |> ignore
+        action
+
+    /// Gives children the default SIGINT when this process ignores it; changes nothing otherwise.
+    let admit () =
+        if handler (read ()) = ignore' then
+            write (only 0n)
+
+    /// Ignores SIGINT here, as a background job does; returns what to restore.
+    let ignoreHere () =
+        let saved = read ()
+        write (only ignore')
+        saved
+
+    let restore saved = write saved
+
 /// A loopback path to the database that, once armed, holds each new connection for a while before
 /// relaying it. PostgreSQL cancels a statement through a new connection, so an armed link delivers a
 /// cancellation late while the session it cancels keeps running. It relays bytes unread.
@@ -79,6 +126,8 @@ type private HeldLink(host: string, port: int, hold: TimeSpan) =
 
 let private signalled () =
     task {
+        // The children below must be able to see SIGINT whatever this process inherited.
+        InterruptDisposition.admit ()
         let! database = PostgresFixture.create ()
         let directory = PrivateTestPaths.newPrivateDirectory "claimgrind-owner-signals-"
         let mutable complete = false
@@ -378,6 +427,17 @@ let private signalled () =
             for signal in [ "INT"; "TERM" ] do
                 let! result, _ = deliver signal []
                 expectCancelled signal result
+
+            // A test host started as a background job ignores SIGINT, and so would its children;
+            // the preparation above makes the child see it all the same.
+            let ignored = InterruptDisposition.ignoreHere ()
+
+            try
+                InterruptDisposition.admit ()
+                let! result, _ = deliver "INT" []
+                expectCancelled "INT" result
+            finally
+                InterruptDisposition.restore ignored
 
             // Negative control: a first signal held back past the lock timeout is discarded, its
             // outcome is the retryable UNAVAILABLE, and the retry is cancelled as usual.
