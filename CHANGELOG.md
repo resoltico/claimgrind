@@ -63,6 +63,7 @@
 - Owner commands that wait past their database lock or statement timeout fail with `UNAVAILABLE`, which may be retried, instead of `INTERNAL_FAILURE`.
 - Owner commands answer SIGINT or SIGTERM within half a second, as `CANCELLED`, or as `OUTCOME_UNKNOWN` once they sent a COMMIT, however slowly the database acts on it.
 - A server that cannot reach its witness at startup logs `storageFailure` with dependency `Witness`, not `Register`.
+- `--format json` erasure previews and interactive reviews write a failure frame to stdout, as other JSON replies do, not to stderr.
 
 ### Security
 

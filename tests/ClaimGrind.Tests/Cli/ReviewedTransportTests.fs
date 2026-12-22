@@ -164,6 +164,85 @@ let tests =
         "reviewed native transport boundaries"
         [
             testCase
+                "an erasure preview publishes its failure frame on stdout in JSON and its text on stderr"
+                (fun () ->
+                    for format in [ "json"; "text" ] do
+                        use handler =
+                            new CliTransportFixture.Handler(fun _ ->
+                                Task.FromResult(
+                                    CliTransportFixture.response
+                                        503
+                                        """{"hostFailure":{"code":"RUNTIME_STOPPING","phase":"NOT_STARTED"}}"""B
+                                ))
+
+                        use client = new HttpClient(handler)
+                        use output = new MemoryStream()
+                        use errors = new MemoryStream()
+                        let clock = Clock()
+
+                        use processor =
+                            RemoteFrameProcessor.ForAuthenticatedTest(
+                                {
+                                    Input = Stream.Null
+                                    Output = output
+                                    Errors = errors
+                                },
+                                {
+                                    Configuration = configuration
+                                    Client = client
+                                    IsCurrent = (fun _ -> true)
+                                    Clock = clock
+                                    JournalDirectory = (fun () -> failtest "No journal allocation")
+                                },
+                                token clock
+                            )
+
+                        let io =
+                            {
+                                Output = output
+                                Errors = errors
+                                ReadConfirmation = None
+                                Review =
+                                    {
+                                        IsInteractive = false
+                                        ReadLine = (fun () -> None)
+                                        Write = (fun _ -> failtest "A preview asks for no consent")
+                                    }
+                            }
+
+                        let exit =
+                            VerbRunner.run
+                                io
+                                processor
+                                [
+                                    "case"
+                                    "erase"
+                                    "--case-id"
+                                    "10000000-0000-4000-8000-000000000001"
+                                    "--preview"
+                                    "--format"
+                                    format
+                                ]
+                                CancellationToken.None
+                            |> sync
+
+                        Expect.notEqual exit 0 $"{format}: the failure keeps its exit code"
+
+                        if format = "json" then
+                            let bytes = output.ToArray()
+                            Expect.equal (Array.last bytes) 10uy "The machine result ends with LF"
+
+                            Expect.equal
+                                (bytes |> Array.filter ((=) 10uy) |> Array.length)
+                                1
+                                "Exactly one newline-framed result on stdout"
+
+                            Frames.decode bytes |> required |> ignore
+                            Expect.equal (errors.ToArray()) [||] "No frame on stderr"
+                        else
+                            Expect.equal (output.ToArray()) [||] "Text failures leave stdout empty"
+                            Expect.isNonEmpty (errors.ToArray()) "Text failures use stderr")
+            testCase
                 "JSON ID confirmation preserves correlation and dispatches only a preview"
                 (fun () ->
                     for answer in [ Some "wrong"; None ] do

@@ -752,7 +752,7 @@ module internal VerbRunner =
                         Deliver =
                             fun frame reply ->
                                 processor.Deliver(
-                                    true,
+                                    (draft.OutputFormat = VerbFormat.Text),
                                     (fun response ->
                                         if draft.OutputFormat = VerbFormat.Json then
                                             response.Bytes
