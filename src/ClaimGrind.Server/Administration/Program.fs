@@ -27,7 +27,9 @@ let run name synopsis arguments =
             | Error(CommandInputFailure.Operator fault) ->
                 let bytes, code = Replies.operatorFault fault in bytes, code, false
             | Ok command ->
-                let bytes, code = Execution.run lifetime.Token command |> _.GetAwaiter().GetResult()
+                let bytes, code =
+                    Execution.run lifetime.Token lifetime.Stopped command
+                    |> _.GetAwaiter().GetResult()
 
                 let mutates =
                     match command with

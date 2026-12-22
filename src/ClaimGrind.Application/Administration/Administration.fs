@@ -289,7 +289,7 @@ module internal AdministrationFailures =
         | RuntimeOpenFault.Unavailable -> OperatorFault.Unavailable
         | RuntimeOpenFault.Cancelled -> OperatorFault.Cancelled
 
-    let classify (error: exn) =
+    let private classifyError (error: exn) =
         match error with
         | :? AdministrationOutcomeUnknownException -> AdministrationFailure.OutcomeUnknown
         | :? OperatorFaultException as error -> AdministrationFailure.Fault error.Fault
@@ -332,6 +332,27 @@ module internal AdministrationFailures =
         | :? IO.IOException -> AdministrationFailure.Fault OperatorFault.Unavailable
         | _ -> AdministrationFailure.Fault OperatorFault.InternalFailure
 
+    /// An operator's cancellation reaches the database out of band, so a lock or statement timeout
+    /// or a lost connection can end the wait first. Once cancellation was requested, such an end
+    /// of a wait is the cancellation the operator asked for; every other outcome keeps its kind.
+    let classify (cancellationRequested: bool) (error: exn) =
+        match classifyError error with
+        | AdministrationFailure.Fault OperatorFault.Unavailable when cancellationRequested ->
+            AdministrationFailure.Fault OperatorFault.Cancelled
+        | failure -> failure
+
+    /// How long an owner command may take to answer once the operator asked to cancel it. The
+    /// provider's own cancellation waits on the server's answer, however long that takes.
+    let cancellationAnswer = InstallationCheck.ownerCancellation
+
+    /// A command abandoned after cancellation: once it sent a COMMIT, what it committed is not
+    /// known from here; otherwise nothing was committed, since no COMMIT follows cancellation.
+    let abandoned (commitSent: bool) =
+        if commitSent then
+            AdministrationFailure.OutcomeUnknown
+        else
+            AdministrationFailure.Fault OperatorFault.Cancelled
+
 /// The owner administration process supplies its connection; runtime composition does not expose it.
 [<Sealed>]
 type Administration
@@ -360,17 +381,24 @@ type Administration
         InstallationCheck.transport settings
 
         try
-            InstallationCheck.dataSource connectionString
+            InstallationCheck.ownerSource connectionString
         with :? ArgumentException ->
             raise (OperatorFaultException OperatorFault.ConnectionInvalid)
 
-    static member ClassifyFailure error = AdministrationFailures.classify error
+    static member ClassifyFailure(cancellationRequested, error) =
+        AdministrationFailures.classify cancellationRequested error
+
+    static member CancellationAnswer = AdministrationFailures.cancellationAnswer
+
+    /// The outcome of this process's command when it is abandoned after cancellation.
+    static member Abandoned() =
+        AdministrationFailures.abandoned (DatabaseSession.commitSent ())
 
     member _.CheckWitness(connection: string, token) =
         task {
             let settings = NpgsqlConnectionStringBuilder connection
             InstallationCheck.transport settings
-            use witness = InstallationCheck.dataSource connection
+            use witness = InstallationCheck.ownerSource connection
 
             let! systemId =
                 DatabaseSession.read source token (fun connection ->
@@ -399,7 +427,7 @@ type Administration
             if settings.Host = register.Host && settings.Port = register.Port then
                 raise (OperatorFaultException OperatorFault.ConnectionFileInvalid)
 
-            use target = InstallationCheck.dataSource connection
+            use target = InstallationCheck.ownerSource connection
 
             let signer = signing ()
 
@@ -469,7 +497,7 @@ type Administration
                         cancellationToken
             | Some witnessConnection ->
                 InstallationCheck.transport (NpgsqlConnectionStringBuilder witnessConnection)
-                use witness = InstallationCheck.dataSource witnessConnection
+                use witness = InstallationCheck.ownerSource witnessConnection
 
                 return!
                     LedgerAdministration.verify
@@ -512,7 +540,7 @@ type Administration
             if settings.Host = register.Host && settings.Port = register.Port then
                 raise (OperatorFaultException OperatorFault.ConnectionFileInvalid)
 
-            use witness = InstallationCheck.dataSource witnessConnection
+            use witness = InstallationCheck.ownerSource witnessConnection
 
             return!
                 RestoreAdmission.admitWitnessed
@@ -559,7 +587,7 @@ type Administration
         InstallationCheck.transport settings
 
         task {
-            use witness = InstallationCheck.dataSource witnessConnection
+            use witness = InstallationCheck.ownerSource witnessConnection
             return! RestoreAdmission.resume source masterKey witness handle token
         }
 

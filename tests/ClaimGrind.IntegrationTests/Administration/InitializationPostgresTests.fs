@@ -269,7 +269,7 @@ let private schemaOnlyRefused (database: PostgresFixture.Database) =
 
                     return None
                 with error ->
-                    return Some(Administration.ClassifyFailure error)
+                    return Some(Administration.ClassifyFailure(false, error))
             }
 
         Expect.equal

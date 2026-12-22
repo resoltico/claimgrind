@@ -64,7 +64,7 @@ let private lockTimeoutUnavailable () =
                 "The change waited for its lock timeout"
 
             Expect.equal
-                (AdministrationFailures.classify error)
+                (AdministrationFailures.classify false error)
                 (AdministrationFailure.Fault OperatorFault.Unavailable)
                 $"A lock timeout is a retryable unavailable register: {error.GetType().Name}"
     }
@@ -170,14 +170,64 @@ let tests =
 
                     for error, expected in cases do
                         Expect.equal
-                            (AdministrationFailures.classify error)
+                            (AdministrationFailures.classify false error)
                             (AdministrationFailure.Fault expected)
                             "Typed source and provider codes determine the safe fault"
 
                     Expect.equal
-                        (AdministrationFailures.classify (AdministrationOutcomeUnknownException()))
+                        (AdministrationFailures.classify
+                            false
+                            (AdministrationOutcomeUnknownException()))
                         AdministrationFailure.OutcomeUnknown
                         "Unknown commit is never reduced to retryable provider failure")
+            testCase
+                "a wait that ends after the operator asked to cancel is the cancellation"
+                (fun () ->
+                    let ended =
+                        [
+                            PostgresException("lock", "ERROR", "ERROR", "55P03") :> exn
+                            PostgresException("statement", "ERROR", "ERROR", "57014")
+                            PostgresException("shutdown", "FATAL", "FATAL", "57P01")
+                            TimeoutException()
+                            IO.IOException()
+                        ]
+
+                    for error in ended do
+                        Expect.equal
+                            (AdministrationFailures.classify false error)
+                            (AdministrationFailure.Fault OperatorFault.Unavailable)
+                            "Without a cancellation the end of a wait is retryable"
+
+                        Expect.equal
+                            (AdministrationFailures.classify true error)
+                            (AdministrationFailure.Fault OperatorFault.Cancelled)
+                            "After a cancellation the end of a wait is the cancellation"
+
+                    for error, kept in
+                        [
+                            AdministrationOutcomeUnknownException() :> exn,
+                            AdministrationFailure.OutcomeUnknown
+                            RecordCorruptException("corrupt") :> exn,
+                            AdministrationFailure.Fault OperatorFault.IntegrityFailure
+                            PostgresException("denied", "ERROR", "ERROR", "42501"),
+                            AdministrationFailure.Fault OperatorFault.PermissionDenied
+                            InvalidOperationException() :> exn,
+                            AdministrationFailure.Fault OperatorFault.InternalFailure
+                        ] do
+                        Expect.equal
+                            (AdministrationFailures.classify true error)
+                            kept
+                            "A cancellation never hides another outcome"
+
+                    Expect.equal
+                        (AdministrationFailures.abandoned true)
+                        AdministrationFailure.OutcomeUnknown
+                        "An abandoned command that sent a commit has an unknown outcome"
+
+                    Expect.equal
+                        (AdministrationFailures.abandoned false)
+                        (AdministrationFailure.Fault OperatorFault.Cancelled)
+                        "An abandoned command that sent no commit committed nothing")
             testCase
                 "source validation emits typed setup faults before database mutation"
                 (fun () ->

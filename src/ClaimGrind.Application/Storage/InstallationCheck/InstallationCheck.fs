@@ -41,6 +41,16 @@ module internal InstallationCheck =
         settings.GssEncryptionMode <- GssEncryptionMode.Disable
         NpgsqlDataSource.Create settings.ConnectionString
 
+    /// How long an owner command waits for the server to act on its cancellation.
+    let ownerCancellation = TimeSpan.FromMilliseconds 500.
+
+    /// An owner command's connections. The provider cancels a command by connecting again and
+    /// waits for the server's answer after that, so the owner process bounds the wait itself.
+    let ownerSource (connectionString: string) =
+        let settings = NpgsqlConnectionStringBuilder connectionString
+        settings.CancellationTimeout <- int ownerCancellation.TotalMilliseconds
+        dataSource settings.ConnectionString
+
     let requestOpenBudget = TimeSpan.FromSeconds 3.
     let requestCommandBudget = TimeSpan.FromSeconds 10.
 

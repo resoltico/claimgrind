@@ -329,9 +329,13 @@ connection strings or provider messages. Syntax omissions still return structure
 application Owner alone grants no case access.
 
 Administration registers SIGINT/SIGTERM handling before database I/O on Unix and console cancellation
-on supported platforms. It awaits work and cleanup. Cancellation known before COMMIT is definite;
-lost confirmation after COMMIT dispatch remains `OUTCOME_UNKNOWN`. Confirmed commit success survives
-later cancellation or cleanup faults. Inspect status/checkpoint evidence before another uncertain
+on supported platforms. A cancelled command answers within half a second, whatever the database or the
+network does. If the work has not ended by then, the process answers and exits, and the database rolls
+back the open transaction: the answer is `CANCELLED` when the command sent no COMMIT and
+`OUTCOME_UNKNOWN` when it did. A lock or statement timeout that ends a wait after cancellation was
+requested is also `CANCELLED`. Cancellation known before COMMIT is definite; lost confirmation after
+COMMIT dispatch remains `OUTCOME_UNKNOWN`. Confirmed commit success survives later cancellation or
+cleanup faults when the command finishes within that bound. Inspect status/checkpoint evidence before another uncertain
 administrative change. SIGKILL, power loss and forced termination cannot guarantee graceful cleanup or
 an output reply. Stdout remains one JSON reply; storage diagnostics use stderr.
 

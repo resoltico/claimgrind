@@ -130,7 +130,12 @@ module Execution =
                 return Replies.head head
         }
 
-    let run token command =
+    let private reply =
+        function
+        | AdministrationFailure.OutcomeUnknown -> Replies.unknown None
+        | AdministrationFailure.Fault fault -> Replies.operatorFault fault
+
+    let private execute token command =
         task {
             let inputs =
                 let appends =
@@ -169,10 +174,39 @@ module Execution =
                     return! perform administration token command
                 with error ->
                     return
-                        match
-                            ClaimGrind.Application.Administration.Administration.ClassifyFailure
+                        reply (
+                            ClaimGrind.Application.Administration.Administration.ClassifyFailure(
+                                token.IsCancellationRequested,
                                 error
-                        with
-                        | AdministrationFailure.OutcomeUnknown -> Replies.unknown None
-                        | AdministrationFailure.Fault fault -> Replies.operatorFault fault
+                            )
+                        )
+        }
+
+    /// Runs the command, answering within a bound once the operator asked to cancel it. A command
+    /// still running then is abandoned: the process answers and exits, which closes its
+    /// connections, so the server rolls back whatever was not committed.
+    let run (token: CancellationToken) (stopped: System.Threading.Tasks.Task) command =
+        task {
+            let work = execute token command
+
+            let abandonment =
+                task {
+                    do! stopped
+
+                    do!
+                        System.Threading.Tasks.Task.Delay(
+                            ClaimGrind.Application.Administration.Administration.CancellationAnswer
+                        )
+                }
+
+            let! first =
+                System.Threading.Tasks.Task.WhenAny(
+                    work :> System.Threading.Tasks.Task,
+                    abandonment
+                )
+
+            if Object.ReferenceEquals(first, work) then
+                return! work
+            else
+                return reply (ClaimGrind.Application.Administration.Administration.Abandoned())
         }

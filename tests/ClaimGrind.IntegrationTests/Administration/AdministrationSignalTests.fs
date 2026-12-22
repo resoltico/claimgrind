@@ -19,6 +19,64 @@ open ClaimGrind.Application.Verification
 open ClaimGrind.TestSupport
 open ClaimGrind.IntegrationTests.VerificationSupport
 
+/// A loopback path to the database that, once armed, holds each new connection for a while before
+/// relaying it. PostgreSQL cancels a statement through a new connection, so an armed link delivers a
+/// cancellation late while the session it cancels keeps running. It relays bytes unread.
+type private HeldLink(host: string, port: int, hold: TimeSpan) =
+    let listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0)
+    let stopping = new CancellationTokenSource()
+    let mutable armed = false
+
+    let pump (source: System.Net.Sockets.NetworkStream) (target: System.Net.Sockets.NetworkStream) =
+        task {
+            try
+                do! source.CopyToAsync(target, stopping.Token)
+            finally
+                target.Socket.Shutdown System.Net.Sockets.SocketShutdown.Send
+        }
+
+    let serve (client: System.Net.Sockets.TcpClient) =
+        task {
+            use client = client
+
+            try
+                if Volatile.Read &armed then
+                    do! Task.Delay(hold, stopping.Token)
+
+                use upstream = new System.Net.Sockets.TcpClient()
+                do! upstream.ConnectAsync(host, port, stopping.Token)
+                use fromClient = client.GetStream()
+                use toServer = upstream.GetStream()
+                let! _ = Task.WhenAll(pump fromClient toServer, pump toServer fromClient)
+                ()
+            with _ ->
+                ()
+        }
+        |> ignore
+
+    do
+        listener.Start()
+
+        task {
+            try
+                while true do
+                    let! client = listener.AcceptTcpClientAsync stopping.Token
+                    serve client
+            with _ ->
+                ()
+        }
+        |> ignore
+
+    member _.Port = (listener.LocalEndpoint :?> System.Net.IPEndPoint).Port
+    member _.Arm() = Volatile.Write(&armed, true)
+    member _.Disarm() = Volatile.Write(&armed, false)
+
+    interface IDisposable with
+        member _.Dispose() =
+            stopping.Cancel()
+            listener.Stop()
+            stopping.Dispose()
+
 let private signalled () =
     task {
         let! database = PostgresFixture.create ()
@@ -92,7 +150,29 @@ let private signalled () =
             let lockTimeout =
                 TimeSpan.FromMilliseconds(float Transactions.timeouts.LockMilliseconds)
 
-            let signalOnce signal (delay: TimeSpan) =
+            // The child's connection may run through a link that delivers its cancellation late.
+            let direct =
+                NpgsqlConnectionStringBuilder(PostgresFixture.adminConnectionString database)
+
+            use link =
+                new HeldLink(
+                    direct.Host |> nonNull,
+                    direct.Port,
+                    lockTimeout + TimeSpan.FromSeconds 1.
+                )
+
+            let linked =
+                AdministrationProcess.privateText
+                    directory
+                    "linked-connection"
+                    (NpgsqlConnectionStringBuilder(
+                        direct.ConnectionString,
+                        Host = "127.0.0.1",
+                        Port = link.Port
+                    ))
+                        .ConnectionString
+
+            let signalThrough connection (late: bool) signal (delay: TimeSpan) =
                 task {
                     let! before =
                         InstallationStatus.read database.AdminSource database.MasterKey token
@@ -153,6 +233,9 @@ let private signalled () =
                         if delay > TimeSpan.Zero then
                             do! Task.Delay delay
 
+                        if late then
+                            link.Arm()
+
                         let kill = ProcessStartInfo("/bin/kill", UseShellExecute = false)
                         kill.ArgumentList.Add("-" + signal)
                         kill.ArgumentList.Add(string child.Id)
@@ -163,8 +246,11 @@ let private signalled () =
                             |> Option.defaultWith (fun () -> failtest "Signal sender did not start")
 
                         do! sender.WaitForExitAsync()
+                        let answered = Stopwatch.StartNew()
                         let sentAfterWait = waited + sinceSeen.Elapsed
                         do! child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds 15.)
+                        let answered = answered.Elapsed
+                        link.Disarm()
                         let! output = output
                         let! errors = errors
                         do! held.RollbackAsync()
@@ -211,15 +297,20 @@ let private signalled () =
                         return
                             {|
                                 SentAfterWait = sentAfterWait
+                                Answered = answered
                                 Delivered = sender.ExitCode = 0
                                 ExitCode = child.ExitCode
                                 Fault = fault
                                 Errors = errors
                             |}
                     finally
+                        link.Disarm()
+
                         if not child.HasExited then
                             child.Kill(true)
                 }
+
+            let signalOnce = signalThrough connection false
 
             /// Signals until one reaches the child well inside the lock timeout, at most 3 times;
             /// `delays` holds back the signal of the first attempts. Returns the timely attempt
@@ -254,11 +345,12 @@ let private signalled () =
 
                 attempt 1 []
 
-            let expectCancelled
+            let expectAnswered
                 signal
                 (result:
                     {|
                         SentAfterWait: TimeSpan
+                        Answered: TimeSpan
                         Delivered: bool
                         ExitCode: int
                         Fault: string
@@ -274,6 +366,9 @@ let private signalled () =
                     $"Pre-dispatch cancellation is not outcome unknown (SIG{signal} sent {result.SentAfterWait.TotalMilliseconds:F0} ms after the lock wait began; stderr: {result.Errors})"
 
                 AdministrationProcess.requireDiagnostics result.Errors
+
+            let expectCancelled signal result =
+                expectAnswered signal result
 
                 Expect.isGreaterThan
                     result.Errors.Length
@@ -305,6 +400,116 @@ let private signalled () =
             | other -> failtestf "Exactly the held-back attempt is discarded: %A" other
 
             expectCancelled "INT" retried
+
+            // The cancellation reaches the database only after the lock timeout ended the wait. The
+            // operator asked to stop before that outcome, so the reply is still the cancellation.
+            let! delivered = signalThrough linked true "INT" TimeSpan.Zero
+            Expect.isLessThan delivered.SentAfterWait lateAfter "The signal came early in the wait"
+            // The provider never got to report the storage attempt: the process answered first.
+            expectAnswered "INT" delivered
+
+            Expect.isLessThanOrEqual
+                delivered.Answered
+                (TimeSpan.FromMilliseconds 1500.)
+                $"Ctrl-C answers within the owner's cancellation bound and a second, whatever the server does ({delivered.Answered.TotalMilliseconds:F0} ms)"
+
+            // A COMMIT is sent and its answer never comes. Ctrl-C still answers within the bound,
+            // and since the commit may have landed, the answer is that the outcome is unknown.
+            let! before = InstallationStatus.read database.AdminSource database.MasterKey token
+
+            use commitProxy =
+                new CommitProxy.Proxy(
+                    direct.Host |> nonNull,
+                    direct.Port,
+                    CommitProxy.Drop.HoldAfterCommit,
+                    allowReconnect = true
+                )
+
+            let held =
+                AdministrationProcess.privateText
+                    directory
+                    "held-connection"
+                    (NpgsqlConnectionStringBuilder(
+                        direct.ConnectionString,
+                        Host = "127.0.0.1",
+                        Port = commitProxy.Port,
+                        SslMode = SslMode.Disable,
+                        GssEncryptionMode = GssEncryptionMode.Disable
+                    ))
+                        .ConnectionString
+
+            let acquire =
+                AdministrationProcess.start
+                    [
+                        binary
+                        "maintenance"
+                        "acquire"
+                        (before.Maintenance.Generation.ToString(
+                            Globalization.CultureInfo.InvariantCulture
+                        ))
+                        "10000000-0000-4000-8000-000000000099"
+                    ]
+
+            AdministrationProcess.configure acquire held database.DataKeyFile
+
+            use committing =
+                Process.Start(acquire)
+                |> Option.ofObj
+                |> Option.defaultWith (fun () -> failtest "Owner process did not start")
+
+            let output = committing.StandardOutput.ReadToEndAsync()
+            let errors = committing.StandardError.ReadToEndAsync()
+
+            try
+                do! commitProxy.Intercepted.WaitAsync(TimeSpan.FromSeconds 30.)
+                let kill = ProcessStartInfo("/bin/kill", UseShellExecute = false)
+                kill.ArgumentList.Add "-INT"
+                kill.ArgumentList.Add(string committing.Id)
+
+                use sender =
+                    Process.Start(kill)
+                    |> Option.ofObj
+                    |> Option.defaultWith (fun () -> failtest "Signal sender did not start")
+
+                do! sender.WaitForExitAsync()
+                let answered = Stopwatch.StartNew()
+                do! committing.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds 15.)
+                let answered = answered.Elapsed
+                let! output = output
+                let! errors = errors
+
+                Expect.equal
+                    committing.ExitCode
+                    (ClaimGrind.CommandLine.ExitCode.value
+                        ClaimGrind.CommandLine.ExitCode.OutcomeUnknown)
+                    $"A commit without its answer is unknown after Ctrl-C (stdout: {output}; stderr: {errors})"
+
+                use reply = JsonDocument.Parse output
+
+                Expect.equal
+                    (reply.RootElement.GetProperty("kind").GetString())
+                    "OUTCOME_UNKNOWN"
+                    "The reply never claims the held commit was cancelled"
+
+                Expect.isLessThanOrEqual
+                    answered
+                    (TimeSpan.FromMilliseconds 1500.)
+                    $"Ctrl-C answers within the bound while a commit is in flight ({answered.TotalMilliseconds:F0} ms)"
+
+                let! status = InstallationStatus.read database.AdminSource database.MasterKey token
+                Expect.isTrue status.Maintenance.Active "The held commit did land"
+
+                let! _ =
+                    RegisterMaintenanceStore.change
+                        database.AdminSource
+                        database.MasterKey
+                        (MaintenanceChange.Resume(status.Maintenance.Handle |> Option.get))
+                        token
+
+                ()
+            finally
+                if not committing.HasExited then
+                    committing.Kill(true)
 
             complete <- true
         finally

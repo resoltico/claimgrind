@@ -123,10 +123,13 @@ module internal Transactions =
                                 let! result, commit = action connection
 
                                 if commit then
-                                    token.ThrowIfCancellationRequested()
-                                    FailureDiagnostics.phase FailurePhase.Commit
-                                    commitStarted <- true
-                                    do! transaction.CommitAsync(token)
+                                    do!
+                                        DatabaseSession.committing token (fun () ->
+                                            task {
+                                                FailureDiagnostics.phase FailurePhase.Commit
+                                                commitStarted <- true
+                                                do! transaction.CommitAsync(token)
+                                            })
 
                                 return! afterCommit connection result
                             })

@@ -8,6 +8,7 @@ open ClaimGrind.Domain
 open ClaimGrind.Application
 open ClaimGrind.Application.Contracts
 open ClaimGrind.Application.Storage
+open ClaimGrind.Application.Administration
 open ClaimGrind.Application.Verification
 open ClaimGrind.TestSupport
 open ClaimGrind.TestSupport.StoreFixtures
@@ -135,8 +136,14 @@ let private lostAcknowledgement transition drop landed (database: PostgresFixtur
         try
             let! _ = RegisterMaintenanceStore.change source database.MasterKey requested token
             ()
-        with :? AdministrationOutcomeUnknownException ->
+        with :? AdministrationOutcomeUnknownException as lost ->
             unknown <- true
+
+            // Ctrl-C during the commit never turns a commit that may have landed into a cancellation.
+            Expect.equal
+                (AdministrationFailures.classify true lost)
+                AdministrationFailure.OutcomeUnknown
+                "A lost commit stays unknown after the operator asked to cancel"
 
         Expect.isTrue unknown "Real lost commit acknowledgement never reports historical success"
 

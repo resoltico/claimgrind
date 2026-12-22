@@ -289,6 +289,25 @@ module internal DatabaseSession =
                 FailureDiagnostics.phase FailurePhase.Read
                 action connection)
 
+    let private sent = ref 0
+
+    /// Whether this process has sent, or may yet send, a COMMIT. A process that runs one command
+    /// and finds none after cancellation knows that the command committed nothing.
+    let commitSent () = Volatile.Read(&sent.contents) > 0
+
+    /// Sends a commit unless cancellation was requested. It counts as sent from before that last
+    /// check, so a reader that sees no commit after cancellation knows none can follow.
+    let committing (token: CancellationToken) (commit: unit -> Task) =
+        task {
+            Interlocked.Increment(&sent.contents) |> ignore
+
+            if token.IsCancellationRequested then
+                Interlocked.Decrement(&sent.contents) |> ignore
+                token.ThrowIfCancellationRequested()
+
+            do! commit ()
+        }
+
     let commitUncertain (error: PostgresException) =
         error.InvariantSeverity = "FATAL"
         || error.InvariantSeverity = "PANIC"
@@ -296,18 +315,18 @@ module internal DatabaseSession =
         || error.SqlState = "40003"
 
     let commit (transaction: NpgsqlTransaction) (token: CancellationToken) =
-        task {
-            token.ThrowIfCancellationRequested()
-            FailureDiagnostics.phase FailurePhase.Commit
+        committing token (fun () ->
+            task {
+                FailureDiagnostics.phase FailurePhase.Commit
 
-            try
-                do! transaction.CommitAsync(token)
-            with
-            | :? PostgresException as error when commitUncertain error ->
-                FailureDiagnostics.reportAt FailurePhase.Commit error
-                return raise (AdministrationOutcomeUnknownException())
-            | :? PostgresException as error -> return raise error
-            | (:? NpgsqlException | :? OperationCanceledException | :? TimeoutException | :? IO.IOException) as error ->
-                FailureDiagnostics.reportAt FailurePhase.Commit error
-                return raise (AdministrationOutcomeUnknownException())
-        }
+                try
+                    do! transaction.CommitAsync(token)
+                with
+                | :? PostgresException as error when commitUncertain error ->
+                    FailureDiagnostics.reportAt FailurePhase.Commit error
+                    return raise (AdministrationOutcomeUnknownException())
+                | :? PostgresException as error -> return raise error
+                | (:? NpgsqlException | :? OperationCanceledException | :? TimeoutException | :? IO.IOException) as error ->
+                    FailureDiagnostics.reportAt FailurePhase.Commit error
+                    return raise (AdministrationOutcomeUnknownException())
+            })
