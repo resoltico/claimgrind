@@ -309,6 +309,7 @@ services:
       - DATA_STEWARD
     environment:
       DOTNET_DbgEnableMiniDump: "0"
+      DOTNET_EnableDiagnostics: "0"
       CLAIMGRIND_ADMIN_CONNECTION_FILE: /etc/claimgrind/admin.connection
       CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE: /etc/claimgrind/witness.connection
       CLAIMGRIND_DATA_KEY_FILE: /run/claimgrind/data.key
@@ -359,8 +360,10 @@ services:
     env_file:
       - ${CLAIMGRIND_CONFIG_DIR}/writer.env
     environment:
-      # Process memory holds case data in plaintext: no .NET crash dump or core file.
+      # Process memory holds case data in plaintext: no .NET crash dump, core file or dump on
+      # request through the diagnostics socket.
       DOTNET_DbgEnableMiniDump: "0"
+      DOTNET_EnableDiagnostics: "0"
       CLAIMGRIND_WRITER_PEER_UID: ${CLAIMGRIND_FRONT_UID:?}
       CLAIMGRIND_WRITER_PEER_GID: ${CLAIMGRIND_GID:?}
       CLAIMGRIND_WRITER_HEALTH_SOCKET: /run/claimgrind-health/health.sock
@@ -431,6 +434,7 @@ services:
       - ${CLAIMGRIND_CONFIG_DIR}/front.env
     environment:
       DOTNET_DbgEnableMiniDump: "0"
+      DOTNET_EnableDiagnostics: "0"
     ports:
       - 127.0.0.1:${CLAIMGRIND_HOST_PORT:-5443}:5443
     volumes:

@@ -696,7 +696,7 @@ let private assertSocketVolume (document: JsonDocument) =
         Expect.equal mounted readOnly "Only the writer mounts the socket directory writable"
 
 /// The server's services hold case data in plaintext in process memory, so none may write a .NET
-/// crash dump or a core file, whatever an operator's environment file sets. Compose's JSON omits
+/// crash dump or a core file, or open the diagnostics socket through which a dump can be requested, whatever an operator's environment file sets. Compose's JSON omits
 /// a zero limit, so `core` must be present with no non-zero soft or hard limit.
 let private assertNoDumps (document: JsonDocument) =
     let services = document.RootElement.GetProperty("services")
@@ -711,6 +711,14 @@ let private assertNoDumps (document: JsonDocument) =
                 .GetString())
             "0"
             $"{service} disables .NET crash dumps"
+
+        Expect.equal
+            (definition
+                .GetProperty("environment")
+                .GetProperty("DOTNET_EnableDiagnostics")
+                .GetString())
+            "0"
+            $"{service} disables the diagnostics socket"
 
         let mutable core = Unchecked.defaultof<JsonElement>
 

@@ -75,6 +75,7 @@ services:
     user: "${CLAIMGRIND_UID:?}:${CLAIMGRIND_GID:?}"
     environment:
       DOTNET_DbgEnableMiniDump: "0"
+      DOTNET_EnableDiagnostics: "0"
       CLAIMGRIND_ADMIN_CONNECTION_FILE: /etc/claimgrind/administration/admin.connection
       CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE: /etc/claimgrind/administration/witness.connection
       CLAIMGRIND_DATA_KEY_FILE: /run/claimgrind/data.key
@@ -119,8 +120,10 @@ services:
     command: [serve-writer]
     user: "${CLAIMGRIND_UID:?}:${CLAIMGRIND_GID:?}"
     environment:
-      # Process memory holds case data in plaintext: no .NET crash dump or core file.
+      # Process memory holds case data in plaintext: no .NET crash dump, core file or dump on
+      # request through the diagnostics socket.
       DOTNET_DbgEnableMiniDump: "0"
+      DOTNET_EnableDiagnostics: "0"
       CLAIMGRIND_CONNECTION_FILE: /etc/claimgrind/runtime/runtime.connection
       CLAIMGRIND_WITNESS_CONNECTION_FILE: /etc/claimgrind/runtime/witness.connection
       CLAIMGRIND_AUDITOR_CONNECTION_FILE: /etc/claimgrind/runtime/auditor.connection
@@ -199,6 +202,7 @@ services:
     user: "${CLAIMGRIND_FRONT_UID:?}:${CLAIMGRIND_GID:?}"
     environment:
       DOTNET_DbgEnableMiniDump: "0"
+      DOTNET_EnableDiagnostics: "0"
       CLAIMGRIND_WEB_CERTIFICATE_PATH: /etc/claimgrind/front/server.pfx
       CLAIMGRIND_WEB_ORIGIN: ${CLAIMGRIND_WEB_ORIGIN:?}
       CLAIMGRIND_WEB_LISTEN_ADDRESS: 0.0.0.0

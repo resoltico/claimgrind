@@ -1043,6 +1043,13 @@ core file. The Compose setting overrides an environment file. An operator who en
 a failure must treat every dump as containing case data, with the same protection as the database
 and its backups, and remove it afterwards.
 
+The image and both Compose profiles also set `DOTNET_EnableDiagnostics=0`. The runtime then opens no
+diagnostics socket, so no other process in the container can ask it to write a dump, attach a
+debugger or start a trace, even where the kernel refuses that process direct access to the
+server's memory. As a result `dotnet-counters`, `dotnet-trace` and `dotnet-dump` cannot attach to the server; use the
+`ClaimGrind` meter and the structured logs instead. An operator who re-enables diagnostics to
+debug a failure takes on the same duty as for dumps.
+
 Host swap can write the same memory to disk. Disable swap on hosts that run the writer, or encrypt
 it.
 
