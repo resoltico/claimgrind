@@ -117,14 +117,11 @@ let tests =
 
             let changed =
                 task {
-                    use! connection = database.OwnerSource.OpenConnectionAsync()
-
                     return!
-                        DatabaseSession.execute
-                            connection
+                        PostgresFixture.forced
+                            database
                             "INSERT INTO claimgrind.grants(actor_id,role,case_id,granted_sequence,granted_effect_index) SELECT $1,'DATA_STEWARD',$2,operation_sequence,effect_index FROM claimgrind.ledger_effects WHERE part_kind='PERSON' AND part_id=$1 AND revision=1"
                             [| box serviceId; box (operationId 3) |]
-                            CancellationToken.None
                 }
                 |> fun pending -> pending.GetAwaiter().GetResult()
 

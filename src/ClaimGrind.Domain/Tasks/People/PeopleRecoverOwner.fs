@@ -32,7 +32,7 @@ let private check = Parsing.check (PersonInputs.identity PrincipalKind.Human)
 
 let private availability (environment: PersonEnvironment) (state: Person option) binding =
     let blocked =
-        if environment.ActorCount = 0 then
+        if not environment.AnyoneRegistered then
             Some(Refusal.People PeopleRefusal.ActorUnknown)
         else
             let admitted =

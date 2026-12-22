@@ -497,7 +497,19 @@ let internal contradictedGrantsFailClosed fixture =
                     CancellationToken = token
                 }
 
-        Expect.isOk altered "Owned fixture projection corruption committed"
+        // Storage refuses the row: the change it cites grants no such role.
+        Expect.equal
+            altered
+            (Error StoreFailure.Integrity)
+            "Storage refuses a grant row its cited change does not record"
+
+        // The row is planted with storage's own checks off, as an owner-level attacker could.
+        let! planted =
+            fixture.Forced
+                "INSERT INTO claimgrind.grants(actor_id,role,case_id,granted_sequence,granted_effect_index) SELECT $1,'DATA_STEWARD',$2,operation_sequence,effect_index FROM claimgrind.ledger_effects WHERE part_kind='PERSON' AND part_id=$1 AND revision=1"
+                [| (ActorId.value actorId :> obj); (CaseId.value caseId :> obj) |]
+
+        Expect.equal planted 1 "The negative control plants one contradicting grant row"
 
         // The service's rows now contradict its accepted history. Its reads fail as integrity
         // faults rather than filtering around the injected role, and no write may name it.

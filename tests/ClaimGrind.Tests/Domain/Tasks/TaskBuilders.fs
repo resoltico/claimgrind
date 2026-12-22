@@ -229,7 +229,7 @@ let peopleEnvironment target =
         Maintenance = false
         TargetCases = Map.empty
         EnabledHumanOwners = 2
-        ActorCount = 1
+        AnyoneRegistered = true
         TargetPrincipal = Some target
         PrincipalOwner = None
     }
@@ -286,7 +286,7 @@ let grantInputs role _scope =
 let owner () =
     let environment =
         { peopleEnvironment newPrincipal with
-            ActorCount = 0
+            AnyoneRegistered = false
             EnabledHumanOwners = 0
             Requester = AccessView.empty
         }

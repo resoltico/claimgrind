@@ -28,6 +28,9 @@ type internal Fixture =
         Owner: PrincipalKey
         Calendar: IBusinessCalendar
         Dispose: unit -> unit
+        /// Writes a row storage itself refuses, with its triggers off, for negative controls of
+        /// the checks above storage. Returns the number of rows changed.
+        Forced: string -> obj array -> System.Threading.Tasks.Task<int>
     }
 
 let internal core fixture principal =

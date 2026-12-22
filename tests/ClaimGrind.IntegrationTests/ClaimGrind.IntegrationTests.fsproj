@@ -140,6 +140,7 @@
     <Compile Include="Storage/DatabaseScenarios.fs" />
     <Compile Include="People/AuthorityProjectionTamperTests.fs" />
     <Compile Include="People/PersonFoldCacheTests.fs" />
+    <Compile Include="People/PersonExecutorTests.fs" />
     <Compile Include="People/RevocationRaceTests.fs" />
     <Compile Include="Ledger/LedgerForgeryTests.fs" />
     <Compile Include="Storage/DisclosureTrailTamperTests.fs" />

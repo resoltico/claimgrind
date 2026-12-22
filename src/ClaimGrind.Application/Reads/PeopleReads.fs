@@ -89,36 +89,6 @@ module internal PeopleReads =
                     |> Map.ofList
         }
 
-    let actorPrincipal (tx: ReadTx) id =
-        let connection = tx.Connection
-        let token = tx.CancellationToken
-
-        task {
-            let! rows =
-                DatabaseSession.rows
-                    connection
-                    "SELECT principal_kind,issuer,subject FROM claimgrind.actors WHERE actor_id=$1"
-                    [| box (ActorId.value id) |]
-                    token
-
-            match rows with
-            | [] -> return None
-            | [ row ] ->
-                let kind =
-                    DatabaseSession.value<string> 0 row
-                    |> DatabaseSession.admitted (Vocabulary.tryParse PrincipalKind.vocabulary)
-
-                return
-                    PrincipalKey.ofKind
-                        kind
-                        (DatabaseSession.value<string> 1 row)
-                        (DatabaseSession.value<string> 2 row)
-                    |> Result.map Some
-                    |> Result.defaultWith (fun _ ->
-                        raise (RecordCorruptException "Invalid actor selection principal."))
-            | _ -> return raise (RecordCorruptException "Duplicate actor selection rows.")
-        }
-
     let peopleRevision (tx: ReadTx) principal =
         let connection = tx.Connection
         let token = tx.CancellationToken
@@ -140,18 +110,3 @@ module internal PeopleReads =
         }
 
     let enabledHumanOwners (tx: ReadTx) () = PersonAcquisition.enabledHumanOwners tx
-
-    let actorCount (tx: ReadTx) () =
-        let connection = tx.Connection
-        let token = tx.CancellationToken
-
-        task {
-            let! rows =
-                DatabaseSession.rows
-                    connection
-                    "SELECT count(*)::int FROM claimgrind.actors"
-                    [||]
-                    token
-
-            return DatabaseSession.value<int> 0 rows.Head
-        }

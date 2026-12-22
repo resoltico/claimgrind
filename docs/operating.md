@@ -1098,7 +1098,8 @@ revoke the credential held by its database or identity provider.
    against a trusted checkpoint before restoring traffic. Start the investigation with the
    divergence report to identify affected actors and cases. Requests from a person whose access
    rows disagree with their accepted history fail as integrity errors, so altered access rows
-   grant nothing. If only projections diverged, follow
+   grant nothing. So do requests from a person with a change whose author lacked the authority
+   at that point of the ledger. If only projections diverged, follow
    [Register-write maintenance](#register-write-maintenance) to fence writes and run `rebuild`,
    then run `verify` again. The runtime credential alone cannot append ledger entries, because
    storage requires a seal from the [ledger signing key](#ledger-signing-key). A `SIGNATURE`,

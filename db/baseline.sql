@@ -1432,17 +1432,22 @@ CREATE TABLE claimgrind.grants (
 
 CREATE INDEX grants_case ON claimgrind.grants (case_id) WHERE case_id IS NOT NULL;
 
--- A grant row cites an accepted change of its own person. It cannot borrow an effect of another
--- person or of a case, whichever role the application asks storage to project.
+-- A grant row equals a grant that the accepted change of its own person it cites records as given.
+-- The comparison is of values only: which roles exist and what they allow stay with the core.
 CREATE FUNCTION claimgrind.grant_cites_own_person()
 RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM claimgrind.ledger_effects e
+          CROSS JOIN LATERAL jsonb_array_elements(
+            CASE WHEN jsonb_typeof(e.retained->'grants')='array' THEN e.retained->'grants' ELSE '[]'::jsonb END) g
         WHERE e.operation_sequence=NEW.granted_sequence
           AND e.effect_index=NEW.granted_effect_index
           AND e.part_kind='PERSON'
           AND e.part_id=NEW.actor_id
+          AND g->>'role'=NEW.role
+          AND g->'active'='true'::jsonb
+          AND (g#>>'{scope,caseId}') IS NOT DISTINCT FROM NEW.case_id::text
     ) THEN
         RAISE EXCEPTION 'a grant must cite an accepted change of its own person'
             USING ERRCODE='CC004',CONSTRAINT='grant_cites_own_person';

@@ -471,10 +471,10 @@ let private grantSource database =
         let! _, checkpoint = seeded database
         let! original = rows database "grants"
 
-        // Storage admits only a citation of the grant's own person, so the damage moves each
-        // grant to a later change of that same person: a valid reference to the wrong event.
-        do!
-            sql
+        // Storage admits only a citation of the change that records the grant, so the damage is
+        // planted with its checks off: each grant moves to a later change of the same person.
+        let! _ =
+            PostgresFixture.forced
                 database
                 "UPDATE claimgrind.grants g SET granted_sequence=e.operation_sequence,granted_effect_index=e.effect_index FROM (SELECT DISTINCT ON (part_id) part_id,operation_sequence,effect_index FROM claimgrind.ledger_effects WHERE part_kind='PERSON' ORDER BY part_id,revision DESC) e WHERE e.part_id=g.actor_id AND (g.granted_sequence,g.granted_effect_index)<>(e.operation_sequence,e.effect_index)"
                 [||]

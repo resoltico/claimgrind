@@ -85,7 +85,7 @@ module internal PersonRules =
             elif
                 state.IsSome
                 || environment.PrincipalOwner.IsSome
-                || (provision && environment.ActorCount <> 0)
+                || (provision && environment.AnyoneRegistered)
             then
                 Error(Refusal.People PeopleRefusal.ActorAlreadyRegistered)
             elif provision && not (PrincipalKey.isHuman principal) then

@@ -1,9 +1,11 @@
 namespace ClaimGrind.Application.Storage
 
 open System
+open System.Collections.Generic
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates
 open ClaimGrind.Domain.Changes
+open ClaimGrind.Domain.Tasks
 open ClaimGrind.RecordFormat
 open ClaimGrind.Application.Reads
 open ClaimGrind.Application.Execution
@@ -43,17 +45,19 @@ module internal PersonAcquisition =
                         tx.CancellationToken
 
                 for row, operation in List.zip batch operations do
-                    let change =
+                    let record, change =
                         Map.tryFind operation records
-                        |> Option.bind (fun record ->
-                            record.Changes |> List.tryItem (DatabaseSession.value<int> 3 row))
+                        |> Option.bind (fun (record: RetainedOperation) ->
+                            record.Changes
+                            |> List.tryItem (DatabaseSession.value<int> 3 row)
+                            |> Option.map (fun change -> record, change))
                         |> Option.defaultWith (fun () ->
                             corrupt "Person accepting change is absent.")
 
                     if change.PartId <> ActorId.value id then
                         corrupt "Person accepting change names another part."
 
-                    changes.Add change
+                    changes.Add(row, record, change)
 
             return List.ofSeq changes
         }
@@ -61,7 +65,7 @@ module internal PersonAcquisition =
     let private acceptedFrom (tx: ReadTx) id (revision: int64) =
         DatabaseSession.rows
             tx.Connection
-            "SELECT e.revision,l.entry_hash,l.operation_id,e.effect_index FROM claimgrind.ledger_effects e JOIN claimgrind.ledger l ON l.sequence=e.operation_sequence WHERE e.part_kind='PERSON' AND e.part_id=$1 AND e.revision>=$2 ORDER BY e.revision"
+            "SELECT e.revision,l.entry_hash,l.operation_id,e.effect_index,e.operation_sequence FROM claimgrind.ledger_effects e JOIN claimgrind.ledger l ON l.sequence=e.operation_sequence WHERE e.part_kind='PERSON' AND e.part_id=$1 AND e.revision>=$2 ORDER BY e.revision"
             [| box (ActorId.value id); box revision |]
             tx.CancellationToken
 
@@ -71,61 +75,136 @@ module internal PersonAcquisition =
             max version (Sequence.value (EffectPosition.sequence change.Stamp.Position))
         | _ -> version
 
-    /// The person as complete accepted history defines it, from authenticated records.
-    let private foldedEntry (tx: ReadTx) id =
-        task {
-            let key = struct (tx.InstallationId, ActorId.value id)
+    let private key (tx: ReadTx) id =
+        struct (tx.InstallationId, ActorId.value id)
 
+    /// The kept fold this transaction may extend, and the accepted changes after it.
+    let private tail (tx: ReadTx) id =
+        task {
+            let key = key tx id
             let cached = folds.Find key
 
             let! rows =
                 acceptedFrom tx id (cached |> Option.map _.Revision |> Option.defaultValue 0L)
 
-            let! start, rows =
-                match cached, rows with
-                | Some fold, first :: rest when
-                    DatabaseSession.value<int64> 0 first = fold.Revision
-                    && DatabaseSession.value<byte array> 1 first = fold.EntryHash
-                    ->
-                    Threading.Tasks.Task.FromResult(Some fold, rest)
-                | None, rows -> Threading.Tasks.Task.FromResult(None, rows)
-                | Some _, _ ->
-                    folds.Forget key
+            match cached, rows with
+            | Some fold, first :: rest when
+                DatabaseSession.value<int64> 0 first = fold.Revision
+                && DatabaseSession.value<byte array> 1 first = fold.EntryHash
+                ->
+                return Some fold, rest
+            | None, rows -> return None, rows
+            | Some _, _ ->
+                folds.Forget key
+                let! rows = acceptedFrom tx id 0L
+                return None, rows
+        }
 
-                    task {
-                        let! rows = acceptedFrom tx id 0L
-                        return None, rows
-                    }
+    /// Access without the profile, which an erasure must be able to remove.
+    let private standing (person: Person) =
+        let access = Person.access person
 
-            match start, rows with
+        { access with
+            Actor = { access.Actor with Profile = None }
+        }
+
+    /// The access a person had just before this ledger sequence.
+    let private standingBefore sequence (fold: PersonFold) =
+        fold.Standings
+        |> List.tryFind (fun (since, _) -> since < sequence)
+        |> Option.map snd
+
+    /// The person as complete accepted history defines it, from authenticated records. Each
+    /// change is checked against its author's access at that point of the ledger, so the
+    /// authors of new changes are folded with the person, in ledger order.
+    let private foldedEntry (tx: ReadTx) id =
+        task {
+            let loaded = Dictionary<ActorId, PersonFold option * _ list>()
+            let pending = Queue [ id ]
+
+            while pending.Count > 0 do
+                let next = pending.Dequeue()
+
+                if not (loaded.ContainsKey next) then
+                    let! start, rows = tail tx next
+                    let! changes = changes tx next rows
+                    loaded[next] <- (start, changes)
+
+                    for _, (record: RetainedOperation), _ in changes do
+                        match record.Root.Header.Authority with
+                        | Authority.Actor author when not (loaded.ContainsKey author) ->
+                            pending.Enqueue author
+                        | _ -> ()
+
+            match loaded[id] with
             | Some fold, [] -> return fold
             | _ ->
-                let! changes = changes tx id rows
+                let current = Dictionary<ActorId, PersonFold option>()
 
-                let person =
-                    Person.extend (start |> Option.map _.Person) changes
-                    |> Result.defaultWith (fun _ ->
-                        corrupt "Person history does not fold to a valid person.")
+                for KeyValue(person, (start, _)) in loaded do
+                    current[person] <- start
 
-                let last = List.last rows
+                let ordered =
+                    loaded
+                    |> Seq.collect (fun (KeyValue(person, (_, changes))) ->
+                        changes |> Seq.map (fun change -> person, change))
+                    |> Seq.sortBy (fun (_, (row, _, _)) ->
+                        DatabaseSession.value<int64> 4 row, DatabaseSession.value<int> 3 row)
 
-                let fold =
-                    {
-                        Revision = DatabaseSession.value<int64> 0 last
-                        EntryHash = DatabaseSession.value<byte array> 1 last
-                        Person = person
-                        AuthorityVersion =
-                            changes
-                            |> List.fold
-                                grantVersion
-                                (start |> Option.map _.AuthorityVersion |> Option.defaultValue 0L)
-                    }
+                for person, (row, record, change) in ordered do
+                    let sequence = DatabaseSession.value<int64> 4 row
+
+                    let selected =
+                        Registry.find record.Root.Structure.Task
+                        |> Option.defaultWith (fun () -> corrupt "Person change has no known task.")
+
+                    let author actor =
+                        match current.TryGetValue actor with
+                        | true, Some fold ->
+                            standingBefore sequence fold
+                            |> Option.map (fun access ->
+                                access.Actor.Principal, AccessView.ofActor (Some access))
+                        | _ -> None
+
+                    if Result.isError (Fold.authorize author record selected) then
+                        corrupt "Person change was made without its author's authority."
+
+                    let start = current[person]
+
+                    let changed =
+                        Person.extend (start |> Option.map _.Person) [ change ]
+                        |> Result.defaultWith (fun _ ->
+                            corrupt "Person history does not fold to a valid person.")
+
+                    let access = standing changed
+                    let standings = start |> Option.map _.Standings |> Option.defaultValue []
+
+                    current[person] <-
+                        Some
+                            {
+                                Revision = DatabaseSession.value<int64> 0 row
+                                EntryHash = DatabaseSession.value<byte array> 1 row
+                                Person = changed
+                                AuthorityVersion =
+                                    grantVersion
+                                        (start
+                                         |> Option.map _.AuthorityVersion
+                                         |> Option.defaultValue 0L)
+                                        change
+                                Standings =
+                                    match standings with
+                                    | (_, last) :: _ when last = access -> standings
+                                    | _ -> (sequence, access) :: standings
+                            }
 
                 // What this transaction appended may yet be rolled back; a later one refolds it.
                 if not tx.SeesUncommitted then
-                    folds.Keep(key, fold)
+                    for KeyValue(person, fold) in current do
+                        fold |> Option.iter (fun fold -> folds.Keep(key tx person, fold))
 
-                return fold
+                return
+                    current[id]
+                    |> Option.defaultWith (fun () -> corrupt "Person has no accepted change.")
         }
 
     let private folded tx id =

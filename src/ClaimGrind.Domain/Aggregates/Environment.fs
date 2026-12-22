@@ -20,7 +20,8 @@ type PersonEnvironment =
         Maintenance: bool
         TargetCases: Map<GrantTarget, CaseId>
         EnabledHumanOwners: int
-        ActorCount: int
+        /// Whether accepted history registers anyone at all.
+        AnyoneRegistered: bool
         TargetPrincipal: PrincipalKey option
         PrincipalOwner: ActorId option
     }

@@ -76,7 +76,7 @@ let availability (environment: PersonEnvironment) (state: Person option) binding
             Some(
                 Refusal.invalidInput (InputTarget.ExpectedRevision, Violation.ExpectedRevisionRange)
             )
-        elif environment.ActorCount <> 0 || state.IsSome then
+        elif environment.AnyoneRegistered || state.IsSome then
             Some(Refusal.People PeopleRefusal.ActorAlreadyRegistered)
         elif environment.Maintenance then
             Some Refusal.RegisterMaintenance

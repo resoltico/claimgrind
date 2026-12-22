@@ -186,10 +186,11 @@ module internal ExecutionEnvironment =
                         |> Option.map (fun id -> target, id))
                     |> Map.ofList
 
-                let! counts =
+                // From accepted history, which no projection rewrite can empty.
+                let! registered =
                     DatabaseSession.rows
                         tx.Connection
-                        "SELECT count(*)::integer FROM claimgrind.actors"
+                        "SELECT EXISTS(SELECT FROM claimgrind.ledger_effects WHERE part_kind='PERSON')"
                         [||]
                         tx.CancellationToken
 
@@ -211,7 +212,7 @@ module internal ExecutionEnvironment =
                         RequesterPrincipal = principal
                         Maintenance = maintenance
                         TargetCases = cases
-                        ActorCount = DatabaseSession.value<int> 0 counts.Head
+                        AnyoneRegistered = DatabaseSession.value<bool> 0 registered.Head
                         EnabledHumanOwners = owners
                         TargetPrincipal = current |> Option.orElse proposed
                         PrincipalOwner = owner

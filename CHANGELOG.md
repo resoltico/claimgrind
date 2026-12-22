@@ -60,7 +60,9 @@
 - Evaluation CAs admit only `localhost` with its subdomains and exactly `postgres` and `witness`, last 31 days, and lose their key once setup ends or fails.
 - The evaluation realm temporarily locks accounts after repeated failed logins and disables full scope on its clients.
 - Access, the last-Owner check, assignee choices and digest delivery follow accepted history; altered `actors` or `grants` rows fail the request instead of granting access.
-- Storage refuses a grant row that cites anything other than an accepted change of the same person.
+- Storage refuses a grant row unless the accepted change of the same person it cites records that grant.
+- Reading a person checks that each accepted change was made by someone who then had the authority, as `verify` does.
+- Provisioning the first Owner checks accepted history, not the `actors` rows, for anyone already registered.
 - Every ledger entry is signed with a key pinned at initialization; storage refuses unsealed appends and reads and `verify` refuse unsigned entries.
 - The runtime database login can no longer append operator operations or entries without an acting person, clear erased contents directly, or move the expiry frontier past the present.
 - Each ledger entry records the database login that appended it.

@@ -144,10 +144,15 @@ let tests =
                 "role rejects a well-shaped unknown token"
                 (rejectsUnknown
                     (fun database ->
-                        sql
-                            database
-                            "INSERT INTO claimgrind.grants(actor_id,role,granted_sequence,granted_effect_index) VALUES ($1,'SYNTHETIC_UNKNOWN',1,0)"
-                            [| box (id database.Fixture 1) |])
+                        task {
+                            let! _ =
+                                PostgresFixture.forced
+                                    database
+                                    "INSERT INTO claimgrind.grants(actor_id,role,granted_sequence,granted_effect_index) VALUES ($1,'SYNTHETIC_UNKNOWN',1,0)"
+                                    [| box (id database.Fixture 1) |]
+
+                            return ()
+                        })
                     readGrants
                     rawGrants)
             testCaseAsync

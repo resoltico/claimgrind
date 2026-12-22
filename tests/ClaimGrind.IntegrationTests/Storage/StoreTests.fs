@@ -98,19 +98,15 @@ let private serviceScopeCorruption installationRead =
                 acceptedPeople granted
 
 
-            use! connection =
-                database.OwnerSource.OpenConnectionAsync().AsTask() |> Async.AwaitTask
-
             let! _ =
-                DatabaseSession.execute
-                    connection
+                PostgresFixture.forced
+                    database
                     "INSERT INTO claimgrind.grants(actor_id,role,case_id,granted_sequence,granted_effect_index) SELECT $1,$2,c.case_id,e.operation_sequence,e.effect_index FROM claimgrind.cases c JOIN claimgrind.ledger_effects e ON e.part_kind='PERSON' AND e.part_id=$1 AND e.revision=1 WHERE c.case_reference=$3"
                     [|
                         box (id database.Fixture 400)
                         box (Role.token Role.DataSteward)
                         box (issuedCaseReference database.Fixture "SERVICE-1")
                     |]
-                    CancellationToken.None
                 |> Async.AwaitTask
 
             let service =

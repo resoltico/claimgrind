@@ -106,6 +106,30 @@ type internal Database =
         Installation: Installation
     }
 
+/// Writes a row that storage itself refuses, as an owner-level attacker who can turn triggers
+/// off. Only negative controls of checks above storage use it.
+let internal forcedOn (superuser: NpgsqlDataSource) statement parameters =
+    task {
+        use! connection = superuser.OpenConnectionAsync()
+        use! transaction = connection.BeginTransactionAsync()
+
+        let! _ =
+            DatabaseSession.execute
+                connection
+                "SET LOCAL session_replication_role=replica"
+                [||]
+                CancellationToken.None
+
+        let! changed =
+            DatabaseSession.execute connection statement parameters CancellationToken.None
+
+        do! transaction.CommitAsync()
+        return changed
+    }
+
+let internal forced (database: Database) statement parameters =
+    forcedOn database.SuperuserSource statement parameters
+
 let internal reserveCipherFor (database: Database) operations token =
     task {
         let allowance = InstallationCipher.operationAllowance * int64 operations
@@ -421,6 +445,7 @@ let private admittedDatabase
                 ClaimGrind.Application.Storage.BusinessCalendar.resolve
                     installation.BusinessTimeZone
             Dispose = dispose
+            Forced = fun statement parameters -> forcedOn connections.Superuser statement parameters
         }
 
     {

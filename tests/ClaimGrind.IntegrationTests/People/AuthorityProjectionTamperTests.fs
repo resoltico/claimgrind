@@ -138,14 +138,19 @@ let private refusedAsIntegrity (reply: ExecuteReply) message =
 /// The tampered row points at the person's own genuine grant effect, so effect references and
 /// position ranges alone cannot tell it apart.
 let private injectGrant database setup role (caseId: CaseId option) =
-    sql
-        database
-        "INSERT INTO claimgrind.grants(actor_id,role,case_id,granted_sequence,granted_effect_index) SELECT actor_id,$2,$3,granted_sequence,granted_effect_index FROM claimgrind.grants WHERE actor_id=$1 AND role='CASE_HANDLER'"
-        [|
-            box setup.PersonId
-            box (Role.token role)
-            DatabaseSession.parameter (caseId |> Option.map CaseId.value)
-        |]
+    task {
+        let! changed =
+            PostgresFixture.forced
+                database
+                "INSERT INTO claimgrind.grants(actor_id,role,case_id,granted_sequence,granted_effect_index) SELECT actor_id,$2,$3,granted_sequence,granted_effect_index FROM claimgrind.grants WHERE actor_id=$1 AND role='CASE_HANDLER'"
+                [|
+                    box setup.PersonId
+                    box (Role.token role)
+                    DatabaseSession.parameter (caseId |> Option.map CaseId.value)
+                |]
+
+        Expect.equal changed 1 "The tamper adds exactly one projection row"
+    }
 
 let private injectedInstallationGrant database =
     task {
@@ -283,11 +288,46 @@ let private foreignEffectRefused (database: PostgresFixture.Database) =
 
         Expect.equal moved refused "A grant cannot be moved to another person's effect"
 
-        let! own =
+        let! otherRole =
             attempt
                 "INSERT INTO claimgrind.grants(actor_id,role,case_id,granted_sequence,granted_effect_index) SELECT $1,'OWNER',NULL,granted_sequence,granted_effect_index FROM claimgrind.grants WHERE actor_id=$1"
 
-        Expect.isNone own "A row citing the person's own change is left to the history fold"
+        Expect.equal otherRole refused "The cited change grants another role"
+
+        let! otherCase =
+            attempt
+                $"INSERT INTO claimgrind.grants(actor_id,role,case_id,granted_sequence,granted_effect_index) SELECT $1,role,'{CaseId.value setup.CaseB}',granted_sequence,granted_effect_index FROM claimgrind.grants WHERE actor_id=$1"
+
+        Expect.equal otherCase refused "The cited change grants the role on another case"
+
+        let! noGrant =
+            attempt
+                "UPDATE claimgrind.grants g SET granted_sequence=e.operation_sequence,granted_effect_index=e.effect_index FROM claimgrind.ledger_effects e WHERE g.actor_id=$1 AND e.part_kind='PERSON' AND e.part_id=$1 AND e.revision=(SELECT max(revision) FROM claimgrind.ledger_effects WHERE part_kind='PERSON' AND part_id=$1)"
+
+        Expect.equal noGrant refused "The cited change of the person grants nothing"
+
+        let! same = attempt "UPDATE claimgrind.grants SET role=role WHERE actor_id=$1"
+
+        Expect.isNone same "A row equal to a grant its change records is stored"
+
+        let! revoked =
+            grant
+                setup.Owner
+                (id database.Fixture 30)
+                principal
+                {
+                    Role = Role.CaseHandler
+                    Scope = GrantTarget.caseId setup.CaseA
+                }
+                false
+
+        acceptedPeople revoked
+
+        let! revoking =
+            attempt
+                $"INSERT INTO claimgrind.grants(actor_id,role,case_id,granted_sequence,granted_effect_index) SELECT $1,'CASE_HANDLER','{CaseId.value setup.CaseA}',e.operation_sequence,e.effect_index FROM claimgrind.ledger_effects e JOIN claimgrind.ledger l ON l.sequence=e.operation_sequence WHERE l.operation_id='{id database.Fixture 30}' AND e.part_kind='PERSON'"
+
+        Expect.equal revoking refused "A change that revokes the role does not grant it"
     }
 
 let private failedAsIntegrity outcome message =
@@ -399,6 +439,35 @@ let private genuineChangesAfterCachedFold database =
         ()
     }
 
+/// Whether anyone was ever registered comes from accepted history: emptying the people projection
+/// must not reopen the provisioning of a first Owner.
+let private emptiedPeopleProjection (database: PostgresFixture.Database) =
+    task {
+        let! _ = setup database
+
+        let! _ =
+            PostgresFixture.forced
+                database
+                "DELETE FROM claimgrind.grants; DELETE FROM claimgrind.actors"
+                [||]
+
+        let intruder =
+            PrincipalKey.human "https://issuer.example/" "second-first-owner"
+            |> Result.defaultWith (string >> invalidOp)
+
+        let! outcome =
+            Service.provisionOwner
+                (operatorCore database.Fixture intruder)
+                (id database.Fixture 40)
+                DomainInputs.ownerProfile
+                []
+                token
+
+        match outcome with
+        | Ok(Verdict.Proceed _) -> failtest "A second first Owner was provisioned"
+        | _ -> ()
+    }
+
 [<Tests>]
 let tests =
     testList
@@ -425,7 +494,10 @@ let tests =
                 "an injected grant cannot offer an assignee"
                 (run injectedAssigneeCandidate)
             testCaseAsync
-                "storage refuses a grant citing another person's or a case effect"
+                "storage refuses a grant its cited change does not record"
                 (run foreignEffectRefused)
             testCaseAsync "genuine changes extend a cached fold" (run genuineChangesAfterCachedFold)
+            testCaseAsync
+                "an emptied people projection does not reopen provisioning"
+                (run emptiedPeopleProjection)
         ]

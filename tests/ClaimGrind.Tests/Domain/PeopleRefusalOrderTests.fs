@@ -583,7 +583,7 @@ let private ordering () =
                 Maintenance = false
                 TargetCases = cases
                 EnabledHumanOwners = scenario.EnabledOwners
-                ActorCount = scenario.Actors
+                AnyoneRegistered = scenario.Actors <> 0
                 TargetPrincipal = Some targetPrincipal
                 PrincipalOwner = None
             }

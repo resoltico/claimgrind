@@ -154,7 +154,7 @@ module internal Fold =
                         }
                         access.Grants)
                 |> Seq.length
-            ActorCount = state.People.Count
+            AnyoneRegistered = not state.People.IsEmpty
             TargetPrincipal = targetPrincipal
             PrincipalOwner = principalOwner
         }
@@ -298,18 +298,18 @@ module internal Fold =
             (Ok state)
         |> Result.map (fun state -> { state with Summaries = summaries })
 
-    let private executor state (record: RetainedOperation) selected =
+    /// Whether a record's author could make it, given each actor's principal and access just
+    /// before the record. Full verification and the on-read person fold share this check.
+    let authorize access (record: RetainedOperation) selected =
         let declaration = Task.declaration selected
         let header = record.Root.Header
 
         match declaration.Exposure, declaration.Aggregate, header.Authority with
         | TaskExposure.Operator, AggregateKind.Person, Authority.Operator -> Ok None
         | TaskExposure.Client, _, Authority.Actor actor ->
-            match Map.tryFind actor state.People with
+            match access actor with
             | None -> Error(FoldProblem.Executor ExecutorIssue.ActorNotEnabled)
-            | Some person ->
-                let principal = person.Actor.Principal
-                let view = requester state principal
+            | Some(principal, view) ->
 
                 let scope =
                     match record.Changes.Head.Aggregate with
@@ -349,6 +349,15 @@ module internal Fold =
                     else
                         Error FoldProblem.Decision)
         | _ -> Error(FoldProblem.Executor ExecutorIssue.ActorNotEnabled)
+
+    let private executor state record selected =
+        authorize
+            (fun actor ->
+                Map.tryFind actor state.People
+                |> Option.map (fun person ->
+                    person.Actor.Principal, requester state person.Actor.Principal))
+            record
+            selected
 
     let private revisions state changes =
         changes

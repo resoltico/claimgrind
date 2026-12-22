@@ -17,6 +17,10 @@ type internal PersonFold =
         Person: Person
         /// The latest sequence at which an authenticated change of this person carried grants.
         AuthorityVersion: int64
+        /// The person's access from each ledger sequence at which it changed, newest first and
+        /// without the profile, so that a later change is checked against its author's access
+        /// at that point of the ledger, not today's.
+        Standings: (int64 * ActorAccess) list
     }
 
 /// Folded people kept in memory between transactions, by installation and person, up to an
@@ -54,6 +58,8 @@ type internal PersonFolds(capacity: int64) =
             + characters (profile |> Option.bind _.Contact |> Option.map ContactText.format)
             + characters (profile |> Option.bind _.DigestEmail |> Option.map EmailAddress.format)
             + 320 * fold.Person.Grants.Count
+            + (fold.Standings
+               |> List.sumBy (fun (_, access) -> 320 * (1 + access.Grants.Length)))
         )
 
     member _.Size = lock sync (fun () -> size)

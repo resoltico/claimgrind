@@ -137,7 +137,15 @@ let private retarget () =
                 let! read =
                     store.Read
                         {
-                            Work = (fun tx -> PeopleReads.actorCount tx ())
+                            Work =
+                                (fun tx ->
+                                    PeopleReads.findActor
+                                        tx
+                                        (ActorId.ofOperationId (
+                                            OperationIds.fresh ()
+                                            |> OperationId.create
+                                            |> Option.get
+                                        )))
                             Requester = ignore
                             CancellationToken = token
                         }
@@ -346,7 +354,15 @@ let private retarget () =
                 let! zoneRead =
                     (Runtime.store runtimeB).Read
                         {
-                            Work = (fun tx -> PeopleReads.actorCount tx ())
+                            Work =
+                                (fun tx ->
+                                    PeopleReads.findActor
+                                        tx
+                                        (ActorId.ofOperationId (
+                                            OperationIds.fresh ()
+                                            |> OperationId.create
+                                            |> Option.get
+                                        )))
                             Requester = ignore
                             CancellationToken = token
                         }

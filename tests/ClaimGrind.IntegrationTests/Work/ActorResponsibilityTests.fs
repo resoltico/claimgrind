@@ -29,14 +29,11 @@ let tests =
 
                 let corrupt actor caseId =
                     task {
-                        use! connection = database.OwnerSource.OpenConnectionAsync()
-
                         let! changed =
-                            DatabaseSession.execute
-                                connection
+                            PostgresFixture.forced
+                                database
                                 "INSERT INTO claimgrind.grants(actor_id,role,case_id,granted_sequence,granted_effect_index) SELECT $1,'DATA_STEWARD',$2,operation_sequence,effect_index FROM claimgrind.ledger_effects WHERE part_kind='PERSON' AND part_id=$1 AND revision=1"
                                 [| box (ActorId.value actor); box (CaseId.value caseId) |]
-                                CancellationToken.None
 
                         Expect.equal
                             changed

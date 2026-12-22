@@ -128,7 +128,9 @@ let tests =
 
                     recover
                         3
-                        { environment with ActorCount = 0 }
+                        { environment with
+                            AnyoneRegistered = false
+                        }
                         None
                         (Binding.PeopleNew Revision.zero)
                         inputsWithoutName

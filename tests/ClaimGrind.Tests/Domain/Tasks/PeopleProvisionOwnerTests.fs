@@ -53,7 +53,7 @@ let tests =
                     Provision.decide
                         (context 2)
                         { peopleEnvironment service with
-                            ActorCount = 0
+                            AnyoneRegistered = false
                             Requester = AccessView.empty
                         }
                         None
