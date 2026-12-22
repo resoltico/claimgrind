@@ -14,16 +14,119 @@ open ClaimGrind.Application
 open ClaimGrind.Application.Verification.VerificationChecks
 open Npgsql
 
+/// Fetched bytes held in pages the replay has not finished. A page is admitted when it fits
+/// under the ceiling or when no other page is held, so a page larger than the ceiling still
+/// passes, alone; the page waiting for admission is held as well.
+type internal PageBudget(ceiling: int64) =
+    let gate = obj ()
+    let released = new SemaphoreSlim(0)
+    let mutable held = 0L
+    let mutable peak = 0L
+    let mutable largest = 0L
+
+    member _.Peak = lock gate (fun () -> peak)
+    member _.Largest = lock gate (fun () -> largest)
+
+    member _.Admit(bytes: int64, token: CancellationToken) =
+        task {
+            let mutable admitted = false
+
+            while not admitted do
+                admitted <-
+                    lock gate (fun () ->
+                        if held = 0L || held + bytes <= ceiling then
+                            held <- held + bytes
+                            peak <- max peak held
+                            largest <- max largest bytes
+                            true
+                        else
+                            false)
+
+                if not admitted then
+                    do! released.WaitAsync token
+        }
+
+    member _.Release(bytes: int64) =
+        lock gate (fun () -> held <- held - bytes)
+        released.Release() |> ignore
+
+    interface IDisposable with
+        member _.Dispose() = released.Dispose()
+
 /// Deterministic precedence: ledger order with link/hash/commitment/format checks first, then
 /// history and retained access rules; erasure, projections, head and checkpoint follow.
 module internal Verification =
-    /// Root batches are bounded and interpreted inside one repeatable-read snapshot. Each batch's
-    /// records are decrypted and their signatures checked on up to `degree` threads (-1 leaves the
-    /// number to the thread pool); the replay
-    /// then walks the batch in ledger order, so the first finding is the earliest failing
-    /// sequence's, exactly as a serial scan reports it.
+    /// Pages of verified entries that may wait ahead of the ledger-order replay. With the page
+    /// being fetched and the page being replayed, at most `lookahead + 2` pages of 128 entries
+    /// are held, whatever the ledger's length.
+    let internal lookahead = 4
+
+    /// Fetched bytes the waiting pages may hold. Write limits allow an entry of about 3.3 MiB (a
+    /// 64 KiB root, 50 effects of 64 KiB and 2 compartments of 32 KiB): about 416 MiB for a page
+    /// of 128 and 1.7 GB for the pages `lookahead` admits, and stored bytes are untrusted until
+    /// checked, so a page count alone does not bound memory. The held total stays under this
+    /// ceiling plus the one page waiting for admission: at worst 64 MiB and one page of 416 MiB.
+    let internal pageBytes = 64L * 1024L * 1024L
+
+    /// Decryption and signature checks for one page, on up to `degree` threads (-1 leaves the
+    /// number to the thread pool). An unexpected failure is kept, to be rethrown when the
+    /// ledger-order walk reaches its entry, never ahead of an earlier finding.
+    let private boundedPages<'page> capacity =
+        Channels.Channel.CreateBounded<System.Threading.Tasks.Task<'page>>(
+            Channels.BoundedChannelOptions(
+                capacity,
+                SingleReader = true,
+                SingleWriter = true,
+                FullMode = Channels.BoundedChannelFullMode.Wait
+            )
+        )
+
+    let private verifyPage
+        degree
+        (rows: obj array array)
+        (roots: Map<Guid, unit -> 'record>)
+        (bytes: int64)
+        token
+        =
+        System.Threading.Tasks.Task.Run(fun () ->
+            let identity = DatabaseSession.value<Guid> 2
+            let captured = Array.zeroCreate rows.Length
+
+            System.Threading.Tasks.Parallel.For(
+                0,
+                rows.Length,
+                System.Threading.Tasks.ParallelOptions(
+                    MaxDegreeOfParallelism = degree,
+                    CancellationToken = token
+                ),
+                fun index ->
+                    let row = rows[index]
+
+                    captured[index] <-
+                        try
+                            Ok(
+                                Map.tryFind (identity row) roots
+                                |> Option.map (fun restore ->
+                                    VerificationRows.capture
+                                        (DatabaseSession.value<int64> 0 row |> Sequence.create)
+                                        VerificationFinding.PayloadFormat
+                                        restore)
+                            )
+                        with error ->
+                            Error(Runtime.ExceptionServices.ExceptionDispatchInfo.Capture error)
+            )
+            |> ignore
+
+            rows, captured, bytes)
+
+    /// One repeatable-read snapshot, read as a pipeline: one task fetches bounded root pages on
+    /// the connection and starts each page's checks; the replay walks the verified pages in
+    /// ledger order while later pages are fetched and checked, so the first finding is the
+    /// earliest failing sequence's, exactly as a serial scan reports it.
     let private scanWith
         degree
+        pages
+        (budget: PageBudget)
         connection
         (installation: Installation)
         cipher
@@ -31,110 +134,127 @@ module internal Verification =
         (token: CancellationToken)
         =
         task {
+            use stop = CancellationTokenSource.CreateLinkedTokenSource token
+
+            let pages = boundedPages pages
+
+            let fetching =
+                task {
+                    let mutable after = 0L
+                    let mutable running = true
+
+                    try
+                        while running do
+                            let! rows =
+                                DatabaseSession.rows
+                                    connection
+                                    "SELECT sequence,previous_hash,operation_id FROM claimgrind.ledger WHERE sequence>$1 ORDER BY sequence LIMIT 128"
+                                    [| box after |]
+                                    stop.Token
+
+                            if rows.IsEmpty then
+                                running <- false
+                            else
+                                let! roots, bytes =
+                                    OperationStorage.prepareMany
+                                        connection
+                                        cipher
+                                        (List.map (DatabaseSession.value<Guid> 2) rows)
+                                        stop.Token
+
+                                let rows = Array.ofList rows
+                                after <- DatabaseSession.value<int64> 0 rows[rows.Length - 1]
+
+                                do! budget.Admit(bytes, stop.Token)
+
+                                do!
+                                    pages.Writer.WriteAsync(
+                                        verifyPage degree rows roots bytes stop.Token,
+                                        stop.Token
+                                    )
+
+                        pages.Writer.Complete()
+                    with error ->
+                        pages.Writer.Complete error
+                }
+
             let mutable state = Ok(Replay.initial expected)
-            let mutable after = 0L
-            let mutable running = true
 
-            while running && Result.isOk state do
-                let! rows =
-                    DatabaseSession.rows
-                        connection
-                        "SELECT sequence,previous_hash,operation_id FROM claimgrind.ledger WHERE sequence>$1 ORDER BY sequence LIMIT 128"
-                        [| box after |]
-                        token
+            try
+                let mutable reading = true
 
-                if rows.IsEmpty then
-                    running <- false
-                else
-                    let identity = DatabaseSession.value<Guid> 2
+                while reading && Result.isOk state do
+                    let! available = pages.Reader.WaitToReadAsync token
 
-                    let! roots =
-                        OperationStorage.prepareMany
-                            connection
-                            cipher
-                            (List.map identity rows)
-                            token
+                    if not available then
+                        reading <- false
+                    else
+                        let! page = pages.Reader.ReadAsync token
+                        let! rows, captured, bytes = page
 
-                    let batch = Array.ofList rows
-                    let captured = Array.zeroCreate batch.Length
+                        for index in 0 .. Array.length rows - 1 do
+                            let row = rows[index]
 
-                    Tasks.Parallel.For(
-                        0,
-                        batch.Length,
-                        Tasks.ParallelOptions(
-                            MaxDegreeOfParallelism = degree,
-                            CancellationToken = token
-                        ),
-                        fun index ->
-                            let row = batch[index]
+                            if Result.isOk state then
+                                token.ThrowIfCancellationRequested()
 
-                            // An unexpected failure is kept and rethrown when the ledger-order
-                            // walk reaches this entry, never ahead of an earlier finding.
-                            captured[index] <-
-                                try
-                                    Ok(
-                                        Map.tryFind (identity row) roots
-                                        |> Option.map (fun restore ->
-                                            VerificationRows.capture
-                                                (DatabaseSession.value<int64> 0 row
-                                                 |> Sequence.create)
-                                                VerificationFinding.PayloadFormat
-                                                restore)
-                                    )
-                                with error ->
-                                    Error(
-                                        Runtime.ExceptionServices.ExceptionDispatchInfo.Capture
-                                            error
-                                    )
-                    )
-                    |> ignore
+                                let sequence =
+                                    DatabaseSession.value<int64> 0 row
+                                    |> DatabaseSession.admitted Sequence.create
 
-                    for index in 0 .. batch.Length - 1 do
-                        let row = batch[index]
+                                let previous = DatabaseSession.value<byte array> 1 row
 
-                        if Result.isOk state then
-                            token.ThrowIfCancellationRequested()
+                                state <-
+                                    state
+                                    |> Result.bind (fun state ->
+                                        result {
+                                            do! Replay.link state sequence previous
 
-                            let sequence =
-                                DatabaseSession.value<int64> 0 row
-                                |> DatabaseSession.admitted Sequence.create
+                                            let! captured =
+                                                match captured[index] with
+                                                | Ok captured -> captured
+                                                | Error thrown ->
+                                                    thrown.Throw()
+                                                    None
+                                                |> known
+                                                    (Some sequence)
+                                                    VerificationFinding.MissingRoot
 
-                            let previous = DatabaseSession.value<byte array> 1 row
+                                            let! root = captured
 
-                            state <-
-                                state
-                                |> Result.bind (fun state ->
-                                    result {
-                                        do! Replay.link state sequence previous
+                                            do!
+                                                require
+                                                    (Some sequence)
+                                                    VerificationFinding.Bootstrap
+                                                    (sequence <> Sequence.first
+                                                     || Baseline.matchesBootstrap installation root)
 
-                                        let! captured =
-                                            match captured[index] with
-                                            | Ok captured -> captured
-                                            | Error thrown ->
-                                                thrown.Throw()
-                                                None
-                                            |> known
-                                                (Some sequence)
-                                                VerificationFinding.MissingRoot
+                                            return!
+                                                Replay.append
+                                                    installation.InstallationId
+                                                    expected
+                                                    state
+                                                    root
+                                        })
 
-                                        let! root = captured
+                        budget.Release bytes
+            finally
+                // The connection is free again only once the fetch has stopped; checks already
+                // started end with the cancellation.
+                stop.Cancel()
 
-                                        do!
-                                            require
-                                                (Some sequence)
-                                                VerificationFinding.Bootstrap
-                                                (sequence <> Sequence.first
-                                                 || Baseline.matchesBootstrap installation root)
+                (try
+                    fetching.GetAwaiter().GetResult()
+                 with _ ->
+                     ())
 
-                                        return!
-                                            Replay.append
-                                                installation.InstallationId
-                                                expected
-                                                state
-                                                root
-                                    })
+                let mutable pending = Unchecked.defaultof<_>
 
-                            after <- Sequence.value sequence
+                while pages.Reader.TryRead(&pending) do
+                    (try
+                        pending.Wait()
+                     with _ ->
+                         ())
 
             return state
         }
@@ -232,10 +352,12 @@ module internal Verification =
     /// The thread pool sizes parallel checks itself; a core count would be an ambient input.
     let private unbounded = -1
 
-    /// History with decryption and signature checks on up to `degree` threads.
-    let historyWith degree connection installation cipher expected token =
+    /// History with decryption and signature checks on up to `degree` threads and up to `pages`
+    /// checked pages, within `budget`'s fetched bytes, waiting for the replay.
+    let historyWithin degree pages budget connection installation cipher expected token =
         task {
-            let! scanned = scanWith degree connection installation cipher expected token
+            let! scanned =
+                scanWith degree pages budget connection installation cipher expected token
 
             match scanned with
             | Error finding -> return Error finding
@@ -249,6 +371,14 @@ module internal Verification =
                         checkedHead
                         |> Result.bind (fun () -> Replay.complete expected state)
                         |> Result.map (fun _ -> state)
+        }
+
+    let historyWith degree connection installation cipher expected token =
+        task {
+            use budget = new PageBudget(pageBytes)
+
+            return!
+                historyWithin degree lookahead budget connection installation cipher expected token
         }
 
     let history connection installation cipher expected token =
@@ -450,7 +580,18 @@ module internal Verification =
             | Ok() ->
                 let position = expected |> Option.map _.Position
 
-                let! result = scanWith unbounded connection installation cipher position token
+                use budget = new PageBudget(pageBytes)
+
+                let! result =
+                    scanWith
+                        unbounded
+                        lookahead
+                        budget
+                        connection
+                        installation
+                        cipher
+                        position
+                        token
 
                 match result with
                 | Error error -> return VerificationResult.Diverged error

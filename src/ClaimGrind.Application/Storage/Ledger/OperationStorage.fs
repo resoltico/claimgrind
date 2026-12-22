@@ -483,14 +483,26 @@ module internal OperationStorage =
                 return record, Map.add operation (record, includePrivate) cache, true
         }
 
+    /// Bytes a fetched page holds: binary and text columns at their length, other columns at a
+    /// machine word.
+    let private fetchedBytes (rows: obj array list) =
+        rows
+        |> List.sumBy (
+            Array.sumBy (function
+                | :? (byte array) as bytes -> int64 bytes.Length
+                | :? string as text -> 2L * int64 text.Length
+                | _ -> 8L)
+        )
+
     /// A selected metadata page hydrates full authenticated records in a fixed number of
-    /// queries. Attachment binary payloads belong to a separate store and are not acquired here.
+    /// queries, with the bytes it fetched. Attachment binary payloads belong to a separate store
+    /// and are not acquired here.
     let prepareMany connection (cipher: InstallationCipher) (operations: Guid list) token =
         task {
             let identities = operations |> List.distinct |> List.toArray
 
             if identities.Length = 0 then
-                return Map.empty
+                return Map.empty, 0L
             elif identities.Length > 128 then
                 return
                     invalidArg
@@ -509,7 +521,7 @@ module internal OperationStorage =
                 let scope = roots |> List.map (DatabaseSession.value<int64> 0) |> List.toArray
 
                 if scope.Length = 0 then
-                    return Map.empty
+                    return Map.empty, fetchedBytes roots
                 else
                     let parameters = [| box scope |]
 
@@ -566,12 +578,13 @@ module internal OperationStorage =
                                         rows
                                         compartments
                                 | _ -> corrupt ())
-                        |> Map.ofList
+                        |> Map.ofList,
+                        fetchedBytes roots + fetchedBytes effects + fetchedBytes contents
         }
 
     let findMany connection cipher operations token =
         task {
-            let! prepared =
+            let! prepared, _ =
                 prepareMany connection cipher (List.map OperationId.value operations) token
 
             return
