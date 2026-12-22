@@ -20,13 +20,15 @@
 - Give the `postgres` configuration directory and key to UID 999; Compose PostgreSQL runs as that user with no capabilities, a read-only root and TLS 1.3 only.
 - Create a new evaluation configuration: Keycloak now keeps its realm in its own PostgreSQL, and the first owner sign-in replaces the generated password and enrols TOTP.
 - Reach the server over TLS 1.3, or TLS 1.2 with an ECDHE AEAD suite: the Linux front refuses other suites, TLS 1.1 and HTTP/3.
+- Send the public origin's host as the TLS server name, and set `CLAIMGRIND_PROXY_TLS_NAME` to it: the front refuses TLS handshakes naming another host or none.
+- Block egress from the front's network on Docker Desktop, which ignores the Compose option that gives it no route out on a Linux engine.
 - Run `serve` and `serve-writer` as an unprivileged user; both refuse root with `PRIVILEGED_PROCESS`.
 - Give the streaming edge's TLS directory and correlation `headers.conf` to UID 101: the edge runs as `nginx` with no capabilities and a read-only root.
 - Pass `CLAIMGRIND_FRONT_UID` to `configure-correlation.sh` and run the `chown` it prints, which gives `edge.key` to the front; otherwise the front cannot read it.
 - Reserve one more pooled connection for the ledger anchor: `2 * CORE_PERMITS + 7` on the primary (15 by default) and 6 on the witness; smaller pools are refused at startup.
 - Handle HTTP 202 [`COMMITTED_UNANCHORED`](docs/integrating.md#operation-lookup) by sending the same request again after `Retry-After`: the change is recorded but not yet witnessed.
 - Set `CLAIMGRIND_WRITER_HEALTH_SOCKET` for `serve-writer`, in a directory of mode 0700 owned by the writer's user; it is refused with `HEALTH_DIRECTORY_UNSAFE` otherwise.
-- Probe `/health/primary`, `/health/recovery` and `/health/identity` with `probe` in the writer: [the public origin](docs/operating.md#startup-and-health) now answers only `/health/live` and `/health/ready`.
+- Probe `/health/primary`, `/health/recovery` and `/health/identity` with `probe` in the writer: [the origin](docs/operating.md#startup-and-health) serves only `/health/live` and `/health/ready`.
 
 ### Changes
 
@@ -99,6 +101,8 @@
 - The evaluation identity provider requires 15-character passwords, runs read-only without its admin console, and reaches its database only over channel-bound TLS.
 - A one-shot `identity-import` service loads the evaluation realm and deletes its file and client secrets; Keycloak no longer mounts or imports realms at startup.
 - The session cookie is `SameSite=Strict`, responses send COEP `require-corp`, and HSTS covers a public origin's subdomains for two years and is not sent for `localhost`.
+- The front refuses TLS renegotiation, sign-in correlation and nonce cookies are `__Host-` cookies, and `/signout-oidc` no longer ends a session.
+- On a Linux engine the front's Compose network gives it no route out while still publishing its port.
 - The streaming collector runs read-only without capabilities, and the edge offers TLS 1.2 only with forward-secret AEAD suites.
 
 ### Contributors

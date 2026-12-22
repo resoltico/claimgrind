@@ -11,7 +11,10 @@ open Expecto
 
 /// A TLS connection to the published front. The test probes only how long the front keeps the
 /// connection, so it does not check the fixture's certificate.
-let private connect (front: Uri) =
+let rec private connect (front: Uri) = connectAs front front.Host
+
+/// The same, asking TLS for `serverName`.
+and private connectAs (front: Uri) (serverName: string) =
     task {
         let client = new TcpClient()
         do! client.ConnectAsync("127.0.0.1", front.Port)
@@ -25,7 +28,7 @@ let private connect (front: Uri) =
 
         do!
             stream.AuthenticateAsClientAsync(
-                SslClientAuthenticationOptions(TargetHost = front.Host)
+                SslClientAuthenticationOptions(TargetHost = serverName)
             )
 
         return client, stream
@@ -125,6 +128,58 @@ let private slowClients () =
         fixture.Complete()
     }
 
+/// One request for `/health/live` over TLS that asks for `serverName`: the status line, or None
+/// when the handshake fails or the front closes the connection without answering.
+let private liveAs (origin: Uri) (front: Uri) (serverName: string) =
+    task {
+        try
+            let! client, stream = connectAs front serverName
+            use _client = client
+            use _stream = stream
+
+            do!
+                stream.WriteAsync(
+                    Encoding.ASCII.GetBytes(
+                        $"GET /health/live HTTP/1.1\r\nHost: {origin.Authority}\r\nConnection: close\r\n\r\n"
+                    )
+                )
+
+            use reader = new StreamReader(stream)
+            let! line = reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds 10.)
+            return Option.ofObj line
+        with
+        | :? IOException
+        | :? Security.Authentication.AuthenticationException -> return None
+    }
+
+let private serverNames () =
+    task {
+        use fixture = new PublishedFixture.Fixture()
+        do! fixture.Start()
+        let origin = Uri fixture.Origin
+        let front = Uri fixture.Backend
+        let! own = liveAs origin front origin.Host
+        Expect.equal own (Some "HTTP/1.1 200 OK") "The origin's own name is answered"
+        let! other = liveAs origin front "other.example.test"
+        Expect.equal other None "Another TLS server name gets no answer"
+        // No provider-initiated sign-out route remains, so a cross-site request cannot end a session.
+        use! signOut = fixture.Http.GetAsync(fixture.Origin + "/signout-oidc")
+        // The handler would clear the session cookie and redirect; the path is now an ordinary
+        // workspace location.
+        Expect.equal (int signOut.StatusCode) 200 "The remote sign-out path serves the workspace"
+
+        Expect.isFalse
+            (signOut.Headers.Contains "Set-Cookie")
+            "The remote sign-out path changes no cookie"
+
+        Expect.equal
+            (signOut.Content.Headers.ContentType |> Option.ofObj |> Option.map _.MediaType)
+            (Some "text/html")
+            "The remote sign-out path is the workspace document"
+
+        fixture.Complete()
+    }
+
 [<Tests>]
 let tests =
     testList
@@ -133,4 +188,7 @@ let tests =
             testCaseAsync
                 "slow clients lose their connections"
                 (async { do! slowClients () |> Async.AwaitTask })
+            testCaseAsync
+                "the front answers only its origin's TLS server name"
+                (async { do! serverNames () |> Async.AwaitTask })
         ]

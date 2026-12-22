@@ -1,6 +1,5 @@
 {
   "login": "/auth/login",
   "signInCallback": "/signin-oidc",
-  "remoteSignOut": "/signout-oidc",
   "signOutCallback": "/signout-callback-oidc"
 }

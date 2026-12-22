@@ -211,6 +211,21 @@ let private middlewarePolicy () =
     Expect.isTrue oidc.UsePkce "BFF uses PKCE"
     Expect.isFalse oidc.SaveTokens "BFF does not save tokens in the cookie ticket"
 
+    // The handler's default answers /signout-oidc; a provider-initiated sign-out is not supported.
+    Expect.isFalse oidc.RemoteSignOutPath.HasValue "No remote sign-out route"
+
+    for name, cookie in [ "correlation", oidc.CorrelationCookie; "nonce", oidc.NonceCookie ] do
+        Expect.stringStarts (nonNull cookie.Name) "__Host-" $"The {name} cookie is host-only"
+        Expect.equal cookie.Path "/" $"The {name} cookie covers the whole host, as __Host- requires"
+        Expect.isNull cookie.Domain $"The {name} cookie names no domain"
+
+        Expect.equal
+            cookie.SecurePolicy
+            CookieSecurePolicy.Always
+            $"The {name} cookie is HTTPS-only"
+
+        Expect.isTrue cookie.HttpOnly $"The {name} cookie is not readable by scripts"
+
     Expect.isTrue
         (obj.ReferenceEquals(bearer.ConfigurationManager, oidc.ConfigurationManager))
         "Both credential handlers use the same validated configuration manager"

@@ -323,6 +323,24 @@ let private assertFront (services: JsonElement) =
 
     Expect.equal networks (set [ "edge" ]) "The front reaches no network but its listener's"
 
+/// The front's only network gives it no route out: Linux engines publish its port without
+/// masquerading its outbound traffic.
+let private assertFrontEgress (document: JsonDocument) =
+    let edge = document.RootElement.GetProperty("networks").GetProperty("edge")
+    let mutable internal' = Unchecked.defaultof<JsonElement>
+
+    Expect.isFalse
+        (edge.TryGetProperty("internal", &internal') && internal'.GetBoolean())
+        "An internal network would publish no port"
+
+    Expect.equal
+        (edge
+            .GetProperty("driver_opts")
+            .GetProperty("com.docker.network.bridge.enable_ip_masquerade")
+            .GetString())
+        ("false": string | null)
+        "The front's network masquerades no outbound traffic"
+
 let private assertDataKeyMounts directory (document: JsonDocument) =
     let services = document.RootElement.GetProperty("services")
 
@@ -355,6 +373,7 @@ let private assertDataKeyMounts directory (document: JsonDocument) =
             "The configured path matches the mounted path"
 
     assertFront services
+    assertFrontEgress document
 
 
 let private literalComposePaths directory (document: JsonDocument) =
@@ -723,6 +742,7 @@ let private composePaths directory =
                 $"{service} does not wait on administration"
 
         assertFront services
+        assertFrontEgress serving
         assertStartOrder services
         assertSocketVolume serving
 

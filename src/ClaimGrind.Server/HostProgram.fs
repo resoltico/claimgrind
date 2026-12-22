@@ -53,16 +53,10 @@ let private configureFrontKestrel
                 listen.Protocols <- FrontProtocols.http
 
                 listen.UseHttps(
-                    configuration.Certificate.Leaf,
-                    fun https ->
-                        https.ServerCertificateChain <- configuration.Certificate.Chain
-                        https.SslProtocols <- FrontProtocols.tls
-
-                        match FrontProtocols.policy (OperatingSystem.IsLinux()) with
-                        | Some policy ->
-                            https.OnAuthenticate <-
-                                fun _ options -> options.CipherSuitesPolicy <- policy
-                        | None -> ()
+                    FrontProtocols.handshake
+                        configuration.Binding.Origin
+                        configuration.Certificate
+                        (OperatingSystem.IsLinux())
                 )
                 |> ignore
         ))
@@ -356,7 +350,13 @@ let private configureWriterRoutes
     HostRoutes.mapMissing application
 
 /// The front's pipeline: TLS ingress, public documents, and relay of everything else to the writer.
-let private configureFrontRoutes
+/// The services the front's pipeline reads.
+let internal addFrontServices (files: PublicAssets.Inventory) (builder: WebApplicationBuilder) =
+    builder.Services.AddSingleton files |> ignore
+    builder.Services.AddSingleton<DynamicIngress>() |> ignore
+    builder.Services.AddSingleton<ClientRequests>() |> ignore
+
+let internal configureFrontRoutes
     (files: PublicAssets.Inventory)
     (configuration: FrontConfiguration)
     (writer: WriterTransport.Client)
@@ -630,9 +630,7 @@ let private runFrontAsync (ct: CancellationToken) =
         builder.Logging.ClearProviders() |> ignore
         builder.Logging.AddProvider(new FrameworkExceptionLog(Console.Error)) |> ignore
         configureFrontKestrel configuration builder
-        builder.Services.AddSingleton files |> ignore
-        builder.Services.AddSingleton<DynamicIngress>() |> ignore
-        builder.Services.AddSingleton<ClientRequests>() |> ignore
+        addFrontServices files builder
 
         builder.Services.Configure<HostOptions>(fun (options: HostOptions) ->
             options.ShutdownTimeout <- shutdownBudget)

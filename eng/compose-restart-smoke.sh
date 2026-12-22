@@ -372,6 +372,38 @@ verify_owner_commands() {
   "${admin[@]}" maintenance resume 1 "${pause_id}"
 }
 
+# The front's network gives no route out. Docker Desktop does not apply the masquerade option, so
+# only a Linux engine can show it; the Compose configuration test checks the option everywhere.
+verify_front_egress() {
+  local engine edge reach
+  engine="$(docker info --format '{{.OperatingSystem}}')"
+  if [[ "${engine}" == *"Docker Desktop"* ]]; then
+    echo 'Front egress not checked: Docker Desktop does not apply the masquerade option.'
+    return 0
+  fi
+  edge="$(docker inspect --format '{{range $name, $value := .NetworkSettings.Networks}}{{println $name}}{{end}}' \
+    "$("${compose[@]}" ps --quiet web)" | sed '/^$/d')"
+  [[ "$(wc -l <<<"${edge}")" -eq 1 ]]
+  reach=(docker run --rm --pull never --read-only --user 65534 --cap-drop ALL "${probe_image}" python -c '
+import socket, sys
+try:
+    socket.create_connection(("1.1.1.1", 443), 5).close()
+    print("open")
+except OSError:
+    print("closed")
+')
+  # The same probe on Docker's default bridge shows that the machine itself has a route out.
+  if [[ "$("${reach[@]:0:3}" --network bridge "${reach[@]:3}")" != open ]]; then
+    printf 'Front egress check is inconclusive: this machine has no route out.\n' >&2
+    return 1
+  fi
+  if [[ "$("${reach[@]:0:3}" --network "${edge}" "${reach[@]:3}")" != closed ]]; then
+    printf 'The front network has a route out.\n' >&2
+    return 1
+  fi
+  echo 'The front network publishes its port and has no route out.'
+}
+
 # Prints the writer's private answer for one health target, whatever its status.
 writer_probe() {
   "${compose[@]}" exec -T writer dotnet claimgrind-server.dll probe "$1" 2>/dev/null || true
@@ -755,12 +787,36 @@ front_handshake() {
   openssl s_client -connect "localhost:${web_port}" -servername localhost -CAfile "${config}/ca.pem" \
     -verify_return_error -brief "$@" </dev/null 2>&1
 }
+# One TLS 1.2 request for /health/live; "R" first asks openssl to renegotiate before sending it.
+front_live_tls12() {
+  {
+    [[ "$1" == renegotiate ]] && { printf 'R\n'; sleep 2; }
+    printf 'GET /health/live HTTP/1.1\r\nHost: localhost:%s\r\nConnection: close\r\n\r\n' "${web_port}"
+    sleep 3
+  } | openssl s_client -connect "localhost:${web_port}" -servername localhost -CAfile "${config}/ca.pem" \
+    -verify_return_error -tls1_2 -ign_eof 2>&1 | grep -c '^HTTP/1.1 200' || true
+}
 verify_front_tls() {
   local url="https://localhost:${web_port}"
   front_handshake -tls1_3 | grep -Fq 'Protocol version: TLSv1.3'
   front_handshake -tls1_2 -cipher ECDHE-RSA-AES256-GCM-SHA384 | grep -Fq 'Protocol version: TLSv1.2'
   if front_handshake -tls1_2 -cipher ECDHE-RSA-AES128-SHA | grep -Fq 'Protocol version'; then
     printf 'The front must refuse a TLS 1.2 suite without AEAD.\n' >&2
+    return 1
+  fi
+  # The front fails the handshake of a connection that asks for another name; --insecure keeps
+  # certificate checks from being the reason the request fails.
+  if curl --silent --max-time 12 --insecure --resolve "other.example.test:${web_port}:127.0.0.1" \
+      --output /dev/null "https://other.example.test:${web_port}/health/live"; then
+    printf 'The front must answer no other TLS server name.\n' >&2
+    return 1
+  fi
+  if [[ "$(front_live_tls12 plain)" != 1 ]]; then
+    printf 'The renegotiation check could not see an answer without renegotiation.\n' >&2
+    return 1
+  fi
+  if [[ "$(front_live_tls12 renegotiate)" != 0 ]]; then
+    printf 'The front must refuse TLS renegotiation.\n' >&2
     return 1
   fi
   # Security level 0 lets this client offer TLS 1.1 at all, so only the server can refuse it.
@@ -775,7 +831,7 @@ verify_front_tls() {
     printf 'The local front must send COEP and no HSTS.\n' >&2
     return 1
   fi
-  echo 'The front served TLS 1.3 and AEAD TLS 1.2, refused CBC and TLS 1.1, and sent COEP and no HSTS.'
+  echo 'The front served TLS 1.3 and AEAD TLS 1.2, refused CBC, TLS 1.1, renegotiation and other server names, and sent COEP and no HSTS.'
 }
 
 # One host holding hundreds of slow requests takes only its own share of the front, which drops
@@ -869,6 +925,7 @@ verify_database_network
 verify_database_containers
 verify_realm_import
 verify_front_isolation
+verify_front_egress
 verify_socket_directory
 verify_owner_commands
 verify_paused_readiness

@@ -137,3 +137,48 @@ module internal FrontProtocols =
             None
 
     let http = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1AndHttp2
+
+    /// The only TLS server name the front answers: the origin's host name. Clients send no
+    /// server name for an IP address, so an origin at an IP address admits none.
+    let serverNameKnown (origin: Uri) (name: string | null) =
+        match origin.HostNameType, name with
+        | (UriHostNameType.IPv4 | UriHostNameType.IPv6), (null | "") -> true
+        | (UriHostNameType.IPv4 | UriHostNameType.IPv6), _ -> false
+        | _, null -> false
+        | _, name -> String.Equals(name, origin.IdnHost, StringComparison.OrdinalIgnoreCase)
+
+    /// The front's TLS settings, chosen per ClientHello: a connection that asks for another server
+    /// name fails its handshake. Renegotiation is refused.
+    let handshake (origin: Uri) (certificate: ServerCertificateBundle) linux =
+        let context =
+            Net.Security.SslStreamCertificateContext.Create(certificate.Leaf, certificate.Chain)
+
+        let policy = policy linux
+
+        Microsoft.AspNetCore.Server.Kestrel.Https.TlsHandshakeCallbackOptions(
+            OnConnection =
+                fun connection ->
+                    if not (serverNameKnown origin connection.ClientHelloInfo.ServerName) then
+                        raise (
+                            Security.Authentication.AuthenticationException
+                                "TLS server name refused."
+                        )
+
+                    let options =
+                        Net.Security.SslServerAuthenticationOptions(
+                            ServerCertificateContext = context,
+                            EnabledSslProtocols = tls,
+                            AllowRenegotiation = false,
+                            // The protocols of `http`, as Kestrel offers them.
+                            ApplicationProtocols =
+                                Collections.Generic.List
+                                    [
+                                        Net.Security.SslApplicationProtocol.Http2
+                                        Net.Security.SslApplicationProtocol.Http11
+                                    ],
+                            ClientCertificateRequired = false
+                        )
+
+                    policy |> Option.iter (fun policy -> options.CipherSuitesPolicy <- policy)
+                    Threading.Tasks.ValueTask<_>(options)
+        )

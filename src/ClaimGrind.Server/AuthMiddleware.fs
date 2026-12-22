@@ -153,7 +153,22 @@ module AuthMiddleware =
         =
         options.CallbackPath <- PathString HostPaths.signInCallback.Path
         options.SignedOutCallbackPath <- PathString HostPaths.signOutCallback.Path
-        options.RemoteSignOutPath <- PathString HostPaths.remoteSignOut.Path
+        // The handler answers /signout-oidc by default; ClaimGrind supports no provider-initiated
+        // sign-out, which would end a session on a cross-site request.
+        options.RemoteSignOutPath <- PathString.Empty
+
+        // Host-only cookies: no subdomain can set or read the sign-in state.
+        for cookie, name in
+            [
+                options.CorrelationCookie, "__Host-ClaimGrindCorrelation."
+                options.NonceCookie, "__Host-ClaimGrindNonce."
+            ] do
+            cookie.Name <- name
+            cookie.Path <- "/"
+            cookie.Domain <- null
+            cookie.SecurePolicy <- CookieSecurePolicy.Always
+            cookie.HttpOnly <- true
+
         options.Authority <- configuration.Issuer.AbsoluteUri
         options.RequireHttpsMetadata <- true
         options.ClientId <- configuration.ClientId

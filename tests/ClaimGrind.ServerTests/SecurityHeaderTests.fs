@@ -4,6 +4,13 @@ open System
 open System.Net
 open System.Net.Http
 open System.Text
+open System.IO
+open System.Security.Cryptography
+open System.Security.Cryptography.X509Certificates
+open Microsoft.AspNetCore.Builder
+open Microsoft.AspNetCore.Hosting
+open Microsoft.AspNetCore.TestHost
+open Microsoft.Extensions.Logging
 open ClaimGrind.Server
 open ClaimGrind.TestSupport.TestServerFixture
 open ClaimGrind.Wire
@@ -47,6 +54,104 @@ let strictTransport =
                 "https://localhost.example.com", Some "max-age=63072000; includeSubDomains"
             ] do
             Expect.equal (HttpHeaders.strictTransport (Uri origin)) expected origin
+
+/// The front's own pipeline sends the origin's HSTS policy on what it answers, refusals included.
+let private frontStrictTransport (origin: string) =
+    task {
+        let assets = Directory.CreateTempSubdirectory "claimgrind-front-hsts-"
+
+        try
+            publishedInventory assets.FullName []
+            let files = PublicAssets.Inventory assets.FullName
+            use key = ECDsa.Create(ECCurve.NamedCurves.nistP256)
+
+            let request =
+                CertificateRequest("CN=front.example.test", key, HashAlgorithmName.SHA256)
+
+            use leaf =
+                request.CreateSelfSigned(
+                    DateTimeOffset.UtcNow.AddHours -1.,
+                    DateTimeOffset.UtcNow.AddHours 1.
+                )
+
+            let configuration: FrontConfiguration =
+                {
+                    Binding = WebBindings.create (Uri origin) "127.0.0.1" 5443
+                    Certificate =
+                        {
+                            Leaf = leaf
+                            Chain = X509Certificate2Collection()
+                        }
+                    EdgeCredential = None
+                    Socket = "/nonexistent/claimgrind-writer.sock"
+                }
+
+            use writer = new WriterTransport.Client(configuration.Socket)
+
+            let builder =
+                WebApplication.CreateBuilder(WebApplicationOptions(WebRootPath = assets.FullName))
+
+            builder.Logging.ClearProviders() |> ignore
+            builder.WebHost.UseTestServer() |> ignore
+            HostProgram.addFrontServices files builder
+            use application = builder.Build()
+            HostProgram.configureFrontRoutes files configuration writer application
+            do! application.StartAsync()
+
+            try
+                use client = application.GetTestClient()
+                use! response = client.GetAsync(Uri(Uri origin, "/health/live"))
+
+                return
+                    match response.Headers.TryGetValues "Strict-Transport-Security" with
+                    | true, values -> values |> nonNull |> Seq.toList
+                    | false, _ -> []
+            finally
+                application.StopAsync().GetAwaiter().GetResult()
+        finally
+            assets.Delete true
+    }
+
+[<Tests>]
+let serverNames =
+    testCase "the front answers only its origin's TLS server name"
+    <| fun () ->
+        for origin, name, expected in
+            [
+                "https://claims.example.com", Some "claims.example.com", true
+                "https://claims.example.com", Some "CLAIMS.example.com", true
+                "https://claims.example.com:8443/", Some "claims.example.com", true
+                "https://claims.example.com", Some "other.example.com", false
+                "https://claims.example.com", Some "example.com", false
+                "https://claims.example.com", Some "", false
+                "https://claims.example.com", None, false
+                "https://bücher.example", Some "xn--bcher-kva.example", true
+                "https://localhost:5443", Some "localhost", true
+                "https://127.0.0.1:5443", None, true
+                "https://127.0.0.1:5443", Some "127.0.0.1", false
+                "https://127.0.0.1:5443", Some "localhost", false
+                "https://[::1]:5443", None, true
+            ] do
+            Expect.equal
+                (FrontProtocols.serverNameKnown (Uri origin) (Option.toObj name))
+                expected
+                $"{origin} with %A{name}"
+
+[<Tests>]
+let frontStrictTransportTests =
+    testCaseAsync
+        "the front sends HSTS for a public origin and none for a local one"
+        (async {
+            let! public' = frontStrictTransport "https://claims.example.com" |> Async.AwaitTask
+
+            Expect.equal
+                public'
+                [ "max-age=63072000; includeSubDomains" ]
+                "A public origin's front pins HTTPS for its subdomains"
+
+            let! local = frontStrictTransport "https://localhost:5443" |> Async.AwaitTask
+            Expect.equal local [] "A local origin's front pins nothing"
+        })
 
 [<Tests>]
 let frontProtocols =

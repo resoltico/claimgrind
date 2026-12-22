@@ -74,7 +74,13 @@ logins, the data and ledger keys, the session key ring and the identity client s
 PostgreSQL on a private network and listens only on a Unix socket in a volume it shares with the
 front. The front (`serve`) publishes the HTTPS port, serves the browser documents and relays API,
 sign-in and readiness requests to the writer. It runs as `CLAIMGRIND_FRONT_UID`, has its own
-network and no egress, and holds only its TLS certificate. The writer accepts socket connections
+network and no egress, and holds only its TLS certificate. An internal Docker network would publish
+no port, so the front's `edge` network turns off masquerading instead
+(`com.docker.network.bridge.enable_ip_masquerade: "false"`): a Linux engine still publishes the
+port and forwards replies to clients, but gives the front's own connections no route out. Docker
+Desktop ignores that option, so there the front can reach outside hosts; block its subnet's egress
+in a host firewall, or run on a Linux engine. The Compose smoke shows the block on Linux and skips the
+check on Docker Desktop. The writer accepts socket connections
 only from that user in `CLAIMGRIND_GID`, logs each refused peer as `writerPeerRefused` with its
 `peerUid` and `peerGid`, and rechecks every credential itself. The socket directory is a memory file
 system owned by the writer with mode 0711, which the front mounts read-only. The front waits at most 210 seconds
@@ -1176,7 +1182,8 @@ files. Set `CLAIMGRIND_PROXY_TLS_DIR` to a private directory containing only the
 `nginx` user (UID and GID 101) with no capabilities and a read-only root: give that directory and
 its files to UID 101 with modes 0700 and 0600. Its TLS 1.2 suites are limited to forward-secret AEAD,
 as on the server. nginx logs that its `user` directive is ignored; that is expected.
-Set `CLAIMGRIND_PROXY_TLS_NAME` to the DNS name in the ClaimGrind server certificate. The edge listens
+Set `CLAIMGRIND_PROXY_TLS_NAME` to the host name of the public origin, which the ClaimGrind
+server certificate names; the front answers no other TLS server name. The edge listens
 on `CLAIMGRIND_HOST_PORT` and preserves the configured public Host through verified upstream TLS.
 Set the production port and bind address explicitly.
 
@@ -1337,14 +1344,20 @@ The PDF viewer at `/attachment-preview/viewer` serves a startup-verified documen
 Content Security Policy (CSP). The workspace requires Trusted Types for script sinks and disallows
 creating policies. The service sends `Cross-Origin-Embedder-Policy: require-corp` and a Permissions
 Policy that disables unused browser features. For a public origin it sends HSTS for two years
-including subdomains; for `localhost`, its subdomains and IP literals it sends none, because the
+including subdomains (`max-age=63072000; includeSubDomains`); for `localhost`, its subdomains and IP literals it sends none, because the
 browser would apply it to every other service on that host name. Proxies must forward these
 headers unchanged, including the viewer's separate CSP.
 
 The Linux server accepts TLS 1.3, and TLS 1.2 only with forward-secret AEAD suites (ECDHE with
 AES-GCM or ChaCha20-Poly1305), over HTTP/1.1 or HTTP/2. TLS 1.2 remains because .NET on macOS
 negotiates TLS 1.3 only through a TLS stack that is not yet reliable, and the macOS CLI is a
-supported client. A proxy in front of the server must not offer weaker settings. The session cookie is
+supported client. A proxy in front of the server must not offer weaker settings. The front refuses
+TLS renegotiation, and answers only the TLS server name of its origin's host: the handshake fails for a connection that
+names another host or, for a host name origin, names none. An origin
+at an IP address answers only connections that send no server name, as clients do for an address.
+The sign-in correlation and nonce cookies are `__Host-` cookies, so no subdomain can set them.
+ClaimGrind supports no provider-initiated sign-out: `/signout-oidc` is an ordinary workspace path
+that ends no session. The session cookie is
 `SameSite=Strict`; a link from another site opens the workspace, which then restores the session.
 Each preview runs in a fresh opaque-origin sandbox with access to the selected PDF and the renderer
 resources relayed by the workspace. The viewer's CSP permits its in-frame worker and WebAssembly

@@ -236,7 +236,12 @@ services:
 networks:
   database:
     internal: true
+  # The front reaches the writer only through its socket, and nothing else at all. Without
+  # masquerading, a Linux engine still publishes its port but gives it no route out. Docker
+  # Desktop ignores this option; see docs/operating.md.
   edge:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
 
 volumes:
   postgres-data:

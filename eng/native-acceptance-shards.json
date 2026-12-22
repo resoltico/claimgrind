@@ -19,6 +19,7 @@
   "clients": [
     "native acceptance emits bounded request ledger and session metrics",
     "front connection limits.slow clients lose their connections",
+    "front connection limits.the front answers only its origin's TLS server name",
     "writer health.a paused writer starts, stays started and names the pause privately",
     "published CLI assigns a reference and refuses authored permanent references",
     "published CLI output preserves supplied screens and terminal safety",

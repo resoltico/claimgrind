@@ -77,9 +77,8 @@ module internal HostPaths =
 
     let login = route authRoutes["login"] "auth.login"
     let signInCallback = route authRoutes["signInCallback"] "auth.callback"
-    let remoteSignOut = route authRoutes["remoteSignOut"] "auth.signout"
     let signOutCallback = route authRoutes["signOutCallback"] "auth.signout"
-    let authentication = [ login; signInCallback; remoteSignOut; signOutCallback ]
+    let authentication = [ login; signInCallback; signOutCallback ]
 
     let all = (health |> List.map _.Route) @ authentication
 
