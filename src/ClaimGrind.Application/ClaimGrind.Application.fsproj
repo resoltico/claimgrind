@@ -8,6 +8,7 @@
     <EmbeddedResource Include="../../db/baseline.sql" LogicalName="ClaimGrind.Application.baseline.sql" />
     <EmbeddedResource Include="../../db/postgresql-baseline.json" />
     <Compile Include="AssemblyInfo.fs" />
+    <Compile Include="ReadModel/Concealed.fs" />
     <Compile Include="Execution/InputSelection.fs" />
     <Compile Include="Execution/DecisionSnapshot.fs" />
     <Compile Include="Execution/ProjectionRows.fs" />
