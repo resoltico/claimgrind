@@ -78,6 +78,7 @@
 - Reading a person checks that each accepted change was made by someone who then had the authority, as `verify` does.
 - Provisioning the first Owner checks accepted history, not the `actors` rows, for anyone already registered.
 - Every ledger entry is signed with a key pinned at initialization; storage refuses unsealed appends and reads and `verify` refuse unsigned entries.
+- The recovery witness refuses to update, delete or truncate its restore activation records, even for its owner role, as for corrections.
 - The writer logs `IDENTITY_TRUST_LOST` with its cause, such as `ISSUER_CHANGED` or `DISCOVERY_NOT_FOUND`, when issuer discovery or keys it trusted are refused.
 - The runtime database login can no longer append operator operations or entries without an acting person, clear erased contents directly, or move the expiry frontier past the present.
 - Each ledger entry records the database login that appended it.

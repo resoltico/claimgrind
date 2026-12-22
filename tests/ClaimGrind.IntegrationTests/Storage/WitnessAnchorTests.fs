@@ -930,6 +930,50 @@ let private correctionRecorded =
                     $"A correction is permanent: {statement}"
         })
 
+/// An activation, like a correction, is a permanent record: even the witness's owner cannot change,
+/// delete or truncate it.
+let private activationsArePermanent =
+    withWitness (fun witnessed ->
+        task {
+            use! connection = witnessed.WitnessInspector.OpenConnectionAsync()
+
+            let run statement =
+                task {
+                    let! _ = DatabaseSession.execute connection statement [||] token
+                    return ()
+                }
+
+            // A row without its preparation: replication mode skips the foreign key's triggers.
+            do! run "SET session_replication_role = replica"
+
+            do!
+                run
+                    "INSERT INTO claimgrind_witness.activations(installation,generation,system_id,timeline,admitted_lsn,suppress_through,prior_trail_generation,kept_through) VALUES (gen_random_uuid(),gen_random_uuid(),1,'1','0/0','2026-12-22',1,0)"
+
+            do! run "SET session_replication_role = origin"
+            do! run "SET ROLE claimgrind_witness_owner"
+
+            for statement in
+                [
+                    "UPDATE claimgrind_witness.activations SET kept_through=1"
+                    "DELETE FROM claimgrind_witness.activations"
+                    "TRUNCATE claimgrind_witness.activations"
+                ] do
+                let! refusal =
+                    task {
+                        try
+                            do! run statement
+                            return None
+                        with :? PostgresException as error ->
+                            return Some error.MessageText
+                    }
+
+                Expect.equal
+                    refusal
+                    (Some "witness activations are permanent")
+                    $"An activation is permanent: {statement}"
+        })
+
 /// The register discloses twice and is snapshotted, then discloses once more, which the witness
 /// acknowledges; the snapshot is then brought back, so its trail lacks the newest witnessed position.
 let private rolledBackTrail work =
@@ -1478,6 +1522,7 @@ let tests =
             testCaseAsync
                 "an owner correction re-anchors, is recorded and is permanent"
                 correctionRecorded
+            testCaseAsync "an activation is permanent, even for the owner" activationsArePermanent
             testCaseAsync
                 "the witness administration login reaches the witness only through the reviewed definers"
                 adminOnlyThroughDefiners

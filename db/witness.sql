@@ -548,6 +548,12 @@ CREATE TABLE claimgrind_witness.activations (
     FOREIGN KEY (installation,generation)
         REFERENCES claimgrind_witness.preparations(installation,transition)
 );
+CREATE FUNCTION claimgrind_witness.permanent_activation()
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog, pg_temp AS $$
+BEGIN RAISE EXCEPTION 'witness activations are permanent'; END;
+$$;
+CREATE TRIGGER activations_guard_rows BEFORE UPDATE OR DELETE ON claimgrind_witness.activations FOR EACH ROW EXECUTE FUNCTION claimgrind_witness.permanent_activation();
+CREATE TRIGGER activations_guard_truncate BEFORE TRUNCATE ON claimgrind_witness.activations FOR EACH STATEMENT EXECUTE FUNCTION claimgrind_witness.permanent_activation();
 
 CREATE FUNCTION claimgrind_witness.activate(uuid,uuid,bigint,text,pg_lsn,pg_lsn,date,uuid,bytea,bigint)
 RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
