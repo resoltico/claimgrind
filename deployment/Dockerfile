@@ -77,5 +77,8 @@ WORKDIR /app
 COPY --from=build /published/server/ ./
 # Compose mounts the writer's own socket volume here; the writer refuses a directory it does not own.
 RUN mkdir -m 0755 /run/claimgrind-writer
+# Process memory holds case data in plaintext; the runtime writes no crash dump unless an operator
+# deliberately overrides this.
+ENV DOTNET_DbgEnableMiniDump=0
 USER $APP_UID
 ENTRYPOINT ["dotnet", "claimgrind-server.dll"]

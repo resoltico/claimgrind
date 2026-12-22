@@ -20,6 +20,8 @@ fi
 [[ "${user}" == 1654 ]] || fail "expected the non-root APP_UID user 1654"
 [[ "${entrypoint}" == '["dotnet","claimgrind-server.dll"]' ]] || fail "unexpected entrypoint"
 [[ "${working_directory}" == /app ]] || fail "unexpected working directory"
+# Process memory holds case data in plaintext, so the image disables .NET crash dumps.
+[[ ";${environment}" == *";DOTNET_DbgEnableMiniDump=0;"* ]] || fail "crash dumps must be disabled (DOTNET_DbgEnableMiniDump=0)"
 case ";${environment}" in
   *";DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1;"* | *";DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=true;"*)
     fail "globalization must not be invariant" ;;

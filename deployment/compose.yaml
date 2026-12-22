@@ -308,6 +308,7 @@ services:
       - --owner-role
       - DATA_STEWARD
     environment:
+      DOTNET_DbgEnableMiniDump: "0"
       CLAIMGRIND_ADMIN_CONNECTION_FILE: /etc/claimgrind/admin.connection
       CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE: /etc/claimgrind/witness.connection
       CLAIMGRIND_DATA_KEY_FILE: /run/claimgrind/data.key
@@ -333,6 +334,8 @@ services:
           create_host_path: false
     read_only: true
     cap_drop: [ALL]
+    ulimits:
+      core: 0
     security_opt: ["no-new-privileges:true"]
     pids_limit: 256
     networks: [storage]
@@ -356,6 +359,8 @@ services:
     env_file:
       - ${CLAIMGRIND_CONFIG_DIR}/writer.env
     environment:
+      # Process memory holds case data in plaintext: no .NET crash dump or core file.
+      DOTNET_DbgEnableMiniDump: "0"
       CLAIMGRIND_WRITER_PEER_UID: ${CLAIMGRIND_FRONT_UID:?}
       CLAIMGRIND_WRITER_PEER_GID: ${CLAIMGRIND_GID:?}
       CLAIMGRIND_WRITER_HEALTH_SOCKET: /run/claimgrind-health/health.sock
@@ -393,6 +398,8 @@ services:
       - /run/claimgrind-health:rw,noexec,nosuid,nodev,size=1m,uid=${CLAIMGRIND_UID:?},gid=${CLAIMGRIND_GID:?},mode=0700
     read_only: true
     cap_drop: [ALL]
+    ulimits:
+      core: 0
     security_opt: ["no-new-privileges:true"]
     pids_limit: 1024
     depends_on:
@@ -422,6 +429,8 @@ services:
     image: ${CLAIMGRIND_COMPOSE_PROJECT}-runtime
     env_file:
       - ${CLAIMGRIND_CONFIG_DIR}/front.env
+    environment:
+      DOTNET_DbgEnableMiniDump: "0"
     ports:
       - 127.0.0.1:${CLAIMGRIND_HOST_PORT:-5443}:5443
     volumes:
@@ -443,6 +452,8 @@ services:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
     read_only: true
     cap_drop: [ALL]
+    ulimits:
+      core: 0
     security_opt: ["no-new-privileges:true"]
     pids_limit: 1024
     depends_on:

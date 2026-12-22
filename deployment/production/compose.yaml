@@ -74,6 +74,7 @@ services:
     command: [status]
     user: "${CLAIMGRIND_UID:?}:${CLAIMGRIND_GID:?}"
     environment:
+      DOTNET_DbgEnableMiniDump: "0"
       CLAIMGRIND_ADMIN_CONNECTION_FILE: /etc/claimgrind/administration/admin.connection
       CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE: /etc/claimgrind/administration/witness.connection
       CLAIMGRIND_DATA_KEY_FILE: /run/claimgrind/data.key
@@ -102,6 +103,8 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
     cap_drop: [ALL]
+    ulimits:
+      core: 0
     security_opt: ["no-new-privileges:true"]
     pids_limit: 256
     depends_on:
@@ -116,6 +119,8 @@ services:
     command: [serve-writer]
     user: "${CLAIMGRIND_UID:?}:${CLAIMGRIND_GID:?}"
     environment:
+      # Process memory holds case data in plaintext: no .NET crash dump or core file.
+      DOTNET_DbgEnableMiniDump: "0"
       CLAIMGRIND_CONNECTION_FILE: /etc/claimgrind/runtime/runtime.connection
       CLAIMGRIND_WITNESS_CONNECTION_FILE: /etc/claimgrind/runtime/witness.connection
       CLAIMGRIND_AUDITOR_CONNECTION_FILE: /etc/claimgrind/runtime/auditor.connection
@@ -167,6 +172,8 @@ services:
       # The private health socket's directory: the writer's user alone may enter it.
       - /run/claimgrind-health:rw,noexec,nosuid,nodev,size=1m,uid=${CLAIMGRIND_UID:?},gid=${CLAIMGRIND_GID:?},mode=0700
     cap_drop: [ALL]
+    ulimits:
+      core: 0
     security_opt: ["no-new-privileges:true"]
     pids_limit: 1024
     depends_on:
@@ -191,6 +198,7 @@ services:
     command: [serve]
     user: "${CLAIMGRIND_FRONT_UID:?}:${CLAIMGRIND_GID:?}"
     environment:
+      DOTNET_DbgEnableMiniDump: "0"
       CLAIMGRIND_WEB_CERTIFICATE_PATH: /etc/claimgrind/front/server.pfx
       CLAIMGRIND_WEB_ORIGIN: ${CLAIMGRIND_WEB_ORIGIN:?}
       CLAIMGRIND_WEB_LISTEN_ADDRESS: 0.0.0.0
@@ -219,6 +227,8 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
     cap_drop: [ALL]
+    ulimits:
+      core: 0
     security_opt: ["no-new-privileges:true"]
     pids_limit: 1024
     depends_on:

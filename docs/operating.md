@@ -1033,6 +1033,19 @@ page still checks authorization and compares its prepared rows with a fresh obse
 before release. A generation change can require another selection-wide scan. Frequent
 writes can increase export costs even when they leave the selected cases unchanged.
 
+### Process memory, crash dumps and swap
+
+The server processes hold case data in plaintext in memory: full verification decrypts the whole
+retained register while it runs, and requests decrypt the cases they read. The runtime image sets
+`DOTNET_DbgEnableMiniDump=0`, and both Compose profiles set it again for the writer, the front and
+administration together with `ulimits: core: 0`, so a crash writes neither a .NET crash dump nor a
+core file. The Compose setting overrides an environment file. An operator who enables dumps to debug
+a failure must treat every dump as containing case data, with the same protection as the database
+and its backups, and remove it afterwards.
+
+Host swap can write the same memory to disk. Disable swap on hosts that run the writer, or encrypt
+it.
+
 ## Monitoring
 
 The host closes admission on stop and starts one monotonic 30-second budget. A mutation that

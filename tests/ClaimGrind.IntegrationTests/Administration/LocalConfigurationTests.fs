@@ -695,6 +695,40 @@ let private assertSocketVolume (document: JsonDocument) =
 
         Expect.equal mounted readOnly "Only the writer mounts the socket directory writable"
 
+/// The server's services hold case data in plaintext in process memory, so none may write a .NET
+/// crash dump or a core file, whatever an operator's environment file sets. Compose's JSON omits
+/// a zero limit, so `core` must be present with no non-zero soft or hard limit.
+let private assertNoDumps (document: JsonDocument) =
+    let services = document.RootElement.GetProperty("services")
+
+    for service in [ "administration"; "writer"; "web" ] do
+        let definition = services.GetProperty(service)
+
+        Expect.equal
+            (definition
+                .GetProperty("environment")
+                .GetProperty("DOTNET_DbgEnableMiniDump")
+                .GetString())
+            "0"
+            $"{service} disables .NET crash dumps"
+
+        let mutable core = Unchecked.defaultof<JsonElement>
+
+        Expect.isTrue
+            (definition.GetProperty("ulimits").TryGetProperty("core", &core))
+            $"{service} sets a core file limit"
+
+        for limit in [ "soft"; "hard" ] do
+            let mutable value = Unchecked.defaultof<JsonElement>
+
+            if core.ValueKind = JsonValueKind.Object && core.TryGetProperty(limit, &value) then
+                Expect.equal (value.GetInt64()) 0L $"{service} allows no {limit} core file"
+            else
+                Expect.isTrue
+                    (core.ValueKind = JsonValueKind.Object
+                     || (core.ValueKind = JsonValueKind.Number && core.GetInt64() = 0L))
+                    $"{service} allows no core file"
+
 let private composePaths directory =
     async {
         let root = ClaimGrind.TestSupport.RepositoryRoot.find ()
@@ -718,6 +752,7 @@ let private composePaths directory =
         literalComposePaths directory document
         assertPostgresBaseline document
         assertBootstrapSecret document
+        assertNoDumps document
 
         // `up` without a profile never reaches the administration login or waits on it.
         let! code, output, errors =
@@ -770,6 +805,7 @@ let private composePaths directory =
         use productionDocument = JsonDocument.Parse output
         assertPostgresBaseline productionDocument
         assertBootstrapSecret productionDocument
+        assertNoDumps productionDocument
         assertDataKeyMounts "/srv/claimgrind/config" productionDocument
         assertSocketVolume productionDocument
     }
