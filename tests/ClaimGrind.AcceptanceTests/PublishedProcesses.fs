@@ -290,6 +290,8 @@ type Web(binary, environment: IReadOnlyDictionary<string, string>, directory, ?l
     // Unix socket paths are short; each instance owns its socket directory.
     let socketDirectory = Directory.CreateTempSubdirectory "cgw-"
     let socket = Path.Combine(socketDirectory.FullName, "writer.sock")
+    // The directory is the test user's alone (0700), as the private health socket requires.
+    let healthSocket = Path.Combine(socketDirectory.FullName, "health.sock")
 
     let settings =
         let values = Dictionary<string, string>()
@@ -298,6 +300,7 @@ type Web(binary, environment: IReadOnlyDictionary<string, string>, directory, ?l
             values[pair.Key] <- pair.Value
 
         values["CLAIMGRIND_WRITER_SOCKET"] <- socket
+        values["CLAIMGRIND_WRITER_HEALTH_SOCKET"] <- healthSocket
         values["CLAIMGRIND_WRITER_PEER_UID"] <- string (currentUser ())
         values["CLAIMGRIND_WRITER_PEER_GID"] <- string (currentGroup ())
         values :> IReadOnlyDictionary<string, string>
@@ -317,6 +320,8 @@ type Web(binary, environment: IReadOnlyDictionary<string, string>, directory, ?l
     let front = new Service([ binary; "serve" ], settings, directory, logPrefix)
 
     member _.WriterSocket = socket
+    member _.HealthSocket = healthSocket
+    member _.Settings = settings
 
     /// The fixture's front shares the writer's user, which the writer reports once it starts.
     /// Call once the service is ready.
@@ -334,6 +339,14 @@ type Web(binary, environment: IReadOnlyDictionary<string, string>, directory, ?l
         Expect.isTrue (reported ()) "A writer whose peer is its own user reports it"
 
     member _.HasExited = writer.HasExited || front.HasExited
+
+    /// Run `probe` as the writer's container does, with the writer's settings: exit code and output.
+    member _.Probe(target: string) =
+        let result = run 60_000 (start "dotnet" [ binary; "probe"; target ] settings) None
+        result.ExitCode, Text.Encoding.UTF8.GetString result.StandardOutput
+
+    /// What the writer has written to standard error so far.
+    member _.WriterErrors = Text.Encoding.UTF8.GetString writer.Errors
 
     /// Stop the writer first so it drains in-flight work while the front still relays replies.
     member _.RequestStop() = writer.Signal()

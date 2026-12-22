@@ -585,6 +585,81 @@ module internal Verification =
                         })
         }
 
+    /// A PostgreSQL log sequence number in its text form, as an ordered value.
+    let private lsn (text: string) =
+        match text.Split '/' with
+        | [| high; low |] ->
+            (UInt64.Parse(high, Globalization.NumberStyles.HexNumber) <<< 32)
+            + UInt64.Parse(low, Globalization.NumberStyles.HexNumber)
+        | _ -> raise (RecordCorruptException "Invalid log sequence number.")
+
+    /// What an owner's verify adds with the recovery witness: the witness must hold this database
+    /// as its active primary, and the flushed position it recorded must not lie beyond the
+    /// primary's. The primary is read after the witness answered: a position the witness recorded
+    /// was flushed before it answered, and a primary's flushed position never moves back, so a
+    /// writer acknowledging meanwhile cannot make an honest witness look ahead.
+    /// `named` is the restore transition the operator named. Only that one, open at the witness,
+    /// stands in for the comparison; any other open transition leaves the register unanchored.
+    let witnessAgreement
+        (source: NpgsqlDataSource)
+        (witness: NpgsqlDataSource)
+        (named: Guid option)
+        token
+        =
+        task {
+            let! installation =
+                DatabaseSession.read source token (fun connection ->
+                    Baseline.require connection token)
+
+            let! held =
+                task {
+                    use! connection = witness.OpenConnectionAsync(token)
+
+                    let! rows =
+                        DatabaseSession.rows
+                            connection
+                            """SELECT generation,primary_id,system_id,timeline,disclosure_lsn::text,transition
+                               FROM claimgrind_witness.installation_state($1)"""
+                            [| box installation.InstallationId |]
+                            token
+
+                    return List.tryExactlyOne rows
+                }
+
+            let! primary =
+                DatabaseSession.read source token (fun connection ->
+                    task {
+                        try
+                            let! primary = WitnessPrimary.read connection token
+                            return Some primary
+                        with :? RecordCorruptException ->
+                            // A standby reports no durable position, so the witness anchors none.
+                            return None
+                    })
+
+            return
+                match held, primary with
+                // While the operator's own restore is fenced the witness anchors no primary: the
+                // writer refuses to serve, and admission checks the restored register against
+                // the fence. A transition the operator did not name compares nothing.
+                | Some row, _ when (DatabaseSession.optional<Guid> 5 row).IsSome ->
+                    if DatabaseSession.optional<Guid> 5 row = named then
+                        WitnessAgreement.RestoreFenced
+                    else
+                        WitnessAgreement.Unanchored
+                | Some row, Some primary when
+                    DatabaseSession.value<Guid> 0 row = primary.Generation
+                    && DatabaseSession.value<Guid> 1 row = primary.PrimaryId
+                    && DatabaseSession.value<int64> 2 row = primary.SystemId
+                    && DatabaseSession.value<string> 3 row = primary.Timeline
+                    ->
+                    match DatabaseSession.optional<string> 4 row with
+                    | Some recorded when lsn recorded > lsn primary.Flushed ->
+                        WitnessAgreement.WitnessDiverged
+                    | _ -> WitnessAgreement.Agrees
+                | _ -> WitnessAgreement.Unanchored
+        }
+
     /// Continuous verification inside the writer, with the runtime's own cipher. The stored
     /// installation must be the one the runtime admitted.
     let verifyAdmitted

@@ -112,6 +112,72 @@ let private reportedOnce =
             | other -> failtestf "One outage and one recovery, got %A" other
         })
 
+/// A primary that does not report its ledger head is its own refusal: the witness was not asked,
+/// so no witness outage is reported or counted, and a change after the head stays unanchored.
+let private primaryOutageIsNoWitnessOutage =
+    withWitness (fun witnessed ->
+        task {
+            let correlation = Guid.NewGuid()
+            let events = ConcurrentQueue<SecurityObservation>()
+
+            use _subscription =
+                SecurityEvents.subscribe (fun value ->
+                    if value.RequestCorrelation = Some correlation then
+                        events.Enqueue value)
+
+            use _correlated = StorageDiagnostics.correlate correlation
+            let reachable = ref true
+
+            let anchor =
+                LedgerAnchor(
+                    witnessed.Evidence,
+                    witnessed.Enrolled,
+                    fun token ->
+                        if reachable.Value then
+                            DatabaseSession.read
+                                witnessed.Register.RuntimeSource
+                                token
+                                (fun connection -> WitnessPrimary.read connection token)
+                        else
+                            Task.FromException<WitnessPrimary>(
+                                NpgsqlException "The primary is down."
+                            )
+                )
+
+            let! served = anchor.Fresh token
+
+            Expect.equal
+                served
+                WitnessAdmission.Active
+                "The primary and the witness answer at first"
+
+            let head = defaultArg anchor.Anchored 0L
+            reachable.Value <- false
+            let! refused = Task.WhenAll [ for _ in 1..20 -> anchor.Fresh token ]
+
+            Expect.all
+                refused
+                ((=) WitnessAdmission.RegisterUnavailable)
+                "Every request names the unavailable register"
+
+            let! change = anchor.Ensure(head + 1L, token)
+
+            Expect.equal
+                change
+                WitnessAdmission.RegisterUnavailable
+                "A change after the anchored head stays unanchored"
+
+            Expect.isEmpty events "No witness outage is reported"
+
+            Expect.isFalse
+                (witnessed.Evidence.Availability.OutageExceeds TimeSpan.Zero)
+                "The witness is still counted as answering"
+
+            reachable.Value <- true
+            let! again = anchor.Fresh token
+            Expect.equal again WitnessAdmission.Active "The register answers again"
+        })
+
 let private linked (witnessed: WitnessedDatabase) roundTrip =
     let original = NpgsqlConnectionStringBuilder witnessed.RuntimeWitness
 
@@ -237,7 +303,8 @@ let private silentWitnessIsBounded =
 
             let readiness =
                 Readiness(
-                    runtime.RecoveryReady,
+                    runtime.Recovery,
+                    ReadinessReason.WitnessUnavailable,
                     ClaimGrind.Application.Runtime.witnessObservationBudget,
                     stopping.Token,
                     TimeProvider.System
@@ -346,6 +413,9 @@ let tests =
                 "an outage is one event and its recovery another, across many refused requests"
                 reportedOnce
             testCaseAsync "a witness 150 ms away admits on a new connection" distantWitnessServes
+            testCaseAsync
+                "a primary that does not report its head is no witness outage"
+                primaryOutageIsNoWitnessOutage
             testCaseAsync
                 "a silent call is refused within its budget whatever the provider does"
                 budgetsOutrankProvider

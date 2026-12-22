@@ -1079,6 +1079,11 @@
     "source": "c56decf95001",
     "machineMade": true
   },
+  "host.REGISTER_UNAVAILABLE": {
+    "text": "السجل غير متاح مؤقتًا. حاول مرة أخرى.",
+    "source": "c459068cd38a",
+    "machineMade": true
+  },
   "host.WITNESS_INACTIVE": {
     "text": "لم يتحقق شاهد الاسترداد من جيل السجل هذا.",
     "source": "8cacd6863423",

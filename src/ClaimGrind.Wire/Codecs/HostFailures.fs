@@ -41,6 +41,8 @@ module HostFailureReason =
             HostFailureCode.WitnessUnavailable, 503, Some ExecutionPhase.NotStarted
         | HostFailureReason.WitnessInactive ->
             HostFailureCode.WitnessInactive, 503, Some ExecutionPhase.NotStarted
+        | HostFailureReason.RegisterUnavailable ->
+            HostFailureCode.RegisterUnavailable, 503, Some ExecutionPhase.NotStarted
         | HostFailureReason.IdentityProviderUnavailable ->
             HostFailureCode.IdentityProviderUnavailable, 503, Some ExecutionPhase.NotStarted
         | HostFailureReason.IdentityProviderUntrusted ->

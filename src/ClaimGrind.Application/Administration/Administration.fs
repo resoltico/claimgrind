@@ -509,6 +509,15 @@ type Administration
                         cancellationToken
         }
 
+    /// Whether the recovery witness holds this database as its active primary at a position the
+    /// primary has reached; asked after a verification passes.
+    member _.WitnessAgreement(witnessConnection: string, named: Guid option, cancellationToken) =
+        task {
+            InstallationCheck.transport (NpgsqlConnectionStringBuilder witnessConnection)
+            use witness = InstallationCheck.ownerSource witnessConnection
+            return! Verification.witnessAgreement source witness named cancellationToken
+        }
+
     member _.Rebuild(expected, handle, cancellationToken) =
         ProjectionRebuild.rebuild source masterKey expected handle cancellationToken
 

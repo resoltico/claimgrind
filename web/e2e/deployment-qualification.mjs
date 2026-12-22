@@ -154,6 +154,21 @@ const awaitReady = async (origin, ca, route = "/health/ready") => {
   }
   throw new Error("Owned deployment readiness deadline.");
 };
+// Dependency detail is answered only on the writer's private health socket.
+const awaitIdentity = async () => {
+  const deadline = Date.now() + 240_000;
+  while (Date.now() < deadline) {
+    try {
+      compose("exec", "-T", "writer", "dotnet", "claimgrind-server.dll", "probe", "identity");
+      return;
+    } catch {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 1000);
+      });
+    }
+  }
+  throw new Error("Owned deployment identity readiness deadline.");
+};
 const priorRealmFile = "prior-claimgrind-realm.json";
 const priorRealmName = "Prior ClaimGrind Realm";
 const writePriorRealm = (origin, displayName) => {
@@ -801,7 +816,7 @@ const qualify = async (origin, provider, ca) => {
     await awaitReady(origin, ca);
     progress("restart-issuer");
     await awaitReady(provider, ca, "/realms/claimgrind/.well-known/openid-configuration");
-    await awaitReady(origin, ca, "/health/identity");
+    await awaitIdentity();
     progress("restart-login");
     await verifyProviderTheme(browser, origin, provider, languages);
     await verifyPriorRealm(browser, origin, provider);
@@ -913,7 +928,7 @@ try {
   await awaitReady(origin, ca);
   const provider = `https://identity.localhost:${identityPort}`;
   await awaitReady(provider, ca, "/realms/claimgrind/.well-known/openid-configuration");
-  await awaitReady(origin, ca, "/health/identity");
+  await awaitIdentity();
   progress("owner-login");
   await qualify(origin, provider, ca);
   progress("qualified");

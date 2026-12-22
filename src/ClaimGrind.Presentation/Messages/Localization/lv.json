@@ -1079,6 +1079,11 @@
     "source": "c56decf95001",
     "machineMade": true
   },
+  "host.REGISTER_UNAVAILABLE": {
+    "text": "Reģistrs īslaicīgi nav pieejams. Mēģiniet vēlreiz.",
+    "source": "c459068cd38a",
+    "machineMade": true
+  },
   "host.WITNESS_INACTIVE": {
     "text": "Atkopšanas liecinieks neapstiprināja šo reģistra paaudzi.",
     "source": "8cacd6863423",

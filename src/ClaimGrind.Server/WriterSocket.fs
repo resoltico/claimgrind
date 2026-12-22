@@ -57,21 +57,27 @@ module internal WriterSocket =
         else
             None
 
-    /// Admits the socket's directory and clears what an earlier writer left at the socket path.
-    /// The directory must be a real directory that this process owns and no one else may write;
-    /// only then is whatever sits at the socket path this process's own, or root's.
-    let prepare (socket: string) =
-        let unsafe () =
-            WebStartupDiagnostics.refuse WebStartupProblem.SocketDirectoryUnsafe
+    let private admit forbidden problem (socket: string) =
+        let unsafe () = WebStartupDiagnostics.refuse problem
 
         match Path.GetDirectoryName socket |> Option.ofObj |> Option.bind status with
         | Some directory when
             directory.Mode &&& typeMask = directoryType
             && directory.Uid = effectiveUser ()
-            && directory.Mode &&& othersWrite = 0
+            && directory.Mode &&& forbidden = 0
             ->
             match status socket with
             | Some entry when entry.Mode &&& typeMask = directoryType -> unsafe ()
             | Some _ -> File.Delete socket
             | None -> ()
         | _ -> unsafe ()
+
+    /// Admits the socket's directory and clears what an earlier writer left at the socket path.
+    /// The directory must be a real directory that this process owns and no one else may write;
+    /// only then is whatever sits at the socket path this process's own, or root's.
+    let prepare socket =
+        admit othersWrite WebStartupProblem.SocketDirectoryUnsafe socket
+
+    /// Admits the health socket's directory, which no other account may enter at all.
+    let prepareHealth socket =
+        admit 0o077 WebStartupProblem.HealthDirectoryUnsafe socket

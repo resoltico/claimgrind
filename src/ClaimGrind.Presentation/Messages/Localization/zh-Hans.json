@@ -1079,6 +1079,11 @@
     "source": "c56decf95001",
     "machineMade": true
   },
+  "host.REGISTER_UNAVAILABLE": {
+    "text": "登记册暂时不可用。请重试。",
+    "source": "c459068cd38a",
+    "machineMade": true
+  },
   "host.WITNESS_INACTIVE": {
     "text": "恢复见证未验证此登记册代次。",
     "source": "8cacd6863423",

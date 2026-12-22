@@ -109,6 +109,9 @@ type WitnessAdmission =
     | Active
     | Inactive
     | Unavailable
+    /// The primary did not report its ledger head, so the witness was not asked; this is no
+    /// witness outage.
+    | RegisterUnavailable
 
 /// Whether the witness answers, as its calls find it. One failed call opens an outage and one
 /// answered call ends it; each change is reported once, however many requests meet it.
@@ -624,7 +627,7 @@ type internal LedgerAnchor
 
                 return result
             with :? TimeoutException ->
-                return WitnessAdmission.Unavailable
+                return WitnessAdmission.RegisterUnavailable
         }
 
     let take () =

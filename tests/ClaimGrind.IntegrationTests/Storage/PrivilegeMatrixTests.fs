@@ -84,6 +84,7 @@ let private expected: (string * string * string * string) list =
         "function", "claimgrind.erasure_relationships(uuid)", "claimgrind_runtime", "EXECUTE"
         "function", "claimgrind.is_interchange_text(text)", "claimgrind_runtime", "EXECUTE"
         "function", "claimgrind.lock_ledger_head()", "claimgrind_runtime", "EXECUTE"
+        "function", "claimgrind.register_mode()", "claimgrind_runtime", "EXECUTE"
         "function",
         "claimgrind.prune_digest_attempts(date,integer)",
         "claimgrind_runtime",

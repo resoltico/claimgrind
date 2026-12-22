@@ -113,6 +113,7 @@ let configuration: WriterConfiguration =
         AuditFullInterval = TimeSpan.FromHours 24.
         MetricsHost = None
         Socket = "/nonexistent/claimgrind-writer.sock"
+        HealthSocket = "/nonexistent/claimgrind-health.sock"
         Peer = { User = 1u; Group = 1u }
         SessionIdle = TimeSpan.FromMinutes 30.
         SessionAbsolute = TimeSpan.FromHours 8.

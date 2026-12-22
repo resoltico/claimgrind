@@ -476,6 +476,171 @@ let private rollbackDetectedByVerify =
                 failtest "verify accepted a register rolled back behind the witness anchor"
         })
 
+/// The field case: a witness login records a flushed position far beyond the primary's, which
+/// refuses every request until an operator corrects it. The register itself still verifies, so
+/// verify must name the witness's disagreement instead of reporting it as verified.
+/// A fenced restore stands in for the witness comparison only for the transition the operator named.
+let private fencedRestoreNamedOnly =
+    withWitness (fun witnessed ->
+        task {
+            let database = witnessed.Register
+            let! anchored = anchorLedger witnessed
+            Expect.equal anchored (Ok()) "The register is anchored"
+            let transition = Guid.NewGuid()
+
+            let! installation, primary =
+                DatabaseSession.read database.AdminSource token (fun connection ->
+                    task {
+                        let! installation = Baseline.require connection token
+                        let! primary = WitnessPrimary.read connection token
+                        return installation.InstallationId, primary
+                    })
+
+            let! fenced =
+                scalar<bool>
+                    witnessed.WitnessAdmin
+                    "SELECT claimgrind_witness.fence($1,$2,$3)"
+                    [| box installation; box primary.Generation; box transition |]
+
+            Expect.isTrue fenced "The owner fenced the current generation"
+
+            let agreement named =
+                Verification.witnessAgreement
+                    database.AdminSource
+                    witnessed.WitnessAdmin
+                    named
+                    token
+
+            let! own = agreement (Some transition)
+
+            Expect.equal
+                own
+                WitnessAgreement.RestoreFenced
+                "The operator's own fence stands in for the comparison"
+
+            let! unnamed = agreement None
+
+            Expect.equal
+                unnamed
+                WitnessAgreement.Unanchored
+                "An unnamed open transition compares nothing"
+
+            let! other = agreement (Some(Guid.NewGuid()))
+            Expect.equal other WitnessAgreement.Unanchored "Another transition compares nothing"
+        })
+
+let private forgedPositionNotVerified =
+    withWitness (fun witnessed ->
+        task {
+            let database = witnessed.Register
+            let! anchored = anchorLedger witnessed
+            Expect.equal anchored (Ok()) "The register is anchored"
+
+            let verify () =
+                Verification.verify
+                    database.AdminSource
+                    database.MasterKey
+                    None
+                    (Some witnessed.WitnessAdmin)
+                    DateTimeOffset.UtcNow
+                    token
+
+            let agreement () =
+                Verification.witnessAgreement
+                    database.AdminSource
+                    witnessed.WitnessAdmin
+                    None
+                    token
+
+            let! before = agreement ()
+            Expect.equal before WitnessAgreement.Agrees "An honest witness agrees"
+
+            let! _ =
+                scalar<int>
+                    witnessed.WitnessInspector
+                    "WITH changed AS (UPDATE claimgrind_witness.installations SET disclosure_lsn='FFFFFFFF/FFFFFFFF' RETURNING 1) SELECT count(*)::int FROM changed"
+                    [||]
+
+            let! verified = verify ()
+
+            match verified with
+            | VerificationResult.Verified _ -> ()
+            | other -> failtestf "The register itself is unchanged: %A" other
+
+            let! forged = agreement ()
+
+            Expect.equal
+                forged
+                WitnessAgreement.WitnessDiverged
+                "A witness ahead of the primary's flushed position is no verified register"
+
+            let! _ =
+                scalar<int>
+                    witnessed.WitnessInspector
+                    "WITH changed AS (UPDATE claimgrind_witness.installations SET disclosure_lsn=NULL, primary_id=gen_random_uuid() RETURNING 1) SELECT count(*)::int FROM changed"
+                    [||]
+
+            let! other = agreement ()
+
+            Expect.equal
+                other
+                WitnessAgreement.Unanchored
+                "A witness holding another primary anchors none of this one's history"
+        })
+
+/// Writers acknowledge flushed positions while verify asks the witness; an honest witness is
+/// never reported ahead of the primary, however the two interleave.
+let private concurrentWritesNotDiverged =
+    withWitness (fun witnessed ->
+        task {
+            let database = witnessed.Register
+            use stop = new System.Threading.CancellationTokenSource()
+
+            let writer () =
+                task {
+                    let mutable written = 0
+
+                    while not stop.IsCancellationRequested do
+                        do! disclose witnessed
+                        written <- written + 1
+
+                    return written
+                }
+
+            let writers =
+                [ for _ in 1..4 -> System.Threading.Tasks.Task.Run<int>(fun () -> writer ()) ]
+
+            let! agreements =
+                task {
+                    let results = ResizeArray()
+
+                    for _ in 1..150 do
+                        let! agreement =
+                            Verification.witnessAgreement
+                                database.AdminSource
+                                witnessed.WitnessAdmin
+                                None
+                                token
+
+                        results.Add agreement
+
+                    return List.ofSeq results
+                }
+
+            stop.Cancel()
+            let! written = System.Threading.Tasks.Task.WhenAll writers
+
+            Expect.isGreaterThan
+                (Array.sum written)
+                100
+                "Writers acknowledged positions throughout"
+
+            Expect.all
+                agreements
+                ((=) WitnessAgreement.Agrees)
+                "An honest witness always agrees with a primary that keeps flushing"
+        })
+
 let private rollbackDetectedByAudit =
     rolledBack (fun witnessed _ auditor runtime ->
         task {
@@ -1289,6 +1454,15 @@ let tests =
             testCaseAsync
                 "verify detects a register rolled back behind the ledger anchor"
                 rollbackDetectedByVerify
+            testCaseAsync
+                "verify names a witness that recorded a position beyond the primary's"
+                forgedPositionNotVerified
+            testCaseAsync
+                "verify skips the witness only for the restore transition the operator named"
+                fencedRestoreNamedOnly
+            testCaseAsync
+                "verify never names an honest witness diverged while writers acknowledge"
+                concurrentWritesNotDiverged
             testCaseAsync
                 "the authority check detects a register rolled back behind the ledger anchor"
                 rollbackDetectedByAudit

@@ -14,6 +14,10 @@ open Microsoft.AspNetCore.Http
 open Microsoft.AspNetCore.Http.Features
 open ClaimGrind.Wire
 
+module internal HealthConnection =
+    /// The connection item that marks a connection admitted on the private health socket.
+    let key = "claimgrind.health"
+
 /// The local transport between the internet-facing Web front and the writer, which alone holds
 /// the database logins, data and ledger keys, the session key ring and the identity client secret.
 /// Web is trusted for ingress facts (the client address); the writer re-admits every credential.
@@ -204,6 +208,24 @@ module WriterTransport =
             if peer = Some expected then
                 next.Invoke connection
             else
+                refusal sink peer
+                connection.Abort()
+                Task.CompletedTask)
+
+    /// Kestrel connection middleware for the private health socket: admit only processes that
+    /// run as the writer's own user, and mark the connection as a health connection.
+    let admitOwner (sink: TextWriter) (next: ConnectionDelegate) =
+        ConnectionDelegate(fun connection ->
+            let peer =
+                connection.Features.Get<IConnectionSocketFeature>()
+                |> Option.ofObj
+                |> Option.bind (fun feature -> peerCredentials feature.Socket)
+
+            match peer with
+            | Some peer when peer.User = WriterSocket.effectiveUser () ->
+                connection.Items[HealthConnection.key] <- box true
+                next.Invoke connection
+            | _ ->
                 refusal sink peer
                 connection.Abort()
                 Task.CompletedTask)
@@ -439,7 +461,9 @@ module WriterTransport =
         || AuthMiddleware.interactiveRequest path
         || HostPaths.health
            |> List.exists (fun probe ->
-               probe.Target <> HealthTarget.Live && path.Value = probe.Route.Path)
+               probe.Public
+               && probe.Target <> HealthTarget.Live
+               && path.Value = probe.Route.Path)
 
     /// Front middleware: the writer answers the API, sign-in and dependency probes.
     let relay

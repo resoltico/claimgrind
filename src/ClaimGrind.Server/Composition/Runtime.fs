@@ -10,11 +10,13 @@ open System.Threading.Tasks
 open System.Threading
 open ClaimGrind.Application
 open ClaimGrind.Server
+open ClaimGrind.Application.Contracts
 
 [<RequireQualifiedAccess>]
 type internal ActorAdmissionFailure =
     | Stopping
     | WitnessUnavailable
+    | RegisterUnavailable
     | WitnessInactive
 
 /// A case-work host receives actor-bound operations and a bounded shutdown operation.
@@ -45,7 +47,10 @@ type internal IRuntime =
     abstract InstallationId: Guid
     abstract BusinessTimeZone: string
     abstract Ready: CancellationToken -> Task<bool>
-    abstract RecoveryReady: CancellationToken -> Task<bool>
+    /// None while the register is available and open; otherwise why it is not.
+    abstract Register: CancellationToken -> Task<ReadinessReason option>
+    /// None while the recovery witness holds this primary as its active one; otherwise why not.
+    abstract Recovery: CancellationToken -> Task<ReadinessReason option>
     abstract Accepting: bool
     abstract BeginStop: unit -> unit
     abstract Shutdown: TimeSpan -> Task<ShutdownOutcome>
@@ -128,6 +133,8 @@ type private RuntimeResource(storage: ClaimGrind.Application.IRuntime) =
                     match witness with
                     | Storage.WitnessAdmission.Unavailable ->
                         return Error ActorAdmissionFailure.WitnessUnavailable
+                    | Storage.WitnessAdmission.RegisterUnavailable ->
+                        return Error ActorAdmissionFailure.RegisterUnavailable
                     | Storage.WitnessAdmission.Inactive ->
                         return Error ActorAdmissionFailure.WitnessInactive
                     | Storage.WitnessAdmission.Active ->
@@ -180,14 +187,36 @@ type private RuntimeResource(storage: ClaimGrind.Application.IRuntime) =
                     return! storage.Ready token
             }
 
-        member _.RecoveryReady token =
+        member _.Register token =
             task {
                 match gate.Acquire() with
-                | None -> return false
+                | None -> return Some ReadinessReason.Stopping
+                | Some lease ->
+                    use _lease = lease
+                    let! ready = storage.Ready token
+
+                    if ready then
+                        return! storage.Mode token
+                    else
+                        return Some ReadinessReason.RegisterUnavailable
+            }
+
+        member _.Recovery token =
+            task {
+                match gate.Acquire() with
+                | None -> return Some ReadinessReason.Stopping
                 | Some lease ->
                     use _lease = lease
                     let! witness = ClaimGrind.Application.Runtime.observeWitness storage token
-                    return witness = Storage.WitnessAdmission.Active
+
+                    return
+                        match witness with
+                        | Storage.WitnessAdmission.Active -> None
+                        | Storage.WitnessAdmission.Inactive -> Some ReadinessReason.WitnessInactive
+                        | Storage.WitnessAdmission.Unavailable ->
+                            Some ReadinessReason.WitnessUnavailable
+                        | Storage.WitnessAdmission.RegisterUnavailable ->
+                            Some ReadinessReason.RegisterUnavailable
             }
 
         member _.Accepting = gate.IsOpen

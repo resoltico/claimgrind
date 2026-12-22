@@ -44,6 +44,7 @@ type WebSetting =
     | DigestTime
     | DigestLanguage
     | WriterSocket
+    | WriterHealthSocket
     | WriterPeerUser
     | WriterPeerGroup
 
@@ -90,6 +91,7 @@ module WebSettings =
             WebSetting.MetricsStatsdHost, "CLAIMGRIND_METRICS_STATSD_HOST"
             WebSetting.EdgeCorrelationFile, "CLAIMGRIND_EDGE_CORRELATION_FILE"
             WebSetting.WriterSocket, "CLAIMGRIND_WRITER_SOCKET"
+            WebSetting.WriterHealthSocket, "CLAIMGRIND_WRITER_HEALTH_SOCKET"
             WebSetting.WriterPeerUser, "CLAIMGRIND_WRITER_PEER_UID"
             WebSetting.WriterPeerGroup, "CLAIMGRIND_WRITER_PEER_GID"
         ]
@@ -128,6 +130,7 @@ module WebSettings =
             WebSetting.OidcCliClientId
             WebSetting.OidcServiceClientIds
             WebSetting.WriterSocket
+            WebSetting.WriterHealthSocket
             WebSetting.WriterPeerUser
             WebSetting.WriterPeerGroup
         ]
@@ -210,6 +213,8 @@ module WebSettings =
         | WebSetting.DigestLanguage -> "Supply a supported ClaimGrind language tag."
         | WebSetting.WriterSocket ->
             "Supply the absolute path of the writer's Unix socket, shared only by the front and the writer."
+        | WebSetting.WriterHealthSocket ->
+            "Supply the absolute path of the writer's private health socket, in a directory only the writer's user can enter."
         | WebSetting.WriterPeerUser ->
             "Supply the numeric user ID of the front process, the only peer the writer admits; not 0."
         | WebSetting.WriterPeerGroup ->
@@ -240,6 +245,7 @@ type WebStartupProblem =
     | CertificateKeyMissing
     | KeyRingUnprotected
     | SocketDirectoryUnsafe
+    | HealthDirectoryUnsafe
     | AssetsMissing
     | PrivilegedProcess
     | UnexpectedFailure
@@ -294,6 +300,7 @@ module WebStartupDiagnostics =
         | WebStartupProblem.CertificateKeyMissing
         | WebStartupProblem.KeyRingUnprotected
         | WebStartupProblem.SocketDirectoryUnsafe
+        | WebStartupProblem.HealthDirectoryUnsafe
         | WebStartupProblem.AssetsMissing
         | WebStartupProblem.PrivilegedProcess -> ExitCode.Configuration
 
@@ -333,6 +340,8 @@ module WebStartupDiagnostics =
             setting "KEY_RING_UNPROTECTED" WebSetting.KeyRingDirectory
         | WebStartupProblem.SocketDirectoryUnsafe ->
             setting "SOCKET_DIRECTORY_UNSAFE" WebSetting.WriterSocket
+        | WebStartupProblem.HealthDirectoryUnsafe ->
+            setting "HEALTH_DIRECTORY_UNSAFE" WebSetting.WriterHealthSocket
         | WebStartupProblem.AssetsMissing -> "ASSETS_MISSING", None
         | WebStartupProblem.PrivilegedProcess -> "PRIVILEGED_PROCESS", None
         | WebStartupProblem.UnexpectedFailure -> "UNEXPECTED_FAILURE", None
@@ -400,6 +409,8 @@ module WebStartupDiagnostics =
             $"Empty the directory named by {name}; it holds a key not encrypted by this installation, and browsers sign in again."
         | WebStartupProblem.SocketDirectoryUnsafe ->
             $"Give the directory holding {name} to the writer's user alone, with mode 0711, and remove any directory at the socket path."
+        | WebStartupProblem.HealthDirectoryUnsafe ->
+            $"Give the directory holding {name} to the writer's user alone, with mode 0700, and remove any directory at the socket path."
         | WebStartupProblem.AssetsMissing ->
             "Install the complete published server distribution, including browser assets."
         | WebStartupProblem.PrivilegedProcess ->

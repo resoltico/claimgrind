@@ -63,7 +63,12 @@ let private controlClient certificate observe =
 let browserRelay origin backend certificate directory =
     new HttpsProxy.Proxy(origin, backend, certificate, pinnedHandler certificate ignore, directory)
 
-let internal awaitReady (http: HttpClient) (origin: string) hasExited =
+let rec internal awaitReady (http: HttpClient) (origin: string) hasExited =
+    awaitHealth http origin "/health/ready" hasExited
+
+/// Waits until a public health route succeeds: `/health/ready`, or `/health/live` for a front
+/// whose writer is started but not ready.
+and internal awaitHealth (http: HttpClient) (origin: string) (path: string) hasExited =
     task {
         use deadline = new CancellationTokenSource(TimeSpan.FromSeconds(90.))
         let mutable ready = false
@@ -76,7 +81,7 @@ let internal awaitReady (http: HttpClient) (origin: string) hasExited =
                 deadline.Token.ThrowIfCancellationRequested()
 
                 try
-                    use! response = http.GetAsync(origin + "/health/ready", deadline.Token)
+                    use! response = http.GetAsync(origin + path, deadline.Token)
                     ready <- response.IsSuccessStatusCode
                 with
                 | :? HttpRequestException -> ()
@@ -613,6 +618,17 @@ type Fixture(?corePermits: int) =
             return reply.Split(' ')[1]
         }
 
+    /// The published `probe` command run with the writer's settings, over its private health socket.
+    member _.WriterProbe(target: string) =
+        web
+        |> Option.defaultWith (fun () -> invalidOp "The owned Web process is not started.")
+        |> _.Probe(target)
+
+    member _.WriterErrors =
+        web
+        |> Option.defaultWith (fun () -> invalidOp "The owned Web process is not started.")
+        |> _.WriterErrors
+
     member this.StopAndCaptureWeb(bound) =
         task {
             this.RequestWebStop()
@@ -621,7 +637,10 @@ type Fixture(?corePermits: int) =
             this.CaptureWebLogs()
         }
 
-    member this.RestartWeb() =
+    member this.RestartWeb() = this.RestartWebUntil "/health/ready"
+
+    /// Restart the writer and front, and wait until the public route succeeds.
+    member this.RestartWebUntil(path: string) =
         task {
             this.CaptureWebLogs()
             restarts <- restarts + 1
@@ -635,7 +654,7 @@ type Fixture(?corePermits: int) =
                 )
 
             web <- Some replacement
-            do! awaitReady http origin (fun () -> replacement.HasExited)
+            do! awaitHealth http origin path (fun () -> replacement.HasExited)
             replacement.RequireSharedUserReported()
         }
 
@@ -901,6 +920,7 @@ type Fixture(?corePermits: int) =
             webSettings["CLAIMGRIND_WEB_LISTEN_PORT"] <- string (Uri(backend).Port)
             // Each Web instance replaces the socket with its own; one-shot startup checks use this.
             webSettings["CLAIMGRIND_WRITER_SOCKET"] <- Path.Combine(directory, "writer.sock")
+            webSettings["CLAIMGRIND_WRITER_HEALTH_SOCKET"] <- Path.Combine(directory, "health.sock")
             webSettings["CLAIMGRIND_WRITER_PEER_UID"] <- string (PublishedProcesses.currentUser ())
             webSettings["CLAIMGRIND_WRITER_PEER_GID"] <- string (PublishedProcesses.currentGroup ())
             let values = webSettings

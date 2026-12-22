@@ -5,6 +5,7 @@ open System.Threading
 open System.Threading.Tasks
 open Expecto
 open ClaimGrind.Server
+open ClaimGrind.Application.Contracts
 open Microsoft.AspNetCore.Http
 
 let private response ready path =
@@ -43,10 +44,11 @@ let private overdueRefresh () =
         let mutable calls = 0
 
         let observation =
-            Readiness(
+            Readiness.Checking(
                 (fun _ ->
                     calls <- calls + 1
                     if calls = 2 then pending.Task else Task.FromResult true),
+                ReadinessReason.RegisterUnavailable,
                 TimeSpan.FromSeconds 2.,
                 CancellationToken.None,
                 clock
@@ -94,7 +96,7 @@ let tests =
                     let mutable calls = 0
 
                     let readiness =
-                        Readiness(
+                        Readiness.Checking(
                             (fun token ->
                                 calls <- calls + 1
 
@@ -105,6 +107,7 @@ let tests =
                                     completion.Task
                                 else
                                     Task.FromResult true),
+                            ReadinessReason.RegisterUnavailable,
                             TimeSpan.FromSeconds 2.,
                             CancellationToken.None,
                             TimeProvider.System
@@ -150,7 +153,7 @@ let tests =
                     let mutable calls = 0
 
                     let readiness =
-                        Readiness(
+                        Readiness.Checking(
                             (fun _ ->
                                 calls <- calls + 1
 
@@ -158,6 +161,7 @@ let tests =
                                     Task.FromResult true
                                 else
                                     Task.FromException<bool>(InvalidOperationException())),
+                            ReadinessReason.RegisterUnavailable,
                             TimeSpan.FromSeconds 2.,
                             stopping.Token,
                             TimeProvider.System
@@ -180,4 +184,116 @@ let tests =
                     do! readiness.Observe() |> Async.AwaitTask
                     Expect.equal calls 3 "Stopped components start no new provider work"
                 })
+            testCaseAsync
+                "an observed reason is reported while fresh and the absent reason after"
+                (async {
+                    let clock = Clock()
+                    let mutable reason = Some ReadinessReason.RegisterPaused
+
+                    let readiness =
+                        Readiness(
+                            (fun _ -> Task.FromResult reason),
+                            ReadinessReason.RegisterUnavailable,
+                            TimeSpan.FromSeconds 2.,
+                            CancellationToken.None,
+                            clock
+                        )
+
+                    Expect.equal
+                        readiness.Reason
+                        (Some ReadinessReason.RegisterUnavailable)
+                        "Nothing observed yet names the absent dependency"
+
+                    do! readiness.Observe() |> Async.AwaitTask
+
+                    Expect.equal
+                        readiness.Reason
+                        (Some ReadinessReason.RegisterPaused)
+                        "An answered probe reports its own reason"
+
+                    reason <- None
+                    do! readiness.Observe() |> Async.AwaitTask
+                    Expect.equal readiness.Reason None "A clear answer is ready"
+                    clock.Advance 6001L
+
+                    Expect.equal
+                        readiness.Reason
+                        (Some ReadinessReason.RegisterUnavailable)
+                        "A stale answer names the absent dependency"
+                })
+            testCaseAsync
+                "the private health route answers only on a health connection, with every reason"
+                (async {
+                    let reasons =
+                        function
+                        | HealthTarget.Ready ->
+                            [ ReadinessReason.RegisterPaused; ReadinessReason.WitnessUnavailable ]
+                        | _ -> []
+
+                    let call marked path =
+                        task {
+                            let context = DefaultHttpContext()
+                            context.Request.Method <- "GET"
+                            context.Request.Path <- PathString path
+                            context.Response.Body <- new IO.MemoryStream()
+
+                            if marked then
+                                let items = Collections.Generic.Dictionary<obj, objnull>()
+                                items.Add(HealthConnection.key :> obj, true :> objnull)
+
+                                context.Features.Set<
+                                    Microsoft.AspNetCore.Connections.Features.IConnectionItemsFeature
+                                 >(
+                                    { new Microsoft.AspNetCore.Connections.Features.IConnectionItemsFeature with
+                                        member _.Items
+                                            with get () = items
+                                            and set _ = ()
+                                    }
+                                )
+
+                            let mutable passed = false
+
+                            do!
+                                HostRoutes.privateHealth
+                                    reasons
+                                    context
+                                    (RequestDelegate(fun _ ->
+                                        passed <- true
+                                        Task.CompletedTask))
+
+                            let body =
+                                Text.Encoding.UTF8.GetString(
+                                    (context.Response.Body :?> IO.MemoryStream).ToArray()
+                                )
+
+                            return context.Response.StatusCode, body, passed
+                        }
+
+                    let! status, body, passed = call true "/health/ready" |> Async.AwaitTask
+                    Expect.equal status 503 "Reasons make the target fail"
+
+                    Expect.equal
+                        body
+                        """{"ready":false,"reasons":["REGISTER_PAUSED","WITNESS_UNAVAILABLE"]}"""
+                        "Every reason is named"
+
+                    Expect.isFalse passed "The health connection answers itself"
+                    let! status, body, _ = call true "/health/started" |> Async.AwaitTask
+                    Expect.equal (status, body) (200, """{"ready":true,"reasons":[]}""") "Started"
+                    let! status, _, passed = call true "/api/session" |> Async.AwaitTask
+                    Expect.equal (status, passed) (404, false) "Nothing else is answered"
+                    let! _, body, passed = call false "/health/ready" |> Async.AwaitTask
+                    Expect.equal (body, passed) ("", true) "Front connections pass on"
+                })
+            test "the readiness log names every reason" {
+                Expect.equal
+                    (ReadinessLog.line [ ReadinessReason.Stopping ])
+                    """{"event":"READINESS_CHANGED","ready":false,"reasons":["STOPPING"]}"""
+                    "Changed readiness"
+
+                Expect.equal
+                    (ReadinessLog.line [])
+                    """{"event":"READINESS_CHANGED","ready":true,"reasons":[]}"""
+                    "Ready"
+            }
         ]

@@ -217,7 +217,9 @@ type internal LedgerStore
                         | WitnessAdmission.Unavailable ->
                             evidence.Availability.Refused()
                             return Error StoreFailure.Unavailable
-                        | WitnessAdmission.Inactive -> return Error StoreFailure.Unavailable
+                        | WitnessAdmission.Inactive
+                        | WitnessAdmission.RegisterUnavailable ->
+                            return Error StoreFailure.Unavailable
                 }
 
         member _.Write(operation) =

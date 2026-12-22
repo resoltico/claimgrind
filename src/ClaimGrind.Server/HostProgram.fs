@@ -81,6 +81,11 @@ let private configureWriterKestrel
             configuration.Socket,
             fun listen ->
                 listen.Use(WriterTransport.admitPeer Console.Error configuration.Peer) |> ignore
+        )
+
+        options.ListenUnixSocket(
+            configuration.HealthSocket,
+            fun listen -> listen.Use(WriterTransport.admitOwner Console.Error) |> ignore
         ))
     |> ignore
 
@@ -190,7 +195,7 @@ let internal configuredBuilder
     builder
 
 let private healthRoutes (application: WebApplication) readiness =
-    for probe in HostPaths.health do
+    for probe in HostPaths.health |> List.filter _.Public do
         application.Use(
             Func<HttpContext, RequestDelegate, Task>(
                 HostRoutes.health
@@ -207,6 +212,64 @@ let private configureWriterRoutes
     (runtime: IRuntime)
     (application: WebApplication)
     =
+    let stopping = application.Lifetime.ApplicationStopping
+
+    let observe probe absent budget =
+        Readiness(probe, absent, budget, stopping, TimeProvider.System)
+
+    let localBudget = TimeSpan.FromSeconds 2.
+
+    let primary =
+        observe
+            runtime.Register
+            ClaimGrind.Application.Contracts.ReadinessReason.RegisterUnavailable
+            localBudget
+
+    let recovery =
+        observe
+            runtime.Recovery
+            ClaimGrind.Application.Contracts.ReadinessReason.WitnessUnavailable
+            ClaimGrind.Application.Runtime.witnessObservationBudget
+
+    let issuer = application.Services.GetRequiredService<IssuerMetadata>()
+
+    let identity =
+        Readiness.Checking(
+            (fun token ->
+                task {
+                    let! result = issuer.GetFresh token
+                    return Result.isOk result
+                }),
+            ClaimGrind.Application.Contracts.ReadinessReason.IdentityUnavailable,
+            localBudget,
+            stopping,
+            TimeProvider.System
+        )
+
+    let started () =
+        if runtime.Accepting then
+            []
+        else
+            [ ClaimGrind.Application.Contracts.ReadinessReason.Stopping ]
+
+    let reasons (observation: Readiness) = Option.toList observation.Reason
+
+    // Identity is observed apart: sign-in needs it, but sessions and requests already admitted do not.
+    let ready () =
+        started () @ reasons primary @ reasons recovery |> List.distinct
+
+    let reasonsFor =
+        function
+        | HealthTarget.Live
+        | HealthTarget.Started -> started ()
+        | HealthTarget.Ready -> ready ()
+        | HealthTarget.Primary -> reasons primary
+        | HealthTarget.Recovery -> reasons recovery
+        | HealthTarget.Identity -> reasons identity
+
+    application.Use(Func<HttpContext, RequestDelegate, Task>(HostRoutes.privateHealth reasonsFor))
+    |> ignore
+
     application.Use(
         Func<HttpContext, RequestDelegate, Task>(
             WriterTransport.requestFacts configuration.Binding.Origin
@@ -241,44 +304,35 @@ let private configureWriterRoutes
     application.Use(Func<HttpContext, RequestDelegate, Task>(WriterTransport.exactTarget))
     |> ignore
 
-    let stopping = application.Lifetime.ApplicationStopping
-
-    let observe budget probe =
-        Readiness(probe, budget, stopping, TimeProvider.System)
-
-    let localBudget = TimeSpan.FromSeconds 2.
-
-    let primary = observe localBudget runtime.Ready
-
-    let recovery =
-        observe ClaimGrind.Application.Runtime.witnessObservationBudget runtime.RecoveryReady
-
-    let issuer = application.Services.GetRequiredService<IssuerMetadata>()
-
-    let identity =
-        observe localBudget (fun token ->
-            task {
-                let! result = issuer.GetFresh token
-                return Result.isOk result
-            })
-
     application.Lifetime.ApplicationStarted.Register(fun () ->
         for observation in [ primary; recovery; identity ] do
-            Task.Run(Func<Task>(fun () -> observation.Run())) |> ignore)
+            Task.Run(Func<Task>(fun () -> observation.Run())) |> ignore
+
+        Task.Run(
+            Func<Task>(fun () ->
+                ReadinessLog.run
+                    (fun () -> primary.Observed && recovery.Observed)
+                    ready
+                    Console.Error
+                    stopping)
+        )
+        |> ignore)
     |> ignore
 
     let snapshot dependency (observation: Readiness) =
-        let ready, age = observation.Snapshot
+        let reason, age = observation.Snapshot
         age |> Option.iter (WebMetrics.observationAge dependency)
-        ready
+        reason
 
     healthRoutes application (fun probe ->
         match probe.Target with
-        | HealthTarget.Live -> fun () -> true
-        | HealthTarget.Ready -> fun () -> runtime.Accepting && primary.IsReady && recovery.IsReady
-        | HealthTarget.Primary -> fun () -> snapshot probe.Name primary
-        | HealthTarget.Recovery -> fun () -> snapshot probe.Name recovery
-        | HealthTarget.Identity -> fun () -> snapshot probe.Name identity)
+        | HealthTarget.Ready ->
+            fun () ->
+                snapshot "primary" primary |> ignore
+                snapshot "recovery" recovery |> ignore
+                snapshot "identity" identity |> ignore
+                List.isEmpty (ready ())
+        | _ -> fun () -> true)
 
     application.Use(Func<HttpContext, RequestDelegate, Task>(RateLimits.ingress))
     |> ignore
@@ -428,6 +482,7 @@ let private runWriterAsync (ct: CancellationToken) =
         // Before any storage is opened: the socket's directory is the writer's alone, and whatever an
         // earlier writer left at the socket path goes.
         WriterSocket.prepare configuration.Socket
+        WriterSocket.prepareHealth configuration.HealthSocket
 
         // A front that runs as the writer's user can read the writer's keys; deployments keep them
         // apart, and this event makes a shared user visible.
@@ -511,6 +566,11 @@ let private runWriterAsync (ct: CancellationToken) =
                         ||| UnixFileMode.UserWrite
                         ||| UnixFileMode.GroupRead
                         ||| UnixFileMode.GroupWrite
+                    )
+
+                    File.SetUnixFileMode(
+                        configuration.HealthSocket,
+                        UnixFileMode.UserRead ||| UnixFileMode.UserWrite
                     )
 
                     do! application.WaitForShutdownAsync(ct)

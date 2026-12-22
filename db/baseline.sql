@@ -184,6 +184,16 @@ BEGIN
 END;
 $$;
 
+-- What readiness reports about the register's mode: whether it is paused, and whether a recorded
+-- divergence paused it. The runtime learns no finding.
+CREATE FUNCTION claimgrind.register_mode(OUT paused boolean,OUT diverged boolean)
+LANGUAGE sql SECURITY DEFINER STABLE SET search_path=pg_catalog,pg_temp AS $$
+    SELECT m.pause_id IS NOT NULL,
+           m.pause_id IS NOT NULL AND EXISTS(SELECT FROM claimgrind.divergences d
+                                             WHERE d.maintenance_generation=m.generation)
+    FROM claimgrind.register_maintenance m
+$$;
+
 -- Completed full verifications, so the schedule survives restarts. Each record states what the run
 -- covered (the ledger head it verified) and its outcome (NULL when it passed, else the finding),
 -- and the writer signs it under the key key_id names (SHA-256 of its public key). A record that
@@ -1758,6 +1768,7 @@ GRANT EXECUTE ON FUNCTION claimgrind.digest_observed_at() TO claimgrind_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind.prune_digest_attempts(date,integer) TO claimgrind_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind.reserve_encryptions(uuid,bigint) TO claimgrind_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind.lock_ledger_head() TO claimgrind_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind.register_mode() TO claimgrind_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind.advance_expiry_frontier(bigint) TO claimgrind_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind.erasure_relationships(uuid) TO claimgrind_runtime;
 

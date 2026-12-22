@@ -332,6 +332,12 @@ let tests =
                          |> Set.ofList)
                         "Every missing setting is present"
 
+                    // The private health socket the documented healthcheck probes is never optional.
+                    Expect.contains
+                        problems
+                        ("CLAIMGRIND_WRITER_HEALTH_SOCKET", "SETTING_REQUIRED")
+                        "A writer without its health socket does not start"
+
                     Expect.equal
                         problems.Length
                         WebSettings.writerRequired.Length

@@ -105,8 +105,8 @@ let private commandPath () =
 
             Expect.equal
                 (kind verified)
-                "VERIFIED"
-                "Published verifier accepts the emitted checkpoint"
+                "REGISTER_VERIFIED"
+                "Published verifier accepts the emitted checkpoint, comparing no witness during the fence"
 
             // Ahead of the installation's frontier, yet with room below storage's present
             // for the later checkpoint one minute on.

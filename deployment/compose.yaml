@@ -351,6 +351,7 @@ services:
     environment:
       CLAIMGRIND_WRITER_PEER_UID: ${CLAIMGRIND_FRONT_UID:?}
       CLAIMGRIND_WRITER_PEER_GID: ${CLAIMGRIND_GID:?}
+      CLAIMGRIND_WRITER_HEALTH_SOCKET: /run/claimgrind-health/health.sock
     volumes:
       - type: bind
         source: ${CLAIMGRIND_CONFIG_DIR}/data.key
@@ -381,6 +382,8 @@ services:
     networks: [storage, identity]
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+      # The private health socket's directory: the writer's user alone may enter it.
+      - /run/claimgrind-health:rw,noexec,nosuid,nodev,size=1m,uid=${CLAIMGRIND_UID:?},gid=${CLAIMGRIND_GID:?},mode=0700
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -392,13 +395,15 @@ services:
         condition: service_healthy
       identity:
         condition: service_healthy
-    # The socket exists once the writer listens; Web's readiness probe reaches the writer's.
+    # Started, not ready: a witness or identity outage, or an owner pause, must not keep the front
+    # from starting and answering with the reason. The probe prints the current reasons either way.
     healthcheck:
-      test: [CMD, test, -S, /run/claimgrind-writer/writer.sock]
-      interval: 2s
-      timeout: 5s
-      retries: 60
+      test: [CMD, dotnet, claimgrind-server.dll, probe, started]
+      interval: 10s
+      timeout: 8s
+      retries: 12
       start_period: 45s
+      start_interval: 2s
     stop_grace_period: 40s
     restart: unless-stopped
 

@@ -17,15 +17,32 @@ let tests =
     testCase "verification results retain elapsed milliseconds and outcome meaning" (fun () ->
         let cases =
             [
-                (VerificationResult.Verified(LedgerPosition.genesis, []), "VERIFIED", 0)
-                (VerificationResult.Diverged
+                ((VerificationResult.Verified(LedgerPosition.genesis, []), WitnessAgreement.Agrees),
+                 "VERIFIED",
+                 0)
+                ((VerificationResult.Diverged
                     {
                         Sequence = None
                         Finding = VerificationFinding.Head
                         Attachment = None
                     },
+                  WitnessAgreement.Agrees),
                  "DIVERGED",
                  5)
+                // A register the witness disagrees with is never reported as verified.
+                ((VerificationResult.Verified(LedgerPosition.genesis, []),
+                  WitnessAgreement.Unanchored),
+                 "UNANCHORED",
+                 5)
+                ((VerificationResult.Verified(LedgerPosition.genesis, []),
+                  WitnessAgreement.WitnessDiverged),
+                 "WITNESS_DIVERGED",
+                 5)
+                // During the operator's fenced restore the register verifies alone, and says so.
+                ((VerificationResult.Verified(LedgerPosition.genesis, []),
+                  WitnessAgreement.RestoreFenced),
+                 "REGISTER_VERIFIED",
+                 0)
             ]
 
         for result, kind, expectedCode in cases do
@@ -45,6 +62,12 @@ let tests =
                 (field "elapsedMilliseconds" value)
                 (JsonValue.Integer 23L)
                 "Elapsed time is a numeric result fact"
+
+            if kind = "REGISTER_VERIFIED" then
+                Expect.equal
+                    (field "witness" value)
+                    (JsonValue.String "RESTORE_FENCED")
+                    "A register verified without the witness names why"
 
             Expect.isOk
                 (Codec.decode Limits.MaximumResponseBytes Replies.codec bytes)
@@ -73,7 +96,7 @@ let notices =
                     [ VerificationNotice.HistoryGapAccepted gap ]
                 )
 
-            let bytes, code = Replies.verification 23L result
+            let bytes, code = Replies.verification 23L (result, WitnessAgreement.Agrees)
             Expect.equal code 0 "A notice does not fail verification"
 
             let value =

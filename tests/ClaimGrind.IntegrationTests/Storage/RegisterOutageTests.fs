@@ -95,7 +95,8 @@ let private admissionIsBounded =
 
             let readiness =
                 Readiness(
-                    runtime.Ready,
+                    runtime.Register,
+                    ReadinessReason.RegisterUnavailable,
                     TimeSpan.FromSeconds 2.,
                     stopping.Token,
                     TimeProvider.System

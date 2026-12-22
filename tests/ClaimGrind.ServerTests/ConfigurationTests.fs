@@ -96,6 +96,11 @@ let private configured action =
             Path.Combine(directory, "writer.sock")
         )
 
+        Environment.SetEnvironmentVariable(
+            "CLAIMGRIND_WRITER_HEALTH_SOCKET",
+            Path.Combine(directory, "health.sock")
+        )
+
         Environment.SetEnvironmentVariable("CLAIMGRIND_WRITER_PEER_UID", "10001")
         Environment.SetEnvironmentVariable("CLAIMGRIND_WRITER_PEER_GID", "10001")
         action directory connection
@@ -145,6 +150,7 @@ let private catalogue () =
                 "CLAIMGRIND_DIGEST_TIME"
                 "CLAIMGRIND_DIGEST_LANGUAGE"
                 "CLAIMGRIND_WRITER_SOCKET"
+                "CLAIMGRIND_WRITER_HEALTH_SOCKET"
                 "CLAIMGRIND_WRITER_PEER_UID"
                 "CLAIMGRIND_WRITER_PEER_GID"
             ]
@@ -521,6 +527,20 @@ let private writerPeer () =
             use _resources = Configuration.ownResources configuration
             failtest "A relative writer socket must be refused"
         with WebConfigurationException [ WebStartupProblem.InvalidSetting WebSetting.WriterSocket ] ->
+            ()
+
+        Environment.SetEnvironmentVariable(
+            "CLAIMGRIND_WRITER_SOCKET",
+            "/run/claimgrind-writer/writer.sock"
+        )
+
+        Environment.SetEnvironmentVariable("CLAIMGRIND_WRITER_HEALTH_SOCKET", "relative.sock")
+
+        try
+            let configuration = load ()
+            use _resources = Configuration.ownResources configuration
+            failtest "A relative health socket must be refused"
+        with WebConfigurationException [ WebStartupProblem.InvalidSetting WebSetting.WriterHealthSocket ] ->
             ())
 
 [<Tests>]

@@ -227,6 +227,86 @@ let tests =
                         Expect.isFalse closed "Closed admission"
                     }))
             testCaseAsync
+                "the register names an owner pause and a divergence as its readiness reason"
+                (run (fun database ->
+                    task {
+                        let! _ = bootstrap database.Fixture
+                        use! owner = database.OwnerSource.OpenConnectionAsync token
+
+                        let! opened =
+                            ClaimGrind.Server.Composition.Runtime.openConnection
+                                (connectionString database)
+                                database.MasterKey
+                                PostgresFixture.ledgerKey
+                                token
+
+                        use runtime = configuredRuntime opened
+                        let! open' = runtime.Register token
+                        Expect.equal open' None "An open register is ready"
+
+                        let! _ =
+                            ClaimGrind.Application.Storage.DatabaseSession.execute
+                                owner
+                                "UPDATE claimgrind.register_maintenance SET generation=generation+1,pause_id=gen_random_uuid()"
+                                [||]
+                                token
+
+                        let! paused = runtime.Register token
+
+                        Expect.equal
+                            paused
+                            (Some ClaimGrind.Application.Contracts.ReadinessReason.RegisterPaused)
+                            "An owner pause is named"
+
+                        use! auditor = database.AuditorSource.OpenConnectionAsync token
+
+                        let! _ =
+                            ClaimGrind.Application.Storage.DatabaseSession.rows
+                                auditor
+                                "SELECT claimgrind.record_divergence('FULL','HEAD',NULL)"
+                                [||]
+                                token
+
+                        let! diverged = runtime.Register token
+
+                        Expect.equal
+                            diverged
+                            (Some ClaimGrind.Application.Contracts.ReadinessReason.RegisterDiverged)
+                            "A divergence recorded in the current pause is named"
+
+                        let! _ =
+                            ClaimGrind.Application.Storage.DatabaseSession.execute
+                                owner
+                                "UPDATE claimgrind.register_maintenance SET generation=generation+1,pause_id=NULL"
+                                [||]
+                                token
+
+                        let! resumed = runtime.Register token
+                        Expect.equal resumed None "A resumed register is ready again"
+
+                        let! _ =
+                            ClaimGrind.Application.Storage.DatabaseSession.execute
+                                owner
+                                "UPDATE claimgrind.register_maintenance SET generation=generation+1,pause_id=gen_random_uuid()"
+                                [||]
+                                token
+
+                        let! repaused = runtime.Register token
+
+                        Expect.equal
+                            repaused
+                            (Some ClaimGrind.Application.Contracts.ReadinessReason.RegisterPaused)
+                            "A divergence of an earlier pause does not name a later one"
+
+                        let! _ = runtime.Shutdown(TimeSpan.FromSeconds 1.)
+                        let! closed = runtime.Register token
+
+                        Expect.equal
+                            closed
+                            (Some ClaimGrind.Application.Contracts.ReadinessReason.Stopping)
+                            "Closed admission is named"
+                    }))
+            testCaseAsync
                 "admitted runtime binds principal and closes admission on shutdown"
                 (run (fun database ->
                     task {

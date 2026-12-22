@@ -5,6 +5,7 @@ open System.Text.Json
 [<RequireQualifiedAccess>]
 type internal HealthTarget =
     | Live
+    | Started
     | Ready
     | Primary
     | Recovery
@@ -17,6 +18,9 @@ type internal HealthPath =
         Target: HealthTarget
         Name: string
         Route: HostPath
+        /// Answered on the public HTTPS origin, with its status only; every target is answered
+        /// with its reasons on the writer's private health socket.
+        Public: bool
         Description: string
     }
 
@@ -24,23 +28,38 @@ type internal HealthPath =
 module internal HostPaths =
     let private route path logName = { Path = path; LogName = logName }
 
-    let private healthRoute target name description =
+    let private healthRoute target name isPublic description =
         {
             Target = target
             Name = name
             Route = route ("/health/" + name) ("health." + name)
+            Public = isPublic
             Description = description
         }
 
     let health =
         [
-            healthRoute HealthTarget.Live "live" "Check whether the HTTPS listener is running."
-            healthRoute HealthTarget.Ready "ready" "Check whether the host is accepting requests."
-            healthRoute HealthTarget.Primary "primary" "Check primary database readiness."
-            healthRoute HealthTarget.Recovery "recovery" "Check independent recovery admission."
+            healthRoute HealthTarget.Live "live" true "Check whether the HTTPS listener is running."
+            healthRoute
+                HealthTarget.Started
+                "started"
+                false
+                "Check whether the writer has started and is not stopping."
+            healthRoute
+                HealthTarget.Ready
+                "ready"
+                true
+                "Check whether the host is accepting requests."
+            healthRoute HealthTarget.Primary "primary" false "Check primary database readiness."
+            healthRoute
+                HealthTarget.Recovery
+                "recovery"
+                false
+                "Check independent recovery admission."
             healthRoute
                 HealthTarget.Identity
                 "identity"
+                false
                 "Check whether the issuer metadata is available."
         ]
 

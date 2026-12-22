@@ -156,6 +156,28 @@ module VerificationNotice =
         | VerificationNotice.HistoryGapAccepted _ -> VerificationNoticeKind.HistoryGapAccepted
         | VerificationNotice.AnchorCorrected _ -> VerificationNoticeKind.AnchorCorrected
 
+/// Whether the recovery witness agrees with the register an owner verifies, beyond the anchored
+/// ledger position that verification itself requires.
+[<RequireQualifiedAccess>]
+type WitnessAgreement =
+    | Agrees
+    /// The witness does not hold this database as its active primary, so it anchors none of its
+    /// history.
+    | Unanchored
+    /// The witness recorded a flushed position beyond the one the primary reports.
+    | WitnessDiverged
+    /// The witness fences the restore the operator named, so it anchors no primary: the register
+    /// was verified alone, and admission checks it against the fence.
+    | RestoreFenced
+
+/// The wire names of witness agreement outcomes.
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module WitnessAgreement =
+    let vocabulary =
+        Vocabulary.ofUnion<WitnessAgreement> "witness agreement" TokenCasing.ScreamingSnake None
+
+    let token = Vocabulary.token vocabulary
+
 [<RequireQualifiedAccess>]
 type VerificationResult =
     | Verified of LedgerPosition * VerificationNotice list

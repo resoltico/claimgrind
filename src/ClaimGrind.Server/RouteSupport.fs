@@ -140,6 +140,8 @@ module internal RouteSupport =
             hostFailure context HostFailureReason.WitnessUnavailable
         | ActorAdmissionFailure.WitnessInactive ->
             hostFailure context HostFailureReason.WitnessInactive
+        | ActorAdmissionFailure.RegisterUnavailable ->
+            hostFailure context HostFailureReason.RegisterUnavailable
 
     let methodRejected (context: HttpContext) first remaining =
         context.Response.Headers.Allow <- String.concat ", " (first :: remaining)

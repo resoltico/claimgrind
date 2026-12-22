@@ -226,6 +226,7 @@ for code, expected_phase in (
     ("RUNTIME_STOPPING", "NOT_STARTED"),
     ("WITNESS_UNAVAILABLE", "NOT_STARTED"),
     ("WITNESS_INACTIVE", "NOT_STARTED"),
+    ("REGISTER_UNAVAILABLE", "NOT_STARTED"),
 ):
     envelope = {"hostFailure": {"code": code, "phase": expected_phase}}
     assert host_status_schema(503).is_valid(envelope)
@@ -306,14 +307,16 @@ note("API-3 declared and chunked request bounds, BYTE-1 HTTP lexical controls")
 for endpoint, allowed in (
     ("case.get", "POST"), ("session", "GET"), ("session.logout", "POST"), ("export", "POST"),
     ("attachment.upload", "POST"), ("attachment.download", "POST"), ("attachment.preview", "POST"),
-    ("/health/live", "GET"), ("/health/ready", "GET"), ("/health/primary", "GET"),
-    ("/health/recovery", "GET"), ("/health/identity", "GET"),
+    ("/health/live", "GET"), ("/health/ready", "GET"),
     ("/attachment-preview/viewer", "GET, HEAD"),
 ):
     result = http(endpoint, method="GET" if allowed == "POST" else "POST")
     host(result, 405, "METHOD_REJECTED")
     methods = [value.strip() for value in ",".join(result[2].get_all("Allow", [])).split(",")]
     assert methods == allowed.split(", "), (endpoint, methods)
+# Dependency detail is answered only on the writer's private health socket.
+for private in ("/health/primary", "/health/recovery", "/health/identity", "/health/started"):
+    host(http(private, method="GET"), 404, "ENDPOINT_MISSING")
 for alias in ("CASE.GET", "missing", "case.get/", "%63ase.get"):
     host(http(alias, method="GET"), 404, "ENDPOINT_MISSING")
 assert outcome(http("case.get?test=1", missing), "REJECTED")["rejection"]["code"] == "RESOURCE_UNAVAILABLE"

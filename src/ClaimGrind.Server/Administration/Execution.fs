@@ -56,13 +56,20 @@ module Execution =
                 let! generation = administration.RotateEncryptionGeneration(handle, token)
                 return Replies.encryptionGenerationRotated generation
             | Verify expected ->
-                match Inputs.witnessConnection () with
-                | Error fault -> return Replies.configurationFault fault
-                | Ok witness ->
+                match Inputs.witnessConnection (), Inputs.namedTransition () with
+                | Error fault, _
+                | _, Error fault -> return Replies.configurationFault fault
+                | Ok witness, Ok named ->
                     let started = System.Diagnostics.Stopwatch.GetTimestamp()
 
                     let! result =
                         administration.Verify(expected, witness, DateTimeOffset.UtcNow, token)
+
+                    let! agreement =
+                        match result, witness with
+                        | VerificationResult.Verified _, Some witness ->
+                            administration.WitnessAgreement(witness, named, token)
+                        | _ -> System.Threading.Tasks.Task.FromResult WitnessAgreement.Agrees
 
                     return
                         Replies.verification
@@ -71,7 +78,7 @@ module Execution =
                                     .GetElapsedTime(started)
                                     .TotalMilliseconds
                             ))
-                            result
+                            (result, agreement)
             | Rebuild(expected, handle) ->
                 let! result = administration.Rebuild(expected, handle, token)
                 return Replies.rebuild result

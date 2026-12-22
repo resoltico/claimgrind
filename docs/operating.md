@@ -554,8 +554,8 @@ tokens and the ledger untouched.
 
 The configured issuer and TLS policy govern one refreshed discovery and signing-key cache. The
 HTTPS listener and local readiness can come up while discovery is unavailable. Existing local
-sessions continue under their normal limits. Check `GET /health/identity` separately for
-identity-dependent access. It reports a bounded 503 with a sanitized dependency reason for
+sessions continue under their normal limits. Check identity-dependent access separately with
+`claimgrind-server probe identity` in the writer, which reports `IDENTITY_UNAVAILABLE` for
 temporary unavailability or invalid trust. A new login or bearer request requiring unavailable
 trust fails closed. Discovery and signing keys refresh without restarting the host.
 
@@ -627,7 +627,17 @@ witnessed trail; `verify` keeps checking the earlier trail up to the position th
 corrected trail held. Every passing `verify` against the witness also lists each restore activated
 under a recorded gap in `notices`, as `HISTORY_GAP_ACCEPTED` with the activation, its reason, when
 it happened, the ledger anchor it waived and `waivedDisclosures`, and each correction as
-`ANCHOR_CORRECTED`. A notice does not change the exit code.
+`ANCHOR_CORRECTED`. A notice does not change the exit code. When the register itself verifies but the
+witness disagrees with it, `verify` answers `UNANCHORED` if the witness does not hold this database
+as its active primary (another primary, an unenrolled installation, or a standby), and
+`WITNESS_DIVERGED` if the witness recorded a flushed position beyond the one the primary reports, as
+a forged acknowledgement or a rolled-back primary would leave it. Both exit 5, like `DIVERGED`;
+neither is recorded as a divergence, because the register's own history holds. While a restore is
+fenced, the witness anchors no primary. When `CLAIMGRIND_RESTORE_TRANSITION` names the transition
+the witness holds open, `verify` checks the register alone and answers `REGISTER_VERIFIED` with
+`witness` `RESTORE_FENCED`, exit 0; admission then checks the restored register against the fence.
+Any other open transition, or none named, answers `UNANCHORED`. `VERIFIED` always means that the
+witness was compared and agreed.
 
 ## Daily reminder digest
 
@@ -882,20 +892,47 @@ For example, `SETTING_REQUIRED` names a missing setting, `OIDC_IDENTIFIERS_OVERL
 setting that shares an identifier, `ASSETS_MISSING` calls for installing the complete published
 distribution, `PRIVILEGED_PROCESS` means `serve` or `serve-writer` was started as root, and
 `SOCKET_DIRECTORY_UNSAFE` means the writer socket's directory is not a directory owned by the writer
-that no one else can write, or a directory sits at the socket path. When stderr is a terminal, the record is followed by repair guidance. Use
+that no one else can write, or a directory sits at the socket path, and `HEALTH_DIRECTORY_UNSAFE`
+means the same for the private health socket's directory, which no other user may enter. When stderr is a terminal, the record is followed by repair guidance. Use
 `claimgrind-server serve --help` to identify the required settings. Certificate and runtime-open
 failures are reported as they occur after independent settings have been validated. Connection file
 syntax and disabled pooling can be reported even when the core permit count is invalid. The host checks the
 primary pool's numeric minimum once the permit count is valid. The probe CA scope uses the validated
 public origin even when a listener setting is invalid.
 
-Startup verifies the configured witness before opening admission. During service operation,
-`/health/live` reports process liveness. `/health/ready` requires open admission and fresh successful
-observations of both the primary register and independent witness. Diagnose them separately with
-`/health/primary` and `/health/recovery`. `/health/identity` observes a network fetch of issuer
-discovery and signing keys. It does not exercise sign-in, pushed authorization, or token issuance.
-Run `claimgrind-server probe` with `live`, `ready`, `primary`, `recovery`, or `identity`. The recovery
-probe observes the witness and reports its observation under the `recovery` dependency name.
+The witness is a startup prerequisite and readiness is not. The writer verifies the configured
+witness before it opens admission; a writer that cannot reach it exits and logs why, because
+admitting requests without proving the witness independent would weaken every later anchor. Once
+started, the writer keeps serving through a witness, register or identity outage, refusing each
+affected request with its reason, and reports the outage through readiness.
+
+The public origin answers two health routes, with a status and no body. `/health/live` is answered
+by the front and reports that its HTTPS listener runs. `/health/ready` is answered by the writer and
+fails with 503 while it is stopping, while the register is unavailable, paused by the owner or
+diverged, and while the witness is unavailable or inactive.
+
+The writer also answers on a private Unix socket, `CLAIMGRIND_WRITER_HEALTH_SOCKET`, in a directory
+of mode 0700 owned by the writer's user; it admits only processes running as that user. Each target
+answers `{"ready":true|false,"reasons":[...]}` with 200 or 503. Run `claimgrind-server probe` in the
+writer's container with one target:
+
+| Target | Fails while |
+|---|---|
+| `started` | the writer is stopping (`STOPPING`) |
+| `ready` | any reason below except `IDENTITY_UNAVAILABLE` |
+| `primary` | the register is unavailable (`REGISTER_UNAVAILABLE`), paused (`REGISTER_PAUSED`) or diverged (`REGISTER_DIVERGED`) |
+| `recovery` | the witness is unavailable (`WITNESS_UNAVAILABLE`) or inactive (`WITNESS_INACTIVE`), or the register cannot report its head (`REGISTER_UNAVAILABLE`) |
+| `identity` | issuer discovery or signing keys cannot be fetched (`IDENTITY_UNAVAILABLE`) |
+
+The `identity` target observes a network fetch of issuer discovery and signing keys. It does not
+exercise sign-in, pushed authorization, or token issuance. Without the private socket setting,
+`probe` reaches the public origin and offers `live` and `ready`. The writer logs one
+`READINESS_CHANGED` record with `ready` and `reasons` once its first observations complete and
+whenever either changes.
+
+The compose writer's healthcheck probes `started`, so a witness or identity outage or an owner pause
+leaves it healthy and the front can start and answer with the reason. The front's healthcheck probes
+`ready` and reports unhealthy during such an outage or pause, by design; the front keeps serving.
 Request outcome logs cover these health routes, the sign-in and sign-out routes, and API requests.
 The front and the writer each write one record per request they handle. The front's record carries
 its `correlation`; the writer's record carries the same value as `frontCorrelation`, with its own
@@ -940,7 +977,7 @@ change that was already recorded is answered `COMMITTED_UNANCHORED`. A request w
 seconds for the witness: the rest of one attempt and one of its own, each at most 4.25 seconds. Once
 an outage has lasted three seconds, one request at a time tests the witness and the others are
 refused at once. While the first attempts run, waiting requests hold their admission, so others can
-be refused with `RATE_LIMITED`. `/health/ready` and `/health/recovery` fail within about six
+be refused with `RATE_LIMITED`. `/health/ready` and the `recovery` probe fail within about six
 seconds; `/health/live` stays successful, because restarting the writer does not help.
 
 The writer logs `WITNESS_UNAVAILABLE` and `WITNESS_RECOVERED` as [security events](#continuous-verification),
@@ -1233,7 +1270,9 @@ primary goes silent, a request already at work there waits about 13 seconds for 
 attempt to cancel it. A change cut off before its commit is refused. One cut off
 during its commit is answered `OUTCOME_UNKNOWN`, because it may be recorded; sending the same request
 again settles it. Requests that arrive during the silence are refused within about five seconds,
-as `WITNESS_UNAVAILABLE`, because admission reads the ledger head from the primary first. A read
+as `REGISTER_UNAVAILABLE` (503, `NOT_STARTED`), because admission reads the ledger head from the
+primary first. The witness was not asked, so this is no witness outage: no `WITNESS_UNAVAILABLE`
+event, and the `claimgrind.witness.available` gauge does not change. A read
 abandoned on the silent path can delay admission for the same 13 seconds after the network
 returns. PostgreSQL ends a transaction cut off in the middle after 15 seconds and frees the ledger
 head, for which other writers wait until then.

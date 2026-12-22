@@ -1234,6 +1234,12 @@
     "text": "The recovery witness is temporarily unavailable. Try again.",
     "terms": []
   },
+  "host.REGISTER_UNAVAILABLE": {
+    "text": "The register is temporarily unavailable. Try again.",
+    "terms": [
+      "register"
+    ]
+  },
   "host.WITNESS_INACTIVE": {
     "text": "The recovery witness did not verify this register generation.",
     "terms": [

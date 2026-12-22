@@ -198,6 +198,55 @@ module HostRoutes =
                 do! (RouteSupport.methodRejected context "GET" []).ExecuteAsync context
         }
 
+    /// The health answer on the writer's private socket: ready or not, and every reason why not.
+    let healthReport (reasons: ReadinessReason list) =
+        use stream = new IO.MemoryStream()
+
+        do
+            use writer = new System.Text.Json.Utf8JsonWriter(stream)
+            writer.WriteStartObject()
+            writer.WriteBoolean("ready", List.isEmpty reasons)
+            writer.WriteStartArray "reasons"
+
+            for reason in reasons do
+                writer.WriteStringValue(ReadinessReason.token reason)
+
+            writer.WriteEndArray()
+            writer.WriteEndObject()
+
+        stream.ToArray()
+
+    /// The private health socket answers every health target with its reasons and nothing else.
+    /// Connections on the front's socket pass on.
+    let internal privateHealth
+        (reasons: HealthTarget -> ReadinessReason list)
+        (context: HttpContext)
+        (next: RequestDelegate)
+        : Task =
+        let isHealth =
+            context.Features.Get<Microsoft.AspNetCore.Connections.Features.IConnectionItemsFeature>()
+            |> Option.ofObj
+            |> Option.exists (fun feature -> feature.Items.ContainsKey HealthConnection.key)
+
+        if not isHealth then
+            next.Invoke context
+        else
+            HttpHeaders.noStore context
+
+            match
+                HostPaths.health
+                |> List.tryFind (fun probe -> PathString probe.Route.Path = context.Request.Path)
+            with
+            | Some probe when HttpMethods.IsGet context.Request.Method ->
+                let current = reasons probe.Target
+                let body = healthReport current
+                context.Response.StatusCode <- if List.isEmpty current then 200 else 503
+                context.Response.ContentType <- "application/json"
+                context.Response.Body.WriteAsync(body, 0, body.Length)
+            | _ ->
+                context.Response.StatusCode <- 404
+                Task.CompletedTask
+
     let private workspaceDocument = obj ()
 
     let private reservedPath (path: PathString) =

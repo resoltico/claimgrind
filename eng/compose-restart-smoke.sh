@@ -372,6 +372,118 @@ verify_owner_commands() {
   "${admin[@]}" maintenance resume 1 "${pause_id}"
 }
 
+# Prints the writer's private answer for one health target, whatever its status.
+writer_probe() {
+  "${compose[@]}" exec -T writer dotnet claimgrind-server.dll probe "$1" 2>/dev/null || true
+}
+
+writer_health() {
+  docker inspect --format '{{.State.Health.Status}}' "$("${compose[@]}" ps --quiet writer)" 2>/dev/null || true
+}
+
+wait_for_writer() {
+  for _ in $(seq 1 60); do
+    [[ "$(writer_health)" == healthy ]] && return 0
+    sleep 3
+  done
+  printf 'The writer did not become healthy.\n' >&2
+  return 1
+}
+
+# Readiness alone reports a pause; the public answer has a status and no detail.
+expect_public_unready() {
+  local status
+  status="$(curl --silent --show-error --max-time 12 --cacert "${config}/ca.pem" \
+    --output "${work}/public-ready.response" --write-out '%{http_code}' "https://localhost:${web_port}/health/ready")"
+  [[ "${status}" == 503 && ! -s "${work}/public-ready.response" ]]
+}
+
+await_writer_reasons() {
+  local expected="$1" answer=""
+  for _ in $(seq 1 30); do
+    answer="$(writer_probe ready)"
+    [[ "${answer}" == *"\"reasons\":[${expected}]"* ]] && return 0
+    sleep 1
+  done
+  printf 'The writer reported %s instead of %s.\n' "${answer}" "${expected}" >&2
+  return 1
+}
+
+# A paused register keeps neither the writer nor the front from starting, and readiness names it.
+verify_paused_readiness() {
+  local pause_id=00000000-0000-0000-0000-000000000002
+  local front_uid gid
+  local admin=("${compose[@]}" run --rm --no-deps -T administration)
+  "${admin[@]}" maintenance acquire 2 "${pause_id}"
+  "${compose[@]}" restart writer web
+  wait_for_writer
+  await_writer_reasons '"REGISTER_PAUSED"'
+  [[ "$(writer_probe started)" == '{"ready":true,"reasons":[]}' ]]
+  # Another user is refused by the 0700 directory, and by the socket's own peer check behind it.
+  front_uid="$(sed -n 's/^CLAIMGRIND_FRONT_UID=//p' "${config}/compose.env")"
+  gid="$(sed -n 's/^CLAIMGRIND_GID=//p' "${config}/compose.env")"
+  if "${compose[@]}" exec -T --user "${front_uid}:${gid}" writer \
+      dotnet claimgrind-server.dll probe ready >"${work}/other-user-probe.out" 2>&1; then
+    printf 'Another user reached the writer'"'"'s private health socket.\n' >&2
+    return 1
+  fi
+  if grep -Fq '"ready"' "${work}/other-user-probe.out"; then
+    printf 'Another user read the writer'"'"'s private health answer.\n' >&2
+    return 1
+  fi
+  for _ in $(seq 1 30); do
+    expect_public_unready && break
+    sleep 2
+  done
+  expect_public_unready
+  "${compose[@]}" logs writer >"${work}/paused-writer.log" 2>&1
+  grep -Fq '"event":"READINESS_CHANGED","ready":false,"reasons":["REGISTER_PAUSED"]' "${work}/paused-writer.log"
+  "${admin[@]}" maintenance resume 3 "${pause_id}"
+  await_writer_reasons ''
+  wait_for_web
+  echo 'A paused register restarted with its writer and front, and readiness named the pause.'
+}
+
+# The witness is a startup prerequisite and readiness is not.
+verify_witness_readiness() {
+  local since status
+  "${compose[@]}" stop witness
+  await_writer_reasons '"WITNESS_UNAVAILABLE"'
+  [[ "$(writer_health)" == healthy ]]
+  [[ "$(writer_probe started)" == '{"ready":true,"reasons":[]}' ]]
+  expect_public_unready
+  # The front restarts during the outage, because its writer stays started.
+  "${compose[@]}" restart web
+  for _ in $(seq 1 30); do
+    status="$(curl --silent --max-time 12 --cacert "${config}/ca.pem" --output /dev/null \
+      --write-out '%{http_code}' "https://localhost:${web_port}/health/live" || true)"
+    [[ "${status}" == 200 ]] && break
+    sleep 2
+  done
+  [[ "${status}" == 200 ]]
+  # A writer started without its witness does not start, and says why.
+  since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  "${compose[@]}" restart writer
+  for _ in $(seq 1 30); do
+    "${compose[@]}" logs --since "${since}" writer >"${work}/witness-start.log" 2>&1 || true
+    grep -Fq '"dependency":"Witness"' "${work}/witness-start.log" \
+      && grep -Fq 'STARTUP_FAILURE' "${work}/witness-start.log" && break
+    sleep 2
+  done
+  grep -Fq '"dependency":"Witness"' "${work}/witness-start.log"
+  grep -Fq 'STARTUP_FAILURE' "${work}/witness-start.log"
+  [[ "$(writer_health)" != healthy ]]
+  if grep -Fq '"event":"READINESS_CHANGED"' "${work}/witness-start.log"; then
+    printf 'A writer without its witness reported readiness.\n' >&2
+    return 1
+  fi
+  "${compose[@]}" start witness
+  wait_for_writer
+  await_writer_reasons ''
+  wait_for_web
+  echo 'The writer served through a witness outage, and would not start without its witness.'
+}
+
 verify_container_settings() {
   local service="$1" pids_limit="$2" container="${3:-}"
   if [[ -z "${container}" ]]; then
@@ -728,19 +840,22 @@ verify_cold_identity_dependency() {
     sleep 2
   done
   [[ "${status}" == 200 ]]
+  # Dependency detail is answered only on the writer's private health socket.
   status="$(curl --silent --show-error --max-time 12 --cacert "${config}/ca.pem" \
-    --output "${work}/identity-dependency.response" --write-out '%{http_code}' "${url}/health/identity")"
-  [[ "${status}" == 503 ]]
-  [[ ! -s "${work}/identity-dependency.response" ]]
+    --output /dev/null --write-out '%{http_code}' "${url}/health/identity")"
+  [[ "${status}" == 404 ]]
+  if "${compose[@]}" exec -T writer dotnet claimgrind-server.dll probe identity >"${work}/identity-probe.json"; then
+    printf 'The private identity probe passed without the identity provider.\n' >&2
+    return 1
+  fi
+  grep -Fq '"reasons":["IDENTITY_UNAVAILABLE"]' "${work}/identity-probe.json"
   status="$(curl --silent --show-error --max-time 12 --cacert "${config}/ca.pem" \
     --output "${work}/identity-login.json" --write-out '%{http_code}' "${url}/auth/login")"
   [[ "${status}" == 503 ]]
   grep -Fq 'IDENTITY_PROVIDER_UNAVAILABLE' "${work}/identity-login.json"
   "${compose[@]}" start identity
   for _ in $(seq 1 45); do
-    status="$(curl --silent --show-error --max-time 12 --cacert "${config}/ca.pem" \
-      --output /dev/null --write-out '%{http_code}' "${url}/health/identity")"
-    if [[ "${status}" == 200 ]]; then
+    if "${compose[@]}" exec -T writer dotnet claimgrind-server.dll probe identity >/dev/null; then
       echo 'Local readiness survived cold discovery failure and the issuer recovered without restarting the writer.'
       return 0
     fi
@@ -756,6 +871,8 @@ verify_realm_import
 verify_front_isolation
 verify_socket_directory
 verify_owner_commands
+verify_paused_readiness
+verify_witness_readiness
 verify_cold_identity_dependency
 verify_container_settings postgres 512
 verify_container_settings witness 256
@@ -830,7 +947,8 @@ owner_subject="$(sed -n 's/^CLAIMGRIND_OWNER_SUBJECT=//p' "${config}/compose.env
   --owner-role CASE_HANDLER --owner-role PAYMENT_RECORDER --owner-role DATA_STEWARD
 "${production[@]}" up --wait --wait-timeout 180 -d web
 curl --fail --silent --show-error --max-time 15 --cacert "${config}/ca.pem" \
-  "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}/health/recovery"
+  "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}/health/ready"
+"${production[@]}" exec -T writer dotnet claimgrind-server.dll probe recovery
 # Test the complete omission against the evaluator's exact packaged executable.
 production_web="$("${production[@]}" ps --quiet web)"
 missing_lazy="${work}/missing-lazy"

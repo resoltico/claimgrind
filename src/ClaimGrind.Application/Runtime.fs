@@ -35,6 +35,8 @@ type IRuntime =
     abstract Sessions: ISessionStore
     abstract Installation: Installation
     abstract Ready: CancellationToken -> System.Threading.Tasks.Task<bool>
+    /// Whether an owner or a recorded divergence paused the register; None while it is open.
+    abstract Mode: CancellationToken -> System.Threading.Tasks.Task<ReadinessReason option>
     /// The installation's keyed tag for a principal, for attributing requests in logs.
     abstract PrincipalTag: PrincipalKey -> string
     /// Encrypts and opens the web key ring at rest under the installation data key.
@@ -148,6 +150,27 @@ type private RuntimeResource
         member _.PrincipalTag principal = cipher.PrincipalTag principal
         member _.SealKeyRing plain = cipher.SealKeyRing plain
         member _.OpenKeyRing envelope = cipher.OpenKeyRing envelope
+
+        member _.Mode token =
+            DatabaseSession.read source token (fun connection ->
+                task {
+                    let! rows =
+                        DatabaseSession.rows
+                            connection
+                            "SELECT paused,diverged FROM claimgrind.register_mode()"
+                            [||]
+                            token
+
+                    let row = List.exactlyOne rows
+
+                    return
+                        match
+                            DatabaseSession.value<bool> 0 row, DatabaseSession.value<bool> 1 row
+                        with
+                        | true, true -> Some ReadinessReason.RegisterDiverged
+                        | true, false -> Some ReadinessReason.RegisterPaused
+                        | false, _ -> None
+                })
 
         member _.Ready token =
             task {

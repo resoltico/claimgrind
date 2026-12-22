@@ -32,6 +32,13 @@ type Reply =
     | Succeeded of DatabaseSuccess
     | OutcomeUnknown of OperationId option
     | Diverged of VerificationDivergence * elapsedMilliseconds: int64
+    /// The register verified, but the recovery witness does not hold it as its active primary.
+    | Unanchored of elapsedMilliseconds: int64
+    /// The register verified alone: the witness fences the restore the operator named, so it
+    /// was not compared. Plain `Verified` means the witness agreed.
+    | RegisterVerified of LedgerPosition * VerificationNotice list * elapsedMilliseconds: int64
+    /// The register verified, but the recovery witness recorded a position beyond the primary's.
+    | WitnessDiverged of elapsedMilliseconds: int64
     | Usage of UsageFrame
     | Version of VersionFrame
     | Fault of OperatorFault * configuration: (string * string) option
@@ -435,6 +442,47 @@ module Replies =
                  |> field "elapsedMilliseconds" snd (integer 0L SafeInteger.Maximum))
         ]
 
+    let private witnessVariants =
+        [
+            variant
+                "REGISTER_VERIFIED"
+                Reply.RegisterVerified
+                (function
+                | Reply.RegisterVerified(position, notices, elapsed) ->
+                    Some(position, notices, elapsed)
+                | _ -> None)
+                (record (fun position notices (_: WitnessAgreement) elapsed ->
+                    position, notices, elapsed)
+                 |> field "position" (fun (position, _, _) -> position) administrativePosition
+                 |> field "notices" (fun (_, notices, _) -> notices) (list 1000 verificationNotice)
+                 |> field
+                     "witness"
+                     (fun _ -> WitnessAgreement.RestoreFenced)
+                     (enumeration (
+                         Vocabulary.entries WitnessAgreement.vocabulary
+                         |> List.filter (fun (agreement, _) ->
+                             agreement = WitnessAgreement.RestoreFenced)
+                     ))
+                 |> field
+                     "elapsedMilliseconds"
+                     (fun (_, _, elapsed) -> elapsed)
+                     (integer 0L SafeInteger.Maximum))
+            variant
+                "UNANCHORED"
+                Reply.Unanchored
+                (function
+                | Reply.Unanchored elapsed -> Some elapsed
+                | _ -> None)
+                (record id |> field "elapsedMilliseconds" id (integer 0L SafeInteger.Maximum))
+            variant
+                "WITNESS_DIVERGED"
+                Reply.WitnessDiverged
+                (function
+                | Reply.WitnessDiverged elapsed -> Some elapsed
+                | _ -> None)
+                (record id |> field "elapsedMilliseconds" id (integer 0L SafeInteger.Maximum))
+        ]
+
     let private discoveryVariants =
         [
             variant
@@ -454,18 +502,23 @@ module Replies =
         ]
 
     let codec =
-        tagged "DatabaseReply" (successVariants @ operationVariants @ discoveryVariants)
+        tagged
+            "DatabaseReply"
+            (successVariants @ operationVariants @ witnessVariants @ discoveryVariants)
 
     let exitCode =
         function
-        | Reply.Succeeded _ -> ExitCode.Success
+        | Reply.Succeeded _
+        | Reply.RegisterVerified _ -> ExitCode.Success
         | Reply.Fault(_, Some _) -> ExitCode.Configuration
         | Reply.Fault((OperatorFault.Unavailable | OperatorFault.IntegrityFailure | OperatorFault.InternalFailure | OperatorFault.Cancelled),
                       None) -> ExitCode.Failed
         | Reply.Fault _ -> ExitCode.Rejected
         | Reply.Usage _ -> ExitCode.Usage
         | Reply.OutcomeUnknown _ -> ExitCode.OutcomeUnknown
-        | Reply.Diverged _ -> ExitCode.Diverged
+        | Reply.Diverged _
+        | Reply.Unanchored _
+        | Reply.WitnessDiverged _ -> ExitCode.Diverged
         | Reply.Version _ -> ExitCode.Success
 
     let encode reply =
@@ -509,9 +562,15 @@ module Replies =
 
     let verification elapsed =
         function
-        | VerificationResult.Verified(position, notices) ->
+        | VerificationResult.Verified _, WitnessAgreement.Unanchored ->
+            encode (Reply.Unanchored elapsed)
+        | VerificationResult.Verified _, WitnessAgreement.WitnessDiverged ->
+            encode (Reply.WitnessDiverged elapsed)
+        | VerificationResult.Verified(position, notices), WitnessAgreement.RestoreFenced ->
+            encode (Reply.RegisterVerified(position, notices, elapsed))
+        | VerificationResult.Verified(position, notices), WitnessAgreement.Agrees ->
             encode (Reply.Succeeded(DatabaseSuccess.Verified(position, notices, elapsed)))
-        | VerificationResult.Diverged finding -> encode (Reply.Diverged(finding, elapsed))
+        | VerificationResult.Diverged finding, _ -> encode (Reply.Diverged(finding, elapsed))
 
     let rebuild =
         function

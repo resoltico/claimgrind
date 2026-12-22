@@ -34,7 +34,8 @@ let private exitDescriptions =
     | ExitCode.Rejected -> "The command was refused."
     | ExitCode.Failed -> "The command failed."
     | ExitCode.OutcomeUnknown -> "The outcome is unknown. Inspect the installation before retrying."
-    | ExitCode.Diverged -> "Verification detected divergence."
+    | ExitCode.Diverged ->
+        "Verification detected divergence, or the recovery witness disagrees with the register."
     | ExitCode.Usage -> "Correct the command invocation."
     | ExitCode.InternalError -> "An unexpected host error occurred."
     | ExitCode.Configuration -> "Correct the configuration before retrying."
@@ -324,12 +325,26 @@ let private execute command arguments =
     | CommandTarget.ServeWriter, [ "--help" ] -> help false false
     | CommandTarget.Probe, [] -> refuse (UsageError.MissingOperand "target")
     | CommandTarget.Probe, [ target ] ->
-        match HostPaths.health |> List.tryFind (fun probe -> probe.Name = target) with
-        | Some probe ->
+        // Inside the writer, the private health socket answers every target with its reasons;
+        // elsewhere the public origin answers its targets with a status alone.
+        let healthSocket =
+            WebSettings.read WebSetting.WriterHealthSocket
+            |> Option.filter (String.IsNullOrWhiteSpace >> not)
+
+        let offered =
+            match healthSocket with
+            | Some _ -> HostPaths.health
+            | None -> HostPaths.health |> List.filter _.Public
+
+        match offered |> List.tryFind (fun probe -> probe.Name = target), healthSocket with
+        | Some probe, Some socket ->
+            HostProgram.runCommand (fun () ->
+                WebProbe.runPrivate socket probe.Route.Path |> _.GetAwaiter().GetResult())
+        | Some probe, None ->
             HostProgram.runCommand (fun () ->
                 WebProbe.run probe.Route.Path |> _.GetAwaiter().GetResult())
-        | None ->
-            let allowed = HostPaths.health |> List.map _.Name
+        | None, _ ->
+            let allowed = offered |> List.map _.Name
             refuse (UsageError.InvalidChoice("target", target, allowed))
     | CommandTarget.ValidateBrowserAssets, [ directory ] ->
         HostProgram.runCommand (fun () ->

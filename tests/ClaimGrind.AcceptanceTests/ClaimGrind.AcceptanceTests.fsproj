@@ -57,6 +57,7 @@
     <Compile Include="LocalConfigurationProfilesTests.fs" />
     <Compile Include="ProcessFailureTests.fs" />
     <Compile Include="FrontConnectionTests.fs" />
+    <Compile Include="WriterHealthTests.fs" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

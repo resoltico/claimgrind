@@ -19,6 +19,7 @@ type HostFailureCode =
     | RuntimeStopping
     | WitnessUnavailable
     | WitnessInactive
+    | RegisterUnavailable
     | IdentityProviderUnavailable
     | IdentityProviderUntrusted
     | MethodRejected

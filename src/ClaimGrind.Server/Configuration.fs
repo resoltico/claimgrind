@@ -54,6 +54,9 @@ type WriterConfiguration =
         Digest: DigestConfiguration option
         MetricsHost: string option
         Socket: string
+        /// The private health socket, in a directory only the writer's user can enter; only that
+        /// user is admitted on it.
+        HealthSocket: string
         /// The only account admitted on the socket: the front's user and group, neither of them 0.
         Peer: PeerCredentials
     }
@@ -246,14 +249,16 @@ module Configuration =
                     configuration.Certificate.Dispose()
         }
 
-    let private socketPath (validation: StartupValidation) read =
+    let private socketAt setting (validation: StartupValidation) read =
         validation.Check(fun () ->
-            required read WebSetting.WriterSocket
+            required read setting
             |> fun path ->
                 if not (Path.IsPathFullyQualified path) then
-                    invalid WebSetting.WriterSocket
+                    invalid setting
 
                 path)
+
+    let private socketPath = socketAt WebSetting.WriterSocket
 
     let private edgeCredential (validation: StartupValidation) read =
         read WebSetting.EdgeCorrelationFile
@@ -356,6 +361,7 @@ module Configuration =
             validation.Check(fun () -> number normal WebSetting.AuditFullInterval 24 168)
 
         let socket = socketPath validation read
+        let healthSocket = socketAt WebSetting.WriterHealthSocket validation read
 
         // Root may not be the peer: it would admit any process that gained root in the front.
         let account setting =
@@ -510,6 +516,7 @@ module Configuration =
                         Digest = digest
                         MetricsHost = metrics
                         Socket = Option.get socket
+                        HealthSocket = Option.get healthSocket
                         Peer =
                             {
                                 User = Option.get peerUser

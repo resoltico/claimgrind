@@ -17,6 +17,7 @@ type HostFailureReason =
     | RuntimeStopping
     | WitnessUnavailable
     | WitnessInactive
+    | RegisterUnavailable
     | IdentityProviderUnavailable
     | IdentityProviderUntrusted
     | MethodRejected

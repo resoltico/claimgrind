@@ -163,7 +163,7 @@ module AdministrationSettings =
             "Provide a private recovery witness connection file for witness operations."
             AdministrationSetting.RestoreTransition,
             "CLAIMGRIND_RESTORE_TRANSITION",
-            "Provide the restore transition UUID when admitting a restored installation."
+            "Provide the restore transition UUID when admitting a restored installation, or verifying it."
             AdministrationSetting.RestoreHistoryFile,
             "CLAIMGRIND_RESTORE_HISTORY_FILE",
             "Provide the history file when the restore changes the recovery history."
@@ -514,16 +514,25 @@ module Inputs =
         | Some path when String.IsNullOrWhiteSpace(path) -> Ok None
         | Some _ -> connectionAt setting |> Result.map Some |> Result.mapError (configured setting)
 
+    /// The restore transition the operator named, if any; a malformed value is refused.
+    let namedTransition () =
+        let transitionSetting = AdministrationSetting.RestoreTransition
+
+        match AdministrationSettings.read transitionSetting with
+        | None -> Ok None
+        | Some text ->
+            match Guid.TryParseExact(text, "D") with
+            | true, id when id <> Guid.Empty && id.ToString("D") = text -> Ok(Some id)
+            | _ -> Error(configured transitionSetting OperatorFault.InvocationInvalid)
+
     let restoreWitness () =
         let transitionSetting = AdministrationSetting.RestoreTransition
 
         let transition =
-            match AdministrationSettings.read transitionSetting with
-            | None -> Error(configured transitionSetting OperatorFault.InvocationInvalid)
-            | Some text ->
-                match Guid.TryParseExact(text, "D") with
-                | true, id when id <> Guid.Empty && id.ToString("D") = text -> Ok id
-                | _ -> Error(configured transitionSetting OperatorFault.InvocationInvalid)
+            match namedTransition () with
+            | Ok(Some id) -> Ok id
+            | Ok None -> Error(configured transitionSetting OperatorFault.InvocationInvalid)
+            | Error fault -> Error fault
 
         let historySetting = AdministrationSetting.RestoreHistoryFile
 

@@ -333,6 +333,22 @@
                                   "additionalProperties": false,
                                   "properties": {
                                     "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
                                       "const": "IDENTITY_PROVIDER_UNAVAILABLE"
                                     },
                                     "phase": {
@@ -792,6 +808,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -1301,6 +1333,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -1882,6 +1930,22 @@
                                   "additionalProperties": false,
                                   "properties": {
                                     "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
                                       "const": "IDENTITY_PROVIDER_UNAVAILABLE"
                                     },
                                     "phase": {
@@ -2376,6 +2440,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -2900,6 +2980,22 @@
                                   "additionalProperties": false,
                                   "properties": {
                                     "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
                                       "const": "IDENTITY_PROVIDER_UNAVAILABLE"
                                     },
                                     "phase": {
@@ -3394,6 +3490,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -3918,6 +4030,22 @@
                                   "additionalProperties": false,
                                   "properties": {
                                     "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
                                       "const": "IDENTITY_PROVIDER_UNAVAILABLE"
                                     },
                                     "phase": {
@@ -4412,6 +4540,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -4936,6 +5080,22 @@
                                   "additionalProperties": false,
                                   "properties": {
                                     "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
                                       "const": "IDENTITY_PROVIDER_UNAVAILABLE"
                                     },
                                     "phase": {
@@ -5430,6 +5590,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -5954,6 +6130,22 @@
                                   "additionalProperties": false,
                                   "properties": {
                                     "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
                                       "const": "IDENTITY_PROVIDER_UNAVAILABLE"
                                     },
                                     "phase": {
@@ -6448,6 +6640,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -6972,6 +7180,22 @@
                                   "additionalProperties": false,
                                   "properties": {
                                     "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
                                       "const": "IDENTITY_PROVIDER_UNAVAILABLE"
                                     },
                                     "phase": {
@@ -7466,6 +7690,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -7990,6 +8230,22 @@
                                   "additionalProperties": false,
                                   "properties": {
                                     "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
                                       "const": "IDENTITY_PROVIDER_UNAVAILABLE"
                                     },
                                     "phase": {
@@ -8484,6 +8740,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -9008,6 +9280,22 @@
                                   "additionalProperties": false,
                                   "properties": {
                                     "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
                                       "const": "IDENTITY_PROVIDER_UNAVAILABLE"
                                     },
                                     "phase": {
@@ -9502,6 +9790,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -10026,6 +10330,22 @@
                                   "additionalProperties": false,
                                   "properties": {
                                     "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
                                       "const": "IDENTITY_PROVIDER_UNAVAILABLE"
                                     },
                                     "phase": {
@@ -10520,6 +10840,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -11044,6 +11380,22 @@
                                   "additionalProperties": false,
                                   "properties": {
                                     "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
                                       "const": "IDENTITY_PROVIDER_UNAVAILABLE"
                                     },
                                     "phase": {
@@ -11538,6 +11890,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -12062,6 +12430,22 @@
                                   "additionalProperties": false,
                                   "properties": {
                                     "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
                                       "const": "IDENTITY_PROVIDER_UNAVAILABLE"
                                     },
                                     "phase": {
@@ -12556,6 +12940,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -13080,6 +13480,22 @@
                                   "additionalProperties": false,
                                   "properties": {
                                     "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
                                       "const": "IDENTITY_PROVIDER_UNAVAILABLE"
                                     },
                                     "phase": {
@@ -13574,6 +13990,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -14154,6 +14586,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -14783,6 +15231,22 @@
                                   "additionalProperties": false,
                                   "properties": {
                                     "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
                                       "const": "IDENTITY_PROVIDER_UNAVAILABLE"
                                     },
                                     "phase": {
@@ -15333,6 +15797,22 @@
                                   "additionalProperties": false,
                                   "properties": {
                                     "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
                                       "const": "IDENTITY_PROVIDER_UNAVAILABLE"
                                     },
                                     "phase": {
@@ -15863,6 +16343,22 @@
                                   "properties": {
                                     "code": {
                                       "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
                                     },
                                     "phase": {
                                       "const": "NOT_STARTED"
@@ -16752,6 +17248,22 @@
                           "properties": {
                             "code": {
                               "const": "WITNESS_INACTIVE"
+                            },
+                            "phase": {
+                              "const": "NOT_STARTED"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "phase"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "code": {
+                              "const": "REGISTER_UNAVAILABLE"
                             },
                             "phase": {
                               "const": "NOT_STARTED"
@@ -30118,6 +30630,22 @@
             "properties": {
               "code": {
                 "const": "WITNESS_INACTIVE"
+              },
+              "phase": {
+                "const": "NOT_STARTED"
+              }
+            },
+            "required": [
+              "code",
+              "phase"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "const": "REGISTER_UNAVAILABLE"
               },
               "phase": {
                 "const": "NOT_STARTED"

@@ -25,6 +25,8 @@
 - Pass `CLAIMGRIND_FRONT_UID` to `configure-correlation.sh` and run the `chown` it prints, which gives `edge.key` to the front; otherwise the front cannot read it.
 - Reserve one more pooled connection for the ledger anchor: `2 * CORE_PERMITS + 7` on the primary (15 by default) and 6 on the witness; smaller pools are refused at startup.
 - Handle HTTP 202 [`COMMITTED_UNANCHORED`](docs/integrating.md#operation-lookup) by sending the same request again after `Retry-After`: the change is recorded but not yet witnessed.
+- Set `CLAIMGRIND_WRITER_HEALTH_SOCKET` for `serve-writer`, in a directory of mode 0700 owned by the writer's user; it is refused with `HEALTH_DIRECTORY_UNSAFE` otherwise.
+- Probe `/health/primary`, `/health/recovery` and `/health/identity` with `probe` in the writer: [the public origin](docs/operating.md#startup-and-health) now answers only `/health/live` and `/health/ready`.
 
 ### Changes
 
@@ -32,6 +34,11 @@
 - The writer reaches a recovery witness up to 150 ms away, and refuses within 8.5 seconds when it is silent; see [witness distance](docs/operating.md#witness-distance-and-outages).
 - The writer bounds its waits on the primary at 3 seconds to connect and 10 per command, overriding [the connection string](docs/operating.md#waits-on-the-primary-database).
 - The writer logs `WITNESS_UNAVAILABLE` and `WITNESS_RECOVERED` once per outage and publishes the `claimgrind.witness.available` gauge.
+- `verify` answers `UNANCHORED` or `WITNESS_DIVERGED` (exit 5), not `VERIFIED`, when the witness holds another primary or recorded a position beyond the primary's.
+- During the restore `CLAIMGRIND_RESTORE_TRANSITION` names, `verify` checks the register alone and answers `REGISTER_VERIFIED` (exit 0) with `witness` `RESTORE_FENCED`.
+- A request refused because the primary did not report its ledger head is answered `REGISTER_UNAVAILABLE` (503, `NOT_STARTED`), not as a witness outage.
+- `/health/ready` fails while the register is paused or diverged; the private answer and `READINESS_CHANGED` log name each reason, such as `REGISTER_PAUSED`.
+- The Compose writer is healthy once started, so the front starts during a witness or identity outage or a pause; the front's own healthcheck still reports unready.
 - `storageFailure` records add `elapsedMs`, the time spent in the failing phase, and name a recovery-witness call as phase `Call`.
 - The CLI and Web client send a `COMMITTED_UNANCHORED` change once more after `Retry-After`; unless that settles it, the CLI exits 4 and both keep it for recovery.
 - The writer's [full verification](docs/operating.md#continuous-verification) is due an interval after its last signed completion record, so restarts do not postpone it.
