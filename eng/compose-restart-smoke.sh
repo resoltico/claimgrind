@@ -1079,7 +1079,30 @@ echo "Production template boot, session handshake, lazy entry and viewer checks 
 # import, so an identity database lost under a kept configuration must keep the identity service,
 # and so the writer and the front, from reporting healthy, and say why.
 verify_lost_realm_refused() {
-  local identity status
+  local identity status attempt
+  # A restart keeps the container: the realm marker must not outlive the start that wrote it.
+  identity="$("${compose[@]}" ps --quiet identity)"
+  docker exec "${identity}" test -e /tmp/claimgrind-realm-present
+  "${compose[@]}" rm --stop --force identity-db >/dev/null
+  docker volume rm "${evaluation_project}_identity-data" >/dev/null
+  "${compose[@]}" up --detach --wait --wait-timeout 300 identity-db >/dev/null
+  docker restart "${identity}" >/dev/null
+  status=starting
+  for attempt in $(seq 1 150); do
+    status="$(docker inspect --format '{{.State.Health.Status}}' "${identity}")"
+    [[ "${status}" == starting ]] || break
+    sleep 2
+  done
+  if [[ "${status}" != unhealthy ]]; then
+    printf 'A restarted identity service without its realm was %s, not unhealthy.\n' "${status}" >&2
+    return 1
+  fi
+  if ! docker inspect --format '{{range .State.Health.Log}}{{println .Output}}{{end}}' "${identity}" \
+      | grep -Fq 'The identity database holds no claimgrind realm.'; then
+    printf 'The restarted identity service did not name the missing realm.\n' >&2
+    return 1
+  fi
+  echo 'An identity service restarted after its database lost the realm stays unhealthy and names it.'
   "${compose[@]}" rm --stop --force identity identity-db >/dev/null
   docker volume rm "${evaluation_project}_identity-data" >/dev/null
   if "${compose[@]}" up --detach --wait --wait-timeout 300 identity > "${work}/lost-realm.log" 2>&1; then
