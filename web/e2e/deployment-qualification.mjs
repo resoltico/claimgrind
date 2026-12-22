@@ -192,9 +192,34 @@ const writePriorRealm = (origin, displayName) => {
       "/bin/sh",
       cleanupImage,
       "-ec",
-      'install -m 0644 "/work/$1" "/work/$2/identity/realm/$1"',
+      'install -m 0644 "/work/$1" "/work/$2/identity-import/$1"',
       "write-prior-realm",
       priorRealmFile,
+      path.basename(configuration),
+    ],
+    60_000,
+  );
+};
+// The import deletes each realm file it handled, so no client secret stays on disk.
+const expectImportConsumed = () => {
+  const mount = owned.replaceAll('"', '""');
+  command(
+    "docker",
+    [
+      "run",
+      "--rm",
+      "--network",
+      "none",
+      "--user",
+      "0",
+      "--mount",
+      `type=bind,"source=${mount}",target=/work,readonly`,
+      "--entrypoint",
+      "/bin/sh",
+      cleanupImage,
+      "-ec",
+      'test -d "/work/$1/identity-import" && test -z "$(ls -A "/work/$1/identity-import")"',
+      "expect-import-consumed",
       path.basename(configuration),
     ],
     60_000,
@@ -768,7 +793,10 @@ const qualify = async (origin, provider, ca) => {
     );
     progress("restart");
     writePriorRealm(origin, "Replacement realm import must be skipped");
+    // The one-shot import runs again before Keycloak: it must skip the existing realm.
+    compose("run", "--rm", "--no-deps", "-T", "identity-import");
     compose("restart", "identity", "writer", "web");
+    expectImportConsumed();
     progress("restart-readiness");
     await awaitReady(origin, ca);
     progress("restart-issuer");
@@ -880,6 +908,7 @@ try {
   compose("run", "--rm", "-T", "administration");
   compose("up", "--no-build", "--detach", "--wait", "--wait-timeout", "240");
   qualifyIdentityMemory();
+  expectImportConsumed();
   const ca = readFileSync(path.join(configuration, "ca.pem"));
   await awaitReady(origin, ca);
   const provider = `https://identity.localhost:${identityPort}`;

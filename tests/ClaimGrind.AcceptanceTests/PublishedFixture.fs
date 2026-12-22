@@ -636,6 +636,7 @@ type Fixture(?corePermits: int) =
 
             web <- Some replacement
             do! awaitReady http origin (fun () -> replacement.HasExited)
+            replacement.RequireSharedUserReported()
         }
 
     member this.ReplaceWebCertificate() =
@@ -707,6 +708,7 @@ type Fixture(?corePermits: int) =
                     try
                         secondary ()
                         do! awaitReady http origin (fun () -> additional.HasExited)
+                        additional.RequireSharedUserReported()
                         let! result = action (primary, secondary)
                         return Ok result
                     with error ->
@@ -900,11 +902,13 @@ type Fixture(?corePermits: int) =
             // Each Web instance replaces the socket with its own; one-shot startup checks use this.
             webSettings["CLAIMGRIND_WRITER_SOCKET"] <- Path.Combine(directory, "writer.sock")
             webSettings["CLAIMGRIND_WRITER_PEER_UID"] <- string (PublishedProcesses.currentUser ())
+            webSettings["CLAIMGRIND_WRITER_PEER_GID"] <- string (PublishedProcesses.currentGroup ())
             let values = webSettings
             let host = new PublishedProcesses.Web(webBinary, values, directory)
             web <- Some host
             do! proxy.Start()
             do! awaitReady http origin (fun () -> host.HasExited)
+            host.RequireSharedUserReported()
             serviceEnvironment["CLAIMGRIND_SERVICE_URL"] <- origin + "/"
             serviceEnvironment["CLAIMGRIND_OIDC_ISSUER"] <- identity.Issuer
             serviceEnvironment["CLAIMGRIND_OIDC_CLIENT_ID"] <- "service"

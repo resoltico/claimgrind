@@ -45,6 +45,7 @@ type WebSetting =
     | DigestLanguage
     | WriterSocket
     | WriterPeerUser
+    | WriterPeerGroup
 
 module WebSettings =
     let private digestEntries =
@@ -90,6 +91,7 @@ module WebSettings =
             WebSetting.EdgeCorrelationFile, "CLAIMGRIND_EDGE_CORRELATION_FILE"
             WebSetting.WriterSocket, "CLAIMGRIND_WRITER_SOCKET"
             WebSetting.WriterPeerUser, "CLAIMGRIND_WRITER_PEER_UID"
+            WebSetting.WriterPeerGroup, "CLAIMGRIND_WRITER_PEER_GID"
         ]
         @ digestEntries
 
@@ -127,6 +129,7 @@ module WebSettings =
             WebSetting.OidcServiceClientIds
             WebSetting.WriterSocket
             WebSetting.WriterPeerUser
+            WebSetting.WriterPeerGroup
         ]
 
     let writerOptional =
@@ -208,7 +211,9 @@ module WebSettings =
         | WebSetting.WriterSocket ->
             "Supply the absolute path of the writer's Unix socket, shared only by the front and the writer."
         | WebSetting.WriterPeerUser ->
-            "Supply the numeric user ID of the front process, the only peer the writer admits."
+            "Supply the numeric user ID of the front process, the only peer the writer admits; not 0."
+        | WebSetting.WriterPeerGroup ->
+            "Supply the numeric group ID of the front process, which the writer requires with its user; not 0."
 
     let read setting =
         System.Environment.GetEnvironmentVariable(token setting) |> Option.ofObj
@@ -234,6 +239,7 @@ type WebStartupProblem =
     | CertificateInvalid
     | CertificateKeyMissing
     | KeyRingUnprotected
+    | SocketDirectoryUnsafe
     | AssetsMissing
     | PrivilegedProcess
     | UnexpectedFailure
@@ -287,6 +293,7 @@ module WebStartupDiagnostics =
         | WebStartupProblem.CertificateInvalid
         | WebStartupProblem.CertificateKeyMissing
         | WebStartupProblem.KeyRingUnprotected
+        | WebStartupProblem.SocketDirectoryUnsafe
         | WebStartupProblem.AssetsMissing
         | WebStartupProblem.PrivilegedProcess -> ExitCode.Configuration
 
@@ -324,6 +331,8 @@ module WebStartupDiagnostics =
             setting "CERTIFICATE_KEY_MISSING" WebSetting.CertificatePath
         | WebStartupProblem.KeyRingUnprotected ->
             setting "KEY_RING_UNPROTECTED" WebSetting.KeyRingDirectory
+        | WebStartupProblem.SocketDirectoryUnsafe ->
+            setting "SOCKET_DIRECTORY_UNSAFE" WebSetting.WriterSocket
         | WebStartupProblem.AssetsMissing -> "ASSETS_MISSING", None
         | WebStartupProblem.PrivilegedProcess -> "PRIVILEGED_PROCESS", None
         | WebStartupProblem.UnexpectedFailure -> "UNEXPECTED_FAILURE", None
@@ -389,6 +398,8 @@ module WebStartupDiagnostics =
             $"Set {name} to a readable private file with a valid server certificate and private key."
         | WebStartupProblem.KeyRingUnprotected ->
             $"Empty the directory named by {name}; it holds a key not encrypted by this installation, and browsers sign in again."
+        | WebStartupProblem.SocketDirectoryUnsafe ->
+            $"Give the directory holding {name} to the writer's user alone, with mode 0711, and remove any directory at the socket path."
         | WebStartupProblem.AssetsMissing ->
             "Install the complete published server distribution, including browser assets."
         | WebStartupProblem.PrivilegedProcess ->

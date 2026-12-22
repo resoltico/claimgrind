@@ -231,8 +231,9 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
-  # Imports the generated realm into the identity database once, then deletes the file and its
-  # client secrets. It runs as the file's owner; later starts find no file and exit at once.
+  # Imports each realm file placed for it into the identity database, never replacing an existing
+  # realm, then deletes the file and its client secrets. It runs as the files' owner; a start that
+  # finds no file exits at once.
   identity-import:
     image: ${CLAIMGRIND_COMPOSE_PROJECT}-identity
     build:
@@ -245,11 +246,11 @@ services:
     entrypoint: [/bin/bash, -ec]
     command:
       - >-
-        realm=/opt/claimgrind-identity-import/claimgrind.json;
-        if [[ -e "$$realm" ]]; then
+        for realm in /opt/claimgrind-identity-import/*.json; do
+        [[ -e "$$realm" ]] || continue;
         /opt/keycloak/bin/kc.sh --config-file=/etc/claimgrind-identity/keycloak.conf import --optimized --file "$$realm" --override false;
         rm -- "$$realm";
-        fi
+        done
     networks: [identity-storage]
     volumes:
       - type: bind
@@ -349,6 +350,7 @@ services:
       - ${CLAIMGRIND_CONFIG_DIR}/writer.env
     environment:
       CLAIMGRIND_WRITER_PEER_UID: ${CLAIMGRIND_FRONT_UID:?}
+      CLAIMGRIND_WRITER_PEER_GID: ${CLAIMGRIND_GID:?}
     volumes:
       - type: bind
         source: ${CLAIMGRIND_CONFIG_DIR}/data.key
@@ -369,7 +371,12 @@ services:
         bind:
           create_host_path: false
       - web-key-ring:/var/lib/claimgrind/key-ring
-      - writer-socket:/run/claimgrind-writer
+      # The writer owns the socket directory; nothing from the image is copied over it.
+      - type: volume
+        source: writer-socket
+        target: /run/claimgrind-writer
+        volume:
+          nocopy: true
     # Only the writer reaches both the databases and the identity provider.
     networks: [storage, identity]
     tmpfs:
@@ -412,7 +419,13 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - writer-socket:/run/claimgrind-writer
+      # The front can reach the socket but never create, replace or remove anything beside it.
+      - type: volume
+        source: writer-socket
+        target: /run/claimgrind-writer
+        read_only: true
+        volume:
+          nocopy: true
     networks: [edge]
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
@@ -446,7 +459,13 @@ volumes:
   postgres-data:
   witness-data:
   identity-data:
+  # A memory file system that only the writer may change; others may only pass through it.
   writer-socket:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: uid=${CLAIMGRIND_UID:?},gid=${CLAIMGRIND_GID:?},mode=0711,size=1m,nosuid,nodev,noexec
   web-key-ring:
     driver: local
     driver_opts:

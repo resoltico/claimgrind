@@ -306,6 +306,38 @@ verify_realm_import() {
   echo 'The realm was imported once and its file deleted; Keycloak never reads the import directory.'
 }
 
+# Only the writer can change its socket directory: with the writer down, the front's account cannot
+# plant a socket even through a writable mount, and the writer starts again. The writer runs as
+# another user than its peer, so it reports no shared user.
+verify_socket_directory() {
+  local writer_uid front_uid gid volume listing
+  writer_uid="$(sed -n 's/^CLAIMGRIND_UID=//p' "${config}/compose.env")"
+  front_uid="$(sed -n 's/^CLAIMGRIND_FRONT_UID=//p' "${config}/compose.env")"
+  gid="$(sed -n 's/^CLAIMGRIND_GID=//p' "${config}/compose.env")"
+  volume="${evaluation_project}_writer-socket"
+  if "${compose[@]}" logs writer 2>&1 | grep -F 'PEER_SHARES_WRITER_USER'; then
+    printf 'The writer must not share its user with its peer.\n' >&2
+    return 1
+  fi
+  "${compose[@]}" stop writer
+  if docker run --rm --pull never --network none --read-only --user "${front_uid}:${gid}" \
+      --mount "type=volume,source=${volume},target=/socket,volume-nocopy" \
+      --entrypoint /bin/sh "${postgres_image}" -c ': >/socket/writer.sock' 2>/dev/null; then
+    printf 'The front account planted a socket in the writer socket directory.\n' >&2
+    return 1
+  fi
+  listing="$(docker run --rm --pull never --network none --read-only --user 0 \
+    --mount "type=volume,source=${volume},target=/socket,readonly,volume-nocopy" \
+    --entrypoint /usr/bin/stat "${postgres_image}" -c '%u %a' /socket)"
+  if [[ "${listing}" != "${writer_uid} 711" ]]; then
+    printf 'The writer socket directory must be the writer'"'"'s with mode 0711 (found %s).\n' "${listing}" >&2
+    return 1
+  fi
+  "${compose[@]}" start writer
+  wait_for_web
+  echo 'Only the writer can change its socket directory, and it shares no user with its peer.'
+}
+
 # The front runs as its own user with no storage login, key, key ring or identity secret.
 verify_front_isolation() {
   local web front_uid
@@ -684,6 +716,7 @@ verify_database_network
 verify_database_containers
 verify_realm_import
 verify_front_isolation
+verify_socket_directory
 verify_owner_commands
 verify_cold_identity_dependency
 verify_container_settings postgres 512

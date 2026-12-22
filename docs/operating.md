@@ -75,7 +75,9 @@ PostgreSQL on a private network and listens only on a Unix socket in a volume it
 front. The front (`serve`) publishes the HTTPS port, serves the browser documents and relays API,
 sign-in and readiness requests to the writer. It runs as `CLAIMGRIND_FRONT_UID`, has its own
 network and no egress, and holds only its TLS certificate. The writer accepts socket connections
-only from that user, and rechecks every credential itself. The front waits at most 210 seconds
+only from that user in `CLAIMGRIND_GID`, logs each refused peer as `writerPeerRefused` with its
+`peerUid` and `peerGid`, and rechecks every credential itself. The socket directory is a memory file
+system owned by the writer with mode 0711, which the front mounts read-only. The front waits at most 210 seconds
 for one relayed exchange, longer than any writer deadline; a writer that has not answered by then
 is reported as `INTERNAL` with phase `STARTED_UNCONFIRMED`, and an unreachable writer with phase
 `NOT_STARTED`.
@@ -110,7 +112,9 @@ Prepare these paths under the absolute `CLAIMGRIND_CONFIG_DIR`.
 Use `Host=postgres;Database=claimgrind;SSL Mode=VerifyFull;Channel Binding=Require` in every connection, with the username and
 password for that connection. Make the writer and administration files readable by `CLAIMGRIND_UID`
 and `CLAIMGRIND_GID`, and give the key ring directory to that UID. Use a different
-`CLAIMGRIND_FRONT_UID` for the front; it must not be able to read the writer's files. See [Private configuration](#private-configuration).
+`CLAIMGRIND_FRONT_UID` for the front; it must not be able to read the writer's files. A front that runs as
+the writer's user can read every writer key, so the writer reports that case at startup as the
+`PEER_SHARES_WRITER_USER` security event. Neither peer setting may be 0. See [Private configuration](#private-configuration).
 
 For suspected runtime or OIDC credential exposure, see
 [Credential exposure and replacement](#credential-exposure-and-replacement).
@@ -872,7 +876,9 @@ On a configuration failure, it exits 78 and writes one `STARTUP_FAILURE` JSON re
 Each element of `problems` contains a `code` and a `setting`, which is null when no setting applies.
 For example, `SETTING_REQUIRED` names a missing setting, `OIDC_IDENTIFIERS_OVERLAP` names an OIDC
 setting that shares an identifier, `ASSETS_MISSING` calls for installing the complete published
-distribution, and `PRIVILEGED_PROCESS` means `serve` or `serve-writer` was started as root. When stderr is a terminal, the record is followed by repair guidance. Use
+distribution, `PRIVILEGED_PROCESS` means `serve` or `serve-writer` was started as root, and
+`SOCKET_DIRECTORY_UNSAFE` means the writer socket's directory is not a directory owned by the writer
+that no one else can write, or a directory sits at the socket path. When stderr is a terminal, the record is followed by repair guidance. Use
 `claimgrind-server serve --help` to identify the required settings. Certificate and runtime-open
 failures are reported as they occur after independent settings have been validated. Connection file
 syntax and disabled pooling can be reported even when the core permit count is invalid. The host checks the
@@ -1344,7 +1350,9 @@ recovery witness lists a restore accepted under a recorded gap; its `details` na
 `waivedDisclosures`, but not the owner's reason. `WITNESS_UNAVAILABLE` is written once when the
 recovery witness stops answering and `WITNESS_RECOVERED` once when it answers again, with
 `durationMs` and `refused`, the replies refused or sent unanchored meanwhile; a line that covers
-several recoveries adds them up. Alert on `ACCESS_REQUEST_UNVERIFIED` and `WITNESS_UNAVAILABLE`; confirm each
+several recoveries adds them up. `PEER_SHARES_WRITER_USER` is written once at startup when the
+admitted front user is the writer's own. Alert on `ACCESS_REQUEST_UNVERIFIED`, `WITNESS_UNAVAILABLE`
+and `PEER_SHARES_WRITER_USER`; confirm each
 `HISTORY_GAP_ACCEPTED` activation and `ANCHOR_CORRECTED` correction against your records.
 
 `verify` needs no administration authority: any login that owns nothing may run it, including the

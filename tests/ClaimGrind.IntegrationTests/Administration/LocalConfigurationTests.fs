@@ -614,6 +614,68 @@ let private assertStartOrder (services: JsonElement) =
             [ "CMD"; "pg_isready"; "-h"; "127.0.0.1"; "-U"; "postgres"; "-d"; database ]
             $"{service} is healthy only once its server answers on TCP"
 
+/// The writer's socket directory is a memory file system that only the writer's user may change; the
+/// front passes through it read-only, and the writer admits exactly the front's user and group.
+let private assertSocketVolume (document: JsonDocument) =
+    let services = document.RootElement.GetProperty "services"
+    let writer = services.GetProperty "writer"
+    let front = services.GetProperty "web"
+
+    let account (service: JsonElement) =
+        match (service.GetProperty("user").GetString() |> nonNull).Split ':' with
+        | [| user; group |] -> user, group
+        | _ -> failtest "Services run as an explicit user and group"
+
+    let writerUser, writerGroup = account writer
+    let frontUser, frontGroup = account front
+    let environment = writer.GetProperty "environment"
+
+    Expect.equal
+        (environment.GetProperty("CLAIMGRIND_WRITER_PEER_UID").GetString(),
+         environment.GetProperty("CLAIMGRIND_WRITER_PEER_GID").GetString())
+        (frontUser, frontGroup)
+        "The writer admits exactly the front's user and group"
+
+    let options =
+        document.RootElement
+            .GetProperty("volumes")
+            .GetProperty("writer-socket")
+            .GetProperty("driver_opts")
+
+    Expect.equal
+        (options.GetProperty("type").GetString())
+        "tmpfs"
+        "The socket directory is in memory"
+
+    Expect.equal
+        (options.GetProperty("o").GetString() |> nonNull |> _.Split(',') |> Array.take 3)
+        [| $"uid={writerUser}"; $"gid={writerGroup}"; "mode=0711" |]
+        "Only the writer may change the socket directory"
+
+    let socketMount (service: JsonElement) =
+        service.GetProperty("volumes").EnumerateArray()
+        |> Seq.find (fun volume ->
+            volume.GetProperty("target").GetString() = "/run/claimgrind-writer")
+
+    for service, readOnly in [ writer, false; front, true ] do
+        let mount = socketMount service
+
+        Expect.equal
+            (mount.GetProperty("source").GetString())
+            "writer-socket"
+            "The shared socket volume"
+
+        Expect.isTrue
+            (mount.GetProperty("volume").GetProperty("nocopy").GetBoolean())
+            "The image's directory is not copied over the writer's"
+
+        let mounted =
+            match mount.TryGetProperty "read_only" with
+            | true, value -> value.GetBoolean()
+            | _ -> false
+
+        Expect.equal mounted readOnly "Only the writer mounts the socket directory writable"
+
 let private composePaths directory =
     async {
         let root = ClaimGrind.TestSupport.RepositoryRoot.find ()
@@ -662,6 +724,7 @@ let private composePaths directory =
 
         assertFront services
         assertStartOrder services
+        assertSocketVolume serving
 
         let production = Path.Combine(root, "deployment/production")
 
@@ -688,6 +751,7 @@ let private composePaths directory =
         assertPostgresBaseline productionDocument
         assertBootstrapSecret productionDocument
         assertDataKeyMounts "/srv/claimgrind/config" productionDocument
+        assertSocketVolume productionDocument
     }
 
 let private inspectRoleMount directory file project expected =

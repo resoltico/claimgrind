@@ -205,8 +205,14 @@ let serviceCaptureMetadata (captured: ClaimGrind.TestSupport.ServiceProcessSnaps
 [<System.Runtime.InteropServices.DllImport("libc", EntryPoint = "geteuid")>]
 extern uint32 private effectiveUserId()
 
+[<System.Runtime.InteropServices.DllImport("libc", EntryPoint = "getegid")>]
+extern uint32 private effectiveGroupId()
+
 /// The front and writer run as this user in the fixture, so the writer admits it as its peer.
 let currentUser () = effectiveUserId ()
+
+/// The fixture front's group, which the writer requires with its user.
+let currentGroup () = effectiveGroupId ()
 
 /// One owned published service process and its captured logs.
 type private Service(arguments, environment, directory, logPrefix: string) =
@@ -219,6 +225,8 @@ type private Service(arguments, environment, directory, logPrefix: string) =
 
     member _.HasExited = child.HasExited
     member _.Id = child.Id
+    /// What the process has written to standard error so far.
+    member _.Errors = child.Errors.Bytes
 
     member _.Signal() =
         let signal =
@@ -233,6 +241,7 @@ type private Service(arguments, environment, directory, logPrefix: string) =
             return child.ExitCode
         }
 
+    /// Writes the logs beside the fixture and returns what the process wrote to standard error.
     member _.Capture() =
         try
             let captured = child.Stop()
@@ -268,6 +277,8 @@ type private Service(arguments, environment, directory, logPrefix: string) =
             Expect.isTrue
                 (captured.StandardOutput.Complete && captured.StandardError.Complete)
                 ("Owned published " + logPrefix + " logs drain to EOF before capture completes")
+
+            captured.StandardError.Bytes
         finally
             (child :> IDisposable).Dispose()
 
@@ -288,21 +299,39 @@ type Web(binary, environment: IReadOnlyDictionary<string, string>, directory, ?l
 
         values["CLAIMGRIND_WRITER_SOCKET"] <- socket
         values["CLAIMGRIND_WRITER_PEER_UID"] <- string (currentUser ())
+        values["CLAIMGRIND_WRITER_PEER_GID"] <- string (currentGroup ())
         values :> IReadOnlyDictionary<string, string>
 
     let writer =
         new Service([ binary; "serve-writer" ], settings, directory, logPrefix + "-writer")
 
-    let front =
+    let listened =
         let deadline = Stopwatch.StartNew()
 
         while not (File.Exists socket || writer.HasExited)
               && deadline.Elapsed < TimeSpan.FromSeconds 60. do
             Thread.Sleep 50
 
-        new Service([ binary; "serve" ], settings, directory, logPrefix)
+        File.Exists socket
+
+    let front = new Service([ binary; "serve" ], settings, directory, logPrefix)
 
     member _.WriterSocket = socket
+
+    /// The fixture's front shares the writer's user, which the writer reports once it starts.
+    /// Call once the service is ready.
+    member _.RequireSharedUserReported() =
+        let deadline = Stopwatch.StartNew()
+
+        let reported () =
+            (Text.Encoding.UTF8.GetString writer.Errors)
+                .Contains("\"event\":\"PEER_SHARES_WRITER_USER\"", StringComparison.Ordinal)
+
+        while not (reported ()) && deadline.Elapsed < TimeSpan.FromSeconds 5. do
+            Thread.Sleep 50
+
+        Expect.isTrue listened "The writer listened before it was ready"
+        Expect.isTrue (reported ()) "A writer whose peer is its own user reports it"
 
     member _.HasExited = writer.HasExited || front.HasExited
 
@@ -325,8 +354,8 @@ type Web(binary, environment: IReadOnlyDictionary<string, string>, directory, ?l
         member _.Dispose() =
             try
                 try
-                    front.Capture()
+                    front.Capture() |> ignore
                 finally
-                    writer.Capture()
+                    writer.Capture() |> ignore
             finally
                 socketDirectory.Delete true

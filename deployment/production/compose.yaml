@@ -131,6 +131,7 @@ services:
       CLAIMGRIND_OIDC_CLI_CLIENT_ID: ${CLAIMGRIND_OIDC_CLI_CLIENT_ID:?}
       CLAIMGRIND_WRITER_SOCKET: /run/claimgrind-writer/writer.sock
       CLAIMGRIND_WRITER_PEER_UID: ${CLAIMGRIND_FRONT_UID:?}
+      CLAIMGRIND_WRITER_PEER_GID: ${CLAIMGRIND_GID:?}
     volumes:
       - type: bind
         source: ${CLAIMGRIND_CONFIG_DIR:?}/data.key
@@ -151,7 +152,12 @@ services:
         bind:
           create_host_path: false
       - web-key-ring:/var/lib/claimgrind/key-ring
-      - writer-socket:/run/claimgrind-writer
+      # The writer owns the socket directory; nothing from the image is copied over it.
+      - type: volume
+        source: writer-socket
+        target: /run/claimgrind-writer
+        volume:
+          nocopy: true
     # Egress reaches the identity provider and SMTP; only the writer reaches the database.
     networks: [default, database]
     read_only: true
@@ -195,7 +201,13 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - writer-socket:/run/claimgrind-writer
+      # The front can reach the socket but never create, replace or remove anything beside it.
+      - type: volume
+        source: writer-socket
+        target: /run/claimgrind-writer
+        read_only: true
+        volume:
+          nocopy: true
     networks: [edge]
     read_only: true
     tmpfs:
@@ -222,7 +234,13 @@ networks:
 
 volumes:
   postgres-data:
+  # A memory file system that only the writer may change; others may only pass through it.
   writer-socket:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: uid=${CLAIMGRIND_UID:?},gid=${CLAIMGRIND_GID:?},mode=0711,size=1m,nosuid,nodev,noexec
   web-key-ring:
     driver: local
     driver_opts:

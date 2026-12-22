@@ -22,11 +22,26 @@ open ClaimGrind.Wire
 [<DllImport("libc", EntryPoint = "geteuid")>]
 extern uint32 private effectiveUserId()
 
+[<DllImport("libc", EntryPoint = "getegid")>]
+extern uint32 private effectiveGroupId()
+
+/// This test process as the writer's admitted peer.
+let private self () : PeerCredentials =
+    {
+        User = effectiveUserId ()
+        Group = effectiveGroupId ()
+    }
+
 let private origin = Uri "https://claimgrind.example.test:8443/"
 
 /// A writer stand-in behind the production listener guard and request facts; it echoes what
 /// the writer pipeline observes.
-let private startWriter (socket: string) (peer: uint32) (sink: TextWriter) (served: int ref) =
+let private startWriter
+    (socket: string)
+    (peer: PeerCredentials)
+    (sink: TextWriter)
+    (served: int ref)
+    =
     task {
         let builder = WebApplication.CreateBuilder()
         builder.Logging.ClearProviders() |> ignore
@@ -203,7 +218,7 @@ let private withPair peer action = withPairOn None peer action
 let private refusedCallback =
     testTask "the front renders its recovery document for the writer's refused callback" {
         do!
-            withPair (effectiveUserId ()) (fun http _ served ->
+            withPair (self ()) (fun http _ served ->
                 task {
                     use! response = http.GetAsync "/signin-oidc?error=access_denied"
                     let! body = response.Content.ReadAsByteArrayAsync()
@@ -228,7 +243,7 @@ let private refusedCallback =
 let private challenge =
     testTask "the writer's authentication challenge and variance reach the client" {
         do!
-            withPair (effectiveUserId ()) (fun http _ _ ->
+            withPair (self ()) (fun http _ _ ->
                 task {
                     use! response = http.GetAsync "/api/challenge"
                     Expect.equal (int response.StatusCode) 401 "The writer's status"
@@ -245,7 +260,7 @@ let private challenge =
 let private oversizedBody =
     testTask "a body over the front's limit is refused as too large, not as a host failure" {
         do!
-            withPairOn (Some(1024L, http1)) (effectiveUserId ()) (fun http _ _ ->
+            withPairOn (Some(1024L, http1)) (self ()) (fun http _ _ ->
                 task {
                     use content = new ByteArrayContent(Array.zeroCreate<byte> 65536)
                     content.Headers.ContentType <- Headers.MediaTypeHeaderValue "application/json"
@@ -271,7 +286,7 @@ let private rawExchange (address: Uri) (request: string) =
 let private targetsAsSent =
     testTask "a target reaches the writer as sent, and the writer refuses one it would normalize" {
         do!
-            withPairOn (Some(1024L, http1)) (effectiveUserId ()) (fun http _ served ->
+            withPairOn (Some(1024L, http1)) (self ()) (fun http _ served ->
                 task {
                     let get target =
                         rawExchange
@@ -309,7 +324,7 @@ let private targetsAsSent =
 let private streamedHttp2Body =
     testTask "an HTTP/2 body without a declared length reaches the writer whole" {
         do!
-            withPairOn (Some(65536L, http2)) (effectiveUserId ()) (fun http _ _ ->
+            withPairOn (Some(65536L, http2)) (self ()) (fun http _ _ ->
                 task {
                     use request =
                         new HttpRequestMessage(
@@ -411,7 +426,7 @@ let private classified =
 let private relayed =
     testTask "the front relays allowlisted headers and the writer states the public request facts" {
         do!
-            withPair (effectiveUserId ()) (fun http _ served ->
+            withPair (self ()) (fun http _ served ->
                 task {
                     use request = new HttpRequestMessage(HttpMethod.Get, "/api/echo?x=1")
                     request.Headers.Host <- "attacker.example.test"
@@ -495,25 +510,42 @@ let private relayed =
     }
 
 let private refusedPeer =
-    testTask "the writer closes connections from any user other than the configured front" {
-        do!
-            withPair (effectiveUserId () + 1u) (fun http sink served ->
-                task {
-                    use! response = http.GetAsync "/api/echo"
+    let refused label (expected: PeerCredentials) =
+        testTask label {
+            do!
+                withPair expected (fun http sink served ->
+                    task {
+                        use! response = http.GetAsync "/api/echo"
 
-                    Expect.isGreaterThanOrEqual
-                        (int response.StatusCode)
-                        500
-                        "A refused writer connection is a host failure at the front"
+                        Expect.isGreaterThanOrEqual
+                            (int response.StatusCode)
+                            500
+                            "A refused writer connection is a host failure at the front"
 
-                    Expect.equal served.Value 0 "The writer served nothing"
+                        Expect.equal served.Value 0 "The writer served nothing"
+                        let actual = self ()
 
-                    Expect.stringContains
-                        (sink.ToString())
-                        "writerPeerRefused"
-                        "The refusal is recorded without peer detail"
-                })
-    }
+                        Expect.stringContains
+                            (sink.ToString())
+                            $"{{\"kind\":\"writerPeerRefused\",\"peerGid\":{actual.Group},\"peerUid\":{actual.User}}}"
+                            "The refusal names the refused peer's user and group"
+                    })
+        }
+
+    testList
+        "the writer closes connections from any account other than the configured front"
+        [
+            refused
+                "another user"
+                { self () with
+                    User = (self ()).User + 1u
+                }
+            refused
+                "the right user in another group"
+                { self () with
+                    Group = (self ()).Group + 1u
+                }
+        ]
 
 let private directWithoutFront =
     testTask "the writer refuses a request without the front's client address" {
@@ -522,8 +554,7 @@ let private directWithoutFront =
         let served = ref 0
 
         try
-            let! (writer: WebApplication) =
-                startWriter socket (effectiveUserId ()) TextWriter.Null served
+            let! (writer: WebApplication) = startWriter socket (self ()) TextWriter.Null served
 
             try
                 do!

@@ -29,7 +29,10 @@ users have narrower grants.
 The server runs as two processes. The internet-facing front terminates TLS, serves the browser
 documents and relays API, sign-in and readiness requests over a Unix socket. It holds no database
 login, key, key ring or identity client secret, runs as its own user, and reaches no network but its
-listener's. The writer accepts socket connections only from the front's user, takes the scheme and
+listener's. The writer accepts socket connections only from the front's exact user and group, never
+root, in a socket directory only the writer can change. A front running as the writer's user could
+read every writer key, so production must run them as separate users; the writer reports a shared
+user at startup as `PEER_SHARES_WRITER_USER`. The writer takes the scheme and
 host from its own configuration and only the client address from the front, and authenticates every
 cookie and bearer token itself.
 

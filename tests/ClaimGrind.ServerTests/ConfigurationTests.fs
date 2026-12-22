@@ -97,6 +97,7 @@ let private configured action =
         )
 
         Environment.SetEnvironmentVariable("CLAIMGRIND_WRITER_PEER_UID", "10001")
+        Environment.SetEnvironmentVariable("CLAIMGRIND_WRITER_PEER_GID", "10001")
         action directory connection
     finally
         for name, value in previous do
@@ -145,6 +146,7 @@ let private catalogue () =
                 "CLAIMGRIND_DIGEST_LANGUAGE"
                 "CLAIMGRIND_WRITER_SOCKET"
                 "CLAIMGRIND_WRITER_PEER_UID"
+                "CLAIMGRIND_WRITER_PEER_GID"
             ]
 
     Expect.equal
@@ -485,17 +487,33 @@ let private frontHoldsNoSecret () =
 
 let private writerPeer () =
     configured (fun _ _ ->
-        for value in [ "-1"; "abc"; "4294967296"; " 10001"; "+10001" ] do
-            Environment.SetEnvironmentVariable("CLAIMGRIND_WRITER_PEER_UID", value)
+        // Root is never the peer, as user or as group.
+        for name, setting in
+            [
+                "CLAIMGRIND_WRITER_PEER_UID", WebSetting.WriterPeerUser
+                "CLAIMGRIND_WRITER_PEER_GID", WebSetting.WriterPeerGroup
+            ] do
+            for value in [ "0"; "-1"; "abc"; "4294967296"; " 10001"; "+10001" ] do
+                Environment.SetEnvironmentVariable(name, value)
 
-            try
-                let configuration = load ()
-                use _resources = Configuration.ownResources configuration
-                failtestf "Peer user %s must be refused" value
-            with WebConfigurationException [ WebStartupProblem.InvalidSetting WebSetting.WriterPeerUser ] ->
-                ()
+                try
+                    let configuration = load ()
+                    use _resources = Configuration.ownResources configuration
+                    failtestf "Peer %s %s must be refused" name value
+                with WebConfigurationException [ WebStartupProblem.InvalidSetting refused ] when
+                    refused = setting ->
+                    ()
 
-        Environment.SetEnvironmentVariable("CLAIMGRIND_WRITER_PEER_UID", "10001")
+            Environment.SetEnvironmentVariable(name, "10001")
+
+        let configuration = load ()
+        use _resources = Configuration.ownResources configuration
+
+        Expect.equal
+            configuration.Peer
+            { User = 10001u; Group = 10001u }
+            "The admitted peer is exact"
+
         Environment.SetEnvironmentVariable("CLAIMGRIND_WRITER_SOCKET", "relative.sock")
 
         try
@@ -512,7 +530,9 @@ let tests =
         [
             testCase "one invalid OIDC setting names only that setting" individualOidcSetting
             testCase "the front reads no storage, key or identity secret" frontHoldsNoSecret
-            testCase "the writer admits one numeric peer user and an absolute socket" writerPeer
+            testCase
+                "the writer admits one exact unprivileged peer and an absolute socket"
+                writerPeer
             testCase "key ring requires an existing protected directory" keyRing
             testCase "the ledger key file admits a private P-256 private key only" ledgerKeyFile
             testCase "the service setting registry matches the configuration contract" catalogue

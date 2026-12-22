@@ -54,7 +54,8 @@ type WriterConfiguration =
         Digest: DigestConfiguration option
         MetricsHost: string option
         Socket: string
-        PeerUser: uint32
+        /// The only account admitted on the socket: the front's user and group, neither of them 0.
+        Peer: PeerCredentials
     }
 
 /// The internet-facing front: TLS, public documents and relay to the writer socket.
@@ -356,11 +357,15 @@ module Configuration =
 
         let socket = socketPath validation read
 
-        let peer =
-            check WebSetting.WriterPeerUser (fun raw ->
+        // Root may not be the peer: it would admit any process that gained root in the front.
+        let account setting =
+            check setting (fun raw ->
                 match UInt32.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture) with
-                | true, value -> value
-                | _ -> invalid WebSetting.WriterPeerUser)
+                | true, value when value <> 0u -> value
+                | _ -> invalid setting)
+
+        let peerUser = account WebSetting.WriterPeerUser
+        let peerGroup = account WebSetting.WriterPeerGroup
 
         let keyRingDirectory = check WebSetting.KeyRingDirectory SessionKeys.admit
 
@@ -505,7 +510,11 @@ module Configuration =
                         Digest = digest
                         MetricsHost = metrics
                         Socket = Option.get socket
-                        PeerUser = Option.get peer
+                        Peer =
+                            {
+                                User = Option.get peerUser
+                                Group = Option.get peerGroup
+                            }
                     },
                     Option.get dataKey,
                     Option.get ledgerKey

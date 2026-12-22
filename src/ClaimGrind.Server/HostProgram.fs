@@ -70,9 +70,6 @@ let private configureWriterKestrel
     (configuration: WriterConfiguration)
     (builder: WebApplicationBuilder)
     =
-    if File.Exists configuration.Socket then
-        File.Delete configuration.Socket
-
     builder.WebHost.ConfigureKestrel(fun options ->
         options.AddServerHeader <- false
         options.Limits.MaxRequestBodySize <- int64 Limits.MaximumRequestBytes
@@ -80,8 +77,7 @@ let private configureWriterKestrel
         options.ListenUnixSocket(
             configuration.Socket,
             fun listen ->
-                listen.Use(WriterTransport.admitPeer Console.Error configuration.PeerUser)
-                |> ignore
+                listen.Use(WriterTransport.admitPeer Console.Error configuration.Peer) |> ignore
         ))
     |> ignore
 
@@ -426,6 +422,16 @@ let private runWriterAsync (ct: CancellationToken) =
         let configuration, key, ledgerKey = Configuration.loadWriter ()
 
         use key = key
+        // Before any storage is opened: the socket's directory is the writer's alone, and whatever an
+        // earlier writer left at the socket path goes.
+        WriterSocket.prepare configuration.Socket
+
+        // A front that runs as the writer's user can read the writer's keys; deployments keep them
+        // apart, and this event makes a shared user visible.
+        if configuration.Peer.User = WriterSocket.effectiveUser () then
+            ClaimGrind.Application.Runtime.reportSecurityEvent
+                ClaimGrind.Application.Contracts.SecurityEvent.PeerSharesWriterUser
+
         // Every accepted write is signed, so the signing key lives as long as the runtime.
         use ledgerKey = ledgerKey
         use _resources = Configuration.ownResources configuration

@@ -138,8 +138,9 @@ module WriterTransport =
             | :? IOException -> RelayFailure.Unconfirmed
             | _ -> raise (InvalidOperationException("Unexpected relay failure.", error))
 
-    /// The connected peer's user ID on a Unix domain socket, when the platform reports one.
-    let peerUser (socket: Socket) =
+    /// The connected peer's user and effective group on a Unix domain socket, when the platform
+    /// reports them.
+    let peerCredentials (socket: Socket) =
         try
             if OperatingSystem.IsLinux() then
                 // struct ucred { pid_t pid; uid_t uid; gid_t gid; } from SOL_SOCKET/SO_PEERCRED.
@@ -147,16 +148,29 @@ module WriterTransport =
                 let length = socket.GetRawSocketOption(1, 17, Span buffer)
 
                 if length = 12 then
-                    Some(BitConverter.ToUInt32(buffer, 4))
+                    Some
+                        {
+                            User = BitConverter.ToUInt32(buffer, 4)
+                            Group = BitConverter.ToUInt32(buffer, 8)
+                        }
                 else
                     None
             elif OperatingSystem.IsMacOS() then
-                // struct xucred { u_int cr_version; uid_t cr_uid; ... } from SOL_LOCAL/LOCAL_PEERCRED.
+                // struct xucred { u_int cr_version; uid_t cr_uid; short cr_ngroups; gid_t cr_groups[16]; }
+                // from SOL_LOCAL/LOCAL_PEERCRED; the first group is the effective one.
                 let buffer = Array.zeroCreate<byte> 76
                 let length = socket.GetRawSocketOption(0, 1, Span buffer)
 
-                if length >= 8 && BitConverter.ToUInt32(buffer, 0) = 0u then
-                    Some(BitConverter.ToUInt32(buffer, 4))
+                if
+                    length >= 16
+                    && BitConverter.ToUInt32(buffer, 0) = 0u
+                    && BitConverter.ToInt16(buffer, 8) >= 1s
+                then
+                    Some
+                        {
+                            User = BitConverter.ToUInt32(buffer, 4)
+                            Group = BitConverter.ToUInt32(buffer, 12)
+                        }
                 else
                     None
             else
@@ -165,24 +179,32 @@ module WriterTransport =
         | :? SocketException
         | :? PlatformNotSupportedException -> None
 
-    let private refusal (sink: TextWriter) =
+    let private refusal (sink: TextWriter) (peer: PeerCredentials option) =
         try
-            sink.WriteLine(JsonSerializer.Serialize {| kind = "writerPeerRefused" |})
+            sink.WriteLine(
+                JsonSerializer.Serialize
+                    {|
+                        kind = "writerPeerRefused"
+                        peerUid = peer |> Option.map _.User |> Option.toNullable
+                        peerGid = peer |> Option.map _.Group |> Option.toNullable
+                    |}
+            )
         with _ ->
             ()
 
-    /// Kestrel connection middleware: close every connection whose peer is not the configured user.
-    let admitPeer (sink: TextWriter) (expected: uint32) (next: ConnectionDelegate) =
+    /// Kestrel connection middleware: close every connection whose peer is not exactly the
+    /// configured user and group, and log the refused peer.
+    let admitPeer (sink: TextWriter) (expected: PeerCredentials) (next: ConnectionDelegate) =
         ConnectionDelegate(fun connection ->
             let peer =
                 connection.Features.Get<IConnectionSocketFeature>()
                 |> Option.ofObj
-                |> Option.bind (fun feature -> peerUser feature.Socket)
+                |> Option.bind (fun feature -> peerCredentials feature.Socket)
 
             if peer = Some expected then
                 next.Invoke connection
             else
-                refusal sink
+                refusal sink peer
                 connection.Abort()
                 Task.CompletedTask)
 

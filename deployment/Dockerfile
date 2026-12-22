@@ -66,8 +66,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
 FROM mcr.microsoft.com/dotnet/aspnet:11.0.1-alpine3.24-extra@sha256:94bb4a3886fabfaa6568994feefe2f87d4a12f9ff3886d73cc30b92ce58467f9 AS runtime
 WORKDIR /app
 COPY --from=build /published/server/ ./
-# A new named volume mounted here inherits this mode: any service user may create its socket, and
-# the sticky bit keeps one user from replacing another's. The writer admits only its peer user.
-RUN mkdir -m 1777 /run/claimgrind-writer
+# Compose mounts the writer's own socket volume here; the writer refuses a directory it does not own.
+RUN mkdir -m 0755 /run/claimgrind-writer
 USER $APP_UID
 ENTRYPOINT ["dotnet", "claimgrind-server.dll"]

@@ -19,6 +19,9 @@ type SecurityEvent =
     | WitnessUnavailable
     /// The recovery witness answered again. Reported once per outage.
     | WitnessRecovered
+    /// The writer admits a socket peer that runs as its own user, which can read every key it
+    /// holds. Reported once at the writer's start.
+    | PeerSharesWriterUser
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module SecurityEvent =
