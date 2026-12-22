@@ -241,6 +241,9 @@ module internal SecurityEvents =
 
     let report event count = publish event count []
 
+    /// One occurrence of an event with what it is about.
+    let reportWith event details = publish event 1 details
+
     /// One observation for every accepted gap the witness lists, so a check reports once.
     let reportAcceptedGaps (gaps: AcceptedHistoryGap list) =
         publish

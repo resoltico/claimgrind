@@ -9,6 +9,8 @@ open System.Threading
 open System.Threading.Tasks
 open Expecto
 open ClaimGrind.Server
+open ClaimGrind.Application
+open ClaimGrind.Application.Contracts
 
 type private Clock() =
     inherit TimeProvider()
@@ -35,6 +37,8 @@ type private DiscoveryHandler(issuer: Uri, endSession: bool) =
     let observed = ResizeArray<Uri>()
     let mutable unavailable = false
     let mutable suspend = false
+    let mutable answer: HttpStatusCode option = None
+    let mutable named = issuer
 
     let key =
         use rsa = RSA.Create(2048)
@@ -56,6 +60,14 @@ type private DiscoveryHandler(issuer: Uri, endSession: bool) =
     member _.Suspend
         with set value = suspend <- value
 
+    /// A status discovery answers with instead of its document.
+    member _.Answer
+        with set value = answer <- value
+
+    /// The issuer the discovery document names.
+    member _.Names
+        with set value = named <- value
+
     override _.SendAsync(request, _) =
         let url = nonNull request.RequestUri
         observed.Add url
@@ -65,7 +77,9 @@ type private DiscoveryHandler(issuer: Uri, endSession: bool) =
                 if unavailable then
                     HttpStatusCode.ServiceUnavailable
                 else
-                    HttpStatusCode.OK
+                    match answer with
+                    | Some status when url.AbsolutePath <> "/keys/" -> status
+                    | _ -> HttpStatusCode.OK
             )
 
         response.Content <-
@@ -81,7 +95,7 @@ type private DiscoveryHandler(issuer: Uri, endSession: bool) =
                         ""
 
                 new StringContent(
-                    $"""{{"issuer":"{issuer.AbsoluteUri}","authorization_endpoint":"https://synthetic.example/auth/","token_endpoint":"https://synthetic.example/token/","jwks_uri":"https://synthetic.example/keys/"{logout}}}""",
+                    $"""{{"issuer":"{named.AbsoluteUri}","authorization_endpoint":"https://synthetic.example/auth/","token_endpoint":"https://synthetic.example/token/","jwks_uri":"https://synthetic.example/keys/"{logout}}}""",
                     Encoding.UTF8
                 )
                 :> HttpContent
@@ -171,6 +185,102 @@ let private outage () =
             "Expired trust cannot authorize new federation"
     }
 
+/// Trust established once and then refused is reported with its cause, once per loss, while
+/// ordinary use keeps the trusted metadata for its bounded lifetime and readiness names identity.
+let private trustLost () =
+    task {
+        let authority = Uri "https://synthetic.example/realm"
+        let clock = Clock()
+        use handler = new DiscoveryHandler(authority, true)
+
+        use issuer =
+            new IssuerMetadata(configuration authority, new HttpClient(handler, false), clock)
+
+        let correlation = Guid.NewGuid()
+        let events = Collections.Concurrent.ConcurrentQueue<SecurityEventDetail list>()
+
+        use _events =
+            ClaimGrind.Application.Runtime.subscribeSecurityEvents (fun value ->
+                if
+                    value.Event = SecurityEvent.IdentityTrustLost
+                    && value.RequestCorrelation = Some correlation
+                then
+                    events.Enqueue value.Details)
+
+        use _correlated =
+            ClaimGrind.Application.Storage.StorageDiagnostics.correlate correlation
+
+        use stopping = new CancellationTokenSource()
+
+        let readiness =
+            Readiness.Checking(
+                (fun token ->
+                    task {
+                        let! result = issuer.GetFresh token
+                        return Result.isOk result
+                    }),
+                ReadinessReason.IdentityUnavailable,
+                TimeSpan.FromSeconds 2.,
+                stopping.Token,
+                TimeProvider.System
+            )
+
+        do! readiness.Observe()
+        Expect.isNone readiness.Reason "Trusted discovery leaves identity ready"
+        handler.Answer <- Some HttpStatusCode.NotFound
+        clock.Advance 3L
+        let! refused = issuer.GetFresh CancellationToken.None
+
+        Expect.equal
+            (Result.map ignore refused)
+            (Error OidcDependencyFailure.Untrusted)
+            "Discovery that is not found any more is not trusted"
+
+        let! cached = issuer.Get CancellationToken.None
+        Expect.isOk cached "Ordinary use keeps the trusted metadata for its lifetime"
+        clock.Advance 3L
+        do! readiness.Observe()
+
+        Expect.equal
+            readiness.Reason
+            (Some ReadinessReason.IdentityUnavailable)
+            "The identity observation names the refused issuer"
+
+        Expect.equal
+            (List.ofSeq events)
+            [ [ SecurityEventDetail.IdentityTrust IdentityTrustCause.DiscoveryNotFound ] ]
+            "The loss is reported once with its cause, not once per observation"
+
+        clock.Advance 121L
+        let! expired = issuer.Get CancellationToken.None
+
+        Expect.equal
+            (Result.map ignore expired)
+            (Error OidcDependencyFailure.Untrusted)
+            "Once the trusted metadata expires, new federation is refused"
+
+        handler.Answer <- None
+        clock.Advance 3L
+        let! restored = issuer.GetFresh CancellationToken.None
+        Expect.isOk restored "The same issuer is trusted again"
+        handler.Names <- Uri "https://other.example/realm"
+        clock.Advance 3L
+        let! changed = issuer.GetFresh CancellationToken.None
+
+        Expect.equal
+            (Result.map ignore changed)
+            (Error OidcDependencyFailure.Untrusted)
+            "Discovery naming another issuer is not trusted"
+
+        Expect.equal
+            (List.ofSeq events)
+            [
+                [ SecurityEventDetail.IdentityTrust IdentityTrustCause.DiscoveryNotFound ]
+                [ SecurityEventDetail.IdentityTrust IdentityTrustCause.IssuerChanged ]
+            ]
+            "Trust lost again is reported again, naming the changed issuer"
+    }
+
 let private missingLogout () =
     task {
         let authority = Uri "https://synthetic.example/realm"
@@ -258,6 +368,9 @@ let tests =
             testCase "one exact discovery path for root and path issuers" discoveryPaths
             testTask "outage and restoration use the same lifecycle" { do! outage () }
             testTask "missing trust evidence fails closed" { do! missingLogout () }
+            testTask "trust lost after it was established is reported with its cause" {
+                do! trustLost ()
+            }
             testTask "a stalled body reaches a bounded dependency outcome" { do! suspendedBody () }
             testTask "unknown-key refresh requests are rate limited" {
                 do! unknownKeyRefreshBounded ()

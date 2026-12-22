@@ -85,6 +85,8 @@ and [<RequireQualifiedAccess>] SecurityEventDetail =
     /// How long the recovery witness was unavailable, and how many replies were refused or sent
     /// unanchored for want of it.
     | WitnessOutage of duration: TimeSpan * refused: int64
+    /// Why trust in the identity provider was lost.
+    | IdentityTrust of IdentityTrustCause
 
 
 /// A read snapshot, not a history verification or an all-process drain assertion.

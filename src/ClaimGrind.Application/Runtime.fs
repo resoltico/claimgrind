@@ -342,6 +342,8 @@ module Runtime =
     let subscribeSecurityEvents observer = SecurityEvents.subscribe observer
     /// One occurrence of an event an adapter observes, such as its own configuration's.
     let reportSecurityEvent event = SecurityEvents.report event 1
+    /// One occurrence of an event an adapter observes, with what it is about.
+    let reportSecurityEventWith event details = SecurityEvents.reportWith event details
 
     /// Read the configured pool without opening a connection or choosing a workload size.
     let connectionPoolCapacity (connectionString: string) =

@@ -22,6 +22,27 @@ type SecurityEvent =
     /// The writer admits a socket peer that runs as its own user, which can read every key it
     /// holds. Reported once at the writer's start.
     | PeerSharesWriterUser
+    /// Issuer discovery or signing keys the writer had trusted were refused, for the cause its
+    /// detail names. Reported once each time trust is lost; trust established again resets it.
+    | IdentityTrustLost
+
+/// Why the writer stopped trusting the identity provider's discovery or signing keys.
+[<RequireQualifiedAccess>]
+type IdentityTrustCause =
+    /// Discovery answered 404: the configured issuer, such as its realm, no longer exists.
+    | DiscoveryNotFound
+    /// Discovery answered another client error.
+    | DiscoveryRefused
+    /// Discovery names an issuer other than the configured one.
+    | IssuerChanged
+    /// Discovery lacks or malforms a required endpoint or field.
+    | MetadataInvalid
+    /// The signing keys' location answered a client error.
+    | KeysRefused
+    /// The signing keys hold no usable signing key or cannot be read.
+    | KeysInvalid
+    /// The provider's TLS certificate or connection was refused.
+    | TlsRefused
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module SecurityEvent =
@@ -29,4 +50,11 @@ module SecurityEvent =
         Vocabulary.ofUnion<SecurityEvent> "securityEvent" TokenCasing.ScreamingSnake None
 
     let all = Vocabulary.entries vocabulary
+    let token = Vocabulary.token vocabulary
+
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module IdentityTrustCause =
+    let vocabulary =
+        Vocabulary.ofUnion<IdentityTrustCause> "identityTrustCause" TokenCasing.ScreamingSnake None
+
     let token = Vocabulary.token vocabulary

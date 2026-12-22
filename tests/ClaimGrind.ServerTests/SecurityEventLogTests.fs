@@ -291,6 +291,27 @@ let tests =
                     "The held line covers both outages it counts"
             }
 
+            test "a lost identity trust names its cause" {
+                let clock = SetClock(DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero))
+                use writer = new StringWriter()
+                use _log = SecurityEventLog.attach clock writer
+
+                SecurityEvents.reportWith
+                    SecurityEvent.IdentityTrustLost
+                    [
+                        ClaimGrind.Application.SecurityEventDetail.IdentityTrust
+                            IdentityTrustCause.IssuerChanged
+                    ]
+
+                Expect.equal
+                    (writer.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                     |> Array.map _.TrimEnd())
+                    [|
+                        """{"correlation":null,"count":1,"details":[{"cause":"ISSUER_CHANGED"}],"event":"IDENTITY_TRUST_LOST","kind":"securityEvent"}"""
+                    |]
+                    "One line names the event and its cause"
+            }
+
             test "an operation with nothing omitted reports nothing" {
                 let clock = SetClock(DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero))
                 use writer = new StringWriter()

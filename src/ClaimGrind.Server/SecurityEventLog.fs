@@ -61,6 +61,11 @@ module internal SecurityEventLog =
                     durationMs = int64 duration.TotalMilliseconds
                     refused = refused
                 |}
+        | SecurityEventDetail.IdentityTrust cause ->
+            box
+                {|
+                    cause = IdentityTrustCause.token cause
+                |}
 
     /// A check lists everything it knows each time, so its latest details replace earlier ones.
     /// Each outage is reported once, so held ones add up.
