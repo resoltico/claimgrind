@@ -444,12 +444,22 @@ module Runtime =
 
                                 ownedWitness <- Some witness
 
+                                // The first witness connection: a failure here is the witness's.
                                 do!
-                                    DatabaseSession.read target cancellationToken (fun connection ->
-                                        WitnessCluster.requireIndependent
-                                            primary.SystemId
-                                            connection
-                                            cancellationToken)
+                                    task {
+                                        use _dependency =
+                                            FailureDiagnostics.within StorageDependency.Witness
+
+                                        do!
+                                            DatabaseSession.read
+                                                target
+                                                cancellationToken
+                                                (fun connection ->
+                                                    WitnessCluster.requireIndependent
+                                                        primary.SystemId
+                                                        connection
+                                                        cancellationToken)
+                                    }
 
                                 return Some(witness, primary)
                         }

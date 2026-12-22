@@ -62,6 +62,7 @@
 - A daily digest is not sent when its recipient was disabled, or their address changed or erased, between its authorization and sending.
 - Owner commands that wait past their database lock or statement timeout fail with `UNAVAILABLE`, which may be retried, instead of `INTERNAL_FAILURE`.
 - Owner commands answer SIGINT or SIGTERM within half a second, as `CANCELLED`, or as `OUTCOME_UNKNOWN` once they sent a COMMIT, however slowly the database acts on it.
+- A server that cannot reach its witness at startup logs `storageFailure` with dependency `Witness`, not `Register`.
 
 ### Security
 

@@ -493,20 +493,36 @@ verify_witness_readiness() {
     sleep 2
   done
   [[ "${status}" == 200 ]]
-  # A writer started without its witness does not start, and says why.
+  # A writer started without its witness does not start, and says why. The log window opens after
+  # the old writer has stopped, since it reports STOPPING as it goes.
+  # Docker starts the same container, as `restart` does, without waiting on the stopped witness.
+  local writer
+  writer="$("${compose[@]}" ps --quiet writer)"
+  "${compose[@]}" stop writer
+  sleep 1
   since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  "${compose[@]}" restart writer
+  sleep 1
+  docker start "${writer}" >/dev/null
   for _ in $(seq 1 30); do
     "${compose[@]}" logs --since "${since}" writer >"${work}/witness-start.log" 2>&1 || true
     grep -Fq '"dependency":"Witness"' "${work}/witness-start.log" \
       && grep -Fq 'STARTUP_FAILURE' "${work}/witness-start.log" && break
     sleep 2
   done
-  grep -Fq '"dependency":"Witness"' "${work}/witness-start.log"
-  grep -Fq 'STARTUP_FAILURE' "${work}/witness-start.log"
-  [[ "$(writer_health)" != healthy ]]
+  if ! grep -Fq '"dependency":"Witness"' "${work}/witness-start.log" \
+      || ! grep -Fq 'STARTUP_FAILURE' "${work}/witness-start.log"; then
+    printf 'A writer without its witness did not report a witness startup failure. Its log:\n' >&2
+    tail -n 40 "${work}/witness-start.log" >&2
+    return 1
+  fi
+  status="$(writer_health)"
+  if [[ "${status}" == healthy ]]; then
+    printf 'A writer without its witness was healthy.\n' >&2
+    return 1
+  fi
   if grep -Fq '"event":"READINESS_CHANGED"' "${work}/witness-start.log"; then
-    printf 'A writer without its witness reported readiness.\n' >&2
+    printf 'A writer without its witness reported readiness. Its log:\n' >&2
+    tail -n 40 "${work}/witness-start.log" >&2
     return 1
   fi
   "${compose[@]}" start witness
@@ -845,7 +861,7 @@ verify_client_share() {
   docker run --rm --network "${network}" --read-only --user 65534 --cap-drop ALL \
     --mount "type=bind,source=${root}/eng/slow-clients.py,target=/probe/slow-clients.py,readonly" \
     --mount "type=bind,source=${work}/slow-ca.pem,target=/probe/ca.pem,readonly" \
-    "${probe_image}" python3 -I /probe/slow-clients.py web 5443 /probe/ca.pem 300 30 \
+    "${probe_image}" python3 -I /probe/slow-clients.py web 5443 /probe/ca.pem "localhost:${web_port}" 300 30 \
     >"${work}/slow-clients.json" 2>"${work}/slow-clients.err" &
   attack=$!
   sleep 8
@@ -862,8 +878,8 @@ verify_client_share() {
       return 1
     fi
   done
-  if ! python3 -I -c 'import json,sys; c=json.loads(sys.argv[1]); sys.exit(0 if c["refused"] > 0 and c["closed"] > 0 else 1)' "${summary}"; then
-    printf 'The front neither refused nor dropped the slow host: %s\n' "${summary}" >&2
+  if ! python3 -I -c 'import json,sys; c=json.loads(sys.argv[1]); sys.exit(0 if c["refused"] > 0 and c["closed"] > 0 and c["other"] == 0 else 1)' "${summary}"; then
+    printf 'The front must refuse and drop the slow host, and answer it nothing else: %s\n' "${summary}" >&2
     return 1
   fi
   echo "Another client was answered (${statuses[*]}) while one host held slow requests: ${summary}"

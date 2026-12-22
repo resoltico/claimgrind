@@ -404,6 +404,58 @@ let private silentWitnessIsBounded =
                 phases
         })
 
+/// A runtime cannot open without its witness, and the refusal names the witness, not the register.
+let private unreachableWitnessRefusesStart =
+    withWitness (fun witnessed ->
+        task {
+            let database = witnessed.Register
+            let closed = new Net.Sockets.TcpListener(Net.IPAddress.Loopback, 0)
+            closed.Start()
+            let port = (closed.LocalEndpoint :?> Net.IPEndPoint).Port
+            closed.Stop()
+
+            let connection =
+                NpgsqlConnectionStringBuilder(
+                    witnessed.RuntimeWitness,
+                    Host = "127.0.0.1",
+                    Port = port,
+                    SslMode = SslMode.Disable
+                )
+                    .ConnectionString
+
+            let correlation = Guid.NewGuid()
+            let failures = ConcurrentQueue<FailureDiagnostic>()
+
+            use _failures =
+                StorageDiagnostics.subscribe (fun value ->
+                    if value.RequestCorrelation = Some correlation then
+                        failures.Enqueue value)
+
+            use _correlated = StorageDiagnostics.correlate correlation
+
+            let! opened =
+                Runtime.openWitnessedConnection
+                    (PostgresFixture.runtimeConnectionString database)
+                    connection
+                    database.MasterKey
+                    PostgresFixture.ledgerKey
+                    token
+
+            match opened with
+            | Ok runtime ->
+                runtime.Dispose()
+                failtest "A runtime opened without its witness"
+            | Error fault ->
+                Expect.equal fault RuntimeOpenFault.Unavailable "The witness is unavailable"
+
+            Expect.equal
+                (failures
+                 |> Seq.map (fun failure -> failure.Dependency, failure.Phase)
+                 |> Seq.toList)
+                [ StorageDependency.Witness, FailurePhase.Open ]
+                "The one failure names the witness connection"
+        })
+
 [<Tests>]
 let tests =
     testList
@@ -422,4 +474,7 @@ let tests =
             testCaseAsync
                 "a silent witness refuses every request within a bound and degrades readiness"
                 silentWitnessIsBounded
+            testCaseAsync
+                "a runtime without its witness does not open and names the witness"
+                unreachableWitnessRefusesStart
         ]
