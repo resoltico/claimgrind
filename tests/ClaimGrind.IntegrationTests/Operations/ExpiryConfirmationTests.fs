@@ -38,8 +38,19 @@ let private frontier (database: PostgresFixture.Database) =
         ExpiryFrontierStorage.read connection token)
     |> sync
 
-let private oldIdentity () =
-    Guid.CreateVersion7(DateTimeOffset.UtcNow.AddMinutes -11)
+/// The database's instant: the expiry rule reads only that clock, and the host's may differ.
+let private databaseNow (store: IStore) =
+    store.Read
+        {
+            Work = (fun tx -> Task.FromResult tx.ObservedAt)
+            Requester = ignore
+            CancellationToken = CancellationToken.None
+        }
+    |> fun pending -> pending.GetAwaiter().GetResult()
+    |> Result.defaultWith (fun error -> failtestf "%A" error)
+
+let private oldIdentity store =
+    Guid.CreateVersion7((databaseNow store).AddMinutes -11)
 
 let private lookup service identity cancellation =
     let reply =
@@ -92,7 +103,7 @@ let private confirmed () =
             |> sync
             |> accepted
 
-        let old = oldIdentity ()
+        let old = oldIdentity fixture.Store
 
         Expect.equal
             (lookup service old token)
@@ -131,8 +142,10 @@ let private confirmed () =
         Expect.equal writes 0 "Read-only lookup never republishes a cutoff"
 
         // Issued before the frontier below, yet still inside the ordinary admission window.
-        let current = Guid.CreateVersion7()
-        let issued = Array.init 4 (fun _ -> Guid.CreateVersion7())
+        // UUIDv7 keeps milliseconds, so these are issued no later than the instant read here.
+        let issuedAt = databaseNow fixture.Store
+        let current = Guid.CreateVersion7 issuedAt
+        let issued = Array.init 4 (fun _ -> Guid.CreateVersion7 issuedAt)
         Thread.Sleep 5
 
         let future =
@@ -155,6 +168,8 @@ let private confirmed () =
             match future with
             | Verdict.Proceed value -> value
             | other -> failtestf "%A" other
+
+        Expect.isGreaterThan future issuedAt "The frontier lies past the instant the IDs carry"
 
         let observed =
             fixture.Store.Read
@@ -310,7 +325,7 @@ let private cancellation () =
                 Store = interruptedStore
             }
 
-        match lookup interrupted (oldIdentity ()) cancelled.Token with
+        match lookup interrupted (oldIdentity fixture.Store) cancelled.Token with
         | Outcome.Failed CoreFault.StoreUnavailable -> ()
         | other -> failtestf "Cancelled confirmation cannot report final absence: %A" other
 
@@ -353,7 +368,7 @@ let private acknowledgementLoss () =
                 Store = interruptedStore
             }
 
-        let identity = oldIdentity ()
+        let identity = oldIdentity fixture.Store
 
         match lookup interrupted identity token with
         | Outcome.Failed CoreFault.StoreUnavailable -> ()
