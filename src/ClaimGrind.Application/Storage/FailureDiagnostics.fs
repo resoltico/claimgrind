@@ -88,13 +88,18 @@ module internal FailureDiagnostics =
             context.Phase <- value
             context.Entered <- Stopwatch.GetTimestamp())
 
-    let private reportAfter elapsed phase (error: exn) =
+    /// `once` reports a scope's first failure only; a cleanup failure is always reported.
+    let private publishAfter once elapsed phase (error: exn) =
         // Observer failures must never affect business results or provider cleanup.
         try
             let context = current.Value
 
-            if phase = FailurePhase.Cleanup || not (context |> Option.exists _.Reported) then
-                if phase <> FailurePhase.Cleanup then
+            if
+                not once
+                || phase = FailurePhase.Cleanup
+                || not (context |> Option.exists _.Reported)
+            then
+                if once && phase <> FailurePhase.Cleanup then
                     context |> Option.iter (fun value -> value.Reported <- true)
 
                 let methods =
@@ -149,6 +154,8 @@ module internal FailureDiagnostics =
         with _ ->
             ()
 
+    let private reportAfter elapsed phase error = publishAfter true elapsed phase error
+
     let reportAt phase error =
         let elapsed =
             current.Value
@@ -156,6 +163,11 @@ module internal FailureDiagnostics =
             |> Option.map (fun context -> Stopwatch.GetElapsedTime context.Entered)
 
         reportAfter elapsed phase error
+
+    /// A failure in a wait the caller timed itself, outside any scope's phase. It is reported every
+    /// time, whatever the scope it occurs in has reported: each such wait is its own failure.
+    let reportTimed phase (elapsed: TimeSpan) error =
+        publishAfter false (Some elapsed) phase error
 
     let report (error: exn) =
         match error with

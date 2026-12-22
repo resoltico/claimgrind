@@ -255,6 +255,136 @@ let private budgetsOutrankProvider =
                 "The caller does not wait for the provider to give the command up"
         })
 
+/// The witness failures one correlation saw, as dependency, phase and classification, once
+/// the calls returned. A provider that gives a cancelled command up much later may add its own.
+let private lapses (failures: ConcurrentQueue<FailureDiagnostic * Guid option>) correlation =
+    [
+        for failure, seen in failures do
+            if seen = Some correlation then
+                failure
+    ]
+
+let private silencedWitness (witnessed: WitnessedDatabase) =
+    task {
+        let link, connection = linked witnessed TimeSpan.Zero
+
+        let evidence =
+            new RecoveryWitness(
+                NpgsqlDataSource.Create connection,
+                witnessed.Register.Installation.InstallationId,
+                PostgresFixture.ledgerKey
+            )
+
+        let! open' = evidence.Admission(witnessed.Enrolled, token)
+        Expect.equal open' WitnessAdmission.Active "The connection is open"
+        link.Silence()
+        return link, evidence
+    }
+
+let private recordFailures () =
+    let failures = ConcurrentQueue<FailureDiagnostic * Guid option>()
+
+    let subscription =
+        StorageDiagnostics.subscribe (fun value ->
+            if value.Dependency = StorageDependency.Witness then
+                failures.Enqueue(value, value.RequestCorrelation))
+
+    failures, subscription
+
+let private expectTimedOut (failure: FailureDiagnostic) phase budget =
+    Expect.equal
+        (failure.Dependency, failure.Phase, failure.Classification)
+        (StorageDependency.Witness, phase, FailureClass.Timeout)
+        "The lapse names the witness, its phase and a timeout"
+
+    match failure.Elapsed with
+    | Some elapsed ->
+        Expect.isGreaterThan
+            elapsed
+            (budget - TimeSpan.FromMilliseconds 300.)
+            "It states how long the phase ran"
+
+        Expect.isLessThan elapsed (budget + slack) "Within the budget"
+    | None -> failtest "A lapse states how long its phase ran"
+
+/// The budget runs out while the provider still holds the command: the transaction has reported
+/// nothing yet, so the call itself names the lapse.
+let private silentCallIsLogged =
+    withWitness (fun witnessed ->
+        task {
+            let! link, evidence = silencedWitness witnessed
+            use _link = link
+            use _evidence = evidence
+            let failures, subscription = recordFailures ()
+            use _subscription = subscription
+            let correlation = Guid.NewGuid()
+            use _correlated = StorageDiagnostics.correlate correlation
+            let! refused = evidence.Admission(witnessed.Enrolled, token)
+            Expect.equal refused WitnessAdmission.Unavailable "A silent call is refused"
+
+            match lapses failures correlation with
+            | [ failure ] -> expectTimedOut failure FailurePhase.Call RecoveryWitness.CallBudget
+            | other -> failtestf "One line for the lapse, got %A" other
+        })
+
+/// Every permit is held by a call the provider has not given up, so a further call waits for a
+/// permit until its budget runs out, and no transaction is there to report that wait.
+let private permitWaitIsLogged =
+    withWitness (fun witnessed ->
+        task {
+            let! link, evidence = silencedWitness witnessed
+            use _link = link
+            use _evidence = evidence
+            let failures, subscription = recordFailures ()
+            use _subscription = subscription
+
+            let! held =
+                Task.WhenAll
+                    [
+                        for _ in 1 .. RecoveryWitness.WorkloadCapacity ->
+                            evidence.Admission(witnessed.Enrolled, token)
+                    ]
+
+            Expect.all held ((=) WitnessAdmission.Unavailable) "The permit holders are refused"
+            let correlation = Guid.NewGuid()
+            use _correlated = StorageDiagnostics.correlate correlation
+            let! refused = evidence.Admission(witnessed.Enrolled, token)
+            Expect.equal refused WitnessAdmission.Unavailable "A call without a permit is refused"
+
+            match lapses failures correlation with
+            | [ failure ] ->
+                expectTimedOut failure FailurePhase.Admission RecoveryWitness.OpenBudget
+            | other -> failtestf "One line for the permit wait, got %A" other
+        })
+
+/// A lapse is reported however many came before it in the same scope.
+let private everyLapseIsLogged =
+    withWitness (fun witnessed ->
+        task {
+            let! link, evidence = silencedWitness witnessed
+            use _link = link
+            use _evidence = evidence
+            let failures, subscription = recordFailures ()
+            use _subscription = subscription
+            let correlation = Guid.NewGuid()
+            use _correlated = StorageDiagnostics.correlate correlation
+            use _scope = FailureDiagnostics.scope FailurePhase.Read
+
+            for _ in 1..2 do
+                let! refused = evidence.Admission(witnessed.Enrolled, token)
+                Expect.equal refused WitnessAdmission.Unavailable "A silent call is refused"
+
+            let seen = lapses failures correlation
+
+            Expect.equal
+                (seen |> List.map (fun failure -> failure.Dependency, failure.Classification))
+                [
+                    StorageDependency.Witness, FailureClass.Timeout
+                    StorageDependency.Witness, FailureClass.Timeout
+                ]
+                "Each lapse has its own line"
+        })
+
 /// The network path to the witness goes silent: no byte arrives and nothing is refused.
 let private silentWitnessIsBounded =
     withWitness (fun witnessed ->
@@ -471,6 +601,11 @@ let tests =
             testCaseAsync
                 "a silent call is refused within its budget whatever the provider does"
                 budgetsOutrankProvider
+            testCaseAsync "a silent call is logged as a timed-out witness call" silentCallIsLogged
+            testCaseAsync
+                "a call that finds every permit held is logged as a timed-out admission"
+                permitWaitIsLogged
+            testCaseAsync "every lapse in one scope is logged" everyLapseIsLogged
             testCaseAsync
                 "a silent witness refuses every request within a bound and degrades readiness"
                 silentWitnessIsBounded

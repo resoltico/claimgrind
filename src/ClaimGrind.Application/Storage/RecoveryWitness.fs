@@ -272,6 +272,7 @@ type internal RecoveryWitness
         task {
             use _dependency = FailureDiagnostics.within StorageDependency.Witness
             token.ThrowIfCancellationRequested()
+            let requested = Diagnostics.Stopwatch.GetTimestamp()
             let deadline = CancellationTokenSource.CreateLinkedTokenSource token
             let expiry = new CancellationTokenSource()
 
@@ -291,6 +292,8 @@ type internal RecoveryWitness
             |> ignore
 
             let started = ref (Diagnostics.Stopwatch.GetTimestamp())
+            // When the open transaction began its call; zero while the connection is opening.
+            let calling = ref 0L
 
             let work =
                 task {
@@ -308,6 +311,12 @@ type internal RecoveryWitness
                             }
 
                         if not admitted then
+                            // No call failed, so no transaction reports this wait.
+                            FailureDiagnostics.reportTimed
+                                FailurePhase.Admission
+                                (Diagnostics.Stopwatch.GetElapsedTime requested)
+                                (TimeoutException "No witness permit was free within the budget.")
+
                             return WitnessAdmission.Unavailable
                         else
                             try
@@ -319,7 +328,11 @@ type internal RecoveryWitness
                                             primary
                                             sql
                                             extra
-                                            (fun () -> allow callBudget)
+                                            (fun () ->
+                                                calling.Value <-
+                                                    Diagnostics.Stopwatch.GetTimestamp()
+
+                                                allow callBudget)
                                             deadline.Token
 
                                     if not expired.Task.IsCompleted then
@@ -348,6 +361,20 @@ type internal RecoveryWitness
             if obj.ReferenceEquals(first, expired.Task) then
                 token.ThrowIfCancellationRequested()
                 availability.Failed started.Value
+
+                // The provider has not given the command up, so its transaction has not reported
+                // the failure; name the phase the budget ran out in.
+                let phase, since =
+                    if calling.Value <> 0L then
+                        FailurePhase.Call, calling.Value
+                    else
+                        // Waiting for a permit counts as opening, as the budget does.
+                        FailurePhase.Open, requested
+
+                FailureDiagnostics.reportTimed
+                    phase
+                    (Diagnostics.Stopwatch.GetElapsedTime since)
+                    (TimeoutException "The witness did not answer within the budget.")
 
             return! first
         }

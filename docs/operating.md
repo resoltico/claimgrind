@@ -993,8 +993,9 @@ seconds; `/health/live` stays successful, because restarting the writer does not
 
 The writer logs `WITNESS_UNAVAILABLE` and `WITNESS_RECOVERED` as [security events](#continuous-verification),
 and publishes the gauge `claimgrind.witness.available` as 1 or 0. In `storageFailure` records with
-dependency `Witness`, phase `Open` means that no connection was made in time, `Call` or `Commit`
-that an open one did not answer; `elapsedMs` states how long that phase ran.
+dependency `Witness`, phase `Admission` means that every witness connection was busy for the whole
+budget, `Open` that no connection was made in time, and `Call` or `Commit` that an open one did not
+answer; `elapsedMs` states how long that phase ran. Each such lapse is its own record.
 
 Use readiness to remove a host from traffic and liveness to detect a failed host. If multiple hosts
 lose readiness together while alive, check the shared register and witness before restarting hosts.

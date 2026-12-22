@@ -40,6 +40,8 @@ type FailurePhase =
     | Commit
     | Session
     | Housekeeping
+    /// A wait for one of the recovery witness's call permits.
+    | Admission
     /// A recovery-witness call on an open connection.
     | Call
     | Cleanup
