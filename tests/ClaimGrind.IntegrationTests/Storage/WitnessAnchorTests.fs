@@ -994,6 +994,49 @@ let private rolledBackTrail work =
             do! work witnessed superuser admin
         })
 
+/// The authority check, which runs before the writer is ready, refuses a register whose disclosure
+/// trail lacks the newest position the witness anchored, while its ledger anchor still agrees.
+let private trailRollbackRefusedBeforeReady =
+    async {
+        do!
+            withWitness (fun witnessed ->
+                task {
+                    do! disclose witnessed
+                    let! intact = anchorLedger witnessed
+                    Expect.isOk intact "An intact trail passes the authority check"
+                })
+
+        do!
+            rolledBackTrail (fun witnessed _ _ ->
+                task {
+                    let container = witnessed.Register.Container
+
+                    use auditor =
+                        restored (PostgresFixture.auditorConnection container) "rolled_back_trail"
+
+                    use runtime =
+                        restored (PostgresFixture.runtimeConnection container) "rolled_back_trail"
+
+                    let! checkedTrail =
+                        ContinuousVerification.anchor
+                            auditor
+                            runtime
+                            witnessed.Register.Installation
+                            witnessed.Evidence
+                            witnessed.Enrolled
+                            token
+
+                    match checkedTrail with
+                    | Error found ->
+                        Expect.equal
+                            found.Finding
+                            VerificationFinding.DisclosureAnchor
+                            "The rolled-back trail is named"
+                    | Ok() ->
+                        failtest "A trail behind its witness anchor passed the authority check"
+                })
+    }
+
 let private correctionReason =
     "Synthetic trail rollback accepted after investigation."
 
@@ -1523,6 +1566,9 @@ let tests =
                 "an owner correction re-anchors, is recorded and is permanent"
                 correctionRecorded
             testCaseAsync "an activation is permanent, even for the owner" activationsArePermanent
+            testCaseAsync
+                "the authority check refuses a trail behind its witness anchor"
+                trailRollbackRefusedBeforeReady
             testCaseAsync
                 "the witness administration login reaches the witness only through the reviewed definers"
                 adminOnlyThroughDefiners

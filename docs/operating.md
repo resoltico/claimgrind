@@ -1393,13 +1393,19 @@ resume maintenance or read the seal key, sessions or browser flows.
   written since. Each disclosure and digest acknowledgement also anchors the committed head, so a
   rollback is detected if it loses any write the witness acknowledged in either way. While the
   finding holds, the register serves no case, and each start finds it again from the witness.
+  It also confirms that the disclosure trail still holds the newest position the witness anchored
+  in its current trail generation, with the hash the witness recorded; a trail rolled back behind
+  it is reported as `DISCLOSURE_ANCHOR` before the writer is ready. Older trail history is checked
+  only by the full verification.
 - Every `CLAIMGRIND_AUDIT_FULL_HOURS` (default 24, 1–168) it runs the full verification. Each
   completed run, passed or diverged, is recorded in `claimgrind.full_audits` with the ledger head
   it covered and its finding, and signed with the ledger signing key; the next run is due that
   interval after the last record, so restarts do not postpone it. A writer runs the full
   verification at once when it starts with no record, an overdue one, one whose signature does not
   verify (`auditScheduleUnverified`) or one whose head is not in the ledger
-  (`auditScheduleBeyondLedger`). Recording a run never resumes a pause.
+  (`auditScheduleBeyondLedger`). Recording a run never resumes a pause. This interval bounds how
+  long a change to disclosure trail history older than its newest anchored position can go
+  undetected.
 - Every digest is authorized only for an address that equals the recipient's accepted history.
 
 Each run writes one event to standard error: `auditPassed`, `auditUnavailable` with the check and

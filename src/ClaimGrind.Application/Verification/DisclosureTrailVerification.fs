@@ -270,6 +270,52 @@ module internal DisclosureTrailVerification =
                         DatabaseSession.value<int64> 0 row, DatabaseSession.value<byte array> 1 row)
         }
 
+    /// Whether the register still holds the newest position the witness anchored in its current
+    /// trail generation, with the hash the witness recorded: two indexed reads, so the writer
+    /// checks it before it is ready and never extends a trail the witness does not anchor. A
+    /// position older than the oldest retained row is left to the full verification.
+    let headAnchored
+        (connection: NpgsqlConnection)
+        (installation: Guid)
+        (witness: Witnessed)
+        token
+        =
+        task {
+            if witness.Through = 0L then
+                return Ok()
+            else
+                let! rows =
+                    DatabaseSession.rows
+                        connection
+                        "SELECT (SELECT id FROM claimgrind.disclosure_head WHERE singleton),(SELECT min(id) FROM claimgrind.disclosure_trail),(SELECT entry_hash FROM claimgrind.disclosure_trail WHERE id=$1)"
+                        [| box witness.Through |]
+                        token
+
+                let row = List.exactlyOne rows
+                let head = DatabaseSession.value<int64> 0 row
+                let oldest = DatabaseSession.optional<int64> 1 row
+                let stored = DatabaseSession.optional<byte array> 2 row
+
+                if head < witness.Through then
+                    return diverged VerificationFinding.DisclosureAnchor
+                elif oldest |> Option.forall (fun oldest -> witness.Through < oldest) then
+                    return Ok()
+                else
+                    let! anchored =
+                        positions
+                            installation
+                            witness
+                            witness.Generation
+                            (witness.Through - 1L)
+                            witness.Through
+                            token
+
+                    return
+                        match anchored, stored with
+                        | [ _, recorded ], Some stored when equal recorded stored -> Ok()
+                        | _ -> diverged VerificationFinding.DisclosureAnchor
+        }
+
     /// Verifies the whole retained trail in the caller's snapshot. `observedAt` is the verifier's
     /// own clock: it decides whether the oldest retained row may stand without its predecessor.
     /// With the witness, every witnessed position from the first retained row on must be in the

@@ -75,8 +75,8 @@ module internal ContinuousVerification =
                     | None -> Ok()
             })
 
-    /// Checks that the register still holds the ledger position the recovery witness anchored,
-    /// and that the primary is not behind a position it acknowledged, then anchors the current
+    /// Checks that the register still holds the ledger position and the newest disclosure trail
+    /// position the recovery witness anchored, and that the primary is not behind a position it acknowledged, then anchors the current
     /// head there. A witness that refuses or cannot be reached is a failure to check, not a
     /// divergence; the next check retries.
     let anchor
@@ -110,7 +110,16 @@ module internal ContinuousVerification =
                 let! checkedHead =
                     DatabaseSession.read auditor token (fun connection ->
                         task {
-                            let! anchored = Verification.ledgerAnchored connection witnessed token
+                            let! ledger = Verification.ledgerAnchored connection witnessed token
+
+                            let! trail =
+                                DisclosureTrailVerification.headAnchored
+                                    connection
+                                    installation.InstallationId
+                                    witnessed
+                                    token
+
+                            let anchored = ledger |> Result.bind (fun () -> trail)
 
                             let! rows =
                                 DatabaseSession.rows
