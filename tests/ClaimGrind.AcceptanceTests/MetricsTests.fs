@@ -44,6 +44,7 @@ let private allowedValues =
     | "gate" ->
         [
             "ingress"
+            "client"
             "principal_request"
             "cookie"
             "bearer"
