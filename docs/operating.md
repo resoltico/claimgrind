@@ -1177,7 +1177,10 @@ samples during a collector outage. Alert when `claimgrind.witness.available` is 
 
 ## Request admission
 
-Each writer admits at most 256 requests at once, and each front relays at most 256. Each authenticated principal can hold 16
+Each writer admits at most 256 requests at once, and each front relays at most 256. One client address
+can hold 32 of them, counting each IPv4 address and each IPv6 /64 as one client; its further requests
+are refused at once as busy. Clients behind one address, such as a proxy, a NAT or Docker port
+publishing on a desktop, share those 32. Each authenticated principal can hold 16
 in-flight requests. The host checks that limit before reading a body and holds the slot through
 response completion. Unauthenticated API requests do not read a body. The 64 KiB JSON cap bounds
 concurrent retained JSON payloads to 16 MiB. Uploads have separate transfer budgets.
@@ -1196,10 +1199,14 @@ cancel the wait. The wait deadline ends on promotion. The provider owns its slot
 Each request takes one authentication slot for provider work, before actor work starts. A full or
 expired queue returns overload.
 
-Sign-in starts with a burst of 60 requests and refills one request per second. Set
+The front closes a connection whose request headers take longer than 10 seconds, and one whose
+request body arrives slower than 1,024 bytes a second after a five-second grace. The writer bounds a
+whole JSON request body at 10 seconds; uploads have their own transfer deadline.
+
+Each client address starts sign-in with a burst of 60 requests and refills one request per second. Set
 `CLAIMGRIND_WEB_LOGIN_PERMITS` to an integer from 1 to 600 to set both the burst and the number of
 requests replenished per minute. A refused browser sign-in returns a recovery page with status 429
-and `Retry-After`. Apply per-address limits at the edge, where the original address is available.
+and `Retry-After`. The writer counts sign-in by the client address the front forwards.
 
 The Web workspace and CLI retry work requests once on `RATE_LIMITED` with phase `NOT_STARTED`.
 They wait for `Retry-After` up to five seconds. The host normally sends `Retry-After: 1`.

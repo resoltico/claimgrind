@@ -11,6 +11,9 @@ open ClaimGrind.Domain
 /// Per-process resource policy. Queued writers cannot consume every ingress slot.
 module internal AdmissionPolicy =
     let ingress = 256
+    /// One client's share of ingress, so a single host cannot hold every slot. Clients behind one
+    /// address, such as a proxy or a NAT, share it.
+    let perClient = 32
     let inFlightPerPrincipal = 16
     let cookieAuthentication = 2
     let authenticationQueueWait = TimeSpan.FromSeconds 2.
@@ -59,6 +62,7 @@ type internal RequestWorkload =
 [<RequireQualifiedAccess>]
 type internal AdmissionGate =
     | Ingress
+    | Client
     | PrincipalRequest
     | Cookie
     | Bearer
@@ -100,6 +104,7 @@ module internal AdmissionLease =
     let private gates =
         [
             AdmissionGate.Ingress, "ingress"
+            AdmissionGate.Client, "client"
             AdmissionGate.PrincipalRequest, "principal_request"
             AdmissionGate.Cookie, "cookie"
             AdmissionGate.Bearer, "bearer"
@@ -153,6 +158,69 @@ module internal AdmissionLease =
         once (fun () ->
             Interlocked.Decrement(&activity[index]) |> ignore
             measure (fun () -> finished.Add(1L, labels)))
+
+/// What the front requires of a client's connection, before any request reaches the core.
+module internal FrontLimits =
+    let headersTimeout = TimeSpan.FromSeconds 10.
+
+    /// A request body slower than this, after its grace period, is abandoned. The writer bounds a
+    /// whole request body separately: 10 seconds for a JSON request.
+    let bodyDataRate =
+        Microsoft.AspNetCore.Server.Kestrel.Core.MinDataRate(1024., TimeSpan.FromSeconds 5.)
+
+/// The client a request is counted against: its IPv4 address, or its IPv6 /64, which one host
+/// usually holds whole. A request without an address counts against one shared partition.
+module internal ClientAddress =
+    let partition (address: System.Net.IPAddress | null) =
+        match Option.ofObj address with
+        | None -> "none"
+        | Some address ->
+            let address =
+                if address.IsIPv4MappedToIPv6 then
+                    address.MapToIPv4()
+                else
+                    address
+
+            if address.AddressFamily = System.Net.Sockets.AddressFamily.InterNetwork then
+                address.ToString()
+            else
+                Convert.ToHexStringLower(address.GetAddressBytes(), 0, 8) + "/64"
+
+/// Requests from one client own a slot from ingress through response completion.
+type internal ClientRequests() =
+    let sync = obj ()
+    let mutable counts: Map<string, int> = Map.empty
+
+    member _.TryAcquire(client: string) =
+        use _wait = AdmissionLease.observeWait AdmissionGate.Client
+
+        let accepted =
+            lock sync (fun () ->
+                let count = Map.tryFind client counts |> Option.defaultValue 0
+
+                if count = AdmissionPolicy.perClient then
+                    false
+                else
+                    counts <- Map.add client (count + 1) counts
+                    true)
+
+        if accepted then
+            let active = AdmissionLease.observeWork AdmissionGate.Client
+
+            Some(
+                AdmissionLease.once (fun () ->
+                    lock sync (fun () ->
+                        match counts[client] with
+                        | 1 -> counts <- Map.remove client counts
+                        | count -> counts <- Map.add client (count - 1) counts)
+
+                    active.Dispose())
+            )
+        else
+            None
+
+    /// Clients holding at least one slot.
+    member _.Clients = lock sync (fun () -> counts.Count)
 
 /// Authenticated requests own a slot from admission through response completion.
 type internal InFlightRequests() =

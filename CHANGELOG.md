@@ -76,6 +76,8 @@
 - Request logs use the resolved requester where available instead of inferring an actor from accepted receipts.
 - The internet-facing front holds no database login, key, key ring or identity secret; only its user can reach the writer.
 - The writer admits only the front's exact user and group (`CLAIMGRIND_WRITER_PEER_GID`), never root, and refuses a socket directory others can change as `SOCKET_DIRECTORY_UNSAFE`.
+- One client address (an IPv4 address or IPv6 /64) can hold at most 32 of the front's 256 request slots, so one host cannot make the service busy for others.
+- The front drops connections whose headers take over 10 seconds or whose body arrives slower than 1,024 bytes a second, and sign-in limits apply per client address.
 - The writer logs `PEER_SHARES_WRITER_USER` at startup when its front runs as the writer's own user, which can read every writer key.
 - Disclosure events are signed and sealed over their content, position and previous hash; `verify` reports one added, changed or removed inside the chain, even re-linked, as `DISCLOSURE_TRAIL`.
 - The recovery witness keeps every acknowledged disclosure position; `verify` reports a trail that lacks or changed one as `DISCLOSURE_ANCHOR`.

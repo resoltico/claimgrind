@@ -213,16 +213,25 @@ module internal RateLimits =
 
     let private busy = busyWithRetry "1"
 
+    /// A client's own share comes first, so requests beyond it never take a process-wide slot.
     let ingress (context: HttpContext) (next: RequestDelegate) : Task =
         task {
-            let limiter = context.RequestServices.GetRequiredService<DynamicIngress>()
-            use lease = limiter.Acquire()
+            let clients = context.RequestServices.GetRequiredService<ClientRequests>()
 
-            if lease.IsAcquired then
-                use _active = AdmissionLease.observeWork AdmissionGate.Ingress
-                do! next.Invoke context
-            else
-                do! busy context
+            match
+                clients.TryAcquire(ClientAddress.partition context.Connection.RemoteIpAddress)
+            with
+            | None -> do! busy context
+            | Some client ->
+                use _client = client
+                let limiter = context.RequestServices.GetRequiredService<DynamicIngress>()
+                use lease = limiter.Acquire()
+
+                if lease.IsAcquired then
+                    use _active = AdmissionLease.observeWork AdmissionGate.Ingress
+                    do! next.Invoke context
+                else
+                    do! busy context
         }
 
     /// Register on the root builder so WebApplication cannot insert authentication ahead of guards.
@@ -281,6 +290,7 @@ module internal RateLimits =
 
     let configure (limits: RequestGateLimits) (services: IServiceCollection) =
         services.AddSingleton<DynamicIngress>() |> ignore
+        services.AddSingleton<ClientRequests>() |> ignore
         services.AddSingleton<AttachmentTransferAdmission>() |> ignore
         services.AddSingleton<CsvDeliveryAdmission>() |> ignore
         services.AddSingleton<InFlightRequests>() |> ignore
@@ -313,17 +323,22 @@ module internal RateLimits =
                             rejected.HttpContext
                     ))
 
-            options.AddTokenBucketLimiter(
+            // Each client has its own sign-in bucket, so one host cannot spend everyone's.
+            options.AddPolicy(
                 "login",
-                fun limiter ->
-                    limiter.TokenLimit <- limits.LoginPermitLimit
-                    limiter.TokensPerPeriod <- 1
-
-                    limiter.ReplenishmentPeriod <-
-                        TimeSpan.FromMinutes(1. / float limits.LoginPermitLimit)
-
-                    limiter.AutoReplenishment <- true
-                    limiter.QueueLimit <- 0
+                fun (context: HttpContext) ->
+                    RateLimitPartition.GetTokenBucketLimiter(
+                        ClientAddress.partition context.Connection.RemoteIpAddress,
+                        fun _ ->
+                            TokenBucketRateLimiterOptions(
+                                TokenLimit = limits.LoginPermitLimit,
+                                TokensPerPeriod = 1,
+                                ReplenishmentPeriod =
+                                    TimeSpan.FromMinutes(1. / float limits.LoginPermitLimit),
+                                AutoReplenishment = true,
+                                QueueLimit = 0
+                            )
+                    )
             )
             |> ignore)
         |> ignore

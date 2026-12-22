@@ -42,6 +42,9 @@ let private configureFrontKestrel
     builder.WebHost.ConfigureKestrel(fun options ->
         options.AddServerHeader <- false
         options.Limits.MaxRequestBodySize <- int64 Limits.MaximumRequestBytes
+        // A client that holds a connection without finishing its request loses it.
+        options.Limits.RequestHeadersTimeout <- FrontLimits.headersTimeout
+        options.Limits.MinRequestBodyDataRate <- FrontLimits.bodyDataRate
 
         options.Listen(
             configuration.Binding.ListenAddress,
@@ -569,6 +572,7 @@ let private runFrontAsync (ct: CancellationToken) =
         configureFrontKestrel configuration builder
         builder.Services.AddSingleton files |> ignore
         builder.Services.AddSingleton<DynamicIngress>() |> ignore
+        builder.Services.AddSingleton<ClientRequests>() |> ignore
 
         builder.Services.Configure<HostOptions>(fun (options: HostOptions) ->
             options.ShutdownTimeout <- shutdownBudget)

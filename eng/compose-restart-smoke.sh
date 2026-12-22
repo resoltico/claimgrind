@@ -16,6 +16,9 @@ if [[ -n "${claimgrind_environment}" ]]; then
   done <<< "${claimgrind_environment}"
 fi
 unset COMPOSE_ENV_FILES COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES
+# The slow-client probe's interpreter; it runs on the front's network, so the front sees it as
+# another client than this host.
+probe_image="python:3.15.3-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b"
 postgres_image="$(sed -nE 's/^[[:space:]]+image: (postgres:[^[:space:]]+)$/\1/p' "${root}/deployment/compose.yaml" | sort -u)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/claimgrind-smoke.XXXXXXXX")"
 config="${work}/config"
@@ -663,6 +666,41 @@ verify_front_tls() {
   echo 'The front served TLS 1.3 and AEAD TLS 1.2, refused CBC and TLS 1.1, and sent COEP and no HSTS.'
 }
 
+# One host holding hundreds of slow requests takes only its own share of the front, which drops
+# them for their data rate, while another client keeps being answered.
+verify_client_share() {
+  local web network summary status statuses=() attack
+  web="$("${compose[@]}" ps --quiet web)"
+  network="$(networks_of "${web}" | head -n 1)"
+  cp "${config}/ca.pem" "${work}/slow-ca.pem"
+  chmod 0644 "${work}/slow-ca.pem"
+  docker run --rm --network "${network}" --read-only --user 65534 --cap-drop ALL \
+    --mount "type=bind,source=${root}/eng/slow-clients.py,target=/probe/slow-clients.py,readonly" \
+    --mount "type=bind,source=${work}/slow-ca.pem,target=/probe/ca.pem,readonly" \
+    "${probe_image}" python3 -I /probe/slow-clients.py web 5443 /probe/ca.pem 300 30 \
+    >"${work}/slow-clients.json" 2>"${work}/slow-clients.err" &
+  attack=$!
+  sleep 8
+  for _ in $(seq 1 10); do
+    statuses+=("$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 \
+      --cacert "${config}/ca.pem" "https://localhost:${web_port}/api/session" || true)")
+    sleep 2
+  done
+  wait "${attack}"
+  summary="$(cat "${work}/slow-clients.json")"
+  for status in "${statuses[@]}"; do
+    if [[ "${status}" == 429 || "${status}" == 000 ]]; then
+      printf 'Another client got %s while one host held slow requests: %s; %s\n' "${status}" "${statuses[*]}" "${summary}" >&2
+      return 1
+    fi
+  done
+  if ! python3 -I -c 'import json,sys; c=json.loads(sys.argv[1]); sys.exit(0 if c["refused"] > 0 and c["closed"] > 0 else 1)' "${summary}"; then
+    printf 'The front neither refused nor dropped the slow host: %s\n' "${summary}" >&2
+    return 1
+  fi
+  echo "Another client was answered (${statuses[*]}) while one host held slow requests: ${summary}"
+}
+
 # The image's server processes refuse to run as root before reading any configuration.
 verify_privileged_refusal() {
   local command status
@@ -724,6 +762,7 @@ verify_container_settings witness 256
 verify_container_settings writer 1024
 verify_container_settings web 1024
 verify_front_tls
+verify_client_share
 verify_privileged_refusal
 verify_container_settings identity 512
 verify_container_settings identity-db 256
