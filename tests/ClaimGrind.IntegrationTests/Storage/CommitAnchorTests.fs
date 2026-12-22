@@ -199,6 +199,66 @@ let private unwitnessedThenConfirmed =
             Expect.equal anchored committed "The witness now anchors the change"
         })
 
+/// A change that committed but was answered as an internal failure, as an anchoring fault once
+/// answered it, is recorded once: sending the same request again returns the recorded change.
+let private failedAnswerAfterCommitIsReplayed =
+    withWitness (fun witnessed ->
+        task {
+            let anchor = anchorOf witnessed
+            let store = storeOf witnessed (Some anchor)
+            let! worker = caseWorkerOf witnessed store
+            let submission = opening witnessed.Register.Fixture 47
+
+            let failing =
+                { new IStore with
+                    member _.KeyAttachment attachment = store.KeyAttachment attachment
+                    member _.Context query = store.Context query
+                    member _.Read operation = store.Read operation
+                    member _.RecordDisclosure(event, token) = store.RecordDisclosure(event, token)
+
+                    member _.Write operation =
+                        task {
+                            let! _ = store.Write operation
+                            return invalidOp "The answer after the commit failed."
+                        }
+                }
+
+            let! before = mainHead witnessed
+
+            let! answered =
+                task {
+                    try
+                        let! _ =
+                            Service.executeSubmission
+                                { worker with Store = failing }
+                                submission
+                                token
+
+                        return None
+                    with error ->
+                        return Some error
+                }
+
+            Expect.isSome answered "The first answer is a failure"
+            let! committed = mainHead witnessed
+            Expect.equal committed (before + 1L) "The change committed before the failed answer"
+            let! again = Service.executeSubmission worker submission token
+
+            match again.Outcome with
+            | ExecuteResult.AlreadyAccepted receipt ->
+                Expect.equal
+                    (Sequence.value receipt.Position.Sequence)
+                    committed
+                    "The resent request is answered with the recorded change"
+            | other ->
+                failtestf
+                    "Sending the same request again returns the recorded change, got %A"
+                    other
+
+            let! after = mainHead witnessed
+            Expect.equal after committed "Sending it again recorded nothing new"
+        })
+
 let private readsRequireAnchoredHistory =
     withWitness (fun witnessed ->
         task {
@@ -415,6 +475,73 @@ let private ensureJoinsCoveringFlight =
                 release ()
         })
 
+/// A wait that joined a flight which fell short of its commit is woken with that flight's first
+/// waiter, while the flight still signals the others. It must then wait for a later flight, not
+/// join the finished one again: the second of two held flights carries a large batch, so the
+/// wait wakes long before the batch is signalled.
+let private ensureNeverRejoinsFinishedFlight =
+    withWitness (fun witnessed ->
+        task {
+            let gates =
+                Array.init 2 (fun _ ->
+                    TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously))
+
+            let reads =
+                Array.init 2 (fun _ ->
+                    TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously))
+
+            let count = ref -1
+
+            let anchor =
+                LedgerAnchor(
+                    witnessed.Evidence,
+                    witnessed.Enrolled,
+                    fun token ->
+                        task {
+                            let! primary =
+                                DatabaseSession.read
+                                    witnessed.Register.RuntimeSource
+                                    token
+                                    (fun connection -> WitnessPrimary.read connection token)
+
+                            let index = Threading.Interlocked.Increment &count.contents
+
+                            if index < 2 then
+                                reads[index].TrySetResult() |> ignore
+                                do! gates[index].Task
+
+                            return primary
+                        }
+                )
+
+            let release () =
+                for gate in gates do
+                    gate.TrySetResult() |> ignore
+
+            let! worker = caseWorkerOf witnessed (unwitnessedStoreOf witnessed)
+
+            try
+                let first = anchor.Fresh token
+                do! reads[0].Task.WaitAsync(TimeSpan.FromSeconds 30.)
+                let batch = Array.init 20000 (fun _ -> anchor.Fresh token)
+                gates[0].TrySetResult() |> ignore
+                let! _ = first
+                do! reads[1].Task.WaitAsync(TimeSpan.FromSeconds 30.)
+
+                let! opened =
+                    Service.executeSubmission worker (opening witnessed.Register.Fixture 46) token
+
+                let committed = Sequence.value (accepted opened).Position.Sequence
+                let ensured = anchor.Ensure(committed, token)
+                gates[1].TrySetResult() |> ignore
+                let! result = ensured
+                let! _ = Task.WhenAll batch
+                Expect.equal result WitnessAdmission.Active "The commit is anchored"
+                Expect.isTrue (anchor.Covers committed) "A later flight reached the commit"
+            finally
+                release ()
+        })
+
 [<Tests>]
 let tests =
     testList
@@ -424,6 +551,9 @@ let tests =
                 "a change committed while the witness stalls is unwitnessed until sent again"
                 unwitnessedThenConfirmed
             testCaseAsync
+                "a change answered as a failure after its commit is replayed, not recorded again"
+                failedAnswerAfterCommitIsReplayed
+            testCaseAsync
                 "a read of unanchored history waits for the witness and is refused without it"
                 readsRequireAnchoredHistory
             testCaseAsync
@@ -432,6 +562,9 @@ let tests =
             testCaseAsync
                 "a wait for a commit joins a running flight that reached it"
                 ensureJoinsCoveringFlight
+            testCaseAsync
+                "a wait woken by a flight that fell short waits for a later flight"
+                ensureNeverRejoinsFinishedFlight
             testCaseAsync
                 "ten concurrent writers are answered only once anchored"
                 (concurrentWriters 10)

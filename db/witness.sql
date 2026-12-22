@@ -131,7 +131,7 @@ $$;
 -- call also drops a few positions older than the enrolled retention, by the witness's own clock.
 CREATE FUNCTION claimgrind_witness.witness_position(p_installation uuid,p_generation integer,p_months smallint,p_id bigint,p_hash bytea)
 RETURNS boolean LANGUAGE plpgsql SET search_path=pg_catalog, pg_temp AS $$
-DECLARE stored bytea;
+DECLARE stored bytea; cutoff timestamptz;
 BEGIN
     IF p_id IS NULL OR p_id NOT BETWEEN 1 AND 9007199254740991 OR octet_length(p_hash) IS DISTINCT FROM 32 THEN
         RETURN false;
@@ -143,10 +143,12 @@ BEGIN
     IF stored IS DISTINCT FROM p_hash THEN
         RETURN false;
     END IF;
+    -- Read once, the cutoff bounds the age index, so the scan ends at the first retained position;
+    -- a volatile expression in the condition would read every retained position instead.
+    cutoff:=date_subtract(clock_timestamp(),make_interval(months => p_months),'UTC');
     DELETE FROM claimgrind_witness.disclosures d USING (
         SELECT trail_generation,id FROM claimgrind_witness.disclosures
-        WHERE installation=p_installation
-            AND acknowledged_at<date_subtract(clock_timestamp(),make_interval(months => p_months),'UTC')
+        WHERE installation=p_installation AND acknowledged_at<cutoff
         ORDER BY acknowledged_at LIMIT 4
     ) expired
     WHERE d.installation=p_installation AND d.trail_generation=expired.trail_generation AND d.id=expired.id;

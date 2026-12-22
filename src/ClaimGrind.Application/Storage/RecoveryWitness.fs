@@ -647,14 +647,23 @@ type internal LedgerAnchor
             let mutable batch = take ()
 
             while batch.Length > 0 do
-                try
-                    let! result = attempt ()
+                let! outcome =
+                    task {
+                        try
+                            let! result = attempt ()
+                            return Ok result
+                        with error ->
+                            return Error error
+                    }
 
-                    for waiter in batch do
-                        waiter.TrySetResult result |> ignore
-                with error ->
-                    for waiter in batch do
-                        waiter.TrySetException error |> ignore
+                // The flight is over before anyone learns its result: a caller it wakes that
+                // needs a later head must wait for the next flight, never join this one again.
+                lock sync (fun () -> current <- None)
+
+                for waiter in batch do
+                    match outcome with
+                    | Ok result -> waiter.TrySetResult result |> ignore
+                    | Error error -> waiter.TrySetException error |> ignore
 
                 batch <- take ()
         }

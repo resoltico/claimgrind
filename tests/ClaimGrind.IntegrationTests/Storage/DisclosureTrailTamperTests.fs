@@ -493,6 +493,59 @@ let private witnessPrunes =
             Expect.equal after 2L "The two expired positions are dropped and the new one recorded"
         })
 
+/// The prune reads expired positions only: with thousands retained, one acknowledgement's prune
+/// reads a bounded number of age-index entries, not one per retained position, so its cost under
+/// the installation's lock does not grow with the trail.
+let private pruneReadsNoRetainedPosition =
+    withWitness (fun witnessed ->
+        task {
+            let installation = witnessed.Register.Installation.InstallationId
+            use! connection = witnessed.WitnessInspector.OpenConnectionAsync()
+            let retained = 5000
+
+            use insert =
+                new NpgsqlCommand(
+                    "INSERT INTO claimgrind_witness.disclosures(installation,trail_generation,id,entry_hash) "
+                    + "SELECT $1,i.trail_generation,1000000+n,sha256(int8send(n)) "
+                    + "FROM claimgrind_witness.installations i, generate_series(1,$2) n WHERE i.installation=$1",
+                    connection
+                )
+
+            insert.Parameters.Add(NpgsqlParameter(Value = installation)) |> ignore
+            insert.Parameters.Add(NpgsqlParameter(Value = retained)) |> ignore
+            let! inserted = insert.ExecuteNonQueryAsync token
+            Expect.equal inserted retained "The trail holds the retained positions"
+
+            use! transaction = connection.BeginTransactionAsync token
+
+            use witness =
+                new NpgsqlCommand(
+                    "SELECT claimgrind_witness.witness_position(i.installation,i.trail_generation,i.trail_months,2000000,sha256('next'::bytea)) "
+                    + "FROM claimgrind_witness.installations i WHERE i.installation=$1",
+                    connection,
+                    transaction
+                )
+
+            witness.Parameters.Add(NpgsqlParameter(Value = installation)) |> ignore
+            let! recorded = witness.ExecuteScalarAsync token
+            Expect.equal (recorded :?> bool) true "The position is recorded"
+
+            use reads =
+                new NpgsqlCommand(
+                    "SELECT pg_stat_get_xact_tuples_returned('claimgrind_witness.disclosures_age'::regclass)",
+                    connection,
+                    transaction
+                )
+
+            let! read = reads.ExecuteScalarAsync token
+            do! transaction.RollbackAsync token
+
+            Expect.isLessThanOrEqual
+                (read :?> int64)
+                8L
+                "The prune stops at the first retained position instead of reading the trail"
+        })
+
 let private unenrolledWitness =
     async {
         let! database = PostgresFixture.createDurable () |> Async.AwaitTask
@@ -554,6 +607,9 @@ let tests =
                 truncatedBehindAnchor
             testCaseAsync "verify detects a cut that later traffic moved past" launderedCut
             testCaseAsync "the witness drops positions older than retention" witnessPrunes
+            testCaseAsync
+                "the witness's prune reads no retained position"
+                pruneReadsNoRetainedPosition
             testCaseAsync
                 "verify refuses a witness that never enrolled the installation"
                 unenrolledWitness
