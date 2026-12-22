@@ -44,6 +44,7 @@ let private configureFrontKestrel
         options.Limits.MaxRequestBodySize <- int64 Limits.MaximumRequestBytes
         // A client that holds a connection without finishing its request loses it.
         options.Limits.RequestHeadersTimeout <- FrontLimits.headersTimeout
+        options.Limits.MaxRequestHeadersTotalSize <- WriterTransport.frontHeaderBytes
         options.Limits.MinRequestBodyDataRate <- FrontLimits.bodyDataRate
 
         options.Listen(
@@ -70,6 +71,7 @@ let private configureWriterKestrel
     builder.WebHost.ConfigureKestrel(fun options ->
         options.AddServerHeader <- false
         options.Limits.MaxRequestBodySize <- int64 Limits.MaximumRequestBytes
+        options.Limits.MaxRequestHeadersTotalSize <- WriterTransport.writerHeaderBytes
 
         options.ListenUnixSocket(
             configuration.Socket,

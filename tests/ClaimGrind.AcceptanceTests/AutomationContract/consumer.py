@@ -201,7 +201,7 @@ def terminal_cli(args, answer, environment=env, *, interrupt=None, before_signal
 
 def success_frame(result, code):
     assert result.returncode == code, (result.returncode, result.stderr[:100])
-    assert result.stdout.endswith(b"\n") and len(result.stdout.splitlines()) == 1
+    assert result.stdout.endswith(b"\n") and len(result.stdout.splitlines()) == 1, (result.stdout[:400], result.stderr[:600])
     return decode(result.stdout)
 
 

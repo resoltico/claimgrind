@@ -12,6 +12,7 @@ open Microsoft.AspNetCore.Connections
 open Microsoft.AspNetCore.Connections.Features
 open Microsoft.AspNetCore.Http
 open Microsoft.AspNetCore.Http.Features
+open Microsoft.Extensions.Primitives
 open ClaimGrind.Wire
 
 module internal HealthConnection =
@@ -29,6 +30,76 @@ module WriterTransport =
     /// The front's request correlation, recorded by the writer's request log.
     [<Literal>]
     let ForwardedRequestHeader = "ClaimGrind-Forwarded-Request"
+
+    /// The request headers the client sent as more than one field line. HttpClient writes several
+    /// values as one comma-joined line, which the writer would read as one invalid value; the
+    /// front states the original lines here and the writer restores them before any check.
+    [<Literal>]
+    let ForwardedFieldLinesHeader = "ClaimGrind-Forwarded-Field-Lines"
+
+    /// The front's header limit, Kestrel's default made explicit, and the writer's. A relayed
+    /// header line costs its name (at least 6 bytes), its value v and Kestrel's count; the writer
+    /// receives the joined value (v + 2) and its base64 statement (at most 4v/3 + 5), under 7/3
+    /// of what the front admitted, so a request the front admits never meets the writer's limit.
+    let frontHeaderBytes = 32 * 1024
+    let writerHeaderBytes = 3 * frontHeaderBytes
+
+    /// `name=base64;base64,name=...`. Header names are tokens, which hold none of `=`, `;` or
+    /// `,`, and base64 holds none of `;` or `,`. Values are UTF-8, as Kestrel decodes them.
+    module internal FieldLines =
+        let encode (headers: (string * string array) list) =
+            headers
+            |> List.map (fun (name, values) ->
+                name
+                + "="
+                + (values
+                   |> Array.map (fun value ->
+                       Convert.ToBase64String(Text.Encoding.UTF8.GetBytes value))
+                   |> String.concat ";"))
+            |> String.concat ","
+
+        let decode (text: string) =
+            try
+                text.Split ','
+                |> Array.map (fun entry ->
+                    match entry.Split('=', 2) with
+                    | [| name; values |] when name.Length > 0 ->
+                        let values =
+                            values.Split ';'
+                            |> Array.map (fun value ->
+                                Text.Encoding.UTF8.GetString(Convert.FromBase64String value))
+
+                        if values.Length < 2 then None else Some(name, values)
+                    | _ -> None)
+                |> fun entries ->
+                    if Array.forall Option.isSome entries then
+                        Some(entries |> Array.choose id |> List.ofArray)
+                    else
+                        None
+            with :? FormatException ->
+                None
+
+        /// The front sends each repeated header as its lines joined with ", " beside the
+        /// statement. The writer restores the lines only when every named header arrived once,
+        /// exactly as that join, as HTTP trims it, so the statement can split only what was
+        /// received.
+        let restore
+            (received: string -> string array option)
+            (statement: (string * string array) list)
+            =
+            let names = statement |> List.map (fst >> _.ToLowerInvariant())
+
+            if List.length (List.distinct names) <> List.length names then
+                None
+            elif
+                statement
+                |> List.forall (fun (name, lines) ->
+                    // Kestrel trims the optional whitespace around a field value.
+                    received name = Some [| String.Join(", ", lines).Trim([| ' '; '\t' |]) |])
+            then
+                Some statement
+            else
+                None
 
     let private hopHeaders =
         set
@@ -253,16 +324,36 @@ module WriterTransport =
                 | true, address -> Some address
                 | _ -> None)
 
-        match client with
-        | None ->
-            context.Response.StatusCode <- StatusCodes.Status400BadRequest
-            Task.CompletedTask
-        | Some address ->
+        let received (name: string) =
+            match context.Request.Headers.TryGetValue name with
+            | true, values -> Some(values.ToArray() |> Array.map string)
+            | false, _ -> None
+
+        let fieldLines =
+            match context.Request.Headers.TryGetValue ForwardedFieldLinesHeader with
+            | false, _ -> Some []
+            | true, values when values.Count = 1 ->
+                values[0]
+                |> Option.ofObj
+                |> Option.bind FieldLines.decode
+                |> Option.bind (FieldLines.restore received)
+            | true, _ -> None
+
+        match client, fieldLines with
+        | Some address, Some fieldLines ->
             context.Request.Scheme <- Uri.UriSchemeHttps
             context.Request.Host <- HostString(origin.Authority)
             context.Connection.RemoteIpAddress <- address
             context.Request.Headers.Remove ForwardedClientHeader |> ignore
+            context.Request.Headers.Remove ForwardedFieldLinesHeader |> ignore
+
+            for name, values in fieldLines do
+                context.Request.Headers[name] <- StringValues values
+
             next.Invoke context
+        | _ ->
+            context.Response.StatusCode <- StatusCodes.Status400BadRequest
+            Task.CompletedTask
 
     /// Writer middleware: every later check and route sees the decoded path, so a target that is
     /// not already in that form is refused before any of them.
@@ -352,14 +443,17 @@ module WriterTransport =
             deadline.CancelAfter AdmissionPolicy.relayDeadline
 
             // The front's ceiling is the largest body the writer admits on this route; the writer
-            // applies the exact limit, in its own gate order.
-            if
-                HttpMethods.IsPost request.Method
-                && request.Path.Value = AttachmentTransport.uploadPath
-            then
-                HttpBody.setTransportLimit
-                    (AttachmentTransport.maximumUploadBytes Limits.MaximumRequestBytes)
-                    context
+            // applies the exact limit, in its own gate order. A chunked body is counted by the
+            // writer alone, because Kestrel counts chunk syntax toward the transport limit.
+            HttpBody.setTransportLimit
+                (if
+                     HttpMethods.IsPost request.Method
+                     && request.Path.Value = AttachmentTransport.uploadPath
+                 then
+                     AttachmentTransport.maximumUploadBytes Limits.MaximumRequestBytes
+                 else
+                     Limits.MaximumRequestBytes)
+                context
 
             use message =
                 new HttpRequestMessage(
@@ -374,14 +468,30 @@ module WriterTransport =
                 content.Headers.ContentLength <- request.ContentLength
                 message.Content <- content
 
+            let repeated = ResizeArray()
+
             for KeyValue(name, values) in request.Headers do
                 if relaysRequestHeader name then
                     let values = values.ToArray() |> Array.map string
 
-                    if not (message.Headers.TryAddWithoutValidation(name, values)) then
-                        match message.Content with
-                        | null -> ()
-                        | content -> content.Headers.TryAddWithoutValidation(name, values) |> ignore
+                    // One value, joined here: HttpClient's own join differs by header.
+                    let value = String.Join(", ", values)
+
+                    let added =
+                        message.Headers.TryAddWithoutValidation(name, value)
+                        || (match message.Content with
+                            | null -> false
+                            | content -> content.Headers.TryAddWithoutValidation(name, value))
+
+                    if added && values.Length > 1 then
+                        repeated.Add(name, values)
+
+            if repeated.Count > 0 then
+                message.Headers.TryAddWithoutValidation(
+                    ForwardedFieldLinesHeader,
+                    FieldLines.encode (List.ofSeq repeated)
+                )
+                |> ignore
 
             let client' =
                 context.Connection.RemoteIpAddress

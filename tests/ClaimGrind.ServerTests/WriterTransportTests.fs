@@ -47,6 +47,8 @@ let private startWriter
         builder.Logging.ClearProviders() |> ignore
 
         builder.WebHost.ConfigureKestrel(fun options ->
+            options.Limits.MaxRequestHeadersTotalSize <- WriterTransport.writerHeaderBytes
+
             options.ListenUnixSocket(
                 socket,
                 fun listen -> listen.Use(WriterTransport.admitPeer sink peer) |> ignore
@@ -105,6 +107,13 @@ let private startWriter
                                     |> Seq.map (fun name -> name.ToLowerInvariant())
                                     |> Seq.sort
                                     |> Seq.toArray
+                                // Each header's field lines, as the writer's checks read them.
+                                lines =
+                                    request.Headers
+                                    |> Seq.map (fun pair ->
+                                        pair.Key.ToLowerInvariant(),
+                                        pair.Value.ToArray() |> Array.map string)
+                                    |> dict
                                 forwarded =
                                     WriterTransport.forwardedRequestId context |> Option.toObj
                             |}
@@ -131,6 +140,7 @@ let private startFrontWith
         | Some(limit, protocols) ->
             builder.WebHost.ConfigureKestrel(fun options ->
                 options.Limits.MaxRequestBodySize <- Nullable limit
+                options.Limits.MaxRequestHeadersTotalSize <- WriterTransport.frontHeaderBytes
                 options.Listen(IPAddress.Loopback, 0, fun listen -> listen.Protocols <- protocols))
             |> ignore
 
@@ -260,16 +270,64 @@ let private challenge =
 let private oversizedBody =
     testTask "a body over the front's limit is refused as too large, not as a host failure" {
         do!
-            withPairOn (Some(1024L, http1)) (self ()) (fun http _ _ ->
-                task {
-                    use content = new ByteArrayContent(Array.zeroCreate<byte> 65536)
-                    content.Headers.ContentType <- Headers.MediaTypeHeaderValue "application/json"
-                    use! response = http.PostAsync("/api/echo", content)
-                    let! body = response.Content.ReadAsStringAsync()
+            withPairOn
+                (Some(int64 Limits.MaximumRequestBytes, http1))
+                (self ())
+                (fun http _ served ->
+                    task {
+                        use content =
+                            new ByteArrayContent(
+                                Array.zeroCreate<byte>(Limits.MaximumRequestBytes + 1)
+                            )
 
-                    Expect.equal (int response.StatusCode) 413 body
-                    Expect.stringContains body "BODY_TOO_LARGE" "The declared refusal"
-                })
+                        content.Headers.ContentType <-
+                            Headers.MediaTypeHeaderValue "application/json"
+
+                        use! response = http.PostAsync("/api/echo", content)
+                        let! body = response.Content.ReadAsStringAsync()
+
+                        Expect.equal (int response.StatusCode) 413 body
+                        Expect.stringContains body "BODY_TOO_LARGE" "The declared refusal"
+
+                        Expect.equal
+                            served.Value
+                            0
+                            "The front refuses a declared length over the route's ceiling"
+                    })
+    }
+
+/// Kestrel counts HTTP/1 chunk syntax toward its body limit, so the front leaves a chunked
+/// body to the writer, which counts the entity bytes.
+let private chunkedBodyAtLimit =
+    testTask "a chunked body of the request limit reaches the writer whole" {
+        do!
+            withPairOn
+                (Some(int64 Limits.MaximumRequestBytes, http1))
+                (self ())
+                (fun http _ served ->
+                    task {
+                        let body = Array.create Limits.MaximumRequestBytes (byte ' ')
+                        use content = new StreamContent(new MemoryStream(body))
+
+                        content.Headers.ContentType <-
+                            Headers.MediaTypeHeaderValue "application/json"
+
+                        use request =
+                            new HttpRequestMessage(HttpMethod.Post, "/api/echo", Content = content)
+
+                        request.Headers.TransferEncodingChunked <- Nullable true
+                        use! response = http.SendAsync request
+                        let! reply = response.Content.ReadAsStringAsync()
+
+                        Expect.equal (int response.StatusCode) 200 reply
+                        Expect.equal served.Value 1 "The writer served it"
+                        use document = JsonDocument.Parse reply
+
+                        Expect.equal
+                            (document.RootElement.GetProperty("bodyLength").GetInt64())
+                            (int64 Limits.MaximumRequestBytes)
+                            "Every entity byte"
+                    })
     }
 
 /// Bytes on the wire, because an HTTP client normalizes what it sends.
@@ -318,6 +376,225 @@ let private targetsAsSent =
                         Expect.stringContains reply "ENDPOINT_MISSING" target
 
                     Expect.equal served.Value 1 "No normalized target is served"
+                })
+    }
+
+/// The writer decides a header sent as several field lines (DUPLICATE) apart from one invalid
+/// value, so it must see the lines the client sent, empty ones included.
+let private fieldLinesAsSent =
+    testTask "a header sent as several field lines reaches the writer as those lines" {
+        do!
+            withPairOn (Some(65536L, http1)) (self ()) (fun http _ _ ->
+                task {
+                    let headers =
+                        [
+                            "ClaimGrind-Representation", "DATA", "HUMAN"
+                            "ClaimGrind-Installation",
+                            "00000000-0000-4000-8000-000000000001",
+                            "00000000-0000-4000-8000-000000000002"
+                            "ClaimGrind-Contract", "a", "b"
+                            "Authorization", "Bearer a", "Bearer b"
+                            "Cookie", "a=1", "b=2"
+                            "Accept", "application/json", "text/html"
+                            "Accept-Language", "en", "lv"
+                            "Origin",
+                            "https://claimgrind.example.test:8443",
+                            "https://other.example"
+                            "Sec-Fetch-Site", "same-origin", "cross-site"
+                            "X-ClaimGrind-Antiforgery", "a", "b"
+                        ]
+
+                    for name, first, second in headers do
+                        for lines in
+                            [
+                                [ first; first ]
+                                [ first; second ]
+                                [ ""; first ]
+                                [ first; "" ]
+                                [ first ]
+                            ] do
+                            let fields =
+                                lines
+                                |> List.map (fun value -> $"{name}: {value}\r\n")
+                                |> String.concat ""
+
+                            let! reply =
+                                rawExchange
+                                    (nonNull http.BaseAddress)
+                                    $"GET /api/echo HTTP/1.1\r\nHost: front\r\n{fields}Connection: close\r\n\r\n"
+
+                            let start, finish = reply.IndexOf '{', reply.LastIndexOf '}'
+                            Expect.isGreaterThan start -1 $"{name} {lines}: {reply}"
+
+                            use document =
+                                JsonDocument.Parse(reply.Substring(start, finish - start + 1))
+
+                            let mutable seen = Unchecked.defaultof<JsonElement>
+
+                            Expect.isTrue
+                                (document.RootElement
+                                    .GetProperty("lines")
+                                    .TryGetProperty(name.ToLowerInvariant(), &seen))
+                                $"{name} {lines} reaches the writer"
+
+                            Expect.equal
+                                (seen.EnumerateArray()
+                                 |> Seq.map (fun value -> value.GetString() |> Option.ofObj)
+                                 |> Seq.toList)
+                                (lines |> List.map Some)
+                                $"{name} keeps its field lines {lines}"
+
+                            Expect.isFalse
+                                (document.RootElement
+                                    .GetProperty("lines")
+                                    .TryGetProperty("claimgrind-forwarded-field-lines", &seen))
+                                "The statement of the lines stays between front and writer"
+                })
+    }
+
+let private fieldLineStatement =
+    testCase
+        "the field-line statement round-trips and refuses what the front never writes"
+        (fun () ->
+            let headers =
+                [
+                    "ClaimGrind-Representation", [| ""; "DATA" |]
+                    "Cookie", [| "a=1, b"; "c=;d"; "é" |]
+                ]
+
+            Expect.equal
+                (WriterTransport.FieldLines.decode (WriterTransport.FieldLines.encode headers))
+                (Some headers)
+                "Commas, semicolons, empty and non-ASCII values survive"
+
+            let received (headers: (string * string array) list) (name: string) =
+                headers
+                |> List.tryFind (fun (candidate, _) ->
+                    String.Equals(candidate, name, StringComparison.OrdinalIgnoreCase))
+                |> Option.map snd
+
+            let joined =
+                [
+                    "ClaimGrind-Representation", [| ", DATA" |]
+                    "Cookie", [| "a=1, b, c=;d, é" |]
+                ]
+
+            Expect.equal
+                (WriterTransport.FieldLines.restore (received joined) headers)
+                (Some headers)
+                "The lines restore when each named header arrived once as their join"
+
+            for arrived, statement, case in
+                [
+                    [ "ClaimGrind-Representation", [| "DATA, " |] ],
+                    [ "ClaimGrind-Representation", [| ""; "DATA" |] ],
+                    "a join in another order"
+                    [ "ClaimGrind-Representation", [| "DATA,DATA" |] ],
+                    [ "ClaimGrind-Representation", [| "DATA"; "DATA" |] ],
+                    "another separator"
+                    [],
+                    [ "ClaimGrind-Representation", [| "DATA"; "DATA" |] ],
+                    "a header that is absent"
+                    [ "ClaimGrind-Representation", [| "DATA"; "DATA" |] ],
+                    [ "ClaimGrind-Representation", [| "DATA"; "DATA" |] ],
+                    "a header that arrived as several lines"
+                    [ "ClaimGrind-Representation", [| "DATA, DATA" |] ],
+                    [
+                        "ClaimGrind-Representation", [| "DATA"; "DATA" |]
+                        "claimgrind-representation", [| "DATA"; "DATA" |]
+                    ],
+                    "a header named twice"
+                ] do
+                Expect.isNone
+                    (WriterTransport.FieldLines.restore (received arrived) statement)
+                    $"Refused: {case}"
+
+            for statement in
+                [
+                    ""
+                    "ClaimGrind-Representation=REFUQQ=="
+                    "=REFUQQ==;REFUQQ=="
+                    "a=!;REFUQQ=="
+                    "a"
+                ] do
+                Expect.isNone (WriterTransport.FieldLines.decode statement) $"Refused: {statement}")
+
+/// The statement and the joined values fit the writer's header limit for every request within
+/// the front's: value-heavy lines (the base64 worst case) and many empty lines.
+/// The body of a raw HTTP/1.1 reply, chunked or not.
+let private replyBody (reply: string) =
+    let split = reply.IndexOf "\r\n\r\n"
+    let head, body = reply.Substring(0, split), reply.Substring(split + 4)
+
+    if head.Contains("Transfer-Encoding: chunked", StringComparison.OrdinalIgnoreCase) then
+        let text = Text.StringBuilder()
+        let mutable rest = body
+        let mutable size = 1
+
+        while size > 0 do
+            let line = rest.IndexOf "\r\n"
+            size <- Convert.ToInt32(rest.Substring(0, line), 16)
+            text.Append(rest, line + 2, size) |> ignore
+            rest <- rest.Substring(line + 2 + size + 2)
+
+        text.ToString()
+    else
+        body
+
+/// The statement and the joined values fit the writer's header limit for every request within
+/// the front's: value-heavy lines (the base64 worst case) up to the front's own refusal, and
+/// many empty lines. A refusal before the front's pipeline carries none of its headers.
+let private fieldLinesWithinLimit =
+    testTask "a request within the front's header limit with repeated lines reaches the writer" {
+        do!
+            withPairOn (Some(65536L, http1)) (self ()) (fun http _ served ->
+                task {
+                    // Kestrel admits 100 header lines; Host and Connection take two.
+                    let lines = 97
+                    let heaviest = WriterTransport.frontHeaderBytes / lines
+                    let mutable largestServed = -1
+
+                    for length in [ 0..8..heaviest ] do
+                        let value = String('a', length)
+
+                        let fields =
+                            List.replicate lines $"Accept: {value}\r\n" |> String.concat ""
+
+                        let before = served.Value
+
+                        let! reply =
+                            rawExchange
+                                (nonNull http.BaseAddress)
+                                $"GET /api/echo HTTP/1.1\r\nHost: front\r\n{fields}Connection: close\r\n\r\n"
+
+                        let status = reply.Substring(0, 12)
+
+                        if status = "HTTP/1.1 200" then
+                            largestServed <- length
+                            Expect.equal served.Value (before + 1) "The writer served it"
+                            use document = JsonDocument.Parse(replyBody reply)
+
+                            Expect.equal
+                                (document.RootElement
+                                    .GetProperty("lines")
+                                    .GetProperty("accept")
+                                    .GetArrayLength())
+                                lines
+                                $"Every line of {length} bytes reaches the writer"
+                        else
+                            Expect.equal status "HTTP/1.1 431" $"{length} bytes: {status}"
+
+                            Expect.isFalse
+                                (reply.Contains(
+                                    "X-Content-Type-Options",
+                                    StringComparison.OrdinalIgnoreCase
+                                ))
+                                $"Only the front refuses, before its pipeline: {length} bytes"
+
+                    Expect.isGreaterThan
+                        largestServed
+                        (heaviest * 9 / 10)
+                        "The bound is exercised near the front's limit"
                 })
     }
 
@@ -639,8 +916,12 @@ let tests =
             refusedCallback
             challenge
             oversizedBody
+            chunkedBodyAtLimit
             targetRules
             targetsAsSent
+            fieldLinesAsSent
+            fieldLineStatement
+            fieldLinesWithinLimit
             streamedHttp2Body
             refusedPeer
             directWithoutFront
