@@ -738,6 +738,9 @@ Take PostgreSQL physical base backups with continuous WAL archiving. Configure a
 archiving before the first base backup. Retain each usable base backup and its continuous WAL
 sequence from the start of the backup through the intended recovery point. Protect the archive
 and retain PostgreSQL configuration, identity state and the key ring with the recovery material.
+The evaluation stack imports its realm file once and deletes it: an identity database lost without
+a backup keeps the identity service unhealthy, naming the missing realm, and needs a new
+[evaluation configuration](getting-started.md#stop-and-retain-data).
 See the PostgreSQL documentation on [base backups](https://www.postgresql.org/docs/19/app-pgbasebackup.html)
 and [continuous archiving](https://www.postgresql.org/docs/19/continuous-archiving.html).
 

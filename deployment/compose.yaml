@@ -204,6 +204,8 @@ services:
         read_only: true
         bind:
           create_host_path: false
+    # Ready, then the realm: Keycloak reports ready with an empty identity database, so the realm
+    # probe (once per container start; /tmp is a tmpfs) keeps a lost realm from starting the writer.
     healthcheck:
       test:
         - CMD
@@ -213,9 +215,14 @@ services:
           exec 3<>/dev/tcp/127.0.0.1/9000;
           printf 'HEAD /health/ready HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3;
           read -r protocol status remainder <&3;
-          [[ "$$protocol" == HTTP/1.* && "$$status" == 200 ]]
+          [[ "$$protocol" == HTTP/1.* && "$$status" == 200 ]];
+          [[ -e /tmp/claimgrind-realm-present ]] || {
+          java -Xshare:auto -XX:TieredStopAtLevel=1 -Xmx32m -cp /opt/claimgrind/claimgrind-realm-probe.jar RealmProbe
+          https://identity.localhost:${CLAIMGRIND_IDENTITY_PORT:-5444}/realms/claimgrind /etc/claimgrind-identity/ca.pem || exit 1;
+          : >/tmp/claimgrind-realm-present; }
       interval: 2s
-      timeout: 3s
+      # A probe that starts the JVM once per container start: a loaded host needs the margin.
+      timeout: 10s
       retries: 60
       start_period: 30s
     read_only: true

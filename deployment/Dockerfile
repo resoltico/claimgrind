@@ -40,9 +40,18 @@ RUN mkdir /classes \
     && jar --create --file /claimgrind-script-locale.jar -C /classes . -C /locale META-INF \
     && chmod 0644 /claimgrind-script-locale.jar
 
+FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk@sha256:a23dfdaf46f0fed2a5332565fe504fc02cfe0149ca68f6a58722ab96020cf68d AS identity-probe
+COPY --from=source /source/deployment/identity-probe/ /probe/
+RUN mkdir /classes \
+    && javac --release 21 -d /classes /probe/RealmProbe.java \
+    && jar --create --file /claimgrind-realm-probe.jar -C /classes . \
+    && chmod 0644 /claimgrind-realm-probe.jar
+
 FROM keycloak AS identity
 COPY --from=identity-theme /theme /opt/keycloak/themes/claimgrind/login
 COPY --from=identity-locale /claimgrind-script-locale.jar /opt/keycloak/providers/
+# Outside providers/: the healthcheck runs it, Keycloak never loads it.
+COPY --from=identity-probe /claimgrind-realm-probe.jar /opt/claimgrind/
 # Build-time options are fixed here: its own PostgreSQL, health checks, the locale selector and no
 # admin console. The service starts with --optimized and supplies runtime options only.
 RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true --features-disabled=admin,identity-brokering-api,twitter-broker \

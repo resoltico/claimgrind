@@ -1074,3 +1074,30 @@ echo "The packaged server refused a wholly omitted lazy module."
 node "${build_source}/web/e2e/production-image-smoke.mjs" \
   "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${config}/owner-login.password"
 echo "Production template boot, session handshake, lazy entry and viewer checks passed."
+
+# Last, because it discards the identity database: the realm file was consumed by the first
+# import, so an identity database lost under a kept configuration must keep the identity service,
+# and so the writer and the front, from reporting healthy, and say why.
+verify_lost_realm_refused() {
+  local identity status
+  "${compose[@]}" rm --stop --force identity identity-db >/dev/null
+  docker volume rm "${evaluation_project}_identity-data" >/dev/null
+  if "${compose[@]}" up --detach --wait --wait-timeout 300 identity > "${work}/lost-realm.log" 2>&1; then
+    printf 'An identity database without the realm reported healthy.\n' >&2
+    return 1
+  fi
+  identity="$("${compose[@]}" ps --all --quiet identity)"
+  status="$(docker inspect --format '{{.State.Health.Status}}' "${identity}")"
+  if [[ "${status}" != unhealthy ]]; then
+    printf 'The identity service without its realm was %s, not unhealthy.\n' "${status}" >&2
+    return 1
+  fi
+  if ! docker inspect --format '{{range .State.Health.Log}}{{println .Output}}{{end}}' "${identity}" \
+      | grep -Fq 'The identity database holds no claimgrind realm.'; then
+    printf 'The unhealthy identity service did not name the missing realm.\n' >&2
+    return 1
+  fi
+  echo 'An identity database lost under a kept configuration stays unhealthy and names the missing realm.'
+}
+
+verify_lost_realm_refused
