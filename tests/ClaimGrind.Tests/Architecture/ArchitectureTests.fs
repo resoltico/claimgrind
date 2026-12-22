@@ -209,6 +209,18 @@ let private projectEdges () =
         (ProjectReferences.permitted projects "Unknown.Product" Set.empty)
         "A new project requires an explicit boundary policy"
 
+    // Development tooling, such as the ledger seeder, reaches no shipped project's closure.
+    let tooling =
+        Directory.GetFiles(Path.Combine(root, "eng"), "*.fsproj", SearchOption.AllDirectories)
+
+    Expect.isNonEmpty tooling "Development tooling projects are found"
+
+    for path in tooling do
+        for KeyValue(name, _) in projects do
+            Expect.isFalse
+                (ProjectReferences.permitted projects name (Set.singleton (Path.GetFullPath path)))
+                $"{name} cannot reference {Path.GetFileName path}"
+
     importedReference projects
 
 let private serializer () =

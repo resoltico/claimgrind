@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Development tooling: no shipped project or image may reference this project. -->
+  <!-- Server GC as the writer runs it (the Web SDK default), so the audit measurement matches. -->
+  <PropertyGroup><OutputType>Exe</OutputType><ServerGarbageCollection>true</ServerGarbageCollection></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/ClaimGrind.Application/ClaimGrind.Application.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Application.Contracts/ClaimGrind.Application.Contracts.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Domain/ClaimGrind.Domain.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.HostSecurity/ClaimGrind.HostSecurity.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Json/ClaimGrind.Json.fsproj" />
+    <ProjectReference Include="../../src/ClaimGrind.Wire/ClaimGrind.Wire.fsproj" />
+    <PackageReference Include="Npgsql" />
+    <Compile Include="Plan.fs" />
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+</Project>

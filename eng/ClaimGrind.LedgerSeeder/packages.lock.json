@@ -1,0 +1,92 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net11.0": {
+      "FSharp.Core": {
+        "type": "Direct",
+        "requested": "[11.0.102, )",
+        "resolved": "11.0.102",
+        "contentHash": "ID3y/Xrnu9h0Ru9DjpElKngDthlpkRFAosvZIC8nOT7ZSkHwx94PDveovT6ktOKD4VvEEoWnEnamrhRyLANJ2Q=="
+      },
+      "Npgsql": {
+        "type": "Direct",
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "ozQ8GJcEAiW6XSKz2RUpdJDvM4l380BdHx/MRB7QJHL2cTH/0js7f/cisCaYMrZvVUj4/HIW80UjXxI+ikQQzQ=="
+      },
+      "claimgrind.application": {
+        "type": "Project",
+        "dependencies": {
+          "ClaimGrind.Application.Contracts": "[0.2.0, )",
+          "ClaimGrind.Domain": "[0.2.0, )",
+          "ClaimGrind.Json": "[0.2.0, )",
+          "ClaimGrind.RecordFormat": "[0.2.0, )",
+          "FSharp.Core": "[11.0.102, )",
+          "Npgsql": "[11.0.0, )"
+        }
+      },
+      "claimgrind.application.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "ClaimGrind.Domain": "[0.2.0, )",
+          "FSharp.Core": "[11.0.102, )"
+        }
+      },
+      "claimgrind.domain": {
+        "type": "Project",
+        "dependencies": {
+          "FSharp.Core": "[11.0.102, )"
+        }
+      },
+      "claimgrind.hostsecurity": {
+        "type": "Project",
+        "dependencies": {
+          "FSharp.Core": "[11.0.102, )"
+        }
+      },
+      "claimgrind.json": {
+        "type": "Project",
+        "dependencies": {
+          "FSharp.Core": "[11.0.102, )"
+        }
+      },
+      "claimgrind.presentation": {
+        "type": "Project",
+        "dependencies": {
+          "ClaimGrind.Application.Contracts": "[0.2.0, )",
+          "ClaimGrind.Domain": "[0.2.0, )",
+          "ClaimGrind.Json": "[0.2.0, )",
+          "FSharp.Core": "[11.0.102, )"
+        }
+      },
+      "claimgrind.recordformat": {
+        "type": "Project",
+        "dependencies": {
+          "ClaimGrind.Domain": "[0.2.0, )",
+          "ClaimGrind.Json": "[0.2.0, )",
+          "ClaimGrind.ValueFormat": "[0.2.0, )",
+          "FSharp.Core": "[11.0.102, )"
+        }
+      },
+      "claimgrind.valueformat": {
+        "type": "Project",
+        "dependencies": {
+          "ClaimGrind.Domain": "[0.2.0, )",
+          "ClaimGrind.Json": "[0.2.0, )",
+          "FSharp.Core": "[11.0.102, )"
+        }
+      },
+      "claimgrind.wire": {
+        "type": "Project",
+        "dependencies": {
+          "ClaimGrind.Application.Contracts": "[0.2.0, )",
+          "ClaimGrind.Domain": "[0.2.0, )",
+          "ClaimGrind.Json": "[0.2.0, )",
+          "ClaimGrind.Presentation": "[0.2.0, )",
+          "ClaimGrind.ValueFormat": "[0.2.0, )",
+          "FSharp.Core": "[11.0.102, )"
+        }
+      }
+    }
+  }
+}

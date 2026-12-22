@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Check the built server image's runtime contract: Alpine musl ASP.NET runtime with full ICU,
 # time-zone data and CA certificates; an explicit non-root user; and a DLL-only payload started
-# by dotnet. Pass the expected OCI architecture to check it too.
+# by dotnet, with no development tooling from eng/. Pass the expected OCI architecture to check
+# it too.
 set -euo pipefail
 image="${1:?Usage: bash eng/check-server-image.sh IMAGE [ARCHITECTURE]}"
 architecture="${2:-}"
@@ -25,10 +26,14 @@ case ";${environment}" in
   *) ;;
 esac
 
+# Development tooling projects, such as the ledger seeder, by assembly name.
+tooling="$(cd "$(dirname "${BASH_SOURCE[0]}")" && find . -mindepth 2 -maxdepth 2 -name '*.fsproj' -exec basename {} .fsproj \; | sort | tr '\n' ' ')"
+[[ -n "${tooling}" ]] || fail "no development tooling projects were found to exclude"
+
 # Inspect the contents as the image user. The root filesystem stays writable here so that the
 # writability check observes ownership and modes rather than the deployments' read-only mount.
 docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
-  --entrypoint /bin/sh "${image}" -euc '
+  --env "CLAIMGRIND_TOOLING=${tooling}" --entrypoint /bin/sh "${image}" -euc '
     test -f /etc/alpine-release
     test -e "/lib/ld-musl-$(uname -m).so.1"
     test "$(id -u)" = 1654
@@ -45,6 +50,14 @@ docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
       printf "Expected exactly one SOURCE.tar.gz at /app/wwwroot/SOURCE.tar.gz.\nFound:\n%s\n" "${source_archives}" >&2
       exit 1
     fi
+    for name in ${CLAIMGRIND_TOOLING}; do
+      # Directories the image user cannot read are skipped; the payload under /app is readable.
+      found="$(find / -xdev -name "${name}.*" 2>/dev/null || true)"
+      if [ -n "${found}" ]; then
+        printf "Development tooling in the image:\n%s\n" "${found}" >&2
+        exit 1
+      fi
+    done
     # The image user reads every delivered path, cannot change the payload, and finds no native
     # executable or library in a DLL-only payload.
     find /app | while IFS= read -r path; do
