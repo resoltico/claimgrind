@@ -19,6 +19,11 @@ unset COMPOSE_ENV_FILES COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES
 # The slow-client probe's interpreter; it runs on the front's network, so the front sees it as
 # another client than this host.
 probe_image="python:3.15.3-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b"
+# Fetched once by its digest, as Compose fetches the stack's images; every probe run then uses only
+# that local image.
+if ! docker image inspect "${probe_image}" >/dev/null 2>&1; then
+  docker pull --quiet "${probe_image}" >/dev/null
+fi
 postgres_image="$(sed -nE 's/^[[:space:]]+image: (postgres:[^[:space:]]+)$/\1/p' "${root}/deployment/compose.yaml" | sort -u)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/claimgrind-smoke.XXXXXXXX")"
 config="${work}/config"
