@@ -388,7 +388,7 @@ let private uploadPastDeadline =
                     Expect.equal
                         (interruption entry)
                         (Some "TransferDeadline")
-                        "The front's record"
+                        ("The front's record: " + string entry)
 
                     Expect.isFalse
                         ((log ()).Contains "\"kind\":\"exception\"")
@@ -446,7 +446,7 @@ let private downloadPastDeadline =
                     Expect.equal
                         (interruption entry)
                         (Some "TransferDeadline")
-                        "The front's record"
+                        ("The front's record: " + string entry)
 
                     Expect.isFalse
                         ((log ()).Contains "\"kind\":\"exception\"")

@@ -456,9 +456,6 @@ module WriterTransport =
 
             let started = Diagnostics.Stopwatch.GetTimestamp()
 
-            let expired () =
-                transfer && Diagnostics.Stopwatch.GetElapsedTime started >= transferDeadline
-
             use deadline =
                 CancellationTokenSource.CreateLinkedTokenSource context.RequestAborted
 
@@ -468,6 +465,13 @@ module WriterTransport =
                 else
                     AdmissionPolicy.relayDeadline
             )
+
+            // The deadline timer can fire a little before the stopwatch reaches the deadline, so
+            // either one marks the transfer expired; a client that left is classified before this.
+            let expired () =
+                transfer
+                && (deadline.IsCancellationRequested
+                    || Diagnostics.Stopwatch.GetElapsedTime started >= transferDeadline)
 
             // The front's ceiling is the largest body the writer admits on this route; the writer
             // applies the exact limit, in its own gate order. A chunked body is counted by the
