@@ -117,6 +117,21 @@ let private stalledForwardBounded () =
         | other -> failtestf "The last stalled start fails with its timeout: %A" other
     }
 
+/// The replacement starts on the volume its stalled predecessor initialized.
+let private stalledSeedReplaced () =
+    task {
+        let mutable built = 0
+
+        let! volume =
+            PostgresFixture.createSeedWith (fun volume ->
+                built <- built + 1
+
+                PostgresFixture.seedContainer (if built = 1 then forwardStalled else id) volume)
+
+        do! volume.DisposeAsync().AsTask()
+        Expect.equal built 2 "The stalled seed is replaced once, and the replacement completes it"
+    }
+
 let private otherFailureNotReplaced () =
     task {
         let! built, outcome =
@@ -195,6 +210,9 @@ let tests =
             testCaseAsync
                 "a host forward that stays stalled is replaced at most twice"
                 (async { do! stalledForwardBounded () |> Async.AwaitTask })
+            testCaseAsync
+                "a stalled seed container is replaced on the volume it initialized"
+                (async { do! stalledSeedReplaced () |> Async.AwaitTask })
             testCaseAsync
                 "a readiness timeout before the host path is not replaced"
                 (async { do! otherFailureNotReplaced () |> Async.AwaitTask })

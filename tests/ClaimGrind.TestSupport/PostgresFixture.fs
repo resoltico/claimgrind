@@ -317,14 +317,13 @@ let private builder () =
 let private fixtureContainer (configure: PostgreSqlBuilder -> PostgreSqlBuilder) =
     builder().WithTmpfsMount(dataRoot) |> configure |> _.Build()
 
-
 /// A fixture container built with an extra configuration, for readiness tests.
 let internal configured configure = fixtureContainer configure
 
 let private durable (builder: PostgreSqlBuilder) =
     builder.WithCommand("-c", "fsync=on", "-c", "synchronous_commit=on")
 
-
+/// A broken diagnostic sink must not bypass owned cleanup or replace setup failure.
 let private diagnostic (write: unit -> unit) =
     try
         write ()
@@ -401,10 +400,9 @@ let internal startReadyWith (token: CancellationToken) (build: unit -> Task<Post
 let internal startReady build =
     startReadyWith CancellationToken.None build
 
-/// A recovery-witness container that starts through the same path as store fixtures, so a
-/// container whose host forward never answers is replaced. Created unstarted; provisioning
-/// starts it.
-let private createSeed () =
+/// Initializes the volume every fixture's data directory is copied from, in a container that
+/// `build` makes for the volume's name.
+let internal createSeedWith (build: string -> PostgreSqlContainer) =
     task {
         let volume =
             VolumeBuilder()
@@ -416,9 +414,7 @@ let private createSeed () =
             do! volume.CreateAsync()
             // Every fixture shares the seed, so a stalled host forward is replaced here as for any
             // owned container rather than failing the whole run.
-            let! started, _ =
-                startReady (fun () ->
-                    Task.FromResult(builder().WithVolumeMount(volume.Name, dataRoot).Build()))
+            let! started, _ = startReady (fun () -> Task.FromResult(build volume.Name))
 
             use seed = started
             do! seed.StopAsync()
@@ -438,7 +434,10 @@ let private createSeed () =
             return raise error
     }
 
-let private seed = lazy (createSeed ())
+let internal seedContainer (configure: PostgreSqlBuilder -> PostgreSqlBuilder) (volume: string) =
+    builder().WithVolumeMount(volume, dataRoot) |> configure |> _.Build()
+
+let private seed = lazy (createSeedWith (seedContainer (fun builder -> builder)))
 
 let private seededFixture configure =
     task {
@@ -547,7 +546,9 @@ let private admittedDatabase
         Installation = installation
     }
 
-/// A broken diagnostic sink must not bypass owned cleanup or replace setup failure.
+/// A recovery-witness container that starts through the same path as store fixtures, so a
+/// container whose host forward never answers is replaced. Created unstarted; provisioning
+/// starts it.
 type WitnessContainer() =
     let mutable current: PostgreSqlContainer option = None
 
