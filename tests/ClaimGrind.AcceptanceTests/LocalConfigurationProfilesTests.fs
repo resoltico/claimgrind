@@ -73,6 +73,20 @@ let private configure root path environment =
         ]
         environment
 
+/// The pinned PostgreSQL image setup itself runs to hand each directory to its service user, so it
+/// is local once setup has run.
+let private setupImage root =
+    use source =
+        JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root, "db/postgresql-baseline.json")))
+
+    let targets = source.RootElement.GetProperty "supportedMajors"
+    targets[0].GetProperty("containerImage").GetString() |> nonNull
+
+let private configurationMount (configuration: string) =
+    "type=bind,\"source="
+    + configuration.Replace("\"", "\"\"")
+    + "\",target=/config"
+
 let private restoreOwnership root configuration =
     if Directory.Exists configuration then
         let identifier flag =
@@ -83,16 +97,8 @@ let private restoreOwnership root configuration =
 
             Encoding.UTF8.GetString(result.StandardOutput).Trim() |> UInt32.Parse |> string
 
-        use source =
-            JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root, "db/postgresql-baseline.json")))
-
-        let targets = source.RootElement.GetProperty "supportedMajors"
-        let image = targets[0].GetProperty("containerImage").GetString() |> nonNull
-
-        let mount =
-            "type=bind,\"source="
-            + configuration.Replace("\"", "\"\"")
-            + "\",target=/config"
+        let image = setupImage root
+        let mount = configurationMount configuration
 
         let owner = identifier "-u" + ":" + identifier "-g"
 
@@ -168,9 +174,38 @@ let private trusted profile =
              && line.TrimEnd().EndsWith("C,,", StringComparison.Ordinal)))
         "The actual isolated certificate database has SSL CA trust C,,"
 
+/// A leaf's public certificate. Setup hands each service directory to that service's user, and no
+/// other user may list it, so the certificate is read as root in the pinned setup image, with no
+/// network and the configuration mounted read-only.
+let private publicLeaf root configuration (directory: string) =
+    let result =
+        run
+            "docker"
+            [
+                "run"
+                "--rm"
+                "--pull"
+                "never"
+                "--network"
+                "none"
+                "--read-only"
+                "--mount"
+                configurationMount configuration + ",readonly"
+                "--user"
+                "0"
+                "--entrypoint"
+                "/bin/cat"
+                setupImage root
+                "/config/" + directory + "/server.pem"
+            ]
+            Map.empty
+
+    Expect.equal result.ExitCode 0 $"The {directory} leaf is readable by its service's owner"
+    result.StandardOutput
+
 /// The evaluation CA can vouch only for the stack: localhost with its subdomains, and exactly
 /// `postgres` and `witness`. Its signing key is gone once setup finishes.
-let private caScope configuration =
+let private caScope root configuration =
     let ca = Path.Combine(configuration, "ca.pem")
 
     Expect.isFalse (File.Exists(Path.Combine(configuration, "ca.key"))) "Setup deletes the CA key"
@@ -203,6 +238,16 @@ let private caScope configuration =
         ]
         "The CA is limited to the stack names"
 
+    let leaves = Directory.CreateTempSubdirectory("claimgrind-local-leaves-")
+
+    let leaf directory =
+        let path = Path.Combine(leaves.FullName, directory + ".pem")
+
+        if not (File.Exists path) then
+            File.WriteAllBytes(path, publicLeaf root configuration directory)
+
+        path
+
     let validates directory name =
         let result =
             run
@@ -215,26 +260,29 @@ let private caScope configuration =
                     "sslserver"
                     "-verify_hostname"
                     name
-                    Path.Combine(configuration, directory, "server.pem")
+                    leaf directory
                 ]
                 Map.empty
 
         result.ExitCode = 0
 
-    for directory, name, other in
-        [
-            "postgres", "postgres", "witness"
-            "witness", "witness", "postgres"
-            "identity", "identity.localhost", "localhost"
-            "front", "localhost", "identity.localhost"
-        ] do
-        Expect.isTrue (validates directory name) $"The {directory} leaf validates for {name}"
+    try
+        for directory, name, other in
+            [
+                "postgres", "postgres", "witness"
+                "witness", "witness", "postgres"
+                "identity", "identity.localhost", "localhost"
+                "front", "localhost", "identity.localhost"
+            ] do
+            Expect.isTrue (validates directory name) $"The {directory} leaf validates for {name}"
 
-        Expect.isFalse
-            (validates directory other)
-            $"The {directory} leaf does not validate for {other}"
+            Expect.isFalse
+                (validates directory other)
+                $"The {directory} leaf does not validate for {other}"
+    finally
+        leaves.Delete true
 
-let private generated _ configuration (result: BoundedProcessResult) =
+let private generated repository configuration (result: BoundedProcessResult) =
     Expect.isSome
         (executable "certutil")
         "Install NSS certutil to qualify isolated profile creation"
@@ -296,7 +344,7 @@ let private generated _ configuration (result: BoundedProcessResult) =
             (Path.Combine(configuration, "ca.pem"))
             "Exact quoted public CA path"
 
-    caScope configuration
+    caScope repository configuration
 
 let private missing _ configuration (result: BoundedProcessResult) =
     Expect.isFalse
