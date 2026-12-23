@@ -1167,7 +1167,7 @@ let private refusedAsAnchor (checkedTrail: Result<unit, VerificationDivergence>)
 /// A recent row after a deleted witnessed position is no pruning boundary.
 let private deletionPastAnchorRefused =
     async {
-        let now = DateTimeOffset.UtcNow
+        let now = VerificationSupport.storedInstant DateTimeOffset.UtcNow
         let! verifies, checkedTrail = pastAnchor now now |> Async.AwaitTask
         Expect.isTrue verifies "The remaining row is authentic"
         refusedAsAnchor checkedTrail "Rows deleted past the witness's position are named"
