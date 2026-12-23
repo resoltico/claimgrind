@@ -168,11 +168,30 @@ let private inProcess services (tally: Tally) =
                             failwithf "The synthetic %s frame does not decode: %A" name problem
                         | Ok submission -> submission
 
-                    let! reply =
+                    let execute () =
                         Service.Disclosure.executeSubmission
                             services
                             submission
                             CancellationToken.None
+
+                    let! reply = execute ()
+
+                    // A recorded change the witness has not anchored yet is sent once more after
+                    // the stated delay, as the CLI and Web client do; the reply confirms it.
+                    let! reply =
+                        match reply.Value.Outcome with
+                        | ExecuteResult.CommittedUnanchored ->
+                            task {
+                                do!
+                                    Task.Delay(
+                                        TimeSpan.FromSeconds(
+                                            float ApplicationReplyHttp.unwitnessedRetryAfterSeconds
+                                        )
+                                    )
+
+                                return! execute ()
+                            }
+                        | _ -> Task.FromResult reply
 
                     match reply.Value.Outcome with
                     | ExecuteResult.Accepted _ -> tally.Accepted name
