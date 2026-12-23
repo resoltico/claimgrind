@@ -213,7 +213,7 @@ import sys
 import unittest
 
 sys.path.insert(0, "eng")
-suites = [unittest.defaultTestLoader.loadTestsFromName(name) for name in ("test_versioning", "test_native_completion")]
+suites = [unittest.defaultTestLoader.loadTestsFromName(name) for name in ("test_versioning", "test_native_completion", "test_embargo_hook")]
 if any(suite.countTestCases() == 0 for suite in suites):
     sys.exit("A required engineering test module is empty.")
 result = unittest.TextTestRunner().run(unittest.TestSuite(suites))
@@ -267,7 +267,7 @@ frontend() {
 workflows() {
   local script
   local -a scripts=()
-  for script in eng/*.sh deployment/*.sh; do
+  for script in eng/*.sh eng/hooks/* deployment/*.sh; do
     if [[ -f "${script}" ]]; then scripts+=("${script}"); fi
   done
   python3 eng/test_ci.py

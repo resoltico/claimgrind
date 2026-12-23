@@ -1,0 +1,13 @@
+#!/bin/sh
+# Refuse every push from a clone that holds an embargoed security fix, except to an
+# advisory's temporary private fork. See docs/contributing.md#security-releases.
+marker="$(git rev-parse --git-common-dir)/embargo"
+case "$2" in
+  *-ghsa-????-????-????|*-ghsa-????-????-????.git) exit 0 ;;
+  *) ;;
+esac
+if [ -e "${marker}" ]; then
+  echo "Push refused: ${marker} marks an embargoed security fix in this clone." >&2
+  echo "Push only to the advisory's temporary private fork, and follow the security release sequence in docs/contributing.md." >&2
+  exit 1
+fi

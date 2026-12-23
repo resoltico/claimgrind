@@ -75,18 +75,18 @@
 - A person's `authorityVersion` comes from authenticated history, so rewritten stored grant values no longer move it.
 - Evaluation CAs admit only `localhost` with its subdomains and exactly `postgres` and `witness`, last 31 days, and lose their key once setup ends or fails.
 - The evaluation realm temporarily locks accounts after repeated failed logins and disables full scope on its clients.
-- Access, the last-Owner check, assignee choices and digest delivery follow accepted history; altered `actors` or `grants` rows fail the request instead of granting access.
+- Access, the last-Owner check, assignee choices and digest delivery follow accepted history; altered `actors` or `grants` rows fail the request instead of granting access (GHSA-vqpf-mg96-4q4m).
 - Storage refuses a grant row unless the accepted change of the same person it cites records that grant.
 - Reading a person checks that each accepted change was made by someone who then had the authority, as `verify` does.
 - Provisioning the first Owner checks accepted history, not the `actors` rows, for anyone already registered.
-- Every ledger entry is signed with a key pinned at initialization; storage refuses unsealed appends and reads and `verify` refuse unsigned entries.
+- Every ledger entry is signed with a key pinned at initialization; storage refuses unsealed appends and reads and `verify` refuse unsigned entries (GHSA-vqpf-mg96-4q4m).
 - The server image and both Compose profiles disable .NET crash dumps, core files and the diagnostics socket, so no dump of process memory carries case data.
 - Before it is ready, the writer checks that its disclosure trail still holds the newest position the recovery witness anchored, and reports `DISCLOSURE_ANCHOR` if not.
 - The recovery witness refuses to update, delete or truncate its restore activation records, even for its owner role, as for corrections.
 - The writer logs `IDENTITY_TRUST_LOST` with its cause, such as `ISSUER_CHANGED` or `DISCOVERY_NOT_FOUND`, when issuer discovery or keys it trusted are refused.
 - The runtime database login can no longer append operator operations or entries without an acting person, clear erased contents directly, or move the expiry frontier past the present.
 - Each ledger entry records the database login that appended it.
-- The schema owner cannot log in, and administration uses a login that owns nothing, so neither login can change the schema, disable guards or read the seal key.
+- The schema owner cannot log in, and administration uses a login that owns nothing, so neither login can change the schema, disable guards or read the seal key (GHSA-cqm8-p725-pg74).
 - Replacing the pinned ledger public key without the master key now stops the installation opening.
 - Register, witness and restore-provider functions search `pg_temp` last, and functions added later grant `PUBLIC` nothing.
 - After runtime credential exposure, verify under maintenance; a `SIGNATURE`, `LEDGER_ATTRIBUTION`, `STATE_SEQUENCE` or `DISCLOSURE_*` finding needs a restore from a pre-exposure backup.
@@ -96,16 +96,16 @@
 - One client address (an IPv4 address or IPv6 /64) can hold at most 32 of the front's 256 request slots, so one host cannot make the service busy for others.
 - The front drops connections whose headers take over 10 seconds or whose body arrives slower than 1,024 bytes a second, and sign-in limits apply per client address.
 - The writer logs `PEER_SHARES_WRITER_USER` at startup when its front runs as the writer's own user, which can read every writer key.
-- Disclosure events are signed and sealed over their content, position and previous hash; `verify` reports one added, changed or removed inside the chain, even re-linked, as `DISCLOSURE_TRAIL`.
+- Disclosure events are signed and sealed over their content, position and previous hash; `verify` reports one added, changed or removed, even re-linked, as `DISCLOSURE_TRAIL` (GHSA-2fvc-wcmx-h922).
 - The recovery witness keeps every acknowledged disclosure position; `verify` reports a trail that lacks or changed one as `DISCLOSURE_ANCHOR`.
-- The writer key ring is encrypted at rest under the installation data key; a plaintext key planted in the directory is ignored, not used.
+- The writer key ring is encrypted at rest under the installation data key; a plaintext key planted in the directory is ignored, not used (GHSA-2fvc-wcmx-h922).
 - Every actor-bound request logs its resolved requester through one shared composition; no route can omit it.
 - The writer checks people and role assignments against history at startup and every few minutes, and verifies fully each day; a divergence is recorded once per pause and pauses writes.
 - Every recovery-witness acknowledgement anchors the ledger head; a register rolled back behind it serves no case and fails `verify` as `LEDGER_ANCHOR`, and a restore behind it needs a recorded gap.
 - The recovery witness refuses a flushed position below one it acknowledged and a digest authorized over a day from its own date, so its runtime login cannot stop digests.
 - Witness acknowledgements carry an HMAC under a key derived from the ledger key, and the witness pins the ledger public key, so a witness login alone cannot acknowledge.
 - After an anchor correction or gap restore, `verify` keeps checking the earlier disclosure trail up to the position kept, so neither can hide a removed event.
-- The evaluation witness admits only its two logins over TLS, both databases log each connection, and the identity provider shares no network with them.
+- The evaluation witness admits only its two logins over TLS, both databases log each connection, and the identity provider shares no network with them (GHSA-cqm8-p725-pg74).
 - The evaluation identity provider requires 15-character passwords, runs read-only without its admin console, and reaches its database only over channel-bound TLS.
 - A one-shot `identity-import` service loads the evaluation realm and deletes its file and client secrets; Keycloak no longer mounts or imports realms at startup.
 - The session cookie is `SameSite=Strict`, responses send COEP `require-corp`, and HSTS covers a public origin's subdomains for two years and is not sent for `localhost`.
@@ -115,6 +115,7 @@
 
 ### Contributors
 
+- A [pre-push hook](docs/contributing.md#security-releases) refuses pushes from a clone holding an embargoed security fix; install it with `git config core.hooksPath eng/hooks`.
 - Integration fixtures replace a container whose Docker Desktop port forward never reaches PostgreSQL; an opt-in [readiness loop](docs/contributing.md) checks fixture starts.
 
 ## [0.2.0] - 2026-12-16

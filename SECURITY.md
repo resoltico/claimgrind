@@ -9,6 +9,16 @@ extracts even from a private report. Rotate exposed credentials through the oper
 If private reporting is unavailable, open a public issue asking for a private contact path. Keep vulnerability
 details, affected components and reproductions out of that issue.
 
+## Fix and disclose
+
+Before 1.0, only the latest release receives security fixes. A flaw that no published release,
+source archive or image contains is fixed in public, and so is a flaw in this repository's own
+automation, which is exploitable as soon as it is found. Any other flaw, and any whose reach is
+unclear, is fixed in the advisory's temporary private fork. The fix, its changelog entry and the
+advisory become public together on release day, following the
+[security release sequence](docs/contributing.md#security-releases). Before 1.0 the owner may waive
+that and fix in public; the advisory records the waiver.
+
 ## Understand the trust boundary
 
 An admitted OIDC client profile verifies human and service identity, token purpose and freshness.

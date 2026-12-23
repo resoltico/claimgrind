@@ -15,6 +15,7 @@ the applicable final stages once, choosing CI or local execution as their owner.
 | [compose-restart-smoke.sh](compose-restart-smoke.sh) | Builds the evaluation Compose stack and proves `down`/`up` keeps the installation in [CI qualification and scheduled runs](../.github/workflows/compose.yml) |
 | [ci_policy.py](ci_policy.py) | Selects qualification work and checks required GitHub job results and .NET servicing consistency |
 | [validate_advisories.py](validate_advisories.py) | Checks native advisory report coverage before interpreting findings |
+| [hooks/pre-push](hooks/pre-push) | Refuses pushes, except to an advisory's private fork, from a clone that holds an [embargo marker](../docs/contributing.md#security-releases) |
 | [ContractGenerator](ClaimGrind.ContractGenerator/Program.fs) | Generates tracked contracts and prepares resolved browser catalogs through the shared Presentation language policy |
 | [RelayFuzz](ClaimGrind.RelayFuzz/Program.fs) | Sends seeded HTTP/1.1 and HTTP/2 requests through the front's relay and requires the writer to receive each as sent, in the server stage. It covers neither TLS nor faults in how Kestrel itself parses a request. Run more with `dotnet run --project eng/ClaimGrind.RelayFuzz -- CASES SEED`. |
 | [generate-cli-unicode.py](generate-cli-unicode.py) | Regenerates CLI break, direction and katakana-run properties from the pinned Unicode Character Database. Pass the extracted UCD directory and use `--check` to verify the resource. |

@@ -480,6 +480,27 @@ with an empty Docker client configuration.
 [GitHub personal-account package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account).
 Keep public reports free of private inputs.
 
+### Security releases
+
+[Fix and disclose](../SECURITY.md#fix-and-disclose) decides whether a fix is embargoed. While one is,
+create `$(git rev-parse --git-common-dir)/embargo` in each clone that holds the fix, listing the
+advisory identifiers. The [pre-push hook](../eng/hooks/pre-push) then refuses every push from that
+clone except to an advisory's temporary private fork; install it once per clone with
+`git config core.hooksPath eng/hooks`. Develop the fix for the fork, which runs no CI and enforces
+no branch protection, so run the local stages before pushing to it. Write commit messages and the changelog entry as for any change, with the
+advisory identifiers; they become public with the fix.
+
+On release day, in one sitting:
+
+1. Merge the fork's pull request from the advisory. Publishing the advisory deletes the fork, so
+   merge first.
+2. Wait for the main-push CI run of that commit, then release it as described above.
+3. Set the advisory's patched version to the release and publish the advisory.
+4. Remove the embargo marker.
+
+If main CI fails after the merge, the fix is already public: fix forward in public at once and
+publish the advisories without waiting for the release.
+
 ## Licensing and contributions
 
 Read the [project notice](../PROJECT-NOTICE.md) before contributing or distributing modified builds.
