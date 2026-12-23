@@ -115,13 +115,13 @@ let private projectionRows (database: PostgresFixture.Database) =
 
         return
             match Replay.familyRows state, Replay.peopleRows state with
-            | Ok families, Ok people -> families, people
+            | Ok families, Ok people -> families, people, state.Head
             | other -> failtestf "Projection rows diverged: %A" other
     }
 
 let private model (database: PostgresFixture.Database) keys =
     task {
-        let! families, people = projectionRows database
+        let! families, people, _ = projectionRows database
         return ResidentReadModel.build keys families people
     }
 
@@ -439,7 +439,7 @@ let private aRequestConfirmsWithinItsBudget (database: PostgresFixture.Database)
 let private appliedRowsKeepTheOrders (database: PostgresFixture.Database) =
     task {
         do! seedPhrase database 12
-        let! families, people = projectionRows database
+        let! families, people, _ = projectionRows database
         let keys = ResidentKeys.ofCipher database.Cipher
         let model = ResidentReadModel.build keys families people
 
@@ -484,6 +484,112 @@ let private appliedRowsKeepTheOrders (database: PostgresFixture.Database) =
             "The applied rows moved some case"
     }
 
+/// An erasure removes the case's sealed texts and postings in place: after it, no search finds the
+/// case, no posting holds it, and the digest equals that of a model built after the erasure.
+let private erasureInPlace (database: PostgresFixture.Database) =
+    task {
+        let! actor = caseWorker database.Fixture
+
+        let fields text =
+            Submissions.fields (RegistrationInput.values DomainInputs.registration)
+            |> Map.add
+                (Submissions.field BusinessField.IncidentDescription)
+                (SubmissionValue.Text text)
+
+        let opened = Collections.Generic.Dictionary<string, Guid>()
+
+        for number, reference in [ 7001, "erase-a"; 7002, "erase-b" ] do
+            let! reply =
+                Service.executeSubmission
+                    actor
+                    (request
+                        database.Fixture
+                        number
+                        reference
+                        0L
+                        "case.open"
+                        (fields $"alpine erasable {reference}"))
+                    token
+
+            opened[reference] <- CaseId.value (accepted reply |> caseReceipt).CaseId
+
+        let! permission =
+            grant
+                actor
+                (id database.Fixture 7003)
+                database.Fixture.Owner
+                {
+                    Role = Role.DataSteward
+                    Scope = GrantTarget.Installation
+                }
+                true
+
+        acceptedPeople permission
+
+        let! erased =
+            Service.executeSubmission
+                actor
+                (request database.Fixture 7004 "erase-a" 1L "case.erase" Map.empty)
+                token
+
+        accepted erased |> ignore
+        let subject = opened["erase-a"]
+        let! families, people, head = projectionRows database
+        let keys = ResidentKeys.ofCipher database.Cipher
+        let bulk = ResidentReadModel.build keys families people
+        let key = CaseId.create subject |> Option.get
+        let erasedRow = families[key]
+
+        // The same rows with the subject's text still present; the erasure then applies live.
+        let beforeErasure =
+            { erasedRow with
+                Index =
+                    { erasedRow.Index with
+                        SearchText = Some "alpine erasable erase-a"
+                    }
+            }
+
+        let live = ResidentReadModel.build keys (Map.add key beforeErasure families) people
+
+        let finds (model: ResidentReadModel) raw =
+            followed
+                model
+                (query raw)
+                (fun _ -> true)
+                CaseListOrder.Reference
+                10
+                CaseSearchText.ConfirmationBudget
+                CaseSearchText.ExaminationBudget
+            |> fst
+
+        Expect.contains (finds live "alp") subject "Before the erasure a search finds the case"
+        live.ApplyFamily erasedRow
+
+        for model, name in [ bulk, "built"; live, "erased in place" ] do
+            for raw in [ "alp"; "alpine erasable"; "erase-a" ] do
+                Expect.isFalse
+                    (finds model raw |> List.contains subject)
+                    $"{name}: no search for {raw} finds the erased case"
+
+            let ordinal = model.Cases |> Seq.findIndex (fun row -> row.CaseId = subject)
+            Expect.isEmpty (model.CaseSearch.Texts(ordinal, subject)) $"{name}: no sealed text"
+
+            Expect.isFalse
+                (model.CaseSearch.Postings.Values
+                 |> Seq.exists (fun posting -> posting.BinarySearch ordinal >= 0))
+                $"{name}: no posting holds the erased case"
+
+            Expect.contains (finds model "alp") opened["erase-b"] $"{name}: the other case is found"
+
+        use builtMac = database.Cipher.ReadModelMac()
+        use liveMac = database.Cipher.ReadModelMac()
+
+        Expect.equal
+            (ReadModelDigest.compute liveMac head live)
+            (ReadModelDigest.compute builtMac head bulk)
+            "The digest after an erasure in place equals a model built after it"
+    }
+
 [<Tests>]
 let tests =
     testList
@@ -504,4 +610,7 @@ let tests =
             testCaseAsync
                 "rows applied after the build keep every list order"
                 (run appliedRowsKeepTheOrders)
+            testCaseAsync
+                "an erasure removes the case from search and digest in place"
+                (run erasureInPlace)
         ]
