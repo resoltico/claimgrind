@@ -158,47 +158,70 @@ module internal ReadModelRows =
 module private Ordinals =
     let upsert (ordinals: Dictionary<Guid, int>) (rows: ResizeArray<'row>) key row =
         match ordinals.TryGetValue key with
-        | true, ordinal -> rows[ordinal] <- row
+        | true, ordinal ->
+            rows[ordinal] <- row
+            ordinal
         | false, _ ->
-            ordinals.Add(key, rows.Count)
+            let ordinal = rows.Count
+            ordinals.Add(key, ordinal)
             rows.Add row
+            ordinal
 
 /// The read model the writer keeps in process memory, derived from the verified fold's projection
 /// deltas. It is never persisted. One writer applies deltas; readers come with the read paths.
 [<Sealed>]
-type internal ResidentReadModel() =
+type internal ResidentReadModel(keys: ResidentKeys) =
     let caseOrdinals = Dictionary<Guid, int>()
     let cases = ResizeArray<CaseRow>()
     let reminderOrdinals = Dictionary<Guid, int>()
     let reminders = ResizeArray<ReminderRow>()
     let actors = Dictionary<Guid, ActorRow>()
+    let caseSearch = SearchIndex keys
 
     /// The one apply step for a family, bulk or live. A delta carries the whole case row and the
     /// child rows it changes.
     member _.ApplyFamily(delta: FamilyProjectionDelta) =
         let row = ReadModelRows.case delta
-        Ordinals.upsert caseOrdinals cases row.CaseId row
+        let ordinal = Ordinals.upsert caseOrdinals cases row.CaseId row
+
+        caseSearch.Set(
+            ordinal,
+            row.CaseId,
+            Array.choose id [| delta.Index.SearchText; delta.Index.WorkSearchText |]
+        )
 
         for reminder in delta.Reminders do
             let row = ReadModelRows.reminder delta.Snapshot.CaseId reminder
-            Ordinals.upsert reminderOrdinals reminders row.ReminderId row
+            Ordinals.upsert reminderOrdinals reminders row.ReminderId row |> ignore
 
     /// The one apply step for a person. A person's projection carries all of its grants.
     member _.ApplyPerson(person: PersonProjection) =
         let row = ReadModelRows.actor person
         actors[row.ActorId] <- row
 
+    /// Visible cases whose case or handling text contains the query, in ordinal order and lazily:
+    /// visibility applies to the postings before any text is unsealed, counted or paged.
+    member _.SearchCases(query: CaseSearchText, visible: CaseRow -> bool) =
+        caseSearch.Search(
+            CaseSearchText.value query,
+            (fun ordinal -> visible cases[ordinal]),
+            fun ordinal -> cases[ordinal].CaseId
+        )
+        |> Seq.map (fun ordinal -> cases[ordinal])
+
     member _.Cases = cases :> IReadOnlyList<CaseRow>
+    member internal _.CaseSearch = caseSearch
     member _.Reminders = reminders :> IReadOnlyList<ReminderRow>
     member _.Actors = actors.Values :> IReadOnlyCollection<ActorRow>
 
 module internal ResidentReadModel =
     /// The model of a whole verified history, from the rows the fold's finish step compares.
     let build
+        keys
         (families: Map<CaseId, FamilyProjectionDelta>)
         (people: Map<'person, PersonProjection>)
         =
-        let model = ResidentReadModel()
+        let model = ResidentReadModel keys
 
         for family in families.Values do
             model.ApplyFamily family
@@ -206,6 +229,7 @@ module internal ResidentReadModel =
         for person in people.Values do
             model.ApplyPerson person
 
+        model.CaseSearch.TrimExcess()
         model
 
 /// Writes canonical, length-prefixed values into a hash.
@@ -304,6 +328,29 @@ module internal ReadModelDigest =
                 plain.Text grant.Role
                 plain.Optional plain.Guid grant.Case
 
+    /// Each case's unsealed texts, so the digest covers the plaintext and not its sealing.
+    let private caseTexts (secret: DigestStream) (model: ResidentReadModel) =
+        for ordinal in
+            Seq.init model.Cases.Count id
+            |> Seq.sortBy (fun ordinal -> model.Cases[ordinal].CaseId) do
+            let id = model.Cases[ordinal].CaseId
+            let texts = model.CaseSearch.Texts(ordinal, id)
+            secret.Guid id
+            secret.Int32 texts.Length
+
+            for text in texts do
+                secret.Text text
+
+    /// Every posting by token, with its cases by key, so an index that disagrees with the texts
+    /// changes the digest.
+    let private postings (secret: DigestStream) (model: ResidentReadModel) =
+        for KeyValue(token, posting) in model.CaseSearch.Postings |> Seq.sortBy _.Key do
+            secret.Bytes(BitConverter.GetBytes token)
+            secret.Int32 posting.Count
+
+            for id in posting |> Seq.map (fun ordinal -> model.Cases[ordinal].CaseId) |> Seq.sort do
+                secret.Guid id
+
     /// `keyed` is the installation's read-model HMAC; the caller owns it.
     let compute (keyed: IncrementalHash) (head: LedgerPosition) (model: ResidentReadModel) =
         use plainHash = IncrementalHash.CreateHash HashAlgorithmName.SHA256
@@ -324,5 +371,9 @@ module internal ReadModelDigest =
         reminders plain secret model.Reminders
         section "actors" model.Actors.Count
         actors plain model.Actors
+        let search = model.CaseSearch
+        section "case search" search.Postings.Count
+        caseTexts secret model
+        postings secret model
 
         SHA256.HashData(Array.append (plainHash.GetHashAndReset()) (keyed.GetHashAndReset()))

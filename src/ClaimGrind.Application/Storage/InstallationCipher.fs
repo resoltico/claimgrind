@@ -128,10 +128,13 @@ type internal InstallationCipher
     let accessRequestKey = derive "access-request-row" Array.empty
     // Digests the resident read model in process; it never leaves the process.
     let readModelKey = derive "read-model-digest" Array.empty
+    // Tokens for the resident read model's search postings; they never leave the process.
+    let searchTokenKey = derive "read-model-search-token" Array.empty
     // The web key ring is replaceable: a lost ring only signs browsers out.
     let keyRingKey = derive "web-key-ring" Array.empty
 
     let keyRingAad = CipherEnvelope.associatedData "web-key-ring" installationId []
+    let residentAad = CipherEnvelope.associatedData "read-model-text" installationId []
 
     let mutable remaining = allowance
 
@@ -356,6 +359,26 @@ type internal InstallationCipher
     member _.ReadModelMac() =
         IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256, readModelKey)
 
+    /// The 128-bit keyed token of a search piece's UTF-8 bytes.
+    member _.SearchToken(piece: byte array) =
+        let mac = HMACSHA256.HashData(searchTokenKey, piece)
+        Buffers.Binary.BinaryPrimitives.ReadUInt128LittleEndian(ReadOnlySpan<byte>(mac, 0, 16))
+
+    /// Seals text the resident read model keeps in process memory for one owner. The key does
+    /// not depend on the encryption generation, because nothing sealed with it is stored.
+    member _.SealResident(owner: Guid, plain: byte array) =
+        CipherEnvelope.sealWith
+            (engine "read-model-text" Guid.Empty)
+            (Array.append residentAad (owner.ToByteArray true))
+            (ReadOnlySpan<byte> plain)
+
+    /// Opens text sealed by `SealResident` for the same owner.
+    member _.OpenResident(owner: Guid, envelope: byte array) =
+        CipherEnvelope.openWith
+            (engine "read-model-text" Guid.Empty)
+            (Array.append residentAad (owner.ToByteArray true))
+            envelope
+
     interface IDisposable with
         member _.Dispose() =
             disposed <- true
@@ -373,6 +396,7 @@ type internal InstallationCipher
             CryptographicOperations.ZeroMemory key
             CryptographicOperations.ZeroMemory accessRequestKey
             CryptographicOperations.ZeroMemory readModelKey
+            CryptographicOperations.ZeroMemory searchTokenKey
             CryptographicOperations.ZeroMemory attachmentKey
             CryptographicOperations.ZeroMemory saltKey
             CryptographicOperations.ZeroMemory exportCursorKey

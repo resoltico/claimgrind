@@ -181,6 +181,7 @@
     <Compile Include="Application/QuerySelectionTests.fs" />
     <Compile Include="Application/LikePatternTests.fs" />
     <Compile Include="Application/ConcealedTests.fs" />
+    <Compile Include="Application/SearchIndexTests.fs" />
     <Compile Include="Application/CaseAdviceTests.fs" />
     <Compile Include="Web/HostingTests.fs" />
     <Compile Include="Web/RuntimeDrainTests.fs" />

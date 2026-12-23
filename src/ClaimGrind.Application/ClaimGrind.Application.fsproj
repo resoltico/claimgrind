@@ -38,6 +38,7 @@
     <Compile Include="Storage/AttachmentStorage.fs" />
     <Compile Include="Reads/PaymentStorage.fs" />
     <Compile Include="Storage/PartProjections.fs" />
+    <Compile Include="ReadModel/SearchIndex.fs" />
     <Compile Include="ReadModel/ResidentReadModel.fs" />
     <Compile Include="Storage/Schema/Baseline.fs" />
     <Compile Include="Storage/InstallationCheck/InstallationCheck.fs" />

@@ -127,12 +127,21 @@ let private rows (state: Replay.Scan) =
     | Ok families, Ok people -> families, people
     | other -> failtestf "Projection rows diverged: %A" other
 
-let private digestWith (mac: IncrementalHash) (state: Replay.Scan) families people =
-    ReadModelDigest.compute mac state.Head (ResidentReadModel.build families people)
+let private digestWith
+    (database: PostgresFixture.Database)
+    (mac: IncrementalHash)
+    (state: Replay.Scan)
+    families
+    people
+    =
+    ReadModelDigest.compute
+        mac
+        state.Head
+        (ResidentReadModel.build (ResidentKeys.ofCipher database.Cipher) families people)
 
 let private digest (database: PostgresFixture.Database) (state: Replay.Scan) families people =
     use mac = database.Cipher.ReadModelMac()
-    digestWith mac state families people
+    digestWith database mac state families people
 
 /// Takes the concealed value by copy, so no member is called on a field of a struct row.
 let private unseal (value: Concealed<'value>) = value.Reveal()
@@ -144,7 +153,10 @@ let private everyDegreeDigestsAlike (database: PostgresFixture.Database) =
         do! seed database
         let! serial = history database 1 1
         let families, people = rows serial
-        let model = ResidentReadModel.build families people
+
+        let model =
+            ResidentReadModel.build (ResidentKeys.ofCipher database.Cipher) families people
+
         let expected = digest database serial families people
 
         Expect.isGreaterThan
@@ -177,7 +189,7 @@ let private everyDegreeDigestsAlike (database: PostgresFixture.Database) =
                 expected
                 $"The same digest at degree {degree} with {pages} pages ahead"
 
-        let reversed = ResidentReadModel()
+        let reversed = ResidentReadModel(ResidentKeys.ofCipher database.Cipher)
 
         for family in families.Values |> Seq.rev do
             reversed.ApplyFamily family
@@ -216,7 +228,9 @@ let private matchesProjection (database: PostgresFixture.Database) =
         do! seed database
         let! serial = history database 1 1
         let families, people = rows serial
-        let model = ResidentReadModel.build families people
+
+        let model =
+            ResidentReadModel.build (ResidentKeys.ofCipher database.Cipher) families people
 
         let query sql =
             DatabaseSession.read database.RuntimeSource token (fun connection ->
@@ -467,11 +481,39 @@ let private perturbationsChangeTheDigest (database: PostgresFixture.Database) =
                 }
                 people)
 
+        let withText text =
+            reviseFamily (fun _ -> true) (fun family ->
+                { family with
+                    Index =
+                        { family.Index with
+                            SearchText = Some text
+                        }
+                })
+
+        Expect.notEqual
+            (digest database serial (withText "aaa") people)
+            (digest database serial (withText "aaaa") people)
+            "A case's search text, with the same pieces"
+
+        let model =
+            ResidentReadModel.build (ResidentKeys.ofCipher database.Cipher) families people
+
+        let current () =
+            use mac = database.Cipher.ReadModelMac()
+            ReadModelDigest.compute mac serial.Head model
+
+        let intact = current ()
+        Expect.equal intact expected "The same model digests alike"
+
+        (model.CaseSearch.Postings.Values |> Seq.find (fun posting -> posting.Count > 1)).RemoveAt 0
+
+        Expect.notEqual (current ()) intact "A posting that disagrees with the texts"
+
         use other =
             IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256, Array.zeroCreate<byte> 32)
 
         Expect.notEqual
-            (digestWith other serial families people)
+            (digestWith database other serial families people)
             expected
             "Another key gives another digest"
     }
