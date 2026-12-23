@@ -115,6 +115,29 @@ export const settlePopupTriggerScroll = async (control: Locator): Promise<void> 
   );
 };
 
+/**
+ * Wait until an opened dialog no longer takes focus back, before a test opens another dialog inside it.
+ *
+ * react-aria's `useDialog` focuses a dialog again 500 ms after it first took focus, also when focus
+ * is on the body. Focus is on the body for a moment while an inner dialog closes, so an inner dialog
+ * closed at that point leaves focus on the outer dialog and not on the control that opened it. Our
+ * timer starts after the library's and has the same delay, so the browser runs it second.
+ *
+ * Seen in react-aria 3.54.0. Remove this once `useDialog` refocuses only when the dialog itself still
+ * has focus, or drops its timer when an inner dialog opens.
+ */
+export const settleOpenedDialog = async (dialog: Locator): Promise<void> => {
+  await expect
+    .poll(() => dialog.evaluate((element) => element.contains(document.activeElement)))
+    .toBe(true);
+  await dialog.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, 500);
+      }),
+  );
+};
+
 /** Select a visible closed value through the shared CSP-safe listbox. */
 export const chooseOption = async (page: Page, control: Locator, value: string): Promise<void> => {
   await expect(control).toBeEnabled();

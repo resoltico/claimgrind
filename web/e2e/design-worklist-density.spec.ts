@@ -3,7 +3,7 @@ import { configureDimension } from "./design-matrix-checks";
 import { geometryReport, isWideTable, tableLayoutState } from "./design-geometry";
 import { prepareWorklistDensity } from "./design-matrix-fixtures";
 import { noHorizontalOverflow } from "./layout-support";
-import { chooseOption } from "./workspace-navigation";
+import { chooseOption, settleOpenedDialog } from "./workspace-navigation";
 
 test("case overview stays compact without repeating assignment at 1280 and 375", async ({
   browser,
@@ -184,6 +184,7 @@ test("compact filters preserve view defaults and an explicit order", async ({
   const openDraft = async () => {
     await page.goto(report);
     await page.getByRole("button", { name: /^(?:Filters|Filters \(\d+\))$/u }).click();
+    await settleOpenedDialog(page.getByRole("dialog"));
     await page
       .getByRole("button", { name: /^(?:More filters|Filters \(\d+\))$/u })
       .last()

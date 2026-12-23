@@ -39,6 +39,7 @@ import { actorRefInput } from "../tests/support/inputs";
 import { contrastRatio } from "../tests/support/themeContrast";
 import {
   settledWorkspaceHeader,
+  settleOpenedDialog,
   startPeopleCreation,
   chooseOption,
   settlePopupTriggerScroll,
@@ -2865,6 +2866,7 @@ for (const [language, displayLocale, dismiss, separator] of [
     expect((await field.locator('[data-type="literal"]').allTextContents()).join("")).toContain(
       separator,
     );
+    await settleOpenedDialog(page.getByRole("dialog"));
     await field.locator("..").locator("button[aria-label]").last().click();
     const calendar = page.locator(".calendar-popover");
     await expect(calendar).toBeVisible();

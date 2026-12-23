@@ -5,7 +5,11 @@ import {
   dimensionCaseTitle,
   type Dimension,
 } from "./design-matrix-plan";
-import { settledWorkspaceHeader, settlePopupTriggerScroll } from "./workspace-navigation";
+import {
+  settledWorkspaceHeader,
+  settleOpenedDialog,
+  settlePopupTriggerScroll,
+} from "./workspace-navigation";
 import { clippedControlEdges } from "./layout-support";
 import { fillBusinessField } from "./typed-entry";
 import { expectCaseReadsSettled } from "./case-readiness";
@@ -59,6 +63,7 @@ const expandedFilters = async (run: Run) => {
   const main = run.page.locator(".worklist-toolbar");
   if (run.dimension.width < 640 || run.dimension.reflowScale !== undefined) {
     await main.getByRole("button").last().click();
+    await settleOpenedDialog(run.page.getByRole("dialog"));
   }
   const grid = run.page.locator(".worklist-filter-controls");
   const trigger = grid.locator('button[aria-haspopup="dialog"]');
