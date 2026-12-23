@@ -215,7 +215,39 @@ let private browserShard =
     Environment.GetEnvironmentVariable "CLAIMGRIND_ACCEPTANCE_BROWSER_SHARD"
     |> Option.ofObj
 
-let private run engine =
+/// eng/ci_policy.py owns the browser shards and their budget.
+let private policy arguments =
+    let root = ClaimGrind.TestSupport.RepositoryRoot.find ()
+
+    let start =
+        PublishedProcesses.start "python3" ("eng/ci_policy.py" :: arguments) (Dictionary())
+
+    start.WorkingDirectory <- root
+    let result = PublishedProcesses.run 60_000 start None
+
+    Expect.equal
+        result.ExitCode
+        0
+        ("CI policy "
+         + String.concat " " arguments
+         + ": "
+         + Text.Encoding.UTF8.GetString result.StandardError)
+
+    int ((Text.Encoding.UTF8.GetString result.StandardOutput).Trim())
+
+let private playwrightMinutes = lazy (policy [ "browser-shard-playwright-minutes" ])
+
+/// The runs one engine needs: the selected shard, the whole selected spec, or each declared shard
+/// in turn, as CI runs them.
+let private runsOf engine =
+    match browserShard, specification with
+    | Some shard, _ when engine = "chromium" || engines = [ engine ] -> [ Some shard ]
+    | _, Some _ -> [ None ]
+    | _, None ->
+        let shards = policy [ "browser-shards"; engine ]
+        [ for index in 1..shards -> Some(sprintf "%d/%d" index shards) ]
+
+let private run engine (shard: string option) =
     task {
         let spec = specification
 
@@ -250,6 +282,7 @@ let private run engine =
             fixture.Environment["CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE"]
 
         values["CLAIMGRIND_WEB_E2E_ENGINE"] <- engine
+        values["CLAIMGRIND_WEB_E2E_SHARD_MINUTES"] <- string playwrightMinutes.Value
         values["CLAIMGRIND_WEB_E2E_REDIRECT_STATE_DIR"] <- fixture.Directory
         values["CLAIMGRIND_WEB_E2E_PRIVATE_OUTPUT_DIR"] <- output
 
@@ -277,9 +310,8 @@ let private run engine =
                    [ "--project"; engine; "--project"; "chromium-classic" ]
                else
                    [ "--project"; engine ])
-            @ (browserShard
-               |> Option.filter (fun _ -> engine = "chromium" || engines = [ engine ])
-               |> Option.map (fun shard -> [ "--shard"; shard ])
+            @ (shard
+               |> Option.map (fun value -> [ "--shard"; value ])
                |> Option.defaultValue [])
             @ (if engine = "chromium" then [] else [ "--grep"; "@engine" ])
 
@@ -288,7 +320,7 @@ let private run engine =
 
         let result =
             try
-                PublishedProcesses.run (21 * 60_000) start None
+                PublishedProcesses.run ((playwrightMinutes.Value + 1) * 60_000) start None
             with :? ClaimGrind.TestSupport.BoundedProcessFailure as failure ->
                 FixtureFiles.write output "playwright.stdout" failure.StandardOutput |> ignore
                 FixtureFiles.write output "playwright.stderr" failure.StandardError |> ignore
@@ -322,7 +354,11 @@ let private run engine =
                 failureReport |> Option.iter (retainFailureFiles output)
                 reraise ()
 
-        printfn "Published browser %s: %d passed on the first attempt." engine passed
+        printfn
+            "Published browser %s%s: %d passed on the first attempt."
+            engine
+            (shard |> Option.map (sprintf " shard %s") |> Option.defaultValue "")
+            passed
 
         reportSpecTimings report.RootElement
 
@@ -360,7 +396,8 @@ let tests =
         "published browser acceptance"
         (async {
             for engine in engines do
-                do! run engine |> Async.AwaitTask
+                for shard in runsOf engine do
+                    do! run engine shard |> Async.AwaitTask
         })
 
 [<Tests>]

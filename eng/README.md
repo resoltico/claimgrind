@@ -43,10 +43,12 @@ the qualified archives and the server image from the successful main-push CI run
 CI selects a [declared native acceptance shard](native-acceptance-shards.json) via
 `CLAIMGRIND_ACCEPTANCE_SHARD`. An unset selector runs every shard. Runner discovery checks
 coverage before execution, and the stage reports per-test timings and session headroom. The [CI policy](ci_policy.py) builds the browser shard
-matrix for `CLAIMGRIND_ACCEPTANCE_BROWSER_SHARD` and owns the shard count for each engine. Its
-Chromium allocation puts attachment transport and the design matrix in separate suite budgets.
-Firefox and WebKit select `@engine` cases.
-Each job owns its fixtures. With all engines selected locally, the shard selector applies to Chromium.
+matrix for `CLAIMGRIND_ACCEPTANCE_BROWSER_SHARD` and owns the shard count and per-shard budget for
+each engine. Its Chromium allocation puts attachment transport and the design matrix in separate
+suite budgets. Firefox and WebKit select `@engine` cases.
+Each shard run owns its fixtures. With all engines selected locally, the shard selector applies to
+Chromium. Without a shard or spec selector, each engine's declared shards run in turn under the same
+per-shard budget, and the stage bound is derived from them.
 
 The [CI toolchain action](../.github/actions/toolchain/action.yml) caches project NuGet packages
 by runner OS and lockfiles. The formatting job restores its pinned tool separately. Jobs that

@@ -244,7 +244,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.configuration.outputs.engines) }}
     runs-on: ubuntu-24.04
-    # Each engine owns its fixture/bootstrap/readback under the 45-minute browser MTP bound.
+    # Each shard owns its fixture/bootstrap/readback under the per-shard bound eng/ci_policy.py declares.
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

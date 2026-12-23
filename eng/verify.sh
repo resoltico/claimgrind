@@ -23,7 +23,8 @@ Browser selectors
   See eng/ci_policy.py for the hosted browser shard allocation.
 
 With no selectors, native acceptance runs every declared shard and browser acceptance
-runs all engines. Firefox and WebKit run the @engine cases.
+runs all engines. Without a shard or spec, each engine's declared shards run in turn.
+Firefox and WebKit run the @engine cases.
 
 Native platform qualification
   CLAIMGRIND_EXPECTED_RID=<RID> requires unit and distribution to run natively on that
@@ -408,9 +409,11 @@ acceptance-browser() {
     node web/tests/qualification/catalog-cutover.mjs
   fi
   # One native case sequences selected engines with their own fixture/bootstrap/readback.
-  local stage=acceptance-browser project browser_timeout=45m
-  local acceptance_scope="${CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE:-all} ${CLAIMGRIND_ACCEPTANCE_BROWSER_SHARD:-1/1}"
-  if [[ -z "${CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE+x}" ]]; then browser_timeout=130m; fi
+  # Without a selected shard the case runs each declared shard in turn; eng/ci_policy.py owns both.
+  local stage=acceptance-browser project browser_timeout
+  local acceptance_scope="${CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE:-all} ${CLAIMGRIND_ACCEPTANCE_BROWSER_SHARD:-all}"
+  browser_timeout="$(python3 eng/ci_policy.py browser-stage-minutes \
+    "${CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE:-}" "${CLAIMGRIND_ACCEPTANCE_BROWSER_SHARD:-}")m"
   for project in "${acceptance_projects[@]}"; do
     tests "${project}" Release "${browser_timeout}" eng/expecto.acceptance.runsettings 'FullyQualifiedName~published browser acceptance'
   done

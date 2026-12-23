@@ -37,6 +37,14 @@ if (!isAbsolute(privateOutput)) {
   throw new Error("Published browser private output requires one absolute temporary directory.");
 }
 
+// The acceptance harness bounds each shard's whole run with the budget eng/ci_policy.py declares;
+// a direct interactive run has no global bound.
+const shardMinutes = process.env["CLAIMGRIND_WEB_E2E_SHARD_MINUTES"];
+if (shardMinutes !== undefined && !/^[1-9][0-9]{0,3}$/u.test(shardMinutes)) {
+  throw new Error("Published browser shard minutes must be one positive whole number.");
+}
+const globalTimeout = shardMinutes === undefined ? 0 : Number(shardMinutes) * 60_000;
+
 export default defineConfig({
   testDir: "./e2e",
   globalSetup: "./e2e/auth-setup.ts",
@@ -44,8 +52,8 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: true,
   maxFailures: 0,
-  // Bound the complete matrix and workflow inventory, independently of per-test deadlines.
-  globalTimeout: 20 * 60_000,
+  // Bound one shard's matrix and workflow inventory, independently of per-test deadlines.
+  globalTimeout,
   workers: 1,
   outputDir: privateOutput,
   reporter: [["list"], ["json", { outputFile: resolve(privateOutput, "playwright.json") }]],

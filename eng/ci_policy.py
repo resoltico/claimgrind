@@ -142,21 +142,37 @@ def native_platforms(full, targets):
     ]
 
 
+# Playwright shards by file. Six Chromium shards put attachment transport and the design matrix
+# in separate suite budgets for the current inventory; a full WebKit run in one shard hit the suite
+# deadline before the last case could run.
+BROWSER_SHARDS = {"chromium": 6, "firefox": 1, "webkit": 2}
+# One shard's Playwright run, which its globalTimeout bounds.
+BROWSER_SHARD_PLAYWRIGHT_MINUTES = 20
+# One shard's whole run: its published fixture, bootstrap, Playwright run and readback.
+BROWSER_SHARD_RUN_MINUTES = 45
+
+
 def browser_matrix(full, playwright_changed):
     """Run Firefox on PRs that change the bundled browser toolchain."""
-    # Playwright shards by file. Six shards put attachment transport and the design matrix
-    # in separate suite budgets for the current inventory.
-    browser_shards = {"chromium": 6}
+    engines = ["chromium"]
     if full or playwright_changed:
-        browser_shards["firefox"] = 1
+        engines.append("firefox")
     if full:
-        # A full WebKit run hit the suite deadline before the last case could run.
-        browser_shards["webkit"] = 2
+        engines.append("webkit")
     return [
-        {"engine": engine, "shard": f"{index}/{shards}"}
-        for engine, shards in browser_shards.items()
-        for index in range(1, shards + 1)
+        {"engine": engine, "shard": f"{index}/{BROWSER_SHARDS[engine]}"}
+        for engine in engines
+        for index in range(1, BROWSER_SHARDS[engine] + 1)
     ]
+
+
+def browser_stage_minutes(engine=None, shard=None):
+    """The browser acceptance stage's bound: every shard it runs, one after another."""
+    if shard:
+        runs = 1
+    else:
+        runs = sum(BROWSER_SHARDS[name] for name in ([engine] if engine else BROWSER_SHARDS))
+    return runs * BROWSER_SHARD_RUN_MINUTES
 
 
 def pinned_node_image(dockerfile):
@@ -232,9 +248,17 @@ def gate():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["plan"]:
+    command = sys.argv[1:]
+    if command == ["plan"]:
         plan()
-    elif sys.argv[1:] == ["gate"]:
+    elif command == ["gate"]:
         gate()
+    elif len(command) == 2 and command[0] == "browser-shards" and command[1] in BROWSER_SHARDS:
+        print(BROWSER_SHARDS[command[1]])
+    elif command == ["browser-shard-playwright-minutes"]:
+        print(BROWSER_SHARD_PLAYWRIGHT_MINUTES)
+    elif len(command) == 3 and command[0] == "browser-stage-minutes":
+        print(browser_stage_minutes(command[1] or None, command[2] or None))
     else:
-        sys.exit("Usage: python3 eng/ci_policy.py plan|gate")
+        sys.exit("Usage: python3 eng/ci_policy.py plan|gate|browser-shards ENGINE|"
+                 "browser-shard-playwright-minutes|browser-stage-minutes ENGINE SHARD")

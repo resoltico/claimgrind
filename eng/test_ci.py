@@ -16,7 +16,8 @@ from acceptance_shards import BROWSER_CASE, JOB_MINUTES, SESSION_MINUTES, manife
 from scale import check_csv_cases, check_growth, deep_page_rows, growth_failures, main as scale_main, page_scan_rows
 
 from ci_policy import (
-    browser_matrix, check_dotnet_servicing, gate_failures, native_platforms, platform_failures,
+    BROWSER_SHARD_PLAYWRIGHT_MINUTES, BROWSER_SHARD_RUN_MINUTES, browser_matrix, browser_stage_minutes,
+    check_dotnet_servicing, gate_failures, native_platforms, platform_failures,
     pinned_node_image, qualification, release_targets,
 )
 from validate_advisories import expected_frameworks, findings
@@ -158,6 +159,28 @@ class QualificationTests(unittest.TestCase):
         firefox = {"engine": "firefox", "shard": "1/1"}
         self.assertIn(firefox, browser_matrix(False, True))
         self.assertNotIn(firefox, browser_matrix(False, False))
+
+    def test_browser_stage_bound_covers_every_shard_it_runs(self):
+        shards = browser_matrix(True, False)
+
+        def short(stage_minutes):
+            found = []
+            for engine in [None, *sorted({shard["engine"] for shard in shards})]:
+                runs = [shard["shard"] for shard in shards if engine in (None, shard["engine"])]
+                selections = [(None, len(runs))] + ([(runs[-1], 1)] if engine else [])
+                for selected, count in selections:
+                    if stage_minutes(engine, selected) < count * BROWSER_SHARD_RUN_MINUTES:
+                        found.append((engine, selected))
+            return found
+
+        self.assertEqual(short(browser_stage_minutes), [])
+        # The control: the hand-set bounds the stage had cannot hold an unsharded engine.
+        self.assertIn(("chromium", None), short(lambda engine, shard: 45 if engine else 130))
+        self.assertGreater(BROWSER_SHARD_RUN_MINUTES, BROWSER_SHARD_PLAYWRIGHT_MINUTES + 1)
+        stage = Path("eng/verify.sh").read_text(encoding="utf-8").split("acceptance-browser() {", 1)[1]
+        stage = stage.split("\n}\n", 1)[0]
+        self.assertIn("ci_policy.py browser-stage-minutes", stage)
+        self.assertIsNone(re.search(r"browser_timeout=[0-9]+m", stage))
 
     def test_dotnet_servicing_rejects_mismatched_images_and_packages(self):
         dockerfile = (
