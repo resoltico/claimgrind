@@ -987,6 +987,8 @@ CREATE TABLE claimgrind.case_payments (
     UNIQUE (accepting_sequence, effect_index)
 );
 CREATE INDEX case_payments_current_order ON claimgrind.case_payments(case_id,accepting_sequence DESC,effect_index DESC) WHERE NOT removed AND payment_date IS NOT NULL;
+-- Erasure checks and payee references find a family's payments by index condition.
+CREATE INDEX case_payments_family_payee ON claimgrind.case_payments(case_id,payee_id);
 CREATE TABLE claimgrind.case_payment_totals (
     case_id uuid NOT NULL REFERENCES claimgrind.cases(case_id),
     currency text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
@@ -1363,6 +1365,10 @@ CREATE TABLE claimgrind.case_work (
     CHECK ((revision=0 AND changed_at IS NULL AND recorded_by IS NULL AND responsible_actor IS NULL AND handling_summary IS NULL) OR (revision>0 AND changed_at IS NOT NULL AND recorded_by IS NOT NULL)),
     CHECK (snapshot IS NOT NULL OR (responsible_actor IS NULL AND handling_summary IS NULL AND search_text IS NULL))
 );
+-- Deleting a person row finds the work that names it by index condition.
+CREATE INDEX case_work_recorded_by ON claimgrind.case_work(recorded_by);
+CREATE INDEX case_work_responsible ON claimgrind.case_work(responsible_actor);
+CREATE INDEX case_work_summary_recorded_by ON claimgrind.case_work(summary_recorded_by);
 
 -- Identity and parent survive erasure; all action/date/state/search bytes are erasable.
 CREATE TABLE claimgrind.reminders (
@@ -1382,6 +1388,7 @@ CREATE TABLE claimgrind.reminders (
 );
 CREATE INDEX reminders_parent ON claimgrind.reminders(case_id,state,due,reminder_id);
 CREATE INDEX reminders_state_due ON claimgrind.reminders(state,due,reminder_id) WHERE snapshot IS NOT NULL;
+CREATE INDEX reminders_recorded_by ON claimgrind.reminders(recorded_by);
 
 CREATE TABLE claimgrind.notes (
     note_id uuid PRIMARY KEY CHECK (note_id <> '00000000-0000-0000-0000-000000000000'),
@@ -1393,6 +1400,7 @@ CREATE TABLE claimgrind.notes (
     text text CHECK (text IS NULL OR (octet_length(text) BETWEEN 1 AND 32768 AND claimgrind.is_interchange_text(text)))
 );
 CREATE INDEX notes_current ON claimgrind.notes(case_id,created_sequence DESC) WHERE text IS NOT NULL;
+CREATE INDEX notes_family ON claimgrind.notes(case_id);
 
 CREATE TABLE claimgrind.case_parties (
     party_id uuid PRIMARY KEY CHECK (party_id <> '00000000-0000-0000-0000-000000000000'),

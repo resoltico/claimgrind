@@ -141,6 +141,7 @@
     <Compile Include="History/AcceptedHistoryFixtures.fs" />
     <Compile Include="History/HistoricalHttpTests.fs" />
     <Compile Include="Storage/DatabaseScenarios.fs" />
+    <Compile Include="Storage/IntegrityIndexTests.fs" />
     <Compile Include="People/AuthorityProjectionTamperTests.fs" />
     <Compile Include="People/PersonFoldCacheTests.fs" />
     <Compile Include="People/PersonExecutorTests.fs" />
