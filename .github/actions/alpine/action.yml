@@ -57,7 +57,7 @@ runs:
             test "$(dotnet --version)" = "$CLAIMGRIND_EXPECTED_SDK"
             # The stages run as the runner, which owns the checkout and keeps the evidence: the
             # server refuses to run as root, as it does wherever it is installed.
-            # The util-linux setpriv package replaces BusyBox's, which cannot change the user.
+            # The util-linux setpriv package replaces the BusyBox applet, which cannot change the user.
             mkdir /tmp/runner-home
             chown "$CLAIMGRIND_RUNNER_USER" /tmp/runner-home
             exec setpriv --reuid="${CLAIMGRIND_RUNNER_USER%:*}" --regid="${CLAIMGRIND_RUNNER_USER#*:}" \
