@@ -1,7 +1,16 @@
 name: ${CLAIMGRIND_COMPOSE_PROJECT:?Use the generated compose.env}
 
+# Every service bounds its log: the front and the identity provider write a line for each request
+# they refuse, and Docker's usual default driver keeps every line for the life of the container.
+x-logging: &bounded-log
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 services:
   postgres:
+    logging: *bounded-log
     image: postgres:19.0@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553
     environment:
       POSTGRES_DB: claimgrind
@@ -69,6 +78,7 @@ services:
     restart: unless-stopped
 
   witness:
+    logging: *bounded-log
     image: postgres:19.0@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553
     environment:
       POSTGRES_DB: witness
@@ -124,6 +134,7 @@ services:
 
   # The identity provider's own database: TLS 1.3, one SCRAM login, reachable only by Keycloak.
   identity-db:
+    logging: *bounded-log
     image: postgres:19.0@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553
     environment:
       POSTGRES_DB: postgres
@@ -171,6 +182,7 @@ services:
     restart: unless-stopped
 
   identity:
+    logging: *bounded-log
     image: ${CLAIMGRIND_COMPOSE_PROJECT}-identity
     build:
       context: ..
@@ -242,6 +254,7 @@ services:
   # realm, then deletes the file and its client secrets. It runs as the files' owner; a start that
   # finds no file exits at once.
   identity-import:
+    logging: *bounded-log
     image: ${CLAIMGRIND_COMPOSE_PROJECT}-identity
     build:
       context: ..
@@ -284,6 +297,7 @@ services:
 
   # Only an explicit `run` reaches the administration login; `up` never starts it.
   administration:
+    logging: *bounded-log
     profiles: [administration]
     user: "${CLAIMGRIND_UID:?}:${CLAIMGRIND_GID:?}"
     image: ${CLAIMGRIND_COMPOSE_PROJECT}-runtime
@@ -350,6 +364,7 @@ services:
   # The writer alone holds the database logins, data and ledger keys, the session key ring and the
   # identity client secret. It listens only on a Unix socket that only the front can use.
   writer:
+    logging: *bounded-log
     command: [serve-writer]
     user: "${CLAIMGRIND_UID:?}:${CLAIMGRIND_GID:?}"
     image: ${CLAIMGRIND_COMPOSE_PROJECT}-runtime
@@ -427,6 +442,7 @@ services:
   # The internet-facing front: TLS, public documents and relay to the writer. It runs as its own
   # user, holds no database login, key or identity secret, and shares no network with storage.
   web:
+    logging: *bounded-log
     command: [serve]
     user: "${CLAIMGRIND_FRONT_UID:?}:${CLAIMGRIND_GID:?}"
     image: ${CLAIMGRIND_COMPOSE_PROJECT}-runtime

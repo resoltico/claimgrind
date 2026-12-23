@@ -1178,6 +1178,17 @@ An unexpected exception is logged with `HOST_FAILURE`, including after a disconn
 cancellation continues to be logged as a host failure. Treat identifiers and private failure files as
 sensitive when preparing support reports.
 
+### Container log rotation
+
+Rotate the logs of every container, or they fill the host's disk. The front, the identity provider
+and the streaming edge write a line for each request, also for one they refuse, so log size follows
+the requests that reach them and not the number of accounts. The evaluation Compose stack keeps at
+most five files of 10 MB for each service. The production and streaming Compose files set no logging
+driver, so that yours applies. Docker's default, `json-file`, does not rotate: set `max-size` and
+`max-file` in the daemon's `log-opts`, or use a driver that rotates or forwards. Containers keep the
+settings they were created with, so recreate them after a change. Rotation drops the oldest lines;
+forward the logs you must keep, such as [security events](#continuous-verification).
+
 ## Erasure limits
 
 ERASE atomically clears private case, payment, work, reminder, note, party and relationship values

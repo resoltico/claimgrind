@@ -755,6 +755,53 @@ let private assertNoDumps (document: JsonDocument) =
                      || (core.ValueKind = JsonValueKind.Number && core.GetInt64() = 0L))
                     $"{service} allows no core file"
 
+/// The services whose container log can grow without bound. The driver must be named, because an
+/// inherited one may ignore the options or never rotate.
+let private servicesWithUnboundedLogs (document: JsonDocument) =
+    let bounded (definition: JsonElement) =
+        match definition.TryGetProperty "logging" with
+        | true, logging ->
+            match logging.TryGetProperty "driver", logging.TryGetProperty "options" with
+            | (true, driver), (true, options) ->
+                driver.GetString() = "json-file"
+                && fst (options.TryGetProperty "max-size")
+                && fst (options.TryGetProperty "max-file")
+            | _ -> false
+        | _ -> false
+
+    [
+        for service in document.RootElement.GetProperty("services").EnumerateObject() do
+            if not (bounded service.Value) then
+                service.Name
+    ]
+
+let private refusesUnboundedLogs () =
+    let service name logging = $"\"{name}\":{{{logging}}}"
+
+    let services =
+        String.concat
+            ","
+            [
+                service
+                    "bounded"
+                    "\"logging\":{\"driver\":\"json-file\",\"options\":{\"max-size\":\"10m\",\"max-file\":\"5\"}}"
+                service "silent" ""
+                service
+                    "inherited"
+                    "\"logging\":{\"options\":{\"max-size\":\"10m\",\"max-file\":\"5\"}}"
+                service "unlimited" "\"logging\":{\"driver\":\"json-file\"}"
+                service
+                    "one-file"
+                    "\"logging\":{\"driver\":\"json-file\",\"options\":{\"max-file\":\"5\"}}"
+            ]
+
+    use document = JsonDocument.Parse("{\"services\":{" + services + "}}")
+
+    Expect.equal
+        (servicesWithUnboundedLogs document)
+        [ "silent"; "inherited"; "unlimited"; "one-file" ]
+        "Only the service with a named driver and both limits is bounded"
+
 let private composePaths directory =
     async {
         let root = ClaimGrind.TestSupport.RepositoryRoot.find ()
@@ -779,6 +826,10 @@ let private composePaths directory =
         assertPostgresBaseline document
         assertBootstrapSecret document
         assertNoDumps document
+
+        Expect.isEmpty
+            (servicesWithUnboundedLogs document)
+            "Every evaluation service bounds its log"
 
         // `up` without a profile never reaches the administration login or waits on it.
         let! code, output, errors =
@@ -832,6 +883,12 @@ let private composePaths directory =
         assertPostgresBaseline productionDocument
         assertBootstrapSecret productionDocument
         assertNoDumps productionDocument
+
+        for service in productionDocument.RootElement.GetProperty("services").EnumerateObject() do
+            Expect.isFalse
+                (fst (service.Value.TryGetProperty "logging"))
+                $"{service.Name} leaves the logging driver to the operator"
+
         assertDataKeyMounts "/srv/claimgrind/config" productionDocument
         assertSocketVolume productionDocument
     }
@@ -1114,6 +1171,7 @@ let tests =
             testCaseAsync
                 "local configuration producer emits an admitted owner input"
                 (producerRoundtrip ())
+            testCase "a service without a log limit is found" refusesUnboundedLogs
             testCaseAsync
                 "streaming correlation credential belongs to its readers"
                 (correlationOwnership ())
