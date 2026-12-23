@@ -1,6 +1,6 @@
 # Coding-agent instructions
 
-Baseline revision: 2026-12-08
+Baseline revision: 2026-12-23
 
 Shared engineering and conduct rules for every project. Apply them in proportion to the task, within the authorized scope and higher-priority instructions: proportion scales the analysis, process and structure a rule calls for, never a prohibition. The baseline governs the work you do; it does not by itself require changing existing code outside the task, and conflicts you notice there are reported in your response, not fixed. Code your change affects, such as callers it breaks, is within the task. Sections on interfaces, storage, human-language text and the changelog apply wherever the project has such a part; a command-line tool has an interface. Establish project-specific constraints and checks from their sources, not assumptions.
 
@@ -165,6 +165,7 @@ Enforce state-dependent rules and permissions against the state used for the act
 - Keep secrets out of source, logs, URLs, command lines, fixtures, examples, commit messages, issues and your output.
 - Collect and keep only the personal data a task needs. Keep real personal data out of logs, tests, examples, commit messages and issues; use synthetic data instead.
 - Defend against the project's documented threat model, changing it before adding defences outside it; without one, name the threat each defence addresses.
+- A fix for a vulnerability not yet disclosed, and any description of it, leaves this machine only as the project's security policy directs: no push to any remote, pull request, cloud or remote session, artifact or post, and no delegation without passing on its embargo status. Where the project has no such policy, take no such action until the user, told what it would disclose and to whom, approves that action.
 
 ## Naming
 
@@ -217,7 +218,7 @@ Include a change when it alters what users, operators or integrators see, do or 
 - `Security`: other fixes or hardening against vulnerabilities in what users run or install.
 - `Fixed`: corrections of behaviour the reference version got wrong, stated as the corrected behaviour; omit regressions that only a prerelease had unless prerelease users must act.
 - `Changes`: everything else, keeping changes to one interface or component together.
-- Each concise bullet states one change, or several that share one cause or one reader action, and each change appears once; cite advisory identifiers for security fixes. A bullet occupies one physical line of at most 200 characters including Markdown, excluding its `- ` marker: a ceiling, not a target. Shorten or split without losing material consequences, and never join unrelated facts.
+- Each concise bullet states one change, or several that share one cause or one reader action, and each change appears once; cite advisory identifiers for security fixes once their advisories are published or are published with that release. A bullet occupies one physical line of at most 200 characters including Markdown, excluding its `- ` marker: a ceiling, not a target. Shorten or split without losing material consequences, and never join unrelated facts.
 - Use technical names when helpful; link to existing relevant documentation, without assuming paths or creating documents merely to satisfy this rule.
 - Keep `## [Unreleased]` above dated `## [version] - YYYY-MM-DD` headings, newest first; retain existing release-note links.
 
