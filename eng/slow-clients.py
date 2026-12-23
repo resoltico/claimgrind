@@ -30,6 +30,7 @@ host, port, ca, authority, connections, seconds = (
 )
 server_name = authority.rsplit(":", 1)[0]
 context = ssl.create_default_context(cafile=ca)
+context.minimum_version = ssl.TLSVersion.TLSv1_2
 stop = time.monotonic() + seconds
 lock = threading.Lock()
 counts = {"refused": 0, "closed": 0, "other": 0, "open": 0, "mostOpen": 0, "mostUnanswered": 0}

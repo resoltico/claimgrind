@@ -43,6 +43,7 @@ env = {**os.environ, **fixture["environment"], "CLAIMGRIND_LANGUAGE": "en",
        "XDG_CONFIG_HOME": str(Path(fixture["directory"]) / "probe-config"),
        "XDG_STATE_HOME": str(Path(fixture["directory"]) / "probe-state")}
 tls = ssl.create_default_context(cafile=env["CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE"])
+tls.minimum_version = ssl.TLSVersion.TLSv1_2
 # Keep CA and hostname checks. The disposable backend certificate predates strict AKI checking.
 tls.verify_flags &= ~ssl.VERIFY_X509_STRICT
 installation = None

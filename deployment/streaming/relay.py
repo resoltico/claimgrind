@@ -78,6 +78,7 @@ class Server(socketserver.TCPServer):
 
 
 tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+tls.minimum_version = ssl.TLSVersion.TLSv1_2
 tls.load_cert_chain("/relay/server.pem", "/relay/server.key")
 with Server(("0.0.0.0", 1465), Relay) as relay:
     relay.serve_forever()

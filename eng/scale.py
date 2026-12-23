@@ -86,6 +86,7 @@ def request(origin, tls, path, headers, body):
 
 def service(config, profile):
     tls = ssl.create_default_context(cafile=str(config / "ca.pem"))
+    tls.minimum_version = ssl.TLSVersion.TLSv1_2
     issuer = profile["CLAIMGRIND_OIDC_ISSUER"]["value"]
     origin = profile["CLAIMGRIND_SERVICE_URL"]["value"].rstrip("/")
     secret = (config / "service-client.secret").read_text().strip()
