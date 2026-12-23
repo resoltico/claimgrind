@@ -8,6 +8,7 @@ import {
 import { settledWorkspaceHeader, settlePopupTriggerScroll } from "./workspace-navigation";
 import { clippedControlEdges } from "./layout-support";
 import { fillBusinessField } from "./typed-entry";
+import { expectCaseReadsSettled } from "./case-readiness";
 import { expect, test, type Page, type TestInfo, type Request } from "./fixtures";
 import {
   prepareDesignDataset,
@@ -683,6 +684,7 @@ test.describe("adopted work surface design matrix", () => {
   test("payment entry selection uses the declared prompt and visible row action @engine", async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     const dimension: Dimension = { language: "en", width: 1440, mode: "light", accent: "green" };
     await page.context().addCookies(dataset.cookies);
     await configureDimension(page, dimension);
@@ -708,6 +710,14 @@ test.describe("adopted work surface design matrix", () => {
     await expect
       .poll(() => dialog.evaluate((node) => node.contains(document.activeElement)))
       .toBe(true);
+    // Expiry of the display closes an open list; the private-view tests cover it.
+    const [context] = await Promise.all([
+      page.waitForResponse((response) => new URL(response.url()).pathname === "/api/context"),
+      page.evaluate(() => window.dispatchEvent(new Event("focus"))),
+    ]);
+    expect(context.ok()).toBe(true);
+    await expectCaseReadsSettled(page);
+    await expect(payee).toBeVisible();
     await settlePopupTriggerScroll(payee);
     await payee.click();
     await expect(payee).toHaveAttribute("aria-expanded", "true");
