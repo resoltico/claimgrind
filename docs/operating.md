@@ -428,26 +428,26 @@ it: the runtime login for application operations, the administration login for o
 operations. Storage refuses an append through any other login, and an entry that records another
 login fails every read and `verify` with `LEDGER_ATTRIBUTION`; treat it like `SIGNATURE`.
 
-Set `CLAIMGRIND_LEDGER_KEY_FILE` in Web to the absolute path of the private key file. Administration
+Set `CLAIMGRIND_LEDGER_KEY_FILE` for the writer to the absolute path of the private key file. Administration
 reads it only for `initialize` and `recover-owner`, which append to the ledger; other owner commands
-run without it. Web refuses to start with `RUNTIME_LEDGER_KEY_MISMATCH`, and administration with
+run without it. The writer refuses to start with `RUNTIME_LEDGER_KEY_MISMATCH`, and administration with
 `LEDGER_KEY_MISMATCH`, when the file holds a key other than the pinned one. The local configuration
 command generates `ledger.key` with mode 0600, and both Compose templates mount it read-only.
 
 Back up the ledger key separately from database backups, like the master key. An installation
-cannot accept new history without the key it pinned; there is no rotation. Until Web and the
-ledger writer run as separate processes, a compromised Web host holds this key; see
-[SECURITY.md](../SECURITY.md).
+cannot accept new history without the key it pinned; there is no rotation. The writer holds this
+key in memory and the front never does, so a compromised writer exposes it and a compromised front
+does not; see [SECURITY.md](../SECURITY.md).
 
 ## Data-at-rest keys
 
 Each fresh installation creates a random 256-bit data key during initialization. The database
-keeps its wrapped form. Set `CLAIMGRIND_DATA_KEY_FILE` in Web and administration to the
+keeps its wrapped form. Set `CLAIMGRIND_DATA_KEY_FILE` for the writer and administration to the
 absolute path of the same private 32-byte master key file. The local configuration command
-generates `data.key` with mode 0600, and both Compose templates mount it read-only. Web and
+generates `data.key` with mode 0600, and both Compose templates mount it read-only. The writer and
 administration report a typed key fault when they cannot admit the file or unwrap the data key.
 The wrapped data key also authenticates the pinned ledger public key, so `DATA_KEY_INVALID` (or
-`RUNTIME_DATA_KEY_INVALID` at Web startup) with the correct master key means the stored wrap or the
+`RUNTIME_DATA_KEY_INVALID` at writer startup) with the correct master key means the stored wrap or the
 pinned key was changed: treat it as tampering and restore from a trusted backup.
 
 Back up the master key separately from database backups and WAL. Losing every copy of the
@@ -472,7 +472,7 @@ the current key still named by `CLAIMGRIND_DATA_KEY_FILE`.
 claimgrind-server rotate-master-key --new-key-file /private/claimgrind/replacement.key
 ```
 
-After `MASTER_KEY_ROTATED`, configure Web and administration to use the replacement
+After `MASTER_KEY_ROTATED`, configure the writer and administration to use the replacement
 file before their next start. Verify the installation with the replacement key. Keep the
 previous key separately for older recovery points. If the rotation result is unconfirmed,
 check which key authenticates the current installation before issuing another change.
@@ -749,10 +749,11 @@ archiving before the first base backup. Retain each usable base backup and its c
 sequence from the start of the backup through the intended recovery point. Protect the archive
 and retain PostgreSQL configuration, identity state and the key ring with the recovery material.
 The evaluation stack imports its realm file once and deletes it. An unreachable identity database
-makes the identity service unhealthy. A running identity service whose database is emptied or replaced
-may keep serving its cached realm until it is restarted; when it next starts, its realm probe refuses,
-so it stays unhealthy and names the missing realm. Restart the identity service after restoring or
-replacing its database. An identity database lost without a backup needs a new
+makes the identity service unhealthy. A running identity service whose database is emptied keeps
+answering discovery, signing keys and its health check from its cached realm, while every token
+request fails with HTTP 500, so sign-in stops although the service looks healthy. When it next
+starts, its realm probe refuses, so it stays unhealthy and names the missing realm. Restart the
+identity service after restoring or replacing its database. An identity database lost without a backup needs a new
 [evaluation configuration](getting-started.md#stop-and-retain-data).
 See the PostgreSQL documentation on [base backups](https://www.postgresql.org/docs/19/app-pgbasebackup.html)
 and [continuous archiving](https://www.postgresql.org/docs/19/continuous-archiving.html).
@@ -1183,17 +1184,17 @@ See [CLI use](integrating.md#cli-use) for settings and overrides.
 ### Credential exposure and replacement
 
 If the primary runtime, auditor or witness runtime database credential or confidential Web OIDC client secret may
-have been exposed, isolate every affected Web host and let admitted work drain. Keep the
+have been exposed, isolate every affected writer and let admitted work drain. Keep the
 database, witness, key ring and recovery evidence intact. Replacing a mounted file alone does not
 revoke the credential held by its database or identity provider.
 
 1. Use the owning database or identity provider's protected procedure to replace the exposed
-   credential. Coordinate every Web host that uses it. Keep secret values out of command lines,
+   credential. Coordinate every writer that uses it. Keep secret values out of command lines,
    logs and incident reports.
 2. Replace the corresponding private file named by `CLAIMGRIND_CONNECTION_FILE`,
    `CLAIMGRIND_AUDITOR_CONNECTION_FILE`, `CLAIMGRIND_WITNESS_CONNECTION_FILE` or `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` on every affected
    host. Admit its permissions as in [Private configuration](#private-configuration), then restart
-   Web with the provider and file changes in agreement.
+   the writer with the provider and file changes in agreement.
 3. After replacing a primary runtime credential, run `claimgrind-server verify --checkpoint FILE`
    against a trusted checkpoint before restoring traffic. Start the investigation with the
    divergence report to identify affected actors and cases. Requests from a person whose access
@@ -1396,7 +1397,7 @@ The server bounds the requests each client, principal and process has in flight 
 excess at once. A refused request still costs processing in the process that refuses it. In one
 in-process measurement, a client that resent refused writes at once, about 50,000 to 90,000 requests
 a second, raised another principal's 99th-percentile write latency to five to ten times its
-unloaded value. A per-client request-rate limit at ingress left it at about five times, so the
+unloaded value. A per-client request-rate limit at ingress left it at five to nine times, so the
 server does not try to absorb floods. Protect against request-rate and volumetric floods in the
 proxy in front of the server, beside the [sign-in budget](#request-admission). The evaluation
 Compose stack has no such proxy: its edge is the ClaimGrind front, which has no request-rate limit.
