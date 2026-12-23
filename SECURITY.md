@@ -23,11 +23,12 @@ that and fix in public; the advisory records the waiver.
 
 An admitted OIDC client profile verifies human and service identity, token purpose and freshness.
 Protected actions recheck the current binding, credential generation and scoped grants in their action
-snapshot, as recorded in the access projections. Browser POSTs require antiforgery bound to the server-side ticket. A recovery witness and
+snapshot against the state folded from accepted ledger history. Browser POSTs require antiforgery bound to the server-side ticket. A recovery witness and
 synchronized clocks establish the restore credential floor. See the
 [identity and clock requirements](docs/operating.md#access-review-and-sessions). The browser and actor CLI have no
 database credentials. Owner administration uses the `claimgrind-server` administration commands with a separate
-administration login that presents a client certificate and owns nothing. The serving process uses runtime credentials.
+administration login that presents a client certificate and owns nothing; the CA that issues it must
+issue certificates for this installation's administration alone. The serving process uses runtime credentials.
 The schema owner cannot log in; only the database superuser, through the provisioning step, acts as it.
 
 The primary runtime database credential can read plaintext case, note and party projections directly.
@@ -46,8 +47,8 @@ user at startup as `PEER_SHARES_WRITER_USER`. The writer takes the scheme and
 host from its own configuration and only the client address from the front, and authenticates every
 cookie and bearer token itself.
 
-The primary runtime credential can also write the `actors` and `grants` access projections, which
-both reads and writes trust; see the threat model below.
+The primary runtime credential can also write the `actors` and `grants` access projections; an
+altered row grants nothing and fails the request that reads it, as described below.
 
 ## Threat model and current limits
 

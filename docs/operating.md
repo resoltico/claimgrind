@@ -104,7 +104,7 @@ Prepare these paths under the absolute `CLAIMGRIND_CONFIG_DIR`.
 | `ledger.key` | The private ledger signing key: an ECDSA P-256 key in PKCS#8 PEM, mounted read-only by the writer and administration. Generate it with `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256` and set mode 0600. See [Ledger signing key](#ledger-signing-key). |
 | `postgres/superuser.password` | Separate bootstrap password for `postgres`, mounted only in PostgreSQL. Use 64 lowercase hexadecimal characters and mode 0600. |
 | `postgres/admin.password`, `postgres/runtime.password`, `postgres/auditor.password` | Separate passwords for `claimgrind_admin`, `claimgrind_runtime` and the read-only `claimgrind_auditor`. Use 64 lowercase hexadecimal characters for each. The schema owner `claimgrind_owner` cannot log in and has no password. |
-| `postgres/client-ca.pem` | The administration client CA: PostgreSQL accepts `claimgrind_admin`, and the witness accepts `claimgrind_witness_admin`, only with a certificate it issued whose CN is that role. Give each server a copy and keep the CA private key offline. |
+| `postgres/client-ca.pem` | The administration client CA: PostgreSQL accepts `claimgrind_admin`, and the witness accepts `claimgrind_witness_admin`, only with a certificate it issued whose CN is that role. Use a CA that issues certificates for this installation's administration alone, because any certificate it issues with that CN is accepted. Give each server a copy and keep the CA private key offline. |
 | `ca.pem` | PostgreSQL trust root for the Compose database health probe. It is public: mode 0644, readable by UID 999. |
 | `postgres/server.pem`, `postgres/server.key` | PostgreSQL TLS certificate for the `postgres` hostname and its private key. PostgreSQL runs as the image's `postgres` user (UID and GID 999) with no capabilities: give the `postgres` directory and its files to 999 with mode 0700 and 0600, or keep the key root-owned with mode 0640 and group 999. Use an RSA or ECDSA certificate with a SHA-256 or stronger signature; channel binding does not support Ed25519 or RSA-PSS server certificates. |
 | `front/server.pfx` | A passwordless PFX with one private key, its publicly trusted HTTPS leaf certificate for the web origin, and all required intermediate certificates. Give the `front` directory and file to `CLAIMGRIND_FRONT_UID`; nothing else goes in it. |
@@ -527,6 +527,11 @@ directory from storage that service protects.
 Hosts sharing the database, key ring and application identity can share sessions. Logout takes effect
 across hosts, though previously admitted work may finish. Session deadlines survive restart. Storage
 or key failures close authentication; inspect sanitized diagnostics.
+
+A browser session ends after 30 minutes without a request, and 8 hours after sign-in at the latest.
+The identity provider does not tell ClaimGrind when it ends a session or disables an account, so
+ClaimGrind browser sessions stay usable until those limits. To cut them off at once, use the
+session-ending actions below.
 
 The database keeps only a SHA-256 digest of each browser's session key, and each stored ticket is
 sealed to its own row: its key digest, person, credential and deadlines. A ticket copied to another
@@ -1051,8 +1056,9 @@ server's memory. As a result `dotnet-counters`, `dotnet-trace` and `dotnet-dump`
 `ClaimGrind` meter and the structured logs instead. An operator who re-enables diagnostics to
 debug a failure takes on the same duty as for dumps.
 
-Host swap can write the same memory to disk. Disable swap on hosts that run the writer, or encrypt
-it.
+Neither setting clears memory the runtime has freed, where plaintext stays until it is
+overwritten; treat a host memory image like a dump. Host swap can write the same memory to
+disk. Disable swap on hosts that run the writer, or encrypt it.
 
 ## Monitoring
 
@@ -1281,7 +1287,8 @@ whole JSON request body at 10 seconds; uploads have their own transfer deadline.
 Each client address starts sign-in with a burst of 60 requests and refills one request per second. Set
 `CLAIMGRIND_WEB_LOGIN_PERMITS` to an integer from 1 to 600 to set both the burst and the number of
 requests replenished per minute. A refused browser sign-in returns a recovery page with status 429
-and `Retry-After`. The writer counts sign-in by the client address the front forwards.
+and `Retry-After`. The writer counts sign-in by the client address the front forwards, so clients
+behind one proxy, NAT or Docker Desktop's port publishing share one budget.
 
 The Web workspace and CLI retry work requests once on `RATE_LIMITED` with phase `NOT_STARTED`.
 They wait for `Retry-After` up to five seconds. The host normally sends `Retry-After: 1`.
