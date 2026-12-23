@@ -12,6 +12,7 @@ type AuthenticationFailure =
     | SubjectInvalid
     | UriInvalid
     | ActorPrincipalInvalid
+    | AuthenticationStale
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module AuthenticationFailure =

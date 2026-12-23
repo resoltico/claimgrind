@@ -193,6 +193,7 @@
     <Compile Include="Application/TimelineOverviewTests.fs" />
     <Compile Include="Application/SubjectTimelineTests.fs" />
     <Compile Include="Application/InstallationOfferTests.fs" />
+    <Compile Include="Application/SignInLifetimeTests.fs" />
     <Compile Include="Application/RevisionExhaustionTests.fs" />
     <Compile Include="Domain/PeopleRefusalOrderTests.fs" />
     <Compile Include="Contract/MessageTemplateTests.fs" />

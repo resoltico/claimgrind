@@ -412,8 +412,10 @@ module Configuration =
         let login = validation.Check(fun () -> number normal WebSetting.LoginPermits 60 600)
         let idle = validation.Check(fun () -> number normal WebSetting.SessionIdle 30 30)
 
+        let signIn = int SignInLifetime.maximum.TotalMinutes
+
         let absolute =
-            validation.Check(fun () -> number normal WebSetting.SessionAbsolute 480 480)
+            validation.Check(fun () -> number normal WebSetting.SessionAbsolute signIn signIn)
 
         match idle, absolute with
         | Some idle, Some absolute when absolute < idle ->

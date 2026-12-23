@@ -87,6 +87,15 @@ let private qualify
             host.IdToken
             |> Option.defaultWith (fun () -> failtest "ID token was not observed.")
 
+        stage "reused provider session"
+        // Longer than the clock allowance, so the first authentication predates the next sign-in.
+        do! Task.Delay(TimeSpan.FromSeconds 5., token)
+        let! reused = reuseSession host.Client identity
+        Expect.equal reused (401, false) "A sign-in needs an authentication made during it"
+        stage "repeated sign-in"
+        let! repeated = login host.Client identity credentials.RootElement stage
+        Expect.isNonEmpty repeated "The same browser signs in again with its credentials"
+
         let! status = bearerRequest host.Client idToken
         Expect.equal status 401 "An ID token is not API access"
         stage "bearer controls"

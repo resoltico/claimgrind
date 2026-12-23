@@ -4,6 +4,9 @@
 
 ### Action required
 
+- Sign in to the CLI again at least every 8 hours: a sign-in is no longer honoured beyond that, however often its token is refreshed ([details](docs/operating.md#access-review-and-sessions)).
+- Have your identity provider ask for credentials at every Web and CLI sign-in and deny both clients offline tokens, as new stacks do ([details](docs/operating.md#access-review-and-sessions)).
+- Replace the evaluation owner's generated password if you never have; only new evaluation stacks ask for that at the first sign-in.
 - Let batches of small JSON changes slow to about 2.3 a second per principal after the first 1,024, and wait as `Retry-After` says ([details](docs/operating.md#change-budgets)).
 - Pace uploads to 2.5 GiB an hour and 281 MiB at once per principal; the server refuses more with `RATE_LIMITED` and a `Retry-After` ([details](docs/operating.md#attachment-transfer-budgets)).
 
@@ -11,6 +14,10 @@
 
 - The CLI and Web workspace resend a rate-limited request only when `Retry-After` is at most five seconds, and otherwise report it as not sent.
 - [Operations](docs/operating.md#growth-bounds-and-storage-monitoring) states storage growth bounds and what to monitor; request-flood protection is the proxy's, and the evaluation stack has none.
+
+### Security
+
+- A Web sign-in is refused when the identity provider answers it from an earlier authentication.
 
 ### Contributors
 

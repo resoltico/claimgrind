@@ -795,6 +795,10 @@ chmod 0644 "${build_source}/deployment/postgres-hba.conf" \
 chmod 0755 "${build_source}/deployment/postgres-roles.sh" "${build_source}/deployment/witness-roles.sh" \
   "${build_source}/deployment/identity-db-roles.sh"
 bash "${build_source}/deployment/configure-local.sh" "${config}" "Smoke owner" Etc/UTC "${web_port}" "${identity_port}"
+# The first import deletes the realm file; verify_prior_realm_updated needs it once more.
+(umask 077; docker run --rm --network none --user 0 --entrypoint cat \
+  --mount "type=bind,source=${config}/identity-import,target=/import,readonly" \
+  "${postgres_image}" /import/claimgrind.json >"${work}/realm.json")
 
 evaluation_project="$(sed -n 's/^CLAIMGRIND_COMPOSE_PROJECT=//p' "${config}/compose.env")"
 [[ "${evaluation_project}" =~ ^claimgrind-[a-f0-9]{16}$ ]]
@@ -1174,3 +1178,74 @@ verify_lost_realm_refused() {
 }
 
 verify_lost_realm_refused
+
+setup_clients() {
+  "${compose[@]}" exec -T identity-db psql -XwAt -h /var/run/postgresql -U postgres -d keycloak \
+    -c "SELECT count(*) FROM client WHERE client_id LIKE 'claimgrind-setup-%'"
+}
+
+# require-fresh-sign-in.sh corrects a live provider's realm. Start from the realm as releases up to
+# 0.3.0 wrote it, stop one run where it does most harm, with its administration client created, and
+# require the next run to finish the change and leave no such client.
+verify_prior_realm_updated() {
+  local prior="${work}/prior-owner" script="${build_source}/deployment/require-fresh-sign-in.sh"
+  local provider="https://identity.localhost:${identity_port}" interrupted status=0 left=0
+  mkdir -m 700 "${prior}"
+  python3 - "${work}/realm.json" "${prior}" <<'PYTHON'
+import json
+from pathlib import Path
+import sys
+
+realm = json.loads(Path(sys.argv[1]).read_bytes())
+prior = Path(sys.argv[2])
+del realm["authenticationFlows"]
+for client in realm["clients"]:
+    for key in ("authenticationFlowBindingOverrides", "defaultClientScopes", "optionalClientScopes"):
+        client.pop(key, None)
+(prior / "claimgrind.json").write_text(json.dumps(realm))
+login = prior / "owner-login.password"
+login.touch(mode=0o600)
+login.write_text(realm["users"][0]["credentials"][0]["value"] + "\n")
+PYTHON
+  "${compose[@]}" rm --stop --force identity identity-import identity-db >/dev/null
+  docker volume rm "${evaluation_project}_identity-data" >/dev/null
+  docker run --rm --network none --user 0 --entrypoint install \
+    --mount "type=bind,source=${prior},target=/prior,readonly" \
+    --mount "type=bind,source=${config}/identity-import,target=/import" \
+    "${postgres_image}" -o 1000 -g 1000 -m 600 /prior/claimgrind.json /import/claimgrind.json
+  "${compose[@]}" up --detach --wait --wait-timeout 300 identity >/dev/null
+  node "${build_source}/web/e2e/prior-realm-smoke.mjs" "${provider}" \
+    "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${prior}" reused
+
+  "${compose[@]}" exec -T identity bash -s <"${script}" >"${work}/interrupted.log" 2>&1 &
+  interrupted=$!
+  for _ in $(seq 1 300); do
+    left="$(setup_clients)"
+    [[ "${left}" == 0 ]] || break
+    sleep 0.1
+  done
+  # shellcheck disable=SC2016 # Expanded by the shell in the container.
+  "${compose[@]}" exec -T identity bash -c 'for process in /proc/[0-9]*; do
+    if [[ "$(tr "\0" " " <"${process}/cmdline" 2>/dev/null)" == "bash -s " ]]; then kill -KILL "${process#/proc/}"; fi
+  done'
+  wait "${interrupted}" || status=$?
+  left="$(setup_clients)"
+  if [[ "${status}" == 0 || "${left}" != 1 ]]; then
+    printf 'The interrupted run exited %s and left %s administration clients, not one.\n' "${status}" "${left}" >&2
+    return 1
+  fi
+
+  for _ in finish repeat; do
+    "${compose[@]}" exec -T identity bash -s <"${script}"
+    left="$(setup_clients)"
+    if [[ "${left}" != 0 ]]; then
+      printf 'The sign-in script left %s administration clients.\n' "${left}" >&2
+      return 1
+    fi
+    node "${build_source}/web/e2e/prior-realm-smoke.mjs" "${provider}" \
+      "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${prior}" fresh
+  done
+  echo 'A realm from an earlier release asks for credentials at every sign-in and gives no offline tokens once the script has run.'
+}
+
+verify_prior_realm_updated

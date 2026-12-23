@@ -365,8 +365,18 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                             | BrowserCredential.Protected(_, _, actor, generation) ->
                                 Some(ActorId.value actor), Some(Sequence.value generation)
 
+                        // Completing the sign-in may take minutes; its lifetime runs from the
+                        // authentication.
+                        let authenticated =
+                            proof
+                            |> Option.fold
+                                (fun earliest value -> min earliest value.AuthenticatedAt)
+                                instant
+
                         let deadline =
-                            (min (instant + absolute) (defaultArg expiry DateTimeOffset.MaxValue))
+                            (min
+                                (authenticated + absolute)
+                                (defaultArg expiry DateTimeOffset.MaxValue))
                                 .ToUniversalTime()
 
                         if deadline <= instant then

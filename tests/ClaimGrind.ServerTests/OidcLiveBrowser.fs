@@ -191,3 +191,44 @@ let login (local: HttpClient) (identity: HttpClient) (credentials: JsonElement) 
         let! callback, fields = callbackFrom accepted
         return! completeCallback local callback fields (cookies challenge) stage
     }
+
+/// Starts a sign-in whose authorization address loses the parameters that ask for a new
+/// authentication, in a browser that still holds a provider session. The provider answers
+/// without its login form. Returns the status of ClaimGrind's callback.
+let reuseSession (local: HttpClient) (identity: HttpClient) =
+    task {
+        use! challenge = local.GetAsync("/auth/login")
+        requireStatus 302 challenge
+        let address = location challenge
+
+        let kept =
+            address.Query.TrimStart('?').Split('&')
+            |> Array.filter (fun pair ->
+                not (pair.StartsWith("prompt=", StringComparison.Ordinal))
+                && not (pair.StartsWith("max_age=", StringComparison.Ordinal)))
+
+        use! answer =
+            identity.GetAsync(UriBuilder(address, Query = String.Join('&', kept)).Uri)
+
+        let! callback, fields = callbackFrom answer
+
+        use request =
+            match fields with
+            | Some values ->
+                new HttpRequestMessage(
+                    HttpMethod.Post,
+                    callback,
+                    Content = new FormUrlEncodedContent(values)
+                )
+            | None -> new HttpRequestMessage(HttpMethod.Get, callback)
+
+        request.Headers.TryAddWithoutValidation("Cookie", String.concat "; " (cookies challenge))
+        |> ignore
+
+        use! response = local.SendAsync request
+
+        let issued =
+            cookies response |> List.exists _.StartsWith("__Host-ClaimGrindSession=")
+
+        return int response.StatusCode, issued
+    }

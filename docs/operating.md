@@ -499,6 +499,56 @@ credentials with user flows disabled. List the exact allowed machine client IDs 
 code with S256 PKCE and service accounts disabled. The Web client uses confidential authorization
 code with S256 PKCE. Restrict mapper configuration and token grants to trusted issuer operators.
 
+Configure the provider to ask for credentials at every ClaimGrind sign-in, for the Web and the CLI
+client alike. ClaimGrind requests this with `prompt=login` and `max_age=0`. The Web server also
+refuses a sign-in whose `auth_time` is earlier than its start, less the two-second clock allowance. It
+cannot judge a CLI token that way, because a refreshed token keeps its first `auth_time`, so for the CLI
+only the provider's own configuration enforces it. In Keycloak:
+
+1. Under **Authentication**, duplicate the realm's browser flow and set its **Cookie** step to
+   **Disabled**. Keep its password and second-factor steps.
+2. In each ClaimGrind client's **Advanced** tab, choose the duplicate as the **Browser flow** override.
+3. If the flow passes people to another identity provider, have that provider ask for credentials too.
+4. In each ClaimGrind client's **Client scopes** tab, remove `offline_access`. Offline tokens issued
+   earlier then stop refreshing.
+
+With another provider, do not let the Web or CLI client obtain offline tokens, or refresh tokens that
+outlive the person's session there. ClaimGrind asks only for the `openid` scope.
+
+To check the first three steps, sign in, then open the CLI client's authorization address in the same browser without
+`prompt` or `max_age`: the login form must appear. With a provider that cannot enforce this, anyone
+using a browser that is still signed in at the provider can obtain a CLI token without credentials.
+Shorten the provider's session there, and have people sign out of the provider when they finish.
+
+ClaimGrind honours one sign-in for 8 hours, in a browser and for a CLI token alike, counted from
+`auth_time`. The limit is fixed and applies whatever the provider allows, because a refreshed token
+keeps the `auth_time` of its sign-in. A later request is refused with `SIGN_IN_REQUIRED` before it
+changes anything. In a CLI shell or batch that command is reported as not sent, with exit code 2, and
+the next one opens the sign-in. Tokens of service clients carry no sign-in and are not limited this way.
+
+After an upgrade from 0.3.0, access obtained before it therefore ends by itself, at most
+8 hours after its sign-in. To end a person's access at once, disable their account and enable it
+again: every browser session and token from before stops working. The last enabled Owner cannot be
+disabled; have them end their sessions at the provider instead. In Keycloak that is **Sign out all
+devices** under **Device activity** at `/realms/REALM/account`. A token already issued stays usable
+until it expires, five minutes by Keycloak's default.
+
+A realm written by the current `configure-local.sh` already has these provider settings and has the
+owner replace the generated password at the first sign-in. The provider keeps an existing realm's
+settings, so an evaluation stack set up by 0.3.0 needs two steps:
+
+1. With the stack running, from the current source checkout, with your configuration directory for
+   `CONFIG`:
+   `docker compose --env-file CONFIG/compose.env -f deployment/compose.yaml exec -T identity bash -s <deployment/require-fresh-sign-in.sh`.
+   It changes only the two clients' sign-in flow and offline access, and reads the result back. It prints the name of the
+   temporary administration client it creates, `claimgrind-setup-` and eight characters, and then that
+   it removed it. If the last line is missing, because the service stopped for example, run it again
+   once the service is healthy: it removes every client in the `master` realm with that prefix.
+   Run it once at a time, because that includes the client of another run still in progress.
+2. 0.3.0 called the owner's generated password temporary but did not have it replaced. Sign in at
+   `/realms/claimgrind/account` on the identity address and set a new password under **Signing in**.
+   Treat the old one as exposed only if someone else could have read `owner-login.password`.
+
 This build admits the Keycloak token profile. Set the API audience on CLI and service access tokens.
 Set the signed access-token claim `claimgrind_principal` to `human` on the CLI client and to `service`
 on each allowed machine client. Use a provider-owned constant mapper. Access tokens carry
@@ -532,7 +582,7 @@ Hosts sharing the database, key ring and application identity can share sessions
 across hosts, though previously admitted work may finish. Session deadlines survive restart. Storage
 or key failures close authentication; inspect sanitized diagnostics.
 
-A browser session ends after 30 minutes without a request, and 8 hours after sign-in at the latest.
+A browser session ends after 30 minutes without a request, and 8 hours after `auth_time` at the latest.
 The identity provider does not tell ClaimGrind when it ends a session or disables an account, so
 ClaimGrind browser sessions stay usable until those limits. To cut them off at once, use the
 session-ending actions below.
@@ -1366,13 +1416,14 @@ it. The budget is kept in memory, so a restart refills it. One principal therefo
 about 60 GiB a day, so moving existing claims with their attachments into ClaimGrind is paced over
 time. ClaimGrind has no bulk-import capability; one would be designed with its own budget.
 
-The total host deadline is 180 seconds and the shipped clients allow 200 seconds. Uploads are buffered within those transfer slots before taking a
-write permit. After admission, byte verification, preview classification and the installation-keyed
-digest of the frozen bytes run before the ledger transaction. Acceptance reuses the keyed digest
-for lookup and append. Current permissions, retained capacity, and exact equality with a decrypted matching blob
-are checked in the transaction. New ciphertext is sealed there with the transaction’s encryption
-reservation and the accepted case and blob identities. Downloads
-release the read snapshot and read permit before sending bytes to the client.
+The total host deadline is 180 seconds and the shipped clients allow 200 seconds. Uploads are
+buffered within those transfer slots before taking a write permit. After admission, byte
+verification, preview classification and the installation-keyed digest of the frozen bytes run
+before the ledger transaction. Acceptance reuses the keyed digest for lookup and append. Current
+permissions, retained capacity, and exact equality with a decrypted matching blob are checked in the
+transaction. New ciphertext is sealed there with the transaction’s encryption reservation and the
+accepted case and blob identities. Downloads release the read snapshot and read permit before
+sending bytes to the client.
 
 The maximum upload body is 25 MiB plus a 65,536-byte JSON manifest and 4,636 bytes for framing.
 The server uses a fixed 65,536-byte JSON request limit.

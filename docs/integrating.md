@@ -519,7 +519,9 @@ includes `signInRetryAt`, wait until that UTC instant before requesting a fresh 
 token. With no retry time, request the fresh token immediately. Retry the original request once
 after obtaining the token. If the requester still needs fresh proof, report the refusal and check
 the issuer clock and token issuance. A CLI preparation failure with requester state
-`SIGN_IN_REQUIRED` is `NOT_SENT`, so it is safe to repeat that command after the same check.
+`SIGN_IN_REQUIRED` is `NOT_SENT`, so it is safe to repeat that command after the same check. A
+person's sign-in is honoured for 8 hours. After that a refreshed token receives `SIGN_IN_REQUIRED`
+too, because it keeps the time of its sign-in; start a new sign-in instead of refreshing.
 
 For dismissal, send the kind-aware principal from the request:
 

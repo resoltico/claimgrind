@@ -79,31 +79,33 @@ module AuthMiddleware =
             | Error _ ->
                 context.Fail(AuthenticationFailure.token AuthenticationFailure.SubjectInvalid)
             | Ok _ ->
-                let cookies =
-                    context.HttpContext.RequestServices
-                        .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
-                        .Get(CookieAuthenticationDefaults.AuthenticationScheme)
+                let refuse failure =
+                    context.Fail(AuthenticationFailure.token failure)
 
-                if not (isNull cookies.SessionStore) then
-                    match
-                        context.Properties,
-                        context.TokenEndpointResponse,
-                        PrincipalIdentity.browserAuthentication principal
-                    with
-                    | NonNull properties, NonNull response, Some proof ->
-                        BrowserTicket.recordProof properties proof
+                match
+                    context.Properties,
+                    context.TokenEndpointResponse,
+                    PrincipalIdentity.browserAuthentication principal
+                with
+                | NonNull properties, NonNull response, Some proof ->
+                    match BrowserTicket.takeStart properties, response.IdToken with
+                    // The request asks for a new authentication, but it reaches the provider through
+                    // the browser, and a provider may answer from a session it already holds.
+                    | Some started, _ when
+                        not (ClaimGrind.Application.HumanAuthentication.during started proof)
+                        ->
+                        refuse AuthenticationFailure.AuthenticationStale
+                    | Some _, NonNull token when not (String.IsNullOrWhiteSpace token) ->
+                        let cookies =
+                            context.HttpContext.RequestServices
+                                .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+                                .Get(CookieAuthenticationDefaults.AuthenticationScheme)
 
-                        match response.IdToken with
-                        | NonNull token when not (String.IsNullOrWhiteSpace token) ->
+                        if not (isNull cookies.SessionStore) then
+                            BrowserTicket.recordProof properties proof
                             properties.Items[idTokenProperty] <- token
-                        | _ ->
-                            context.Fail(
-                                AuthenticationFailure.token AuthenticationFailure.PrincipalInvalid
-                            )
-                    | _ ->
-                        context.Fail(
-                            AuthenticationFailure.token AuthenticationFailure.PrincipalInvalid
-                        )
+                    | _ -> refuse AuthenticationFailure.PrincipalInvalid
+                | _ -> refuse AuthenticationFailure.PrincipalInvalid
         | None -> context.Fail(AuthenticationFailure.token AuthenticationFailure.SubjectInvalid)
 
         Task.CompletedTask
@@ -217,6 +219,11 @@ module AuthMiddleware =
 
                     context.ProtocolMessage.Prompt <- "login"
                     context.ProtocolMessage.MaxAge <- "0"
+
+                    // The options' clock is set for every handler before it runs.
+                    BrowserTicket.recordStart
+                        context.Properties
+                        ((nonNull context.Options.TimeProvider).GetUtcNow())
 
                     let cookies =
                         context.HttpContext.RequestServices

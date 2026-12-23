@@ -32,6 +32,25 @@ module internal BrowserTicket =
     let private issueProperty = "ClaimGrind.BrowserIssued"
     let private authenticationProperty = "ClaimGrind.BrowserAuthenticated"
 
+    let private startProperty = "ClaimGrind.BrowserSignInStarted"
+
+    /// Records when a sign-in began. The handler returns these properties only through its
+    /// protected state, so the browser that carries them can neither read nor change them.
+    let recordStart (properties: AuthenticationProperties) (started: DateTimeOffset) =
+        properties.Items[startProperty] <-
+            started.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture)
+
+    let takeStart (properties: AuthenticationProperties) =
+        match properties.Items.TryGetValue startProperty with
+        | true, NonNull value ->
+            properties.Items.Remove startProperty |> ignore
+
+            match Int64.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture) with
+            | true, instant when instant <= DateTimeOffset.MaxValue.ToUnixTimeMilliseconds() ->
+                Some(DateTimeOffset.FromUnixTimeMilliseconds instant)
+            | _ -> None
+        | _ -> None
+
     let recordProof (properties: AuthenticationProperties) (proof: HumanAuthentication) =
         let seconds (instant: DateTimeOffset) =
             instant.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)

@@ -246,6 +246,97 @@ let private middlewarePolicy () =
                 (ServiceCollection()))
         "Production middleware refuses a loopback HTTP issuer"
 
+/// Drives the configured event with the claims of an ID token the handler has already validated.
+let private signInFreshness () =
+    task {
+        let configuration = middlewareConfiguration ()
+        let builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder()
+        builder.Services.AddDataProtection() |> ignore
+        AuthMiddleware.configure configuration (TimeSpan.FromHours 8.) builder.Services
+        use host = builder.Build()
+
+        let options =
+            host.Services
+                .GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
+                .Get(OpenIdConnectDefaults.AuthenticationScheme)
+
+        let scheme =
+            AuthenticationScheme(
+                OpenIdConnectDefaults.AuthenticationScheme,
+                null,
+                typeof<OpenIdConnectHandler>
+            )
+
+        // Late in its second: the provider's whole-second claim must not look earlier than it is.
+        let started = DateTimeOffset.FromUnixTimeMilliseconds 1800000100900L
+        let integer = ClaimValueTypes.Integer64
+
+        let failure (start: DateTimeOffset option) (authenticated: Claim option) =
+            task {
+                let principal =
+                    ClaimsPrincipal(
+                        ClaimsIdentity(
+                            [
+                                Claim("sub", "person-1")
+                                Claim("typ", "ID")
+                                Claim("iat", "1800000110", integer)
+                            ]
+                            @ Option.toList authenticated,
+                            "verified-provider"
+                        )
+                    )
+
+                let properties = AuthenticationProperties()
+                start |> Option.iter (BrowserTicket.recordStart properties)
+
+                let context =
+                    TokenValidatedContext(
+                        DefaultHttpContext(RequestServices = host.Services),
+                        scheme,
+                        options,
+                        principal,
+                        properties,
+                        TokenEndpointResponse = OpenIdConnectMessage(IdToken = "synthetic")
+                    )
+
+                do! options.Events.OnTokenValidated.Invoke context
+
+                if isNull (box context.Result) then
+                    Expect.isNone
+                        (BrowserTicket.takeStart properties)
+                        "The ticket does not keep the start"
+
+                return
+                    match box context.Result with
+                    | :? AuthenticateResult as result ->
+                        result.Failure |> Option.ofObj |> Option.map _.Message
+                    | _ -> None
+            }
+
+        let at seconds =
+            Some(Claim("auth_time", string<int64>(1800000100L + seconds), integer))
+
+        let stale = Some "OIDC_AUTHENTICATION_STALE"
+        let invalid = Some "OIDC_PRINCIPAL_INVALID"
+
+        for name, start, authenticated, expected in
+            [
+                "during the sign-in", Some started, at 5L, None
+                "in the second it began", Some started, at 0L, None
+                "within the clock allowance", Some started, at -2L, None
+                "just before the allowance", Some started, at -3L, stale
+                "an hour before", Some started, at -3600L, stale
+                "at no stated time", Some started, None, invalid
+                "at a time that is not a number",
+                Some started,
+                Some(Claim("auth_time", "now")),
+                invalid
+                "with no recorded start", None, at 5L, invalid
+            ] do
+            let! actual = failure start authenticated
+            Expect.equal actual expected $"Authenticated {name}"
+    }
+
 let private pushedLanguage () =
     task {
         let configuration = middlewareConfiguration ()
@@ -832,6 +923,7 @@ let tests =
             testCaseTask
                 "callback exchange serves typed recovery for grant refusal and body timeout"
                 callbackTokenExchange
+            testCaseTask "a browser sign-in needs an authentication made during it" signInFreshness
             testCaseTask "PAR sends the checked language on the private backchannel" pushedLanguage
             testCaseTask
                 "a refused OIDC callback in the writer asks the front for its recovery document"

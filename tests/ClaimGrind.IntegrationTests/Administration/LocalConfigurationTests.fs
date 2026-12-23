@@ -182,7 +182,8 @@ let private admittedOwner directory =
         "?sslmode=verify-full&sslrootcert=/etc/claimgrind-identity/ca.pem&channelBinding=require"
         "Keycloak verifies and binds its database connection"
 
-    // The generated owner password is temporary, and the owner must enrol TOTP at first sign-in.
+    // Keycloak's import ignores a credential's temporary mark, so the owner's required actions
+    // alone have the generated password replaced and TOTP enrolled at the first sign-in.
     use realm =
         JsonDocument.Parse(
             File.ReadAllText(
@@ -192,17 +193,34 @@ let private admittedOwner directory =
 
     let owner = realm.RootElement.GetProperty("users")[0]
 
-    Expect.isTrue
-        ((owner.GetProperty("credentials")[0]).GetProperty("temporary").GetBoolean())
-        "The owner's generated password is temporary"
-
     Expect.equal
         [
             for action in owner.GetProperty("requiredActions").EnumerateArray() ->
                 action.GetString()
         ]
-        [ "CONFIGURE_TOTP" ]
-        "The owner enrols TOTP"
+        [ "UPDATE_PASSWORD"; "CONFIGURE_TOTP" ]
+        "The owner replaces the generated password and enrols TOTP"
+
+    for client in realm.RootElement.GetProperty("clients").EnumerateArray() do
+        let name = client.GetProperty("clientId").GetString() |> nonNull
+
+        if name <> "claimgrind-service" then
+            let scopes (kind: string) =
+                [
+                    for scope in client.GetProperty(kind).EnumerateArray() ->
+                        scope.GetString() |> nonNull
+                ]
+
+            Expect.isEmpty
+                (scopes "optionalClientScopes")
+                $"{name} offers no scope on request, offline_access included"
+
+            // auth_time and sub come from the basic scope.
+            Expect.contains (scopes "defaultClientScopes") "basic" $"{name} keeps the basic scope"
+
+            Expect.isFalse
+                (List.contains "offline_access" (scopes "defaultClientScopes"))
+                $"{name} never gets offline tokens"
 
     Expect.stringContains
         (realm.RootElement.GetProperty("passwordPolicy").GetString() |> nonNull)

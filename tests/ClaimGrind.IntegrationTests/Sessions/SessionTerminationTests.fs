@@ -418,6 +418,47 @@ let private heldLedgerHead (database: PostgresFixture.Database) =
         do! held.RollbackAsync token
     }
 
+let private lifetimeFromAuthentication (database: PostgresFixture.Database) =
+    task {
+        let store =
+            SessionStore(database.RuntimeSource, database.Installation) :> ISessionStore
+
+        let lifetime = TimeSpan.FromHours 8.
+        let! flow = store.StartFlow token
+
+        // The password was accepted ten minutes before the callback completed the sign-in.
+        let authenticated =
+            DateTimeOffset.FromUnixTimeSeconds(
+                DateTimeOffset.UtcNow.AddMinutes(-10.).ToUnixTimeSeconds()
+            )
+
+        let! ticket =
+            store.Create(
+                principal "slow-callback",
+                Some(
+                    flow,
+                    {
+                        IssuedAt = DateTimeOffset.UtcNow
+                        AuthenticatedAt = authenticated
+                    }
+                ),
+                (fun _ _ -> [| 1uy |]),
+                None,
+                TimeSpan.FromMinutes 30.,
+                lifetime,
+                token
+            )
+            |> SessionResults.value
+
+        let! found = store.Retrieve(ticket, token) |> SessionResults.value
+        let stored = Expect.wantSome found "The session is open"
+
+        Expect.equal
+            stored.Binding.AbsoluteExpiry
+            (authenticated + lifetime)
+            "The session ends a lifetime after the authentication, not after its completion"
+    }
+
 let private staleStatusOnly (database: PostgresFixture.Database) =
     task {
         let! owner = bootstrap database.Fixture
@@ -1066,6 +1107,9 @@ let tests =
             testCaseAsync
                 "status-only and stale bearer proof preserve newly protected tickets"
                 (run staleStatusOnly)
+            testCaseAsync
+                "a browser session's lifetime runs from the authentication"
+                (run lifetimeFromAuthentication)
             testCaseAsync
                 "new service grants require fresh proof before listing only the granted case"
                 (run serviceAdmissionRetry)

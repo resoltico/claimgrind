@@ -583,80 +583,84 @@ let tests =
                             "Core cause stays distinct")
 
             testCase "a credential retired during preparation refuses without dispatch" (fun () ->
-                let clock = Clock()
-                let mutable calls = 0
+                for frame in
+                    [
+                        Frames.create Api.operationGet { OperationId = OperationIds.fresh () }
+                        |> required
+                        CliTransportFixture.peopleFrame ()
+                    ] do
+                    let clock = Clock()
+                    let mutable calls = 0
 
-                use handler =
-                    new CliTransportFixture.Handler(fun request ->
-                        calls <- calls + 1
+                    use handler =
+                        new CliTransportFixture.Handler(fun request ->
+                            calls <- calls + 1
 
-                        Expect.equal
-                            (request.RequestUri |> nonNull |> _.AbsolutePath)
-                            "/api/context"
-                            "Preparation alone reaches the service"
+                            Expect.equal
+                                (request.RequestUri |> nonNull |> _.AbsolutePath)
+                                "/api/context"
+                                "Preparation alone reaches the service"
 
-                        Task.FromResult(
-                            reply (
-                                Codec.encode
-                                    Api.context.Output
-                                    (RepresentationReply.Data(
-                                        Outcome.Succeeded
-                                            {
-                                                Requester = RequesterState.SignInRequired
-                                                TerminationScope = None
-                                                SignInRetryAt = None
-                                            }
-                                    ))
-                            )
-                        ))
+                            Task.FromResult(
+                                reply (
+                                    Codec.encode
+                                        Api.context.Output
+                                        (RepresentationReply.Data(
+                                            Outcome.Succeeded
+                                                {
+                                                    Requester = RequesterState.SignInRequired
+                                                    TerminationScope = None
+                                                    SignInRetryAt = None
+                                                }
+                                        ))
+                                )
+                            ))
 
-                use client = new HttpClient(handler)
-                use output = new MemoryStream()
-                use errors = new MemoryStream()
+                    use client = new HttpClient(handler)
+                    use output = new MemoryStream()
+                    use errors = new MemoryStream()
 
-                use processor =
-                    RemoteFrameProcessor.ForAuthenticatedTest(
-                        {
-                            Input = Stream.Null
-                            Output = output
-                            Errors = errors
-                        },
-                        {
-                            Configuration = configuration
-                            Client = client
-                            IsCurrent = (fun _ -> true)
-                            Clock = clock
-                            JournalDirectory = (fun () -> failtest "No journal allocation")
-                        },
-                        token clock
-                    )
+                    use processor =
+                        RemoteFrameProcessor.ForAuthenticatedTest(
+                            {
+                                Input = Stream.Null
+                                Output = output
+                                Errors = errors
+                            },
+                            {
+                                Configuration = configuration
+                                Client = client
+                                IsCurrent = (fun _ -> true)
+                                Clock = clock
+                                JournalDirectory = (fun () -> failtest "No journal allocation")
+                            },
+                            token clock
+                        )
 
-                let frame =
-                    Frames.create Api.operationGet { OperationId = OperationIds.fresh () }
-                    |> required
+                    let response = processor.Exchange(frame, CancellationToken.None) |> sync
+                    let decoded = Frames.decode response.Bytes |> required
 
-                let response = processor.Exchange(frame, CancellationToken.None) |> sync
-                let decoded = Frames.decode response.Bytes |> required
+                    Expect.equal
+                        decoded.Delivery
+                        DeliveryState.NotSent
+                        "No protected call was dispatched"
 
-                Expect.equal
-                    decoded.Delivery
-                    DeliveryState.NotSent
-                    "No protected call was dispatched"
+                    Expect.equal response.ExitCode 2 "The command is refused, not unconfirmed"
 
-                match decoded.Result with
-                | FrameResult.PreparationFailure {
-                                                     Step = PreparationStep.Context
-                                                     Cause = PreparationCause.Requester RequesterKind.SignInRequired
-                                                 } ->
-                    Expect.isTrue
-                        (RemoteServiceCall.signInRequired response)
-                        "The observed requester state drives renewal"
-                | _ -> failtest "Preparation requires fresh authentication"
+                    match decoded.Result with
+                    | FrameResult.PreparationFailure {
+                                                         Step = PreparationStep.Context
+                                                         Cause = PreparationCause.Requester RequesterKind.SignInRequired
+                                                     } ->
+                        Expect.isTrue
+                            (RemoteServiceCall.signInRequired response)
+                            "The observed requester state drives renewal"
+                    | _ -> failtest "Preparation requires fresh authentication"
 
-                Expect.equal
-                    calls
-                    1
-                    "A failed freshness check never dispatches the original request")
+                    Expect.equal
+                        calls
+                        1
+                        "A failed freshness check never dispatches the original request")
 
             testCase
                 "operational commands send once through the actual processor without ledger recovery"

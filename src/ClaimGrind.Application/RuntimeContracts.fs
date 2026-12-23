@@ -151,6 +151,12 @@ type VerifiedCredential =
     | HumanBearer of HumanAuthentication
     | MachineBearer of issuedAt: DateTimeOffset
 
+/// How long one sign-in is honoured, counted from the authentication itself, in a browser and for a
+/// bearer token alike. A refreshed token keeps its first authentication time, so without this limit
+/// a refresh token would extend a sign-in for as long as the provider keeps renewing it.
+module SignInLifetime =
+    let maximum = TimeSpan.FromHours 8.
+
 module internal CredentialFreshness =
     // Issuers are admitted only with synchronized clocks and this maximum possible lead.
     let maximumLead = TimeSpan.FromSeconds 2.
@@ -164,6 +170,7 @@ module internal CredentialFreshness =
         proof.AuthenticatedAt <= proof.IssuedAt
         && after observed cutoff proof.IssuedAt
         && after observed cutoff proof.AuthenticatedAt
+        && observed - proof.AuthenticatedAt < SignInLifetime.maximum
 
     /// Issuers may lead or lag by the allowance and use whole-second authentication claims.
     let retryAt (observed: DateTimeOffset) (cutoff: DateTimeOffset) =
@@ -175,6 +182,13 @@ module internal CredentialFreshness =
         else
             let retry = DateTimeOffset.FromUnixTimeSeconds seconds
             if observed < retry then Some retry else None
+
+module HumanAuthentication =
+    /// Whether the person authenticated during a sign-in that began at `started`, not before it.
+    /// Issuers may lag by the allowance and state whole seconds, so the start is floored too.
+    let during (started: DateTimeOffset) (proof: HumanAuthentication) =
+        proof.AuthenticatedAt.ToUnixTimeSeconds()
+        >= started.ToUnixTimeSeconds() - int64 CredentialFreshness.maximumLead.TotalSeconds
 
 /// The stored facts a protected session ticket is sealed to. A ticket opens only under the row that
 /// carries the same facts, so no writer can move a ticket to another cookie key, principal,
