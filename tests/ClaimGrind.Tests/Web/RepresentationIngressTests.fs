@@ -125,6 +125,7 @@ let tests =
                 |> ignore
 
                 dependencies.AddSingleton<InFlightRequests>() |> ignore
+                dependencies.AddSingleton<ChangeBudget>() |> ignore
                 dependencies.AddSingleton(PrincipalTagger(fun _ -> "synthetic-tag")) |> ignore
                 dependencies.AddScoped<RequestCapacity>() |> ignore
                 use provider = dependencies.BuildServiceProvider()
