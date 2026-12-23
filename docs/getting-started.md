@@ -273,9 +273,10 @@ This removes this project's containers and networks while retaining its database
 volumes. The key-ring volume binds to `key-ring` in the configuration directory. Preserve that directory
 and the retained volumes together if you intend to restart: run the same `up` command. Running the
 initializer again finds the existing installation and skips initialization. The realm file is imported
-once and then deleted, so a configuration cannot start again without its identity database: the identity
-service stays unhealthy and names the missing realm. Configure a new directory instead, or restore the
-identity database from backup. To discard an entirely disposable installation,
+once and then deleted, so a configuration cannot start again without its identity database: at its next
+start the identity service stays unhealthy and names the missing realm. A running identity service may keep
+serving its cached realm until then. Configure a new directory instead, or restore the identity database
+from backup and restart the identity service. To discard an entirely disposable installation,
 remove only its own labelled volumes after confirming they are no longer needed. Host-wide prune commands
 can remove unrelated work. On Linux, configuration hands its `postgres`, `witness`, `identity-db`, `identity` and `front` folders to the
 container users, so removing the configuration directory needs root (or a root container) for those folders.
