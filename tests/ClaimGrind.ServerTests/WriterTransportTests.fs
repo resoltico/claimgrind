@@ -34,6 +34,30 @@ let private self () : PeerCredentials =
 
 let private origin = Uri "https://claimgrind.example.test:8443/"
 
+/// An upload body that keeps arriving, slowly, until its connection closes.
+type private Dripping() =
+    inherit HttpContent()
+
+    let send (stream: Stream) (token: Threading.CancellationToken) =
+        task {
+            let chunk = Array.zeroCreate<byte> 1024
+
+            while not token.IsCancellationRequested do
+                do! stream.WriteAsync(chunk, token)
+                do! stream.FlushAsync token
+                do! Task.Delay(100, token)
+        }
+        :> Task
+
+    override _.TryComputeLength(length) =
+        length <- 0L
+        false
+
+    override _.SerializeToStreamAsync(stream, _) =
+        send stream Threading.CancellationToken.None
+
+    override _.SerializeToStreamAsync(stream, _, token) = send stream token
+
 /// A writer stand-in behind the production listener guard and request facts; it echoes what
 /// the writer pipeline observes.
 let private startWriter
@@ -82,6 +106,28 @@ let private startWriter
                     context.Response.StatusCode <- 401
                     context.Response.Headers.WWWAuthenticate <- "Bearer error=\"invalid_token\""
                     context.Response.Headers.Vary <- "Authorization"
+                | path when
+                    path = AttachmentTransport.uploadPath
+                    || path = AttachmentTransport.downloadPath
+                    ->
+                    // The writer ends a transfer at its own deadline, given in milliseconds, by
+                    // closing its connection: an upload while its body still arrives, a download
+                    // part-way through its reply.
+                    let closeAfter =
+                        TimeSpan.FromMilliseconds(float (string request.Query["close"]))
+
+                    if path = AttachmentTransport.downloadPath then
+                        context.Response.ContentType <- AttachmentTransport.downloadMediaType
+                        context.Response.ContentLength <- Nullable 1_048_576L
+                        do! context.Response.Body.WriteAsync(Array.zeroCreate<byte> 4096)
+                        do! context.Response.Body.FlushAsync()
+                        do! Task.Delay closeAfter
+                    else
+                        let reading = request.Body.CopyToAsync Stream.Null
+                        let! _ = Task.WhenAny(reading, Task.Delay closeAfter)
+                        ()
+
+                    context.Abort()
                 | _ ->
                     use body = new MemoryStream()
                     do! request.Body.CopyToAsync body
@@ -127,7 +173,9 @@ let private startWriter
 let private recoveryDocument = "<!doctype html><title>Synthetic recovery</title>"B
 
 /// The front over the test server, or over Kestrel on loopback with a body limit and protocol.
-let private startFrontWith
+let private startFrontWithin
+    (transferDeadline: TimeSpan)
+    (log: TextWriter)
     (socket: string)
     (kestrel: (int64 * Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols) option)
     =
@@ -164,20 +212,22 @@ let private startFrontWith
 
         application.Use(
             Func<HttpContext, RequestDelegate, Task>(
-                RequestLog.middlewareWith RequestLog.Upstream.Edge (fun _ -> None) TextWriter.Null
+                RequestLog.middlewareWith RequestLog.Upstream.Edge (fun _ -> None) log
             )
         )
         |> ignore
 
         application.Use(
             Func<HttpContext, RequestDelegate, Task>(
-                RouteSupport.handleFailures TextWriter.Null Threading.CancellationToken.None
+                RouteSupport.handleFailures log Threading.CancellationToken.None
             )
         )
         |> ignore
 
         application.Use(
-            Func<HttpContext, RequestDelegate, Task>(WriterTransport.relay client recoveryDocument)
+            Func<HttpContext, RequestDelegate, Task>(
+                WriterTransport.relayWithin transferDeadline client recoveryDocument
+            )
         )
         |> ignore
 
@@ -188,6 +238,9 @@ let private startFrontWith
         do! application.StartAsync()
         return application, client
     }
+
+let private startFrontWith socket kestrel =
+    startFrontWithin AdmissionPolicy.attachmentTransferDeadline TextWriter.Null socket kestrel
 
 let private http1 = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1
 let private http2 = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2
@@ -224,6 +277,168 @@ let private withPairOn kestrel peer (action: HttpClient -> StringWriter -> int r
     }
 
 let private withPair peer action = withPairOn None peer action
+
+/// A writer and a front over loopback Kestrel, with the front's transfer deadline and a reader of
+/// its log.
+let private withTransferPair
+    (transferDeadline: TimeSpan)
+    (action: HttpClient -> (unit -> string) -> Task<unit>)
+    =
+    task {
+        let directory = Directory.CreateTempSubdirectory "cgw-"
+        let socket = Path.Combine(directory.FullName, "writer.sock")
+        use sink = new StringWriter()
+        use log = new StringWriter()
+        let logged = TextWriter.Synchronized log
+
+        try
+            let! writer = startWriter socket (self ()) sink (ref 0)
+
+            let! front, client =
+                startFrontWithin
+                    transferDeadline
+                    logged
+                    socket
+                    (Some(int64 Limits.MaximumRequestBytes, http1))
+
+            try
+                use http = new HttpClient(BaseAddress = Uri(Seq.head front.Urls))
+                do! action http (fun () -> lock logged (fun () -> string log))
+            finally
+                (client :> IDisposable).Dispose()
+                front.StopAsync().GetAwaiter().GetResult()
+                writer.StopAsync().GetAwaiter().GetResult()
+                (front :> IDisposable).Dispose()
+                (writer :> IDisposable).Dispose()
+        finally
+            directory.Delete true
+    }
+
+/// The front's request-log entry for the one request, once the front has written it.
+let private loggedEntry (log: unit -> string) =
+    task {
+        let read () =
+            log().Split('\n')
+            |> Array.filter (fun line -> line.StartsWith "{" && line.Contains "\"delivery\"")
+            |> Array.map (fun line -> JsonDocument.Parse(line).RootElement.Clone())
+            |> Array.tryLast
+
+        let mutable entry = read ()
+        let mutable attempts = 0
+
+        while entry.IsNone && attempts < 50 do
+            do! Task.Delay 100
+            attempts <- attempts + 1
+            entry <- read ()
+
+        return
+            match entry with
+            | Some value -> value
+            | None -> failtest "The front logged the request"
+    }
+
+let private interruption (entry: JsonElement) =
+    match entry.GetProperty("interruption").ValueKind with
+    | JsonValueKind.String -> Some(entry.GetProperty("interruption").GetString() |> nonNull)
+    | _ -> None
+
+/// Production pairs the writer's deadline with the front's: the front's clock starts first, so a
+/// transfer open at the deadline is interrupted for its client rather than reported unconfirmed.
+let private uploadPastDeadline =
+    testTask "an upload still open at the transfer deadline closes the client's connection" {
+        do!
+            withTransferPair (TimeSpan.FromSeconds 1.) (fun http log ->
+                task {
+                    use content = new Dripping()
+                    let began = Diagnostics.Stopwatch.GetTimestamp()
+
+                    let! outcome =
+                        task {
+                            try
+                                use! response =
+                                    http.PostAsync(
+                                        AttachmentTransport.uploadPath + "?close=1000",
+                                        content
+                                    )
+
+                                return Ok(int response.StatusCode)
+                            with :? HttpRequestException as error ->
+                                return Error error
+                        }
+
+                    Expect.isError outcome "The client sees its connection closed, not a reply"
+                    let elapsed = Diagnostics.Stopwatch.GetElapsedTime began
+                    Expect.isGreaterThanOrEqual elapsed (TimeSpan.FromSeconds 1.) "At the deadline"
+                    let! entry = loggedEntry log
+
+                    Expect.equal
+                        (interruption entry)
+                        (Some "TransferDeadline")
+                        "The front's record"
+
+                    Expect.isFalse
+                        ((log ()).Contains "\"kind\":\"exception\"")
+                        "No unexpected failure"
+                })
+    }
+
+/// The control: a writer that closes before the deadline, here once it has the whole body, leaves
+/// the outcome unconfirmed.
+let private uploadClosedEarly =
+    testTask "an upload whose writer closes before the transfer deadline is unconfirmed" {
+        do!
+            withTransferPair (TimeSpan.FromSeconds 30.) (fun http _ ->
+                task {
+                    use content = new ByteArrayContent(Array.zeroCreate<byte> 4096)
+
+                    use! response =
+                        http.PostAsync(AttachmentTransport.uploadPath + "?close=30000", content)
+
+                    let! body = response.Content.ReadAsStringAsync()
+                    Expect.equal (int response.StatusCode) 500 body
+                    Expect.stringContains body "STARTED_UNCONFIRMED" "The declared phase"
+                })
+    }
+
+let private downloadPastDeadline =
+    testTask "a download still sending at the transfer deadline is recorded as interrupted there" {
+        do!
+            withTransferPair (TimeSpan.FromSeconds 1.) (fun http log ->
+                task {
+                    use request =
+                        new HttpRequestMessage(
+                            HttpMethod.Post,
+                            AttachmentTransport.downloadPath + "?close=1000"
+                        )
+
+                    use! response =
+                        http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead)
+
+                    Expect.equal (int response.StatusCode) 200 "The writer's reply started"
+
+                    let! read =
+                        task {
+                            try
+                                let! bytes = response.Content.ReadAsByteArrayAsync()
+                                return Ok bytes.Length
+                            with
+                            | :? HttpRequestException
+                            | :? IOException as error -> return Error error
+                        }
+
+                    Expect.isError read "The client's download is cut short"
+                    let! entry = loggedEntry log
+
+                    Expect.equal
+                        (interruption entry)
+                        (Some "TransferDeadline")
+                        "The front's record"
+
+                    Expect.isFalse
+                        ((log ()).Contains "\"kind\":\"exception\"")
+                        "No unexpected failure"
+                })
+    }
 
 let private refusedCallback =
     testTask "the front renders its recovery document for the writer's refused callback" {
@@ -673,32 +888,64 @@ let private classified =
 
             HttpRequestException("Error while copying content to a stream.", copy) :> exn
 
-        let cases: (bool * exn * WriterTransport.RelayFailure) list =
+        let cases: (bool * bool * exn * WriterTransport.RelayFailure) list =
             [
+                false,
                 false,
                 fault 413,
                 WriterTransport.RelayFailure.Refused HostFailureReason.BodyTooLarge
-                false, fault 408, WriterTransport.RelayFailure.Dropped
+                false, false, fault 408, WriterTransport.RelayFailure.Dropped
+                false,
                 false,
                 fault 400,
                 WriterTransport.RelayFailure.Refused HostFailureReason.InputInvalid
-                true, OperationCanceledException(), WriterTransport.RelayFailure.Dropped
-                false, OperationCanceledException(), WriterTransport.RelayFailure.Unconfirmed
+                true, false, OperationCanceledException(), WriterTransport.RelayFailure.Dropped
+                false,
+                false,
+                OperationCanceledException(),
+                WriterTransport.RelayFailure.Unconfirmed
+                false,
                 false,
                 HttpRequestException(HttpRequestError.ConnectionError, "synthetic"),
                 WriterTransport.RelayFailure.WriterUnreachable
                 false,
+                false,
                 HttpRequestException(HttpRequestError.ResponseEnded, "synthetic"),
                 WriterTransport.RelayFailure.Unconfirmed
-                false, IOException "synthetic", WriterTransport.RelayFailure.Unconfirmed
+                false, false, IOException "synthetic", WriterTransport.RelayFailure.Unconfirmed
+                // A transfer at its deadline is interrupted, however the writer's close surfaces;
+                // a client that has gone or a refused body still takes precedence.
+                false, true, IOException "synthetic", WriterTransport.RelayFailure.TransferExpired
+                false,
+                true,
+                OperationCanceledException(),
+                WriterTransport.RelayFailure.TransferExpired
+                false,
+                true,
+                HttpRequestException(HttpRequestError.ResponseEnded, "synthetic"),
+                WriterTransport.RelayFailure.TransferExpired
+                true, true, OperationCanceledException(), WriterTransport.RelayFailure.Dropped
+                false,
+                true,
+                fault 413,
+                WriterTransport.RelayFailure.Refused HostFailureReason.BodyTooLarge
             ]
 
-        for clientGone, error, expected in cases do
-            Expect.equal (WriterTransport.classify clientGone error) expected (string error)
+        for clientGone, expired, error, expected in cases do
+            Expect.equal
+                (WriterTransport.classify clientGone expired error)
+                expected
+                (string error)
 
         Expect.throwsT<InvalidOperationException>
-            (fun () -> WriterTransport.classify false (ArgumentException "synthetic") |> ignore)
-            "An unexpected failure is not a business outcome")
+            (fun () ->
+                WriterTransport.classify false false (ArgumentException "synthetic") |> ignore)
+            "An unexpected failure is not a business outcome"
+
+        Expect.throwsT<InvalidOperationException>
+            (fun () ->
+                WriterTransport.classify false true (ArgumentException "synthetic") |> ignore)
+            "An unexpected failure at a transfer's deadline is not an interruption")
 
 let private relayed =
     testTask "the front relays allowlisted headers and the writer states the public request facts" {
@@ -923,6 +1170,9 @@ let tests =
             fieldLineStatement
             fieldLinesWithinLimit
             streamedHttp2Body
+            uploadPastDeadline
+            uploadClosedEarly
+            downloadPastDeadline
             refusedPeer
             directWithoutFront
         ]

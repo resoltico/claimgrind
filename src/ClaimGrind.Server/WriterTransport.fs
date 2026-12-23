@@ -182,6 +182,9 @@ module WriterTransport =
         | Dropped
         /// The front refused the request body before the writer could act on it.
         | Refused of HostFailureReason
+        /// An attachment transfer reached its deadline: close the client's connection, as the writer
+        /// closes its own.
+        | TransferExpired
         /// The writer could not be reached, so nothing was dispatched.
         | WriterUnreachable
         /// The request may have reached the writer, which did not answer in time or at all.
@@ -194,7 +197,9 @@ module WriterTransport =
         | other -> requestFault other.InnerException
 
     /// Every way a relayed exchange can fail before the writer's reply starts, in one place.
-    let classify (clientGone: bool) (error: exn) =
+    /// `expired` says an attachment transfer has reached its deadline, which the writer enforces by
+    /// closing its connection; any other failure of the writer leaves the outcome unconfirmed.
+    let classify (clientGone: bool) (expired: bool) (error: exn) =
         match requestFault error with
         | Some fault when fault.StatusCode = StatusCodes.Status413PayloadTooLarge ->
             RelayFailure.Refused HostFailureReason.BodyTooLarge
@@ -208,6 +213,9 @@ module WriterTransport =
                 failure.HttpRequestError = HttpRequestError.ConnectionError
                 ->
                 RelayFailure.WriterUnreachable
+            | :? HttpRequestException
+            | :? OperationCanceledException
+            | :? IOException when expired -> RelayFailure.TransferExpired
             | :? HttpRequestException
             | :? OperationCanceledException
             | :? IOException -> RelayFailure.Unconfirmed
@@ -429,6 +437,7 @@ module WriterTransport =
 
     /// Relay one admitted request to the writer and its reply to the client.
     let private forward
+        (transferDeadline: TimeSpan)
         (client: Client)
         (recovery: byte array)
         (target: string)
@@ -437,10 +446,28 @@ module WriterTransport =
         task {
             let request = context.Request
 
+            // The writer ends an attachment transfer at its deadline by closing its connection. The
+            // front's clock starts first, so a transfer still open at the deadline is interrupted
+            // here, as the writer interrupts a client it serves, and not reported as unconfirmed.
+            let transfer =
+                HttpMethods.IsPost request.Method
+                && (request.Path.Value |> Option.ofObj |> Option.bind AttachmentTransport.tryPath)
+                    .IsSome
+
+            let started = Diagnostics.Stopwatch.GetTimestamp()
+
+            let expired () =
+                transfer && Diagnostics.Stopwatch.GetElapsedTime started >= transferDeadline
+
             use deadline =
                 CancellationTokenSource.CreateLinkedTokenSource context.RequestAborted
 
-            deadline.CancelAfter AdmissionPolicy.relayDeadline
+            deadline.CancelAfter(
+                if transfer then
+                    transferDeadline
+                else
+                    AdmissionPolicy.relayDeadline
+            )
 
             // The front's ceiling is the largest body the writer admits on this route; the writer
             // applies the exact limit, in its own gate order. A chunked body is counted by the
@@ -516,12 +543,20 @@ module WriterTransport =
                         let! response = client.Send(message, deadline.Token)
                         return Ok response
                     with error ->
-                        return Error(classify context.RequestAborted.IsCancellationRequested error)
+                        return
+                            Error(
+                                classify
+                                    context.RequestAborted.IsCancellationRequested
+                                    (expired ())
+                                    error
+                            )
                 }
 
             match sent with
             | Error RelayFailure.Dropped ->
                 RouteSupport.abort DeliveryInterruption.ClientDisconnected context
+            | Error RelayFailure.TransferExpired ->
+                RouteSupport.abort DeliveryInterruption.TransferDeadline context
             | Error(RelayFailure.Refused reason) ->
                 HttpBody.closeHttp1 context
                 do! (RouteSupport.hostFailure context reason).ExecuteAsync context
@@ -555,15 +590,21 @@ module WriterTransport =
 
                     try
                         do! body.CopyToAsync(context.Response.Body, deadline.Token)
-                    with :? OperationCanceledException when
+                    with
+                    | :? OperationCanceledException when
                         deadline.IsCancellationRequested
-                        || context.RequestAborted.IsCancellationRequested ->
+                        || context.RequestAborted.IsCancellationRequested
+                        ->
                         RouteSupport.abort
                             (if context.RequestAborted.IsCancellationRequested then
                                  DeliveryInterruption.ClientDisconnected
                              else
                                  DeliveryInterruption.TransferDeadline)
                             context
+                    // The writer closed a transfer it was still sending at the deadline.
+                    | :? IOException
+                    | :? HttpRequestException when expired () ->
+                        RouteSupport.abort DeliveryInterruption.TransferDeadline context
         }
 
     let private writerPath (path: PathString) =
@@ -575,8 +616,9 @@ module WriterTransport =
                && probe.Target <> HealthTarget.Live
                && path.Value = probe.Route.Path)
 
-    /// Front middleware: the writer answers the API, sign-in and dependency probes.
-    let relay
+    /// Front middleware with the attachment transfer deadline as an explicit input.
+    let relayWithin
+        (transferDeadline: TimeSpan)
         (client: Client)
         (recovery: byte array)
         (context: HttpContext)
@@ -584,9 +626,13 @@ module WriterTransport =
         : Task =
         if writerPath context.Request.Path then
             match RequestTarget.relayable context with
-            | Some target -> forward client recovery target context :> Task
+            | Some target -> forward transferDeadline client recovery target context :> Task
             | None ->
                 HttpHeaders.noStore context
                 (RouteSupport.gateFailure context GateFailure.TargetRejected).ExecuteAsync context
         else
             next.Invoke context
+
+    /// Front middleware: the writer answers the API, sign-in and dependency probes.
+    let relay client recovery context next =
+        relayWithin AdmissionPolicy.attachmentTransferDeadline client recovery context next

@@ -86,7 +86,8 @@ only from that user in `CLAIMGRIND_GID`, logs each refused peer as `writerPeerRe
 system owned by the writer with mode 0711, which the front mounts read-only. The front waits at most 210 seconds
 for one relayed exchange, longer than any writer deadline; a writer that has not answered by then
 is reported as `INTERNAL` with phase `STARTED_UNCONFIRMED`, and an unreachable writer with phase
-`NOT_STARTED`.
+`NOT_STARTED`. An attachment transfer still open at its 180-second deadline has its connection
+closed, as when the writer serves the client directly.
 
 Set the public web origin and OIDC client settings for your issuer. Register the confidential
 browser client's redirect URI at the web origin plus the sign-in callback in the
