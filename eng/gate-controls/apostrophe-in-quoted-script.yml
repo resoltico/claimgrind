@@ -1,0 +1,12 @@
+# The case the composite-action shellcheck gate must reject: an apostrophe in a comment ends the
+# single-quoted script, so the step's own shell would run the rest.
+runs:
+  using: composite
+  steps:
+    - name: Run a script in a container
+      shell: bash
+      run: |
+        docker run --rm alpine sh -euc '
+          # The applet's limits do not matter here.
+          true
+        '

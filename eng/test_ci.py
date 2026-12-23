@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
+from action_scripts import UnsupportedStep, run_scripts, write_scripts
 from acceptance_shards import BROWSER_CASE, JOB_MINUTES, SESSION_MINUTES, manifest, plan as check_shards
 from scale import check_csv_cases, check_growth, deep_page_rows, growth_failures, main as scale_main, page_scan_rows
 
@@ -21,6 +22,61 @@ from ci_policy import (
     pinned_node_image, qualification, release_targets,
 )
 from validate_advisories import expected_frameworks, findings
+
+
+class ActionScriptTests(unittest.TestCase):
+    ACTION = """runs:
+  using: composite
+  steps:
+    # A comment between steps.
+    - name: One line
+      shell: bash
+      run: echo "${{ inputs.rid }}"
+    - uses: actions/cache@v4
+      with:
+        path: x
+    - name: Block
+      shell: bash
+      env:
+        A: b
+      run: |
+        set -e
+        # kept
+
+        echo done
+    - name: After
+      shell: bash
+      run: true
+"""
+
+    def test_every_run_step_is_written_with_expressions_masked(self):
+        self.assertEqual(
+            run_scripts(self.ACTION),
+            [
+                (7, 'echo "' + "_" * len("${{ inputs.rid }}") + '"\n'),
+                (15, "set -e\n# kept\n\necho done\n"),
+                (22, "true\n"),
+            ],
+        )
+
+    def test_forms_the_reader_cannot_check_are_refused(self):
+        for old, new in [
+            ("      run: |\n        set -e", "      run: >\n        set -e"),
+            ("      run: true", "      run: 'true'"),
+            ("      shell: bash\n      run: true", "      shell: sh\n      run: true"),
+            ("      shell: bash\n      run: true", "      run: true"),
+        ]:
+            with self.subTest(new=new), self.assertRaises(UnsupportedStep):
+                run_scripts(self.ACTION.replace(old, new, 1))
+
+    def test_every_project_action_step_and_the_control_are_written(self):
+        actions = sorted(Path(".github/actions").glob("*/action.yml"))
+        control = Path("eng/gate-controls/apostrophe-in-quoted-script.yml")
+        with tempfile.TemporaryDirectory() as output:
+            for action in [*actions, control]:
+                runs = len(re.findall(r"^ *run:", action.read_text(encoding="utf-8"), re.MULTILINE))
+                self.assertGreater(runs, 0)
+                self.assertEqual(len(write_scripts(output, [action])), runs, action)
 
 
 class QualificationTests(unittest.TestCase):

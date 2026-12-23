@@ -266,15 +266,28 @@ frontend() {
 }
 
 workflows() {
-  local script
+  local script action_scripts
   local -a scripts=()
   for script in eng/*.sh eng/hooks/* deployment/*.sh; do
     if [[ -f "${script}" ]]; then scripts+=("${script}"); fi
   done
   python3 eng/test_ci.py
-  docker run --rm --label claimgrind.workflow-check=actionlint -v "${PWD}:/repo:ro" -w /repo --entrypoint /bin/sh \
+  # actionlint reads workflow steps only, so composite actions' scripts are written out to be
+  # linted as well; the linter must also reject the control.
+  action_scripts="$(mktemp -d)"
+  mkdir "${action_scripts}/actions" "${action_scripts}/control"
+  python3 eng/action_scripts.py "${action_scripts}/actions" .github/actions/*/action.yml
+  python3 eng/action_scripts.py "${action_scripts}/control" eng/gate-controls/apostrophe-in-quoted-script.yml
+  local status=0
+  docker run --rm --label claimgrind.workflow-check=actionlint -v "${PWD}:/repo:ro" -v "${action_scripts}:/action-scripts:ro" \
+    -w /repo --entrypoint /bin/sh \
     rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
-    -ec 'shellcheck "$@"; exec actionlint -color' workflow-lint "${scripts[@]}"
+    -ec 'if shellcheck /action-scripts/control/*.sh >/dev/null; then
+           echo "shellcheck accepted the composite-action control" >&2; exit 1
+         fi
+         shellcheck "$@" /action-scripts/actions/*.sh; exec actionlint -color' workflow-lint "${scripts[@]}" || status=$?
+  rm -rf -- "${action_scripts}"
+  return "${status}"
 }
 
 integration() {

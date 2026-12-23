@@ -14,6 +14,7 @@ the applicable final stages once, choosing CI or local execution as their owner.
 | [versioning.py](versioning.py) | Evaluated product version, lockfile and toolchain version checks, and release-note extraction |
 | [compose-restart-smoke.sh](compose-restart-smoke.sh) | Builds the evaluation Compose stack and proves `down`/`up` keeps the installation in [CI qualification and scheduled runs](../.github/workflows/compose.yml) |
 | [ci_policy.py](ci_policy.py) | Selects qualification work and checks required GitHub job results and .NET servicing consistency |
+| [action_scripts.py](action_scripts.py) | Writes composite actions' bash steps out for shellcheck in the `workflows` stage, which actionlint does not read; the stage also requires shellcheck to reject [the control](gate-controls/apostrophe-in-quoted-script.yml) |
 | [validate_advisories.py](validate_advisories.py) | Checks native advisory report coverage before interpreting findings |
 | [hooks/pre-push](hooks/pre-push) | Refuses pushes, except to an advisory's private fork, from a clone that holds an [embargo marker](../docs/contributing.md#security-releases) |
 | [ContractGenerator](ClaimGrind.ContractGenerator/Program.fs) | Generates tracked contracts and prepares resolved browser catalogs through the shared Presentation language policy |
