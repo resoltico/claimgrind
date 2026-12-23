@@ -12,7 +12,7 @@ import { openCase } from "./case-workflow";
 import { applyPeople } from "./people-setup";
 import { operationId } from "../src/operation/operationId";
 import { csvExportTransport } from "@contracts/client";
-import { reminderRows, workRequest } from "./work-workflow";
+import { deliveredViewCount, reminderRows, workRequest } from "./work-workflow";
 const download = async (page: Page, button: Locator, filename: string) => {
   await expect(button).toBeEnabled();
   const exporting = page.waitForResponse(
@@ -323,8 +323,12 @@ for (const area of ["case", "reminder"] as const) {
       });
       const response = page.waitForResponse((reply) => new URL(reply.url()).pathname === path);
       resume.resolve();
-      expect((await response).ok()).toBe(true);
-      await expect(badge).toHaveText("0");
+      const reply = await response;
+      expect(reply.ok()).toBe(true);
+      // A case view counts every case due today, not only the one the search text finds.
+      await expect(badge).toHaveText(
+        isCase ? await deliveredViewCount(reply, "case.list", view) : "0",
+      );
       const visible = isCase
         ? list.getByRole("row").getByRole("link", { name: caseReference, exact: true })
         : reminderRows(page);
@@ -341,7 +345,9 @@ for (const area of ["case", "reminder"] as const) {
           )
         : readData(await workRequest(page, "reminder.list", { target, view: "TODAY", limit: 1 }));
       expect(pageData.items).toEqual([]);
-      expect(pageData.viewCounts.find((item) => item.view === view)?.count).toBe(0);
+      if (!isCase) {
+        expect(pageData.viewCounts.find((item) => item.view === view)?.count).toBe(0);
+      }
     } finally {
       resume.resolve();
     }

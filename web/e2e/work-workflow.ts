@@ -3,13 +3,41 @@ import { type ResponseFor, endpoints, type RequestByEndpoint } from "@contracts/
 import { chooseOption } from "./workspace-navigation";
 import { ui } from "./localization-support";
 import type { ReviewIdentity } from "./case-workflow";
-import { expect, type Page, type Locator, type Request } from "@playwright/test";
+import { expect, type Page, type Locator, type Request, type Response } from "@playwright/test";
 import { browserRequest, installationId, sessionToken } from "./session-helpers";
 import { retainResponseBodies } from "./response-bodies";
 import { isHostFailure } from "../src/protocol/client";
 import { expectCaseReadsSettled } from "./case-readiness";
 export const workConfirmButton = (page: Page) =>
   page.getByRole("dialog").locator("button[data-confirm-operation]");
+
+/**
+ * The count a list reply delivered for a view. View counts ignore the search text, so items the
+ * search does not find are counted too; a badge shows the count of the reply it came with.
+ */
+export const deliveredViewCount = async (
+  reply: Response,
+  endpoint: "case.list" | "reminder.list",
+  view: string,
+): Promise<string> => {
+  const human = (await reply.json()) as ResponseFor<typeof endpoint, "HUMAN">;
+  if (human.outcome.kind !== "SUCCEEDED") {
+    throw new Error(`Expected a delivered ${endpoint} reply.`);
+  }
+  const counts = human.outcome.document.screen.regions.flatMap((region) =>
+    region.role === "VIEW_COUNTS" && region.content.kind === "TABLE"
+      ? region.content.rows.flatMap((row) =>
+          row.link?.input["view"] === view
+            ? row.values.flatMap((value) => (value.kind === "COUNT" ? [String(value.value)] : []))
+            : [],
+        )
+      : [],
+  );
+  if (counts.length !== 1) {
+    throw new Error(`Expected one delivered count for ${view}.`);
+  }
+  return counts[0] as string;
+};
 
 export const reminderRows = (page: Page) =>
   page.locator(

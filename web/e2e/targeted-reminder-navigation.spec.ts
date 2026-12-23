@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { RequestByEndpoint } from "@contracts/client";
 import { operationId } from "../src/operation/operationId";
 import { applyPeople } from "./people-setup";
-import { reminderRows } from "./work-workflow";
-import { expect, test, type Page } from "./fixtures";
+import { deliveredViewCount, reminderRows } from "./work-workflow";
+import { expect, test, type Page, type Response } from "./fixtures";
 import { openAuthenticated } from "./session-helpers";
 import { openCase } from "./case-workflow";
 import { selectLanguage } from "./localization-support";
@@ -85,13 +85,19 @@ test("successive foreground events obtain fresh reminder queue results @engine",
 }) => {
   await openAuthenticated(page);
   const filter = `RESUME-${randomUUID().slice(0, 8)}`;
+  const listed = page.waitForResponse(
+    (reply) => new URL(reply.url()).pathname === "/api/reminder.list",
+  );
   await page.goto(`/reminders?view=PENDING&q=${encodeURIComponent(filter)}`);
   const updated = page.locator('.reminder-list[aria-busy="false"] .list-footer time');
   await expect(updated).toBeVisible();
   const beforeFocus = await updated.getAttribute("datetime");
   expect(beforeFocus).not.toBeNull();
 
-  await expect(page.getByRole("tab", { name: /^Pending/u }).locator(".view-count")).toHaveText("0");
+  // The count ignores the search text, so it counts every pending reminder.
+  await expect(page.getByRole("tab", { name: /^Pending/u }).locator(".view-count")).toHaveText(
+    await deliveredViewCount(await listed, "reminder.list", "PENDING"),
+  );
   const readPaths = ["/api/context", "/api/work.views", "/api/reminder.list"];
   const expected = [
     { path: "/api/context", input: {} },
@@ -232,6 +238,10 @@ const openRateLimitedQueue = async (page: Page, area: "case" | "reminder", title
   const queue = page.locator(isCase ? ".worklist" : ".reminder-queue");
   const path = isCase ? "/api/case.list" : "/api/reminder.list";
   const response = () => page.waitForResponse((reply) => new URL(reply.url()).pathname === path);
+  // A case view counts every case, not only the one the search text finds.
+  const delivered = async (reply: Promise<Response>) =>
+    isCase ? deliveredViewCount(await reply, "case.list", "ALL") : "1";
+  const opened = response();
   await page.goto(
     isCase ? `/cases?view=ALL&q=${filter}` : `/reminders?view=PENDING&caseReference=${filter}`,
   );
@@ -246,7 +256,7 @@ const openRateLimitedQueue = async (page: Page, area: "case" | "reminder", title
   const footer = queue.locator(".list-footer");
   const refresh = footer.getByRole("button", { name: "Refresh", exact: true });
   await expect(row).toHaveCount(1);
-  await expect(badge).toHaveText("1");
+  await expect(badge).toHaveText(await delivered(opened));
   await expect(refresh).toBeEnabled();
 
   const refusedBodies: (Buffer | null)[] = [];
@@ -285,7 +295,7 @@ const openRateLimitedQueue = async (page: Page, area: "case" | "reminder", title
     expect(input).not.toHaveProperty("cursor");
     expect(await fresh.json()).toMatchObject({ outcome: { kind: "SUCCEEDED" } });
     await expect(row).toHaveCount(1);
-    await expect(badge).toHaveText("1");
+    await expect(badge).toHaveText(await delivered(Promise.resolve(fresh)));
     await expect(footer.getByRole("status")).toHaveCount(0);
     await expect(queue.getByRole("alert")).toHaveCount(0);
     await expect(anchor).toBeFocused();
@@ -389,9 +399,13 @@ for (const area of ["case", "reminder"] as const) {
       const tab = queue.getByRole("tab", { name: /^Overdue/u });
       await tab.focus();
       await page.keyboard.press("Enter");
-      expect((await next).ok()).toBe(true);
+      const overdue = await next;
+      expect(overdue.ok()).toBe(true);
+      // A case view counts every overdue case, not only the one the search text finds.
+      const count =
+        area === "case" ? await deliveredViewCount(overdue, "case.list", "OVERDUE") : "0";
       await expect(tab).toHaveAttribute("aria-selected", "true");
-      await expect(tab.locator(".view-count")).toHaveText("0");
+      await expect(tab.locator(".view-count")).toHaveText(count);
 
       release.resolve();
       await settled.promise;
@@ -406,7 +420,7 @@ for (const area of ["case", "reminder"] as const) {
           }),
       );
       await expect(row).toHaveCount(0);
-      await expect(tab.locator(".view-count")).toHaveText("0");
+      await expect(tab.locator(".view-count")).toHaveText(count);
       await expect(queue.getByRole("alert")).toHaveCount(0);
     } finally {
       release.resolve();

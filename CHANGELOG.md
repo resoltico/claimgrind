@@ -57,6 +57,7 @@
 - `verify` lists each gap restore as `HISTORY_GAP_ACCEPTED` and each anchor correction as `ANCHOR_CORRECTED`, with the disclosure positions it waived; the writer logs both too.
 - Evaluation Compose starts the writer once the witness is healthy, and the witness and identity database count as healthy only once their real server listens.
 - `verify` and the writer's startup replay take time proportional to ledger length and check signatures and decryption on several cores; findings are unchanged.
+- Web case and reminder tab counts count each tab's view without the search text, so searching no longer changes them; see [case work](docs/case-work.md).
 
 ### Fixed
 
