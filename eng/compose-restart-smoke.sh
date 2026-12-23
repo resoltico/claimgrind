@@ -474,7 +474,7 @@ await_writer_reasons() {
 # A paused register keeps neither the writer nor the front from starting, and readiness names it.
 verify_paused_readiness() {
   local pause_id=00000000-0000-0000-0000-000000000002
-  local front_uid gid started readiness
+  local front_uid gid started readiness refusal=0
   local admin=("${compose[@]}" run --rm --no-deps -T administration)
   "${admin[@]}" maintenance acquire 2 "${pause_id}"
   "${compose[@]}" restart writer web
@@ -485,9 +485,11 @@ verify_paused_readiness() {
   # Another user is refused by the 0700 directory, and by the socket's own peer check behind it.
   front_uid="$(sed -n 's/^CLAIMGRIND_FRONT_UID=//p' "${config}/compose.env")"
   gid="$(sed -n 's/^CLAIMGRIND_GID=//p' "${config}/compose.env")"
-  if "${compose[@]}" exec -T --user "${front_uid}:${gid}" writer \
-      dotnet claimgrind-server.dll probe ready >"${work}/other-user-probe.out" 2>&1; then
-    printf 'Another user reached the writer'"'"'s private health socket.\n' >&2
+  # The probe exits 3 when it ran and had no answer from the socket.
+  "${compose[@]}" exec -T --user "${front_uid}:${gid}" writer \
+    dotnet claimgrind-server.dll probe ready >"${work}/other-user-probe.out" 2>&1 || refusal=$?
+  if [[ "${refusal}" != 3 ]]; then
+    printf 'The writer'"'"'s private health socket must refuse another user (probe exit %s).\n' "${refusal}" >&2
     return 1
   fi
   if grep -Fq '"ready"' "${work}/other-user-probe.out"; then
@@ -854,7 +856,7 @@ front_live_tls12() {
     -verify_return_error -tls1_2 -ign_eof 2>&1 | grep -c '^HTTP/1.1 200' || true
 }
 verify_front_tls() {
-  local url="https://localhost:${web_port}" handshake answer
+  local url="https://localhost:${web_port}" handshake answer refusal=0
   front_handshake -tls1_3 | grep -F 'Protocol version: TLSv1.3' >/dev/null
   front_handshake -tls1_2 -cipher ECDHE-RSA-AES256-GCM-SHA384 | grep -F 'Protocol version: TLSv1.2' >/dev/null
   handshake="$(front_refusal -tls1_2 -cipher ECDHE-RSA-AES128-SHA)"
@@ -863,10 +865,11 @@ verify_front_tls() {
     return 1
   fi
   # The front fails the handshake of a connection that asks for another name; --insecure keeps
-  # certificate checks from being the reason the request fails.
-  if curl --silent --max-time 12 --insecure --resolve "other.example.test:${web_port}:127.0.0.1" \
-      --output /dev/null "https://other.example.test:${web_port}/health/live"; then
-    printf 'The front must answer no other TLS server name.\n' >&2
+  # certificate checks from being the reason the request fails, and curl exits 35 for a handshake.
+  curl --silent --max-time 12 --insecure --resolve "other.example.test:${web_port}:127.0.0.1" \
+    --output /dev/null "https://other.example.test:${web_port}/health/live" || refusal=$?
+  if [[ "${refusal}" != 35 ]]; then
+    printf 'The front must refuse another TLS server name in the handshake (curl exit %s).\n' "${refusal}" >&2
     return 1
   fi
   answer="$(front_live_tls12 plain)"
