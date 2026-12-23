@@ -288,8 +288,33 @@ let private qualify database =
         do! promote database "attachment_before_erasure" 5433
         do! promote database "attachment_after_erasure" 5434
 
-        do! restoreCases database 5433 before (Some after)
-        do! restoreCases database 5434 after None
+        // A failed restore check prints the recovered servers' own logs and the exception chain.
+        let restore port expected newer =
+            task {
+                try
+                    do! restoreCases database port expected newer
+                with error ->
+                    let! logs =
+                        database.Container.ExecAsync(
+                            [|
+                                "sh"
+                                "-c"
+                                "for d in /var/lib/postgresql/attachment-restore-*; do echo \"== $d\"; tail -n 40 \"$d/recovery.log\"; done; dmesg 2>/dev/null | tail -n 5"
+                            |],
+                            token
+                        )
+
+                    eprintfn
+                        "Physical recovery restore on port %d failed: %O\n%s"
+                        port
+                        error
+                        logs.Stdout
+
+                    return raise error
+            }
+
+        do! restore 5433 before (Some after)
+        do! restore 5434 after None
     }
 
 [<Tests>]
