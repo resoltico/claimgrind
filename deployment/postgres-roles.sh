@@ -8,10 +8,11 @@ refuse() {
 }
 
 validate_tls() {
-  local configuration=/etc/claimgrind-postgres cert key trust file key_stat key_owner key_mode server_user cert_public key_public
+  local configuration=/etc/claimgrind-postgres cert key trust file key_stat key_owner key_mode server_user server_name cert_public key_public
   # The container runs as the image's postgres user with no capabilities; the server never starts as root.
   server_user="$(id -u)"
-  [[ "${server_user}" != 0 && "$(id -un)" == postgres ]] ||
+  server_name="$(id -un)"
+  [[ "${server_user}" != 0 && "${server_name}" == postgres ]] ||
     refuse 'Run the PostgreSQL container as the image postgres user (user: 999:999).'
   cert="${configuration}/server.pem"
   key="${configuration}/server.key"

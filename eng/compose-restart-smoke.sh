@@ -96,7 +96,7 @@ wait_for_web() {
 }
 
 start() {
-  if ! "${compose[@]}" up "$@" --detach; then
+  if ! "${compose[@]}" up --detach; then
     echo "Compose start failed." >&2
     diagnose
     return 1
@@ -115,8 +115,7 @@ installation_id() {
     return 1
   fi
   if ! identity="$(
-    cat "${work}/initialize-${kind}.out" |
-      node --input-type=module -e '
+    node --input-type=module -e '
         import { readFileSync } from "node:fs";
         const kind = process.argv[1];
         const rows = readFileSync(0, "utf8").split("\n")
@@ -130,7 +129,7 @@ installation_id() {
           process.exit(1);
         }
         process.stdout.write(reply.installationId);
-      ' "${kind}"
+      ' "${kind}" <"${work}/initialize-${kind}.out"
   )"; then
     printf 'Administration did not return the expected %s installation result.\n' "${kind}" >&2
     diagnose >&2
@@ -227,12 +226,16 @@ verify_database_network() {
     printf 'The identity provider must not reach the database network.\n' >&2
     return 1
   fi
-  local identity_db identity_db_network
+  local identity_db identity_db_network identity_db_internal
   identity_db="$("${compose[@]}" ps --quiet identity-db)"
   identity_db_network="$(networks_of "${identity_db}")"
+  identity_db_internal=false
+  if [[ "${identity_db_network}" =~ ^[0-9a-f]{64}$ ]]; then
+    identity_db_internal="$(docker network inspect --format '{{.Internal}}' "${identity_db_network}")"
+  fi
   if [[ ! "${identity_db_network}" =~ ^[0-9a-f]{64}$ ]] || ! grep -Fqx "${identity_db_network}" <<<"${identity_networks}" \
       || grep -Fqx "${identity_db_network}" <<<"${writer_networks}" \
-      || [[ "$(docker network inspect --format '{{.Internal}}' "${identity_db_network}")" != true ]]; then
+      || [[ "${identity_db_internal}" != true ]]; then
     printf 'Only the identity provider may reach its database, on an internal network.\n' >&2
     return 1
   fi
@@ -271,13 +274,13 @@ verify_database_network() {
 
 # The database servers run as the image's postgres user with read-only roots.
 verify_database_containers() {
-  local service container user readonly
+  local service container user read_only
   for service in postgres witness identity-db; do
     container="$("${compose[@]}" ps --quiet "${service}")"
     user="$(docker inspect --format '{{.Config.User}}' "${container}")"
-    readonly="$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "${container}")"
-    if [[ "${user}" != 999:999 || "${readonly}" != true ]]; then
-      printf '%s must run as 999:999 with a read-only root (found %s, %s).\n' "${service}" "${user}" "${readonly}" >&2
+    read_only="$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "${container}")"
+    if [[ "${user}" != 999:999 || "${read_only}" != true ]]; then
+      printf '%s must run as 999:999 with a read-only root (found %s, %s).\n' "${service}" "${user}" "${read_only}" >&2
       return 1
     fi
   done
@@ -287,10 +290,11 @@ verify_database_containers() {
 # The one-shot import loaded the realm and deleted its file; Keycloak neither mounts the import
 # directory nor imports at startup.
 verify_realm_import() {
-  local importer identity
+  local importer identity outcome
   importer="$("${compose[@]}" ps --all --quiet identity-import)"
   identity="$("${compose[@]}" ps --quiet identity)"
-  if [[ "$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}} {{.Config.User}}' "${importer}")" != 'exited 0 1000' ]]; then
+  outcome="$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}} {{.Config.User}}' "${importer}")"
+  if [[ "${outcome}" != 'exited 0 1000' ]]; then
     printf 'The realm import must run once as the file owner and succeed.\n' >&2
     return 1
   fi
@@ -343,10 +347,11 @@ verify_socket_directory() {
 
 # The front runs as its own user with no storage login, key, key ring or identity secret.
 verify_front_isolation() {
-  local web front_uid
+  local web front_uid web_user
   web="$("${compose[@]}" ps --quiet web)"
   front_uid="$(sed -n 's/^CLAIMGRIND_FRONT_UID=//p' "${config}/compose.env")"
-  [[ "$(docker inspect --format '{{.Config.User}}' "${web}")" == "${front_uid}:"* ]]
+  web_user="$(docker inspect --format '{{.Config.User}}' "${web}")"
+  [[ "${web_user}" == "${front_uid}:"* ]]
   if docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "${web}" \
       | grep -E '^CLAIMGRIND_(CONNECTION|WITNESS_CONNECTION|DATA_KEY|LEDGER_KEY|OIDC_CLIENT_SECRET|DIGEST_SMTP_CREDENTIALS)_FILE=|^CLAIMGRIND_WEB_KEY_RING_DIRECTORY='; then
     printf 'The Web front was given a secret setting.\n' >&2
@@ -375,15 +380,16 @@ verify_owner_commands() {
 # The front's network gives no route out. Docker Desktop does not apply the masquerade option, so
 # only a Linux engine can show it; the Compose configuration test checks the option everywhere.
 verify_front_egress() {
-  local engine edge reach
+  local engine web edge reach answer
   engine="$(docker info --format '{{.OperatingSystem}}')"
   if [[ "${engine}" == *"Docker Desktop"* ]]; then
     echo 'Front egress not checked: Docker Desktop does not apply the masquerade option.'
     return 0
   fi
+  web="$("${compose[@]}" ps --quiet web)"
   edge="$(docker inspect --format '{{range $name, $value := .NetworkSettings.Networks}}{{println $name}}{{end}}' \
-    "$("${compose[@]}" ps --quiet web)" | sed '/^$/d')"
-  [[ "$(wc -l <<<"${edge}")" -eq 1 ]]
+    "${web}" | sed '/^$/d')"
+  [[ "${edge}" != *$'\n'* && -n "${edge}" ]]
   reach=(docker run --rm --pull never --read-only --user 65534 --cap-drop ALL "${probe_image}" python -c '
 import socket, sys
 try:
@@ -393,11 +399,13 @@ except OSError:
     print("closed")
 ')
   # The same probe on Docker's default bridge shows that the machine itself has a route out.
-  if [[ "$("${reach[@]:0:3}" --network bridge "${reach[@]:3}")" != open ]]; then
+  answer="$("${reach[@]:0:3}" --network bridge "${reach[@]:3}")"
+  if [[ "${answer}" != open ]]; then
     printf 'Front egress check is inconclusive: this machine has no route out.\n' >&2
     return 1
   fi
-  if [[ "$("${reach[@]:0:3}" --network "${edge}" "${reach[@]:3}")" != closed ]]; then
+  answer="$("${reach[@]:0:3}" --network "${edge}" "${reach[@]:3}")"
+  if [[ "${answer}" != closed ]]; then
     printf 'The front network has a route out.\n' >&2
     return 1
   fi
@@ -414,8 +422,10 @@ writer_health() {
 }
 
 wait_for_writer() {
+  local health
   for _ in $(seq 1 60); do
-    [[ "$(writer_health)" == healthy ]] && return 0
+    health="$(writer_health)"
+    [[ "${health}" == healthy ]] && return 0
     sleep 3
   done
   printf 'The writer did not become healthy.\n' >&2
@@ -423,11 +433,22 @@ wait_for_writer() {
 }
 
 # Readiness alone reports a pause; the public answer has a status and no detail.
-expect_public_unready() {
+# Prints the public readiness status, and whether it came with a body.
+public_readiness() {
   local status
   status="$(curl --silent --show-error --max-time 12 --cacert "${config}/ca.pem" \
-    --output "${work}/public-ready.response" --write-out '%{http_code}' "https://localhost:${web_port}/health/ready")"
-  [[ "${status}" == 503 && ! -s "${work}/public-ready.response" ]]
+    --output "${work}/public-ready.response" --write-out '%{http_code}' "https://localhost:${web_port}/health/ready" || true)"
+  if [[ -s "${work}/public-ready.response" ]]; then
+    printf '%s body\n' "${status}"
+  else
+    printf '%s empty\n' "${status}"
+  fi
+}
+
+expect_public_unready() {
+  local answer
+  answer="$(public_readiness)"
+  [[ "${answer}" == '503 empty' ]]
 }
 
 await_writer_reasons() {
@@ -444,13 +465,14 @@ await_writer_reasons() {
 # A paused register keeps neither the writer nor the front from starting, and readiness names it.
 verify_paused_readiness() {
   local pause_id=00000000-0000-0000-0000-000000000002
-  local front_uid gid
+  local front_uid gid started readiness
   local admin=("${compose[@]}" run --rm --no-deps -T administration)
   "${admin[@]}" maintenance acquire 2 "${pause_id}"
   "${compose[@]}" restart writer web
   wait_for_writer
   await_writer_reasons '"REGISTER_PAUSED"'
-  [[ "$(writer_probe started)" == '{"ready":true,"reasons":[]}' ]]
+  started="$(writer_probe started)"
+  [[ "${started}" == '{"ready":true,"reasons":[]}' ]]
   # Another user is refused by the 0700 directory, and by the socket's own peer check behind it.
   front_uid="$(sed -n 's/^CLAIMGRIND_FRONT_UID=//p' "${config}/compose.env")"
   gid="$(sed -n 's/^CLAIMGRIND_GID=//p' "${config}/compose.env")"
@@ -464,7 +486,8 @@ verify_paused_readiness() {
     return 1
   fi
   for _ in $(seq 1 30); do
-    expect_public_unready && break
+    readiness="$(public_readiness)"
+    [[ "${readiness}" == '503 empty' ]] && break
     sleep 2
   done
   expect_public_unready
@@ -478,11 +501,13 @@ verify_paused_readiness() {
 
 # The witness is a startup prerequisite and readiness is not.
 verify_witness_readiness() {
-  local since status
+  local since status health started
   "${compose[@]}" stop witness
   await_writer_reasons '"WITNESS_UNAVAILABLE"'
-  [[ "$(writer_health)" == healthy ]]
-  [[ "$(writer_probe started)" == '{"ready":true,"reasons":[]}' ]]
+  health="$(writer_health)"
+  [[ "${health}" == healthy ]]
+  started="$(writer_probe started)"
+  [[ "${started}" == '{"ready":true,"reasons":[]}' ]]
   expect_public_unready
   # The front restarts during the outage, because its writer stays started.
   "${compose[@]}" restart web
@@ -787,7 +812,8 @@ verify_interrupted_bootstrap "${compose[@]}"
 first_installation="$(set -e; installation_id INITIALIZED --build)"
 start
 # Without a profile, `up` must not have created the administration service.
-if [[ -n "$("${compose[@]}" ps --all --quiet administration)" ]]; then
+administration="$("${compose[@]}" ps --all --quiet administration)"
+if [[ -n "${administration}" ]]; then
   printf 'Compose up started the administration service.\n' >&2
   exit 1
 fi
@@ -803,6 +829,12 @@ front_handshake() {
   openssl s_client -connect "localhost:${web_port}" -servername localhost -CAfile "${config}/ca.pem" \
     -verify_return_error -brief "$@" </dev/null 2>&1
 }
+# The transcript of a handshake the front must refuse: OpenSSL's failing exit is that refusal, so
+# only a transcript that shows a negotiated protocol fails the check.
+front_refusal() {
+  openssl s_client -connect "localhost:${web_port}" -servername localhost -CAfile "${config}/ca.pem" \
+    -verify_return_error -brief "$@" </dev/null 2>&1 || true
+}
 # One TLS 1.2 request for /health/live; "R" first asks openssl to renegotiate before sending it.
 front_live_tls12() {
   {
@@ -813,10 +845,11 @@ front_live_tls12() {
     -verify_return_error -tls1_2 -ign_eof 2>&1 | grep -c '^HTTP/1.1 200' || true
 }
 verify_front_tls() {
-  local url="https://localhost:${web_port}"
+  local url="https://localhost:${web_port}" handshake answer
   front_handshake -tls1_3 | grep -Fq 'Protocol version: TLSv1.3'
   front_handshake -tls1_2 -cipher ECDHE-RSA-AES256-GCM-SHA384 | grep -Fq 'Protocol version: TLSv1.2'
-  if front_handshake -tls1_2 -cipher ECDHE-RSA-AES128-SHA | grep -Fq 'Protocol version'; then
+  handshake="$(front_refusal -tls1_2 -cipher ECDHE-RSA-AES128-SHA)"
+  if grep -Fq 'Protocol version' <<<"${handshake}"; then
     printf 'The front must refuse a TLS 1.2 suite without AEAD.\n' >&2
     return 1
   fi
@@ -827,16 +860,19 @@ verify_front_tls() {
     printf 'The front must answer no other TLS server name.\n' >&2
     return 1
   fi
-  if [[ "$(front_live_tls12 plain)" != 1 ]]; then
+  answer="$(front_live_tls12 plain)"
+  if [[ "${answer}" != 1 ]]; then
     printf 'The renegotiation check could not see an answer without renegotiation.\n' >&2
     return 1
   fi
-  if [[ "$(front_live_tls12 renegotiate)" != 0 ]]; then
+  answer="$(front_live_tls12 renegotiate)"
+  if [[ "${answer}" != 0 ]]; then
     printf 'The front must refuse TLS renegotiation.\n' >&2
     return 1
   fi
   # Security level 0 lets this client offer TLS 1.1 at all, so only the server can refuse it.
-  if front_handshake -tls1_1 -cipher 'ALL:@SECLEVEL=0' | grep -Fq 'Protocol version'; then
+  handshake="$(front_refusal -tls1_1 -cipher 'ALL:@SECLEVEL=0')"
+  if grep -Fq 'Protocol version' <<<"${handshake}"; then
     printf 'The front must refuse TLS 1.1.\n' >&2
     return 1
   fi
@@ -859,10 +895,11 @@ session_answer() {
 }
 
 verify_client_share() {
-  local web network summary status statuses=() attack index=0 contract
+  local web network summary status statuses=() attack index=0 contract body
   contract='{"hostFailure":{"code":"CONTRACT_MISMATCH","phase":"NOT_STARTED"}}'
-  if [[ "$(session_answer "${work}/session-baseline.json")" != 409 \
-      || "$(cat "${work}/session-baseline.json")" != "${contract}" ]]; then
+  status="$(session_answer "${work}/session-baseline.json")"
+  body="$(cat "${work}/session-baseline.json")"
+  if [[ "${status}" != 409 || "${body}" != "${contract}" ]]; then
     printf 'Without load, GET /api/session must answer 409 %s.\n' "${contract}" >&2
     return 1
   fi
@@ -886,7 +923,8 @@ verify_client_share() {
   index=0
   for status in "${statuses[@]}"; do
     index=$((index + 1))
-    if [[ "${status}" != 409 || "$(cat "${work}/session-${index}.json")" != "${contract}" ]]; then
+    body="$(cat "${work}/session-${index}.json")"
+    if [[ "${status}" != 409 || "${body}" != "${contract}" ]]; then
       printf 'Another client got %s, not the unloaded answer, while one host held slow requests: %s; %s\n' \
         "${status}" "${statuses[*]}" "${summary}" >&2
       return 1
@@ -1079,7 +1117,7 @@ echo "Production template boot, session handshake, lazy entry and viewer checks 
 # import, so an identity database lost under a kept configuration must keep the identity service,
 # and so the writer and the front, from reporting healthy, and say why.
 verify_lost_realm_refused() {
-  local identity status attempt
+  local identity status
   # A restart keeps the container: the realm marker must not outlive the start that wrote it.
   identity="$("${compose[@]}" ps --quiet identity)"
   docker exec "${identity}" test -e /tmp/claimgrind-realm-present
@@ -1088,7 +1126,7 @@ verify_lost_realm_refused() {
   "${compose[@]}" up --detach --wait --wait-timeout 300 identity-db >/dev/null
   docker restart "${identity}" >/dev/null
   status=starting
-  for attempt in $(seq 1 150); do
+  for _ in $(seq 1 150); do
     status="$(docker inspect --format '{{.State.Health.Status}}' "${identity}")"
     [[ "${status}" == starting ]] || break
     sleep 2

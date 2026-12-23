@@ -67,12 +67,13 @@ openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 31 -subj '/CN=ClaimGrind
 # The trust root is public; the PostgreSQL health probe reads it as the container's postgres user.
 chmod 644 "${configuration}/ca.pem"
 leaf() {
-  local directory="$1" names="$2"
+  local directory="$1" names="$2" serial
   openssl req -new -newkey rsa:2048 -nodes -sha256 -subj '/CN=ClaimGrind local evaluation' \
     -addext "subjectAltName=${names}" -addext 'extendedKeyUsage=serverAuth' \
     -keyout "${configuration}/${directory}/server.key" -out "${configuration}/${directory}/server.csr" >/dev/null 2>&1
+  serial="$(openssl rand -hex 16)"
   openssl x509 -req -in "${configuration}/${directory}/server.csr" -CA "${configuration}/ca.pem" \
-    -CAkey "${configuration}/ca.key" -set_serial "0x$(openssl rand -hex 16)" -days 30 -sha256 -copy_extensions copy \
+    -CAkey "${configuration}/ca.key" -set_serial "0x${serial}" -days 30 -sha256 -copy_extensions copy \
     -out "${configuration}/${directory}/server.pem" >/dev/null 2>&1
   rm "${configuration}/${directory}/server.csr"
 }
@@ -89,12 +90,13 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -sha256 -da
   -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
   -keyout "${configuration}/client-ca.key" -out "${configuration}/postgres/client-ca.pem" >/dev/null 2>&1
 client_certificate() {
-  local name="$1" role="$2"
+  local name="$1" role="$2" serial
   openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -sha256 -subj "/CN=${role}" \
     -addext 'extendedKeyUsage=clientAuth' -addext 'keyUsage=critical,digitalSignature' \
     -keyout "${configuration}/administration/${name}.key" -out "${configuration}/administration/${name}.csr" >/dev/null 2>&1
+  serial="$(openssl rand -hex 16)"
   openssl x509 -req -in "${configuration}/administration/${name}.csr" -CA "${configuration}/postgres/client-ca.pem" \
-    -CAkey "${configuration}/client-ca.key" -set_serial "0x$(openssl rand -hex 16)" -days 30 -sha256 -copy_extensions copy \
+    -CAkey "${configuration}/client-ca.key" -set_serial "0x${serial}" -days 30 -sha256 -copy_extensions copy \
     -out "${configuration}/administration/${name}.pem" >/dev/null 2>&1
   rm -f "${configuration}/administration/${name}.csr"
 }
