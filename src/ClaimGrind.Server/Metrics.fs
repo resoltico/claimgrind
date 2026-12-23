@@ -17,6 +17,7 @@ type internal RequestMetricResult =
     | Failed
     | HostFailure
     | Abandoned
+    | Relayed
 
 /// Hosting observations use only closed endpoint, result and session-reason values.
 module internal WebMetrics =
@@ -65,6 +66,7 @@ module internal WebMetrics =
         | RequestMetricResult.Failed -> "failed"
         | RequestMetricResult.HostFailure -> "host_failure"
         | RequestMetricResult.Abandoned -> "abandoned"
+        | RequestMetricResult.Relayed -> "relayed"
 
     let private recordRequest endpoint result (elapsed: TimeSpan) =
         safe (fun () ->

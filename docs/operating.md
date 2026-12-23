@@ -962,8 +962,10 @@ leaves it healthy and the front can start and answer with the reason. The front'
 Request outcome logs cover these health routes, the sign-in and sign-out routes, and API requests.
 The front and the writer each write one record per request they handle. The front's record carries
 its `correlation`; the writer's record carries the same value as `frontCorrelation`, with its own
-`correlation` for storage diagnostics. Refusals at the front's connection, ingress and path checks
-appear only in the front's log.
+`correlation` for storage diagnostics. The front records each reply the writer gave with outcome
+`RELAYED` and the writer's status, and the writer's record classifies it; a reply the writer stops
+sending part-way has interruption `WriterInterrupted` in the front's record. Refusals at the front's
+connection, ingress and path checks appear only in the front's log.
 In those logs, `actorId` identifies the requester resolved for the request, including refused operations.
 Every authenticated writer request also carries `principalTag`, a keyed tag of the sign-in identity
 that stays the same for that identity in one installation and reveals neither issuer nor subject. It
@@ -1089,7 +1091,8 @@ remain required.
 
 Readiness checks supported installation/schema access; liveness is separate. Neither proves all work is
 idle. The server publishes the `ClaimGrind` meter and bounded storage-failure diagnostics. Request metrics
-use endpoint/result labels. The `ABANDONED` request outcome has metric result `abandoned`. Fresh
+use endpoint/result labels. The `ABANDONED` request outcome has metric result `abandoned`, and the
+front's `RELAYED` outcome has `relayed`. Fresh
 write acceptances have metric result `accepted`.
 Production storage diagnostics are bounded `storageFailure` records with
 `phase`, `elapsedMs` in that phase, `classification`, a distinct internal `attempt` GUID and an internal request/command

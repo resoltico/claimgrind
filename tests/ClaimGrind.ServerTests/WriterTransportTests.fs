@@ -102,6 +102,20 @@ let private startWriter
                     context.Response.Headers["Referrer-Policy"] <- "no-referrer"
                     context.Response.Headers.CacheControl <- "no-store, max-age=0"
                     context.Response.ContentLength <- Nullable 0L
+                | "/api/refused" ->
+                    context.Response.StatusCode <- 409
+                    context.Response.ContentType <- "application/json"
+                    do! context.Response.WriteAsync """{"outcome":{"kind":"REFUSED"}}"""
+                | "/api/cut" ->
+                    // The writer stops part-way through an ordinary reply, as when it exits.
+                    context.Response.ContentType <- "text/csv"
+                    context.Response.ContentLength <- Nullable 1_048_576L
+                    do! context.Response.Body.WriteAsync(Array.zeroCreate<byte> 4096)
+                    do! context.Response.Body.FlushAsync()
+                    // A flush reaches Kestrel's output pipe, not yet the socket; an immediate abort
+                    // would discard the reply before the front received its headers.
+                    do! Task.Delay 300
+                    context.Abort()
                 | "/api/challenge" ->
                     context.Response.StatusCode <- 401
                     context.Response.Headers.WWWAuthenticate <- "Bearer error=\"invalid_token\""
@@ -432,6 +446,62 @@ let private downloadPastDeadline =
                     Expect.equal
                         (interruption entry)
                         (Some "TransferDeadline")
+                        "The front's record"
+
+                    Expect.isFalse
+                        ((log ()).Contains "\"kind\":\"exception\"")
+                        "No unexpected failure"
+                })
+    }
+
+let private outcome (entry: JsonElement) =
+    entry.GetProperty("outcome").GetString()
+
+/// The writer's record classifies a reply; the front's record says only that the writer gave it.
+let private relayedReplies =
+    testTask "the front records every reply the writer gave as relayed, with its status" {
+        do!
+            withTransferPair (TimeSpan.FromSeconds 30.) (fun http log ->
+                task {
+                    use! refused = http.GetAsync "/api/refused"
+
+                    Expect.equal
+                        (int refused.StatusCode)
+                        409
+                        "The writer's refusal reaches the client"
+
+                    let! entry = loggedEntry log
+                    Expect.equal (outcome entry) "RELAYED" "The front's record of a refusal"
+                    Expect.equal (entry.GetProperty("status").GetInt32()) 409 "With its status"
+                    Expect.equal (interruption entry) None "Delivered whole"
+                })
+    }
+
+/// A writer that stops part-way through an ordinary reply interrupts it for the client, which the
+/// front records as such rather than as an unexpected failure.
+let private writerCutsReply =
+    testTask "a reply the writer stops sending is recorded as interrupted by the writer" {
+        do!
+            withTransferPair (TimeSpan.FromSeconds 30.) (fun http log ->
+                task {
+                    let! read =
+                        task {
+                            try
+                                use! response = http.GetAsync "/api/cut"
+                                let! bytes = response.Content.ReadAsByteArrayAsync()
+                                return Ok(int response.StatusCode, bytes.Length)
+                            with
+                            | :? HttpRequestException
+                            | :? IOException as error -> return Error error
+                        }
+
+                    Expect.isError read "The client's reply is cut short"
+                    let! entry = loggedEntry log
+                    Expect.equal (outcome entry) "RELAYED" "The writer gave the reply"
+
+                    Expect.equal
+                        (interruption entry)
+                        (Some "WriterInterrupted")
                         "The front's record"
 
                     Expect.isFalse
@@ -1173,6 +1243,8 @@ let tests =
             uploadPastDeadline
             uploadClosedEarly
             downloadPastDeadline
+            relayedReplies
+            writerCutsReply
             refusedPeer
             directWithoutFront
         ]

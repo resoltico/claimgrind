@@ -20,6 +20,8 @@ type internal DeliveryInterruption =
     | HostStopping
     | TransferDeadline
     | WriteFailed
+    /// The writer stopped sending a reply the front was relaying.
+    | WriterInterrupted
 
 /// The request-log `outcome` vocabulary. A classified reply logs its reply kind, except that a
 /// failure caused by stored-record integrity is named separately for operators.
@@ -28,6 +30,8 @@ type internal LoggedOutcome =
     | Reply of ReplyKind
     | IntegrityFailed
     | HostFailure
+    /// The front relayed the writer's reply; the writer's record classifies it.
+    | Relayed
     | Abandoned
 
 module internal LoggedOutcome =
@@ -41,6 +45,7 @@ module internal LoggedOutcome =
         | LoggedOutcome.Reply kind -> ReplyKind.token kind
         | LoggedOutcome.IntegrityFailed -> "INTEGRITY_FAILED"
         | LoggedOutcome.HostFailure -> "HOST_FAILURE"
+        | LoggedOutcome.Relayed -> "RELAYED"
         | LoggedOutcome.Abandoned -> "ABANDONED"
 
 /// The installation's keyed principal tag, owned by the runtime that holds the installation key.
@@ -152,6 +157,14 @@ module internal RequestLog =
 
     let classifiedReply (value: ClassifiedReply) context =
         classified (LoggedOutcome.ofReply value) value.Class context
+
+    /// The front relays the writer's reply, which the writer's record classifies.
+    let relayedReply context =
+        entry context
+        |> Option.iter (fun value ->
+            value.Classified <- true
+            value.Outcome <- LoggedOutcome.Relayed
+            value.MetricResult <- RequestMetricResult.Relayed)
 
     let operation id context =
         OperationId.create id

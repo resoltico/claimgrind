@@ -573,6 +573,7 @@ module WriterTransport =
             | Ok response ->
                 use response = response
                 context.Response.StatusCode <- int response.StatusCode
+                RequestLog.relayedReply context
                 HttpHeaders.relayed context
 
                 if response.Headers.ConnectionClose = Nullable true then
@@ -605,6 +606,10 @@ module WriterTransport =
                     | :? IOException
                     | :? HttpRequestException when expired () ->
                         RouteSupport.abort DeliveryInterruption.TransferDeadline context
+                    // The writer stopped sending its reply, as when it exits part-way.
+                    | :? IOException
+                    | :? HttpRequestException ->
+                        RouteSupport.abort DeliveryInterruption.WriterInterrupted context
         }
 
     let private writerPath (path: PathString) =
