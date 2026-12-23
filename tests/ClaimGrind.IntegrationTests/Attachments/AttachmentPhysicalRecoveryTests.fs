@@ -295,21 +295,23 @@ let private qualify database =
                 try
                     do! restoreCases database port expected newer
                 with error ->
-                    let! logs =
-                        database.Container.ExecAsync(
-                            [|
-                                "sh"
-                                "-c"
-                                "for d in /var/lib/postgresql/attachment-restore-*; do echo \"== $d\"; tail -n 40 \"$d/recovery.log\"; done; echo \"== cgroup memory.events\"; cat /sys/fs/cgroup/memory.events 2>&1"
-                            |],
-                            token
-                        )
+                    eprintfn "Physical recovery restore on port %d failed: %O" port error
 
-                    eprintfn
-                        "Physical recovery restore on port %d failed: %O\n%s"
-                        port
-                        error
-                        logs.Stdout
+                    // The logs only help explain the failure, so failing to read them never replaces it.
+                    try
+                        let! logs =
+                            database.Container.ExecAsync(
+                                [|
+                                    "sh"
+                                    "-c"
+                                    "for d in /var/lib/postgresql/attachment-restore-*; do echo \"== $d\"; tail -n 40 \"$d/recovery.log\"; done; echo \"== cgroup memory.events\"; cat /sys/fs/cgroup/memory.events 2>&1"
+                                |],
+                                token
+                            )
+
+                        eprintfn "%s" logs.Stdout
+                    with unread ->
+                        eprintfn "The recovery logs could not be read: %s" unread.Message
 
                     return raise error
             }
