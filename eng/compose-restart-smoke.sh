@@ -851,8 +851,8 @@ front_live_tls12() {
 }
 verify_front_tls() {
   local url="https://localhost:${web_port}" handshake answer
-  front_handshake -tls1_3 | grep -Fq 'Protocol version: TLSv1.3'
-  front_handshake -tls1_2 -cipher ECDHE-RSA-AES256-GCM-SHA384 | grep -Fq 'Protocol version: TLSv1.2'
+  front_handshake -tls1_3 | grep -F 'Protocol version: TLSv1.3' >/dev/null
+  front_handshake -tls1_2 -cipher ECDHE-RSA-AES256-GCM-SHA384 | grep -F 'Protocol version: TLSv1.2' >/dev/null
   handshake="$(front_refusal -tls1_2 -cipher ECDHE-RSA-AES128-SHA)"
   if grep -Fq 'Protocol version' <<<"${handshake}"; then
     printf 'The front must refuse a TLS 1.2 suite without AEAD.\n' >&2
@@ -1141,7 +1141,7 @@ verify_lost_realm_refused() {
     return 1
   fi
   if ! docker inspect --format '{{range .State.Health.Log}}{{println .Output}}{{end}}' "${identity}" \
-      | grep -Fq 'The identity database holds no claimgrind realm.'; then
+      | grep -F 'The identity database holds no claimgrind realm.' >/dev/null; then
     printf 'The restarted identity service did not name the missing realm.\n' >&2
     return 1
   fi
@@ -1159,7 +1159,7 @@ verify_lost_realm_refused() {
     return 1
   fi
   if ! docker inspect --format '{{range .State.Health.Log}}{{println .Output}}{{end}}' "${identity}" \
-      | grep -Fq 'The identity database holds no claimgrind realm.'; then
+      | grep -F 'The identity database holds no claimgrind realm.' >/dev/null; then
     printf 'The unhealthy identity service did not name the missing realm.\n' >&2
     return 1
   fi
