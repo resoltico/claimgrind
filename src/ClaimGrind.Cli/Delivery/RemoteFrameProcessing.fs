@@ -45,12 +45,96 @@ type internal AuthenticatedFrameAccess =
     {
         Configuration: RemoteConfiguration
         Client: System.Net.Http.HttpClient
+        TransferClient: System.Net.Http.HttpClient
         IsCurrent: AccessToken -> bool
+        Discard: CancellationToken -> Task<unit>
         Clock: TimeProvider
         JournalDirectory: unit -> Result<string, CliFailure>
     }
 
+/// What an answer says about the sign-in it was sent with.
+[<RequireQualifiedAccess>]
+type private SignInEvidence =
+    | Accepted
+    /// A refusal does not say whether the sign-in caused it; the requester context does.
+    | Doubted
+    | Ended
+
+module private SignInEvidence =
+    let ofReply (reply: CliReply) =
+        if RemoteServiceCall.signInRequired reply then
+            SignInEvidence.Ended
+        else
+            match reply.Frame.Result with
+            | FrameResult.Reply value when value.Class = ReplyKind.Rejected ->
+                SignInEvidence.Doubted
+            | _ -> SignInEvidence.Accepted
+
+    let ofHost (failure: HostFailure) =
+        if failure.Code = HostFailureCode.SessionRejected then
+            SignInEvidence.Ended
+        else
+            SignInEvidence.Accepted
+
+    let ofDownload =
+        function
+        | Error(AttachmentDownloadFailure.Access reply) -> ofReply reply
+        | Error(AttachmentDownloadFailure.Host(failure, _)) -> ofHost failure
+        | Error(AttachmentDownloadFailure.Refused(AttachmentTransferFailure.Rejected _)) ->
+            SignInEvidence.Doubted
+        | Error(AttachmentDownloadFailure.Refused(AttachmentTransferFailure.Failed _))
+        | Error(AttachmentDownloadFailure.Local _)
+        | Ok _ -> SignInEvidence.Accepted
+
+    let ofExport =
+        function
+        | Error(ExportDownloadFailure.Service reply) -> ofReply reply
+        | Error(ExportDownloadFailure.Export(ExportFailure.Rejected _)) -> SignInEvidence.Doubted
+        | Error(ExportDownloadFailure.Export _)
+        | Error(ExportDownloadFailure.Local _)
+        | Ok _ -> SignInEvidence.Accepted
+
 module private FrameInvocation =
+    /// Every request sequence ends here, whichever of its requests was refused, so that one ended
+    /// sign-in is refused once and the next command starts a new one.
+    let private settle
+        (access: AuthenticatedFrameAccess)
+        (token: AccessToken)
+        (cancelled: CancellationToken)
+        evidence
+        (pending: Task<'result>)
+        =
+        task {
+            let current () =
+                not cancelled.IsCancellationRequested && access.IsCurrent token
+
+            let! result = pending
+
+            if current () then
+                let! ended =
+                    task {
+                        match evidence result with
+                        | SignInEvidence.Accepted -> return false
+                        | SignInEvidence.Ended -> return true
+                        | SignInEvidence.Doubted ->
+                            let target: RemoteServiceCall.Access =
+                                {
+                                    Service = access.Configuration.Service
+                                    InstallationId = None
+                                    Authorization = token.Authorization
+                                }
+
+                            match! RemoteServiceCall.context access.Client target cancelled with
+                            | Error status -> return RemoteServiceCall.signInRequired status
+                            | Ok _ -> return false
+                    }
+
+                if ended && current () then
+                    do! access.Discard cancelled
+
+            return result
+        }
+
     let private termination
         (access: AuthenticatedFrameAccess)
         (target: RemoteServiceCall.Access)
@@ -82,8 +166,7 @@ module private FrameInvocation =
                             cancelled
         }
 
-    let rec prepared
-        transferClient
+    let rec private prepared
         (access: AuthenticatedFrameAccess)
         (token: AccessToken)
         frame
@@ -156,21 +239,11 @@ module private FrameInvocation =
                                     (fun () -> beforeSend bound)
                                     cancelled
                         | EndpointEffect.LedgerExecution ->
-                            return!
-                                handoff
-                                    transferClient
-                                    access
-                                    token
-                                    target
-                                    context
-                                    bound
-                                    beforeSend
-                                    cancelled
+                            return! handoff access token target context bound beforeSend cancelled
 
         }
 
     and private handoff
-        transferClient
         (access: AuthenticatedFrameAccess)
         (token: AccessToken)
         (target: RemoteServiceCall.Access)
@@ -224,7 +297,7 @@ module private FrameInvocation =
                 | Ok directory ->
                     let client =
                         if (Frames.upload frame).IsSome then
-                            transferClient
+                            access.TransferClient
                         else
                             access.Client
 
@@ -266,12 +339,7 @@ module private FrameInvocation =
                         return reply
         }
 
-    let private authenticated
-        (holder: RemoteSessionHolder)
-        (cancelled: CancellationToken)
-        reject
-        run
-        =
+    let authenticated (holder: RemoteSessionHolder) (cancelled: CancellationToken) reject run =
         task {
             if cancelled.IsCancellationRequested then
                 return reject CliFailure.Cancelled
@@ -311,70 +379,28 @@ module private FrameInvocation =
                     | Error AccessFailure.OidcMetadataUnavailable ->
                         return reject CliFailure.IdentityProviderUnavailable
                     | Error _ -> return reject CliFailure.AuthenticationFailed
-                    | Ok token -> return! run access token
+                    | Ok token ->
+                        return!
+                            run
+                                {
+                                    Configuration = access.Configuration
+                                    Client = access.Client
+                                    TransferClient = access.TransferClient
+                                    IsCurrent = access.IsCurrent
+                                    Discard = access.DiscardTokens
+                                    Clock = TimeProvider.System
+                                    JournalDirectory =
+                                        fun () ->
+                                            RecoveryJournal.location (fun name ->
+                                                Environment.GetEnvironmentVariable name
+                                                |> Option.ofObj)
+                                }
+                                token
         }
 
-    let invoke holder frame beforeSend consent cancelled =
-        authenticated
-            holder
-            cancelled
-            (CliReply.prepareLocal frame PreparationStep.Authentication)
-            (fun access token ->
-                let transport =
-                    {
-                        Configuration = access.Configuration
-                        Client = access.Client
-                        IsCurrent = access.IsCurrent
-                        Clock = TimeProvider.System
-                        JournalDirectory =
-                            fun () ->
-                                RecoveryJournal.location (fun name ->
-                                    Environment.GetEnvironmentVariable name |> Option.ofObj)
-                    }
-
-                task {
-                    let! reply =
-                        prepared
-                            access.TransferClient
-                            transport
-                            token
-                            frame
-                            beforeSend
-                            consent
-                            cancelled
-
-                    if access.IsCurrent token then
-                        let! renew =
-                            task {
-                                if RemoteServiceCall.signInRequired reply then
-                                    return true
-                                else
-                                    match reply.Frame.Result with
-                                    | FrameResult.Reply value when value.Class = ReplyKind.Rejected ->
-                                        let target: RemoteServiceCall.Access =
-                                            {
-                                                Service = access.Configuration.Service
-                                                InstallationId = None
-                                                Authorization = token.Authorization
-                                            }
-
-                                        match!
-                                            RemoteServiceCall.context
-                                                access.Client
-                                                target
-                                                cancelled
-                                        with
-                                        | Error status ->
-                                            return RemoteServiceCall.signInRequired status
-                                        | Ok _ -> return false
-                                    | _ -> return false
-                            }
-
-                        if renew && access.IsCurrent token then
-                            do! access.DiscardTokens cancelled
-
-                    return reply
-                })
+    let invoke access token frame beforeSend consent cancelled =
+        prepared access token frame beforeSend consent cancelled
+        |> settle access token cancelled SignInEvidence.ofReply
 
     let private expectedAttachment (selection: AttachmentReadRequest) (listed: CliReply) =
         match listed.Frame.Result with
@@ -414,11 +440,20 @@ module private FrameInvocation =
             | _ -> Error(AttachmentDownloadFailure.Local CliFailure.InvalidResponse)
         | _ -> Error(AttachmentDownloadFailure.Access listed)
 
-    let download holder (selection: AttachmentReadRequest) (cancelled: CancellationToken) =
+    let download
+        (access: AuthenticatedFrameAccess)
+        (token: AccessToken)
+        (selection: AttachmentReadRequest)
+        (cancelled: CancellationToken)
+        =
         let local = AttachmentDownloadFailure.Local >> Error
 
-        authenticated holder cancelled local (fun access token ->
-            task {
+        settle
+            access
+            token
+            cancelled
+            SignInEvidence.ofDownload
+            (task {
                 let target: RemoteServiceCall.Access =
                     {
                         Service = access.Configuration.Service
@@ -430,11 +465,7 @@ module private FrameInvocation =
                     not cancelled.IsCancellationRequested && access.IsCurrent token
 
                 match! RemoteServiceCall.context access.Client target cancelled with
-                | Error reply ->
-                    if current () && RemoteServiceCall.signInRequired reply then
-                        do! access.DiscardTokens cancelled
-
-                    return Error(AttachmentDownloadFailure.Access reply)
+                | Error reply -> return Error(AttachmentDownloadFailure.Access reply)
                 | Ok _ when not (current ()) -> return local CliFailure.Cancelled
                 | Ok context ->
                     let bound =
@@ -466,7 +497,8 @@ module private FrameInvocation =
             })
 
     let export
-        holder
+        (access: AuthenticatedFrameAccess)
+        (token: AccessToken)
         frame
         selection
         (window: ExportPageWindow option)
@@ -475,8 +507,12 @@ module private FrameInvocation =
         =
         let local = ExportDownloadFailure.Local >> Error
 
-        authenticated holder cancelled local (fun access token ->
-            task {
+        settle
+            access
+            token
+            cancelled
+            SignInEvidence.ofExport
+            (task {
                 let target: RemoteServiceCall.Access =
                     {
                         Service = access.Configuration.Service
@@ -489,9 +525,6 @@ module private FrameInvocation =
 
                 match! RemoteServiceCall.context access.Client target cancelled with
                 | Error reply ->
-                    if current () && RemoteServiceCall.signInRequired reply then
-                        do! access.DiscardTokens cancelled
-
                     return
                         Error(
                             ExportDownloadFailure.Service(
@@ -585,9 +618,37 @@ module private RemoteTransport =
         let holder = new RemoteSessionHolder(load)
 
         {
-            Invoke = FrameInvocation.invoke holder
-            Download = FrameInvocation.download holder
-            Export = FrameInvocation.export holder
+            Invoke =
+                fun frame beforeSend consent cancelled ->
+                    FrameInvocation.authenticated
+                        holder
+                        cancelled
+                        (CliReply.prepareLocal frame PreparationStep.Authentication)
+                        (fun access token ->
+                            FrameInvocation.invoke access token frame beforeSend consent cancelled)
+            Download =
+                fun selection cancelled ->
+                    FrameInvocation.authenticated
+                        holder
+                        cancelled
+                        (AttachmentDownloadFailure.Local >> Error)
+                        (fun access token ->
+                            FrameInvocation.download access token selection cancelled)
+            Export =
+                fun frame selection window publish cancelled ->
+                    FrameInvocation.authenticated
+                        holder
+                        cancelled
+                        (ExportDownloadFailure.Local >> Error)
+                        (fun access token ->
+                            FrameInvocation.export
+                                access
+                                token
+                                frame
+                                selection
+                                window
+                                publish
+                                cancelled)
             Discard = holder.Discard
             Owned = holder
         }
@@ -729,23 +790,10 @@ type RemoteFrameProcessor
             "en",
             (fun (reply: CliReply) -> reply.Bytes),
             {
-                Invoke =
-                    fun frame beforeSend consent cancelled ->
-                        FrameInvocation.prepared
-                            access.Client
-                            access
-                            token
-                            frame
-                            beforeSend
-                            consent
-                            cancelled
-                Download =
-                    fun _ _ ->
-                        Task.FromResult(Error(AttachmentDownloadFailure.Local CliFailure.Internal))
-                Export =
-                    fun _ _ _ _ _ ->
-                        Task.FromResult(Error(ExportDownloadFailure.Local CliFailure.Internal))
-                Discard = fun _ -> Task.FromResult()
+                Invoke = FrameInvocation.invoke access token
+                Download = FrameInvocation.download access token
+                Export = FrameInvocation.export access token
+                Discard = access.Discard
                 Owned =
                     { new IDisposable with
                         member _.Dispose() = ()

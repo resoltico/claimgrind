@@ -515,10 +515,11 @@ only the provider's own configuration enforces it. In Keycloak:
 With another provider, do not let the Web or CLI client obtain offline tokens, or refresh tokens that
 outlive the person's session there. ClaimGrind asks only for the `openid` scope.
 
-To check the first three steps, sign in, then open the CLI client's authorization address in the same browser without
-`prompt` or `max_age`: the login form must appear. With a provider that cannot enforce this, anyone
-using a browser that is still signed in at the provider can obtain a CLI token without credentials.
-Shorten the provider's session there, and have people sign out of the provider when they finish.
+To check the first three steps, sign in, then open the CLI client's authorization address in the
+same browser without `prompt` or `max_age`: the login form must appear. With a provider that cannot
+enforce this, anyone using a browser that is still signed in at the provider can obtain a CLI token
+without credentials. Shorten the provider's session there, and have people sign out of the provider
+when they finish.
 
 ClaimGrind honours one sign-in for 8 hours, in a browser and for a CLI token alike, counted from
 `auth_time`. The limit is fixed and applies whatever the provider allows, because a refreshed token
@@ -540,11 +541,12 @@ settings, so an evaluation stack set up by 0.3.0 needs two steps:
 1. With the stack running, from the current source checkout, with your configuration directory for
    `CONFIG`:
    `docker compose --env-file CONFIG/compose.env -f deployment/compose.yaml exec -T identity bash -s <deployment/require-fresh-sign-in.sh`.
-   It changes only the two clients' sign-in flow and offline access, and reads the result back. It prints the name of the
-   temporary administration client it creates, `claimgrind-setup-` and eight characters, and then that
-   it removed it. If the last line is missing, because the service stopped for example, run it again
-   once the service is healthy: it removes every client in the `master` realm with that prefix.
-   Run it once at a time, because that includes the client of another run still in progress.
+   It changes only the two clients' sign-in flow and offline access, and reads the result back. It
+   prints the name of the temporary administration client it creates, `claimgrind-setup-` and
+   eight characters, and then that it removed it. If the last line is missing, because the
+   service stopped for example, run it again once the service is healthy: it removes every client
+   in the `master` realm with that prefix. Run it once at a time, because that includes the
+   client of another run still in progress.
 2. 0.3.0 called the owner's generated password temporary but did not have it replaced. Sign in at
    `/realms/claimgrind/account` on the identity address and set a new password under **Signing in**.
    Treat the old one as exposed only if someone else could have read `owner-login.password`.

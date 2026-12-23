@@ -15,6 +15,10 @@
 - The CLI and Web workspace resend a rate-limited request only when `Retry-After` is at most five seconds, and otherwise report it as not sent.
 - [Operations](docs/operating.md#growth-bounds-and-storage-monitoring) states storage growth bounds and what to monitor; request-flood protection is the proxy's, and the evaluation stack has none.
 
+### Fixed
+
+- When a later page of a CLI export, or a CLI attachment download, is refused because the sign-in ended, the next command opens a new sign-in instead of being refused too.
+
 ### Security
 
 - A Web sign-in is refused when the identity provider answers it from an earlier authentication.

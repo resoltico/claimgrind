@@ -238,6 +238,7 @@
     <Compile Include="Cli/ReminderReplyTests.fs" />
     <Compile Include="Cli/CliTransportFixture.fs" />
     <Compile Include="Cli/ReviewedTransportTests.fs" />
+    <Compile Include="Cli/EndedSignInTests.fs" />
     <Compile Include="Cli/AttachmentClientTests.fs" />
     <Compile Include="Cli/CliArgumentBoundaryTests.fs" />
     <Compile Include="Cli/TransportFailureScenarios.fs" />

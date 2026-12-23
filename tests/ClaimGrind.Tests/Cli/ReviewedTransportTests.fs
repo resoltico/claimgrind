@@ -190,7 +190,9 @@ let tests =
                                 {
                                     Configuration = configuration
                                     Client = client
+                                    TransferClient = client
                                     IsCurrent = (fun _ -> true)
+                                    Discard = (fun _ -> Task.FromResult())
                                     Clock = clock
                                     JournalDirectory = (fun () -> failtest "No journal allocation")
                                 },
@@ -295,7 +297,9 @@ let tests =
                                 {
                                     Configuration = configuration
                                     Client = client
+                                    TransferClient = client
                                     IsCurrent = (fun _ -> true)
+                                    Discard = (fun _ -> Task.FromResult())
                                     Clock = clock
                                     JournalDirectory = (fun () -> failtest "No journal allocation")
                                 },
@@ -630,7 +634,9 @@ let tests =
                             {
                                 Configuration = configuration
                                 Client = client
+                                TransferClient = client
                                 IsCurrent = (fun _ -> true)
+                                Discard = (fun _ -> Task.FromResult())
                                 Clock = clock
                                 JournalDirectory = (fun () -> failtest "No journal allocation")
                             },
@@ -703,7 +709,9 @@ let tests =
                             {
                                 Configuration = configuration
                                 Client = client
+                                TransferClient = client
                                 IsCurrent = (fun _ -> true)
+                                Discard = (fun _ -> Task.FromResult())
                                 Clock = clock
                                 JournalDirectory =
                                     fun () ->
@@ -809,7 +817,9 @@ let tests =
                             {
                                 Configuration = configuration
                                 Client = client
+                                TransferClient = client
                                 IsCurrent = (fun _ -> true)
+                                Discard = (fun _ -> Task.FromResult())
                                 Clock = clock
                                 JournalDirectory = fun () -> Ok directory.FullName
                             }
@@ -916,7 +926,9 @@ let tests =
                             {
                                 Configuration = configuration
                                 Client = client
+                                TransferClient = client
                                 IsCurrent = (fun _ -> true)
+                                Discard = (fun _ -> Task.FromResult())
                                 Clock = clock
                                 JournalDirectory = fun () -> Ok directory.FullName
                             }
@@ -1108,7 +1120,9 @@ let tests =
                         {
                             Configuration = configuration
                             Client = client
+                            TransferClient = client
                             IsCurrent = (fun _ -> true)
+                            Discard = (fun _ -> Task.FromResult())
                             Clock = clock
                             JournalDirectory =
                                 fun () -> failtest "Mismatched installation must not journal"
@@ -1332,7 +1346,9 @@ let tests =
                                 {
                                     Configuration = configuration
                                     Client = client
+                                    TransferClient = client
                                     IsCurrent = (fun _ -> true)
+                                    Discard = (fun _ -> Task.FromResult())
                                     Clock = clock
                                     JournalDirectory = (fun () -> Ok directory.FullName)
                                 }
@@ -1386,10 +1402,12 @@ let tests =
                             let executes = scenario = "accepted" || scenario = "conflict"
                             Expect.equal executions (if executes then 1 else 0) scenario
 
+                            let refused = scenario = "conflict" || scenario = "preview refused"
+
                             Expect.equal
                                 contexts
-                                (if executes then 2 else 1)
-                                "No selector lookup or automatic rebase"
+                                ((if executes then 2 else 1) + (if refused then 1 else 0))
+                                "One per request, and one after a refusal to check the sign-in"
 
                             Expect.equal
                                 bodies.Count
@@ -1404,12 +1422,9 @@ let tests =
 
                             Expect.equal
                                 code
-                                (if scenario = "conflict" || scenario = "preview refused" then
-                                     2
-                                 elif scenario = "wrong confirmation" then
-                                     64
-                                 else
-                                     0)
+                                (if refused then 2
+                                 elif scenario = "wrong confirmation" then 64
+                                 else 0)
                                 scenario
                         finally
                             directory.Delete(true))
@@ -1597,7 +1612,9 @@ let tests =
                         {
                             Configuration = configuration
                             Client = client
+                            TransferClient = client
                             IsCurrent = (fun _ -> true)
+                            Discard = (fun _ -> Task.FromResult())
                             Clock = clock
                             JournalDirectory =
                                 fun () ->
