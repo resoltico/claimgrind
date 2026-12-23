@@ -195,10 +195,33 @@ module internal AttachmentRoutes =
                     let transferAdmission =
                         context.RequestServices.GetRequiredService<AttachmentTransferAdmission>()
 
-                    match transferAdmission.TryAcquire identity with
-                    | None ->
+                    // An upload holding a transfer slot is charged its declared length, or the
+                    // largest upload when the length is not declared, before its bytes are read.
+                    let lease = transferAdmission.TryAcquire identity
+
+                    let charged =
+                        if upload && lease.IsSome then
+                            let largest =
+                                AttachmentTransport.maximumUploadBytes manifestLimit |> int64
+
+                            let declared =
+                                context.Request.ContentLength
+                                |> Option.ofNullable
+                                |> Option.defaultValue largest
+
+                            context.RequestServices
+                                .GetRequiredService<UploadBudget>()
+                                .TryCharge(identity, min declared largest)
+                        else
+                            Ok()
+
+                    match charged, lease with
+                    | Error seconds, lease ->
+                        lease |> Option.iter _.Dispose()
+                        do! send (RouteSupport.rateLimitedFor context seconds)
+                    | Ok(), None ->
                         do! send (RouteSupport.hostFailure context HostFailureReason.RateLimited)
-                    | Some lease ->
+                    | Ok(), Some lease ->
                         use _lease = lease
 
                         let stopping =

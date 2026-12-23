@@ -301,11 +301,63 @@ let private readTimeout () =
         Expect.equal admission.ActivePartitions 1 "A timed-out reader releases its partition"
     }
 
+/// The budget's figures, from the per-case limits: one full case (268,435,456 bytes) plus one
+/// maximum file (26,214,400 bytes) at once, refilled at ten cases (2,684,354,560 bytes) an hour.
+let private uploadBudget () =
+    let mutable now = TimeSpan.Zero
+    let budget = UploadBudget(fun () -> now)
+    let owner = principal "uploader"
+    let other = principal "other-uploader"
+
+    Expect.equal
+        (budget.TryCharge(owner, 294_649_856L))
+        (Ok())
+        "A full budget holds one case and one file"
+    // 26,214,400 bytes at 745,654.04 bytes a second take 35.2 seconds.
+    Expect.equal
+        (budget.TryCharge(owner, 26_214_400L))
+        (Error 36L)
+        "An empty budget names when a file fits"
+
+    Expect.equal (budget.TryCharge(other, 26_214_400L)) (Ok()) "Each principal has its own budget"
+    now <- TimeSpan.FromSeconds 100.
+    // 100 seconds refill 74,565,404.4 bytes.
+    Expect.equal
+        (budget.TryCharge(owner, 74_565_404L))
+        (Ok())
+        "The budget refills at the declared rate"
+
+    Expect.equal
+        (budget.TryCharge(owner, 1L))
+        (Error 1L)
+        "No more than the declared rate is refilled"
+
+    // The other budget spent 26,214,400 bytes and refilled 74,565,404 since: full again.
+    Expect.equal budget.Retained 1 "Only budgets that are not full are retained"
+    // The emptiest budget is full again after 294,649,856 / 745,654.04 = 395.2 seconds.
+    now <- TimeSpan.FromSeconds 600.
+    Expect.equal (budget.TryCharge(other, 0L)) (Ok()) "A zero charge is admitted"
+    Expect.equal budget.Retained 0 "Full budgets are forgotten"
+
+    Expect.equal
+        (budget.TryCharge(owner, 294_649_856L))
+        (Ok())
+        "A refilled budget holds no more than its burst"
+
+    Expect.equal (budget.TryCharge(owner, 1L)) (Error 1L) "The burst caps the refill"
+
+    Expect.throws
+        (fun () -> budget.TryCharge(owner, 294_649_857L) |> ignore)
+        "A charge beyond one budget is refused"
+
 [<Tests>]
 let tests =
     testList
         "request admission"
         [
+            testCase
+                "charges each principal's uploads against its own refilling byte budget"
+                uploadBudget
             testCaseAsync
                 "queues eight reads FIFO and cancels queued disconnects"
                 (async { do! readQueue () |> Async.AwaitTask })

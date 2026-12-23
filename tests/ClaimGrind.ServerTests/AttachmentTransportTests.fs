@@ -588,6 +588,57 @@ let private protectedIngress () =
         Expect.isGreaterThan reads 0 "Independent control proves the route reads the counted body"
     }
 
+let private uploadBudget () =
+    task {
+        use host = new TestServerFixture.Host(true)
+        let! drained = browserTransfer host "budget-drained"
+        let! fresh = browserTransfer host "budget-fresh"
+        let server = host.Services.GetRequiredService<IServer>() :?> TestServer
+
+        let key subject =
+            PrincipalKey.human TestServerFixture.oidc.Issuer.AbsoluteUri subject
+            |> Result.defaultWith (string >> failtest)
+
+        // One full case plus one maximum file: the whole budget.
+        Expect.equal
+            (host.Services
+                .GetRequiredService<UploadBudget>()
+                .TryCharge(key "budget-drained", 294_649_856L))
+            (Ok())
+            "The budget is drained ahead of the request"
+
+        let send browser =
+            task {
+                use requestBody =
+                    new CountedBody(Encoding.ASCII.GetBytes "not a complete multipart frame")
+
+                let! context =
+                    directUpload
+                        server
+                        browser
+                        requestBody
+                        (fun request -> request.ContentLength <- 26_214_400L)
+                        CancellationToken.None
+
+                use reply = context.Response.Body
+                do! reply.CopyToAsync(Stream.Null)
+
+                return
+                    context.Response.StatusCode,
+                    string context.Response.Headers.RetryAfter,
+                    requestBody.Reads
+            }
+
+        let! status, retryAfter, reads = send drained
+        Expect.equal status 429 "An upload over its principal's budget is refused"
+        // 26,214,400 bytes at 745,654.04 bytes a second take 35.2 seconds.
+        Expect.equal retryAfter "36" "The refusal names when the budget holds the upload"
+        Expect.equal reads 0 "The refusal reads no body byte"
+        let! status, _, reads = send fresh
+        Expect.equal status 400 "Another principal's upload reaches multipart validation"
+        Expect.isGreaterThan reads 0 "The control reads the counted body"
+    }
+
 let private authenticatedTransferLimit () =
     task {
         use host = new TestServerFixture.Host(true)
@@ -1733,6 +1784,9 @@ let tests =
                 "rejects absent, duplicated and combined antiforgery headers before framework fallback"
                 csrf
             testCase "reserves the whole process transfer budget without queuing" reserves
+            testCaseTask
+                "refuses an upload over its principal's byte budget before reading it"
+                uploadBudget
             testCaseTask
                 "protected upload refuses invalid admission with zero body reads"
                 protectedIngress

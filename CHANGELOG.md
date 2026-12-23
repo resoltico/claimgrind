@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changes
+
+- Uploads are limited to 2.5 GiB an hour per principal, with 281 MiB at once; an upload over it gets `RATE_LIMITED` and a `Retry-After` ([details](docs/operating.md#attachment-transfer-budgets)).
+
 ## [0.3.0] - 2026-12-23
 
 ### Action required

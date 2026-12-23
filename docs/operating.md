@@ -1335,7 +1335,12 @@ head, for which other writers wait until then.
 ### Attachment transfer budgets
 
 The service reserves at most two simultaneous attachment transfers per process and one per
-principal. It refuses excess transfers immediately. The total host deadline is 180 seconds and the
+principal. It refuses excess transfers immediately. The supported upload rate for one principal is one full case
+of attachments (256 MiB) an hour. Each principal's upload budget is ten times that, 2.5 GiB an
+hour, and holds 281 MiB at once: one full case and one maximum file. An admitted upload is charged
+its declared length, or the largest upload when it declares none, before its body is read, and
+refused uploads are not refunded. An upload the budget cannot hold is refused with
+`RATE_LIMITED`, phase `NOT_STARTED`, and a `Retry-After` naming when the budget holds it. The budget is kept in memory, so a restart refills it. The total host deadline is 180 seconds and the
 shipped clients allow 200 seconds. Uploads are buffered within those transfer slots before taking a
 write permit. After admission, byte verification, preview classification and the installation-keyed
 digest of the frozen bytes run before the ledger transaction. Acceptance reuses the keyed digest

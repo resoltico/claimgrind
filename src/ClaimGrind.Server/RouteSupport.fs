@@ -26,11 +26,14 @@ module internal RouteSupport =
     let markDispatched (context: HttpContext) = context.Items[dispatchKey] <- Invoked
     let markCompleted (context: HttpContext) = context.Items[dispatchKey] <- Settled
 
-    let private failure context reason problem =
+    let private failure (context: HttpContext) reason problem =
         HttpHeaders.noStore context
         HttpBody.closeIfDeclaredOverTransportLimit context
 
-        if reason = HostFailureReason.RateLimited then
+        if
+            reason = HostFailureReason.RateLimited
+            && not (context.Response.Headers.ContainsKey "Retry-After")
+        then
             context.Response.Headers.RetryAfter <- "1"
 
         if reason = HostFailureReason.ContractMismatch then
@@ -45,6 +48,11 @@ module internal RouteSupport =
             invalidArg (nameof reason) "Method refusals require an Allow header."
 
         failure context reason None
+
+    /// A rate refusal whose budget holds the request again after the given whole seconds.
+    let rateLimitedFor (context: HttpContext) (seconds: int64) =
+        context.Response.Headers.RetryAfter <- string (max 1L seconds)
+        failure context HostFailureReason.RateLimited None
 
     let private inputProblem context details =
         failure context HostFailureReason.InputInvalid (Some details)

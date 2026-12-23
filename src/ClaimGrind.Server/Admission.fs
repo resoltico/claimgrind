@@ -39,6 +39,15 @@ module internal AdmissionPolicy =
     let principalWriteQueueWait = TimeSpan.FromSeconds 2.
 
     let maximumPartitions = ingress
+
+    /// The supported upload rate for one principal is one full case per hour: the per-case
+    /// retained attachment limit. Each principal's upload budget is ten times that, and holds one
+    /// full case plus one maximum file at once.
+    let uploadBytesPerHour = 10L * ClaimGrind.Domain.AttachmentLimits.RetainedBytes
+
+    let uploadBurstBytes =
+        ClaimGrind.Domain.AttachmentLimits.RetainedBytes
+        + int64 ClaimGrind.Domain.AttachmentLimits.FileBytes
     // The witness observes its own pool. This count covers primary work only.
     let minimumPoolCapacity permits =
         2 * permits + sessions + primaryObservation + housekeeping + ledgerAnchor
@@ -298,6 +307,52 @@ type internal DeliveryAdmission(limit: int, gate: AdmissionGate) =
 
 type internal AttachmentTransferAdmission() =
     inherit DeliveryAdmission(AdmissionPolicy.attachmentTransfers, AdmissionGate.AttachmentTransfer)
+
+/// Each principal's upload bytes, charged as an upload is admitted: a full budget refills at
+/// uploadBytesPerHour up to uploadBurstBytes. Full budgets are forgotten, so only principals that
+/// uploaded within the last refill period are retained.
+type internal UploadBudget(elapsed: unit -> TimeSpan) =
+    let sync = obj ()
+    let mutable budgets: Map<PrincipalKey, float * TimeSpan> = Map.empty
+    let rate = float AdmissionPolicy.uploadBytesPerHour / 3600.
+    let burst = float AdmissionPolicy.uploadBurstBytes
+
+    let available now (bytes, at: TimeSpan) =
+        min burst (bytes + (now - at).TotalSeconds * rate)
+
+    new() =
+        let started = Diagnostics.Stopwatch.GetTimestamp()
+        UploadBudget(fun () -> Diagnostics.Stopwatch.GetElapsedTime started)
+
+    /// Charges bytes, or returns the whole seconds until the budget holds them.
+    member _.TryCharge(principal: PrincipalKey, bytes: int64) =
+        if bytes < 0L || bytes > AdmissionPolicy.uploadBurstBytes then
+            invalidArg (nameof bytes) "An upload charge lies within one budget."
+
+        lock sync (fun () ->
+            let now = elapsed ()
+
+            budgets <- budgets |> Map.filter (fun _ budget -> available now budget < burst)
+
+            let current =
+                Map.tryFind principal budgets
+                |> Option.map (available now)
+                |> Option.defaultValue burst
+
+            if current >= float bytes then
+                let remaining = current - float bytes
+
+                budgets <-
+                    if remaining < burst then
+                        Map.add principal (remaining, now) budgets
+                    else
+                        Map.remove principal budgets
+
+                Ok()
+            else
+                Error(int64 (ceil ((float bytes - current) / rate))))
+
+    member _.Retained = lock sync (fun () -> budgets.Count)
 
 type internal CsvDeliveryAdmission() =
     inherit DeliveryAdmission(AdmissionPolicy.csvDeliveries, AdmissionGate.CsvDelivery)
