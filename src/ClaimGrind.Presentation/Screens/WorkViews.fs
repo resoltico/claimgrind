@@ -173,7 +173,11 @@ module WorkViewsScreen =
             [
                 if not navigation.IsEmpty then
                     yield entryRegion RegionRole.Context None navigation
-                yield table RegionRole.Results None (caseRows @ reminderRows)
+                yield
+                    table
+                        RegionRole.Results
+                        (Some "section.viewCounts.label")
+                        (caseRows @ reminderRows)
             ]
 
     let queueCounts (request: WorkViewsRequest) (value: WorkViews) (screen: Screen) =
@@ -183,7 +187,13 @@ module WorkViewsScreen =
             let cases, reminders = rows request value
 
             Screen.withRegions
-                (screen.Regions @ [ table RegionRole.ViewCounts None (cases @ reminders) ])
+                (screen.Regions
+                 @ [
+                     table
+                         RegionRole.ViewCounts
+                         (Some "section.viewCounts.label")
+                         (cases @ reminders)
+                 ])
                 screen
 
     let document request (value: WorkViews) =

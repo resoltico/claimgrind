@@ -19,9 +19,15 @@ module internal ViewCountStorage =
 
     let cases connection (selection: CaseSelection) token =
         task {
+            // A count belongs to its view: it keeps the other filters but never the search text,
+            // so no count is a total of search results.
             let selection =
                 { selection with
-                    Filter = { selection.Filter with View = None }
+                    Filter =
+                        { selection.Filter with
+                            View = None
+                            Text = None
+                        }
                 }
 
             let columns = countColumns CaseView.all CaseSelectionSql.viewPredicate

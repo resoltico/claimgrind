@@ -9,6 +9,7 @@ open System.Text
 open ClaimGrind.Domain
 open ClaimGrind.Application.Execution
 open ClaimGrind.Application.Storage
+open ClaimGrind.RecordFormat
 
 [<Struct; NoEquality; NoComparison>]
 type internal MoneyColumn = { Amount: decimal; Currency: string }
@@ -167,6 +168,202 @@ module private Ordinals =
             rows.Add row
             ordinal
 
+/// One page of a resident case search and where the next one resumes.
+[<NoEquality; NoComparison>]
+type internal CaseSearchPage =
+    {
+        Rows: CaseRow list
+        Next: CaseListPosition option
+    }
+
+/// A case's place in each list order, compared as the case list orders it: reference keys by
+/// ordinal, Recent newest first, and dates ascending with absent dates last, ties by reference.
+module internal CasePositions =
+    let private date (value: Concealed<DateOnly voption>) =
+        match value.Reveal() with
+        | ValueSome day -> Some(CalendarDate.ofDate day)
+        | ValueNone -> None
+
+    let ofRow order (row: CaseRow) =
+        CaseListPosition.create
+            order
+            row.ChangedAt
+            (date row.ReceivedOn)
+            (date row.FollowUp)
+            row.Reference
+
+    let private dates (left: CalendarDate option) (right: CalendarDate option) =
+        match left, right with
+        | Some left, Some right -> (CalendarDate.value left).CompareTo(CalendarDate.value right)
+        | Some _, None -> -1
+        | None, Some _ -> 1
+        | None, None -> 0
+
+    let private thenBy (first: int) (left: string) (right: string) =
+        if first <> 0 then
+            first
+        else
+            String.CompareOrdinal(left, right)
+
+    let compare (left: CaseListPosition) (right: CaseListPosition) =
+        match left, right with
+        | CaseListPosition.Reference left, CaseListPosition.Reference right ->
+            String.CompareOrdinal(left, right)
+        | CaseListPosition.Recent(leftAt, left), CaseListPosition.Recent(rightAt, right) ->
+            thenBy (rightAt.CompareTo leftAt) left right
+        | CaseListPosition.Received(leftOn, left), CaseListPosition.Received(rightOn, right)
+        | CaseListPosition.FollowUp(leftOn, left), CaseListPosition.FollowUp(rightOn, right) ->
+            thenBy (dates leftOn rightOn) left right
+        | _ -> invalidArg (nameof right) "Positions of different list orders do not compare."
+
+/// Each list order's cases as ordinals sorted by their positions, so a search walks the list in
+/// order instead of sorting its candidates on every request. A bulk build sorts once; afterwards a
+/// case leaves its places before its row changes and takes its new places after.
+[<Sealed>]
+type internal CaseOrders(rows: IReadOnlyList<CaseRow>) =
+    static let orders =
+        [
+            CaseListOrder.Reference
+            CaseListOrder.Recent
+            CaseListOrder.Received
+            CaseListOrder.NextReminder
+        ]
+
+    let arrays = Dictionary<CaseListOrder, List<int>>()
+    let mutable kept = false
+
+    let position order ordinal = CasePositions.ofRow order rows[ordinal]
+
+    /// The first index whose position is not before the key (`strict`: after the key).
+    let bound (array: List<int>) order key strict =
+        let mutable low = 0
+        let mutable high = array.Count
+
+        while low < high do
+            let middle = low + (high - low) / 2
+            let compared = CasePositions.compare (position order array[middle]) key
+
+            if compared < 0 || (strict && compared = 0) then
+                low <- middle + 1
+            else
+                high <- middle
+
+        low
+
+    do
+        for order in orders do
+            arrays[order] <- List<int>()
+
+    /// Sorts every order over the current rows and keeps them from then on.
+    member _.Build() =
+        for order in orders do
+            let keys = Array.init rows.Count (position order)
+            let ordinals = Array.init rows.Count id
+
+            Array.Sort(
+                keys,
+                ordinals,
+                Comparer<CaseListPosition>.Create(Comparison CasePositions.compare)
+            )
+
+            let array = arrays[order]
+            array.Clear()
+            array.AddRange ordinals
+            array.TrimExcess()
+
+        kept <- true
+
+    /// Takes the case out of every order by its current row, before the row changes.
+    member _.Remove(ordinal: int) =
+        if kept then
+            for order in orders do
+                let array = arrays[order]
+                let index = bound array order (position order ordinal) false
+
+                if index >= array.Count || array[index] <> ordinal then
+                    invalidOp "A case is missing from a list order."
+
+                array.RemoveAt index
+
+    /// Puts the case into every order by its current row, after the row changed.
+    member _.Insert(ordinal: int) =
+        if kept then
+            for order in orders do
+                let array = arrays[order]
+                array.Insert(bound array order (position order ordinal) false, ordinal)
+
+    /// The index of the first case after the position, or the first case.
+    member _.Start(order, after: CaseListPosition option) =
+        match after with
+        | None -> 0
+        | Some after -> bound arrays[order] order after true
+
+    member _.Ordered(order) = arrays[order] :> IReadOnlyList<int>
+
+/// One bounded page of a resident case search. Visibility applies before any text is unsealed or
+/// paged. When the query's rarest piece is held by at most `examination` cases, its candidates are
+/// sorted into the list order; otherwise the request walks at most `examination` cases of the list
+/// order. Either way at most `budget` texts are unsealed, and `Next` is where the next page resumes.
+module internal ResidentCaseSearch =
+    let page
+        (index: SearchIndex)
+        (rows: IReadOnlyList<CaseRow>)
+        (orders: CaseOrders)
+        (query: CaseSearchText)
+        (visible: CaseRow -> bool)
+        order
+        (after: CaseListPosition option)
+        size
+        budget
+        examination
+        =
+        let text = CaseSearchText.value query
+        let position ordinal = CasePositions.ofRow order rows[ordinal]
+        let owner ordinal = rows[ordinal].CaseId
+
+        match index.Candidacy text with
+        | ValueNone -> { Rows = []; Next = None }
+        | ValueSome(struct (isCandidate, most)) ->
+            let ordered, walkedTo =
+                if most <= examination then
+                    let candidates =
+                        index.Candidates(text, (fun ordinal -> visible rows[ordinal]))
+                        |> Seq.map (fun ordinal -> struct (position ordinal, ordinal))
+                        |> Seq.filter (fun struct (key, _) ->
+                            after
+                            |> Option.forall (fun after -> CasePositions.compare key after > 0))
+                        |> Array.ofSeq
+
+                    Array.sortInPlaceWith
+                        (fun struct (left, _) struct (right, _) -> CasePositions.compare left right)
+                        candidates
+
+                    candidates |> Array.map (fun struct (_, ordinal) -> ordinal), None
+                else
+                    let list = orders.Ordered order
+                    let start = orders.Start(order, after)
+                    let finish = min list.Count (start + examination)
+                    let walked = List<int>()
+
+                    for at in start .. finish - 1 do
+                        let ordinal = list[at]
+
+                        if visible rows[ordinal] && isCandidate ordinal then
+                            walked.Add ordinal
+
+                    walked.ToArray(), (if finish < list.Count then Some list[finish - 1] else None)
+
+            let found = index.Confirm(text, ordered, owner, size, budget)
+
+            {
+                Rows = found.Matches |> List.map (fun ordinal -> rows[ordinal])
+                Next =
+                    match found.More, found.LastExamined, walkedTo with
+                    | true, ValueSome ordinal, _ -> Some(position ordinal)
+                    | _, _, Some ordinal -> Some(position ordinal)
+                    | _ -> None
+            }
+
 /// The read model the writer keeps in process memory, derived from the verified fold's projection
 /// deltas. It is never persisted. One writer applies deltas; readers come with the read paths.
 [<Sealed>]
@@ -177,12 +374,19 @@ type internal ResidentReadModel(keys: ResidentKeys) =
     let reminders = ResizeArray<ReminderRow>()
     let actors = Dictionary<Guid, ActorRow>()
     let caseSearch = SearchIndex keys
+    let caseOrders = CaseOrders cases
 
     /// The one apply step for a family, bulk or live. A delta carries the whole case row and the
     /// child rows it changes.
     member _.ApplyFamily(delta: FamilyProjectionDelta) =
         let row = ReadModelRows.case delta
+
+        match caseOrdinals.TryGetValue row.CaseId with
+        | true, ordinal -> caseOrders.Remove ordinal
+        | _ -> ()
+
         let ordinal = Ordinals.upsert caseOrdinals cases row.CaseId row
+        caseOrders.Insert ordinal
 
         caseSearch.Set(
             ordinal,
@@ -199,15 +403,33 @@ type internal ResidentReadModel(keys: ResidentKeys) =
         let row = ReadModelRows.actor person
         actors[row.ActorId] <- row
 
-    /// Visible cases whose case or handling text contains the query, in ordinal order and lazily:
-    /// visibility applies to the postings before any text is unsealed, counted or paged.
-    member _.SearchCases(query: CaseSearchText, visible: CaseRow -> bool) =
-        caseSearch.Search(
-            CaseSearchText.value query,
-            (fun ordinal -> visible cases[ordinal]),
-            fun ordinal -> cases[ordinal].CaseId
-        )
-        |> Seq.map (fun ordinal -> cases[ordinal])
+    /// One page of visible cases whose case or handling text contains the query, in the list
+    /// order after the position, within the confirmation and examination budgets.
+    member _.SearchCasePage
+        (
+            query: CaseSearchText,
+            visible: CaseRow -> bool,
+            order: CaseListOrder,
+            after: CaseListPosition option,
+            size: int,
+            budget: int,
+            examination: int
+        ) =
+        ResidentCaseSearch.page
+            caseSearch
+            cases
+            caseOrders
+            query
+            visible
+            order
+            after
+            size
+            budget
+            examination
+
+    /// Sorts the list orders once a bulk build has applied every row.
+    member internal _.KeepOrders() = caseOrders.Build()
+    member internal _.CaseOrders = caseOrders
 
     member _.Cases = cases :> IReadOnlyList<CaseRow>
     member internal _.CaseSearch = caseSearch
@@ -230,6 +452,7 @@ module internal ResidentReadModel =
             model.ApplyPerson person
 
         model.CaseSearch.TrimExcess()
+        model.KeepOrders()
         model
 
 /// Writes canonical, length-prefixed values into a hash.

@@ -1211,7 +1211,20 @@ let private changingPagedExports () =
                 payload.GetProperty("viewCounts").EnumerateArray()
                 |> Seq.find (fun item -> item.GetProperty("view").GetString() = "ALL")
 
-            Expect.equal (all.GetProperty("count").GetInt32()) 3 "The ALL count is at case grain"
+            let! unsearched = listJson Representation.Data { filter with Text = None }
+
+            let unsearchedCases =
+                unsearched.GetProperty("data").GetProperty("items").GetArrayLength()
+
+            Expect.isGreaterThan
+                unsearchedCases
+                ids.Length
+                "The search text narrows the list itself"
+
+            Expect.equal
+                (all.GetProperty("count").GetInt32())
+                unsearchedCases
+                "The ALL count is at case grain and counts the view without the search text"
 
             let! exact =
                 listJson

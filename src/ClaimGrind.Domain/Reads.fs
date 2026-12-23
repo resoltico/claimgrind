@@ -93,6 +93,17 @@ module CaseSearchText =
     [<Literal>]
     let MaximumCharacters = 100
 
+    /// The most stored texts one search request confirms. A query longer than the indexed pieces
+    /// may have many candidates that do not contain it; a request examines at most this many and
+    /// answers with the matches it found and a continuation, so no request does unbounded work.
+    [<Literal>]
+    let ConfirmationBudget = 2048
+
+    /// The most cases in list order one search request walks to find candidates, so a query whose
+    /// pieces are common is answered from a bounded stretch of the list, with a continuation.
+    [<Literal>]
+    let ExaminationBudget = 16384
+
     let maximumBytes = PartyName.MaximumBytes
     let formattingRanges = ScalarText.formattingRanges
 

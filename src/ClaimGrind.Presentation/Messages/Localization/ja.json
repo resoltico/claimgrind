@@ -6608,5 +6608,10 @@
     "text": "`claimgrind case parties REF` で表示される関係者 ID を使用してください。",
     "source": "31cdc5304625",
     "machineMade": true
+  },
+  "section.viewCounts.label": {
+    "text": "ビューごとの件数（検索文字列は適用されません）",
+    "source": "e3f1fe6d0d17",
+    "machineMade": true
   }
 }

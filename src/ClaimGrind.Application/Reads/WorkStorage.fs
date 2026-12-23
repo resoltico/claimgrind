@@ -406,7 +406,20 @@ module internal WorkStorage =
             let columns =
                 ViewCountStorage.countColumns ReminderView.all ViewCountStorage.reminderPredicate
 
-            let predicate, parameters, _ = selection { query with View = None }
+            // As for cases, a count belongs to its view and never applies the search text.
+            let predicate, parameters, _ =
+                selection
+                    { query with
+                        View = None
+                        Text = None
+                        Selection =
+                            { query.Selection with
+                                Filter =
+                                    { query.Selection.Filter with
+                                        Text = None
+                                    }
+                            }
+                    }
 
             let! rows =
                 DatabaseSession.namedRows

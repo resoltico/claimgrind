@@ -29,6 +29,7 @@
 - Handle HTTP 202 [`COMMITTED_UNANCHORED`](docs/integrating.md#operation-lookup) by sending the same request again after `Retry-After`: the change is recorded but not yet witnessed.
 - Set `CLAIMGRIND_WRITER_HEALTH_SOCKET` for `serve-writer`, in a directory of mode 0700 owned by the writer's user; it is refused with `HEALTH_DIRECTORY_UNSAFE` otherwise.
 - Probe `/health/primary`, `/health/recovery` and `/health/identity` with `probe` in the writer: [the origin](docs/operating.md#startup-and-health) serves only `/health/live` and `/health/ready`.
+- Treat `viewCounts` and `work.views` counts as counts of each view without the search text: they keep the other filters but no longer apply `text`.
 
 ### Changes
 

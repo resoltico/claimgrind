@@ -6608,5 +6608,10 @@
     "text": "Verwenden Sie eine Partei-ID aus `claimgrind case parties REF`.",
     "source": "31cdc5304625",
     "machineMade": true
+  },
+  "section.viewCounts.label": {
+    "text": "Anzahlen je Ansicht, ohne den Suchtext",
+    "source": "e3f1fe6d0d17",
+    "machineMade": true
   }
 }

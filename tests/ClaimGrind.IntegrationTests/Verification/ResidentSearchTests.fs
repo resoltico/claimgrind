@@ -95,7 +95,7 @@ let private openCase actor (database: PostgresFixture.Database) number (descript
 let private target (database: PostgresFixture.Database) number =
     CaseSelector.Id(CaseId.create (id database.Fixture number) |> Option.get)
 
-let private model (database: PostgresFixture.Database) keys =
+let private projectionRows (database: PostgresFixture.Database) =
     task {
         use budget = new PageBudget(Verification.pageBytes)
 
@@ -115,9 +115,19 @@ let private model (database: PostgresFixture.Database) keys =
 
         return
             match Replay.familyRows state, Replay.peopleRows state with
-            | Ok families, Ok people -> ResidentReadModel.build keys families people
+            | Ok families, Ok people -> families, people
             | other -> failtestf "Projection rows diverged: %A" other
     }
+
+let private model (database: PostgresFixture.Database) keys =
+    task {
+        let! families, people = projectionRows database
+        return ResidentReadModel.build keys families people
+    }
+
+/// The examination budgets that take each path: candidates sorted into the list order, and a
+/// bounded walk of the list order.
+let private examinations = [ CaseSearchText.ExaminationBudget; 2 ]
 
 let private query raw =
     CaseSearchText.parse raw
@@ -138,6 +148,48 @@ let private stored (database: PostgresFixture.Database) (text: CaseSearchText) =
 
         return rows |> List.map (DatabaseSession.value<Guid> 0) |> List.sort
     }
+
+let private orders =
+    [
+        CaseListOrder.Reference, "upper(c.case_reference COLLATE \"C\") ASC"
+        CaseListOrder.Recent, "c.changed_at DESC,upper(c.case_reference COLLATE \"C\") ASC"
+        CaseListOrder.Received,
+        "c.received_on ASC NULLS LAST,upper(c.case_reference COLLATE \"C\") ASC"
+        CaseListOrder.NextReminder,
+        "c.follow_up ASC NULLS LAST,upper(c.case_reference COLLATE \"C\") ASC"
+    ]
+
+/// The database's case search in a list order, as the case list writes it.
+let private storedInOrder (database: PostgresFixture.Database) (text: CaseSearchText) sorting =
+    task {
+        let! rows =
+            DatabaseSession.read database.RuntimeSource token (fun connection ->
+                DatabaseSession.rows
+                    connection
+                    $"""SELECT case_id FROM claimgrind.cases c
+                       WHERE c.search_text LIKE '%%' || $1 || '%%' ESCAPE chr(92)
+                          OR c.work_search_text LIKE '%%' || $1 || '%%' ESCAPE chr(92)
+                       ORDER BY {sorting}"""
+                    [| box (LikePattern.escapeLiteral (CaseSearchText.value text)) |]
+                    token)
+
+        return rows |> List.map (DatabaseSession.value<Guid> 0)
+    }
+
+/// Every page of a search, following each page's continuation, with the pages it took.
+let private followed (model: ResidentReadModel) text visible order size budget examination =
+    let rec next after pages =
+        let page =
+            model.SearchCasePage(text, visible, order, after, size, budget, examination)
+
+        let pages = page :: pages
+
+        match page.Next with
+        | Some position -> next (Some position) pages
+        | None -> List.rev pages
+
+    let pages = next None []
+    pages |> List.collect (fun page -> page.Rows |> List.map _.CaseId), pages
 
 let private sameCasesAsTheDatabase (database: PostgresFixture.Database) =
     task {
@@ -166,16 +218,33 @@ let private sameCasesAsTheDatabase (database: PostgresFixture.Database) =
             let text = query raw
             let! expected = stored database text
 
-            let actual =
-                model.SearchCases(text, fun _ -> true)
-                |> Seq.map _.CaseId
-                |> List.ofSeq
-                |> List.sort
+            let actual, _ =
+                followed
+                    model
+                    text
+                    (fun _ -> true)
+                    CaseListOrder.Reference
+                    2
+                    CaseSearchText.ConfirmationBudget
+                    CaseSearchText.ExaminationBudget
 
-            Expect.equal actual expected $"The same cases for the query {raw}"
+            Expect.equal (List.sort actual) expected $"The same cases for the query {raw}"
             matched <- matched + if expected.IsEmpty then 0 else 1
 
         Expect.isGreaterThan matched (queries.Length - 4) "Most queries match some case"
+
+        for order, sorting in orders do
+            for raw in [ "a"; "ström"; "damage" ] do
+                let text = query raw
+                let! expected = storedInOrder database text sorting
+
+                for examination in examinations do
+                    let actual, _ = followed model text (fun _ -> true) order 1 1 examination
+
+                    Expect.equal
+                        actual
+                        expected
+                        $"The database's order {order} for the query {raw}, examining {examination}"
 
         let abcd = query "abcd"
 
@@ -217,20 +286,31 @@ let private aPageUnsealsOnlyWhatItExamines (database: PostgresFixture.Database) 
         opened.Clear()
 
         let page =
-            model.SearchCases(query phrase, fun _ -> true)
-            |> Seq.truncate (pageSize + 1)
-            |> List.ofSeq
+            model.SearchCasePage(
+                query phrase,
+                (fun _ -> true),
+                CaseListOrder.Reference,
+                None,
+                pageSize,
+                CaseSearchText.ConfirmationBudget,
+                CaseSearchText.ExaminationBudget
+            )
 
-        Expect.equal page.Length (pageSize + 1) "A page and the row that shows there is more"
+        Expect.equal page.Rows.Length pageSize "A full page"
+        Expect.isSome page.Next "The page says there is more"
+        Expect.isLessThanOrEqual opened.Count pageSize "A page unseals no more than its size"
 
-        Expect.isLessThanOrEqual
-            opened.Count
-            (pageSize + 1)
-            "A page unseals no more than its size and one"
+        let all, _ =
+            followed
+                model
+                (query phrase)
+                (fun _ -> true)
+                CaseListOrder.Reference
+                pageSize
+                CaseSearchText.ConfirmationBudget
+                CaseSearchText.ExaminationBudget
 
-        opened.Clear()
-        let all = model.SearchCases(query phrase, fun _ -> true) |> Seq.length
-        Expect.equal all cases "Every case matches"
+        Expect.equal all.Length cases "Every case matches"
     }
 
 /// Two audiences see disjoint halves. Each one's page holds only its own cases, and no case the
@@ -250,23 +330,158 @@ let private visibilityBeforePaging (database: PostgresFixture.Database) =
             |> List.map snd
             |> Set.ofList
 
-        for parity in [ 0; 1 ] do
+        for parity, examination in List.allPairs [ 0; 1 ] examinations do
             let sees = audience parity
             opened.Clear()
 
-            let page =
-                model.SearchCases(query phrase, fun row -> sees.Contains row.CaseId)
-                |> Seq.truncate (pageSize + 1)
-                |> Seq.map _.CaseId
-                |> List.ofSeq
+            let page, _ =
+                followed
+                    model
+                    (query phrase)
+                    (fun row -> sees.Contains row.CaseId)
+                    CaseListOrder.Recent
+                    pageSize
+                    CaseSearchText.ConfirmationBudget
+                    examination
 
-            Expect.equal page.Length (pageSize + 1) $"Audience {parity} fills its page"
+            Expect.equal
+                (Set.ofList page)
+                sees
+                $"Audience {parity} finds exactly its own cases, examining {examination}"
+
             Expect.all page sees.Contains $"Audience {parity} sees only its own cases"
 
             Expect.all
                 (List.ofSeq opened)
                 sees.Contains
                 $"Audience {parity} unseals only cases it sees"
+    }
+
+/// Every page of a search, checking that no request unseals more than its budget.
+let private budgetedPages
+    (model: ResidentReadModel)
+    (opened: Collections.Concurrent.ConcurrentQueue<Guid>)
+    text
+    order
+    budget
+    examination
+    =
+    let rec next after pages =
+        let before = opened.Count
+        let mutable examined = 0
+
+        let visible _ =
+            examined <- examined + 1
+            true
+
+        let page =
+            model.SearchCasePage(text, visible, order, after, 10, budget, examination)
+
+        Expect.isLessThanOrEqual
+            examined
+            examination
+            $"A request in order {order} examines no more than {examination} cases"
+
+        Expect.isLessThanOrEqual
+            (opened.Count - before)
+            budget
+            $"A request in order {order} unseals no more than its budget"
+
+        match page.Next with
+        | Some position -> next (Some position) (page :: pages)
+        | None -> List.rev (page :: pages)
+
+    next None []
+
+/// This test and the visibility test are what catch a walk that loses its continuation: the
+/// equivalence test's walk-path queries match almost every case, so their pages refill from
+/// matches and never depend on resuming after a walked stretch with none. Keep all three.
+/// Candidates that hold every piece of a long query without holding the query are confirmed
+/// within the budget per request; following the continuations finds exactly the database's cases.
+let private aRequestConfirmsWithinItsBudget (database: PostgresFixture.Database) =
+    task {
+        let! actor = caseWorker database.Fixture
+
+        for index in 1..12 do
+            let text =
+                if index % 6 = 0 then
+                    $"aaaa {index}"
+                else
+                    $"aaa baaa {index}"
+
+            do! openCase actor database (1000 * index) text
+
+        let keys, opened = recorded database
+        let! model = model database keys
+        let text = query "aaaa"
+        // Two matches among twelve candidates: at least four of six requests find none.
+        let budget = 2
+
+        for order, sorting in orders do
+            let! expected = storedInOrder database text sorting
+
+            for examination in examinations do
+                opened.Clear()
+                let pages = budgetedPages model opened text order budget examination
+
+                Expect.equal
+                    (pages |> List.collect (fun page -> page.Rows |> List.map _.CaseId))
+                    expected
+                    $"Following the continuations in order {order}, examining {examination}, finds the database's cases"
+
+                Expect.isTrue
+                    (pages |> List.exists (fun page -> page.Rows.IsEmpty && page.Next.IsSome))
+                    "A request can end at its budget with no match and a continuation"
+    }
+
+/// Rows applied after the bulk build move their cases within every list order: the orders equal a
+/// fresh sort of the same rows.
+let private appliedRowsKeepTheOrders (database: PostgresFixture.Database) =
+    task {
+        do! seedPhrase database 12
+        let! families, people = projectionRows database
+        let keys = ResidentKeys.ofCipher database.Cipher
+        let model = ResidentReadModel.build keys families people
+
+        let revised =
+            families
+            |> Map.toList
+            |> List.indexed
+            |> List.filter (fun (index, _) -> index % 3 = 0)
+            |> List.map (fun (index, (id, family)) ->
+                id,
+                { family with
+                    Index =
+                        { family.Index with
+                            ChangedAt = family.Index.ChangedAt.AddDays(float (-index - 1))
+                            FollowUp =
+                                Some(DateOnly(2030, 1, 1).AddDays index |> CalendarDate.ofDate)
+                            ReceivedOn = None
+                        }
+                })
+
+        for _, family in revised do
+            model.ApplyFamily family
+
+        let fresh =
+            ResidentReadModel.build
+                keys
+                (Map.ofList revised
+                 |> Map.fold (fun all id family -> Map.add id family all) families)
+                people
+
+        let ids (model: ResidentReadModel) order =
+            model.CaseOrders.Ordered order
+            |> Seq.map (fun ordinal -> model.Cases[ordinal].CaseId)
+            |> List.ofSeq
+
+        for order, _ in orders do
+            Expect.equal (ids model order) (ids fresh order) $"Applied rows keep the order {order}"
+
+        Expect.notEqual
+            (ids model CaseListOrder.Recent)
+            (ids (ResidentReadModel.build keys families people) CaseListOrder.Recent)
+            "The applied rows moved some case"
     }
 
 [<Tests>]
@@ -278,9 +493,15 @@ let tests =
                 "resident search finds the same cases as the database's substring search"
                 (run sameCasesAsTheDatabase)
             testCaseAsync
-                "a search page unseals no more than its size and one"
+                "a search page unseals no more than its size"
                 (run aPageUnsealsOnlyWhatItExamines)
             testCaseAsync
                 "visibility applies before a search unseals or pages"
                 (run visibilityBeforePaging)
+            testCaseAsync
+                "a search request confirms within its budget and continues exactly"
+                (run aRequestConfirmsWithinItsBudget)
+            testCaseAsync
+                "rows applied after the build keep every list order"
+                (run appliedRowsKeepTheOrders)
         ]

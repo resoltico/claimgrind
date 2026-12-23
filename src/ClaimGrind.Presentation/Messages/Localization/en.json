@@ -7326,5 +7326,9 @@
         "sense": "Literal word in the command syntax that the user enters unchanged."
       }
     ]
+  },
+  "section.viewCounts.label": {
+    "text": "Counts by view, without the search text",
+    "terms": []
   }
 }

@@ -6608,5 +6608,10 @@
     "text": "`claimgrind case parties REF`에서 확인한 당사자 ID를 사용하세요.",
     "source": "31cdc5304625",
     "machineMade": true
+  },
+  "section.viewCounts.label": {
+    "text": "보기별 개수(검색어 제외)",
+    "source": "e3f1fe6d0d17",
+    "machineMade": true
   }
 }

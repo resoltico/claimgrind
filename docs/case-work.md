@@ -56,7 +56,8 @@ Submit the draft to see the correction needed. For a malformed bookmark, correct
 filter before loading results. For a repeated single-value filter, choose the value to keep, edit
 it if needed and apply it. Other filters stay in place.
 
-Case and reminder tab counts retain the applied filters, including a selected case in Reminders.
+Case and reminder tab counts retain the applied filters, including a selected case in Reminders,
+but not the search text: a count shows how many items its tab holds, searched or not.
 Each tab counts its full view using the same read as the list rows. The main navigation badges summarize all work you
 can read across the installation.
 

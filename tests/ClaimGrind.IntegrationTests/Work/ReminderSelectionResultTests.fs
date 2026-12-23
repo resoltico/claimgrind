@@ -334,20 +334,53 @@ let private pagingAndRights (database: PostgresFixture.Database) service =
         let filtered = read filtered
         Expect.isEmpty filtered.CaseViews "A reminder-only request omits case totals"
 
+        let! unsearched = reminderCounts { selected with Text = None } scopedService
+        let unsearched = read unsearched
+
+        Expect.equal
+            filtered.ReminderViews
+            unsearched.ReminderViews
+            "Counts are the view's own, the same with and without the search text"
+
         let counts =
             filtered.ReminderViews
             |> List.map (fun item -> item.View, item.Count)
             |> Map.ofList
 
-        Expect.equal
-            counts[ReminderView.Pending]
-            1L
-            "A different tab retains the target and text filter"
+        Expect.equal counts[ReminderView.Pending] 1L "A different tab retains the target"
 
         Expect.equal
             counts[ReminderView.Completed]
-            0L
-            "The selected tab can have a real filtered zero"
+            1L
+            "The selected tab counts the completed reminder the search text would exclude"
+
+        let caseFilter =
+            { CaseListFilter.empty with
+                Text = Some "no case holds this search text"
+            }
+
+        let! searchedCases =
+            Service.workViews
+                scopedService
+                { WorkViewsRequest.overview with
+                    Cases = Some caseFilter
+                }
+                token
+
+        let! allCases =
+            Service.workViews
+                scopedService
+                { WorkViewsRequest.overview with
+                    Cases = Some { caseFilter with Text = None }
+                }
+                token
+
+        let searchedCases = (read searchedCases).CaseViews
+        Expect.equal searchedCases (read allCases).CaseViews "Case counts ignore the search text"
+
+        Expect.isTrue
+            (searchedCases |> List.exists (fun item -> item.Count > 0L))
+            "A case view counts cases the search text matches none of"
 
         let hidden =
             { selected with

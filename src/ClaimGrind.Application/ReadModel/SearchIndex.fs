@@ -63,6 +63,15 @@ module internal SearchPieces =
         texts
         |> Array.exists (fun text -> text.Contains(query, StringComparison.Ordinal))
 
+/// What one bounded search request found.
+[<Struct; NoEquality; NoComparison>]
+type internal SearchPage =
+    {
+        Matches: int list
+        LastExamined: int voption
+        More: bool
+    }
+
 /// Keyed postings over sealed texts, one document per ordinal. A document's texts are sealed;
 /// its postings are recomputed from them when it changes, so no per-document token list is kept.
 [<Sealed>]
@@ -158,13 +167,69 @@ type internal SearchIndex(keys: ResidentKeys) =
                         visible ordinal
                         && others |> List.forall (fun posting -> posting.BinarySearch ordinal >= 0))
 
-    /// Visible matching ordinals, ascending and lazily, so a page unseals only what it examines.
-    member this.Search(query: string, visible: int -> bool, owner: int -> Guid) =
-        let _, exact = SearchPieces.ofQuery query
+    /// Whether an ordinal is a candidate for the query, and how many candidates there are at most;
+    /// absent when no document holds every piece. No text is unsealed.
+    member _.Candidacy(query: string) =
+        if query.Length = 0 then
+            ValueSome(
+                struct ((fun ordinal ->
+                            ordinal < documents.Count && not (isNull documents[ordinal])),
+                        documents.Count)
+            )
+        else
+            let pieces, _ = SearchPieces.ofQuery query
+            let lists = pieces |> List.map (fun piece -> postings.TryGetValue(tokenOf piece))
 
-        this.Candidates(query, visible)
-        |> Seq.filter (fun ordinal ->
-            exact || SearchPieces.matches query (this.Texts(ordinal, owner ordinal)))
+            if lists |> List.exists (fst >> not) then
+                ValueNone
+            else
+                let lists = lists |> List.map snd |> List.sortBy _.Count
+
+                ValueSome(
+                    struct ((fun ordinal ->
+                                lists
+                                |> List.forall (fun posting -> posting.BinarySearch ordinal >= 0)),
+                            lists.Head.Count)
+                )
+
+    /// Confirms candidates in the caller's order until the page holds `wanted` matches or `budget`
+    /// texts have been unsealed. A query of up to three scalars is answered exactly and unseals
+    /// nothing. The last examined candidate is where the next request resumes, after it; `More`
+    /// says candidates remain, which a page that stopped at its budget may report with no match.
+    member this.Confirm
+        (query: string, ordered: int seq, owner: int -> Guid, wanted: int, budget: int)
+        =
+        let _, exact = SearchPieces.ofQuery query
+        let matches = List<int>()
+        let mutable unsealed = 0
+        let mutable last = ValueNone
+        let mutable more = false
+        let mutable stopped = false
+        use candidates = ordered.GetEnumerator()
+
+        while not stopped do
+            if matches.Count = wanted || (not exact && unsealed = budget) then
+                more <- candidates.MoveNext()
+                stopped <- true
+            elif candidates.MoveNext() then
+                let ordinal = candidates.Current
+                last <- ValueSome ordinal
+
+                let found =
+                    exact
+                    || (unsealed <- unsealed + 1
+                        SearchPieces.matches query (this.Texts(ordinal, owner ordinal)))
+
+                if found then
+                    matches.Add ordinal
+            else
+                stopped <- true
+
+        {
+            Matches = List.ofSeq matches
+            LastExamined = last
+            More = more
+        }
 
     /// Drops the spare capacity a bulk build leaves in each posting; later changes grow only the
     /// postings they touch.

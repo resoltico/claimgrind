@@ -160,7 +160,8 @@ requester, installation, filter and relevant business date. Changes to the autho
 or canonical order return `TRAVERSAL_CHANGED`. Reports also bind the underlying contributions
 and account captions. On `TRAVERSAL_CHANGED`, restart from the first page. Continuation tokens
 belong to the build and installation that issued them.
-Case and reminder list pages carry `viewCounts` in DATA and a `VIEW_COUNTS` region in HUMAN.
+Case and reminder list pages carry `viewCounts` in DATA and a `VIEW_COUNTS` region in HUMAN;
+the counts ignore the search text, as [work view counts](#work-view-counts) describes.
 Rows and counts come from one authorized read before paging. Set `consistentSnapshot: true` to
 bind a continuation to the observed register state, as the Web queues do. A register write
 between pages requires a restart in this mode. Ordinary list traversals show current authorized
@@ -304,7 +305,8 @@ Send `{}` to `work.views` for the shell-wide overview within current access. The
 `claimgrind work views` command shows this overview. Supply `--cases JSON` or `--reminders JSON`
 to request scoped counts from the CLI. For tab counts, send `cases`, `reminders`, or both with the
 same selection used by the relevant list. The selections omit paging fields.
-Each count replaces the supplied view with its own tab view and keeps the other filters.
+Each count replaces the supplied view with its own tab view and keeps the other filters except the
+search text: a count belongs to its view, never to a search, so it is the same with and without `text`.
 Reminder counts retain the target and use the defaults for a standard view. An unreadable
 target receives the same refusal as the reminder list. When selections are supplied, the
 reply contains counts for the requested areas from a single read observation.

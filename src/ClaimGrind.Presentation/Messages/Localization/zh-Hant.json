@@ -6608,5 +6608,10 @@
     "text": "請使用 `claimgrind case parties REF` 列出的當事方 ID。",
     "source": "31cdc5304625",
     "machineMade": true
+  },
+  "section.viewCounts.label": {
+    "text": "依檢視統計的數量（不含搜尋文本）",
+    "source": "e3f1fe6d0d17",
+    "machineMade": true
   }
 }

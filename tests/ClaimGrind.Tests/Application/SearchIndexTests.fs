@@ -21,7 +21,15 @@ let private keys =
 let private owner = Guid.Parse "0c0c0c0c-0000-4000-8000-000000000001"
 
 let private search (index: SearchIndex) query =
-    index.Search(query, (fun _ -> true), fun _ -> owner) |> List.ofSeq
+    index
+        .Confirm(
+            query,
+            index.Candidates(query, fun _ -> true),
+            (fun _ -> owner),
+            Int32.MaxValue,
+            Int32.MaxValue
+        )
+        .Matches
 
 [<Tests>]
 let tests =
@@ -61,6 +69,47 @@ let tests =
                 index.Set(0, owner, [| "a" |])
                 index.Set(2, owner, [| "b" |])
                 Expect.equal (search index "") [ 0; 2 ] "Documents with text"
+
+            testCase "a request confirms no more texts than its budget and resumes after the last"
+            <| fun () ->
+                let index = SearchIndex keys
+
+                for ordinal in 0..5 do
+                    index.Set(ordinal, owner, [| (if ordinal = 4 then "aaaa" else "aaa baaa") |])
+
+                let rec follow start pages =
+                    let page =
+                        index.Confirm(
+                            "aaaa",
+                            Seq.init (6 - start) ((+) start),
+                            (fun _ -> owner),
+                            10,
+                            2
+                        )
+
+                    let pages = page :: pages
+
+                    match page.More, page.LastExamined with
+                    | true, ValueSome last -> follow (last + 1) pages
+                    | _ -> List.rev pages
+
+                let pages = follow 0 []
+
+                Expect.equal
+                    (pages |> List.collect _.Matches)
+                    [ 4 ]
+                    "Following the pages finds the match"
+
+                Expect.equal
+                    (pages |> List.map _.Matches)
+                    [ []; []; [ 4 ] ]
+                    "Each request examines two candidates; the first two find none"
+
+                Expect.isFalse (List.last pages).More "The last page says nothing remains"
+
+                let exact = index.Confirm("aaa", Seq.init 6 id, (fun _ -> owner), 2, 0)
+                Expect.equal exact.Matches [ 0; 1 ] "An exact query needs no budget"
+                Expect.isTrue exact.More "More exact matches remain"
 
             testCase "a query longer than three scalars is confirmed on the text"
             <| fun () ->
