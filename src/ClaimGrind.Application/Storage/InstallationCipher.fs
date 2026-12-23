@@ -97,6 +97,28 @@ module private CipherEnvelope =
             installationId
             [ Convert.ToHexString(ledger.PublicKey: byte array) ]
 
+/// Search tokens from one keyed hash state, reused for every piece so the key is set up once.
+/// An instance is not thread-safe: each thread or call takes its own and disposes it.
+[<Sealed>]
+type internal SearchTokens(key: byte array) =
+    let mac = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256, key)
+    let digest = Array.zeroCreate<byte> 32
+
+    /// The first 128 bits of HMAC-SHA256 over the piece's UTF-8 bytes.
+    member _.Token(piece: ReadOnlySpan<byte>) =
+        mac.AppendData piece
+        let mutable written = 0
+
+        if not (mac.TryGetHashAndReset(Span<byte> digest, &written)) then
+            invalidOp "The search token digest did not fit."
+
+        Buffers.Binary.BinaryPrimitives.ReadUInt128LittleEndian(ReadOnlySpan<byte>(digest, 0, 16))
+
+    interface IDisposable with
+        member _.Dispose() =
+            mac.Dispose()
+            CryptographicOperations.ZeroMemory(Span<byte> digest)
+
 /// Independent HKDF keys bind ciphertext to a purpose and an admitted generation.
 [<Sealed>]
 type internal InstallationCipher
@@ -359,10 +381,10 @@ type internal InstallationCipher
     member _.ReadModelMac() =
         IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256, readModelKey)
 
-    /// The 128-bit keyed token of a search piece's UTF-8 bytes.
-    member _.SearchToken(piece: byte array) =
-        let mac = HMACSHA256.HashData(searchTokenKey, piece)
-        Buffers.Binary.BinaryPrimitives.ReadUInt128LittleEndian(ReadOnlySpan<byte>(mac, 0, 16))
+    /// A keyed token state for search pieces; the caller disposes it.
+    member _.SearchTokens() =
+        ObjectDisposedException.ThrowIf(disposed, typeof<InstallationCipher>)
+        new SearchTokens(searchTokenKey)
 
     /// Seals text the resident read model keeps in process memory for one owner. The key does
     /// not depend on the encryption generation, because nothing sealed with it is stored.

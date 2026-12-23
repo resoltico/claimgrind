@@ -4,16 +4,15 @@ open System
 open System.Security.Cryptography
 open Expecto
 open ClaimGrind.Application.ReadModel
+open ClaimGrind.Application.Storage
 
-/// Keys whose tokens are unkeyed and whose sealing is a copy: the index's structure, not its
+let private tokenKey = Array.init 32 byte
+
+/// Keys whose tokens use a fixed key and whose sealing is a copy: the index's structure, not its
 /// cryptography, is under test here.
 let private keys =
     {
-        Token =
-            fun piece ->
-                Buffers.Binary.BinaryPrimitives.ReadUInt128LittleEndian(
-                    ReadOnlySpan<byte>(SHA256.HashData piece, 0, 16)
-                )
+        Tokens = fun () -> new SearchTokens(tokenKey)
         Seal = fun _ plain -> Array.copy plain
         Open = fun _ envelope -> Array.copy envelope
     }
@@ -36,6 +35,74 @@ let tests =
     testList
         "resident search index"
         [
+            testCase "a reused token state gives the one-shot HMAC-SHA256 of every piece"
+            <| fun () ->
+                let oneShot (piece: byte array) =
+                    Buffers.Binary.BinaryPrimitives.ReadUInt128LittleEndian(
+                        ReadOnlySpan<byte>(HMACSHA256.HashData(tokenKey, piece), 0, 16)
+                    )
+
+                // Empty, one byte, the longest three-scalar piece (12 bytes), and SHA-256 block edges.
+                let vectors =
+                    [ 0; 1; 3; 12; 55; 56; 63; 64; 65; 128 ]
+                    |> List.map (fun length ->
+                        Array.init length (fun index -> byte (index * 7 + length)))
+
+                use tokens = new SearchTokens(tokenKey)
+
+                // Twice through, so each token follows a reset.
+                for vector in vectors @ vectors do
+                    Expect.equal
+                        (tokens.Token(ReadOnlySpan<byte> vector))
+                        (oneShot vector)
+                        $"The token of {vector.Length} bytes"
+
+            testCase "pieces hashed from one encoding give the tokens of the pieces as strings"
+            <| fun () ->
+                let texts =
+                    [|
+                        ""
+                        "a"
+                        "ab"
+                        "abcab"
+                        "ströms"
+                        "e\u0301e\u0301"
+                        "x\U0001F600y\U0001F600"
+                        "lone\uD800surrogate"
+                        "日本語のテキスト"
+                    |]
+                    |> Array.map (fun text -> Text.RegularExpressions.Regex.Unescape text)
+
+                use tokens = new SearchTokens(tokenKey)
+
+                let expected =
+                    texts
+                    |> Seq.collect SearchPieces.ofText
+                    |> Seq.distinct
+                    |> Seq.map (fun piece ->
+                        tokens.Token(
+                            ReadOnlySpan<byte>(Text.Encoding.UTF8.GetBytes(piece: string))
+                        ))
+                    |> Set.ofSeq
+
+                for text in texts do
+                    Expect.equal
+                        (SearchPieces.tokens tokens [| text |] |> Set.ofArray)
+                        (texts
+                         |> Seq.filter ((=) text)
+                         |> Seq.collect SearchPieces.ofText
+                         |> Seq.map (fun piece ->
+                             tokens.Token(
+                                 ReadOnlySpan<byte>(Text.Encoding.UTF8.GetBytes(piece: string))
+                             ))
+                         |> Set.ofSeq)
+                        $"The tokens of {text}"
+
+                Expect.equal
+                    (SearchPieces.tokens tokens texts |> Set.ofArray)
+                    expected
+                    "The tokens of all texts"
+
             testCase "pieces count Unicode scalars, not UTF-16 code units"
             <| fun () ->
                 let pieces = SearchPieces.ofText "a🚗b" |> Set.ofSeq

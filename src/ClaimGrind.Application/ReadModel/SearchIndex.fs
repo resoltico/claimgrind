@@ -12,7 +12,7 @@ open ClaimGrind.Application.Storage
 [<NoEquality; NoComparison>]
 type internal ResidentKeys =
     {
-        Token: byte array -> UInt128
+        Tokens: unit -> SearchTokens
         Seal: Guid -> byte array -> byte array
         Open: Guid -> byte array -> byte array
     }
@@ -20,7 +20,7 @@ type internal ResidentKeys =
 module internal ResidentKeys =
     let ofCipher (cipher: InstallationCipher) =
         {
-            Token = cipher.SearchToken
+            Tokens = cipher.SearchTokens
             Seal = fun owner plain -> cipher.SealResident(owner, plain)
             Open = fun owner envelope -> cipher.OpenResident(owner, envelope)
         }
@@ -51,6 +51,53 @@ module internal SearchPieces =
                 yield! window runes length
         }
         |> Seq.distinct
+
+    /// Compares slices of one encoded text by their bytes.
+    [<Sealed>]
+    type private SliceComparer(bytes: byte array) =
+        interface IEqualityComparer<struct (int * int)> with
+            member _.Equals(struct (left, leftCount), struct (right, rightCount)) =
+                MemoryExtensions.SequenceEqual(
+                    ReadOnlySpan<byte>(bytes, left, leftCount),
+                    ReadOnlySpan<byte>(bytes, right, rightCount)
+                )
+
+            member _.GetHashCode(struct (first, count)) =
+                let mutable hash = HashCode()
+                hash.AddBytes(ReadOnlySpan<byte>(bytes, first, count))
+                hash.ToHashCode()
+
+    /// The distinct tokens of every piece `ofText` gives, hashed from one UTF-8 encoding of each
+    /// text, with no string per piece.
+    let tokens (searchTokens: SearchTokens) (texts: string array) =
+        let distinct = HashSet<UInt128>()
+
+        for text in texts do
+            let bytes = Array.zeroCreate<byte>(Encoding.UTF8.GetMaxByteCount text.Length)
+            let starts = List<int>()
+            let mutable length = 0
+
+            for rune in text.EnumerateRunes() do
+                starts.Add length
+
+                length <-
+                    length + rune.EncodeToUtf8(Span<byte>(bytes, length, bytes.Length - length))
+
+            starts.Add length
+            let runes = starts.Count - 1
+            // A piece that recurs in the text is hashed once.
+            let seen = HashSet<struct (int * int)>(SliceComparer bytes)
+
+            for size in 1..Longest do
+                for start in 0 .. runes - size do
+                    let first = starts[start]
+                    let count = starts[start + size] - first
+
+                    if seen.Add(struct (first, count)) then
+                        distinct.Add(searchTokens.Token(ReadOnlySpan<byte>(bytes, first, count)))
+                        |> ignore
+
+        Seq.toArray distinct
 
     /// The pieces that answer a query, and whether they answer it exactly.
     let ofQuery (query: string) =
@@ -320,7 +367,8 @@ type internal SearchIndex(keys: ResidentKeys) =
     let documents = List<byte array | null>()
 
     let tokenOf (piece: string) =
-        keys.Token(Encoding.UTF8.GetBytes piece)
+        use tokens = keys.Tokens()
+        tokens.Token(ReadOnlySpan<byte>(Encoding.UTF8.GetBytes piece))
 
     let encode (texts: string array) =
         use stream = new MemoryStream()
@@ -338,7 +386,8 @@ type internal SearchIndex(keys: ResidentKeys) =
         Array.init (reader.ReadInt32()) (fun _ -> reader.ReadString())
 
     let tokens (texts: string array) =
-        texts |> Seq.collect SearchPieces.ofText |> Seq.distinct |> Seq.map tokenOf
+        use searchTokens = keys.Tokens()
+        SearchPieces.tokens searchTokens texts
 
     let seal owner (texts: string array) : byte array | null =
         if Array.isEmpty texts then
