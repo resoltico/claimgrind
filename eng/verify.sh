@@ -301,7 +301,7 @@ postgres() {
   local stage=postgres project
   for project in "${postgres_projects[@]}"; do
     build_native "${project}"
-    tests "${project}" Release 30m eng/expecto.integration.runsettings 'FullyQualifiedName!~opt-in read timing probe&FullyQualifiedName!~opt-in fixture readiness loop'
+    tests "${project}" Release 30m eng/expecto.integration.runsettings 'FullyQualifiedName!~opt-in read timing probe&FullyQualifiedName!~opt-in fixture readiness loop&FullyQualifiedName!~opt-in principal write fairness'
   done
 }
 

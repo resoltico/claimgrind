@@ -119,7 +119,31 @@ type private StoreProbe(storage: IStore) =
                 return! storage.Write operation
             }
 
-type private Cookie = { Value: string; Token: string }
+type private Cookie =
+    {
+        Value: string
+        Token: string
+        /// The client address the request arrives from, when not the test server's own.
+        Address: string
+    }
+
+/// Sets a request's client address from X-Synthetic-Client-Address, ahead of the host's pipeline,
+/// so requests can arrive from distinct clients as they would through the front.
+type private SyntheticClientAddress() =
+    interface Microsoft.AspNetCore.Hosting.IStartupFilter with
+        member _.Configure(next) =
+            Action<Microsoft.AspNetCore.Builder.IApplicationBuilder>(fun application ->
+                application.Use(fun (inner: Microsoft.AspNetCore.Http.RequestDelegate) ->
+                    Microsoft.AspNetCore.Http.RequestDelegate(fun context ->
+                        match string context.Request.Headers["X-Synthetic-Client-Address"] with
+                        | "" -> ()
+                        | address ->
+                            context.Connection.RemoteIpAddress <- IPAddress.Parse address
+
+                        inner.Invoke context))
+                |> ignore
+
+                next.Invoke application)
 
 let private cookies (response: HttpResponseMessage) =
     match response.Headers.TryGetValues "Set-Cookie" with
@@ -129,13 +153,20 @@ let private cookies (response: HttpResponseMessage) =
         |> String.concat "; "
     | _ -> ""
 
-let private login (host: Host) (subject: string) =
+/// Signs in from a client address, or from the test server's own when address is empty.
+let private loginFrom (host: Host) (subject: string) (address: string) =
     task {
-        use! response =
-            host.Client.PostAsync(
+        use signIn =
+            new HttpRequestMessage(
+                HttpMethod.Post,
                 "/__test/login?subject=" + Uri.EscapeDataString subject,
-                new ByteArrayContent(Array.empty)
+                Content = new ByteArrayContent(Array.empty)
             )
+
+        if address <> "" then
+            signIn.Headers.Add("X-Synthetic-Client-Address", address)
+
+        use! response = host.Client.SendAsync signIn
 
         Expect.equal (int response.StatusCode) 200 "Independent synthetic cookie login"
         let initial = cookies response
@@ -143,6 +174,10 @@ let private login (host: Host) (subject: string) =
         request.Headers.Add("Cookie", initial)
         request.Headers.Add("X-Synthetic-Caller", Guid.NewGuid().ToString("D"))
         request.Headers.Add("ClaimGrind-Contract", ContractIdentity.value)
+
+        if address <> "" then
+            request.Headers.Add("X-Synthetic-Client-Address", address)
+
         use! bootstrap = host.Client.SendAsync request
         Expect.equal (int bootstrap.StatusCode) 200 "Independent antiforgery bootstrap"
         let! body = bootstrap.Content.ReadAsByteArrayAsync()
@@ -151,6 +186,7 @@ let private login (host: Host) (subject: string) =
         return
             {
                 Value = initial + "; " + cookies bootstrap
+                Address = address
                 Token =
                     parsed.RootElement
                         .GetProperty("outcome")
@@ -160,6 +196,8 @@ let private login (host: Host) (subject: string) =
                     |> nonNull
             }
     }
+
+let private login host subject = loginFrom host subject ""
 
 let private send
     (host: Host)
@@ -177,6 +215,10 @@ let private send
         request.Headers.Add("ClaimGrind-Installation", string installation)
         request.Headers.Add("Origin", origin.AbsoluteUri.TrimEnd('/'))
         request.Headers.Add("X-ClaimGrind-Antiforgery", cookie.Token)
+
+        if cookie.Address <> "" then
+            request.Headers.Add("X-Synthetic-Client-Address", cookie.Address)
+
         request.Content <- body
         use! response = host.Client.SendAsync(request, cancellation)
         let! bytes = response.Content.ReadAsByteArrayAsync()
@@ -198,7 +240,9 @@ let private awaitCondition message predicate =
         Expect.isTrue (predicate ()) message
     }
 
-let private qualify () =
+/// Opens the pressure fixture: an owner and a case handler signed in to one in-process host over
+/// PostgreSQL, and one case to write to.
+let private withPressureHost body =
     task {
         let owner =
             PrincipalKey.human oidc.Issuer.AbsoluteUri "synthetic-human"
@@ -283,11 +327,26 @@ let private qualify () =
                                 fixture.Calendar
                                 principal),
                     installationId = fixture.InstallationId,
-                    browserCredentialFor = browserCredentialFor
+                    browserCredentialFor = browserCredentialFor,
+                    serviceSetup =
+                        (fun services ->
+                            services.AddTransient<
+                                Microsoft.AspNetCore.Hosting.IStartupFilter,
+                                SyntheticClientAddress
+                             >()
+                            |> ignore)
                 )
 
             let! noisy = login host "synthetic-human"
             let! normal = login host "normal-reader"
+            do! body database fixture probe host noisy normal
+        finally
+            database.Fixture.Dispose()
+    }
+
+let private qualify () =
+    withPressureHost (fun database fixture probe host noisy normal ->
+        task {
             let admission = host.Services.GetRequiredService<PrincipalAdmission>()
             use firstBody = new SlowBody()
             use secondBody = new SlowBody()
@@ -680,7 +739,11 @@ let private qualify () =
                     awaitCondition "Distinct principals queue at the process read gate" (fun () ->
                         admission.ActivePartitions = 6)
 
-                Expect.equal admission.ActiveReads 4L "Queued reads retain the process permit bound"
+                Expect.equal
+                    admission.ActiveReads
+                    4L
+                    "Queued reads retain the process permit bound"
+
                 Expect.isFalse queued.IsCompleted "The extra reader still waits for a permit"
                 Expect.isFalse lookup.IsCompleted "Lookup cannot bypass the process read queue"
                 release.TrySetResult() |> ignore
@@ -750,19 +813,161 @@ let private qualify () =
                 let second = write noisy 52
                 let! other = write normal 53
                 verifyAccepted other
-                Expect.isFalse second.IsCompleted "The same principal waits behind its first writer"
+
+                Expect.isFalse
+                    second.IsCompleted
+                    "The same principal waits behind its first writer"
+
                 release.TrySetResult() |> ignore
                 let! samePrincipal = Task.WhenAll(first, second)
                 Array.iter verifyAccepted samePrincipal
             finally
                 release.TrySetResult() |> ignore
 
-        finally
-            database.Fixture.Dispose()
-    }
+        })
+
+let private nearestRank (values: float array) (fraction: float) =
+    let sorted = Array.sort values
+    sorted[max 0 (int (ceil (fraction * float sorted.Length)) - 1)]
+
+/// Measures whether one principal sending writes from many parallel clients delays another
+/// principal's sequential writes. Prints the sequential principal's latency alone and under that
+/// load, and the noisy principal's admitted and refused writes. Opt-in with
+/// CLAIMGRIND_FAIRNESS_WRITES=<sequential writes per phase> and optionally
+/// CLAIMGRIND_FAIRNESS_NOISY=<parallel clients> (default 100).
+let private fairness () =
+    match Environment.GetEnvironmentVariable "CLAIMGRIND_FAIRNESS_WRITES" with
+    | null ->
+        task { skiptest "Set CLAIMGRIND_FAIRNESS_WRITES to measure principal write fairness." }
+    | value ->
+        let count = Int32.Parse(value, Globalization.CultureInfo.InvariantCulture)
+
+        let clients =
+            match Environment.GetEnvironmentVariable "CLAIMGRIND_FAIRNESS_NOISY" with
+            | null -> 100
+            | text -> Int32.Parse(text, Globalization.CultureInfo.InvariantCulture)
+
+        // Built-in clients wait for Retry-After; a hostile client resends at once.
+        let backOff = Environment.GetEnvironmentVariable "CLAIMGRIND_FAIRNESS_BACKOFF" = "1"
+
+        withPressureHost (fun _ fixture _ host _ _ ->
+            task {
+                // Each principal arrives from its own client, as distinct users do through the front.
+                let! noisy = loginFrom host "synthetic-human" "127.0.0.2"
+                let! normal = loginFrom host "normal-reader" "127.0.0.3"
+
+                let mutable serial = 1000
+
+                let note cookie =
+                    let number = Interlocked.Increment &serial
+
+                    let submission =
+                        Submissions.create
+                            "note.add"
+                            (id fixture number)
+                            (Binding.NoteNew(caseTarget fixture "PRESSURE-CASE"))
+                            (Map.ofList
+                                [
+                                    TaskInputId.Target InputTarget.NoteText,
+                                    SubmissionValue.Text $"Writer {number}"
+                                ])
+
+                    let source = Codec.encode OperationSubmissionCodecs.submission submission
+
+                    send
+                        host
+                        cookie
+                        fixture.InstallationId
+                        "operation.execute"
+                        (json (Encoding.UTF8.GetString source))
+                        CancellationToken.None
+
+                let sequential writes =
+                    task {
+                        let timings = ResizeArray()
+                        let mutable refused = 0
+
+                        for _ in 1..writes do
+                            let watch = Stopwatch.StartNew()
+                            let! status, body = note normal
+
+                            match status with
+                            | 200 -> timings.Add watch.Elapsed.TotalMilliseconds
+                            | 429 ->
+                                if refused = 0 then
+                                    printfn
+                                        "fairness first refusal: %s"
+                                        (Encoding.UTF8.GetString body)
+
+                                refused <- refused + 1
+                            | other ->
+                                failtestf
+                                    "The sequential principal's write returned %d: %s."
+                                    other
+                                    (Encoding.UTF8.GetString body)
+
+                        return timings.ToArray(), refused
+                    }
+
+                let report phase (timings: float array, refused) =
+                    printfn
+                        "fairness %s: admitted=%d refused=%d p50=%.1fms p99=%.1fms max=%.1fms"
+                        phase
+                        timings.Length
+                        refused
+                        (nearestRank timings 0.5)
+                        (nearestRank timings 0.99)
+                        (Array.max timings)
+
+                let! _ = sequential (max 1 (count / 10))
+                let! solo = sequential count
+                report "solo" solo
+                use stop = new CancellationTokenSource()
+                let mutable admitted = 0
+                let mutable rateLimited = 0
+
+                let noisyClient () =
+                    task {
+                        while not stop.IsCancellationRequested do
+                            let! status, _ = note noisy
+
+                            match status with
+                            | 200 -> Interlocked.Increment &admitted |> ignore
+                            | 429 ->
+                                Interlocked.Increment &rateLimited |> ignore
+
+                                if backOff then
+                                    do! Task.Delay 1000
+                            | other -> failtestf "The noisy principal's write returned %d." other
+                    }
+
+                let watch = Stopwatch.StartNew()
+                let load = Array.init clients (fun _ -> Task.Run<unit>(fun () -> noisyClient ()))
+                do! Task.Delay 1000
+
+                let! contended = sequential count
+                stop.Cancel()
+                let! _ = Task.WhenAll load
+                report "contended" contended
+
+                printfn
+                    "fairness noisy: clients=%d admitted=%d refused=%d over %.1fs; p99 ratio=%.2f"
+                    clients
+                    admitted
+                    rateLimited
+                    watch.Elapsed.TotalSeconds
+                    (nearestRank (fst contended) 0.99 / nearestRank (fst solo) 0.99)
+            })
 
 [<Tests>]
 let tests =
-    testCaseAsync
-        "PostgreSQL HTTP pressure isolates principals and recovery through slow bodies and ignored provider cancellation"
-        (async { do! qualify () |> Async.AwaitTask })
+    testList
+        "HTTP admission pressure"
+        [
+            testCaseAsync
+                "PostgreSQL HTTP pressure isolates principals and recovery through slow bodies and ignored provider cancellation"
+                (async { do! qualify () |> Async.AwaitTask })
+            testCaseAsync
+                "opt-in principal write fairness"
+                (async { do! fairness () |> Async.AwaitTask })
+        ]

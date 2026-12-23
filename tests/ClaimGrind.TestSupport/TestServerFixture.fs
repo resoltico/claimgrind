@@ -188,7 +188,10 @@ let private services (builder: WebApplicationBuilder) sessions =
 let private pipeline files (application: WebApplication) sink readiness =
     application.Use(
         Func<HttpContext, RequestDelegate, Task>(fun context next ->
-            context.Connection.RemoteIpAddress <- IPAddress.Loopback
+            // The test server sets no client address; a test may set one ahead of this pipeline.
+            if isNull context.Connection.RemoteIpAddress then
+                context.Connection.RemoteIpAddress <- IPAddress.Loopback
+
             HttpHeaders.register origin context
             next.Invoke context)
     )
