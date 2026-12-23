@@ -14,13 +14,13 @@
     "acceptance HTTPS relay.acceptance HTTPS relay preserves delayed host replies and forwards client cancellation",
     "owned acceptance identity waits for the imported expected realm",
     "fixture cleanup removes generated copies, retains logs and refuses another scope",
-    "fixture port reservations survive process boundaries and listener restart"
+    "fixture port reservations survive process boundaries and listener restart",
+    "front connection limits.slow clients lose their connections",
+    "front connection limits.the front answers only its origin's TLS server name",
+    "writer health.a paused writer starts, stays started and names the pause privately"
   ],
   "clients": [
     "native acceptance emits bounded request ledger and session metrics",
-    "front connection limits.slow clients lose their connections",
-    "front connection limits.the front answers only its origin's TLS server name",
-    "writer health.a paused writer starts, stays started and names the pause privately",
     "published CLI assigns a reference and refuses authored permanent references",
     "published CLI output preserves supplied screens and terminal safety",
     "published CLI summary and Cases retain all text columns",

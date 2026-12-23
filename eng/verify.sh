@@ -320,10 +320,18 @@ install_browsers() {
   local platform
   platform="$(uname -s)"
   if [[ "${platform}" == Linux ]]; then
-    (cd web && npm exec -- playwright install --with-deps "$@")
-    # Playwright's Linux dependency install already refreshed the package indexes.
+    # A CI native shard only signs the CLI in through Chromium, whose libraries the runner image
+    # has. Playwright's dependencies would add nothing but fonts, from a mirror that has taken
+    # eight minutes to send them.
+    if [[ "${CLAIMGRIND_CI_INSTALL_NSS_TOOLS:-0}" == 1 && -n "${CLAIMGRIND_ACCEPTANCE_SHARD:-}" ]]; then
+      (cd web && npm exec -- playwright install "$@")
+    else
+      (cd web && npm exec -- playwright install --with-deps "$@")
+    fi
     if [[ "${CLAIMGRIND_CI_INSTALL_NSS_TOOLS:-0}" == 1 ]] && ! command -v certutil >/dev/null 2>&1; then
-      sudo apt-get install --yes --no-install-recommends libnss3-tools
+      # The image may ship no package indexes, or stale ones.
+      sudo apt-get install --yes --no-install-recommends libnss3-tools ||
+        { sudo apt-get update && sudo apt-get install --yes --no-install-recommends libnss3-tools; }
     fi
   else
     (cd web && npm exec -- playwright install "$@")
