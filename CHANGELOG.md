@@ -2,9 +2,20 @@
 
 ## [Unreleased]
 
+### Action required
+
+- Pace uploads to 2.5 GiB an hour and 281 MiB at once per principal; the server refuses more with `RATE_LIMITED` and a `Retry-After` ([details](docs/operating.md#attachment-transfer-budgets)).
+
 ### Changes
 
-- Uploads are limited to 2.5 GiB an hour per principal, with 281 MiB at once; an upload over it gets `RATE_LIMITED` and a `Retry-After` ([details](docs/operating.md#attachment-transfer-budgets)).
+- The CLI and Web workspace resend a rate-limited request only when `Retry-After` is at most five seconds, and otherwise report it as not sent.
+- [Operations](docs/operating.md#growth-bounds-and-storage-monitoring) states storage growth bounds and what to monitor; request-flood protection is the proxy's, and the evaluation stack has none.
+
+### Contributors
+
+- The `workflows` stage runs shellcheck on composite actions' bash steps, which actionlint does not read.
+- PostgreSQL test fixtures replace a seed container whose host forward stalls instead of failing every fixture in the run.
+- An opt-in integration test, `opt-in principal write fairness`, measures one principal's write latency under another's parallel writes.
 
 ## [0.3.0] - 2026-12-23
 
