@@ -47,6 +47,17 @@ let sql (database: PostgresFixture.Database) statement parameters =
         return ()
     }
 
+/// The instant PostgreSQL stores for `at`: whole microseconds. The host clock may carry finer
+/// ticks, as on Linux, and a row signed over them would not match what is stored.
+let storedInstant (at: DateTimeOffset) =
+    at.AddTicks(-(at.UtcTicks % TimeSpan.TicksPerMicrosecond))
+
+/// Refuses an instant PostgreSQL would not store exactly, so a test that signs one fails on every
+/// host rather than only where the clock carries sub-microsecond ticks.
+let requireStoredInstant (at: DateTimeOffset) =
+    if storedInstant at <> at then
+        invalidArg (nameof at) "Sign only instants PostgreSQL stores exactly."
+
 /// Override only digest time inside an owned PostgreSQL fixture.
 /// Appends a case-read event recorded at `recordedAt`, signed and chained exactly as the writer
 /// appends, through a connection that may insert directly: storage refuses an append outside its
@@ -58,6 +69,7 @@ let signedDisclosure
     (actor: Guid)
     =
     task {
+        requireStoredInstant recordedAt
         let! head = DisclosureStorage.head connection token
 
         let row: DisclosureStorage.StoredDisclosure =

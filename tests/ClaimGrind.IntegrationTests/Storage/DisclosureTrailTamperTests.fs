@@ -194,7 +194,7 @@ let private verifyAt (database: PostgresFixture.Database) witness =
 let private pruned (database: PostgresFixture.Database) =
     task {
         let! _ = bootstrap database.Fixture
-        let old = DateTimeOffset.UtcNow.AddMonths(-26)
+        let old = (VerificationSupport.storedInstant DateTimeOffset.UtcNow).AddMonths(-26)
 
         for day in 0..2 do
             do! historical database (old.AddDays(float day))

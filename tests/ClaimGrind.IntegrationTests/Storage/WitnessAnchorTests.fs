@@ -1054,6 +1054,8 @@ let private appendRecorded
     (signedAt: DateTimeOffset)
     =
     task {
+        VerificationSupport.requireStoredInstant recordedAt
+        VerificationSupport.requireStoredInstant signedAt
         let installation = witnessed.Register.Installation.InstallationId
         use! connection = witnessed.Register.OwnerSource.OpenConnectionAsync()
         let! head = DisclosureStorage.head connection token
@@ -1175,7 +1177,8 @@ let private deletionPastAnchorRefused =
 let private prunedPastAnchorPasses =
     async {
         let expired =
-            DateTimeOffset.UtcNow.AddMonths(-(DisclosureTrail.retentionMonths + 1))
+            (VerificationSupport.storedInstant DateTimeOffset.UtcNow)
+                .AddMonths(-(DisclosureTrail.retentionMonths + 1))
 
         let! verifies, checkedTrail = pastAnchor expired expired |> Async.AwaitTask
         Expect.isTrue verifies "The boundary row is authentic"
@@ -1186,7 +1189,7 @@ let private prunedPastAnchorPasses =
 /// agree with the rewritten row, and only the signature check can refuse it.
 let private forgedBoundaryRefused =
     async {
-        let now = DateTimeOffset.UtcNow
+        let now = VerificationSupport.storedInstant DateTimeOffset.UtcNow
         let expired = now.AddMonths(-(DisclosureTrail.retentionMonths + 1))
         let! verifies, checkedTrail = pastAnchor expired now |> Async.AwaitTask
         Expect.isFalse verifies "The rewritten boundary's signature does not verify"
