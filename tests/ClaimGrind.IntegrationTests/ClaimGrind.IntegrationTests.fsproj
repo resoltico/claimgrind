@@ -122,6 +122,7 @@
     <Compile Include="Verification/ParallelVerificationTests.fs" />
     <Compile Include="Verification/ResidentReadModelTests.fs" />
     <Compile Include="Verification/ResidentSearchTests.fs" />
+    <Compile Include="Verification/DisplayReadVerificationTests.fs" />
     <Compile Include="Verification/StoredJsonStrictnessTests.fs" />
     <Compile Include="People/StoredGrantTamperTests.fs" />
     <Compile Include="Operations/SubmissionStorage.fs" />
