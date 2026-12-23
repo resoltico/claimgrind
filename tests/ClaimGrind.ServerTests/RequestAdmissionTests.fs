@@ -360,7 +360,7 @@ let private uploadBudget () =
         (fun () -> budget.TryCharge(owner, 294_649_857L) |> ignore)
         "A charge beyond one budget is refused"
 
-/// 64 MiB (67,108,864 bytes) an hour, 8 MiB (8,388,608 bytes) at once, at least 1,024 bytes each.
+/// 64 MiB (67,108,864 bytes) an hour, 8 MiB (8,388,608 bytes) at once, at least 8,192 bytes each.
 let private changeBudget () =
     let mutable now = TimeSpan.Zero
     let budget = ChangeBudget(fun () -> now)
@@ -383,7 +383,7 @@ let private changeBudget () =
 
     now <- TimeSpan.FromSeconds 4.
     Expect.equal (budget.TryCharge(owner, 65_536L)) (Ok()) "The change fits after the named wait"
-    // Refilled in full, the budget holds 8,192 changes of the minimum charge, however small.
+    // Refilled in full, the budget holds 1,024 changes of the minimum charge, however small.
     now <- TimeSpan.FromHours 1.
 
     let admitted =
@@ -391,7 +391,7 @@ let private changeBudget () =
         |> Seq.takeWhile Result.isOk
         |> Seq.length
 
-    Expect.equal admitted 8_192 "A one-byte change costs the minimum charge"
+    Expect.equal admitted 1_024 "A one-byte change costs the minimum charge"
 
 [<Tests>]
 let tests =

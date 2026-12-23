@@ -50,11 +50,12 @@ module internal AdmissionPolicy =
         + int64 ClaimGrind.Domain.AttachmentLimits.FileBytes
 
     /// Stored and logged bytes grow with a change's request bytes, many times over, so changes have
-    /// a budget of their own. A small change still stores its entry: it costs the minimum.
+    /// a budget of their own. Any change to a case rewrites the search index of all its text, so a
+    /// small change costs a minimum that leaves it no cheaper way to grow the log than large ones.
     let changeBytesPerHour = 64L * 1024L * 1024L
 
     let changeBurstBytes = 8L * 1024L * 1024L
-    let minimumChangeBytes = 1024L
+    let minimumChangeBytes = 8192L
 
     // The witness observes its own pool. This count covers primary work only.
     let minimumPoolCapacity permits =

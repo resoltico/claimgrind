@@ -857,7 +857,7 @@ let private drainedBatch () =
                 while budget.TryCharge(principal, charge) = Ok() do
                     ()
 
-            let notes = 60
+            let notes = 20
             let mutable refusals = 0
 
             for number in 1..notes do
