@@ -4,6 +4,7 @@
 
 ### Action required
 
+- Let batches of small JSON changes slow to about 2.3 a second per principal after the first 1,024, and wait as `Retry-After` says ([details](docs/operating.md#change-budgets)).
 - Pace uploads to 2.5 GiB an hour and 281 MiB at once per principal; the server refuses more with `RATE_LIMITED` and a `Retry-After` ([details](docs/operating.md#attachment-transfer-budgets)).
 
 ### Changes
@@ -14,8 +15,6 @@
 ### Contributors
 
 - The `workflows` stage runs shellcheck on composite actions' bash steps, which actionlint does not read.
-- PostgreSQL test fixtures replace a seed container whose host forward stalls instead of failing every fixture in the run.
-- An opt-in integration test, `opt-in principal write fairness`, measures one principal's write latency under another's parallel writes.
 
 ## [0.3.0] - 2026-12-23
 

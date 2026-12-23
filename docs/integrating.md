@@ -124,6 +124,10 @@ Host failures are separate from Core outcomes. Their HTTP status and execution p
 an operation could have started. Do not infer delivery from a generic HTTP error or an interrupted
 connection; use the recovery procedure below.
 
+A 429 reply with `RATE_LIMITED` and phase `NOT_STARTED` recorded nothing. Wait as long as `Retry-After`
+says, then send the same request again. Each principal has a [change budget](operating.md#change-budgets)
+and an [upload budget](operating.md#attachment-transfer-budgets).
+
 ## Read
 
 Choose a read by the question you need answered: a case, a work view, reminders, notes, attachments, payments,

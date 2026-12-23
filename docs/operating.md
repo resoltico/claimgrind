@@ -1303,8 +1303,9 @@ behind one proxy, NAT or Docker Desktop's port publishing share one budget.
 
 The Web workspace and CLI retry work requests once on `RATE_LIMITED` with phase `NOT_STARTED`.
 They wait for `Retry-After` when it is at most five seconds; a longer or unreadable delay leaves
-the refusal standing without a retry. The host normally sends `Retry-After: 1`; an exhausted upload
-budget names a longer delay.
+the refusal standing without a retry. The host normally sends `Retry-After: 1`; an exhausted
+[change budget](#change-budgets) or [upload budget](#attachment-transfer-budgets) names the delay it
+needs, which for a change is at most four seconds.
 If the retry is refused before execution, the CLI reports that the request was not sent and exits 3.
 
 Set CLAIMGRIND_WEB_CORE_PERMITS and CLAIMGRIND_WEB_CORE_QUEUE within the bounds declared by
@@ -1335,18 +1336,37 @@ abandoned on the silent path can delay admission for the same 13 seconds after t
 returns. PostgreSQL ends a transaction cut off in the middle after 15 seconds and frees the ledger
 head, for which other writers wait until then.
 
+### Change budgets
+
+The supported rate for one principal is 800 changes an hour, which assumes that a busy person
+records one change every 20 seconds, with room for a script beside them. Each principal's change
+budget is ten times that: 8,192 small changes an hour, about 2.3 a second, and 1,024 at once. Larger
+changes cost more. The budget is 64 MiB of request bytes an hour and holds 8 MiB; a change costs its
+request body, and at least 8 KiB. The minimum is there because any change to a case, however small,
+rewrites the search index of all that case's text.
+
+A change the budget cannot hold is refused with `RATE_LIMITED`, phase `NOT_STARTED`, and a
+`Retry-After` of at most four seconds, which the Web workspace and CLI wait out once. A sequential
+batch from the CLI is therefore slowed to the sustained rate, not stopped. An integration that sends
+its own requests must wait as `Retry-After` says. The budget is kept in memory, so a restart refills
+it.
+
 ### Attachment transfer budgets
 
 The service reserves at most two simultaneous attachment transfers per process and one per
-principal. It refuses excess transfers immediately. The supported upload rate for one principal is one full case
-of attachments (256 MiB) an hour. Each principal's upload budget is ten times that, 2.5 GiB an
-hour, and holds 281 MiB at once: one full case and one maximum file. An admitted upload is charged
-its declared length, or the largest upload when it declares none, before its body is read, and
-refused uploads are not refunded. An upload the budget cannot hold is refused with
-`RATE_LIMITED`, phase `NOT_STARTED`, and a `Retry-After` naming when the budget holds it. The budget is kept in memory, so a restart refills it. One principal therefore uploads at most 2.5 GiB an hour,
+principal. It refuses excess transfers immediately. The supported upload rate for one principal is
+one full case of attachments (256 MiB) an hour. Each principal's upload budget is ten times that,
+2.5 GiB an hour, and holds 281 MiB at once: one full case and one maximum file.
+
+An upload is charged the file's bytes, and a change's minimum from the [change
+budget](#change-budgets), when it is about to run. An upload refused before then costs nothing.
+Resending an upload that was already accepted is charged again. An upload the budget cannot hold is
+refused with `RATE_LIMITED`, phase `NOT_STARTED`, and a `Retry-After` naming when the budget holds
+it. The budget is kept in memory, so a restart refills it. One principal therefore uploads at most
 about 60 GiB a day, so moving existing claims with their attachments into ClaimGrind is paced over
-time. ClaimGrind has no bulk-import capability; one would be designed with its own budget. The total host deadline is 180 seconds and the
-shipped clients allow 200 seconds. Uploads are buffered within those transfer slots before taking a
+time. ClaimGrind has no bulk-import capability; one would be designed with its own budget.
+
+The total host deadline is 180 seconds and the shipped clients allow 200 seconds. Uploads are buffered within those transfer slots before taking a
 write permit. After admission, byte verification, preview classification and the installation-keyed
 digest of the frozen bytes run before the ledger transaction. Acceptance reuses the keyed digest
 for lookup and append. Current permissions, retained capacity, and exact equality with a decrypted matching blob
@@ -1381,15 +1401,34 @@ independent delivery capacity, with two process slots and one per principal.
 Writes commit one at a time at the ledger head, and each principal has one write in progress at a
 time. On a development host, one sequential client committed about 40 changes a second and the
 writer about 85 to 89 a second with 10 to 100 concurrent writers. Treat these figures as an order of
-magnitude, not a guarantee. Growth of the register is bounded by that commit rate and by these
-limits: a JSON request body is at most 65,536 bytes, an attachment at most 25 MiB, and a case retains
-at most 100 attachments and 256 MiB of them. Each principal's uploads also stay within its
-[upload budget](#attachment-transfer-budgets), about 60 GiB a day. The number of cases is not
+magnitude, not a guarantee. A JSON request body is at most 65,536 bytes, an attachment at most 25
+MiB, and a case retains at most 100 attachments and 256 MiB of them. The number of cases is not
 limited.
 
-Monitor the free space and growth rate of the PostgreSQL data and WAL volumes, and of the
-recovery witness's, and alert while there is room for at least a day at the rates above. Erasure
-does not return space that row versions, WAL or backups still hold.
+These are the most one principal was measured or calculated to add, in GiB an hour. The same
+principal can cause all three at once:
+
+| Cause | Stored | Write-ahead log | Limit |
+| --- | --- | --- | --- |
+| Changes | 1 | 4.5 | [Change budget](#change-budgets) |
+| Uploads | 2.6 | 2.7 | [Upload budget](#attachment-transfer-budgets) |
+| Reads | 0.6 | 1.1 | None by the hour; only what one principal can have in flight |
+| Together | 4.2 | 8.3 | |
+
+The figures for changes multiply the largest growth measured for one change, on cases filled with
+random text, by the budget. Those for uploads do the same with 25 MiB files. Every read records a
+disclosure event, kept for 24 months. The reads were measured at about 310 a second: one principal
+repeating the smallest request, `context`, without pause, against the in-process test server on a
+development host, without the front or TLS. Your host may serve more or fewer.
+
+The budgets slow a disk filling up; they do not prevent it. Several principals add up, and nothing
+expires soon enough to help. PostgreSQL reuses old write-ahead log files, but where archiving is on
+every file is also kept in the archive for as long as you retain it.
+
+Monitor the free space and growth rate of the PostgreSQL data and WAL volumes, of any WAL archive,
+and of the recovery witness's, and alert while there is room for at least a day at the rates above.
+Disable an account that grows the register without reason. Erasure does not return space that row
+versions, WAL or backups still hold.
 
 ### Request floods
 
