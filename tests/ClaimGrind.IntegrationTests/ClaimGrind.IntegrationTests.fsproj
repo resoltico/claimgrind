@@ -120,6 +120,7 @@
     <Compile Include="Verification/StoredDataFindingScenarios.fs" />
     <Compile Include="Verification/VerificationTests.fs" />
     <Compile Include="Verification/ParallelVerificationTests.fs" />
+    <Compile Include="Verification/ResidentReadModelTests.fs" />
     <Compile Include="Verification/StoredJsonStrictnessTests.fs" />
     <Compile Include="People/StoredGrantTamperTests.fs" />
     <Compile Include="Operations/SubmissionStorage.fs" />

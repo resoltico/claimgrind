@@ -126,6 +126,8 @@ type internal InstallationCipher
     // Survives encryption rotation so one principal keeps one tag for the installation's life.
     let principalTagKey = derive "principal-tag" Array.empty
     let accessRequestKey = derive "access-request-row" Array.empty
+    // Digests the resident read model in process; it never leaves the process.
+    let readModelKey = derive "read-model-digest" Array.empty
     // The web key ring is replaceable: a lost ring only signs browsers out.
     let keyRingKey = derive "web-key-ring" Array.empty
 
@@ -350,6 +352,10 @@ type internal InstallationCipher
     member _.AccessRequestMac(canonical: byte array) =
         HMACSHA256.HashData(accessRequestKey, canonical)
 
+    /// An HMAC-SHA-256 for the resident read model's private values; the caller disposes it.
+    member _.ReadModelMac() =
+        IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256, readModelKey)
+
     interface IDisposable with
         member _.Dispose() =
             disposed <- true
@@ -366,6 +372,7 @@ type internal InstallationCipher
             keys.Clear()
             CryptographicOperations.ZeroMemory key
             CryptographicOperations.ZeroMemory accessRequestKey
+            CryptographicOperations.ZeroMemory readModelKey
             CryptographicOperations.ZeroMemory attachmentKey
             CryptographicOperations.ZeroMemory saltKey
             CryptographicOperations.ZeroMemory exportCursorKey
