@@ -325,6 +325,85 @@ let private durable (builder: PostgreSqlBuilder) =
     builder.WithCommand("-c", "fsync=on", "-c", "synchronous_commit=on")
 
 
+let private diagnostic (write: unit -> unit) =
+    try
+        write ()
+    with
+    | :? IO.IOException
+    | :? ObjectDisposedException -> ()
+
+/// Docker Desktop on macOS occasionally publishes a container port whose forward never reaches
+/// the container: the host accepts the TCP connection, then closes it or never answers, while
+/// PostgreSQL inside is ready, and a waited-on forward was still broken after 120 s. A container
+/// that passed the in-container check but whose host path did not answer within the host
+/// deadline is therefore replaced, at most this many times; every other start failure fails at
+/// once. Each replacement is logged with the attempts that condemned it.
+let private hostForwardReplacements = 2
+
+/// Starts a fixture container and returns it with the containers replaced on the way, each with
+/// its host-path attempts. On failure the container is removed and its attempts are printed.
+let internal startReadyWith (token: CancellationToken) (build: unit -> Task<PostgreSqlContainer>) =
+    let rec start replaced =
+        task {
+            let! container = build ()
+            let mutable id = "CREATED_EVENT_NOT_OBSERVED"
+            container.Created.AddHandler(EventHandler(fun _ _ -> id <- container.Id))
+
+            let! failure =
+                task {
+                    try
+                        do! container.StartAsync token
+                        return None
+                    with error ->
+                        return Some error
+                }
+
+            let attempts = PostgresReadiness.Attempts.take id
+
+            match failure with
+            | None -> return container, List.rev replaced
+            | Some error ->
+                let hostForwardStalled =
+                    (error :? TimeoutException)
+                    && attempts
+                       |> List.exists (fun attempt ->
+                           attempt.StartsWith("tcp", StringComparison.Ordinal))
+
+                if hostForwardStalled && List.length replaced < hostForwardReplacements then
+                    diagnostic (fun () ->
+                        printfn
+                            "Owned PostgreSQL host forward did not answer; replacing container=%s last=%s"
+                            id
+                            (attempts |> List.tryLast |> Option.defaultValue "none"))
+
+                    do! container.DisposeAsync().AsTask()
+                    return! start ((id, attempts) :: replaced)
+                else
+                    diagnostic (fun () ->
+                        printfn
+                            "Owned PostgreSQL setup failed: container=%s stage=%A category=%s"
+                            id
+                            SetupStage.ContainerReadiness
+                            (failureCategory error)
+
+                        for attempt in attempts do
+                            printfn "  readiness attempt container=%s %s" id attempt)
+
+                    FixtureDisposal.afterFailure
+                        error
+                        [ fun () -> container.DisposeAsync().AsTask().GetAwaiter().GetResult() ]
+
+                    return Unchecked.defaultof<_>
+        }
+
+    start []
+
+let internal startReady build =
+    startReadyWith CancellationToken.None build
+
+/// A recovery-witness container that starts through the same path as store fixtures, so a
+/// container whose host forward never answers is replaced. Created unstarted; provisioning
+/// starts it.
 let private createSeed () =
     task {
         let volume =
@@ -335,8 +414,13 @@ let private createSeed () =
 
         try
             do! volume.CreateAsync()
-            use seed = builder().WithVolumeMount(volume.Name, dataRoot).Build()
-            do! seed.StartAsync()
+            // Every fixture shares the seed, so a stalled host forward is replaced here as for any
+            // owned container rather than failing the whole run.
+            let! started, _ =
+                startReady (fun () ->
+                    Task.FromResult(builder().WithVolumeMount(volume.Name, dataRoot).Build()))
+
+            use seed = started
             do! seed.StopAsync()
             let! exitCode = seed.GetExitCodeAsync()
 
@@ -464,85 +548,6 @@ let private admittedDatabase
     }
 
 /// A broken diagnostic sink must not bypass owned cleanup or replace setup failure.
-let private diagnostic (write: unit -> unit) =
-    try
-        write ()
-    with
-    | :? IO.IOException
-    | :? ObjectDisposedException -> ()
-
-/// Docker Desktop on macOS occasionally publishes a container port whose forward never reaches
-/// the container: the host accepts the TCP connection, then closes it or never answers, while
-/// PostgreSQL inside is ready, and a waited-on forward was still broken after 120 s. A container
-/// that passed the in-container check but whose host path did not answer within the host
-/// deadline is therefore replaced, at most this many times; every other start failure fails at
-/// once. Each replacement is logged with the attempts that condemned it.
-let private hostForwardReplacements = 2
-
-/// Starts a fixture container and returns it with the containers replaced on the way, each with
-/// its host-path attempts. On failure the container is removed and its attempts are printed.
-let internal startReadyWith (token: CancellationToken) (build: unit -> Task<PostgreSqlContainer>) =
-    let rec start replaced =
-        task {
-            let! container = build ()
-            let mutable id = "CREATED_EVENT_NOT_OBSERVED"
-            container.Created.AddHandler(EventHandler(fun _ _ -> id <- container.Id))
-
-            let! failure =
-                task {
-                    try
-                        do! container.StartAsync token
-                        return None
-                    with error ->
-                        return Some error
-                }
-
-            let attempts = PostgresReadiness.Attempts.take id
-
-            match failure with
-            | None -> return container, List.rev replaced
-            | Some error ->
-                let hostForwardStalled =
-                    (error :? TimeoutException)
-                    && attempts
-                       |> List.exists (fun attempt ->
-                           attempt.StartsWith("tcp", StringComparison.Ordinal))
-
-                if hostForwardStalled && List.length replaced < hostForwardReplacements then
-                    diagnostic (fun () ->
-                        printfn
-                            "Owned PostgreSQL host forward did not answer; replacing container=%s last=%s"
-                            id
-                            (attempts |> List.tryLast |> Option.defaultValue "none"))
-
-                    do! container.DisposeAsync().AsTask()
-                    return! start ((id, attempts) :: replaced)
-                else
-                    diagnostic (fun () ->
-                        printfn
-                            "Owned PostgreSQL setup failed: container=%s stage=%A category=%s"
-                            id
-                            SetupStage.ContainerReadiness
-                            (failureCategory error)
-
-                        for attempt in attempts do
-                            printfn "  readiness attempt container=%s %s" id attempt)
-
-                    FixtureDisposal.afterFailure
-                        error
-                        [ fun () -> container.DisposeAsync().AsTask().GetAwaiter().GetResult() ]
-
-                    return Unchecked.defaultof<_>
-        }
-
-    start []
-
-let internal startReady build =
-    startReadyWith CancellationToken.None build
-
-/// A recovery-witness container that starts through the same path as store fixtures, so a
-/// container whose host forward never answers is replaced. Created unstarted; provisioning
-/// starts it.
 type WitnessContainer() =
     let mutable current: PostgreSqlContainer option = None
 
