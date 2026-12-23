@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
 ### Action required
 
 - Remove browser trust for evaluation CAs from 0.2.0 or earlier configurations and create new ones; those CAs were unscoped, lasted a year and kept their key.

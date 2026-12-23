@@ -11,7 +11,7 @@
       "claimgrind.application.contracts": {
         "type": "Project",
         "dependencies": {
-          "ClaimGrind.Domain": "[0.2.0, )",
+          "ClaimGrind.Domain": "[0.3.0, )",
           "FSharp.Core": "[11.0.102, )"
         }
       },
@@ -30,17 +30,17 @@
       "claimgrind.presentation": {
         "type": "Project",
         "dependencies": {
-          "ClaimGrind.Application.Contracts": "[0.2.0, )",
-          "ClaimGrind.Domain": "[0.2.0, )",
-          "ClaimGrind.Json": "[0.2.0, )",
+          "ClaimGrind.Application.Contracts": "[0.3.0, )",
+          "ClaimGrind.Domain": "[0.3.0, )",
+          "ClaimGrind.Json": "[0.3.0, )",
           "FSharp.Core": "[11.0.102, )"
         }
       },
       "claimgrind.valueformat": {
         "type": "Project",
         "dependencies": {
-          "ClaimGrind.Domain": "[0.2.0, )",
-          "ClaimGrind.Json": "[0.2.0, )",
+          "ClaimGrind.Domain": "[0.3.0, )",
+          "ClaimGrind.Json": "[0.3.0, )",
           "FSharp.Core": "[11.0.102, )"
         }
       }
