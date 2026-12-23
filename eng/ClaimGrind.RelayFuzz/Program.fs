@@ -35,8 +35,11 @@ type private Seen =
 
 let private clientAddress = "192.0.2.10"
 
-/// Counts and hashes what passes through, and knows whether the end was reached.
-type private Measured(inner: Stream) =
+/// Counts and hashes what passes through, and knows whether the whole body arrived: the end was
+/// read, or the declared length was. A body that delivered its declared length is complete even if
+/// the client closed before the read that would have reported its end, as it may once it has the
+/// reply.
+type private Measured(inner: Stream, declared: Nullable<int64>) =
     inherit Stream()
     let hash = IncrementalHash.CreateHash HashAlgorithmName.SHA256
     let mutable length = 0L
@@ -52,7 +55,7 @@ type private Measured(inner: Stream) =
         count
 
     member _.Result =
-        if ended then
+        if ended || (declared.HasValue && length = declared.Value) then
             Some(length, Convert.ToHexString(hash.GetCurrentHash()))
         else
             None
@@ -88,6 +91,72 @@ type private Measured(inner: Stream) =
 
     override this.ReadAsync(buffer: byte array, offset: int, count: int, token: CancellationToken) =
         this.ReadAsync(Memory(buffer, offset, count), token).AsTask()
+
+/// Delivers its bytes, then fails as a read does once the client has closed the connection.
+type private Aborted(bytes: byte array) =
+    inherit Stream()
+    let mutable delivered = false
+    override _.CanRead = true
+    override _.CanSeek = false
+    override _.CanWrite = false
+    override _.Length = raise (NotSupportedException())
+
+    override _.Position
+        with get () = raise (NotSupportedException())
+        and set _ = raise (NotSupportedException())
+
+    override _.Flush() = ()
+    override _.Seek(_, _) = raise (NotSupportedException())
+    override _.SetLength _ = raise (NotSupportedException())
+    override _.Write(_: byte array, _: int, _: int) = raise (NotSupportedException())
+    override _.Read(_: byte array, _: int, _: int) : int = raise (NotSupportedException())
+
+    override _.ReadAsync(buffer: Memory<byte>, _: CancellationToken) =
+        if delivered || bytes.Length = 0 then
+            ValueTask<int>(Task.FromException<int>(IOException "The client closed the connection."))
+        else
+            delivered <- true
+            bytes.CopyTo buffer
+            ValueTask<int> bytes.Length
+
+/// The oracle's own cases, checked before every run so a change to it cannot hide or invent relay
+/// failures: a body that delivered its declared length is whole even when the client closes before
+/// its end is read, as with a TRACE that declares no bytes; one cut short, or one with no declared
+/// length whose end never came, is not.
+let private oracleFailures () =
+    task {
+        let seen (bytes: byte array) (declared: Nullable<int64>) =
+            task {
+                use body = new Measured(new Aborted(bytes), declared)
+
+                try
+                    do! body.CopyToAsync Stream.Null
+                with :? IOException ->
+                    ()
+
+                return body.Result
+            }
+
+        let digest (bytes: byte array) =
+            Convert.ToHexString(SHA256.HashData bytes)
+
+        let! empty = seen [||] (Nullable 0L)
+        let! whole = seen "abc"B (Nullable 3L)
+        let! cut = seen "ab"B (Nullable 3L)
+        let! unbounded = seen "ab"B (Nullable())
+
+        return
+            [
+                if empty <> Some(0L, digest [||]) then
+                    "an empty declared body is not whole after the client closed"
+                if whole <> Some(3L, digest "abc"B) then
+                    "a body that delivered its declared length is not whole after the client closed"
+                if cut.IsSome then
+                    "a body cut short of its declared length counts as whole"
+                if unbounded.IsSome then
+                    "a body with no declared length counts as whole before its end was read"
+            ]
+    }
 
 let private observe (context: HttpContext) body =
     let request = context.Request
@@ -237,7 +306,9 @@ let private run seed cases =
                             WriterTransport.forwardedRequestId context
                             |> Option.defaultValue "none"
 
-                        use body = new Measured(context.Request.Body)
+                        use body =
+                            new Measured(context.Request.Body, context.Request.ContentLength)
+
                         let mutable complete = true
 
                         try
@@ -289,7 +360,9 @@ let private run seed cases =
 
                     middleware application (fun context next ->
                         task {
-                            use body = new Measured(context.Request.Body)
+                            use body =
+                                new Measured(context.Request.Body, context.Request.ContentLength)
+
                             context.Request.Body <- body
 
                             let correlation =
@@ -391,6 +464,15 @@ let main arguments =
             fallback
 
     let cases, seed = argument 0 6000, argument 1 20261221
+
+    match oracleFailures().GetAwaiter().GetResult() with
+    | [] -> ()
+    | failures ->
+        for failure in failures do
+            eprintfn "relay fuzz oracle: %s" failure
+
+        exit 3
+
     let report, parsed = (run seed cases).GetAwaiter().GetResult()
 
     for kind, found in report.Failures |> Array.groupBy fst do
