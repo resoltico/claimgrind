@@ -530,9 +530,14 @@ the next one opens the sign-in. Tokens of service clients carry no sign-in and a
 After an upgrade from 0.3.0, access obtained before it therefore ends by itself, at most
 8 hours after its sign-in. To end a person's access at once, disable their account and enable it
 again: every browser session and token from before stops working. The last enabled Owner cannot be
-disabled; have them end their sessions at the provider instead. In Keycloak that is **Sign out all
-devices** under **Device activity** at `/realms/REALM/account`. A token already issued stays usable
-until it expires, five minutes by Keycloak's default.
+disabled; have them do both of these instead:
+
+- End their sessions at the provider. In Keycloak that is **Sign out all devices** under
+  **Device activity** at `/realms/REALM/account`.
+- Then sign in to ClaimGrind and use **End my ClaimGrind browser sessions** in Settings. Ending the
+  provider's sessions does not end these, which otherwise last up to 8 hours from their sign-in.
+
+A token already issued stays usable until it expires, five minutes by Keycloak's default.
 
 A realm written by the current `configure-local.sh` already has these provider settings and has the
 owner replace the generated password at the first sign-in. The provider keeps an existing realm's
@@ -800,6 +805,13 @@ Take PostgreSQL physical base backups with continuous WAL archiving. Configure a
 archiving before the first base backup. Retain each usable base backup and its continuous WAL
 sequence from the start of the backup through the intended recovery point. Protect the archive
 and retain PostgreSQL configuration, identity state and the key ring with the recovery material.
+
+Protect the identity provider's database and every backup of it as strictly as the
+[ledger signing key](#ledger-signing-key). Keycloak keeps the realm's token-signing private key there
+unencrypted, so anyone who can read that database or a backup can sign in to ClaimGrind as any person
+or service, and ClaimGrind cannot tell. Another provider may store its key differently; check its
+documentation.
+
 The evaluation stack imports its realm file once and deletes it. An unreachable identity database
 makes the identity service unhealthy. A running identity service whose database is emptied keeps
 answering discovery, signing keys and its health check from its cached realm, while every token
