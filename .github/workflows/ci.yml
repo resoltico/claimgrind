@@ -326,10 +326,11 @@ jobs:
           docker compose --env-file deployment/production/production.env.example \
             -f deployment/production/compose.yaml --profile administration config --format json | check_postgres
           config_dir="$(mktemp -d)"
-          trap 'unlink "$config_dir/web.env"; rmdir "$config_dir"' EXIT
-          : > "$config_dir/web.env"
+          trap 'unlink "$config_dir/writer.env"; unlink "$config_dir/front.env"; rmdir "$config_dir"' EXIT
+          : > "$config_dir/writer.env"
+          : > "$config_dir/front.env"
           CLAIMGRIND_CONFIG_DIR="$config_dir" CLAIMGRIND_COMPOSE_PROJECT=claimgrind-validation \
-            CLAIMGRIND_UID=1654 CLAIMGRIND_GID=1654 CLAIMGRIND_BUSINESS_ZONE=Etc/UTC \
+            CLAIMGRIND_UID=1654 CLAIMGRIND_FRONT_UID=1655 CLAIMGRIND_GID=1654 CLAIMGRIND_BUSINESS_ZONE=Etc/UTC \
             CLAIMGRIND_IDENTITY_PORT=5444 CLAIMGRIND_OWNER_SUBJECT=synthetic-owner \
             CLAIMGRIND_OWNER_NAME='Synthetic owner' \
             docker compose -f deployment/compose.yaml config --format json | check_postgres
