@@ -176,26 +176,18 @@ let private inProcess services (tally: Tally) =
 
                     let! reply = execute ()
 
-                    // A recorded change the witness has not anchored yet is sent once more after
-                    // the stated delay, as the CLI and Web client do; the reply confirms it.
                     let! reply =
-                        match reply.Value.Outcome with
-                        | ExecuteResult.CommittedUnanchored ->
+                        match Settlement.next false reply.Value.Outcome with
+                        | Settlement.Next.ResendAfter delay ->
                             task {
-                                do!
-                                    Task.Delay(
-                                        TimeSpan.FromSeconds(
-                                            float ApplicationReplyHttp.unwitnessedRetryAfterSeconds
-                                        )
-                                    )
-
+                                do! Task.Delay delay
                                 return! execute ()
                             }
                         | _ -> Task.FromResult reply
 
-                    match reply.Value.Outcome with
-                    | ExecuteResult.Accepted _ -> tally.Accepted name
-                    | other -> failwithf "%s was not accepted: %A" name other
+                    match Settlement.next true reply.Value.Outcome with
+                    | Settlement.Next.Recorded -> tally.Accepted name
+                    | _ -> failwithf "%s was not accepted: %A" name reply.Value.Outcome
             }
 
         member _.ReviewToken caseId =

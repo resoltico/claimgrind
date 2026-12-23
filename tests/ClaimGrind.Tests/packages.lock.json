@@ -347,6 +347,19 @@
           "FSharp.Core": "[11.0.102, )"
         }
       },
+      "claimgrind.ledgerseeder": {
+        "type": "Project",
+        "dependencies": {
+          "ClaimGrind.Application": "[0.3.0, )",
+          "ClaimGrind.Application.Contracts": "[0.3.0, )",
+          "ClaimGrind.Domain": "[0.3.0, )",
+          "ClaimGrind.HostSecurity": "[0.3.0, )",
+          "ClaimGrind.Json": "[0.3.0, )",
+          "ClaimGrind.Wire": "[0.3.0, )",
+          "FSharp.Core": "[11.0.102, )",
+          "Npgsql": "[11.0.0, )"
+        }
+      },
       "claimgrind.presentation": {
         "type": "Project",
         "dependencies": {

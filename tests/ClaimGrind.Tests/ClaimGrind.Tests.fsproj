@@ -218,6 +218,7 @@
     <Compile Include="Contract/CoreEntryTests.fs" />
     <Compile Include="Contract/SchemaFormatTests.fs" />
     <Compile Include="ContractGenerator/ContractArtifactTests.fs" />
+    <Compile Include="LedgerSeeder/SettlementTests.fs" />
     <Compile Include="ContractGenerator/ResponseDecoderTests.fs" />
     <Compile Include="Contract/WorkProtocolTests.fs" />
     <Compile Include="Contract/OperationSubmissionTests.fs" />
@@ -306,6 +307,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../eng/ClaimGrind.ContractGenerator/ClaimGrind.ContractGenerator.fsproj" />
+    <ProjectReference Include="../../eng/ClaimGrind.LedgerSeeder/ClaimGrind.LedgerSeeder.fsproj" />
     <ProjectReference Include="../../src/ClaimGrind.Cli/ClaimGrind.Cli.fsproj" />
     <ProjectReference Include="../../src/ClaimGrind.Domain/ClaimGrind.Domain.fsproj" />
     <ProjectReference Include="../../src/ClaimGrind.HostSecurity/ClaimGrind.HostSecurity.fsproj" />

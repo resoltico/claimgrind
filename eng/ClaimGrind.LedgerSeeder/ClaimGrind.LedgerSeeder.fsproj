@@ -11,6 +11,7 @@
     <ProjectReference Include="../../src/ClaimGrind.Wire/ClaimGrind.Wire.fsproj" />
     <PackageReference Include="Npgsql" />
     <Compile Include="Plan.fs" />
+    <Compile Include="Settlement.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 </Project>
