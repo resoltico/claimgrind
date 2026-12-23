@@ -170,9 +170,12 @@ module internal ExportRoutes =
                                                         )
                                                     then
                                                         return
-                                                            Error
-                                                                HostFailureReason
-                                                                    .InstallationMismatch
+                                                            Error(
+                                                                RouteSupport.hostFailure
+                                                                    context
+                                                                    HostFailureReason
+                                                                        .InstallationMismatch
+                                                            )
                                                     else
                                                         let services =
                                                             AuthenticatedPrincipals.serviceContext
@@ -332,8 +335,7 @@ module internal ExportRoutes =
                                     match result with
                                     | Error refusal ->
                                         return RouteSupport.actorAdmission context refusal
-                                    | Ok(Error reason) ->
-                                        return RouteSupport.hostFailure context reason
+                                    | Ok(Error refusal) -> return refusal
                                     | Ok(Ok reply) ->
                                         let result = RouteSupport.actorReply reply context
                                         // The request scope also covers failures before result execution.

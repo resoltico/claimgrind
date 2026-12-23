@@ -195,12 +195,13 @@ module internal AttachmentRoutes =
                     let transferAdmission =
                         context.RequestServices.GetRequiredService<AttachmentTransferAdmission>()
 
-                    // An upload holding a transfer slot is charged its declared length, or the
-                    // largest upload when the length is not declared, before its bytes are read.
-                    let lease = transferAdmission.TryAcquire identity
+                    let uploads = context.RequestServices.GetRequiredService<UploadBudget>()
+                    let changes = context.RequestServices.GetRequiredService<ChangeBudget>()
 
-                    let charged =
-                        if upload && lease.IsSome then
+                    // An upload is refused before its body is read unless its principal's budget
+                    // holds the declared length, or the largest upload when none is declared.
+                    let budgetWait () =
+                        if upload then
                             let largest =
                                 AttachmentTransport.maximumUploadBytes manifestLimit |> int64
 
@@ -209,118 +210,149 @@ module internal AttachmentRoutes =
                                 |> Option.ofNullable
                                 |> Option.defaultValue largest
 
-                            context.RequestServices
-                                .GetRequiredService<UploadBudget>()
-                                .TryCharge(identity, min declared largest)
+                            uploads.SecondsUntil(identity, min declared largest)
                         else
-                            Ok()
+                            None
 
-                    match charged, lease with
-                    | Error seconds, lease ->
-                        lease |> Option.iter _.Dispose()
-                        do! send (RouteSupport.rateLimitedFor context seconds)
-                    | Ok(), None ->
+                    // An upload is a change too: its entry costs the minimum change. Only the lease's
+                    // holder spends the principal's uploads, so the budget still holds the file.
+                    let charge =
+                        function
+                        | Upload(_, bytes) ->
+                            changes.TryCharge(identity, 0L)
+                            |> Result.bind (fun () ->
+                                uploads.TryCharge(identity, int64 bytes.Length))
+                        | Read _ -> Ok()
+
+                    match transferAdmission.TryAcquire identity with
+                    | None ->
                         do! send (RouteSupport.hostFailure context HostFailureReason.RateLimited)
-                    | Ok(), Some lease ->
+                    | Some lease ->
                         use _lease = lease
 
-                        let stopping =
-                            context.RequestServices
-                                .GetRequiredService<IHostApplicationLifetime>()
-                                .ApplicationStopping
+                        match budgetWait () with
+                        | Some seconds -> do! send (RouteSupport.rateLimitedFor context seconds)
+                        | None ->
 
-                        use deadline =
-                            CancellationTokenSource.CreateLinkedTokenSource(
-                                context.RequestAborted,
-                                stopping
-                            )
+                            let stopping =
+                                context.RequestServices
+                                    .GetRequiredService<IHostApplicationLifetime>()
+                                    .ApplicationStopping
 
-                        let interrupt () =
-                            let cause =
-                                if stopping.IsCancellationRequested then
-                                    DeliveryInterruption.HostStopping
-                                elif context.RequestAborted.IsCancellationRequested then
-                                    DeliveryInterruption.ClientDisconnected
-                                else
-                                    DeliveryInterruption.TransferDeadline
+                            use deadline =
+                                CancellationTokenSource.CreateLinkedTokenSource(
+                                    context.RequestAborted,
+                                    stopping
+                                )
 
-                            RouteSupport.abort cause context
+                            let interrupt () =
+                                let cause =
+                                    if stopping.IsCancellationRequested then
+                                        DeliveryInterruption.HostStopping
+                                    elif context.RequestAborted.IsCancellationRequested then
+                                        DeliveryInterruption.ClientDisconnected
+                                    else
+                                        DeliveryInterruption.TransferDeadline
 
-                        deadline.CancelAfter AdmissionPolicy.attachmentTransferDeadline
+                                RouteSupport.abort cause context
 
-                        try
-                            let! received = intake transfer manifestLimit context deadline.Token
+                            deadline.CancelAfter AdmissionPolicy.attachmentTransferDeadline
 
-                            match received with
-                            | Error reason ->
-                                if reason <> HostFailureReason.RuntimeStopping then
+                            try
+                                let! received = intake transfer manifestLimit context deadline.Token
+
+                                match received with
+                                | Error reason ->
+                                    if reason <> HostFailureReason.RuntimeStopping then
+                                        deadline.Token.ThrowIfCancellationRequested()
+
+                                    do! send (RouteSupport.hostFailure context reason)
+                                | Ok input ->
                                     deadline.Token.ThrowIfCancellationRequested()
 
-                                do! send (RouteSupport.hostFailure context reason)
-                            | Ok input ->
-                                deadline.Token.ThrowIfCancellationRequested()
+                                    let admission =
+                                        context.RequestServices.GetRequiredService<
+                                            PrincipalAdmission
+                                         >()
 
-                                let admission =
-                                    context.RequestServices.GetRequiredService<PrincipalAdmission>()
+                                    let workload =
+                                        if upload then
+                                            RequestWorkload.Write
+                                        else
+                                            RequestWorkload.Read
 
-                                let workload =
-                                    if upload then
-                                        RequestWorkload.Write
-                                    else
-                                        RequestWorkload.Read
+                                    let! outcome =
+                                        task {
+                                            match!
+                                                admission.Acquire(
+                                                    identity,
+                                                    workload,
+                                                    deadline.Token
+                                                )
+                                            with
+                                            | None ->
+                                                return
+                                                    Ok(
+                                                        Error(
+                                                            RouteSupport.hostFailure
+                                                                context
+                                                                HostFailureReason.RateLimited
+                                                        )
+                                                    )
+                                            | Some provider ->
+                                                use _provider = provider
 
-                                let! outcome =
-                                    task {
-                                        match!
-                                            admission.Acquire(identity, workload, deadline.Token)
-                                        with
-                                        | None -> return Ok(Error HostFailureReason.RateLimited)
-                                        | Some provider ->
-                                            use _provider = provider
+                                                return!
+                                                    withActor identity deadline.Token (fun core ->
+                                                        let core =
+                                                            AuthenticatedPrincipals.serviceContext
+                                                                principal
+                                                                core
 
-                                            return!
-                                                withActor identity deadline.Token (fun core ->
-                                                    let core =
-                                                        AuthenticatedPrincipals.serviceContext
-                                                            principal
-                                                            core
+                                                        match charge input with
+                                                        | Error seconds ->
+                                                            RouteSupport.rateLimitedFor
+                                                                context
+                                                                seconds
+                                                            |> Error
+                                                            |> Task.FromResult
+                                                        | Ok() ->
+                                                            invoke
+                                                                transfer
+                                                                representation
+                                                                installation
+                                                                input
+                                                                core
+                                                                context
+                                                                deadline.Token)
+                                        }
 
-                                                    invoke
-                                                        transfer
-                                                        representation
-                                                        installation
-                                                        input
-                                                        core
-                                                        context
-                                                        deadline.Token)
-                                    }
+                                    match outcome with
+                                    | Ok(Ok result) ->
+                                        RouteSupport.classifyRouteReply result context
+                                    | _ -> ()
 
-                                match outcome with
-                                | Ok(Ok result) -> RouteSupport.classifyRouteReply result context
-                                | _ -> ()
+                                    deadline.Token.ThrowIfCancellationRequested()
 
-                                deadline.Token.ThrowIfCancellationRequested()
+                                    use _abort = deadline.Token.Register(Action interrupt)
 
-                                use _abort = deadline.Token.Register(Action interrupt)
+                                    match outcome with
+                                    | Ok(Error refusal) -> do! send refusal
+                                    | Ok(Ok result) ->
+                                        context.Response.Headers["ClaimGrind-Installation"] <-
+                                            installation.ToString("D")
 
-                                match outcome with
-                                | Ok(Error reason) ->
-                                    do! send (RouteSupport.hostFailure context reason)
-                                | Ok(Ok result) ->
-                                    context.Response.Headers["ClaimGrind-Installation"] <-
-                                        installation.ToString("D")
+                                        do! send (RouteSupport.renderActorReply result)
+                                    | Error refusal ->
+                                        do! send (RouteSupport.actorAdmission context refusal)
 
-                                    do! send (RouteSupport.renderActorReply result)
-                                | Error refusal ->
-                                    do! send (RouteSupport.actorAdmission context refusal)
-
-                                if not (StorageFailureLog.clientDisconnected ()) then
-                                    do! context.Response.CompleteAsync()
-                        with :? OperationCanceledException as error when
-                            error.CancellationToken = deadline.Token
-                            && deadline.IsCancellationRequested ->
-                            if StorageFailureLog.clientDisconnected () then
-                                context.RequestAborted.ThrowIfCancellationRequested()
-                            else
-                                interrupt ()
+                                    if not (StorageFailureLog.clientDisconnected ()) then
+                                        do! context.Response.CompleteAsync()
+                            with :? OperationCanceledException as error when
+                                error.CancellationToken = deadline.Token
+                                && deadline.IsCancellationRequested ->
+                                if StorageFailureLog.clientDisconnected () then
+                                    context.RequestAborted.ThrowIfCancellationRequested()
+                                else
+                                    interrupt ()
         }

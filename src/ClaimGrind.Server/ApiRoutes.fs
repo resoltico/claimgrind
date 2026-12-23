@@ -280,7 +280,7 @@ module internal ApiRoutes =
                         return Error(RouteSupport.invalidStructure context value problem)
                     | Ok _ when context.RequestAborted.IsCancellationRequested ->
                         return Error(RouteSupport.inputFailure context BodyProblem.BodyCancelled)
-                    | Ok prepared -> return Ok prepared
+                    | Ok prepared -> return Ok(prepared, int64 bytes.Length)
         }
 
     let internal installationBinding (context: HttpContext) =
@@ -329,7 +329,7 @@ module internal ApiRoutes =
                 | Ok principal ->
                     match! input handler context with
                     | Error result -> return result
-                    | Ok prepared ->
+                    | Ok(prepared, requestBytes) ->
                         prepared.OperationId
                         |> Option.iter (fun id -> RequestLog.operation id context)
 
@@ -365,6 +365,15 @@ module internal ApiRoutes =
                                 else
                                     System.Threading.CancellationToken.None
 
+                            // The write permit is held, so a change refused before this costs nothing.
+                            let charge () =
+                                if Api.effect endpoint = EndpointEffect.LedgerExecution then
+                                    context.RequestServices
+                                        .GetRequiredService<ChangeBudget>()
+                                        .TryCharge(principalKey, requestBytes)
+                                else
+                                    Ok()
+
                             let! result =
                                 withActor principalKey context.RequestAborted (fun core ->
                                     task {
@@ -375,7 +384,12 @@ module internal ApiRoutes =
                                                 |> Option.exists (Service.matchesInstallation core)
                                             )
                                         then
-                                            return Error HostFailureReason.InstallationMismatch
+                                            return
+                                                Error(
+                                                    RouteSupport.hostFailure
+                                                        context
+                                                        HostFailureReason.InstallationMismatch
+                                                )
                                         else
                                             let core =
                                                 AuthenticatedPrincipals.serviceContext
@@ -408,24 +422,36 @@ module internal ApiRoutes =
                                                 else
                                                     core
 
-                                            try
-                                                RouteSupport.markDispatched context
+                                            match charge () with
+                                            | Error seconds ->
+                                                return
+                                                    Error(
+                                                        RouteSupport.rateLimitedFor context seconds
+                                                    )
+                                            | Ok() ->
+                                                try
+                                                    RouteSupport.markDispatched context
 
-                                                let! reply =
-                                                    prepared.Invoke
-                                                        representation
-                                                        (Some core)
-                                                        cancellation
-                                                        (fun () ->
-                                                            RouteSupport.markCompleted context)
+                                                    let! reply =
+                                                        prepared.Invoke
+                                                            representation
+                                                            (Some core)
+                                                            cancellation
+                                                            (fun () ->
+                                                                RouteSupport.markCompleted context)
 
-                                                return Ok reply
-                                            with :? WorkloadAdmissionRejectedException ->
-                                                return Error HostFailureReason.RateLimited
+                                                    return Ok reply
+                                                with :? WorkloadAdmissionRejectedException ->
+                                                    return
+                                                        Error(
+                                                            RouteSupport.hostFailure
+                                                                context
+                                                                HostFailureReason.RateLimited
+                                                        )
                                     })
 
                             match result with
-                            | Ok(Error reason) -> return RouteSupport.hostFailure context reason
+                            | Ok(Error refusal) -> return refusal
                             | Ok(Ok reply) -> return RouteSupport.actorReply reply context
                             | Error refusal -> return RouteSupport.actorAdmission context refusal
         }

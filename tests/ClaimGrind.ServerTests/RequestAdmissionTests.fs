@@ -319,6 +319,16 @@ let private uploadBudget () =
         (Error 36L)
         "An empty budget names when a file fits"
 
+    Expect.equal
+        (budget.SecondsUntil(owner, 26_214_400L))
+        (Some 36L)
+        "The wait is the one a refused charge names"
+
+    Expect.equal
+        (budget.SecondsUntil(other, 294_649_856L))
+        None
+        "Asking how long to wait charges nothing"
+
     Expect.equal (budget.TryCharge(other, 26_214_400L)) (Ok()) "Each principal has its own budget"
     now <- TimeSpan.FromSeconds 100.
     // 100 seconds refill 74,565,404.4 bytes.
@@ -350,11 +360,47 @@ let private uploadBudget () =
         (fun () -> budget.TryCharge(owner, 294_649_857L) |> ignore)
         "A charge beyond one budget is refused"
 
+/// 64 MiB (67,108,864 bytes) an hour, 8 MiB (8,388,608 bytes) at once, at least 1,024 bytes each.
+let private changeBudget () =
+    let mutable now = TimeSpan.Zero
+    let budget = ChangeBudget(fun () -> now)
+    let owner = principal "editor"
+
+    // The largest request body is 65,536 bytes: 128 of them are the whole budget.
+    for _ in 1..128 do
+        Expect.equal (budget.TryCharge(owner, 65_536L)) (Ok()) "A full budget holds 128 largest"
+
+    // 65,536 bytes at 18,641.35 bytes a second take 3.52 seconds.
+    Expect.equal
+        (budget.TryCharge(owner, 65_536L))
+        (Error 4L)
+        "Even the largest change waits less than the five seconds clients wait before a resend"
+
+    Expect.equal
+        (budget.TryCharge(principal "other-editor", 65_536L))
+        (Ok())
+        "Each principal has its own budget"
+
+    now <- TimeSpan.FromSeconds 4.
+    Expect.equal (budget.TryCharge(owner, 65_536L)) (Ok()) "The change fits after the named wait"
+    // Refilled in full, the budget holds 8,192 changes of the minimum charge, however small.
+    now <- TimeSpan.FromHours 1.
+
+    let admitted =
+        Seq.initInfinite (fun _ -> budget.TryCharge(owner, 1L))
+        |> Seq.takeWhile Result.isOk
+        |> Seq.length
+
+    Expect.equal admitted 8_192 "A one-byte change costs the minimum charge"
+
 [<Tests>]
 let tests =
     testList
         "request admission"
         [
+            testCase
+                "charges each principal's changes by size, and small ones the minimum"
+                changeBudget
             testCase
                 "charges each principal's uploads against its own refilling byte budget"
                 uploadBudget

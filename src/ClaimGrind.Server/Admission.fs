@@ -48,6 +48,14 @@ module internal AdmissionPolicy =
     let uploadBurstBytes =
         ClaimGrind.Domain.AttachmentLimits.RetainedBytes
         + int64 ClaimGrind.Domain.AttachmentLimits.FileBytes
+
+    /// Stored and logged bytes grow with a change's request bytes, many times over, so changes have
+    /// a budget of their own. A small change still stores its entry: it costs the minimum.
+    let changeBytesPerHour = 64L * 1024L * 1024L
+
+    let changeBurstBytes = 8L * 1024L * 1024L
+    let minimumChangeBytes = 1024L
+
     // The witness observes its own pool. This count covers primary work only.
     let minimumPoolCapacity permits =
         2 * permits + sessions + primaryObservation + housekeeping + ledgerAnchor
@@ -308,51 +316,86 @@ type internal DeliveryAdmission(limit: int, gate: AdmissionGate) =
 type internal AttachmentTransferAdmission() =
     inherit DeliveryAdmission(AdmissionPolicy.attachmentTransfers, AdmissionGate.AttachmentTransfer)
 
-/// Each principal's upload bytes, charged as an upload is admitted: a full budget refills at
-/// uploadBytesPerHour up to uploadBurstBytes. Full budgets are forgotten, so only principals that
-/// uploaded within the last refill period are retained.
-type internal UploadBudget(elapsed: unit -> TimeSpan) =
+/// Each principal's bytes over time: a full budget holds burstBytes and refills at bytesPerHour.
+/// One admission costs its bytes, or minimumCharge when that is more. Full budgets are forgotten, so
+/// only principals charged within the last refill period are retained.
+type internal ByteBudget
+    (bytesPerHour: int64, burstBytes: int64, minimumCharge: int64, elapsed: unit -> TimeSpan) =
     let sync = obj ()
     let mutable budgets: Map<PrincipalKey, float * TimeSpan> = Map.empty
-    let rate = float AdmissionPolicy.uploadBytesPerHour / 3600.
-    let burst = float AdmissionPolicy.uploadBurstBytes
+    let rate = float bytesPerHour / 3600.
+    let burst = float burstBytes
 
     let available now (bytes, at: TimeSpan) =
         min burst (bytes + (now - at).TotalSeconds * rate)
 
-    new() =
-        let started = Diagnostics.Stopwatch.GetTimestamp()
-        UploadBudget(fun () -> Diagnostics.Stopwatch.GetElapsedTime started)
+    let current now principal =
+        Map.tryFind principal budgets
+        |> Option.map (available now)
+        |> Option.defaultValue burst
 
-    /// Charges bytes, or returns the whole seconds until the budget holds them.
+    let cost bytes =
+        if bytes < 0L || bytes > burstBytes then
+            invalidArg (nameof bytes) "One admission lies within one budget."
+
+        float (max bytes minimumCharge)
+
+    let secondsUntil now principal cost =
+        match cost - current now principal with
+        | missing when missing > 0. -> Some(int64 (ceil (missing / rate)))
+        | _ -> None
+
+    /// The whole seconds until the budget holds the bytes; None when it holds them now.
+    member _.SecondsUntil(principal: PrincipalKey, bytes: int64) =
+        let cost = cost bytes
+        lock sync (fun () -> secondsUntil (elapsed ()) principal cost)
+
+    /// Charges the bytes, or returns the whole seconds until the budget holds them.
     member _.TryCharge(principal: PrincipalKey, bytes: int64) =
-        if bytes < 0L || bytes > AdmissionPolicy.uploadBurstBytes then
-            invalidArg (nameof bytes) "An upload charge lies within one budget."
+        let cost = cost bytes
 
         lock sync (fun () ->
             let now = elapsed ()
 
-            budgets <- budgets |> Map.filter (fun _ budget -> available now budget < burst)
-
-            let current =
-                Map.tryFind principal budgets
-                |> Option.map (available now)
-                |> Option.defaultValue burst
-
-            if current >= float bytes then
-                let remaining = current - float bytes
-
+            match secondsUntil now principal cost with
+            | Some seconds -> Error seconds
+            | None ->
                 budgets <-
-                    if remaining < burst then
-                        Map.add principal (remaining, now) budgets
-                    else
-                        Map.remove principal budgets
+                    budgets
+                    |> Map.add principal (current now principal - cost, now)
+                    |> Map.filter (fun _ budget -> available now budget < burst)
 
-                Ok()
-            else
-                Error(int64 (ceil ((float bytes - current) / rate))))
+                Ok())
 
     member _.Retained = lock sync (fun () -> budgets.Count)
+
+    static member internal Clock() =
+        let started = Diagnostics.Stopwatch.GetTimestamp()
+        fun () -> Diagnostics.Stopwatch.GetElapsedTime started
+
+/// The attachment bytes one principal uploads.
+type internal UploadBudget(elapsed) =
+    inherit
+        ByteBudget(
+            AdmissionPolicy.uploadBytesPerHour,
+            AdmissionPolicy.uploadBurstBytes,
+            0L,
+            elapsed
+        )
+
+    new() = UploadBudget(ByteBudget.Clock())
+
+/// The request bytes of the changes one principal executes, uploads included.
+type internal ChangeBudget(elapsed) =
+    inherit
+        ByteBudget(
+            AdmissionPolicy.changeBytesPerHour,
+            AdmissionPolicy.changeBurstBytes,
+            AdmissionPolicy.minimumChangeBytes,
+            elapsed
+        )
+
+    new() = ChangeBudget(ByteBudget.Clock())
 
 type internal CsvDeliveryAdmission() =
     inherit DeliveryAdmission(AdmissionPolicy.csvDeliveries, AdmissionGate.CsvDelivery)

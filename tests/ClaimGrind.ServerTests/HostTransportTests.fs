@@ -149,6 +149,59 @@ let identityOutage =
         "current browser sessions and local logout work during an issuer outage"
         (async { do! check () |> Async.AwaitTask })
 
+/// Only an executed change is charged, and a change its budget cannot hold is refused before it runs.
+let private changeBudget () =
+    task {
+        use host = new Host(true)
+        let! status, _ = host.Login()
+        Expect.equal status 200 "Synthetic cookie login"
+        let! token = host.Token()
+        let budget = host.Services.GetRequiredService<ChangeBudget>()
+
+        let principal =
+            PrincipalKey.human oidc.Issuer.AbsoluteUri "synthetic-human"
+            |> Result.defaultWith (string >> failtest)
+
+        let! refused, _ =
+            host.Call(
+                "operation.execute",
+                body "operation.execute",
+                token,
+                fingerprint = String.replicate 64 "0"
+            )
+
+        Expect.equal refused 409 "A contract mismatch refuses the change"
+
+        for endpoint in [ "operation.preview"; "context" ] do
+            let! status, _ = host.Call(endpoint, body endpoint, token)
+            Expect.equal status 200 endpoint
+
+        Expect.equal budget.Retained 0 "Refused changes, reviews and reads are not charged"
+        let! executed, _ = host.Call("operation.execute", body "operation.execute", token)
+        Expect.equal executed 200 "A change within the budget runs"
+        Expect.equal budget.Retained 1 "An executed change is charged"
+
+        for charge in [ 65_536L; 1L ] do
+            while budget.TryCharge(principal, charge) = Ok() do
+                ()
+
+        let before = host.HandlerStub.Inputs.Length
+        // Insignificant whitespace is part of the body, so this change costs 60,000 bytes.
+        let command = body "operation.execute"
+        let large = Array.append command (Array.create (60_000 - command.Length) (byte ' '))
+        use! response = host.CallResponse("operation.execute", large, token)
+        Expect.equal (int response.StatusCode) 429 "A change over the budget is refused"
+        let advised = string response.Headers.RetryAfter |> int
+
+        // At most the minimum charge was left: 60,000 bytes at 18,641.35 a second take 3.2 seconds.
+        Expect.isTrue (advised = 3 || advised = 4) $"The refusal names its wait, not {advised}"
+
+        Expect.equal
+            host.HandlerStub.Inputs.Length
+            before
+            "The refused change never reached the core"
+    }
+
 let private handshakeRefusals () =
     loggedIn true (fun host token ->
         task {
@@ -682,6 +735,9 @@ let tests =
             testCase
                 "matching contract dispatches; missing and different contracts never dispatch"
                 handshakeRefusals
+            testCaseAsync
+                "a change over its principal's budget is refused before it runs"
+                (async { do! changeBudget () |> Async.AwaitTask })
             testCase
                 "antiforgery, shapes, methods and literal paths have refusing controls"
                 gateRefusals

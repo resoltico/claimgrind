@@ -30,10 +30,7 @@ module internal RouteSupport =
         HttpHeaders.noStore context
         HttpBody.closeIfDeclaredOverTransportLimit context
 
-        if
-            reason = HostFailureReason.RateLimited
-            && not (context.Response.Headers.ContainsKey "Retry-After")
-        then
+        if reason = HostFailureReason.RateLimited then
             context.Response.Headers.RetryAfter <- "1"
 
         if reason = HostFailureReason.ContractMismatch then
@@ -51,8 +48,9 @@ module internal RouteSupport =
 
     /// A rate refusal whose budget holds the request again after the given whole seconds.
     let rateLimitedFor (context: HttpContext) (seconds: int64) =
+        let refusal = failure context HostFailureReason.RateLimited None
         context.Response.Headers.RetryAfter <- string (max 1L seconds)
-        failure context HostFailureReason.RateLimited None
+        refusal
 
     let private inputProblem context details =
         failure context HostFailureReason.InputInvalid (Some details)

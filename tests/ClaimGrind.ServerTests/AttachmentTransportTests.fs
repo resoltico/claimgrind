@@ -989,7 +989,7 @@ let private maximumKestrelFrame () =
         let invoke
             (principal: PrincipalKey)
             (_: CancellationToken)
-            (action: ServiceContext -> Task<Result<RouteReply, HostFailureReason>>)
+            (action: ServiceContext -> Task<Result<RouteReply, IResult>>)
             =
             task {
                 let! accepted = action (stub.InvocationContext principal)
@@ -1563,7 +1563,27 @@ let private hostTransfer () =
             HttpStatusCode.Conflict
             "Installation mismatch is refused before the transfer"
 
+        let uploads = host.Services.GetRequiredService<UploadBudget>()
+        let changes = host.Services.GetRequiredService<ChangeBudget>()
+
+        Expect.equal
+            (uploads.Retained, changes.Retained)
+            (0, 0)
+            "Cancelled, competing and misdirected uploads are not charged"
+
         let! mismatchStatus, mismatchBytes = upload operation "xyz" database.InstallationId
+
+        Expect.equal
+            (uploads.Retained, changes.Retained)
+            (1, 1)
+            "An executed upload is charged as an upload and as a change"
+
+        // The body declared no length. Charged the largest upload, the budget would need 35 seconds
+        // to hold this again.
+        Expect.equal
+            (uploads.SecondsUntil(actor, 293_649_856L))
+            None
+            "The charge is the file's bytes, not the largest upload"
 
         Expect.equal
             mismatchStatus

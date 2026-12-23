@@ -199,14 +199,15 @@ let private loginFrom (host: Host) (subject: string) (address: string) =
 
 let private login host subject = loginFrom host subject ""
 
-let private send
+/// Sends a request and returns its status, the Retry-After it advises and its body.
+let private sendAdvised
     (host: Host)
     (cookie: Cookie)
     (installation: Guid)
     (endpoint: string)
     (body: HttpContent)
     (cancellation: CancellationToken)
-    : Task<int * byte array> =
+    : Task<int * TimeSpan option * byte array> =
     task {
         use request = new HttpRequestMessage(HttpMethod.Post, "/api/" + endpoint)
         request.Headers.Add("Cookie", cookie.Value)
@@ -222,7 +223,20 @@ let private send
         request.Content <- body
         use! response = host.Client.SendAsync(request, cancellation)
         let! bytes = response.Content.ReadAsByteArrayAsync()
-        return int response.StatusCode, bytes
+
+        let advised =
+            Option.ofObj response.Headers.RetryAfter
+            |> Option.bind (_.Delta >> Option.ofNullable)
+
+        return int response.StatusCode, advised, bytes
+    }
+
+let private send host cookie installation endpoint body cancellation =
+    task {
+        let! status, _, bytes =
+            sendAdvised host cookie installation endpoint body cancellation
+
+        return status, bytes
     }
 
 let private json text =
@@ -826,6 +840,88 @@ let private qualify () =
 
         })
 
+/// A batch that has drained its change budget is slowed, not broken: each refusal names a wait the
+/// shipped clients take before their one resend, the resend is accepted, and every change is
+/// recorded exactly once.
+let private drainedBatch () =
+    withPressureHost (fun database fixture _ host _ _ ->
+        task {
+            let! batch = loginFrom host "normal-reader" "127.0.0.3"
+            let budget = host.Services.GetRequiredService<ChangeBudget>()
+
+            let principal =
+                PrincipalKey.human oidc.Issuer.AbsoluteUri "normal-reader"
+                |> Result.defaultWith (string >> failtest)
+
+            for charge in [ 65_536L; 1L ] do
+                while budget.TryCharge(principal, charge) = Ok() do
+                    ()
+
+            let notes = 60
+            let mutable refusals = 0
+
+            for number in 1..notes do
+                let source =
+                    Submissions.create
+                        "note.add"
+                        (id fixture (2000 + number))
+                        (Binding.NoteNew(caseTarget fixture "PRESSURE-CASE"))
+                        (Map.ofList
+                            [
+                                TaskInputId.Target InputTarget.NoteText,
+                                SubmissionValue.Text $"Batch {number}"
+                            ])
+                    |> Codec.encode OperationSubmissionCodecs.submission
+                    |> Encoding.UTF8.GetString
+
+                let write () =
+                    sendAdvised
+                        host
+                        batch
+                        fixture.InstallationId
+                        "operation.execute"
+                        (json source)
+                        CancellationToken.None
+
+                match! write () with
+                | 200, _, _ -> ()
+                | 429, Some(advised: TimeSpan), _ ->
+                    refusals <- refusals + 1
+
+                    Expect.isLessThanOrEqual
+                        advised
+                        (TimeSpan.FromSeconds 5.)
+                        "Clients resend after the named wait"
+
+                    do! Task.Delay advised
+                    let! resent, _, body = write ()
+
+                    Expect.equal
+                        resent
+                        200
+                        $"The resend is accepted: {Encoding.UTF8.GetString body}"
+                | status, _, body ->
+                    failtestf "A batch write returned %d: %s" status (Encoding.UTF8.GetString body)
+
+            Expect.isGreaterThan refusals 0 "The drained budget slows the batch"
+
+            use! connection = database.SuperuserSource.OpenConnectionAsync()
+
+            use command =
+                new NpgsqlCommand(
+                    "SELECT count(*), count(DISTINCT text) FROM claimgrind.notes WHERE text LIKE 'Batch %'",
+                    connection
+                )
+
+            use! reader = command.ExecuteReaderAsync()
+            let! _ = reader.ReadAsync()
+
+            Expect.equal
+                (reader.GetInt64 0, reader.GetInt64 1)
+                (int64 notes, int64 notes)
+                "Every change is recorded exactly once"
+        })
+
 let private nearestRank (values: float array) (fraction: float) =
     let sorted = Array.sort values
     sorted[max 0 (int (ceil (fraction * float sorted.Length)) - 1)]
@@ -967,6 +1063,9 @@ let tests =
             testCaseAsync
                 "PostgreSQL HTTP pressure isolates principals and recovery through slow bodies and ignored provider cancellation"
                 (async { do! qualify () |> Async.AwaitTask })
+            testCaseAsync
+                "a batch over its change budget is slowed and records every change once"
+                (async { do! drainedBatch () |> Async.AwaitTask })
             testCaseAsync
                 "opt-in principal write fairness"
                 (async { do! fairness () |> Async.AwaitTask })
