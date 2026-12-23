@@ -221,13 +221,68 @@ let private signalled () =
                     ))
                         .ConnectionString
 
-            let signalThrough connection (late: bool) signal (delay: TimeSpan) =
+            /// How the server ended a backend's lock wait, from its own log: the cause it names and the
+            /// time from the statement's start, both on the server's clock. Absent when the server
+            /// logged no cancellation for that backend.
+            let waitEnd (pid: int) (statementStart: DateTime) (since: DateTime) =
                 task {
+                    let marker = $" [{pid}] ERROR:  canceling statement due to "
+                    let timer = Stopwatch.StartNew()
+                    let mutable found = None
+
+                    // The container's log may trail the reply by a moment.
+                    while found.IsNone && timer.Elapsed < TimeSpan.FromSeconds 5. do
+                        let! logs =
+                            database.Container.GetLogsAsync(
+                                since,
+                                DateTime.UtcNow.AddMinutes 1.,
+                                false,
+                                token
+                            )
+
+                        let struct (standard, errors) = logs
+
+                        found <-
+                            (standard + "\n" + errors).Split('\n')
+                            |> Array.tryFind (fun line ->
+                                line.Contains(marker, StringComparison.Ordinal))
+
+                        if found.IsNone then
+                            do! Task.Delay 100
+
+                    return
+                        found
+                        |> Option.map (fun line ->
+                            let at = line.IndexOf(marker, StringComparison.Ordinal)
+                            let stamp = line.Substring(0, at)
+
+                            let logged =
+                                match
+                                    DateTime.TryParseExact(
+                                        stamp,
+                                        "yyyy-MM-dd HH:mm:ss.fff 'UTC'",
+                                        Globalization.CultureInfo.InvariantCulture,
+                                        Globalization.DateTimeStyles.AdjustToUniversal
+                                        ||| Globalization.DateTimeStyles.AssumeUniversal
+                                    )
+                                with
+                                | true, value -> value
+                                | false, _ -> failtestf "Unreadable server log time: %s" line
+
+                            line.Substring(at + marker.Length).Trim(), logged - statementStart)
+                }
+
+            /// Signals the owner process during its lock wait, or with `held`, never: it waits for the
+            /// process to answer by itself. The wait's cause and length come from the server alone.
+            let signalThrough connection (late: bool) (held: bool) signal (delay: TimeSpan) =
+                task {
+                    let since = DateTime.UtcNow.AddSeconds -5.
+
                     let! before =
                         InstallationStatus.read database.AdminSource database.MasterKey token
 
                     use! holder = database.OwnerSource.OpenConnectionAsync()
-                    use! held = holder.BeginTransactionAsync()
+                    use! holding = holder.BeginTransactionAsync()
                     let! _ = Transactions.head holder token
 
                     let config =
@@ -257,12 +312,14 @@ let private signalled () =
                         let timer = Stopwatch.StartNew()
                         // How long the child had already waited when the wait was first seen.
                         let mutable waited = None
+                        // The child's backend and when its statement began, on the server's clock.
+                        let mutable backend = None
 
                         while waited.IsNone && timer.Elapsed < TimeSpan.FromSeconds 10. do
                             let! rows =
                                 DatabaseSession.rows
                                     monitor
-                                    "SELECT EXTRACT(EPOCH FROM clock_timestamp()-query_start)::float8 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%claimgrind.lock_ledger_head()%'"
+                                    "SELECT EXTRACT(EPOCH FROM clock_timestamp()-query_start)::float8, pid, EXTRACT(EPOCH FROM query_start)::float8 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%claimgrind.lock_ledger_head()%'"
                                     [||]
                                     token
 
@@ -270,6 +327,14 @@ let private signalled () =
                             | row :: _ ->
                                 waited <-
                                     Some(TimeSpan.FromSeconds(DatabaseSession.value<float> 0 row))
+
+                                backend <-
+                                    Some(
+                                        DatabaseSession.value<int> 1 row,
+                                        DateTime.UnixEpoch.AddSeconds(
+                                            DatabaseSession.value<float> 2 row
+                                        )
+                                    )
                             | [] -> do! Task.Delay 20
 
                         let waited =
@@ -277,6 +342,7 @@ let private signalled () =
                             |> Option.defaultWith (fun () ->
                                 failtest "The published command reached real work before COMMIT")
 
+                        let pid, statementStart = backend |> Option.get
                         let sinceSeen = Stopwatch.StartNew()
 
                         if delay > TimeSpan.Zero then
@@ -285,16 +351,27 @@ let private signalled () =
                         if late then
                             link.Arm()
 
-                        let kill = ProcessStartInfo("/bin/kill", UseShellExecute = false)
-                        kill.ArgumentList.Add("-" + signal)
-                        kill.ArgumentList.Add(string child.Id)
+                        let! delivered =
+                            task {
+                                if held then
+                                    return false
+                                else
+                                    let kill =
+                                        ProcessStartInfo("/bin/kill", UseShellExecute = false)
 
-                        use sender =
-                            Process.Start(kill)
-                            |> Option.ofObj
-                            |> Option.defaultWith (fun () -> failtest "Signal sender did not start")
+                                    kill.ArgumentList.Add("-" + signal)
+                                    kill.ArgumentList.Add(string child.Id)
 
-                        do! sender.WaitForExitAsync()
+                                    use sender =
+                                        Process.Start(kill)
+                                        |> Option.ofObj
+                                        |> Option.defaultWith (fun () ->
+                                            failtest "Signal sender did not start")
+
+                                    do! sender.WaitForExitAsync()
+                                    return sender.ExitCode = 0
+                            }
+
                         let answered = Stopwatch.StartNew()
                         let sentAfterWait = waited + sinceSeen.Elapsed
                         do! child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds 15.)
@@ -302,7 +379,8 @@ let private signalled () =
                         link.Disarm()
                         let! output = output
                         let! errors = errors
-                        do! held.RollbackAsync()
+                        do! holding.RollbackAsync()
+                        let! ended = waitEnd pid statementStart since
 
                         let! status =
                             InstallationStatus.read database.AdminSource database.MasterKey token
@@ -347,10 +425,11 @@ let private signalled () =
                             {|
                                 SentAfterWait = sentAfterWait
                                 Answered = answered
-                                Delivered = sender.ExitCode = 0
+                                Delivered = delivered
                                 ExitCode = child.ExitCode
                                 Fault = fault
                                 Errors = errors
+                                WaitEnd = ended
                             |}
                     finally
                         link.Disarm()
@@ -359,40 +438,38 @@ let private signalled () =
                             child.Kill(true)
                 }
 
-            let signalOnce = signalThrough connection false
+            let signalOnce = signalThrough connection false false
 
-            /// Signals until one reaches the child well inside the lock timeout, at most 3 times;
-            /// `delays` holds back the signal of the first attempts. Returns the timely attempt
-            /// and the discarded ones.
-            let deliver signal (delays: TimeSpan list) =
-                let rec attempt number discarded =
+            /// Signals until the cancellation, not the lock timeout, ends the server's wait, at
+            /// most 3 times. Which one won is the server's own record, so a child the host delays
+            /// past the lock timeout is discarded whatever it answered. Three discards are a
+            /// failure: a command that no longer cancels on a signal would always lose that race.
+            let deliver signal =
+                let rec attempt number =
                     task {
-                        let delay =
-                            delays |> List.tryItem (number - 1) |> Option.defaultValue TimeSpan.Zero
+                        let! result = signalOnce signal TimeSpan.Zero
 
-                        let! result = signalOnce signal delay
-
-                        if result.SentAfterWait < lateAfter then
-                            return result, List.rev discarded
-                        else
+                        match result.WaitEnd with
+                        | Some(cause, _) when cause = "user request" -> return result
+                        | ended ->
                             printfn
-                                "SIG%s reached the owner process %.0f ms after its lock wait began; discarding attempt %d of 3 (%s)"
+                                "SIG%s sent %.0f ms into the lock wait did not end it (server: %A, reply %s); discarding attempt %d of 3"
                                 signal
                                 result.SentAfterWait.TotalMilliseconds
-                                number
+                                ended
                                 result.Fault
+                                number
 
                             if number = 3 then
                                 return
                                     failtestf
-                                        "SIG%s never reached the owner process within %A"
+                                        "Inconclusive: in 3 attempts SIG%s never ended the lock wait before the lock timeout"
                                         signal
-                                        lateAfter
                             else
-                                return! attempt (number + 1) (result :: discarded)
+                                return! attempt (number + 1)
                     }
 
-                attempt 1 []
+                attempt 1
 
             let expectAnswered
                 signal
@@ -404,6 +481,7 @@ let private signalled () =
                         ExitCode: int
                         Fault: string
                         Errors: string
+                        WaitEnd: (string * TimeSpan) option
                     |})
                 =
                 Expect.isTrue result.Delivered "Applicable POSIX signal delivered"
@@ -425,7 +503,7 @@ let private signalled () =
                     "The production sink reports the cancelled storage attempt"
 
             for signal in [ "INT"; "TERM" ] do
-                let! result, _ = deliver signal []
+                let! result = deliver signal
                 expectCancelled signal result
 
             // A test host started as a background job ignores SIGINT, and so would its children;
@@ -434,36 +512,36 @@ let private signalled () =
 
             try
                 InterruptDisposition.admit ()
-                let! result, _ = deliver "INT" []
+                let! result = deliver "INT"
                 expectCancelled "INT" result
             finally
                 InterruptDisposition.restore ignored
 
-            // Negative control: a first signal held back past the lock timeout is discarded, its
-            // outcome is the retryable UNAVAILABLE, and the retry is cancelled as usual.
-            let! retried, discarded =
-                deliver "INT" [ lockTimeout + TimeSpan.FromMilliseconds 500. ]
+            // Negative control: with no signal the lock timeout ends the wait, on the server's
+            // clock no sooner than lock_timeout, and the outcome is the retryable UNAVAILABLE.
+            let! unsignalled = signalThrough connection false true "INT" TimeSpan.Zero
+            Expect.isFalse unsignalled.Delivered "No signal was sent"
 
-            match discarded with
-            | [ late ] ->
+            match unsignalled.WaitEnd with
+            | Some(cause, waited) ->
+                Expect.equal cause "lock timeout" "The server's lock timeout ended the wait"
+
                 Expect.isGreaterThanOrEqual
-                    late.SentAfterWait
+                    waited
                     lockTimeout
-                    "The held-back signal came after the lock timeout"
+                    "The server waited the whole lock timeout"
+            | None -> failtest "The server logged no end of the lock wait"
 
-                Expect.equal late.ExitCode 3 "A lock timeout uses the public failed exit"
+            Expect.equal unsignalled.ExitCode 3 "A lock timeout uses the public failed exit"
 
-                Expect.equal
-                    late.Fault
-                    "UNAVAILABLE"
-                    $"A signal after the lock timeout finds UNAVAILABLE (stderr: {late.Errors})"
-            | other -> failtestf "Exactly the held-back attempt is discarded: %A" other
-
-            expectCancelled "INT" retried
+            Expect.equal
+                unsignalled.Fault
+                "UNAVAILABLE"
+                $"An unsignalled lock wait finds UNAVAILABLE (stderr: {unsignalled.Errors})"
 
             // The cancellation reaches the database only after the lock timeout ended the wait. The
             // operator asked to stop before that outcome, so the reply is still the cancellation.
-            let! delivered = signalThrough linked true "INT" TimeSpan.Zero
+            let! delivered = signalThrough linked true false "INT" TimeSpan.Zero
             Expect.isLessThan delivered.SentAfterWait lateAfter "The signal came early in the wait"
             // The provider never got to report the storage attempt: the process answered first.
             expectAnswered "INT" delivered
