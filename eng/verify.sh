@@ -265,7 +265,8 @@ frontend() {
   build_frontend
 }
 
-workflows() {
+# The body is a subshell, so its exit trap removes the scripts however the checks end.
+workflows() (
   local script action_scripts
   local -a scripts=()
   for script in eng/*.sh eng/hooks/* deployment/*.sh; do
@@ -273,22 +274,20 @@ workflows() {
   done
   python3 eng/test_ci.py
   # actionlint reads workflow steps only, so composite actions' scripts are written out to be
-  # linted as well; the linter must also reject the control.
+  # linted as well; the linter must also find the control's defect.
   action_scripts="$(mktemp -d)"
+  trap 'rm -rf -- "${action_scripts}"' EXIT
   mkdir "${action_scripts}/actions" "${action_scripts}/control"
   python3 eng/action_scripts.py "${action_scripts}/actions" .github/actions/*/action.yml
   python3 eng/action_scripts.py "${action_scripts}/control" eng/gate-controls/apostrophe-in-quoted-script.yml
-  local status=0
   docker run --rm --label claimgrind.workflow-check=actionlint -v "${PWD}:/repo:ro" -v "${action_scripts}:/action-scripts:ro" \
     -w /repo --entrypoint /bin/sh \
     rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
-    -ec 'if shellcheck /action-scripts/control/*.sh >/dev/null; then
-           echo "shellcheck accepted the composite-action control" >&2; exit 1
+    -ec 'if ! shellcheck /action-scripts/control/*.sh | grep -q SC1011; then
+           echo "shellcheck did not find the composite-action control'"'"'s defect" >&2; exit 1
          fi
-         shellcheck "$@" /action-scripts/actions/*.sh; exec actionlint -color' workflow-lint "${scripts[@]}" || status=$?
-  rm -rf -- "${action_scripts}"
-  return "${status}"
-}
+         shellcheck "$@" /action-scripts/actions/*.sh; exec actionlint -color' workflow-lint "${scripts[@]}"
+)
 
 integration() {
   postgres

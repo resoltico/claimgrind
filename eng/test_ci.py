@@ -65,8 +65,18 @@ class ActionScriptTests(unittest.TestCase):
             ("      run: true", "      run: 'true'"),
             ("      shell: bash\n      run: true", "      shell: sh\n      run: true"),
             ("      shell: bash\n      run: true", "      run: true"),
+            ("      run: true", '      "run": true'),
+            ("      run: true", "      run : true"),
+            ("      run: true", "      run: echo one\n        two"),
+            ("      run: true", "      run: echo one\n\n        two"),
+            ("    - name: After\n      shell: bash\n      run: true", "    - {shell: bash, run: true}"),
+            (
+                "    - name: After\n      shell: bash\n      run: true",
+                "    -   name: After\n        shell: bash\n        run: true",
+            ),
         ]:
             with self.subTest(new=new), self.assertRaises(UnsupportedStep):
+                self.assertIn(old, self.ACTION)
                 run_scripts(self.ACTION.replace(old, new, 1))
 
     def test_every_project_action_step_and_the_control_are_written(self):

@@ -3,9 +3,9 @@ reads workflow steps: actionlint does not open action.yml, and a quoting defect 
 would otherwise reach CI unchecked.
 
 The reader accepts only the forms the project's actions use: `shell: bash` on every step with
-`run:`, and `run:` as a `|` block or a plain one-line value. Anything else is refused, so a step
-is never left out of the check. Expressions become underscores of the same length, as in
-actionlint.
+`run:`, and `run:` as a `|` block or a plain one-line value. Every line at a step's own level must
+be a plain `key:` or a comment. Anything else is refused, so a step is never left out of the check
+or checked in part. Expressions become underscores of the same length, as in actionlint.
 
 Usage: python3 eng/action_scripts.py OUTPUT_DIRECTORY ACTION_FILE...
 """
@@ -15,7 +15,7 @@ import re
 import sys
 
 EXPRESSION = re.compile(r"\$\{\{.*?\}\}")
-KEY = re.compile(r"^(?P<indent> *)(?:- )?(?P<key>[A-Za-z_-]+):(?: (?P<value>.*))?$")
+KEY = re.compile(r"^ *(?P<key>[A-Za-z_-]+):(?: (?P<value>.*))?$")
 
 
 class UnsupportedStep(ValueError):
@@ -60,39 +60,50 @@ def run_scripts(text, source="action.yml"):
         shell = None
         script = None
         run_line = None
+        previous = None
         number = first
         while number <= end:
             line = lines[number - 1]
             if number == first:
                 line = " " * field + line[field:]
+            if number != first and (not line.strip() or line.lstrip(" ").startswith("#")):
+                number += 1
+                continue
+            if number != first and _indent(line) > field:
+                if run_line == previous:
+                    raise UnsupportedStep(f"{source}:{number}: run must not continue on a second line")
+                number += 1
+                continue
             match = KEY.match(line)
-            if match and _indent(line) == field:
-                key, value = match["key"], (match["value"] or "")
-                if key == "shell":
-                    shell = value.strip()
-                elif key == "run":
-                    run_line = number
-                    if value in ("|", "|-"):
-                        body = []
+            if not match or _indent(line) != field:
+                raise UnsupportedStep(f"{source}:{number}: a step may hold only plain keys")
+            previous = number
+            key, value = match["key"], (match["value"] or "")
+            if key == "shell":
+                shell = value.strip()
+            elif key == "run":
+                run_line = number
+                if value in ("|", "|-"):
+                    body = []
+                    number += 1
+                    while number <= end and (
+                        not lines[number - 1].strip() or _indent(lines[number - 1]) > field
+                    ):
+                        body.append(lines[number - 1])
                         number += 1
-                        while number <= end and (
-                            not lines[number - 1].strip() or _indent(lines[number - 1]) > field
-                        ):
-                            body.append(lines[number - 1])
-                            number += 1
-                        while body and not body[-1].strip():
-                            body.pop()
-                        content = [line for line in body if line.strip()]
-                        if not content:
-                            raise UnsupportedStep(f"{source}:{run_line}: an empty run block")
-                        margin = min(_indent(line) for line in content)
-                        script = "\n".join(line[margin:] for line in body) + "\n"
-                        continue
-                    if not value or value[0] in "|>'\"&*!{[" or value.endswith(":"):
-                        raise UnsupportedStep(
-                            f"{source}:{run_line}: run must be a | block or a plain one-line value"
-                        )
-                    script = value + "\n"
+                    while body and not body[-1].strip():
+                        body.pop()
+                    content = [line for line in body if line.strip()]
+                    if not content:
+                        raise UnsupportedStep(f"{source}:{run_line}: an empty run block")
+                    margin = min(_indent(line) for line in content)
+                    script = "\n".join(line[margin:] for line in body) + "\n"
+                    continue
+                if not value or value[0] in "|>'\"&*!{[" or value.endswith(":"):
+                    raise UnsupportedStep(
+                        f"{source}:{run_line}: run must be a | block or a plain one-line value"
+                    )
+                script = value + "\n"
             number += 1
         if run_line is None:
             continue
