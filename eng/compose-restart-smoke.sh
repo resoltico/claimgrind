@@ -295,7 +295,7 @@ verify_database_containers() {
 # The one-shot import loaded the realm and deleted its file; Keycloak neither mounts the import
 # directory nor imports at startup.
 verify_realm_import() {
-  local importer identity outcome
+  local importer identity outcome mounts command
   importer="$("${compose[@]}" ps --all --quiet identity-import)"
   identity="$("${compose[@]}" ps --quiet identity)"
   outcome="$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}} {{.Config.User}}' "${importer}")"
@@ -310,8 +310,9 @@ verify_realm_import() {
     printf 'The realm import left its file and client secrets behind.\n' >&2
     return 1
   fi
-  if docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' "${identity}" | grep -F 'identity-import' \
-      || docker inspect --format '{{json .Config.Cmd}}' "${identity}" | grep -F 'import'; then
+  mounts="$(docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' "${identity}")"
+  command="$(docker inspect --format '{{json .Config.Cmd}}' "${identity}")"
+  if grep -F 'identity-import' <<<"${mounts}" || grep -F 'import' <<<"${command}"; then
     printf 'Keycloak must neither mount the import directory nor import at startup.\n' >&2
     return 1
   fi
@@ -322,19 +323,22 @@ verify_realm_import() {
 # plant a socket even through a writable mount, and the writer starts again. The writer runs as
 # another user than its peer, so it reports no shared user.
 verify_socket_directory() {
-  local writer_uid front_uid gid volume listing
+  local writer_uid front_uid gid volume listing messages attempt
   writer_uid="$(sed -n 's/^CLAIMGRIND_UID=//p' "${config}/compose.env")"
   front_uid="$(sed -n 's/^CLAIMGRIND_FRONT_UID=//p' "${config}/compose.env")"
   gid="$(sed -n 's/^CLAIMGRIND_GID=//p' "${config}/compose.env")"
   volume="${evaluation_project}_writer-socket"
-  if "${compose[@]}" logs writer 2>&1 | grep -F 'PEER_SHARES_WRITER_USER'; then
+  messages="$("${compose[@]}" logs writer 2>&1)"
+  if grep -F 'PEER_SHARES_WRITER_USER' <<<"${messages}"; then
     printf 'The writer must not share its user with its peer.\n' >&2
     return 1
   fi
   "${compose[@]}" stop writer
-  if docker run --rm --pull never --network none --read-only --user "${front_uid}:${gid}" \
-      --mount "type=volume,source=${volume},target=/socket,volume-nocopy" \
-      --entrypoint /bin/sh "${postgres_image}" -c ': >/socket/writer.sock' 2>/dev/null; then
+  attempt="$(docker run --rm --pull never --network none --read-only --user "${front_uid}:${gid}" \
+    --mount "type=volume,source=${volume},target=/socket,volume-nocopy" \
+    --entrypoint /bin/sh "${postgres_image}" \
+    -c 'if (: >/socket/writer.sock) 2>/dev/null; then echo planted; else echo refused; fi')"
+  if [[ "${attempt}" != refused ]]; then
     printf 'The front account planted a socket in the writer socket directory.\n' >&2
     return 1
   fi
@@ -352,18 +356,18 @@ verify_socket_directory() {
 
 # The front runs as its own user with no storage login, key, key ring or identity secret.
 verify_front_isolation() {
-  local web front_uid web_user
+  local web front_uid web_user settings mounts
   web="$("${compose[@]}" ps --quiet web)"
   front_uid="$(sed -n 's/^CLAIMGRIND_FRONT_UID=//p' "${config}/compose.env")"
   web_user="$(docker inspect --format '{{.Config.User}}' "${web}")"
   [[ "${web_user}" == "${front_uid}:"* ]]
-  if docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "${web}" \
-      | grep -E '^CLAIMGRIND_(CONNECTION|WITNESS_CONNECTION|DATA_KEY|LEDGER_KEY|OIDC_CLIENT_SECRET|DIGEST_SMTP_CREDENTIALS)_FILE=|^CLAIMGRIND_WEB_KEY_RING_DIRECTORY='; then
+  settings="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "${web}")"
+  if grep -E '^CLAIMGRIND_(CONNECTION|WITNESS_CONNECTION|DATA_KEY|LEDGER_KEY|OIDC_CLIENT_SECRET|DIGEST_SMTP_CREDENTIALS)_FILE=|^CLAIMGRIND_WEB_KEY_RING_DIRECTORY=' <<<"${settings}"; then
     printf 'The Web front was given a secret setting.\n' >&2
     return 1
   fi
-  if docker inspect --format '{{range .Mounts}}{{println .Destination}}{{end}}' "${web}" \
-      | grep -Ev '^(/etc/claimgrind/front|/run/claimgrind-writer|/tmp)?$'; then
+  mounts="$(docker inspect --format '{{range .Mounts}}{{println .Destination}}{{end}}' "${web}")"
+  if grep -Ev '^(/etc/claimgrind/front|/run/claimgrind-writer|/tmp)?$' <<<"${mounts}"; then
     printf 'The Web front mounts more than its certificate and the writer socket.\n' >&2
     return 1
   fi
