@@ -1,6 +1,6 @@
 name: ${CLAIMGRIND_COMPOSE_PROJECT:?Use the generated compose.env}
 
-# Every service bounds its log: the front and the identity provider write a line for each request
+# Every service bounds its log: the front, the writer and the identity provider also log requests
 # they refuse, and Docker's usual default driver keeps every line for the life of the container.
 x-logging: &bounded-log
   driver: json-file

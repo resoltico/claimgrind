@@ -1180,14 +1180,15 @@ sensitive when preparing support reports.
 
 ### Container log rotation
 
-Rotate the logs of every container, or they fill the host's disk. The front, the identity provider
-and the streaming edge write a line for each request, also for one they refuse, so log size follows
-the requests that reach them and not the number of accounts. The evaluation Compose stack keeps at
+Rotate the logs of every container, or they can fill the host's disk. The front, the writer, the
+identity provider and the streaming edge also log requests they refuse, so log size follows the
+requests that reach them and not the number of accounts. The evaluation Compose stack keeps at
 most five files of 10 MB for each service. The production and streaming Compose files set no logging
 driver, so that yours applies. Docker's default, `json-file`, does not rotate: set `max-size` and
 `max-file` in the daemon's `log-opts`, or use a driver that rotates or forwards. Containers keep the
-settings they were created with, so recreate them after a change. Rotation drops the oldest lines;
-forward the logs you must keep, such as [security events](#continuous-verification).
+settings they were created with, so recreate them after a change. Rotation drops the oldest lines,
+and at a high request rate a small limit can keep only seconds. Forward the logs you must keep, such
+as the writer's [security events](#continuous-verification), to another system.
 
 ## Erasure limits
 
