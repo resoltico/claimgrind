@@ -137,7 +137,7 @@ let private digestWith
     ReadModelDigest.compute
         mac
         state.Head
-        (ResidentReadModel.build (ResidentKeys.ofCipher database.Cipher) families people)
+        (ResidentReadModel.build (ResidentKeys.ofCipher database.Cipher) 4 families people)
 
 let private digest (database: PostgresFixture.Database) (state: Replay.Scan) families people =
     use mac = database.Cipher.ReadModelMac()
@@ -155,7 +155,7 @@ let private everyDegreeDigestsAlike (database: PostgresFixture.Database) =
         let families, people = rows serial
 
         let model =
-            ResidentReadModel.build (ResidentKeys.ofCipher database.Cipher) families people
+            ResidentReadModel.build (ResidentKeys.ofCipher database.Cipher) 4 families people
 
         let expected = digest database serial families people
 
@@ -188,6 +188,21 @@ let private everyDegreeDigestsAlike (database: PostgresFixture.Database) =
                 (digest database concurrent families people)
                 expected
                 $"The same digest at degree {degree} with {pages} pages ahead"
+
+        for buildDegree in [ 1; 8 ] do
+            use mac = database.Cipher.ReadModelMac()
+
+            Expect.equal
+                (ReadModelDigest.compute
+                    mac
+                    serial.Head
+                    (ResidentReadModel.build
+                        (ResidentKeys.ofCipher database.Cipher)
+                        buildDegree
+                        families
+                        people))
+                expected
+                $"The same digest when the search texts are indexed on {buildDegree} threads"
 
         let reversed = ResidentReadModel(ResidentKeys.ofCipher database.Cipher)
 
@@ -230,7 +245,7 @@ let private matchesProjection (database: PostgresFixture.Database) =
         let families, people = rows serial
 
         let model =
-            ResidentReadModel.build (ResidentKeys.ofCipher database.Cipher) families people
+            ResidentReadModel.build (ResidentKeys.ofCipher database.Cipher) 4 families people
 
         let query sql =
             DatabaseSession.read database.RuntimeSource token (fun connection ->
@@ -496,7 +511,7 @@ let private perturbationsChangeTheDigest (database: PostgresFixture.Database) =
             "A case's search text, with the same pieces"
 
         let model =
-            ResidentReadModel.build (ResidentKeys.ofCipher database.Cipher) families people
+            ResidentReadModel.build (ResidentKeys.ofCipher database.Cipher) 4 families people
 
         let current () =
             use mac = database.Cipher.ReadModelMac()
@@ -505,7 +520,11 @@ let private perturbationsChangeTheDigest (database: PostgresFixture.Database) =
         let intact = current ()
         Expect.equal intact expected "The same model digests alike"
 
-        (model.CaseSearch.Postings.Values |> Seq.find (fun posting -> posting.Count > 1)).RemoveAt 0
+        (let posting =
+            model.CaseSearch.Postings.Values |> Seq.find (fun posting -> posting.Count > 1) in
+
+         posting.Remove(Seq.head posting))
+        |> ignore
 
         Expect.notEqual (current ()) intact "A posting that disagrees with the texts"
 

@@ -378,7 +378,12 @@ type internal ResidentReadModel(keys: ResidentKeys) =
 
     /// The one apply step for a family, bulk or live. A delta carries the whole case row and the
     /// child rows it changes.
-    member _.ApplyFamily(delta: FamilyProjectionDelta) =
+    member this.ApplyFamily(delta: FamilyProjectionDelta) =
+        let struct (ordinal, owner, texts) = this.ApplyRows delta
+        caseSearch.Set(ordinal, owner, texts)
+
+    /// Applies the family's rows and returns the case's search texts, which the caller indexes.
+    member internal _.ApplyRows(delta: FamilyProjectionDelta) =
         let row = ReadModelRows.case delta
 
         match caseOrdinals.TryGetValue row.CaseId with
@@ -388,15 +393,13 @@ type internal ResidentReadModel(keys: ResidentKeys) =
         let ordinal = Ordinals.upsert caseOrdinals cases row.CaseId row
         caseOrders.Insert ordinal
 
-        caseSearch.Set(
-            ordinal,
-            row.CaseId,
-            Array.choose id [| delta.Index.SearchText; delta.Index.WorkSearchText |]
-        )
-
         for reminder in delta.Reminders do
             let row = ReadModelRows.reminder delta.Snapshot.CaseId reminder
             Ordinals.upsert reminderOrdinals reminders row.ReminderId row |> ignore
+
+        struct (ordinal,
+                row.CaseId,
+                Array.choose id [| delta.Index.SearchText; delta.Index.WorkSearchText |])
 
     /// The one apply step for a person. A person's projection carries all of its grants.
     member _.ApplyPerson(person: PersonProjection) =
@@ -438,15 +441,22 @@ type internal ResidentReadModel(keys: ResidentKeys) =
 
 module internal ResidentReadModel =
     /// The model of a whole verified history, from the rows the fold's finish step compares.
+    /// `degree` bounds the threads that index the search texts; the model is the same at every
+    /// degree.
     let build
         keys
+        degree
         (families: Map<CaseId, FamilyProjectionDelta>)
         (people: Map<'person, PersonProjection>)
         =
         let model = ResidentReadModel keys
+        let texts = Array.zeroCreate families.Count
 
         for family in families.Values do
-            model.ApplyFamily family
+            let struct (ordinal, owner, caseTexts) = model.ApplyRows family
+            texts[ordinal] <- struct (owner, caseTexts)
+
+        model.CaseSearch.Load(texts, degree)
 
         for person in people.Values do
             model.ApplyPerson person

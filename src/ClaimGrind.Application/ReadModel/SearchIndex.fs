@@ -2,6 +2,8 @@ namespace ClaimGrind.Application.ReadModel
 
 open System
 open System.Collections.Generic
+open System.Runtime.InteropServices
+open System.Threading.Tasks
 open System.IO
 open System.Text
 open ClaimGrind.Application.Storage
@@ -63,6 +65,244 @@ module internal SearchPieces =
         texts
         |> Array.exists (fun text -> text.Contains(query, StringComparison.Ordinal))
 
+/// A sorted set of ordinals stored compactly: blocks of up to `BlockLimit` ordinals, each block's
+/// first ordinal kept in a head array for lookup and the rest as unsigned LEB128 gaps. Membership
+/// is a binary search over the heads and a scan of one block; a change re-encodes one block, and
+/// an ordinal past the last one, as a bulk build adds them, is appended without decoding.
+[<Sealed>]
+type internal Posting() =
+    static let BlockLimit = 256
+
+    let mutable heads: int array = Array.zeroCreate 1
+    let mutable counts: int array = Array.zeroCreate 1
+    let mutable lengths: int array = Array.zeroCreate 1
+    let mutable blocks: byte array array = Array.create 1 Array.empty
+    let mutable blockCount = 0
+    let mutable count = 0
+    let mutable last = -1
+
+    static let write (target: byref<byte array>) (length: int) (gap: uint32) =
+        let mutable gap = gap
+        let mutable at = length
+
+        if target.Length - at < 5 then
+            Array.Resize(&target, max 16 (target.Length * 2))
+
+        while gap >= 0x80u do
+            target[at] <- byte (gap ||| 0x80u)
+            gap <- gap >>> 7
+            at <- at + 1
+
+        target[at] <- byte gap
+        at + 1
+
+    /// Reads the gap at `at` and returns it with the next position.
+    static let read (bytes: byte array) (at: int) =
+        let mutable at = at
+        let mutable gap = 0u
+        let mutable shift = 0
+        let mutable reading = true
+
+        while reading do
+            let value = bytes[at]
+            at <- at + 1
+            gap <- gap ||| (uint32 (value &&& 0x7Fuy) <<< shift)
+            shift <- shift + 7
+            reading <- value &&& 0x80uy <> 0uy
+
+        struct (int gap, at)
+
+    /// The block's ordinals, its head first.
+    let decode block =
+        let bytes = blocks[block]
+        let result = List<int>(counts[block])
+        let mutable current = heads[block]
+        result.Add current
+        let mutable at = 0
+
+        while at < lengths[block] do
+            let struct (gap, next) = read bytes at
+            current <- current + gap
+            at <- next
+            result.Add current
+
+        result
+
+    /// The last block whose head is at most the ordinal, or the first block.
+    let locate ordinal =
+        let mutable low = 0
+        let mutable high = blockCount - 1
+
+        while low < high do
+            let middle = low + (high - low + 1) / 2
+
+            if heads[middle] <= ordinal then
+                low <- middle
+            else
+                high <- middle - 1
+
+        low
+
+    let store block (ordinals: List<int>) =
+        let mutable bytes = Array.zeroCreate<byte>(ordinals.Count * 2)
+        let mutable length = 0
+
+        for index in 1 .. ordinals.Count - 1 do
+            length <- write &bytes length (uint32 (ordinals[index] - ordinals[index - 1]))
+
+        Array.Resize(&bytes, length)
+        heads[block] <- ordinals[0]
+        counts[block] <- ordinals.Count
+        lengths[block] <- length
+        blocks[block] <- bytes
+
+    let insertBlock at =
+        if blockCount = heads.Length then
+            let size = heads.Length * 2
+            Array.Resize(&heads, size)
+            Array.Resize(&counts, size)
+            Array.Resize(&lengths, size)
+            Array.Resize(&blocks, size)
+
+        for array in [ heads; counts; lengths ] do
+            Array.Copy(array, at, array, at + 1, blockCount - at)
+
+        Array.Copy(blocks, at, blocks, at + 1, blockCount - at)
+        blockCount <- blockCount + 1
+
+    let removeBlock at =
+        for array in [ heads; counts; lengths ] do
+            Array.Copy(array, at + 1, array, at, blockCount - at - 1)
+
+        Array.Copy(blocks, at + 1, blocks, at, blockCount - at - 1)
+        blockCount <- blockCount - 1
+        blocks[blockCount] <- Array.empty
+
+    let refreshLast () =
+        last <-
+            if blockCount = 0 then
+                -1
+            else
+                let ordinals = decode (blockCount - 1)
+                ordinals[ordinals.Count - 1]
+
+    member _.Count = count
+
+    /// Scans one block's gaps without allocating.
+    member _.Contains(ordinal: int) =
+        if count = 0 || ordinal < heads[0] || ordinal > last then
+            false
+        else
+            let block = locate ordinal
+            let bytes = blocks[block]
+            let mutable current = heads[block]
+            let mutable at = 0
+
+            while current < ordinal && at < lengths[block] do
+                let struct (gap, next) = read bytes at
+                current <- current + gap
+                at <- next
+
+            current = ordinal
+
+    /// Adds the ordinal; false when it was already present.
+    member _.Add(ordinal: int) =
+        if count = 0 || ordinal > last then
+            let tail = blockCount - 1
+
+            if count = 0 || counts[tail] = BlockLimit then
+                insertBlock blockCount
+                heads[blockCount - 1] <- ordinal
+                counts[blockCount - 1] <- 1
+                lengths[blockCount - 1] <- 0
+                blocks[blockCount - 1] <- Array.empty
+            else
+                lengths[tail] <- write &blocks[tail] lengths[tail] (uint32 (ordinal - last))
+                counts[tail] <- counts[tail] + 1
+
+            last <- ordinal
+            count <- count + 1
+            true
+        else
+            let block = locate ordinal
+            let ordinals = decode block
+            let at = ordinals.BinarySearch ordinal
+
+            if at >= 0 then
+                false
+            else
+                ordinals.Insert(~~~at, ordinal)
+                count <- count + 1
+
+                if ordinals.Count > BlockLimit then
+                    let half = ordinals.Count / 2
+                    insertBlock (block + 1)
+                    store block (ordinals.GetRange(0, half))
+                    store (block + 1) (ordinals.GetRange(half, ordinals.Count - half))
+                else
+                    store block ordinals
+
+                true
+
+    /// Removes the ordinal; false when it was absent.
+    member _.Remove(ordinal: int) =
+        if count = 0 || ordinal < heads[0] || ordinal > last then
+            false
+        else
+            let block = locate ordinal
+            let ordinals = decode block
+            let at = ordinals.BinarySearch ordinal
+
+            if at < 0 then
+                false
+            else
+                ordinals.RemoveAt at
+                count <- count - 1
+
+                if ordinals.Count = 0 then
+                    removeBlock block
+                else
+                    store block ordinals
+
+                if ordinal = last then
+                    refreshLast ()
+
+                true
+
+    /// Drops spare block slots and spare bytes in each block.
+    member _.TrimExcess() =
+        let size = max 1 blockCount
+        Array.Resize(&heads, size)
+        Array.Resize(&counts, size)
+        Array.Resize(&lengths, size)
+        Array.Resize(&blocks, size)
+
+        for block in 0 .. blockCount - 1 do
+            if blocks[block].Length > lengths[block] then
+                Array.Resize(&blocks[block], lengths[block])
+
+    /// The bytes the posting holds, for sizing.
+    member _.Bytes =
+        let mutable total = 20L * int64 heads.Length
+
+        for block in 0 .. blockCount - 1 do
+            total <- total + int64 blocks[block].Length
+
+        total
+
+    member private _.Ordinals =
+        seq {
+            for block in 0 .. blockCount - 1 do
+                yield! decode block
+        }
+
+    interface IReadOnlyCollection<int> with
+        member _.Count = count
+        member this.GetEnumerator() = this.Ordinals.GetEnumerator()
+
+        member this.GetEnumerator() : Collections.IEnumerator =
+            (this.Ordinals :> Collections.IEnumerable).GetEnumerator()
+
 /// What one bounded search request found.
 [<Struct; NoEquality; NoComparison>]
 type internal SearchPage =
@@ -76,7 +316,7 @@ type internal SearchPage =
 /// its postings are recomputed from them when it changes, so no per-document token list is kept.
 [<Sealed>]
 type internal SearchIndex(keys: ResidentKeys) =
-    let postings = Dictionary<UInt128, List<int>>()
+    let postings = Dictionary<UInt128, Posting>()
     let documents = List<byte array | null>()
 
     let tokenOf (piece: string) =
@@ -100,22 +340,24 @@ type internal SearchIndex(keys: ResidentKeys) =
     let tokens (texts: string array) =
         texts |> Seq.collect SearchPieces.ofText |> Seq.distinct |> Seq.map tokenOf
 
+    let seal owner (texts: string array) : byte array | null =
+        if Array.isEmpty texts then
+            null
+        else
+            keys.Seal owner (encode texts)
+
     let add ordinal token =
         match postings.TryGetValue token with
-        | true, posting ->
-            let at = posting.BinarySearch ordinal
-
-            if at < 0 then
-                posting.Insert(~~~at, ordinal)
-        | false, _ -> postings.Add(token, List [ ordinal ])
+        | true, posting -> posting.Add ordinal |> ignore
+        | false, _ ->
+            let posting = Posting()
+            posting.Add ordinal |> ignore
+            postings.Add(token, posting)
 
     let remove ordinal token =
         match postings.TryGetValue token with
         | true, posting ->
-            let at = posting.BinarySearch ordinal
-
-            if at >= 0 then
-                posting.RemoveAt at
+            posting.Remove ordinal |> ignore
 
             if posting.Count = 0 then
                 postings.Remove token |> ignore
@@ -135,11 +377,7 @@ type internal SearchIndex(keys: ResidentKeys) =
         for token in tokens (this.Texts(ordinal, owner)) do
             remove ordinal token
 
-        documents[ordinal] <-
-            if Array.isEmpty texts then
-                null
-            else
-                keys.Seal owner (encode texts)
+        documents[ordinal] <- seal owner texts
 
         for token in tokens texts do
             add ordinal token
@@ -165,7 +403,7 @@ type internal SearchIndex(keys: ResidentKeys) =
                     smallest
                     |> Seq.filter (fun ordinal ->
                         visible ordinal
-                        && others |> List.forall (fun posting -> posting.BinarySearch ordinal >= 0))
+                        && others |> List.forall (fun posting -> posting.Contains ordinal))
 
     /// Whether an ordinal is a candidate for the query, and how many candidates there are at most;
     /// absent when no document holds every piece. No text is unsealed.
@@ -187,8 +425,7 @@ type internal SearchIndex(keys: ResidentKeys) =
 
                 ValueSome(
                     struct ((fun ordinal ->
-                                lists
-                                |> List.forall (fun posting -> posting.BinarySearch ordinal >= 0)),
+                                lists |> List.forall (fun posting -> posting.Contains ordinal)),
                             lists.Head.Count)
                 )
 
@@ -231,6 +468,59 @@ type internal SearchIndex(keys: ResidentKeys) =
             More = more
         }
 
+    /// Fills an empty index with one document per ordinal, in ordinal order. Tokens and seals are
+    /// computed on up to `degree` threads, and each thread appends to the postings of its own
+    /// tokens, so every posting is built in ordinal order and the result is the same at every
+    /// degree. Documents are taken in chunks, so the tokens held at once stay bounded.
+    member _.Load(texts: struct (Guid * string array) array, degree: int) =
+        if documents.Count > 0 || postings.Count > 0 then
+            invalidOp "Only an empty index is loaded."
+
+        let options = ParallelOptions(MaxDegreeOfParallelism = degree)
+        let shards = Array.init degree (fun _ -> Dictionary<UInt128, Posting>())
+        let chunk = 1024
+
+        for first in 0..chunk .. texts.Length - 1 do
+            let count = min chunk (texts.Length - first)
+            let chunkTokens = Array.zeroCreate<UInt128 array> count
+            let chunkSealed = Array.zeroCreate<byte array | null> count
+
+            Parallel.For(
+                0,
+                count,
+                options,
+                fun offset ->
+                    let struct (owner, documentTexts) = texts[first + offset]
+                    chunkTokens[offset] <- tokens documentTexts |> Array.ofSeq
+                    chunkSealed[offset] <- seal owner documentTexts
+            )
+            |> ignore
+
+            Parallel.For(
+                0,
+                degree,
+                options,
+                fun shard ->
+                    let owned = shards[shard]
+
+                    for offset in 0 .. count - 1 do
+                        for token in chunkTokens[offset] do
+                            if int (uint64 token % uint64 degree) = shard then
+                                match owned.TryGetValue token with
+                                | true, posting -> posting.Add(first + offset) |> ignore
+                                | false, _ ->
+                                    let posting = Posting()
+                                    posting.Add(first + offset) |> ignore
+                                    owned.Add(token, posting)
+            )
+            |> ignore
+
+            documents.AddRange chunkSealed
+
+        for shard in shards do
+            for KeyValue(token, posting) in shard do
+                postings.Add(token, posting)
+
     /// Drops the spare capacity a bulk build leaves in each posting; later changes grow only the
     /// postings they touch.
     member _.TrimExcess() =
@@ -239,5 +529,5 @@ type internal SearchIndex(keys: ResidentKeys) =
 
         documents.TrimExcess()
 
-    member _.Postings = postings :> IReadOnlyDictionary<UInt128, List<int>>
+    member _.Postings = postings :> IReadOnlyDictionary<UInt128, Posting>
     member _.Count = documents.Count

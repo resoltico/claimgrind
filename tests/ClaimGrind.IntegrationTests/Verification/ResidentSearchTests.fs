@@ -122,7 +122,7 @@ let private projectionRows (database: PostgresFixture.Database) =
 let private model (database: PostgresFixture.Database) keys =
     task {
         let! families, people, _ = projectionRows database
-        return ResidentReadModel.build keys families people
+        return ResidentReadModel.build keys 4 families people
     }
 
 /// The examination budgets that take each path: candidates sorted into the list order, and a
@@ -441,7 +441,7 @@ let private appliedRowsKeepTheOrders (database: PostgresFixture.Database) =
         do! seedPhrase database 12
         let! families, people, _ = projectionRows database
         let keys = ResidentKeys.ofCipher database.Cipher
-        let model = ResidentReadModel.build keys families people
+        let model = ResidentReadModel.build keys 4 families people
 
         let revised =
             families
@@ -466,6 +466,7 @@ let private appliedRowsKeepTheOrders (database: PostgresFixture.Database) =
         let fresh =
             ResidentReadModel.build
                 keys
+                4
                 (Map.ofList revised
                  |> Map.fold (fun all id family -> Map.add id family all) families)
                 people
@@ -480,7 +481,7 @@ let private appliedRowsKeepTheOrders (database: PostgresFixture.Database) =
 
         Expect.notEqual
             (ids model CaseListOrder.Recent)
-            (ids (ResidentReadModel.build keys families people) CaseListOrder.Recent)
+            (ids (ResidentReadModel.build keys 4 families people) CaseListOrder.Recent)
             "The applied rows moved some case"
     }
 
@@ -536,7 +537,7 @@ let private erasureInPlace (database: PostgresFixture.Database) =
         let subject = opened["erase-a"]
         let! families, people, head = projectionRows database
         let keys = ResidentKeys.ofCipher database.Cipher
-        let bulk = ResidentReadModel.build keys families people
+        let bulk = ResidentReadModel.build keys 4 families people
         let key = CaseId.create subject |> Option.get
         let erasedRow = families[key]
 
@@ -549,7 +550,8 @@ let private erasureInPlace (database: PostgresFixture.Database) =
                     }
             }
 
-        let live = ResidentReadModel.build keys (Map.add key beforeErasure families) people
+        let live =
+            ResidentReadModel.build keys 4 (Map.add key beforeErasure families) people
 
         let finds (model: ResidentReadModel) raw =
             followed
@@ -576,7 +578,7 @@ let private erasureInPlace (database: PostgresFixture.Database) =
 
             Expect.isFalse
                 (model.CaseSearch.Postings.Values
-                 |> Seq.exists (fun posting -> posting.BinarySearch ordinal >= 0))
+                 |> Seq.exists (fun posting -> posting.Contains ordinal))
                 $"{name}: no posting holds the erased case"
 
             Expect.contains (finds model "alp") opened["erase-b"] $"{name}: the other case is found"

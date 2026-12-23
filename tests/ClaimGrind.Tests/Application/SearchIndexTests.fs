@@ -111,6 +111,131 @@ let tests =
                 Expect.equal exact.Matches [ 0; 1 ] "An exact query needs no budget"
                 Expect.isTrue exact.More "More exact matches remain"
 
+            testCase
+                "a compact posting holds the same ordinals as a sorted set under random changes"
+            <| fun () ->
+                let random = Random 20261223
+                let posting = Posting()
+                let expected = Collections.Generic.SortedSet<int>()
+
+                for step in 1..20000 do
+                    // Mostly small gaps, sometimes gaps that need several varint bytes.
+                    let ordinal =
+                        if step % 50 = 0 then
+                            random.Next(0, Int32.MaxValue)
+                        else
+                            random.Next(0, 3000)
+
+                    if random.Next 3 = 0 then
+                        Expect.equal
+                            (posting.Remove ordinal)
+                            (expected.Remove ordinal)
+                            $"Remove {ordinal}"
+                    else
+                        Expect.equal (posting.Add ordinal) (expected.Add ordinal) $"Add {ordinal}"
+
+                    if step % 997 = 0 then
+                        Expect.sequenceEqual
+                            (List.ofSeq posting)
+                            (List.ofSeq expected)
+                            $"Ordinals at step {step}"
+
+                Expect.equal posting.Count expected.Count "Count"
+                Expect.sequenceEqual (List.ofSeq posting) (List.ofSeq expected) "Final ordinals"
+
+                for probe in -1 :: [ 0..3100 ] @ [ Int32.MaxValue - 1 ] do
+                    Expect.equal
+                        (posting.Contains probe)
+                        (expected.Contains probe)
+                        $"Contains {probe}"
+
+                for ordinal in List.ofSeq expected do
+                    posting.Remove ordinal |> ignore
+
+                Expect.equal posting.Count 0 "Emptied"
+                Expect.isEmpty (List.ofSeq posting) "No ordinal is left"
+                Expect.isFalse (posting.Contains 0) "An empty posting holds nothing"
+
+            testCase "a loaded index equals one set document by document, at every degree"
+            <| fun () ->
+                // More documents than one load chunk, some without text, so chunk edges and gaps count.
+                let random = Random 7
+                let alphabet = "abcdeö "
+
+                let texts =
+                    Array.init 2500 (fun ordinal ->
+                        let owner = Guid(ordinal, 0s, 0s, Array.zeroCreate 8)
+
+                        let documentTexts =
+                            if ordinal % 7 = 0 then
+                                Array.empty
+                            else
+                                Array.init (1 + ordinal % 2) (fun _ ->
+                                    String(
+                                        Array.init (random.Next(1, 12)) (fun _ ->
+                                            alphabet[random.Next alphabet.Length])
+                                    ))
+
+                        struct (owner, documentTexts))
+
+                let expected = SearchIndex keys
+
+                for ordinal, struct (owner, documentTexts) in Array.indexed texts do
+                    expected.Set(ordinal, owner, documentTexts)
+
+                let postingsOf (index: SearchIndex) =
+                    index.Postings
+                    |> Seq.map (fun entry -> entry.Key, List.ofSeq entry.Value)
+                    |> Seq.sortBy fst
+                    |> List.ofSeq
+
+                for degree in [ 1; 3 ] do
+                    let loaded = SearchIndex keys
+                    loaded.Load(texts, degree)
+                    Expect.equal loaded.Count expected.Count $"Documents at degree {degree}"
+
+                    Expect.equal
+                        (postingsOf loaded)
+                        (postingsOf expected)
+                        $"Postings at degree {degree}"
+
+                    for ordinal, struct (owner, _) in Array.indexed texts do
+                        Expect.equal
+                            (loaded.Texts(ordinal, owner))
+                            (expected.Texts(ordinal, owner))
+                            $"Texts of {ordinal} at degree {degree}"
+
+            testCase "a compact posting appends after its last ordinal once that is removed"
+            <| fun () ->
+                let posting = Posting()
+
+                for ordinal in 1..10 do
+                    posting.Add ordinal |> ignore
+
+                posting.Remove 10 |> ignore
+                posting.Add 12 |> ignore
+
+                Expect.sequenceEqual
+                    (List.ofSeq posting)
+                    ([ 1..9 ] @ [ 12 ])
+                    "The gap counts from 9"
+
+                Expect.isFalse (posting.Contains 10) "The removed ordinal is gone"
+
+            testCase "a compact posting takes about a byte per close ordinal"
+            <| fun () ->
+                let posting = Posting()
+
+                for ordinal in 0..99999 do
+                    posting.Add(ordinal * 3) |> ignore
+
+                posting.TrimExcess()
+
+                Expect.isLessThan
+                    posting.Bytes
+                    110000L
+                    "Gaps of three take one byte each, heads aside"
+
             testCase "a query longer than three scalars is confirmed on the text"
             <| fun () ->
                 let index = SearchIndex keys
