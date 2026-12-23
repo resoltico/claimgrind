@@ -185,8 +185,8 @@ let tests =
         [
             testCaseAsync
                 "ACTIVE issuer is the configured authenticated people"
-                (activeIssuer () |> Async.AwaitTask)
+                (async { do! activeIssuer () |> Async.AwaitTask })
             testCaseAsync
                 "authenticated requester hints flow through cookie gates into own context and the store boundary"
-                (claimsReachContext () |> Async.AwaitTask)
+                (async { do! claimsReachContext () |> Async.AwaitTask })
         ]
