@@ -87,6 +87,8 @@ and [<RequireQualifiedAccess>] SecurityEventDetail =
     | WitnessOutage of duration: TimeSpan * refused: int64
     /// Why trust in the identity provider was lost.
     | IdentityTrust of IdentityTrustCause
+    /// The person whose stored authority differs from accepted history.
+    | Person of actorId: Guid
 
 
 /// A read snapshot, not a history verification or an all-process drain assertion.

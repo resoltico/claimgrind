@@ -730,7 +730,7 @@ module internal RestoreAdmission =
             match reopen with
             | None ->
                 return!
-                    RegisterMaintenanceStore.change
+                    MaintenanceChanges.change
                         source
                         masterKey
                         (MaintenanceChange.Resume handle)
@@ -743,7 +743,7 @@ module internal RestoreAdmission =
                     return raise (OperatorFaultException OperatorFault.StaleRecoveryPreparation)
                 else
                     return!
-                        RegisterMaintenanceStore.changeForReopen
+                        MaintenanceChanges.changeForReopen
                             source
                             masterKey
                             handle

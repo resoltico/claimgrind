@@ -242,7 +242,7 @@ module internal PersonAcquisition =
             return count
         }
 
-    let person (tx: ReadTx) id =
+    let private personChecked (tx: ReadTx) id =
         task {
             let! rows =
                 DatabaseSession.rows
@@ -351,6 +351,19 @@ module internal PersonAcquisition =
 
                 return Some person
             | _ -> return corrupt "Person identity is duplicated."
+        }
+
+
+    /// The person with the given ID, verified against the person accepted history records. A
+    /// stored row that differs is reported as a divergence once and fails the read.
+    let person (tx: ReadTx) id =
+        task {
+            try
+                return! personChecked tx id
+            with :? RecordCorruptException as error ->
+                SecurityEvents.reportPersonDiverged tx.InstallationId (ActorId.value id)
+
+                return raise error
         }
 
     let principalOwner (tx: ReadTx) principal =

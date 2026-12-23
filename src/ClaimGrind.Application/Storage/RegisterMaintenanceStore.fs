@@ -214,6 +214,13 @@ module internal RegisterMaintenanceStore =
         }
 
     let private changeChecked
+        (people:
+            NpgsqlConnection
+                -> Installation
+                -> InstallationCipher
+                -> DateTimeOffset
+                -> CancellationToken
+                -> System.Threading.Tasks.Task<bool>)
         (source: NpgsqlDataSource)
         masterKey
         change
@@ -231,11 +238,18 @@ module internal RegisterMaintenanceStore =
                     let! position, observed = Transactions.head connection token
                     let! installation, zone = Baseline.requireWithZone connection token
 
-                    use! _cipher =
+                    use! cipher =
                         Baseline.loadCipher connection installation.InstallationId masterKey token
 
                     match change with
                     | MaintenanceChange.Resume _ ->
+                        // People may have been written during the pause; serve again only once
+                        // every person still equals the person accepted history records.
+                        let! current = people connection installation cipher observed token
+
+                        if not current then
+                            raise (OperatorFaultException OperatorFault.IntegrityFailure)
+
                         let! pending = reopenPending connection token
 
                         if pending then
@@ -277,8 +291,15 @@ module internal RegisterMaintenanceStore =
                 })
 
 
-    let change source masterKey requested token =
-        changeChecked source masterKey requested None token
+    /// A maintenance change; resuming first runs `people` under the head lock.
+    let changeWith people source masterKey requested token =
+        changeChecked people source masterKey requested None token
 
-    let changeForReopen source masterKey handle evidence token =
-        changeChecked source masterKey (MaintenanceChange.Resume handle) (Some evidence) token
+    let changeForReopen people source masterKey handle evidence token =
+        changeChecked
+            people
+            source
+            masterKey
+            (MaintenanceChange.Resume handle)
+            (Some evidence)
+            token

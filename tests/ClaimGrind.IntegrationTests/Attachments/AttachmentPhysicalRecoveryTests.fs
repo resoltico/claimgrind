@@ -139,7 +139,7 @@ let private restoreCases (database: PostgresFixture.Database) port expected newe
         let modeId = Guid.Parse "10000000-0000-4000-8000-000000000177"
 
         let! maintenance =
-            RegisterMaintenanceStore.change
+            MaintenanceChanges.change
                 administrative
                 database.MasterKey
                 (MaintenanceChange.Acquire(0L, modeId))
@@ -838,7 +838,8 @@ let private probeGapAndProcessKills
                                | SecurityEventDetail.AcceptedGap gap -> gap.Activation = transition
                                | SecurityEventDetail.AnchorCorrection _
                                | SecurityEventDetail.WitnessOutage _
-                               | SecurityEventDetail.IdentityTrust _ -> false)
+                               | SecurityEventDetail.IdentityTrust _
+                               | SecurityEventDetail.Person _ -> false)
                     then
                         observed.Enqueue value)
 
@@ -877,7 +878,8 @@ let private probeGapAndProcessKills
                         | SecurityEventDetail.AcceptedGap gap -> gap.Activation, gap.Reason
                         | SecurityEventDetail.AnchorCorrection _
                         | SecurityEventDetail.WitnessOutage _
-                        | SecurityEventDetail.IdentityTrust _ ->
+                        | SecurityEventDetail.IdentityTrust _
+                        | SecurityEventDetail.Person _ ->
                             failtest "The event names accepted gaps only"))
 
             let! started = auditor.Startup DateTimeOffset.UtcNow token
@@ -938,7 +940,7 @@ let private probeGapAndProcessKills
             let replacementPause = Guid.NewGuid()
 
             let! pause =
-                RegisterMaintenanceStore.change
+                MaintenanceChanges.change
                     late
                     database.MasterKey
                     (MaintenanceChange.Acquire(2L, replacementPause))
@@ -1113,7 +1115,7 @@ let private probeGapAndProcessKills
             Expect.equal (thirdGap.Stdout.Trim()) "t" "The next fence has a valid disclosure gap"
 
             let! oldPause =
-                RegisterMaintenanceStore.change
+                MaintenanceChanges.change
                     early
                     database.MasterKey
                     (MaintenanceChange.Acquire(2L, Guid.NewGuid()))
@@ -1141,7 +1143,7 @@ let private probeGapAndProcessKills
                     "A valid gap and newer cutoff cannot waive a missing previously admitted ledger prefix"
 
             let! nextPause =
-                RegisterMaintenanceStore.change
+                MaintenanceChanges.change
                     late
                     database.MasterKey
                     (MaintenanceChange.Acquire(reopened.State.Generation, Guid.NewGuid()))
@@ -1550,7 +1552,7 @@ let private qualifyWitnessedRestore
                     )
 
                 let! _ =
-                    RegisterMaintenanceStore.change
+                    MaintenanceChanges.change
                         source
                         database.MasterKey
                         (MaintenanceChange.Acquire(0L, pause))
@@ -2162,7 +2164,7 @@ let private qualifyWitnessedRestore
 
         try
             let! _ =
-                RegisterMaintenanceStore.changeForReopen
+                MaintenanceChanges.changeForReopen
                     late
                     database.MasterKey
                     handle

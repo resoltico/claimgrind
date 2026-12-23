@@ -173,7 +173,7 @@ let private maintainedAt (database: PostgresFixture.Database) generation =
         let pauseId = Guid.Parse "10000000-0000-4000-8000-000000000099"
 
         let! mode =
-            RegisterMaintenanceStore.change
+            MaintenanceChanges.change
                 database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Acquire(generation, pauseId))
@@ -541,7 +541,7 @@ let private lifecycle (database: PostgresFixture.Database) =
         assertDownload bytes afterRepair
 
         let! resumed =
-            RegisterMaintenanceStore.change
+            MaintenanceChanges.change
                 database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Resume handle)

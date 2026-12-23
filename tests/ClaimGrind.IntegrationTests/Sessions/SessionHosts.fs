@@ -255,7 +255,7 @@ let run (database: PostgresFixture.Database) =
             let cancellation = System.Threading.CancellationToken.None
 
             let! maintenance =
-                RegisterMaintenanceStore.change
+                MaintenanceChanges.change
                     database.AdminSource
                     database.MasterKey
                     (MaintenanceChange.Acquire(

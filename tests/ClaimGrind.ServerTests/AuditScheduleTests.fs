@@ -40,6 +40,7 @@ let private start (record: FullAuditRecord) (wait: TimeSpan) =
                 check,
                 check AuditCheck.Authority,
                 (fun _ -> Task.FromResult record),
+                (fun _ -> Task.FromResult false),
                 hour,
                 TimeSpan.FromHours 24.,
                 TimeProvider.System,
@@ -50,6 +51,42 @@ let private start (record: FullAuditRecord) (wait: TimeSpan) =
         let! finished = Task.WhenAny(full.Task, Task.Delay wait)
         do! service.StopAsync CancellationToken.None
         return finished = full.Task, sink.ToString()
+    }
+
+/// Reports how many authority checks ran after startup within the wait, while the register is
+/// paused for the first `pausedFor` observations and then resumes.
+let private authorityAfterPause (pausedFor: int) (wait: TimeSpan) =
+    task {
+        let mutable observations = 0
+        let mutable authority = 0
+
+        let check kind (_: DateTimeOffset) (_: CancellationToken) =
+            if kind = AuditCheck.Authority then
+                Interlocked.Increment &authority |> ignore
+
+            Task.FromResult AuditOutcome.Passed
+
+        let paused (_: CancellationToken) =
+            Task.FromResult(Interlocked.Increment &observations <= pausedFor)
+
+        use sink = new StringWriter()
+
+        use service =
+            new AuditService(
+                check,
+                check AuditCheck.Authority,
+                (fun _ -> Task.FromResult(completed DateTimeOffset.UtcNow)),
+                paused,
+                hour,
+                TimeSpan.FromHours 24.,
+                TimeProvider.System,
+                sink
+            )
+
+        do! service.StartAsync CancellationToken.None
+        do! Task.Delay wait
+        do! service.StopAsync CancellationToken.None
+        return authority
     }
 
 [<Tests>]
@@ -64,6 +101,13 @@ let tests =
                 for restart in 1..3 do
                     let! ran, _ = start overdue (TimeSpan.FromSeconds 10.)
                     Expect.isTrue ran $"Start {restart} ran the overdue full verification"
+            }
+
+            testTask "the authority check runs as soon as a pause is observed to end" {
+                let! checks = authorityAfterPause 2 (TimeSpan.FromSeconds 7.)
+                Expect.equal checks 1 "One authority check follows the end of the pause"
+                let! unpaused = authorityAfterPause 0 (TimeSpan.FromSeconds 5.)
+                Expect.equal unpaused 0 "No pause, no early authority check"
             }
 
             testTask "a recent completed run is not repeated at start" {

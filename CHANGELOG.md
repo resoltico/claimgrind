@@ -114,6 +114,7 @@
 - The front refuses TLS renegotiation, sign-in correlation and nonce cookies are `__Host-` cookies, and `/signout-oidc` no longer ends a session.
 - On a Linux engine the front's Compose network gives it no route out while still publishing its port.
 - The streaming collector runs read-only without capabilities, and the edge offers TLS 1.2 only with forward-secret AEAD suites.
+- The administration login changes a person only with the operator operation recording it, resume checks every person against history, and the writer logs `PERSON_DIVERGED`.
 
 ### Contributors
 

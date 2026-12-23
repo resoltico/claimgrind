@@ -126,7 +126,7 @@ let private joinMaintenance (database: PostgresFixture.Database) generation =
         let handleId = Guid.NewGuid()
 
         let! mode =
-            RegisterMaintenanceStore.change
+            MaintenanceChanges.change
                 database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Acquire(generation, handleId))
@@ -152,7 +152,7 @@ let private qualifiedAtBoundary (database: PostgresFixture.Database) =
         Expect.isOk restored "Exact retained capacity permits restore admission"
 
         let! resumed =
-            RegisterMaintenanceStore.change
+            MaintenanceChanges.change
                 database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Resume handle)
@@ -914,7 +914,7 @@ let private repairPayload (database: PostgresFixture.Database) =
 
 
         let! _ =
-            RegisterMaintenanceStore.change
+            MaintenanceChanges.change
                 database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Resume handle)
@@ -1138,7 +1138,7 @@ let private publicationWork () =
                         "Readback agrees independently with accepted history"
 
                     let! _ =
-                        RegisterMaintenanceStore.change
+                        MaintenanceChanges.change
                             database.AdminSource
                             database.MasterKey
                             (MaintenanceChange.Resume handle)

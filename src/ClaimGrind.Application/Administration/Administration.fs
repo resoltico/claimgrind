@@ -121,7 +121,10 @@ module internal LedgerAdministration =
             existing
             token
 
-    let recoverOwner
+    /// Owner recovery, with `beforeCommit` run on its connection after the operation is recorded
+    /// and before the commit, so a test can add work to the very transaction that records it.
+    let internal recoverOwnerWith
+        (beforeCommit: NpgsqlConnection -> System.Threading.Tasks.Task)
         (source: NpgsqlDataSource)
         masterKey
         (ledgerKey: LedgerSigningKey)
@@ -240,6 +243,7 @@ module internal LedgerAdministration =
                                     actorId
                                     |> Option.defaultValue (ActorId.ofOperationId operation)
 
+                                do! beforeCommit connection
                                 do! DatabaseSession.commit transaction token
                                 return OwnerRecoveryResult.Recovered(owner, operation)
                             | Verdict.Refuse(Refusal.NoChanges) when actorId.IsSome ->
@@ -272,6 +276,16 @@ module internal LedgerAdministration =
 
             return result
         }
+
+    let recoverOwner source masterKey ledgerKey productVersion input token =
+        recoverOwnerWith
+            (fun _ -> System.Threading.Tasks.Task.CompletedTask)
+            source
+            masterKey
+            ledgerKey
+            productVersion
+            input
+            token
 
 module internal AdministrationFailures =
     let private installation =
@@ -589,7 +603,7 @@ type Administration
         InstallationStatus.read source masterKey cancellationToken
 
     member _.Maintenance(change, cancellationToken) =
-        RegisterMaintenanceStore.change source masterKey change cancellationToken
+        MaintenanceChanges.change source masterKey change cancellationToken
 
     member _.ResumeWithWitness(handle, witnessConnection: string, token) =
         let settings = NpgsqlConnectionStringBuilder witnessConnection

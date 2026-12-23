@@ -541,6 +541,20 @@ let private runWriterAsync (ct: CancellationToken) =
                             auditor.Check,
                             auditor.Startup,
                             auditor.LastFull,
+                            (fun ct ->
+                                task {
+                                    match! runtime.Register ct with
+                                    | None -> return false
+                                    | Some ClaimGrind.Application.Contracts.ReadinessReason.RegisterPaused
+                                    | Some ClaimGrind.Application.Contracts.ReadinessReason.RegisterDiverged ->
+                                        return true
+                                    | Some _ ->
+                                        return
+                                            raise (
+                                                InvalidOperationException
+                                                    "The register did not report its mode."
+                                            )
+                                }),
                             configuration.AuditAuthorityInterval,
                             configuration.AuditFullInterval,
                             TimeProvider.System,

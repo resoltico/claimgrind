@@ -21,6 +21,58 @@ module internal ContinuousVerification =
     /// Every row that confers authority (an actor or a grant) must belong to a person whose
     /// projection equals the person folded from accepted history. The cost is one fold per
     /// person, so the check is bounded by the number of people, not by the length of history.
+    let authorityWithin
+        connection
+        (installation: Installation)
+        cipher
+        (observedAt: DateTimeOffset)
+        (token: CancellationToken)
+        =
+        task {
+            let! stored = Baseline.require connection token
+
+            if stored.InstallationId <> installation.InstallationId then
+                raise (OperatorFaultException OperatorFault.SchemaMismatch)
+
+            let! holders =
+                DatabaseSession.rows
+                    connection
+                    "SELECT actor_id FROM claimgrind.actors UNION SELECT actor_id FROM claimgrind.grants ORDER BY 1"
+                    [||]
+                    token
+
+            // An audit serves no requester.
+            let tx = ReadTx(connection, installation, cipher, observedAt, token, ignore)
+            let mutable found = None
+            let mutable index = 0
+
+            while found.IsNone && index < holders.Length do
+                let holder = DatabaseSession.value<Guid> 0 holders[index]
+                index <- index + 1
+
+                let! person =
+                    task {
+                        try
+                            match ActorId.create holder with
+                            | None -> return None
+                            | Some actor -> return! PersonAcquisition.person tx actor
+                        with
+                        | :? RecordCorruptException
+                        | :? InvalidCastException
+                        | :? FormatException
+                        | :? OverflowException
+                        | :? ArgumentException -> return None
+                    }
+
+                if person.IsNone then
+                    found <- Some(divergence VerificationFinding.PeopleProjection)
+
+            return
+                match found with
+                | Some found -> Error found
+                | None -> Ok()
+        }
+
     let authority
         (source: NpgsqlDataSource)
         (installation: Installation)
@@ -31,48 +83,7 @@ module internal ContinuousVerification =
         DatabaseSession.read source token (fun connection ->
             task {
                 do! AdministrationAdmission.verifier connection token
-                let! stored = Baseline.require connection token
-
-                if stored.InstallationId <> installation.InstallationId then
-                    raise (OperatorFaultException OperatorFault.SchemaMismatch)
-
-                let! holders =
-                    DatabaseSession.rows
-                        connection
-                        "SELECT actor_id FROM claimgrind.actors UNION SELECT actor_id FROM claimgrind.grants ORDER BY 1"
-                        [||]
-                        token
-
-                // An audit serves no requester.
-                let tx = ReadTx(connection, installation, cipher, observedAt, token, ignore)
-                let mutable found = None
-                let mutable index = 0
-
-                while found.IsNone && index < holders.Length do
-                    let holder = DatabaseSession.value<Guid> 0 holders[index]
-                    index <- index + 1
-
-                    let! person =
-                        task {
-                            try
-                                match ActorId.create holder with
-                                | None -> return None
-                                | Some actor -> return! PersonAcquisition.person tx actor
-                            with
-                            | :? RecordCorruptException
-                            | :? InvalidCastException
-                            | :? FormatException
-                            | :? OverflowException
-                            | :? ArgumentException -> return None
-                        }
-
-                    if person.IsNone then
-                        found <- Some(divergence VerificationFinding.PeopleProjection)
-
-                return
-                    match found with
-                    | Some found -> Error found
-                    | None -> Ok()
+                return! authorityWithin connection installation cipher observedAt token
             })
 
     /// Checks that the register still holds the ledger position and the newest disclosure trail

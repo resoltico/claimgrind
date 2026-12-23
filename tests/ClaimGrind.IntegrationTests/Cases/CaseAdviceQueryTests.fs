@@ -215,7 +215,7 @@ let tests =
                     "A payment-only actor cannot correct a closed case with no financial group"
 
                 let! entered =
-                    RegisterMaintenanceStore.change
+                    MaintenanceChanges.change
                         database.AdminSource
                         database.MasterKey
                         (MaintenanceChange.Acquire(

@@ -66,6 +66,7 @@ module internal SecurityEventLog =
                 {|
                     cause = IdentityTrustCause.token cause
                 |}
+        | SecurityEventDetail.Person actor -> box {| actor = actor |}
 
     /// Each outage is reported once, so held ones add up. Every other detail names something a
     /// check or an observation found, so a held line keeps each distinct one, by its whole record,

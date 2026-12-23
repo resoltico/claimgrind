@@ -241,6 +241,16 @@ module internal SecurityEvents =
 
     let report event count = publish event count []
 
+    let private divergedPeople =
+        Collections.Concurrent.ConcurrentDictionary<struct (Guid * Guid), unit>()
+
+    /// The first time this process finds a person whose stored authority differs from accepted
+    /// history; later finds of the same person are not repeated, so a tampered row cannot flood
+    /// the log.
+    let reportPersonDiverged (installation: Guid) (actor: Guid) =
+        if divergedPeople.TryAdd(struct (installation, actor), ()) then
+            publish SecurityEvent.PersonDiverged 1 [ SecurityEventDetail.Person actor ]
+
     /// One occurrence of an event with what it is about.
     let reportWith event details = publish event 1 details
 

@@ -22,7 +22,7 @@ let private handle generation pause =
     MaintenanceHandle.create generation pause |> Option.get
 
 let private change (database: PostgresFixture.Database) action =
-    RegisterMaintenanceStore.change database.AdminSource database.MasterKey action token
+    MaintenanceChanges.change database.AdminSource database.MasterKey action token
 
 let private conflict (pending: Task<'a>) =
     task {
@@ -134,7 +134,7 @@ let private lostAcknowledgement transition drop landed (database: PostgresFixtur
         let mutable unknown = false
 
         try
-            let! _ = RegisterMaintenanceStore.change source database.MasterKey requested token
+            let! _ = MaintenanceChanges.change source database.MasterKey requested token
             ()
         with :? AdministrationOutcomeUnknownException as lost ->
             unknown <- true

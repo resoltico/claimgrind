@@ -226,6 +226,34 @@ let private alteredCredentialCutoff database =
         refusedAsIntegrity reply "An altered credential cutoff cannot be used for a write"
     }
 
+/// A tampered person is reported once, naming only the person, however often their requests fail.
+let private divergedPersonReportedOnce (database: PostgresFixture.Database) =
+    task {
+        let! setup = setup database
+        let reported = Collections.Concurrent.ConcurrentQueue<SecurityObservation>()
+
+        use _subscription =
+            SecurityEvents.subscribe (fun observation ->
+                if observation.Event = SecurityEvent.PersonDiverged then
+                    reported.Enqueue observation)
+
+        do!
+            sql
+                database
+                "UPDATE claimgrind.actors SET credential_cutoff=(SELECT recorded_at FROM claimgrind.ledger WHERE operation_id=$2) WHERE actor_id=$1"
+                [| box setup.PersonId; box (id database.Fixture 20) |]
+
+        let! first = addNote database setup.Person 30 setup.CaseA
+        refusedAsIntegrity first "The tampered person's first request is refused"
+        let! second = addNote database setup.Person 31 setup.CaseA
+        refusedAsIntegrity second "The tampered person's next request is refused"
+
+        Expect.equal
+            (reported.ToArray() |> Array.map _.Details)
+            [| [ SecurityEventDetail.Person setup.PersonId ] |]
+            "The divergence is reported once and names only the person"
+    }
+
 /// The genuine Owner is the only enabled human Owner in accepted history. An injected Owner row
 /// for another person must not let the genuine Owner remove their own Owner grant.
 let private injectedOwnerDoesNotCount database =
@@ -481,6 +509,9 @@ let tests =
                 (run injectedCaseGrant)
             testCaseAsync "a deleted grant row is refused" (run deletedGrant)
             testCaseAsync "an altered credential cutoff is refused" (run alteredCredentialCutoff)
+            testCaseAsync
+                "a tampered person is reported once, by person only"
+                (run divergedPersonReportedOnce)
             testCaseAsync
                 "an injected Owner does not satisfy the last-Owner rule"
                 (run injectedOwnerDoesNotCount)

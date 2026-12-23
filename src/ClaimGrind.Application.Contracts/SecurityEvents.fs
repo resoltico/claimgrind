@@ -25,6 +25,10 @@ type SecurityEvent =
     /// Issuer discovery or signing keys the writer had trusted were refused, for the cause its
     /// detail names. Reported once each time trust is lost; trust established again resets it.
     | IdentityTrustLost
+    /// A person's stored authority (sign-in, enabled state, credential boundary or roles) differs
+    /// from the person accepted history records; requests by that person are refused. Reported once
+    /// per person while the writer runs.
+    | PersonDiverged
 
 /// Why the writer stopped trusting the identity provider's discovery or signing keys.
 [<RequireQualifiedAccess>]

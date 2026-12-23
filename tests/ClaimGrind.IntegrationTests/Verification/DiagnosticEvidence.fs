@@ -903,7 +903,7 @@ let internal boundaryEvidence () =
         let! behindFrontier = execute actor pending
 
         let! maintenance =
-            RegisterMaintenanceStore.change
+            MaintenanceChanges.change
                 database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Acquire(

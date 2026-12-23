@@ -736,7 +736,7 @@ let encryptionBudget =
                         let token = CancellationToken.None
 
                         let! _ =
-                            RegisterMaintenanceStore.change
+                            MaintenanceChanges.change
                                 database.AdminSource
                                 database.MasterKey
                                 (MaintenanceChange.Acquire(0L, pause))

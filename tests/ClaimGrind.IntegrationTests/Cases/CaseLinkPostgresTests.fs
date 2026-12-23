@@ -975,7 +975,7 @@ let private scopedErasureReview (database: PostgresFixture.Database) =
         let! _ = administration.RotateEncryptionGeneration(handle, token)
 
         let! _ =
-            RegisterMaintenanceStore.change
+            MaintenanceChanges.change
                 database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Resume handle)

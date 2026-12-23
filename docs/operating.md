@@ -402,7 +402,11 @@ active. A queued rebuild or restore admission must still own the exact handle af
 common ledger head lock; it never substitutes the current operator's handle.
 
 Maintenance pauses case, work, reminder, note and people changes. Authorized reads, authentication,
-accepted-operation replay and final absence checks continue. It is not an all-host drain. For quiescence,
+accepted-operation replay and final absence checks continue; every request's person is verified
+against accepted history first. While a pause is held, the administration login may rewrite people
+projections, as rebuild and restore do; outside a pause it changes a person only together with an
+operator operation for that person. Resuming checks every person against accepted history and
+stays paused with `INTEGRITY_FAILURE` while one differs. It is not an all-host drain. For quiescence,
 remove new traffic and gracefully stop every host; inspect process exit and outstanding database work.
 Keep traffic isolated after an uncertain owner procedure.
 
@@ -1412,7 +1416,8 @@ resume maintenance or read the seal key, sessions or browser flows.
 - Before it accepts requests, and then every `CLAIMGRIND_AUDIT_AUTHORITY_SECONDS` (default 300,
   1–3600), it checks that every person and role assignment equals the person folded from accepted
   history. The cost grows with the number of people, not with history. If this check cannot run at
-  startup, the writer does not start.
+  startup, the writer does not start. It also runs within seconds of the writer observing that a
+  pause ended, however it ended.
 - With the recovery witness configured, the same check confirms that the register still holds the
   ledger position the witness anchored and that the primary has not flushed less than a position
   it acknowledged, then anchors the current ledger head at the witness. A register rolled back
@@ -1467,7 +1472,10 @@ discovery or signing keys the writer had trusted are refused; its `details` give
 `cause` the line counts, in the order first seen, one of
 `DISCOVERY_NOT_FOUND` (such as a lost realm), `DISCOVERY_REFUSED`, `ISSUER_CHANGED`,
 `METADATA_INVALID`, `KEYS_REFUSED`, `KEYS_INVALID` or `TLS_REFUSED`; trust established again resets
-it. Alert on `ACCESS_REQUEST_UNVERIFIED`, `WITNESS_UNAVAILABLE`, `IDENTITY_TRUST_LOST` and
+it. `PERSON_DIVERGED` is written once per person while the writer runs when a request finds that
+person's stored sign-in, enabled state, credential boundary or roles differ from accepted history;
+its `details` give the `actor` ID, and that person's requests are refused. Alert on
+`ACCESS_REQUEST_UNVERIFIED`, `WITNESS_UNAVAILABLE`, `IDENTITY_TRUST_LOST`, `PERSON_DIVERGED` and
 `PEER_SHARES_WRITER_USER`; treat `ISSUER_CHANGED` as a possible compromise or misconfiguration, not an
 outage; confirm each
 `HISTORY_GAP_ACCEPTED` activation and `ANCHOR_CORRECTED` correction against your records.

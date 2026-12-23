@@ -154,7 +154,7 @@ let setDigestClock source (instant: System.DateTimeOffset) =
 let enterMaintenance (database: PostgresFixture.Database) =
     task {
         let! mode =
-            RegisterMaintenanceStore.change
+            MaintenanceChanges.change
                 database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Acquire(

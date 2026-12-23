@@ -25,7 +25,7 @@ let private success =
     | other -> failtestf "Expected success: %A" other
 
 let private changed (database: PostgresFixture.Database) change =
-    RegisterMaintenanceStore.change database.AdminSource database.MasterKey change token
+    MaintenanceChanges.change database.AdminSource database.MasterKey change token
 
 let private statusAndModes (database: PostgresFixture.Database) =
     task {
@@ -464,7 +464,7 @@ let private entryWaitsForAcceptance (database: PostgresFixture.Database) =
         do! staged.Task.WaitAsync(TimeSpan.FromSeconds 3.)
 
         let entering =
-            RegisterMaintenanceStore.change
+            MaintenanceChanges.change
                 database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Acquire(

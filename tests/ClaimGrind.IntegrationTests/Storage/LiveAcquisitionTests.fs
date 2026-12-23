@@ -452,7 +452,7 @@ let private bounded (database: PostgresFixture.Database) =
             "Replay/rebuild agrees on every case projection field and bytes"
 
         let! _ =
-            RegisterMaintenanceStore.change
+            MaintenanceChanges.change
                 database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Resume(

@@ -390,7 +390,7 @@ let private signalled () =
                             "No mutation committed before the reply"
 
                         let! positive =
-                            RegisterMaintenanceStore.change
+                            MaintenanceChanges.change
                                 database.AdminSource
                                 database.MasterKey
                                 (MaintenanceChange.Acquire(
@@ -404,7 +404,7 @@ let private signalled () =
                             "Locks and connections are independently reusable"
 
                         let! _ =
-                            RegisterMaintenanceStore.change
+                            MaintenanceChanges.change
                                 database.AdminSource
                                 database.MasterKey
                                 (MaintenanceChange.Resume(positive.State.Handle |> Option.get))
@@ -638,7 +638,7 @@ let private signalled () =
                 Expect.isTrue status.Maintenance.Active "The held commit did land"
 
                 let! _ =
-                    RegisterMaintenanceStore.change
+                    MaintenanceChanges.change
                         database.AdminSource
                         database.MasterKey
                         (MaintenanceChange.Resume(status.Maintenance.Handle |> Option.get))
@@ -708,7 +708,7 @@ let private confirmedCleanup () =
             // Npgsql emits CommittedTransaction after awaiting the server's COMMIT response.
             // https://github.com/npgsql/npgsql/blob/v11.0.0/src/Npgsql/NpgsqlTransaction.cs#L164-L165
             let! confirmed =
-                RegisterMaintenanceStore.change
+                MaintenanceChanges.change
                     source
                     database.MasterKey
                     (MaintenanceChange.Acquire(

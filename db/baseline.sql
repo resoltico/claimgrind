@@ -1745,6 +1745,35 @@ $$;
 CREATE CONSTRAINT TRIGGER actor_profile_integrity AFTER INSERT OR UPDATE ON claimgrind.actors DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION claimgrind.actor_profile_integrity();
 CREATE CONSTRAINT TRIGGER accepted_person_profile_integrity AFTER INSERT ON claimgrind.ledger_effects DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.part_kind='PERSON') EXECUTE FUNCTION claimgrind.actor_profile_integrity();
 
+-- The administration login writes people projections only for the people an operator operation it
+-- appended in the same transaction names, or while it holds a register pause, whose resume checks
+-- every person against accepted history. Any other direct change of a person's authority would hold
+-- no ledger record. An administration transaction appends at most a few operations, so its own
+-- entries lie among the newest 64; the bound keeps a wrapped transaction ID from matching an old row.
+-- An entry appended inside a subtransaction carries that subtransaction's ID and admits nothing, which
+-- fails safe; no operator path appends inside a savepoint.
+CREATE FUNCTION claimgrind.administration_people_write()
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+DECLARE subject uuid;
+BEGIN
+    IF session_user<>'claimgrind_admin' THEN RETURN NULL; END IF;
+    IF TG_OP='DELETE' THEN subject:=OLD.actor_id; ELSE subject:=NEW.actor_id; END IF;
+    IF EXISTS(SELECT 1 FROM claimgrind.register_maintenance WHERE pause_id IS NOT NULL) THEN RETURN NULL; END IF;
+    IF TG_OP='UPDATE' AND OLD.actor_id<>NEW.actor_id THEN
+        RAISE EXCEPTION 'a person projection cannot change its person' USING ERRCODE='CC003';
+    END IF;
+    IF NOT EXISTS(SELECT 1 FROM claimgrind.ledger l JOIN claimgrind.ledger_effects e ON e.operation_sequence=l.sequence
+        WHERE l.sequence>(SELECT h.sequence FROM claimgrind.ledger_head h)-64
+          AND l.xmin=pg_current_xact_id()::xid AND l.actor_id IS NULL AND l.session_role='claimgrind_admin'
+          AND e.aggregate_kind='PERSON' AND e.aggregate_id=subject) THEN
+        RAISE EXCEPTION 'administration changes a person only with an operator operation for that person or under a pause' USING ERRCODE='CC003';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+CREATE TRIGGER actors_administration_write AFTER INSERT OR UPDATE OR DELETE ON claimgrind.actors FOR EACH ROW EXECUTE FUNCTION claimgrind.administration_people_write();
+CREATE TRIGGER grants_administration_write AFTER INSERT OR UPDATE OR DELETE ON claimgrind.grants FOR EACH ROW EXECUTE FUNCTION claimgrind.administration_people_write();
+
 -- ---------------------------------------------------------------------------------------------
 -- Runtime privileges: the service can append only a complete operation through append_operation.
 -- It cannot directly append or alter accepted structure; owner erasure clears private contents. It can

@@ -119,6 +119,7 @@
     <Compile Include="Verification/DisclosureTrailVerification.fs" />
     <Compile Include="Verification/Verification.fs" />
     <Compile Include="Verification/ContinuousVerification.fs" />
+    <Compile Include="Verification/MaintenanceChanges.fs" />
     <Compile Include="Verification/ProjectionRebuild.fs" />
     <Compile Include="Storage/RestoreAdmission.fs" />
     <Compile Include="Storage/Housekeeping.fs" />

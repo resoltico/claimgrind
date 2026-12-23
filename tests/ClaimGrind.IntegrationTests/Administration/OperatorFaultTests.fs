@@ -39,7 +39,7 @@ let private lockTimeoutUnavailable () =
             task {
                 try
                     let! _ =
-                        RegisterMaintenanceStore.change
+                        MaintenanceChanges.change
                             database.AdminSource
                             database.MasterKey
                             (MaintenanceChange.Acquire(

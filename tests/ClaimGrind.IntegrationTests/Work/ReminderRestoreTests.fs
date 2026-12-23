@@ -289,7 +289,7 @@ let private seeded database =
 let private mode (database: PostgresFixture.Database) change =
     task {
         let! result =
-            RegisterMaintenanceStore.change database.AdminSource database.MasterKey change token
+            MaintenanceChanges.change database.AdminSource database.MasterKey change token
 
         return result
     }

@@ -152,6 +152,7 @@
     <Compile Include="Storage/WitnessOutageTests.fs" />
     <Compile Include="Storage/RegisterOutageTests.fs" />
     <Compile Include="Administration/OwnerOperationsTests.fs" />
+    <Compile Include="Administration/AdministrationPeopleWriteTests.fs" />
     <Compile Include="Administration/CheckpointCommandTests.fs" />
     <Compile Include="Sessions/SessionTerminationTests.fs" />
     <Compile Include="Sessions/SessionTicketBindingTests.fs" />

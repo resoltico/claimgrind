@@ -346,7 +346,7 @@ let private lifecycle database =
             "Maintenance pauses notes"
 
         let! mode =
-            RegisterMaintenanceStore.change
+            MaintenanceChanges.change
                 database.AdminSource
                 database.MasterKey
                 (MaintenanceChange.Resume(

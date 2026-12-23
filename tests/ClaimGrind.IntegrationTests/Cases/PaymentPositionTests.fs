@@ -327,7 +327,7 @@ let private actualPayments () =
 
         let checkpoint = verified ()
 
-        RegisterMaintenanceStore.change
+        MaintenanceChanges.change
             database.AdminSource
             database.MasterKey
             (MaintenanceChange.Acquire(0L, System.Guid.Parse "10000000-0000-4000-8000-000000000099"))
@@ -402,7 +402,7 @@ let private actualPayments () =
 
             check checkpoint (verified ()) "Projection repair changed the ledger checkpoint."
 
-        RegisterMaintenanceStore.change
+        MaintenanceChanges.change
             database.AdminSource
             database.MasterKey
             (MaintenanceChange.Resume(
@@ -464,7 +464,7 @@ let private actualPayments () =
             "Erasure retains the exact accepted removal marker."
 
 
-        RegisterMaintenanceStore.change
+        MaintenanceChanges.change
             database.AdminSource
             database.MasterKey
             (MaintenanceChange.Acquire(2L, System.Guid.Parse "10000000-0000-4000-8000-000000000099"))
