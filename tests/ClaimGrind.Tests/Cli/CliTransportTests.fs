@@ -40,6 +40,9 @@ let tests =
             testCase
                 "CLI leaves a rate limit standing when the host advises more than five seconds"
                 standLongRateLimit
+            testCase
+                "CLI leaves a rate limit standing when the host's advised delay is unreadable"
+                standUnreadableRateLimit
             testCase "CLI sends an unwitnessed change once more" resendUnwitnessed
             testCase
                 "HTTP bodies near the byte cap cannot create oversized reply frames"

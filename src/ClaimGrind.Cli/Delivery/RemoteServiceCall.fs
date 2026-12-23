@@ -119,16 +119,18 @@ module RemoteServiceCall =
         let advised () =
             let delay =
                 match Option.ofObj response.Headers.RetryAfter with
-                | Some header when header.Delta.HasValue -> header.Delta.Value
-                | Some header when header.Date.HasValue -> header.Date.Value - DateTimeOffset.UtcNow
-                | _ -> TimeSpan.FromSeconds 1.
+                | Some header when header.Delta.HasValue -> Some header.Delta.Value
+                | Some header when header.Date.HasValue ->
+                    Some(header.Date.Value - DateTimeOffset.UtcNow)
+                // The typed header is null both when it is absent and when it cannot be read.
+                | _ when response.Headers.NonValidated.Contains "Retry-After" -> None
+                | _ -> Some(TimeSpan.FromSeconds 1.)
 
-            // A resend sooner than the host advises would be refused again; a longer wait is the
-            // caller's decision, so the refusal stands.
-            if delay > TimeSpan.FromSeconds 5. then
-                None
-            else
-                Some(TimeSpan.FromTicks(Math.Max(delay.Ticks, 0L)))
+            // A resend sooner than the host advises would be refused again; a longer or unreadable
+            // wait is the caller's decision, so the refusal stands.
+            delay
+            |> Option.filter (fun delay -> delay <= TimeSpan.FromSeconds 5.)
+            |> Option.map (fun delay -> max delay TimeSpan.Zero)
 
         match reply.Frame.Result with
         | FrameResult.HostFailure failure when

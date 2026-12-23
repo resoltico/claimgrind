@@ -328,6 +328,38 @@ let internal retryRateLimit () =
 
     Expect.contains lines "The request was not sent." "A rate-limited change never started"
 
+/// Sends one execute that is always refused as busy with the given Retry-After header, and returns
+/// how many requests were sent.
+let private sendsWhenAdvised (retryAfter: string option) =
+    let mutable sends = 0
+
+    use handler =
+        new Handler(fun (_: HttpRequestMessage) ->
+            sends <- sends + 1
+            let reply = response 429 (HostFailureCodecs.encode HostFailureReason.RateLimited)
+
+            retryAfter
+            |> Option.iter (fun value ->
+                Expect.isTrue
+                    (reply.Headers.TryAddWithoutValidation("Retry-After", value))
+                    "The reply carries the header as sent")
+
+            Task.FromResult reply)
+
+    let reply = send handler (frame "operation.execute")
+    Expect.equal reply.ExitCode 3 "The refusal keeps the failure exit"
+    sends
+
+let internal standUnreadableRateLimit () =
+    for advice in [ "soon"; "-1"; "1.5"; "" ] do
+        Expect.equal
+            (sendsWhenAdvised (Some advice))
+            1
+            $"An unreadable Retry-After '{advice}' leaves the refusal standing"
+
+    Expect.equal (sendsWhenAdvised (Some "0")) 2 "A readable delay is followed"
+    Expect.equal (sendsWhenAdvised None) 2 "Without a Retry-After the request is sent again"
+
 let internal standLongRateLimit () =
     let bodies = ResizeArray<byte array>()
 
