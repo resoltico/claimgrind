@@ -155,7 +155,14 @@ const retryRateLimited = async <T>(
   ) {
     return first;
   }
-  await waitUntil(Date.now() + Math.min(first.reply.retryAfterMs ?? 1000, 5000), signal);
+  // A resend sooner than the host advises would be refused again; a longer or unreadable advice
+  // leaves the refusal standing.
+  const advised =
+    first.reply.retryAfterMs ?? (first.response.headers.has("retry-after") ? null : 1000);
+  if (advised === null || advised > 5000) {
+    return first;
+  }
+  await waitUntil(Date.now() + advised, signal);
   return signal.aborted ? first : request();
 };
 

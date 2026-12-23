@@ -294,7 +294,7 @@ it("dispatches independent reads immediately and cancels an obsolete fetch", asy
   third.abort();
   await Promise.all([summary, views]);
 });
-it("retries a busy read once at the five-second cap", async () => {
+it("retries a busy read once when the host advises five seconds", async () => {
   vi.useFakeTimers();
   const busy = () =>
     new Response(
@@ -308,7 +308,7 @@ it("retries a busy read once at the five-second cap", async () => {
         status: 429,
         headers: {
           "content-type": "application/json",
-          "Retry-After": "10",
+          "Retry-After": "5",
         },
       },
     );
@@ -332,6 +332,45 @@ it("retries a busy read once at the five-second cap", async () => {
   });
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+
+it.each(["6", "3600", "soon"])(
+  "leaves a busy refusal standing when the host advises %s",
+  async (advice) => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            hostFailure: {
+              code: "RATE_LIMITED",
+              phase: "NOT_STARTED",
+            },
+          }),
+          {
+            status: 429,
+            headers: {
+              "content-type": "application/json",
+              "Retry-After": advice,
+            },
+          },
+        ),
+      ),
+    );
+    const result = await requestEndpoint("case.list", "csrf", {
+      limit: 50,
+    });
+    expect(result).toMatchObject({
+      kind: "hostFailure",
+      status: 429,
+      failure: {
+        code: "RATE_LIMITED",
+      },
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  },
+);
 it("retains the independent response deadline for an unresponsive fetch", async () => {
   vi.useFakeTimers();
   let delivered: AbortSignal | undefined;

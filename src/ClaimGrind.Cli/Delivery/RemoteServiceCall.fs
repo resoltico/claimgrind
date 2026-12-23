@@ -123,7 +123,12 @@ module RemoteServiceCall =
                 | Some header when header.Date.HasValue -> header.Date.Value - DateTimeOffset.UtcNow
                 | _ -> TimeSpan.FromSeconds 1.
 
-            Some(TimeSpan.FromTicks(Math.Clamp(delay.Ticks, 0L, TimeSpan.FromSeconds(5.).Ticks)))
+            // A resend sooner than the host advises would be refused again; a longer wait is the
+            // caller's decision, so the refusal stands.
+            if delay > TimeSpan.FromSeconds 5. then
+                None
+            else
+                Some(TimeSpan.FromTicks(Math.Max(delay.Ticks, 0L)))
 
         match reply.Frame.Result with
         | FrameResult.HostFailure failure when

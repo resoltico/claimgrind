@@ -328,6 +328,49 @@ let internal retryRateLimit () =
 
     Expect.contains lines "The request was not sent." "A rate-limited change never started"
 
+let internal standLongRateLimit () =
+    let bodies = ResizeArray<byte array>()
+
+    use handler =
+        new Handler(fun (request: HttpRequestMessage) ->
+            task {
+                let! bytes = (nonNull request.Content).ReadAsByteArrayAsync()
+                bodies.Add bytes
+
+                let reply = response 429 (HostFailureCodecs.encode HostFailureReason.RateLimited)
+
+                reply.Headers.RetryAfter <-
+                    System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds 36.)
+
+                return reply
+            })
+
+    // The deadline outlasts the five-second cap, so only the advice can prevent a resend.
+    use client = new HttpClient(handler)
+    client.Timeout <- TimeSpan.FromSeconds 10.
+
+    let reply =
+        RemoteServiceCall.send
+            client
+            {
+                InstallationId = Some(Guid.Parse "90000000-0000-7000-8000-000000000001")
+                Service = (Uri "https://localhost/")
+                Authorization =
+                    (System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "synthetic-token"))
+            }
+            (frame "operation.execute")
+            ignore
+            CancellationToken.None
+        |> _.GetAwaiter().GetResult()
+
+    Expect.equal reply.ExitCode 3 "A standing rate limit keeps the failure exit"
+    Expect.hasLength bodies 1 "No resend precedes the host's advised delay"
+
+    let lines =
+        ReplyText.resultLines (RenderingContext.forLanguage "en") None reply.Frame.Result
+
+    Expect.contains lines "The request was not sent." "A rate-limited change never started"
+
 /// Sends one execute whose replies follow the given sequence and returns the CLI's reply with the
 /// request bodies it sent.
 let private executeAnswered (replies: (int * byte array) list) =
