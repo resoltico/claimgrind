@@ -1375,6 +1375,32 @@ take longer. The delivery reservation remains owned until the host write ends. C
 reject a truncated object, including one whose HTTP 200 headers have already arrived. Attachments have
 independent delivery capacity, with two process slots and one per principal.
 
+### Growth bounds and storage monitoring
+
+Writes commit one at a time at the ledger head, and each principal has one write in progress at a
+time. On a development host, one sequential client committed about 40 changes a second and the
+writer about 85 to 89 a second with 10 to 100 concurrent writers. Treat these figures as an order of
+magnitude, not a guarantee. Growth of the register is bounded by that commit rate and by these
+limits: a JSON request body is at most 65,536 bytes, an attachment at most 25 MiB, and a case retains
+at most 100 attachments and 256 MiB of them. Each principal's uploads also stay within its
+[upload budget](#attachment-transfer-budgets), about 60 GiB a day. The number of cases is not
+limited.
+
+Monitor the free space and growth rate of the PostgreSQL data and WAL volumes, and of the
+recovery witness's, and alert while there is room for at least a day at the rates above. Erasure
+does not return space that row versions, WAL or backups still hold.
+
+### Request floods
+
+The server bounds the requests each client, principal and process has in flight and refuses the
+excess at once. A refused request still costs processing in the process that refuses it. In one
+in-process measurement, a client that resent refused writes at once, about 50,000 to 90,000 requests
+a second, raised another principal's 99th-percentile write latency to five to ten times its
+unloaded value. A per-client request-rate limit at ingress left it at about five times, so the
+server does not try to absorb floods. Protect against request-rate and volumetric floods in the
+proxy in front of the server, beside the [sign-in budget](#request-admission). The evaluation
+Compose stack has no such proxy: its edge is the ClaimGrind front, which has no request-rate limit.
+
 ## Browser preferences and assets
 
 Settings owns language, regional format, green/blue accent and light/dark/system preferences, including

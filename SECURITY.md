@@ -104,6 +104,11 @@ retained acceptance evidence and independently retained matching bytes. The repa
 content. See [data-at-rest keys](docs/operating.md#data-at-rest-keys) and
 [attachment repair](docs/operating.md#repair-exact-attachment-payloads).
 
+The server bounds requests in flight per client, principal and process, one write in progress per
+principal and each principal's upload bytes, but a flood of requests it refuses still costs it
+processing. Request-rate and volumetric flood protection belongs to the proxy in front of it; the
+evaluation Compose stack has none. See [request floods](docs/operating.md#request-floods).
+
 [Private-file admission](docs/operating.md#private-configuration) follows secret-volume symlinks and allows group
 read. It checks neither ownership nor ACLs and does not freeze concurrent changes. The writer key ring is
 encrypted under the installation data key; an unencrypted key is refused at startup and ignored while
