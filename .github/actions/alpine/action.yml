@@ -45,7 +45,7 @@ runs:
         docker run --rm --platform "$PLATFORM" --env CI=true --env NO_COLOR=1 \
           --env CLAIMGRIND_EXPECTED_SDK="$expected_sdk" \
           --env CLAIMGRIND_EXPECTED_RID="$RID" \
-          --env CLAIMGRIND_REPORT_OWNER="$(id -u):$(id -g)" \
+          --env CLAIMGRIND_RUNNER_USER="$(id -u):$(id -g)" \
           --env CLAIMGRIND_ATTACHMENT_TEST_CROSS_DEVICE_DIRECTORY=/attachment-fixture \
           --env STAGES="$STAGES" \
           --tmpfs /attachment-fixture:rw,mode=1777 \
@@ -53,18 +53,15 @@ runs:
           --volume "$PWD:/workspace" --workdir /workspace \
           mcr.microsoft.com/dotnet/sdk:11.0.101-alpine3.24@sha256:92a0af16d2c12d44bcbac29e985153764654e7242a42f3627cb5e03aa0a71a73 \
           sh -euc '
-            # Keep private report modes while allowing the host runner to retain evidence.
-            restore_report_owner() {
-              if [ -d /workspace/artifacts/verification ]; then
-                chown -R "$CLAIMGRIND_REPORT_OWNER" /workspace/artifacts/verification
-              fi
-            }
-            trap restore_report_owner EXIT
-            apk add --no-cache bash=5.3.9-r1 util-linux-misc=2.42.3-r1 python3=3.14.11-r0 tar=1.35-r5
+            apk add --no-cache bash=5.3.9-r1 util-linux-misc=2.42.3-r1 setpriv=2.42.3-r1 python3=3.14.11-r0 tar=1.35-r5
             test "$(dotnet --version)" = "$CLAIMGRIND_EXPECTED_SDK"
-            git config --global --add safe.directory /workspace
-            # shellcheck disable=SC2086 # Stage names are words.
-            bash eng/verify.sh $STAGES
+            # The stages run as the runner, which owns the checkout and keeps the evidence: the
+            # server refuses to run as root, as it does wherever it is installed.
+            # The util-linux setpriv package replaces BusyBox's, which cannot change the user.
+            mkdir /tmp/runner-home
+            chown "$CLAIMGRIND_RUNNER_USER" /tmp/runner-home
+            exec setpriv --reuid="${CLAIMGRIND_RUNNER_USER%:*}" --regid="${CLAIMGRIND_RUNNER_USER#*:}" \
+              --clear-groups env HOME=/tmp/runner-home bash -euc "bash eng/verify.sh \$STAGES"
           '
     - name: Run the release archive in the runtime-only image
       if: inputs.distribution != ''
