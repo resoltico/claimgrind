@@ -288,7 +288,8 @@ let private qualify database =
         do! promote database "attachment_before_erasure" 5433
         do! promote database "attachment_after_erasure" 5434
 
-        // A failed restore check prints the recovered servers' own logs and the exception chain.
+        // A failed restore check prints the exception, the recovered servers' own logs and the
+        // container's out-of-memory kill count, which counts a killed backend as well as pid 1.
         let restore port expected newer =
             task {
                 try
@@ -299,7 +300,7 @@ let private qualify database =
                             [|
                                 "sh"
                                 "-c"
-                                "for d in /var/lib/postgresql/attachment-restore-*; do echo \"== $d\"; tail -n 40 \"$d/recovery.log\"; done; dmesg 2>/dev/null | tail -n 5"
+                                "for d in /var/lib/postgresql/attachment-restore-*; do echo \"== $d\"; tail -n 40 \"$d/recovery.log\"; done; echo \"== cgroup memory.events\"; cat /sys/fs/cgroup/memory.events 2>&1"
                             |],
                             token
                         )
