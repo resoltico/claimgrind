@@ -267,7 +267,7 @@ frontend() {
 
 # The body is a subshell, so its exit trap removes the scripts however the checks end.
 workflows() (
-  local script action_scripts
+  local script action_scripts user group
   local -a scripts=()
   for script in eng/*.sh eng/hooks/* deployment/*.sh; do
     if [[ -f "${script}" ]]; then scripts+=("${script}"); fi
@@ -280,7 +280,11 @@ workflows() (
   mkdir "${action_scripts}/actions" "${action_scripts}/control"
   python3 eng/action_scripts.py "${action_scripts}/actions" .github/actions/*/action.yml
   python3 eng/action_scripts.py "${action_scripts}/control" eng/gate-controls/apostrophe-in-quoted-script.yml
-  docker run --rm --label claimgrind.workflow-check=actionlint -v "${PWD}:/repo:ro" -v "${action_scripts}:/action-scripts:ro" \
+  # The image runs as its own user, which on Linux cannot read the private directory above.
+  user="$(id -u)"
+  group="$(id -g)"
+  docker run --rm --label claimgrind.workflow-check=actionlint --user "${user}:${group}" \
+    -v "${PWD}:/repo:ro" -v "${action_scripts}:/action-scripts:ro" \
     -w /repo --entrypoint /bin/sh \
     rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
     -ec 'if ! shellcheck /action-scripts/control/*.sh | grep -q SC1011; then
