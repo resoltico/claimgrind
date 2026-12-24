@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Action required
+
+- Run `node deployment/update-identity-realm.mjs CONFIG` on an evaluation stack from an earlier release; it signs everyone out ([details](docs/operating.md#existing-evaluation-stacks)).
+
 ### Changes
 
 - The front and the writer limit their log lines per minute and count further ones, naming the busiest people, so a flood cannot push out the rest ([details](docs/operating.md#startup-and-health)).

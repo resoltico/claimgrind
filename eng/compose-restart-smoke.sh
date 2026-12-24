@@ -1149,8 +1149,24 @@ require_session_maximum() {
   fi
 }
 
+# Writes the live realm, without its people, to a private file. A second Keycloak process reads the
+# database; it needs a management port of its own.
+export_realm() {
+  # shellcheck disable=SC2016 # Expanded by the shell in the container.
+  (umask 077; "${compose[@]}" exec -T identity bash -c 'set -euo pipefail; umask 077
+    directory="$(mktemp -d /tmp/realm-export.XXXXXXXX)"; trap '"'"'rm -rf -- "${directory}"'"'"' EXIT
+    /opt/keycloak/bin/kc.sh --config-file=/etc/claimgrind-identity/keycloak.conf export --optimized \
+      --http-management-host=127.0.0.1 --http-management-port=9001 \
+      --realm claimgrind --users skip --dir "${directory}" >&2
+    cat "${directory}/claimgrind-realm.json"' >"$1" 2>"${work}/realm-export.log") || {
+    cat "${work}/realm-export.log" >&2
+    return 1
+  }
+}
+
 # Before the checks below remove the realm that the first import wrote.
 require_session_maximum 28800 "A new realm"
+export_realm "${work}/fresh-realm.json"
 
 # Last, because it discards the identity database: the realm file was consumed by the first
 # import, so an identity database lost under a kept configuration must keep the identity service,
@@ -1207,11 +1223,11 @@ setup_clients() {
     -c "SELECT count(*) FROM client WHERE client_id LIKE 'claimgrind-setup-%'"
 }
 
-# require-fresh-sign-in.sh corrects a live provider's realm. Start from the realm as releases up to
-# 0.3.0 wrote it, stop one run where it does most harm, with its administration client created, and
-# require the next run to finish the change and leave no such client.
+# update-identity-realm.mjs brings a live provider's realm to the one a first import writes. Start from
+# the realm as releases up to 0.3.0 wrote it, stop one run where it does most harm, with its
+# administration client created, and require the next run to finish the change and leave no such client.
 verify_prior_realm_updated() {
-  local prior="${work}/prior-owner" script="${build_source}/deployment/require-fresh-sign-in.sh"
+  local prior="${work}/prior-owner" update="${build_source}/deployment/update-identity-realm.mjs"
   local provider="https://identity.localhost:${identity_port}" interrupted status=0 left=0 run
   mkdir -m 700 "${prior}"
   python3 - "${work}/realm.json" "${prior}" <<'PYTHON'
@@ -1246,17 +1262,21 @@ PYTHON
     return 1
   fi
 
-  "${compose[@]}" exec -T identity bash -s <"${script}" >"${work}/interrupted.log" 2>&1 &
+  export_realm "${work}/prior-realm.json"
+  if python3 "${build_source}/eng/identity-realm-difference.py" "${work}/fresh-realm.json" \
+      "${work}/prior-realm.json" >"${work}/realm-difference.log"; then
+    printf 'The comparison found no difference between a new realm and one from an earlier release.\n' >&2
+    return 1
+  fi
+
+  node "${update}" "${config}" >"${work}/interrupted.log" 2>&1 &
   interrupted=$!
   for _ in $(seq 1 300); do
     left="$(setup_clients)"
     [[ "${left}" == 0 ]] || break
     sleep 0.1
   done
-  # shellcheck disable=SC2016 # Expanded by the shell in the container.
-  "${compose[@]}" exec -T identity bash -c 'for process in /proc/[0-9]*; do
-    if [[ "$(tr "\0" " " <"${process}/cmdline" 2>/dev/null)" == "bash -s " ]]; then kill -KILL "${process#/proc/}"; fi
-  done'
+  kill -KILL "${interrupted}"
   wait "${interrupted}" || status=$?
   left="$(setup_clients)"
   if [[ "${status}" == 0 || "${left}" != 1 ]]; then
@@ -1264,30 +1284,51 @@ PYTHON
     return 1
   fi
 
-  # The first run finishes the interrupted change. The second keeps a maximum the operator lowered.
+  # The first run finishes the interrupted change. The second keeps a maximum the operator lowered and
+  # replaces a sign-in flow whose second factor is switched off (requirement 3).
   for run in 28800 3600; do
     if [[ "${run}" == 3600 ]]; then
       "${compose[@]}" exec -T identity-db psql -XqwAt -h /var/run/postgresql -U postgres -d keycloak \
-        -c "UPDATE realm SET sso_max_lifespan=3600 WHERE name='claimgrind'"
+        -c "UPDATE realm SET sso_max_lifespan=3600 WHERE name='claimgrind'" \
+        -c "UPDATE authentication_execution SET requirement=3 WHERE authenticator='auth-otp-form'
+            AND flow_id IN (SELECT id FROM authentication_flow WHERE alias='claimgrind second factor')"
       "${compose[@]}" restart identity >/dev/null
       "${compose[@]}" up --detach --wait --wait-timeout 300 identity >/dev/null
     fi
-    "${compose[@]}" exec -T identity bash -s <"${script}"
+    node "${update}" "${config}"
     require_session_maximum "${run}" "The updated realm"
     left="$(realm_sessions)"
     if [[ "${left}" != 0 ]]; then
-      printf 'The sign-in script left %s sessions in the realm.\n' "${left}" >&2
+      printf 'The realm update left %s sessions in the realm.\n' "${left}" >&2
       return 1
     fi
     left="$(setup_clients)"
     if [[ "${left}" != 0 ]]; then
-      printf 'The sign-in script left %s administration clients.\n' "${left}" >&2
+      printf 'The realm update left %s administration clients.\n' "${left}" >&2
       return 1
     fi
     node "${build_source}/web/e2e/prior-realm-smoke.mjs" "${provider}" \
       "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${prior}" fresh
+    export_realm "${work}/updated-realm.json"
+    if [[ "${run}" == 3600 ]]; then
+      python3 - "${work}/updated-realm.json" <<'PYTHON'
+import json
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+realm = json.loads(path.read_bytes())
+realm["ssoSessionMaxLifespan"] = 28800
+path.write_text(json.dumps(realm))
+PYTHON
+    fi
+    python3 "${build_source}/eng/identity-realm-difference.py" "${work}/fresh-realm.json" \
+      "${work}/updated-realm.json" || {
+      printf 'The updated realm differs from a new one.\n' >&2
+      return 1
+    }
   done
-  echo 'Once the script has run, a realm from an earlier release asks for credentials at every sign-in, ends sessions within 8 hours, gives no offline tokens and holds no earlier session.'
+  echo 'Once updated, a realm from an earlier release equals a new one: it asks for credentials at every sign-in, ends sessions within 8 hours, gives no offline tokens and holds no earlier session.'
 }
 
 verify_prior_realm_updated

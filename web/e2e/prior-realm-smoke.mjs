@@ -1,6 +1,6 @@
 // Signs the owner in at a realm an earlier release wrote, then states which ClaimGrind clients get a
 // code from that session or may request offline tokens: every one before
-// deployment/require-fresh-sign-in.sh, none after it.
+// deployment/update-identity-realm.mjs, none after it.
 // Both runs use the one session kept in the private directory.
 import { existsSync } from "node:fs";
 import path from "node:path";

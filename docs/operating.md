@@ -562,21 +562,24 @@ sign-in.
 ### Existing evaluation stacks
 
 A realm written by the current `configure-local.sh` already has these provider settings and has the
-owner replace the generated password at the first sign-in. The provider keeps an existing realm's
-settings, so an evaluation stack set up by 0.3.0 needs two steps:
+owner replace the generated password at the first sign-in. The provider imports a realm only once, so
+update the realm of an evaluation stack that an earlier release set up:
 
 1. With the stack running, from the current source checkout, with your configuration directory for
-   `CONFIG`:
-   `docker compose --env-file CONFIG/compose.env -f deployment/compose.yaml exec -T identity bash -s <deployment/require-fresh-sign-in.sh`.
-   It changes the two clients' sign-in flow and offline access and limits the session maximum to 8
-   hours, keeping a shorter one. It reads the result back and then ends every session in the realm:
-   people sign in again, and no refresh or offline token from before works. It prints the name of
-   the temporary administration client it creates, `claimgrind-setup-` and eight characters, and
-   then that it removed it. If the last line is missing, because the service stopped for example,
-   run it again once the service is healthy: it removes every client in the `master` realm with that
-   prefix. Run it once at a time, because that includes the client of another run still in progress.
-2. 0.3.0 called the owner's generated password temporary but did not have it replaced. Sign in at
-   `/realms/claimgrind/account` on the identity address and set a new password under **Signing in**.
+   `CONFIG`: `node deployment/update-identity-realm.mjs CONFIG`.
+   - It replaces the Web and CLI clients' sign-in flow if it differs, also where you changed it, and
+     withholds offline access from both clients. It limits the session maximum to 8 hours, keeping a
+     shorter one. Your other settings and all accounts stay as they are.
+   - It reads the result back and then ends every session in the realm: people sign in again, and no
+     refresh or offline token from before works.
+   - It works through a temporary administration client, `claimgrind-setup-` and eight characters, and
+     prints that name first and its removal last. If the last line is missing, because the run was
+     stopped for example, run it again once the service is healthy. That finishes the update and removes
+     every client in the `master` realm with that prefix. Run it once at a time, because that includes
+     the client of another run still in progress.
+2. Only for a stack set up by 0.3.0, which called the owner's generated password temporary but did not
+   have it replaced: sign in at `/realms/claimgrind/account` on the identity address and set a new
+   password under **Signing in**.
    Treat the old one as exposed only if someone else could have read `owner-login.password`.
 
 This build admits the Keycloak token profile. Set the API audience on CLI and service access tokens.
