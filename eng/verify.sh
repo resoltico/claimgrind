@@ -323,17 +323,17 @@ server() {
 # cache. A CI runner's nearest mirror can send them at a crawl, which apt never treats as a failure,
 # so one that has not finished in three minutes is dropped for the runner image's next one.
 fetch_browser_packages() {
-  local mirrors="$1" simulation selected
+  local mirrors="$1" simulation selected status=0
   shift
   sudo timeout --kill-after=10 60 apt-get update || {
     sudo sed -i '1d' "${mirrors}"
     sudo apt-get update
   }
-  # Playwright lists each missing package on an indented line of its own. Without any, there is
-  # nothing to fetch.
-  simulation="$(cd web && npm exec -- playwright install-deps --dry-run "$@")"
+  # Playwright lists each missing package on an indented line of its own, and exits 1 for it as for
+  # an error. Without any, there is nothing to fetch.
+  simulation="$(cd web && npm exec -- playwright install-deps --dry-run "$@")" || status=$?
   selected="$(sed -nE 's/^  ([a-z0-9][a-z0-9.+-]*)$/\1/p' <<<"${simulation}")"
-  if [[ -z "${selected}" ]]; then return; fi
+  if [[ -z "${selected}" ]]; then return "${status}"; fi
   local packages=()
   mapfile -t packages <<<"${selected}"
   local download=(apt-get install --yes --no-install-recommends --download-only)
