@@ -28,6 +28,13 @@ let private counted lines =
     |> Array.filter isCount
     |> Array.sumBy (fun line -> line.GetProperty("count").GetInt64())
 
+let private principals (line: JsonElement) =
+    [
+        for entry in line.GetProperty("principals").EnumerateArray() ->
+            entry.GetProperty("principalTag").GetString() |> string,
+            entry.GetProperty("count").GetInt64()
+    ]
+
 let private send log path (handle: HttpContext -> unit) =
     let context = DefaultHttpContext()
     context.Request.Path <- PathString path
@@ -131,42 +138,127 @@ let tests =
                 Expect.equal second first "Ten times the requests write as many lines"
             }
 
-            test "a signed-in flood is limited however many endpoints and people it uses" {
+            test "signed-in requests are limited however many people and endpoints there are" {
                 let clock = clock ()
                 use writer = new StringWriter()
                 use log = new BoundedLog(clock, writer)
                 let endpoints = ApiRouting.routes |> List.map (fun (path, _, _) -> path)
-                let requests = 200
+                let people = 1000
 
-                for number in 1..requests do
+                for number in 1..people do
                     for path in endpoints do
                         send log path (signedIn $"tag-{number}")
 
-                Expect.equal (parsed writer).Length BoundedLog.PerGroup "The group's full lines"
+                Expect.equal (parsed writer).Length BoundedLog.PerSignedIn "All full lines"
                 clock.Tick()
-                let lines = parsed writer
+                let counts = parsed writer |> Array.filter isCount
 
                 Expect.isLessThanOrEqual
-                    lines.Length
-                    (BoundedLog.PerGroup + endpoints.Length)
+                    counts.Length
+                    endpoints.Length
                     "Then at most one count for each endpoint"
 
                 Expect.equal
-                    (counted lines + int64 BoundedLog.PerGroup)
-                    (int64 (requests * endpoints.Length))
+                    (counted counts + int64 BoundedLog.PerSignedIn)
+                    (int64 (people * endpoints.Length))
                     "Every request is written or counted"
+
+                let sum name =
+                    counts |> Array.sumBy (fun line -> line.GetProperty(name: string).GetInt64())
+
+                let listed = counts |> Array.sumBy (fun line -> (principals line).Length)
+
+                Expect.all
+                    counts
+                    (fun line -> (principals line).Length <= BoundedLog.NamesPerLine)
+                    "A line names few people"
+
+                Expect.equal
+                    (int64 listed + sum "otherPrincipals")
+                    (int64 BoundedLog.Names)
+                    "Only so many people and kinds are counted apart"
+
+                Expect.equal
+                    (counted counts - sum "unattributed")
+                    (int64 BoundedLog.Names)
+                    "The rest is stated as unattributed"
             }
 
-            test "one busy endpoint leaves full lines for the others" {
+            test "a signed-in flood names its person and leaves the others their lines" {
+                let clock = clock ()
+                use writer = new StringWriter()
+                use log = new BoundedLog(clock, writer)
+                let endpoints = ApiRouting.routes |> List.map (fun (path, _, _) -> path)
+
+                let refused tag context =
+                    signedIn tag context
+                    refuse HostFailureReason.RateLimited None context
+
+                for _ in 1..1000 do
+                    for path in endpoints do
+                        send log path (refused "flooder")
+
+                let flooded = parsed writer
+                Expect.equal flooded.Length BoundedLog.PerPerson "One person's full lines"
+
+                for _ in 1..3 do
+                    send log "/api/case.list" (refused "other")
+
+                let others =
+                    parsed writer
+                    |> Array.skip flooded.Length
+                    |> Array.map (fun line ->
+                        line.GetProperty("endpoint").GetString(),
+                        line.GetProperty("hostCode").GetString(),
+                        line.GetProperty("principalTag").GetString())
+
+                Expect.equal
+                    others
+                    (Array.replicate 3 ("case.list", "RATE_LIMITED", "other"))
+                    "The other person's refusals are written in full"
+
+                clock.Tick()
+                let counts = parsed writer |> Array.filter isCount
+                Expect.equal counts.Length endpoints.Length "Each flooded endpoint has a count"
+
+                for line in counts do
+                    Expect.equal
+                        (principals line)
+                        [ "flooder", line.GetProperty("count").GetInt64() ]
+                        "Every counted request names the person who made it"
+            }
+
+            test "a count names the ten people with the most requests" {
+                let clock = clock ()
+                use writer = new StringWriter()
+                use log = new BoundedLog(clock, writer)
+
+                for number in 1..12 do
+                    for _ in 1 .. BoundedLog.PerPersonKind + number do
+                        send log "/api/case.get" (signedIn $"tag-{number:D2}")
+
+                clock.Tick()
+                let line = parsed writer |> Array.filter isCount |> Array.exactlyOne
+
+                Expect.equal
+                    (principals line)
+                    [ for number in 12..-1..3 -> $"tag-{number:D2}", int64 number ]
+                    "Largest first"
+
+                Expect.equal (line.GetProperty("otherPrincipals").GetInt32()) 2 "The others"
+                Expect.equal (line.GetProperty("count").GetInt64()) 78L "All are in the total"
+            }
+
+            test "one busy endpoint leaves a person full lines for the others" {
                 use writer = new StringWriter()
                 use log = new BoundedLog(clock (), writer)
 
                 for _ in 1..1000 do
                     send log "/api/case.list" (signedIn "tag")
 
-                Expect.equal (parsed writer).Length BoundedLog.PerKind "One kind's full lines"
+                Expect.equal (parsed writer).Length BoundedLog.PerPersonKind "One kind's lines"
                 send log "/api/case.get" (signedIn "tag")
-                Expect.equal (parsed writer).Length (BoundedLog.PerKind + 1) "Another is written"
+                Expect.equal (parsed writer).Length (BoundedLog.PerPersonKind + 1) "Another"
             }
 
             test "requests without a sign-in cannot use up the lines of signed-in people" {

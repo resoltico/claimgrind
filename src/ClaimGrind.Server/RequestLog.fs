@@ -220,11 +220,11 @@ module internal RequestLog =
             LineGroup.Failure,
             struct (exceptionType, method),
             exceptionLine error,
-            fun count ->
+            fun held ->
                 JsonSerializer.Serialize
                     {|
                         kind = "repeatedException"
-                        count = count
+                        count = held.Count
                         exceptionType = exceptionType
                         method = method
                     |}
@@ -380,24 +380,43 @@ module internal RequestLog =
                     let outcome = LoggedOutcome.token value.Outcome
 
                     let group =
-                        if value.PrincipalTag.IsSome then LineGroup.SignedIn
-                        elif value.HostReason.IsSome then LineGroup.Refused
-                        else LineGroup.Anonymous
+                        match value.PrincipalTag with
+                        | Some tag -> LineGroup.SignedIn tag
+                        | None when value.HostReason.IsSome -> LineGroup.Refused
+                        | None -> LineGroup.Anonymous
 
                     log.Write(
                         group,
                         struct (value.Endpoint, outcome, hostCode, gate),
                         line,
-                        fun count ->
-                            JsonSerializer.Serialize
-                                {|
-                                    kind = "repeatedRequest"
-                                    count = count
-                                    endpoint = value.Endpoint
-                                    outcome = outcome
-                                    hostCode = hostCode |> Option.toObj
-                                    gate = gate |> Option.toObj
-                                |}
+                        fun held ->
+                            // Without a sign-in there is nobody to name, so the fields are left out.
+                            if group.IsSignedIn then
+                                JsonSerializer.Serialize
+                                    {|
+                                        kind = "repeatedRequest"
+                                        count = held.Count
+                                        endpoint = value.Endpoint
+                                        outcome = outcome
+                                        hostCode = hostCode |> Option.toObj
+                                        gate = gate |> Option.toObj
+                                        principals =
+                                            held.Principals
+                                            |> List.map (fun (tag, count) ->
+                                                {| principalTag = tag; count = count |})
+                                        otherPrincipals = held.OtherPrincipals
+                                        unattributed = held.Unattributed
+                                    |}
+                            else
+                                JsonSerializer.Serialize
+                                    {|
+                                        kind = "repeatedRequest"
+                                        count = held.Count
+                                        endpoint = value.Endpoint
+                                        outcome = outcome
+                                        hostCode = hostCode |> Option.toObj
+                                        gate = gate |> Option.toObj
+                                    |}
                     )
         }
 

@@ -1072,14 +1072,17 @@ each process and minute:
 |---|---|---|
 | Requests refused before anyone was authenticated | The first for each endpoint and reason | Counted |
 | Other requests without a sign-in; the front counts every relayed reply here | 60 for each endpoint and result, 300 in all | Counted |
-| Signed-in requests at the writer | 60 for each endpoint and result, 300 in all | Counted |
+| Signed-in requests at the writer | For each person 20 for each endpoint and result and 60 in all; 600 for everyone together | Counted, with the people named |
 | Storage failures and unexpected exceptions | 60 for each kind, 300 in all | Counted |
 
 What is counted appears when the minute ends, or when the process stops, as one line for each kind with
 its `count`: `repeatedRequest` with `endpoint`, `outcome`, `hostCode` and `gate`, `repeatedStorageFailure`
-or `repeatedException`. A counted request leaves no `correlation`, `principalTag` or `actorId`; accepted
-changes and disclosures are recorded in the ledger and the disclosure trail regardless. Metrics count
-every request.
+or `repeatedException`. For signed-in requests, `principals` lists the ten `principalTag` values with the
+most counted requests, each with its own `count`, and `otherPrincipals` states how many more there were.
+A process tells at most 5,000 combinations of a person and an endpoint and result apart in a minute;
+`unattributed` counts requests beyond that. A counted request leaves no `correlation` or `actorId`;
+accepted changes and disclosures are recorded in the ledger and the disclosure trail regardless. Metrics
+count every request.
 
 Each component has one in-flight observation and six-second success freshness. An observation may
 take two seconds, or five for the witness, whose own budgets decide first. HTTP probes read the snapshots only. Expired work retains its slot through

@@ -40,11 +40,11 @@ module internal StorageFailureLog =
                             classification = string value.Classification
                         |}
 
-                let counted count =
+                let counted (held: HeldLines) =
                     JsonSerializer.Serialize
                         {|
                             kind = "repeatedStorageFailure"
-                            count = count
+                            count = held.Count
                             dependency = string value.Dependency
                             phase = string value.Phase
                             classification = string value.Classification
