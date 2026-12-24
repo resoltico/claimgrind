@@ -9,11 +9,13 @@
 - Replace the evaluation owner's generated password if you never have; only new evaluation stacks ask for that at the first sign-in.
 - Let batches of small JSON changes slow to about 2.3 a second per principal after the first 1,024, and wait as `Retry-After` says ([details](docs/operating.md#change-budgets)).
 - Pace uploads to 2.5 GiB an hour and 281 MiB at once per principal; the server refuses more with `RATE_LIMITED` and a `Retry-After` ([details](docs/operating.md#attachment-transfer-budgets)).
+- Rotate container logs on your own deployment: refused requests are logged too and can fill the disk ([details](docs/operating.md#container-log-rotation)).
 
 ### Changes
 
 - The CLI and Web workspace resend a rate-limited request only when `Retry-After` is at most five seconds, and otherwise report it as not sent.
 - [Operations](docs/operating.md#growth-bounds-and-storage-monitoring) states storage growth bounds and what to monitor; request-flood protection is the proxy's, and the evaluation stack has none.
+- The evaluation stack keeps at most 50 MB of log per service; existing containers get the limit once `docker compose up` recreates them.
 
 ### Fixed
 
