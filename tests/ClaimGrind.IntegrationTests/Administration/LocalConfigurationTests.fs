@@ -222,6 +222,13 @@ let private admittedOwner directory =
                 (List.contains "offline_access" (scopes "defaultClientScopes"))
                 $"{name} never gets offline tokens"
 
+    // A new sign-in renews the older tokens of its provider session, so that session must not
+    // outlast a sign-in.
+    Expect.equal
+        (realm.RootElement.GetProperty("ssoSessionMaxLifespan").GetInt32())
+        (int ClaimGrind.Application.SignInLifetime.maximum.TotalSeconds)
+        "The provider's session ends when ClaimGrind stops honouring a sign-in"
+
     Expect.stringContains
         (realm.RootElement.GetProperty("passwordPolicy").GetString() |> nonNull)
         "length(15)"

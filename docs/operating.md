@@ -327,7 +327,8 @@ installation Owner while keeping their other grants. The same command can be rep
 When the target already has the requested identity and an enabled Owner grant, the result is
 unchanged and the ledger does not advance. The installation must already have a person. Recovery
 works during maintenance. Initialization and recovery are recorded as by the
-installation operator.
+installation operator. If someone else may hold the owner's tokens, first
+[end their sessions at the provider](#ending-a-persons-access).
 
 Help and version are offline. Use `claimgrind-server version --json` for compiled release identity. Owner failures use a separate bounded envelope,
 with `kind: "OPERATOR_FAULT"` and a `fault` code. Local configuration faults also identify the
@@ -502,7 +503,7 @@ code with S256 PKCE. Restrict mapper configuration and token grants to trusted i
 Configure the provider to ask for credentials at every ClaimGrind sign-in, for the Web and the CLI
 client alike. ClaimGrind requests this with `prompt=login` and `max_age=0`. The Web server also
 refuses a sign-in whose `auth_time` is earlier than its start, less the two-second clock allowance. It
-cannot judge a CLI token that way, because a refreshed token keeps its first `auth_time`, so for the CLI
+cannot judge a CLI token that way, because it cannot tell when that sign-in began, so for the CLI
 only the provider's own configuration enforces it. In Keycloak:
 
 1. Under **Authentication**, duplicate the realm's browser flow and set its **Cookie** step to
@@ -511,9 +512,12 @@ only the provider's own configuration enforces it. In Keycloak:
 3. If the flow passes people to another identity provider, have that provider ask for credentials too.
 4. In each ClaimGrind client's **Client scopes** tab, remove `offline_access`. Offline tokens issued
    earlier then stop refreshing.
+5. Under **Realm settings**, **Sessions**, set **SSO Session Max** to 8 hours or less. If the realm
+   uses **Remember Me**, limit its session maximum too.
 
 With another provider, do not let the Web or CLI client obtain offline tokens, or refresh tokens that
-outlive the person's session there. ClaimGrind asks only for the `openid` scope.
+outlive the person's session there, and end that session within 8 hours. ClaimGrind asks only for the
+`openid` scope.
 
 To check the first three steps, sign in, then open the CLI client's authorization address in the
 same browser without `prompt` or `max_age`: the login form must appear. With a provider that cannot
@@ -521,23 +525,39 @@ enforce this, anyone using a browser that is still signed in at the provider can
 without credentials. Shorten the provider's session there, and have people sign out of the provider
 when they finish.
 
-ClaimGrind honours one sign-in for 8 hours, in a browser and for a CLI token alike, counted from
-`auth_time`. The limit is fixed and applies whatever the provider allows, because a refreshed token
-keeps the `auth_time` of its sign-in. A later request is refused with `SIGN_IN_REQUIRED` before it
+ClaimGrind honours a sign-in for 8 hours, in a browser and for a CLI token alike, counted from the
+`auth_time` that the provider states. This limit is fixed. A later request is refused with `SIGN_IN_REQUIRED` before it
 changes anything. In a CLI shell or batch that command is reported as not sent, with exit code 2, and
 the next one opens the sign-in. Tokens of service clients carry no sign-in and are not limited this way.
 
-After an upgrade from 0.3.0, access obtained before it therefore ends by itself, at most
-8 hours after its sign-in. To end a person's access at once, disable their account and enable it
-again: every browser session and token from before stops working. The last enabled Owner cannot be
-disabled; have them do both of these instead:
+What the provider does decides how long a refresh token can keep up. In Keycloak, refreshing a token
+does not move its `auth_time`. **A new sign-in in the same browser does, for every earlier token of that
+provider session, offline tokens included.** The provider's session maximum, 10 hours by Keycloak's
+default, is therefore the outer limit for a CLI token. An offline token outlives that session, and
+ClaimGrind refuses it 8 hours after the last sign-in in that session. With the session maximum at 8 hours, those
+hours run from the first sign-in in that browser, so a CLI sign-in made late in them ends sooner.
 
-- End their sessions at the provider. In Keycloak that is **Sign out all devices** under
-  **Device activity** at `/realms/REALM/account`.
-- Then sign in to ClaimGrind and use **End my ClaimGrind browser sessions** in Settings. Ending the
-  provider's sessions does not end these, which otherwise last up to 8 hours from their sign-in.
+### Ending a person's access
 
-A token already issued stays usable until it expires, five minutes by Keycloak's default.
+Do these in this order, at the provider first. A session that is still open there can make old tokens
+valid again at the person's next sign-in, even after their ClaimGrind account was disabled and enabled.
+
+1. End their sessions at the provider. In Keycloak the person uses **Sign out all devices** under
+   **Device activity** at `/realms/REALM/account`, which also ends offline tokens. An administrator who
+   signs one user out ends the sessions but not the offline tokens, which step 4 above stops.
+2. End their ClaimGrind browser sessions, which the provider does not end. Disable the account and
+   enable it again. The last enabled Owner cannot be disabled; have them sign in and use
+   **End my ClaimGrind browser sessions** in Settings.
+
+An access token already issued stays usable until it expires, five minutes by Keycloak's default,
+unless the account was disabled in step 2.
+
+After an upgrade from 0.3.0, do not wait for access obtained before it to run out. End it for everyone:
+on an evaluation stack with the script below, elsewhere with steps 4 and 5 above and then by signing
+out all sessions of the realm. Browser sessions opened before the upgrade end within 8 hours of their
+sign-in.
+
+### Existing evaluation stacks
 
 A realm written by the current `configure-local.sh` already has these provider settings and has the
 owner replace the generated password at the first sign-in. The provider keeps an existing realm's
@@ -546,8 +566,9 @@ settings, so an evaluation stack set up by 0.3.0 needs two steps:
 1. With the stack running, from the current source checkout, with your configuration directory for
    `CONFIG`:
    `docker compose --env-file CONFIG/compose.env -f deployment/compose.yaml exec -T identity bash -s <deployment/require-fresh-sign-in.sh`.
-   It changes only the two clients' sign-in flow and offline access, and reads the result back. It
-   prints the name of the temporary administration client it creates, `claimgrind-setup-` and
+   It changes the two clients' sign-in flow and offline access and limits the session maximum to
+   8 hours, keeping a shorter one. It reads the result back and then ends every session in the realm:
+   people sign in again, and no refresh or offline token from before works. It prints the name of the temporary administration client it creates, `claimgrind-setup-` and
    eight characters, and then that it removed it. If the last line is missing, because the
    service stopped for example, run it again once the service is healthy: it removes every client
    in the `master` realm with that prefix. Run it once at a time, because that includes the
@@ -570,7 +591,8 @@ Synchronize the issuer, ClaimGrind hosts, register database and witness before s
 traffic or admitting a restore. The [freshness comparison](../src/ClaimGrind.Application/RuntimeContracts.fs)
 accounts for whole-second provider timestamps and a maximum possible two-second issuer clock lead.
 A human must authenticate after the cut and receive a token issued after it. A refreshed token that
-retains the earlier authentication time does not qualify. Disablement, re-enablement, rebinding and
+states an earlier authentication time does not qualify. After a restore, sign out all sessions at the
+provider too, so that a new sign-in cannot renew tokens from before the cut. Disablement, re-enablement, rebinding and
 owner recovery retire protected sessions and bearer evidence for that actor. A restore adds a
 register-wide floor recorded by the independent witness and retires browser tickets and pending flows.
 

@@ -4,8 +4,10 @@
 
 ### Action required
 
-- Sign in to the CLI again at least every 8 hours: a sign-in is no longer honoured beyond that, however often its token is refreshed ([details](docs/operating.md#access-review-and-sessions)).
-- Have your identity provider ask for credentials at every Web and CLI sign-in and deny both clients offline tokens, as new stacks do ([details](docs/operating.md#access-review-and-sessions)).
+- Sign in to the CLI again at least every 8 hours; refreshing a token alone no longer extends a sign-in beyond that ([details](docs/operating.md#access-review-and-sessions)).
+- Have your provider ask for credentials at every Web and CLI sign-in, end sessions within 8 hours and deny offline tokens ([details](docs/operating.md#access-review-and-sessions)).
+- Run `deployment/require-fresh-sign-in.sh` on an evaluation stack from 0.3.0 to apply those settings; it signs everyone out ([details](docs/operating.md#existing-evaluation-stacks)).
+- End a person's sessions at the identity provider before you disable and re-enable their account, or old tokens can work again ([details](docs/operating.md#ending-a-persons-access)).
 - Replace the evaluation owner's generated password if you never have; only new evaluation stacks ask for that at the first sign-in.
 - Let batches of small JSON changes slow to about 2.3 a second per principal after the first 1,024, and wait as `Retry-After` says ([details](docs/operating.md#change-budgets)).
 - Pace uploads to 2.5 GiB an hour and 281 MiB at once per principal; the server refuses more with `RATE_LIMITED` and a `Retry-After` ([details](docs/operating.md#attachment-transfer-budgets)).

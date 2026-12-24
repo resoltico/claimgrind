@@ -129,7 +129,9 @@ case assignment can leave access available through an installation assignment. A
 can record that the role assignments stayed the same. Authorized receipts and later lookup describe
 the accepted effect as it was recorded.
 
-A disabled account cannot perform protected work. Existing case assignments and recorded changes stay
+A disabled account cannot perform protected work. If you enable it again, old tokens can work again
+too unless the person's sessions at the identity provider were ended first; see
+[Ending a person's access](operating.md#ending-a-persons-access). Existing case assignments and recorded changes stay
 recorded; cases may need another responsible person. Keep at least one enabled human owner.
 
 **Erase profile** permanently removes the saved name, contact details and digest address, including earlier saved profile

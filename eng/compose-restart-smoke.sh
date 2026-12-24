@@ -1129,6 +1129,29 @@ node "${build_source}/web/e2e/production-image-smoke.mjs" \
   "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${config}/owner-login.password"
 echo "Production template boot, session handshake, lazy entry and viewer checks passed."
 
+# The live realm's session maximum in seconds, and how many sessions it holds, offline ones included.
+session_maximum() {
+  "${compose[@]}" exec -T identity-db psql -XwAt -h /var/run/postgresql -U postgres -d keycloak \
+    -c "SELECT sso_max_lifespan FROM realm WHERE name='claimgrind'"
+}
+
+realm_sessions() {
+  "${compose[@]}" exec -T identity-db psql -XwAt -h /var/run/postgresql -U postgres -d keycloak \
+    -c "SELECT count(*) FROM offline_user_session s JOIN realm r ON r.id=s.realm_id WHERE r.name='claimgrind'"
+}
+
+require_session_maximum() {
+  local actual
+  actual="$(session_maximum)"
+  if [[ "${actual}" != "$1" ]]; then
+    printf '%s has a session maximum of %s seconds, not %s.\n' "$2" "${actual}" "$1" >&2
+    return 1
+  fi
+}
+
+# Before the checks below remove the realm that the first import wrote.
+require_session_maximum 28800 "A new realm"
+
 # Last, because it discards the identity database: the realm file was consumed by the first
 # import, so an identity database lost under a kept configuration must keep the identity service,
 # and so the writer and the front, from reporting healthy, and say why.
@@ -1189,7 +1212,7 @@ setup_clients() {
 # require the next run to finish the change and leave no such client.
 verify_prior_realm_updated() {
   local prior="${work}/prior-owner" script="${build_source}/deployment/require-fresh-sign-in.sh"
-  local provider="https://identity.localhost:${identity_port}" interrupted status=0 left=0
+  local provider="https://identity.localhost:${identity_port}" interrupted status=0 left=0 run
   mkdir -m 700 "${prior}"
   python3 - "${work}/realm.json" "${prior}" <<'PYTHON'
 import json
@@ -1198,7 +1221,7 @@ import sys
 
 realm = json.loads(Path(sys.argv[1]).read_bytes())
 prior = Path(sys.argv[2])
-del realm["authenticationFlows"]
+del realm["authenticationFlows"], realm["ssoSessionMaxLifespan"]
 for client in realm["clients"]:
     for key in ("authenticationFlowBindingOverrides", "defaultClientScopes", "optionalClientScopes"):
         client.pop(key, None)
@@ -1216,6 +1239,11 @@ PYTHON
   "${compose[@]}" up --detach --wait --wait-timeout 300 identity >/dev/null
   node "${build_source}/web/e2e/prior-realm-smoke.mjs" "${provider}" \
     "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${prior}" reused
+  require_session_maximum 36000 "A realm from an earlier release"
+  if [[ "$(realm_sessions)" == 0 ]]; then
+    printf 'The sign-in at the earlier realm left no session for the script to end.\n' >&2
+    return 1
+  fi
 
   "${compose[@]}" exec -T identity bash -s <"${script}" >"${work}/interrupted.log" 2>&1 &
   interrupted=$!
@@ -1235,8 +1263,21 @@ PYTHON
     return 1
   fi
 
-  for _ in finish repeat; do
+  # The first run finishes the interrupted change. The second keeps a maximum the operator lowered.
+  for run in 28800 3600; do
+    if [[ "${run}" == 3600 ]]; then
+      "${compose[@]}" exec -T identity-db psql -XqwAt -h /var/run/postgresql -U postgres -d keycloak \
+        -c "UPDATE realm SET sso_max_lifespan=3600 WHERE name='claimgrind'"
+      "${compose[@]}" restart identity >/dev/null
+      "${compose[@]}" up --detach --wait --wait-timeout 300 identity >/dev/null
+    fi
     "${compose[@]}" exec -T identity bash -s <"${script}"
+    require_session_maximum "${run}" "The updated realm"
+    left="$(realm_sessions)"
+    if [[ "${left}" != 0 ]]; then
+      printf 'The sign-in script left %s sessions in the realm.\n' "${left}" >&2
+      return 1
+    fi
     left="$(setup_clients)"
     if [[ "${left}" != 0 ]]; then
       printf 'The sign-in script left %s administration clients.\n' "${left}" >&2
@@ -1245,7 +1286,7 @@ PYTHON
     node "${build_source}/web/e2e/prior-realm-smoke.mjs" "${provider}" \
       "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${prior}" fresh
   done
-  echo 'A realm from an earlier release asks for credentials at every sign-in and gives no offline tokens once the script has run.'
+  echo 'Once the script has run, a realm from an earlier release asks for credentials at every sign-in, ends sessions within 8 hours, gives no offline tokens and holds no earlier session.'
 }
 
 verify_prior_realm_updated

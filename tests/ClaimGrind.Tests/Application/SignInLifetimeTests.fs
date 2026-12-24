@@ -52,7 +52,7 @@ let tests =
         [
             testCase "a person's sign-in is honoured for eight hours" (fun () ->
                 Expect.equal SignInLifetime.maximum (TimeSpan.FromHours 8.) "The declared lifetime")
-            testCase "a freshly refreshed token ends with the sign-in it came from" (fun () ->
+            testCase "a freshly issued token ends with the authentication time it states" (fun () ->
                 for age, expected in
                     [
                         TimeSpan.Zero, true

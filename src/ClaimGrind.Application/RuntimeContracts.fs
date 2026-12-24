@@ -151,9 +151,10 @@ type VerifiedCredential =
     | HumanBearer of HumanAuthentication
     | MachineBearer of issuedAt: DateTimeOffset
 
-/// How long one sign-in is honoured, counted from the authentication itself, in a browser and for a
-/// bearer token alike. A refreshed token keeps its first authentication time, so without this limit
-/// a refresh token would extend a sign-in for as long as the provider keeps renewing it.
+/// How long one sign-in is honoured, counted from the authentication time the credential states, in a
+/// browser and for a bearer token alike. Refreshing alone does not move that time. A new sign-in in
+/// the same provider session does, for the older tokens of that session too, so the provider's
+/// session maximum is the outer limit for a refresh token.
 module SignInLifetime =
     let maximum = TimeSpan.FromHours 8.
 
