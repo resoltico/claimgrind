@@ -1,10 +1,9 @@
 import {
   browserTransportPolicy,
   coordinatorFiles,
-  siblingTransportImport,
-  transportAdapters,
   transportImport,
 } from "./browser-transport-lint.config.ts";
+import { importPolicy } from "./private-facts-lint.config.ts";
 import { defineConfig, type OxlintConfig } from "oxlint";
 import { fileURLToPath } from "node:url";
 import { parse } from "node:path";
@@ -60,11 +59,6 @@ const typedPresentationPolicy: NonNullable<OxlintConfig["overrides"]>[number] = 
 const checkout = fileURLToPath(new URL("../", import.meta.url));
 const { root } = parse(checkout);
 const allowed = (path: string) => fileURLToPath(new URL(path, import.meta.url)).slice(root.length);
-
-const presentationImport = {
-  group: ["**/features/**", "**/shell/**", "**/components/**", "**/presentation/**"],
-  message: "Lower layers must not import presentation layers.",
-};
 
 const config: OxlintConfig = defineConfig({
   categories: {
@@ -267,41 +261,7 @@ const config: OxlintConfig = defineConfig({
         "no-await-in-loop": "off",
       },
     },
-    {
-      files: coordinatorFiles,
-      excludeFiles: transportAdapters,
-      rules: {
-        "no-restricted-imports": [
-          "error",
-          {
-            patterns: [transportImport, presentationImport],
-          },
-        ],
-      },
-    },
-    {
-      files: ["src/api/**"],
-      excludeFiles: transportAdapters,
-      rules: {
-        "no-restricted-imports": [
-          "error",
-          {
-            patterns: [transportImport, siblingTransportImport, presentationImport],
-          },
-        ],
-      },
-    },
-    {
-      files: transportAdapters,
-      rules: {
-        "no-restricted-imports": [
-          "error",
-          {
-            patterns: [presentationImport],
-          },
-        ],
-      },
-    },
+    ...importPolicy,
     {
       files: ["src/protocol/**", "**/contracts/**"],
       env: { browser: false, node: false },

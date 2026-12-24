@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { themeCss } from "./generate-theme.mjs";
 import { designFindings } from "./design-lint.mjs";
 import { lintProjects } from "./lint-projects.mjs";
+import { checkPrivateFacts } from "./private-facts.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const oxlint = fileURLToPath(new URL("../node_modules/oxlint/bin/oxlint", import.meta.url));
@@ -63,6 +64,12 @@ if (identifierFindings.length > 0) {
 const findings = designFindings(root, themeCss);
 if (findings.length > 0) {
   process.stderr.write(`${findings.join("\n")}\n`);
+  process.exit(1);
+}
+
+const privateFacts = checkPrivateFacts();
+if (privateFacts.length > 0) {
+  process.stderr.write(`${privateFacts.join("\n")}\n`);
   process.exit(1);
 }
 

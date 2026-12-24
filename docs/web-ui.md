@@ -141,6 +141,16 @@ the lease there every second, so overdue facts stay for about one second more, o
 browser delays its timers. A browser that suspends the page altogether can leave its last picture on
 screen. In each case the check runs before the next frame is drawn.
 
+Component state must not hold documents, screens, rows or controls. Lint type-checks the sources
+against [state hooks that refuse them](../web/private-facts/react.d.ts), and
+[holders.mjs](../web/private-facts/holders.mjs) names the exceptions with their reasons.
+To act on a chosen row later, keep its key and
+look it up in the current answer. To show the reply to a component's own request, ask with
+`useAskPrivately` and keep it with `useKeptAnswer`. Lint refuses direct requests elsewhere, except in
+the files that [private-facts-lint.config.ts](../web/private-facts-lint.config.ts) names. Neither
+check sees a private fact copied out as text or a number, kept in a module variable or a closure, or
+hidden by a type assertion. Reviewers check those.
+
 The [read timing probe](../tests/ClaimGrind.IntegrationTests/Storage/ReadTimingProbe.fs) measures
 the requester context, work counts and a case page with their audit writes over repeated
 foreground refreshes. The display deadline leaves room for those reads to complete while
