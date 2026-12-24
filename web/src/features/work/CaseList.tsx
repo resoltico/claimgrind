@@ -383,7 +383,6 @@ const ReadyCaseList = ({
   const overview = useWorkspaceViews().cases.data;
   const counts = page.page?.viewCounts ?? null;
   const tabs = useQueueTabs(counts, overview);
-  const activeView = tabs.find(({ id }) => id === page.query.view)?.id ?? "";
   const source = page.query.text ?? "";
   const [search, setSearch] = useSearchDraft(source);
   const empty = pageIsEmpty(page);
@@ -398,7 +397,7 @@ const ReadyCaseList = ({
     >
       <ViewTabs
         items={tabs}
-        selected={activeView}
+        selected={page.query.view ?? ""}
         label={p.text("input.caseView.label")}
         loading={page.loading && counts === null}
         onSelect={(view) => {

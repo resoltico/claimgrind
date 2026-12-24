@@ -1,4 +1,6 @@
 import { stubViewCounts } from "../../../support/dashboard-context.fixtures";
+import { testWorkspaceViews } from "../../../support/view-counts.fixtures";
+import { WorkspaceViewsContext } from "../../../../src/features/work/WorkspaceViews";
 import { humanReadReply } from "../../../support/human-read-reply.fixtures";
 import { within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -123,4 +125,29 @@ it("changes only the selected view when switching mode and shows owner defaults 
   expect(mode()).toHaveAttribute("aria-pressed", "false");
   await user.keyboard("{Escape}");
   expect(screen.getByRole("tab", { name: "Pending" })).toHaveAttribute("aria-selected", "true");
+});
+
+it("keeps an open filter panel and its choices when the views arrive", async () => {
+  const list = Promise.withResolvers<never>().promise;
+  mockEndpoint("reminder.list").mockReturnValue(list);
+  navigate("/reminders?view=PENDING", true);
+  const pending = { data: null, loading: true, message: null };
+  const { rerender } = render(
+    <WorkspaceViewsContext value={{ cases: pending, reminders: pending }}>
+      <ReminderQueue />
+    </WorkspaceViewsContext>,
+  );
+  expect(screen.queryByRole("tab")).toBeNull();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "More filters" }));
+  await user.click(screen.getByRole("checkbox", { name: "Include inactive case work" }));
+  const panel = screen.getByRole("dialog");
+  rerender(
+    <WorkspaceViewsContext value={testWorkspaceViews}>
+      <ReminderQueue />
+    </WorkspaceViewsContext>,
+  );
+  expect(document.querySelectorAll('[role="tab"]').length).toBeGreaterThan(0);
+  expect(screen.getByRole("dialog")).toBe(panel);
+  expect(screen.getByRole("checkbox", { name: "Include inactive case work" })).not.toBeChecked();
 });

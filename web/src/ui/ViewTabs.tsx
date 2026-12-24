@@ -13,7 +13,7 @@ type Item = {
 /** Ordered choices and counts belong to the caller's core snapshot. Arrow keys move focus; Enter commits. */
 export const ViewTabs = ({
   items,
-  selected,
+  selected: chosen,
   label,
   loading,
   onSelect,
@@ -21,6 +21,7 @@ export const ViewTabs = ({
   controls,
 }: {
   items: ReadonlyArray<Item>;
+  /** The chosen view, also while the items are still to come: the content then stays mounted. */
   selected: string;
   label: string;
   loading: boolean;
@@ -29,6 +30,8 @@ export const ViewTabs = ({
   controls: ReactNode;
 }) => {
   const p = usePresentation();
+  // The library would choose the first tab in place of one that is not offered.
+  const selected = items.length === 0 || items.some(({ id }) => id === chosen) ? chosen : "";
   const bar = useRef<HTMLDivElement>(null);
   const measure = useRef<HTMLDivElement>(null);
   const [outside, setOutside] = useState<ReadonlySet<string>>(() => new Set());
@@ -142,16 +145,12 @@ export const ViewTabs = ({
             <span className="ui-button ui-button--quiet ui-button--compact">{menuName}</span>
           </div>
         </div>
-        {tabs.map((item) => (
-          <TabPanel key={item.id} id={item.id} aria-label={label} className="view-tab-panel">
-            {selected === item.id ? (
-              <>
-                {controls}
-                {children}
-              </>
-            ) : null}
+        {selected === "" ? null : (
+          <TabPanel key={selected} id={selected} aria-label={label} className="view-tab-panel">
+            {controls}
+            {children}
           </TabPanel>
-        ))}
+        )}
       </Tabs>
       {selected === "" ? (
         <div className="view-tab-panel">
