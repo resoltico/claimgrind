@@ -18,7 +18,7 @@ import { stubViewCounts } from "../support/dashboard-context.fixtures";
 import { mockEndpoint } from "../support/endpoint-mocks";
 import { peoplePreview, peopleAcceptance } from "../support/people-operation.fixtures";
 import { act, fireEvent, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, TestSession } from "../support/presentation-test-support";
 import userEvent from "@testing-library/user-event";
 import { Dashboard } from "../../src/shell/Dashboard";
@@ -348,6 +348,30 @@ it.each(["context", "listing"] as const)(
     expect(context).toHaveBeenCalledTimes(3);
   },
 );
+it.each(["context", "listing"] as const)(
+  "brings the account editor back only after both reads were granted, first %s",
+  async (first) => {
+    const { finishContext, finishListing } = await revalidatingReads();
+    await userEvent.click(screen.getByRole("button", { name: "Continue current request" }));
+    const grants = [
+      () => finishContext?.(success("context")),
+      () => finishListing?.(success("people.list")),
+    ];
+    const [one, other] = first === "context" ? grants : grants.toReversed();
+    const authored = () => document.querySelector('[name="input:principal.subject"]');
+    expect(authored()).toBeNull();
+    await finishRead(() => {
+      one?.();
+    });
+    expect(authored()).toBeNull();
+    await finishRead(() => {
+      other?.();
+    });
+    await waitFor(() => {
+      expect(authored()).toHaveValue("synthetic-authored");
+    });
+  },
+);
 const loseManagement = async (
   user: ReturnType<typeof userEvent.setup>,
   reviewed: boolean,
@@ -542,3 +566,59 @@ it.each(["lost", "unknown"] as const)(
     expect(execute.mock.calls[1]![0].bytes).toBe(pending.bytes);
   },
 );
+
+describe("the reason for a refused people command", () => {
+  const registered = "This account is already registered.";
+  const refuseCommand = async () => {
+    vi.spyOn(service, "execute").mockResolvedValue({
+      kind: "outcome",
+      status: 200,
+      value: {
+        representation: "HUMAN",
+        operationId: "10000000-0000-4000-8000-000000000001",
+        outcome: {
+          kind: "REJECTED",
+          rejection: {
+            kind: "REFUSED",
+            advice: {
+              message: { messageId: "diagnostic.ACTOR_ALREADY_REGISTERED", arguments: [] },
+              action: "REVIEW_LATEST",
+            },
+          },
+        },
+      },
+    });
+    const context = mockEndpoint("context").mockResolvedValue(success("context"));
+    const listing = mockEndpoint("people.list").mockResolvedValue(success("people.list"));
+    render(<PeoplePanel onLockChange={vi.fn()} />);
+    await screen.findByText(listPrincipal());
+    await prepare();
+    fireEvent.click(reviewConfirm());
+    expect(await screen.findByText(registered)).toBeVisible();
+    return { context, listing };
+  };
+  const mask = () => {
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+    expect(screen.queryByText(registered)).toBeNull();
+  };
+  const unmask = () => {
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+  };
+
+  it("does not return after a refusal, even when a retry is granted", async () => {
+    const { context, listing } = await refuseCommand();
+    listing.mockResolvedValueOnce(refused());
+    context.mockResolvedValueOnce(refused());
+    mask();
+    unmask();
+    await waitFor(() => {
+      expect(context.mock.calls.length).toBeGreaterThan(2);
+    });
+    await act(() => Promise.resolve());
+    expect(screen.queryByText(registered)).toBeNull();
+  });
+});

@@ -8,6 +8,9 @@ import {
   requestEndpoint,
 } from "../../../src/api/service";
 
+const readCase = (caseReference: string) =>
+  requestEndpoint("case.get", "csrf", { target: { kind: "REFERENCE", caseReference } });
+
 it("admits typed host input problems only for an input failure and its HTTP status", () => {
   const failure = {
     code: "INPUT_INVALID",
@@ -255,7 +258,7 @@ it("admits structurally valid server reads without reconstructing business corre
     },
   };
   vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(sample)));
-  expect((await service.get("AUTHORED-REFERENCE", "csrf")).kind).toBe("outcome");
+  expect((await readCase("AUTHORED-REFERENCE")).kind).toBe("outcome");
 });
 it("dispatches independent reads immediately and cancels an obsolete fetch", async () => {
   const signals: AbortSignal[] = [];
@@ -456,7 +459,7 @@ it.each(["2024-02-30", "0000-01-01", "2023-02-29", "2024-02-29\n"])(
         }),
       ),
     );
-    expect((await service.get("REF", "csrf")).kind).toBe("deliveryFailure");
+    expect((await readCase("REF")).kind).toBe("deliveryFailure");
   },
 );
 it.each(["2024-02-29T23:59:59.123456Z", "2024-02-29T23:59:59.1234567Z"])(
@@ -480,7 +483,7 @@ it.each(["2024-02-29T23:59:59.123456Z", "2024-02-29T23:59:59.1234567Z"])(
         }),
       ),
     );
-    const result = await service.get("REF", "csrf");
+    const result = await readCase("REF");
     // Observation instants use the six-fraction codec; seven-fraction values are admitted by their own declared roots only.
     expect(result.kind).toBe(observedAt.endsWith("123456Z") ? "outcome" : "deliveryFailure");
   },

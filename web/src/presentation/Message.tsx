@@ -4,7 +4,7 @@ import { ScreenView } from "../ui/ScreenView";
 import { SuppliedMessage } from "../ui/SuppliedMessage";
 import { IdentifierValue } from "../components/IdentifierValue";
 import { CopyValue } from "../components/CopyValue";
-import type { Notice } from "../protocol/notices";
+import type { OutcomeNotice } from "../protocol/notices";
 import { usePresentation } from "./context";
 import type { MessageArgs, MessageKey, Values } from "./types";
 
@@ -29,7 +29,7 @@ const NextStep = ({ action }: { action: HumanAdvice["action"] }) => {
   );
 };
 
-export const NoticeView = ({ value }: { value: Notice }) => {
+export const NoticeView = ({ value }: { value: OutcomeNotice }) => {
   const p = usePresentation();
   if (value.kind === "pending") {
     return <ScreenView view={value.screen} timeZone="UTC" />;

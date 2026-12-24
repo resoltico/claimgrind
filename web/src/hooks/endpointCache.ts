@@ -1,3 +1,4 @@
+import { isDisclosureRefused } from "../api/outcomes";
 import type { EndpointId, HumanDocument, Representation } from "@contracts/client";
 import {
   linkedCaseReceipt,
@@ -6,6 +7,17 @@ import {
   type ServiceResponse,
 } from "../protocol/types";
 import { localNotice } from "../protocol/notices";
+import {
+  elapsedSince,
+  leaseExpired,
+  displayRefreshMs,
+  privateDisplayLifetimeMs,
+  readClocks,
+  refreshDue,
+  type ClockReading,
+  type PrivateView,
+  type RefreshResult,
+} from "./displayLease";
 export type CacheSnapshot = Readonly<{
   result: ApiResult<EndpointOutcome> | null;
   previous: EndpointOutcome | null;
@@ -15,9 +27,11 @@ export type CacheSnapshot = Readonly<{
 export const isReadBusy = (result: ApiResult<EndpointOutcome>): boolean =>
   result.kind === "hostFailure" && result.failure.code === "RATE_LIMITED";
 
-const empty: CacheSnapshot = { result: null, previous: null, loading: true, version: 0 };
+export const noAnswer: CacheSnapshot = { result: null, previous: null, loading: true, version: 0 };
 type Entry = {
   snapshot: CacheSnapshot;
+  /** When the request behind the shown answer was sent. */
+  sent: ClockReading | null;
   listeners: Set<() => void>;
   controller: AbortController | null;
   pending: Promise<ApiResult<EndpointOutcome>> | null;
@@ -106,79 +120,250 @@ export function typedResult<K extends EndpointId>(
     return { kind: "deliveryFailure", notice: localNotice("incomplete") };
   }
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Cache keys bind endpoint and representation; the server owns payload admission.
-  return { ...result, value: result.value as ServiceResponse<K, Representation> };
+  return result as ApiResult<ServiceResponse<K, Representation>>;
 }
-export const privateDisplayLifetimeMs = 15_000;
+
+/** Identifies whose access an answer shows; null for views other than the requester's own. */
+const requesterAuthority = (reply: EndpointOutcome | null): string | null => {
+  const subject = admittedRead(reply)?.subject;
+  return subject?.kind === "REQUESTER"
+    ? JSON.stringify([
+        subject.installationId,
+        subject.actorId,
+        subject.state,
+        subject.authorityVersion,
+      ])
+    : null;
+};
+/** Classifies a refresh of facts on screen. Only a server that did not answer lets them stand. */
+export const refreshResult = (result: ApiResult<EndpointOutcome>): RefreshResult => {
+  if (previousOutcome(result) !== null) {
+    return { kind: "RENEWED" };
+  }
+  if (result.kind === "outcome") {
+    return result.value.outcome.kind === "FAILED"
+      ? { kind: "FAILED", reply: result }
+      : { kind: "WITHDRAWN" };
+  }
+  if (result.kind === "hostFailure" && result.status < 500 && !isReadBusy(result)) {
+    return { kind: "WITHDRAWN" };
+  }
+  return { kind: "FAILED", reply: result };
+};
+/** Makes a view due as soon as the wait after a failed refresh ends. */
+const neverSent: ClockReading = {
+  monotonic: Number.NEGATIVE_INFINITY,
+  wall: Number.NEGATIVE_INFINITY,
+};
+const firstRetryMs = 1_000;
+/** The requester is read first, then this many views at once. */
+const concurrentRefreshes = 3;
 
 const incomplete = (): ApiResult<EndpointOutcome> => ({
   kind: "deliveryFailure",
   notice: localNotice("incomplete"),
 });
 
+/** The answer of a request whose place a newer one took, or that nobody waits for any more. */
+const superseded = incomplete();
+
 export class EndpointCache {
   private readonly entries = new Map<string, Entry>();
   private generation = 0;
-  private readonly refreshers = new Map<
-    symbol,
-    { screen: string; key: string | symbol; refresh: () => Promise<unknown> }
-  >();
-  private refreshInFlight: Promise<void> | null = null;
-
-  registerRefresh = (screen: string, refresh: () => Promise<unknown>, key?: string) => {
-    const registration = Symbol("screen refresh");
-    this.refreshers.set(registration, { screen, refresh, key: key ?? registration });
-    return () => {
-      this.refreshers.delete(registration);
-    };
-  };
-
-  revalidate = (screen: string): Promise<void> => {
-    if (this.refreshInFlight !== null) {
-      return this.refreshInFlight;
-    }
-    const registrations = [...this.refreshers.keys()];
-    const refreshed = new Set<string | symbol>();
-    this.refreshInFlight = registrations
-      .reduce(
-        (previous, registration) =>
-          previous.then(async () => {
-            const refresher = this.refreshers.get(registration);
-            if (refresher?.screen === screen && !refreshed.has(refresher.key)) {
-              refreshed.add(refresher.key);
-              await refresher.refresh();
-            }
-          }),
-        Promise.resolve(),
-      )
-      .finally(() => {
-        this.refreshInFlight = null;
-      });
-    return this.refreshInFlight;
-  };
+  private readonly views = new Set<PrivateView>();
+  private round: Promise<RefreshResult> | null = null;
+  private nextRound: Promise<RefreshResult> | null = null;
+  private failures = 0;
+  private heldBack: {
+    from: ClockReading;
+    delayMs: number;
+    reply: ApiResult<EndpointOutcome>;
+  } | null = null;
+  /** Answers that a mask removed. A view may hold one until it reloads; it no longer counts. */
+  private readonly masked = new WeakSet<ClockReading>();
   private displayGeneration = 0;
-  private displayDeadline: number;
+  private displayOpen: boolean;
   private readonly available: () => boolean;
 
   constructor(available: () => boolean = () => true) {
     this.available = available;
-    this.displayDeadline = available() ? performance.now() + privateDisplayLifetimeMs : 0;
+    this.displayOpen = available();
   }
+
+  /** Every mounted view that shows private facts registers here; the oldest one ends the lease. */
+  registerView = (view: PrivateView) => {
+    this.views.add(view);
+    return () => {
+      this.views.delete(view);
+    };
+  };
 
   display = (): number => this.displayGeneration;
   admitsDisplay = (generation: number): boolean =>
-    generation === this.displayGeneration &&
-    this.available() &&
-    performance.now() < this.displayDeadline;
+    this.admitsReply(generation) && !leaseExpired(this.shownViews(), readClocks());
+
+  /** A fresh answer may be kept although an older one elsewhere ended the lease. */
+  private admitsReply(generation: number): boolean {
+    return generation === this.displayGeneration && this.displayOpen && this.available();
+  }
+
+  /** Whether an answer may still be shown: neither masked since its request nor too old. */
+  admitsAnswer = ({ sent, display }: Readonly<{ sent: ClockReading; display: number }>): boolean =>
+    this.admitsReply(display) && elapsedSince(sent, readClocks()) < privateDisplayLifetimeMs;
+
+  /** The kept answers whose own time is up. They leave alone; the rest of the page stays. */
+  expiredAnswers = (): (() => void)[] => {
+    const now = readClocks();
+    return [...this.views].flatMap(({ answer, expire }) => {
+      const sent = answer()?.sent;
+      return expire !== undefined &&
+        sent !== undefined &&
+        elapsedSince(sent, now) >= privateDisplayLifetimeMs
+        ? [expire]
+        : [];
+    });
+  };
+
+  private shownViews(): PrivateView[] {
+    return [...this.views].filter((view) => {
+      const answer = view.answer();
+      return answer !== null && !this.masked.has(answer.sent);
+    });
+  }
 
   changeDisplay = (active: boolean): void => {
-    this.displayDeadline = active ? performance.now() + privateDisplayLifetimeMs : 0;
+    this.displayOpen = active;
     this.maskDisplay();
   };
 
   maskDisplay = (): void => {
     this.displayGeneration += 1;
+    for (const view of this.views) {
+      const answer = view.answer();
+      if (answer?.facts === true) {
+        this.masked.add(answer.sent);
+      }
+    }
     this.invalidateSnapshots(undefined, true);
   };
+
+  /** After a failed refresh, no other one starts by itself until the wait is over. */
+  private waitingReply(): ApiResult<EndpointOutcome> | null {
+    return this.heldBack !== null &&
+      elapsedSince(this.heldBack.from, readClocks()) < this.heldBack.delayMs
+      ? this.heldBack.reply
+      : null;
+  }
+
+  /** Only a busy server holds back a view that someone opens. Another failure was not its own. */
+  private busyReply(): ApiResult<EndpointOutcome> | null {
+    const waiting = this.waitingReply();
+    return waiting !== null && isReadBusy(waiting) ? waiting : null;
+  }
+
+  private holdBack(reply: ApiResult<EndpointOutcome>): void {
+    this.failures += 1;
+    const advised = reply.kind === "hostFailure" ? (reply.retryAfterMs ?? 0) : 0;
+    const growing = Math.min(firstRetryMs * 2 ** (this.failures - 1), privateDisplayLifetimeMs);
+    this.heldBack = { from: readClocks(), delayMs: Math.max(advised, growing), reply };
+  }
+
+  /** Starts a refresh before the lease ends, unless the server asked to wait. */
+  refreshWhenDue = (): void => {
+    if (
+      this.round === null &&
+      this.waitingReply() === null &&
+      refreshDue(this.shownViews(), readClocks())
+    ) {
+      void this.startRound(privateDisplayLifetimeMs - displayRefreshMs);
+    }
+  };
+
+  /**
+   * Requests fresh access for someone who came back to a window that kept its lease. A refresh
+   * under way may have asked before they left, so one more follows it, unless the server is busy.
+   */
+  refreshOnReturn = async (): Promise<void> => {
+    await this.round;
+    if (this.round === null && this.nextRound === null && this.waitingReply() === null) {
+      await this.startRound(0);
+    }
+  };
+
+  /** Requests fresh access now. A caller during a refresh gets the one that starts after it. */
+  revalidate = (): Promise<RefreshResult> => {
+    if (this.round === null) {
+      return this.startRound(0);
+    }
+    this.nextRound ??= this.round.then(() => {
+      this.nextRound = null;
+      return this.startRound(0);
+    });
+    return this.nextRound;
+  };
+
+  private startRound(minimumAgeMs: number): Promise<RefreshResult> {
+    const round = this.refreshViews(minimumAgeMs).finally(() => {
+      this.round = null;
+    });
+    this.round = round;
+    return round;
+  }
+
+  private async refreshViews(minimumAgeMs: number): Promise<RefreshResult> {
+    const { generation } = this;
+    const now = readClocks();
+    const due = new Map<PrivateView["key"], PrivateView>();
+    for (const view of this.shownViews()) {
+      const answer = view.answer();
+      if (
+        view.refresh !== null &&
+        answer !== null &&
+        (!answer.facts || elapsedSince(answer.sent, now) >= minimumAgeMs)
+      ) {
+        due.set(view.key, view);
+      }
+    }
+    const leading = [...due.values()].filter((view) => view.leads);
+    const others = [...due.values()].filter((view) => !view.leads);
+    let outcome: RefreshResult = { kind: "RENEWED" };
+    let stopped = false;
+    const refresh = async (view: PrivateView): Promise<void> => {
+      if (stopped || !this.views.has(view) || view.refresh === null) {
+        return;
+      }
+      const result = await view.refresh();
+      if (generation !== this.generation) {
+        // A mask or an invalidation since then requests its own answers.
+        stopped = true;
+        return;
+      }
+      if (result.kind === "RENEWED" || result.kind === "SUPERSEDED") {
+        return;
+      }
+      stopped = true;
+      outcome = result;
+      if (result.kind === "WITHDRAWN") {
+        this.changeDisplay(true);
+      } else {
+        this.holdBack(result.reply);
+      }
+    };
+    await Promise.all(leading.map(refresh));
+    const work = async (): Promise<void> => {
+      const view = others.shift();
+      if (view !== undefined) {
+        await refresh(view);
+        await work();
+      }
+    };
+    await Promise.all(Array.from({ length: concurrentRefreshes }, work));
+    if (!stopped) {
+      this.failures = 0;
+      this.heldBack = null;
+    }
+    return outcome;
+  }
 
   private readonly attachmentDisclosures = new Map<string, number>();
   private readonly erasedAttachmentCases = new Set<string>();
@@ -188,6 +373,7 @@ export class EndpointCache {
       return false;
     }
     this.erasedAttachmentCases.add(caseId);
+    this.reportRefusal();
     this.invalidateSnapshots({ caseId, sequence: undefined });
     return true;
   };
@@ -248,6 +434,19 @@ export class EndpointCache {
   confirmAttachmentChange = (caseId: string, sequence: number): void => {
     this.admitAttachmentSequence(caseId, sequence, true);
   };
+  private readonly refusalListeners = new Set<() => void>();
+  /** Reports refused reads and erased cases. What a mask set aside must then not return. */
+  subscribeRefusal = (listener: () => void) => {
+    this.refusalListeners.add(listener);
+    return () => {
+      this.refusalListeners.delete(listener);
+    };
+  };
+  private reportRefusal(): void {
+    this.refusalListeners.forEach((listener) => {
+      listener();
+    });
+  }
   private readonly invalidationListeners = new Set<() => void>();
   invalidation = (): number => this.generation;
   subscribeInvalidation = (listener: () => void) => {
@@ -260,7 +459,8 @@ export class EndpointCache {
     let entry = this.entries.get(key);
     if (entry === undefined) {
       entry = {
-        snapshot: empty,
+        snapshot: noAnswer,
+        sent: null,
         listeners: new Set(),
         controller: null,
         pending: null,
@@ -271,7 +471,9 @@ export class EndpointCache {
     return entry;
   }
   snapshot = (key: string): CacheSnapshot =>
-    this.admitsDisplay(this.displayGeneration) ? (this.entries.get(key)?.snapshot ?? empty) : empty;
+    this.admitsDisplay(this.displayGeneration)
+      ? (this.entries.get(key)?.snapshot ?? noAnswer)
+      : noAnswer;
   subscribe = (key: string, listener: () => void) => {
     const entry = this.entry(key);
     entry.listeners.add(listener);
@@ -293,38 +495,103 @@ export class EndpointCache {
     key: string,
     request: (signal: AbortSignal) => Promise<ApiResult<EndpointOutcome>>,
     retry = false,
-    quiet = false,
   ): Promise<ApiResult<EndpointOutcome>> => {
     const entry = this.entry(key);
-    const generation = this.displayGeneration;
-    if (!this.admitsDisplay(generation)) {
+    if (!this.admitsDisplay(this.displayGeneration)) {
       return Promise.resolve(incomplete());
     }
     if (entry.pending !== null && !retry) {
       return entry.pending;
     }
+    const waiting = retry ? null : this.busyReply();
+    if (waiting !== null) {
+      entry.sent = neverSent;
+      this.publish(entry, { result: waiting, previous: null, loading: false });
+      return Promise.resolve(waiting);
+    }
+    this.publish(entry, { result: null, previous: entry.snapshot.previous, loading: true });
+    return this.send(entry, request, () => true);
+  };
+  /** The shown answer stays until a fresh one arrives, and stands if the server fails. */
+  refresh = async (
+    key: string,
+    request: (signal: AbortSignal) => Promise<ApiResult<EndpointOutcome>>,
+  ): Promise<RefreshResult> => {
+    const entry = this.entry(key);
+    const { result: answered, previous } = entry.snapshot;
+    const shown = answered === null ? previous : previousOutcome(answered);
+    const judge = (result: ApiResult<EndpointOutcome>): RefreshResult => {
+      const judged = refreshResult(result);
+      if (shown === null) {
+        // No facts wait for this answer. Only a busy server concerns the other views.
+        return isReadBusy(result) ? judged : { kind: "RENEWED" };
+      }
+      return judged.kind === "RENEWED" &&
+        requesterAuthority(shown) !== requesterAuthority(previousOutcome(result))
+        ? { kind: "WITHDRAWN" }
+        : judged;
+    };
+    // A request already under way, as after an invalidation, answers for this refresh too.
+    const result = await (entry.pending ??
+      this.send(entry, request, (reply) => shown === null || judge(reply).kind === "RENEWED"));
+    return result === superseded ? { kind: "SUPERSEDED" } : judge(result);
+  };
+  private send(
+    entry: Entry,
+    request: (signal: AbortSignal) => Promise<ApiResult<EndpointOutcome>>,
+    admits: (result: ApiResult<EndpointOutcome>) => boolean,
+  ): Promise<ApiResult<EndpointOutcome>> {
+    const generation = this.displayGeneration;
     entry.request = request;
     entry.controller?.abort();
     const controller = new AbortController();
     entry.controller = controller;
-    if (!quiet) {
-      this.publish(entry, { result: null, previous: entry.snapshot.previous, loading: true });
-    }
+    const sent = readClocks();
     const pending = request(controller.signal).then((result) => {
-      if (entry.controller === controller && !controller.signal.aborted) {
-        entry.pending = null;
-        const admitted = this.admitsDisplay(generation) ? result : incomplete();
+      if (entry.controller !== controller || controller.signal.aborted) {
+        return superseded;
+      }
+      entry.pending = null;
+      if (isDisclosureRefused(result)) {
+        this.reportRefusal();
+      }
+      const admitted = this.admitsAnswer({ sent, display: generation }) ? result : incomplete();
+      if (admits(admitted)) {
+        entry.sent = sent;
         this.publish(entry, {
           result: admitted,
           loading: false,
           previous: previousOutcome(admitted),
         });
-        return admitted;
       }
-      return incomplete();
+      return admitted;
     });
     entry.pending = pending;
     return pending;
+  }
+  /** An answer nobody showed may have outlived its deadline without ending the lease. */
+  dropExpired = (key: string): void => {
+    const entry = this.entries.get(key);
+    if (
+      entry !== undefined &&
+      entry.sent !== null &&
+      entry.pending === null &&
+      elapsedSince(entry.sent, readClocks()) >= privateDisplayLifetimeMs
+    ) {
+      entry.sent = null;
+      this.publish(entry, { result: null, previous: null, loading: true });
+    }
+  };
+  /** What the lease needs to know about a cached answer, including one kept while it reloads. */
+  answer = (key: string): ReturnType<PrivateView["answer"]> => {
+    const entry = this.entries.get(key);
+    if (entry === undefined || entry.sent === null) {
+      return null;
+    }
+    const { result, previous } = entry.snapshot;
+    return result === null && previous === null
+      ? null
+      : { sent: entry.sent, facts: previous !== null };
   };
   retry = (key: string): void => {
     const request = this.entries.get(key)?.request;

@@ -9,7 +9,7 @@ import { renderCatalogKey } from "../../presentation/messages";
 import { isOperationAffordance, initialAffordanceValues } from "../../operation/affordances";
 import {
   apiEndpoints,
-  resultNotice,
+  readerNotice,
   type ServiceResponse,
   type OperationReceipt,
 } from "../../api/service";
@@ -35,11 +35,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { isDisclosureRefused } from "../../api/outcomes";
+import { accessNotice, isDisclosureRefused } from "../../api/outcomes";
 
 import { PeopleGrants, type RevocationControl } from "./PeopleGrants";
 import { PeopleListing } from "./PeopleListing";
-import type { Notice } from "../../protocol/notices";
+import type { OpenNotice } from "../../protocol/notices";
 import { NoticeView } from "../../presentation/Message";
 import { usePresentation } from "../../presentation/context";
 import { useEndpoint } from "../../hooks/useEndpoint";
@@ -61,7 +61,7 @@ const usePeopleContext = (disclosure: Disclosure) => {
         return;
       }
       if (isDisclosureRefused(query.result)) {
-        refused(resultNotice(query.result));
+        refused(readerNotice(apiEndpoints.context, query.result));
       } else if (
         query.result.kind === "outcome" &&
         query.result.value.outcome.kind === "SUCCEEDED"
@@ -81,7 +81,7 @@ const ContextStatus = ({
   reload,
 }: {
   loading: boolean;
-  notice: Notice | null;
+  notice: OpenNotice | null;
   reload: () => void;
 }) => {
   const p = usePresentation();
@@ -113,7 +113,7 @@ const SelectedActorGrants = ({
   open: boolean;
   actions: ReactNode;
   actorId: string | null;
-  refused: (notice?: Notice) => void;
+  refused: (notice?: OpenNotice) => void;
   onActor: (actor: PersonDocument) => void;
 }) =>
   actorId === null ? null : (
@@ -482,7 +482,7 @@ const usePeopleActions = (
 ) => {
   useLayoutEffect(() => {
     actionsRef.current = {
-      invalidate: model.invalidateDisclosure,
+      invalidate: model.refuseAccess,
       restore: model.restoreDisclosure,
       reset: model.discard,
     };
@@ -500,7 +500,7 @@ const usePeopleOperation = ({ onLockChange }: PeoplePanelProps) => {
   const { refused: refuseDisclosure, invalidate, ready } = disclosure;
   const actions = useRef<PeopleActions>(null);
   const refused = useCallback(
-    (notice?: Notice) => {
+    (notice?: OpenNotice) => {
       actions.current?.invalidate();
       replaceDisclosureRoute("/people");
       cache?.invalidate();
@@ -520,7 +520,9 @@ const usePeopleOperation = ({ onLockChange }: PeoplePanelProps) => {
     credential,
     onLockChange,
     onRecorded,
-    onDisclosureRefused: refused,
+    onDisclosureRefused: (notice) => {
+      refused(accessNotice(notice));
+    },
   });
   usePeopleActions(model, actions, ready);
   return {

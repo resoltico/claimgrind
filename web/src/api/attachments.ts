@@ -12,10 +12,10 @@ import {
 } from "@contracts/client";
 import previewResources from "virtual:attachment-preview-resources";
 import { sameOwnerScope, type OwnerScope } from "../protocol/ownerScope";
-import { localNotice, type Notice } from "../protocol/notices";
+import { localNotice, type OpenNotice } from "../protocol/notices";
 import { acceptsJsonMedia, admitBytes } from "../protocol/schema";
 import type { ApiResult } from "../protocol/types";
-import { isDisclosureRefused } from "./outcomes";
+import { isDisclosureRefused, openNotice } from "./outcomes";
 import { exactResponseBytes, responseBytes } from "./responseBytes";
 import { withinResponseDeadline } from "./responseDeadline";
 import { getAttachmentPreviewResourceHttp, sendHttp } from "./transport";
@@ -217,7 +217,8 @@ export const isAttachmentDisclosureRefused = (result: ApiResult<TransferOutcome>
       isDisclosureRefused({ ...result, value: result.value.reply })
     : isDisclosureRefused(result);
 
-export const attachmentNotice = (result: ApiResult<TransferOutcome>): Notice | null => {
+/** AttachmentReads.fs refuses a file for the reader's access, or its preview without a detail. */
+export const attachmentNotice = (result: ApiResult<TransferOutcome>): OpenNotice | null => {
   if (result.kind === "deliveryFailure") {
     return result.notice;
   }
@@ -229,7 +230,10 @@ export const attachmentNotice = (result: ApiResult<TransferOutcome>): Notice | n
   }
   const { outcome } = result.value.reply;
   if (outcome.kind === "REJECTED") {
-    return { kind: "human", advice: outcome.rejection.advice };
+    return (
+      openNotice({ kind: "human", advice: outcome.rejection.advice }) ??
+      localNotice("resourceUnavailable")
+    );
   }
   return { kind: "fault", fault: outcome.fault };
 };

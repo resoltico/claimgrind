@@ -9,6 +9,7 @@ import {
 import { operationId } from "../../../../src/operation/operationId";
 import { requestText } from "../../../support/transport-response.fixtures";
 import { afterEach, expect, it, vi } from "vitest";
+import { leaseClock } from "../../../support/lease-clock";
 import userEvent from "@testing-library/user-event";
 import type { Affordance, HumanDocument } from "@contracts/client";
 import { render, screen, waitFor } from "../../../support/presentation-test-support";
@@ -700,4 +701,41 @@ it("revalidates the selected person's exact control before settling it", async (
   expect(grants).toHaveBeenCalledOnce();
   expect(transport).not.toHaveBeenCalled();
   expect(currentAttempts()).toEqual([attempt]);
+});
+
+it("keeps the uncertainty but not the reply's document after the reply's deadline", async () => {
+  const clock = leaseClock();
+  const unknown: HumanDocument = {
+    ...document,
+    screen: {
+      regions: [
+        {
+          role: "NOTICE",
+          content: {
+            kind: "NOTICE",
+            notices: [{ messageId: "label.sessionsTerminated", tone: "WARNING" }],
+          },
+        },
+      ],
+    },
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(response({ kind: "OUTCOME_UNKNOWN", document: unknown })),
+  );
+  render(
+    <SessionContext value={context()}>
+      <BrowserSessionCommands scope={scope} actions={[own]} />
+    </SessionContext>,
+  );
+  await confirm("End my ClaimGrind browser sessions");
+  expect(await screen.findByText("ClaimGrind browser sessions ended.")).toBeVisible();
+  clock.pass(15_000);
+  await waitFor(
+    () => {
+      expect(screen.queryByText("ClaimGrind browser sessions ended.")).toBeNull();
+    },
+    { timeout: 3_000 },
+  );
+  expect(within(screen.getByRole("dialog")).getByRole("alert")).toBeVisible();
 });

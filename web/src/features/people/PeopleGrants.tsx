@@ -7,7 +7,7 @@ import { ScreenView } from "../../ui/ScreenView";
 
 import { useCallback, useEffect, type ReactNode } from "react";
 
-import type { Notice } from "../../protocol/notices";
+import type { OpenNotice } from "../../protocol/notices";
 
 import { useEndpointPage } from "../../hooks/useEndpointPage";
 import { NoticeView } from "../../presentation/Message";
@@ -53,7 +53,7 @@ type GrantPage = NonNullable<ReturnType<typeof grantPage>>;
 type Props = {
   actorId: string;
   onBack: () => void;
-  onDisclosureRefused: (notice?: Notice) => void;
+  onDisclosureRefused: (notice?: OpenNotice) => void;
   onActor?: ((document: PersonDocument) => void) | undefined;
   open?: boolean;
   actions?: ReactNode;

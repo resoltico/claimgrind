@@ -3,7 +3,7 @@ import { NoticeView } from "../../presentation/Message";
 import { usePresentation } from "../../presentation/context";
 import { renderCatalogKey } from "../../presentation/messages";
 import { taskInput } from "../../protocol/taskCatalog";
-import type { Notice } from "../../protocol/notices";
+import type { Notice, OutcomeNotice } from "../../protocol/notices";
 import { taskRowInputKey } from "../../operation/taskIssues";
 import { isFormCollection, type FormValues } from "../../protocol/forms";
 import type { HumanInputIssue, HumanRejection, OperationTaskDefinition } from "@contracts/client";
@@ -11,7 +11,7 @@ import type { HumanInputIssue, HumanRejection, OperationTaskDefinition } from "@
 type Model = {
   task: OperationTaskDefinition;
   values: FormValues;
-  notice: Notice | null;
+  notice: OutcomeNotice | null;
   fieldErrors: Readonly<Record<string, Notice>>;
   rejection: HumanRejection | null;
 };

@@ -65,7 +65,9 @@ export const initial = (): OperationState => {
       conflict: null,
       refused: false,
       revision: 0,
+      readNotice: null,
       notice: null,
+      withheld: null,
       fieldErrors: {},
     },
     delivery: {

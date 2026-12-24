@@ -1,7 +1,8 @@
+import type { HumanAdvice } from "@contracts/client";
 import { operationAffordance } from "../../support/affordances.fixtures";
 import { prepareRequest } from "../../../src/protocol/preparedRequest";
 import type { OperationPhase } from "../../../src/operation/operationTypes";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   operationReducer,
   operationView,
@@ -982,5 +983,87 @@ it("rejects a current read whose document belongs to another case", () => {
   expect(wrong.disclosed.confirmedContext).toBe(state.disclosed.confirmedContext);
   expect(wrong.disclosed.caseObservation).toBe(state.disclosed.caseObservation);
   expect(wrong.disclosed.revision).toBe(state.disclosed.revision + 1);
-  expect(wrong.disclosed.notice).toEqual({ kind: "local", reason: "incomplete" });
+  expect(wrong.disclosed.readNotice).toEqual({ kind: "local", reason: "incomplete" });
+});
+
+describe("what a command was refused for", () => {
+  const caseBasis = { ...initial().disclosed.caseObservation! };
+  const advice: HumanAdvice = {
+    message: { messageId: "diagnostic.NOT_OFFERED", arguments: [] },
+    action: "REVIEW_LATEST",
+  };
+  const notOffered = {
+    type: "REFUSE",
+    identity: effect(),
+    notice: { kind: "human", advice },
+    rejection: { kind: "REFUSED", advice },
+    uncertain: false,
+    disclosure: false,
+    target: null,
+  } as const satisfies OperationAction;
+  const mask = (state: OperationState) =>
+    operationReducer(state, { type: "INVALIDATE", refused: true });
+  const renew = (state: OperationState) =>
+    operationReducer(state, {
+      type: "CASE_REFRESHED",
+      identity: effect("renewal"),
+      value: caseBasis,
+    });
+  const editing = () => {
+    const state = begin();
+    return { ...state, draft: { ...state.draft, caseBasis } };
+  };
+
+  it("is not shown while masked and returns with the case", () => {
+    const masked = mask(operationReducer(editing(), notOffered));
+    expect(operationView(masked).notice).toBeNull();
+    expect(operationView(masked).rejection).toBeNull();
+    expect(operationView(renew(masked)).notice).toEqual(notOffered.notice);
+  });
+
+  it("waits for the case if the answer arrives while masked", () => {
+    const execute = submitted();
+    const state = { ...execute, draft: { ...execute.draft, caseBasis } };
+    const answered = operationReducer(mask(state), { ...notOffered, identity: effect("execute") });
+    expect(operationView(answered).notice).toBeNull();
+    expect(operationView(renew(answered)).notice).toEqual(notOffered.notice);
+  });
+
+  it("does not return after a refused read, an erasure or for another requester", () => {
+    const masked = mask(operationReducer(editing(), notOffered));
+    const refusedAccess = operationReducer(masked, { type: "ACCESS_REFUSED" });
+    expect(refusedAccess.disclosed.withheld).toBeNull();
+    expect(operationView(renew(refusedAccess)).notice).toBeNull();
+    // The accounts page restores after both of its reads were granted again (RESTORE).
+    expect(operationView(operationReducer(refusedAccess, { type: "RESTORE" })).notice).toBeNull();
+    const { context } = masked.disclosed;
+    const another = operationReducer(masked, {
+      type: "CONTEXT",
+      owner: { ...context.owner!, actorId: "another-person" },
+      epoch: context.epoch,
+      credential: context.credential,
+      target: context.target,
+    });
+    expect(another.disclosed.withheld).toBeNull();
+    expect(operationView(operationReducer(another, { type: "RESTORE" })).notice).toBeNull();
+  });
+
+  it("gives way to a failed read of the case and comes back after a good one", () => {
+    const shown = operationReducer(editing(), notOffered);
+    const reading = operationReducer(shown, {
+      type: "READ_CASE",
+      identity: effect("read"),
+      caseId: caseBasis.subject.caseId,
+      reference: "",
+    });
+    const unreachable = { kind: "local", reason: "unreachable" } as const;
+    const failed = operationReducer(reading, {
+      type: "DISCLOSURE_READ_FAILED",
+      identity: effect("read"),
+      notice: unreachable,
+      refused: false,
+    });
+    expect(operationView(failed).notice).toEqual(unreachable);
+    expect(operationView(renew(failed)).notice).toEqual(notOffered.notice);
+  });
 });

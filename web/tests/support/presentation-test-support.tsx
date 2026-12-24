@@ -65,15 +65,15 @@ export const TestProviders = ({ children }: { children: ReactNode }) => (
           refresh: () => Promise.resolve(),
         }}
       >
-        <InlineNoteDraftProvider owner={testWorkspaceIdentity}>
-          <EndpointProvider>
+        <EndpointProvider>
+          <InlineNoteDraftProvider owner={testWorkspaceIdentity}>
             <RequesterContext value={requester}>
               <WorkspaceViewsContext value={testWorkspaceViews}>
                 <TestFeedback>{children}</TestFeedback>
               </WorkspaceViewsContext>
             </RequesterContext>
-          </EndpointProvider>
-        </InlineNoteDraftProvider>
+          </InlineNoteDraftProvider>
+        </EndpointProvider>
       </SessionContext>
     </PresentationProvider>
   </JournalContext>

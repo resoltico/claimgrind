@@ -813,7 +813,7 @@ test("published reminder rows show server timing in case and queue views across 
     });
     expect(accepted.outcome.kind).toBe("ACCEPTED");
   }
-  await page.clock.setFixedTime(new Date("2031-06-15T12:00:00Z"));
+  await page.clock.setSystemTime(new Date("2031-06-15T12:00:00Z"));
   await page.reload();
   for (const language of ["en", "lv", "ar"] as const) {
     await selectLanguage(page, language);

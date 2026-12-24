@@ -23,7 +23,8 @@ import {
 } from "react";
 import { useCredential, useSessionContext } from "../session/SessionContext";
 import { useRequesterContext } from "../hooks/useRequesterContext";
-import { useEndpointCache } from "../hooks/EndpointProvider";
+import { oldestReading, readClocks, type ClockReading } from "../hooks/displayLease";
+import { useEndpointCache, useUnrenewedFacts } from "../hooks/EndpointProvider";
 import { useRecoveryJournal } from "./JournalContext";
 import { subscribeRecovery } from "./indexedJournal";
 import {
@@ -44,6 +45,7 @@ type RecoveryObserver = (reply: RecoveryReply, owner: RecoveryOwner) => void;
 
 export type RecoveryFinalAnswer = {
   generation: number;
+  sent: ClockReading;
   record: RecoveryRecord;
   outcome:
     | { kind: "RECORDED"; view: Screen; timeZone: string; caseId: string | null }
@@ -54,7 +56,7 @@ type RecoveryView = {
   owner: RecoveryOwner | null;
   operations: ReadonlyArray<RecoveryRecord>;
   finals: Readonly<Record<string, RecoveryFinalAnswer>>;
-  presentations: Readonly<Record<string, { generation: number; view: Screen }>>;
+  presentations: Readonly<Record<string, { generation: number; sent: ClockReading; view: Screen }>>;
   busy: string | null;
   notice: Notice | null;
   coordinationUnavailable: boolean;
@@ -198,6 +200,7 @@ const checkAttempt = async (
   observe: RecoveryObserver,
 ) => {
   const beforeLookup = cache.invalidation();
+  const sent = readClocks();
   const result = await recoveryLookup(record, owner.credential, owner.sessionEpoch, signal, {
     admitted: current,
     automatic,
@@ -219,7 +222,7 @@ const checkAttempt = async (
       ),
       presentations: {
         ...previous.presentations,
-        [record.attemptId]: { generation, view: feedback.view },
+        [record.attemptId]: { generation, sent, view: feedback.view },
       },
     }));
     return false;
@@ -235,7 +238,7 @@ const checkAttempt = async (
     return false;
   }
   await settleFinal(
-    { record, generation, outcome: feedback.outcome, cleanup: null },
+    { record, generation, sent, outcome: feedback.outcome, cleanup: null },
     disclose,
     journal,
     update,
@@ -531,6 +534,11 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
         coordinationUnavailable: false,
         journalIssues: [],
       };
+  const shownAnswers = [
+    ...Object.values(disclosed.finals),
+    ...Object.values(disclosed.presentations),
+  ].filter((answer) => answer.generation === generation);
+  useUnrenewedFacts(oldestReading(shownAnswers.map(({ sent }) => sent)));
   return {
     ...disclosed,
     // Invalidation hides disclosed results synchronously without aborting an identity-only check.

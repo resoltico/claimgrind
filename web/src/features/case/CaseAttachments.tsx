@@ -1,3 +1,4 @@
+import { objectIdentity } from "../../utils/objectIdentity";
 import type { Region } from "@contracts/client";
 import { Section } from "../../ui/Section";
 import { FileDrop, type FileSelection } from "../../ui/FileDrop";
@@ -36,14 +37,19 @@ import {
 import { isDisclosureRefused } from "../../api/outcomes";
 import { apiEndpoints, type CurrentCase } from "../../api/service";
 import { DataTable } from "../../ui/DataTable";
-import { useDisplayGeneration, useEndpointCache } from "../../hooks/EndpointProvider";
+import { readClocks, type ClockReading } from "../../hooks/displayLease";
+import {
+  useDisplayGeneration,
+  useEndpointCache,
+  useUnrenewedFacts,
+} from "../../hooks/EndpointProvider";
 import { useEndpoint } from "../../hooks/useEndpoint";
 import { useRequesterContext } from "../../hooks/useRequesterContext";
 import { isOperationAffordance, type OperationAffordance } from "../../operation/affordances";
 import { NoticeView } from "../../presentation/Message";
 import { usePresentation } from "../../presentation/context";
 import { renderCatalogKey } from "../../presentation/messages";
-import { localNotice, type Notice } from "../../protocol/notices";
+import { localNotice, type OpenNotice } from "../../protocol/notices";
 import { ownerScope, type OwnerScope } from "../../protocol/ownerScope";
 import { operationTask } from "../../protocol/taskCatalog";
 import { isCanonicalUuid } from "../../protocol/uuid";
@@ -76,6 +82,7 @@ const suppressTransferActivation = (event: KeyboardEvent<HTMLDivElement>) => {
 
 type Preview = {
   display: number;
+  sent: ClockReading;
   id: string;
   generation: number;
   labelId: string;
@@ -138,10 +145,14 @@ const useAttachmentListRefusal = (
   result: AttachmentListQuery["result"],
   onDisclosureChanged: () => void,
 ) => {
-  const reportedRefusal = useRef<typeof result>(null);
+  const reportedRefusal = useRef<number | null>(null);
   useLayoutEffect(() => {
-    if (result !== null && result !== reportedRefusal.current && isDisclosureRefused(result)) {
-      reportedRefusal.current = result;
+    if (
+      result !== null &&
+      objectIdentity(result) !== reportedRefusal.current &&
+      isDisclosureRefused(result)
+    ) {
+      reportedRefusal.current = objectIdentity(result);
       onDisclosureChanged();
     }
   }, [result, onDisclosureChanged]);
@@ -360,7 +371,7 @@ const captureSelection = async (select: NonNullable<FileSelection>, signal: Abor
 
 const captureNotice = (
   failure: Exclude<Awaited<ReturnType<typeof captureSelection>>, { kind: "captured" }>,
-): Notice | null => {
+): OpenNotice | null => {
   switch (failure.kind) {
     case "tooLarge":
       return {
@@ -385,7 +396,7 @@ const useAttachmentInteraction = (
   target: Target,
   credential: string,
   sequence: number,
-  onRefusal: (notice: Notice) => void,
+  onRefusal: (notice: OpenNotice) => void,
   clearRefusal: () => void,
 ) => {
   const cache = useEndpointCache()!;
@@ -398,7 +409,7 @@ const useAttachmentInteraction = (
   const preview = retainedPreview?.display === display ? retainedPreview : null;
   const [busyDisplay, setBusyDisplay] = useState<number | null>(null);
   const busy = busyDisplay === display;
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<OpenNotice | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
 
   const releaseUrl = useCallback(() => {
@@ -423,6 +434,9 @@ const useAttachmentInteraction = (
       trigger.current?.focus();
     }
   };
+  useUnrenewedFacts(preview?.sent ?? null, () => {
+    close(true);
+  });
   const currentOwner = () =>
     alive.current &&
     cache.admitsDisplay(display) &&
@@ -454,6 +468,7 @@ const useAttachmentInteraction = (
     control: AttachmentTransferControl,
     file: { bytes: Uint8Array<ArrayBuffer>; mediaType: string },
     focusOrigin: Element | null,
+    sent: ClockReading,
   ) => {
     const { bytes, mediaType } = file;
     const {
@@ -466,7 +481,14 @@ const useAttachmentInteraction = (
       downloadFile(bytes, mediaType, name);
       return;
     }
-    const presentation = { id, labelId, display, generation: ++generation.current, focusOrigin };
+    const presentation = {
+      id,
+      labelId,
+      display,
+      sent,
+      generation: ++generation.current,
+      focusOrigin,
+    };
     if (mediaType === attachmentTransport.pdfMediaType) {
       setRetainedPreview({ ...presentation, kind: "pdf", bytes: bytes.buffer });
       return;
@@ -492,6 +514,7 @@ const useAttachmentInteraction = (
     if (control.kind === "PREVIEW") {
       document.addEventListener("focusin", observeFocus, { signal: request.signal });
     }
+    const sent = readClocks();
     const result = await requestAttachment(
       control.kind,
       control.request,
@@ -515,9 +538,9 @@ const useAttachmentInteraction = (
     setNotice(feedback);
     if (result.kind === "outcome" && result.value.kind === "RECEIVED") {
       try {
-        deliver(control, result.value.file, focusMoved ? null : document.activeElement);
+        deliver(control, result.value.file, focusMoved ? null : document.activeElement, sent);
       } catch {
-        const failed: Notice =
+        const failed: OpenNotice =
           control.kind === "DOWNLOAD"
             ? localNotice("downloadFailed")
             : { kind: "client", reason: "attachmentPreviewFailed" };
@@ -807,15 +830,18 @@ const useCurrentUpload = (
   offer: OperationAffordance | undefined,
   onAdd: Props["onAdd"],
 ) => {
-  const current = useRef({ enabled, offer, onAdd });
-  useLayoutEffect(() => {
-    current.current = { enabled, offer, onAdd };
-  }, [enabled, offer, onAdd]);
-  const select = (file: CapturedAttachment) => {
-    const active = current.current;
-    if (active.enabled && active.offer !== undefined) {
-      active.onAdd(active.offer, file);
+  // Reading a file takes time. The file then goes to the offer that is current at that moment.
+  const add = (file: CapturedAttachment) => {
+    if (enabled && offer !== undefined) {
+      onAdd(offer, file);
     }
+  };
+  const current = useRef({ enabled, add });
+  useLayoutEffect(() => {
+    current.current = { enabled, add };
+  });
+  const select = (file: CapturedAttachment) => {
+    current.current.add(file);
   };
   return { available: () => current.current.enabled, select };
 };
@@ -856,7 +882,7 @@ const AttachmentWorkspace = ({
   credential: string;
   document: HumanDocument;
   sequence: number;
-  onRefusal: (notice: Notice) => void;
+  onRefusal: (notice: OpenNotice) => void;
   clearRefusal: () => void;
   props: Props;
 }) => {
@@ -935,7 +961,7 @@ const ApplicableAttachments = (props: Props) => {
     props.onDisclosureChanged,
   );
   const scope = JSON.stringify([owner, target, credential]);
-  const [refusal, setRefusal] = useState<{ scope: string; notice: Notice } | null>(null);
+  const [refusal, setRefusal] = useState<{ scope: string; notice: OpenNotice } | null>(null);
   const listNotice = invalid ? localNotice("incomplete") : query.message;
   const notice = refusal?.scope === scope ? refusal.notice : listNotice;
   const region = attachmentRegion(document);

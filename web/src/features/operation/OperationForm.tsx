@@ -10,7 +10,7 @@ import { renderCatalogKey } from "../../presentation/messages";
 import { taskForAct, taskInput } from "../../protocol/taskCatalog";
 import type { CurrentCase } from "../../protocol/types";
 import type { FormValues, FormValue } from "../../protocol/forms";
-import type { Notice } from "../../protocol/notices";
+import type { Notice, OutcomeNotice } from "../../protocol/notices";
 import type { HumanRejection, OperationTaskDefinition, OperationBinding } from "@contracts/client";
 
 import type { OperationSelection } from "../../protocol/operationCatalog";
@@ -23,7 +23,7 @@ type FormModel = {
   values: FormValues;
   fieldErrors: Readonly<Record<string, Notice>>;
   rejection: HumanRejection | null;
-  notice: Notice | null;
+  notice: OutcomeNotice | null;
   busy: boolean;
   revalidating: boolean;
   phase: string;

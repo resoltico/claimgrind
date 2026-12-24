@@ -46,7 +46,7 @@ import {
   type ReactNode,
 } from "react";
 
-import type { Notice } from "../protocol/notices";
+import type { OpenNotice } from "../protocol/notices";
 import { useEndpoint } from "../hooks/useEndpoint";
 import { useEndpointCache } from "../hooks/EndpointProvider";
 import { usePresentation } from "../presentation/context";
@@ -524,7 +524,7 @@ const WorkspacePresence = ({
   retained: boolean;
   locked: boolean;
   onCheck: () => void;
-  feedback: { message: Notice | null; loading: boolean };
+  feedback: { message: OpenNotice | null; loading: boolean };
   children: ReactNode;
 }) => (
   <>

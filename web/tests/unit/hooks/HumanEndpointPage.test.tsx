@@ -166,3 +166,42 @@ it("publishes failure feedback for a new identity instead of retaining old pages
     expect(current!.views).toEqual([]);
   });
 });
+
+it("refreshes every loaded page in one step and keeps them while the server fails", async () => {
+  const later = Promise.withResolvers<Response>();
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(response(reply("first", "FULL", "next")))
+    .mockResolvedValueOnce(response(reply("second")))
+    .mockResolvedValueOnce(response(reply("first again", "FULL", "newer")))
+    .mockReturnValueOnce(later.promise)
+    .mockRejectedValueOnce(new Error("offline"));
+  vi.stubGlobal("fetch", fetch);
+  render(<Harness actorId="00000000-0000-4000-8000-000000000001" />);
+  await screen.findByText("first");
+  await act(() => current!.load("next"));
+  expect(screen.getByTestId("items")).toHaveTextContent("first,second");
+
+  act(() => {
+    current!.refresh();
+  });
+  await waitFor(() => {
+    expect(fetch).toHaveBeenCalledTimes(4);
+  });
+  expect(screen.getByTestId("items")).toHaveTextContent(/^first,second$/u);
+  expect(current!.loading).toBe(false);
+  later.resolve(response(reply("second again")));
+  await waitFor(() => {
+    expect(screen.getByTestId("items")).toHaveTextContent("first again,second again");
+  });
+
+  act(() => {
+    current!.refresh();
+  });
+  await waitFor(() => {
+    expect(fetch).toHaveBeenCalledTimes(5);
+  });
+  await act(() => Promise.resolve());
+  expect(screen.getByTestId("items")).toHaveTextContent("first again,second again");
+  expect(screen.getByTestId("error")).toHaveTextContent("");
+});

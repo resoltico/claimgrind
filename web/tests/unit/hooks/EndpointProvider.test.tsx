@@ -99,3 +99,92 @@ it.each([
     expect(read).toHaveBeenCalledOnce();
   },
 );
+
+/** Frames run by hand, so a test can say what happened before the next paint. */
+const paused = () => {
+  const frames = new Map<number, FrameRequestCallback>();
+  let last = 0;
+  vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((callback) => {
+    frames.set(++last, callback);
+    return last;
+  });
+  vi.spyOn(globalThis, "cancelAnimationFrame").mockImplementation((id) => {
+    frames.delete(id);
+  });
+  let monotonic = 1_000;
+  let wall = 1_800_000_000_000;
+  vi.spyOn(performance, "now").mockImplementation(() => monotonic);
+  vi.spyOn(Date, "now").mockImplementation(() => wall);
+  return {
+    pass: (elapsed: { monotonic: number; wall: number }) => {
+      monotonic += elapsed.monotonic;
+      wall += elapsed.wall;
+    },
+    beforeNextPaint: () => {
+      const due = [...frames.values()];
+      frames.clear();
+      due.forEach((frame) => {
+        frame(monotonic);
+      });
+    },
+  };
+};
+const Leased = () => {
+  const cache = useEndpointCache()!;
+  useEffect(
+    () =>
+      cache.registerView({
+        key: "leased",
+        leads: false,
+        answer: () => cache.answer(`probe-${cache.display()}`),
+        refresh: () => cache.refresh(`probe-${cache.display()}`, read),
+      }),
+    [cache],
+  );
+  return <Fixture />;
+};
+const showLeased = async () => {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+  const clock = paused();
+  render(
+    <EndpointProvider>
+      <Leased />
+    </EndpointProvider>,
+  );
+  expect(await screen.findByText("PRIVATE_RESULT")).toBeInTheDocument();
+  return clock;
+};
+
+it("masks before the first paint after a sleep that the monotonic clock did not count", async () => {
+  const clock = await showLeased();
+  clock.pass({ monotonic: 16, wall: 60 * 60 * 1000 });
+  clock.beforeNextPaint();
+  expect(screen.getByText("masked")).toBeInTheDocument();
+  expect(await screen.findByText("PRIVATE_RESULT")).toBeInTheDocument();
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+it("keeps facts on screen when a window that stayed visible gets focus, and asks again", async () => {
+  const clock = await showLeased();
+  clock.pass({ monotonic: 5_000, wall: 5_000 });
+  act(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  expect(screen.getByText("PRIVATE_RESULT")).toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+  await act(() => Promise.resolve());
+  expect(screen.getByText("PRIVATE_RESULT")).toBeInTheDocument();
+});
+
+it("masks when focus returns after the lease ended", async () => {
+  const clock = await showLeased();
+  clock.pass({ monotonic: 0, wall: 15_000 });
+  act(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  expect(screen.getByText("masked")).toBeInTheDocument();
+  expect(await screen.findByText("PRIVATE_RESULT")).toBeInTheDocument();
+});

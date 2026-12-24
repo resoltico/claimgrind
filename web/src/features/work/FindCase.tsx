@@ -2,13 +2,19 @@ import { TextField, TextInput } from "../../ui/TextField";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Autocomplete } from "react-aria-components/Autocomplete";
 import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
-import type { CaseSummary, ExactCaseReference, PresentedScalar_STATE } from "@contracts/client";
-import { apiEndpoints, requestEndpoint, resultNotice } from "../../api/service";
+import type {
+  CaseSummary,
+  ExactCaseReference,
+  PresentedScalar_STATE,
+  ResponseFor,
+} from "@contracts/client";
+import { apiEndpoints, readerNotice, type ApiResult } from "../../api/service";
 import { useDisplayGeneration, useEndpointCache } from "../../hooks/EndpointProvider";
+import { useAskForData, useKeptAnswer } from "../../hooks/usePrivateAnswer";
 import { useSessionContext } from "../../session/SessionContext";
 import { usePresentation } from "../../presentation/context";
 import { NoticeView } from "../../presentation/Message";
-import type { Notice } from "../../protocol/notices";
+import type { OpenNotice } from "../../protocol/notices";
 import { casePath } from "../../routing/routes";
 import { navigate } from "../../routing/navigation";
 import { worklistPath } from "../../routing/worklistQuery";
@@ -52,6 +58,10 @@ const FindStatus = ({ empty, wrongDigits }: { empty: boolean; wrongDigits: boole
   );
 };
 
+const foundCases = (result: ApiResult<ResponseFor<typeof apiEndpoints.caseList, "DATA">>) =>
+  result.kind === "outcome" && result.value.outcome.kind === "SUCCEEDED"
+    ? result.value.outcome.data
+    : null;
 const FindControl = ({
   close,
   returnFocusId,
@@ -67,15 +77,18 @@ const FindControl = ({
   const cache = useEndpointCache()!;
   const display = useDisplayGeneration();
   const [query, setQuery] = useState({ value: "", attempt: 0 });
-  const [suggestions, setSuggestions] = useState<{
-    display: number;
+  const askForData = useAskForData();
+  const {
+    value: suggestions,
+    keep: keepSuggestions,
+    drop: dropSuggestions,
+  } = useKeptAnswer<{
     rows: ReadonlyArray<Suggestion>;
     exact: ExactCaseReference | null;
     wrongReferenceCheckDigits: boolean;
-  } | null>(null);
-  const results =
-    suggestions?.display === display && cache.admitsDisplay(display) ? suggestions.rows : [];
-  const [notice, setNotice] = useState<Notice | null>(null);
+  }>();
+  const results = suggestions?.rows ?? [];
+  const [notice, setNotice] = useState<OpenNotice | null>(null);
   const [suggestionFailed, setSuggestionFailed] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const suggestionRequest = useRef<AbortController | null>(null);
@@ -98,23 +111,23 @@ const FindControl = ({
         if (request.signal.aborted) {
           return;
         }
-        const result = await requestEndpoint(
+        const answer = await askForData(
           apiEndpoints.caseList,
-          credential,
           { view: "ALL", text, limit: 8 },
           request.signal,
-          undefined,
-          "DATA",
         );
         if (!request.signal.aborted && cache.admitsDisplay(display)) {
-          if (result.kind === "outcome" && result.value.outcome.kind === "SUCCEEDED") {
-            const { items, exactReference, wrongReferenceCheckDigits } = result.value.outcome.data;
-            setSuggestions({
-              display,
-              rows: suggestionsFrom(items),
-              exact: exactReference,
-              wrongReferenceCheckDigits,
-            });
+          if (answer.read((result) => foundCases(result) !== null)) {
+            keepSuggestions(
+              answer.derive((result) => {
+                const { items, exactReference, wrongReferenceCheckDigits } = foundCases(result)!;
+                return {
+                  rows: suggestionsFrom(items),
+                  exact: exactReference,
+                  wrongReferenceCheckDigits,
+                };
+              }),
+            );
           } else {
             setSuggestionFailed(true);
           }
@@ -125,7 +138,7 @@ const FindControl = ({
       window.clearTimeout(timer);
       request.abort();
     };
-  }, [query, credential, cache, display]);
+  }, [query, credential, cache, display, askForData, keepSuggestions]);
 
   useEffect(() => {
     field.current?.focus();
@@ -142,7 +155,7 @@ const FindControl = ({
     if (search.trim() === "" || credential === null || !cache.admitsDisplay(display)) {
       return;
     }
-    if (suggestions?.display === display) {
+    if (suggestions !== null) {
       openObservation(suggestions.exact);
       return;
     }
@@ -155,21 +168,18 @@ const FindControl = ({
     if (!current()) {
       return;
     }
-    const result = await requestEndpoint(
+    const answer = await askForData(
       apiEndpoints.caseList,
-      credential,
       { view: "ALL", text: search.trim(), limit: 8 },
       exact.signal,
-      undefined,
-      "DATA",
     );
     if (!current()) {
       return;
     }
-    if (result.kind === "outcome" && result.value.outcome.kind === "SUCCEEDED") {
-      openObservation(result.value.outcome.data.exactReference);
+    if (answer.read((result) => foundCases(result) !== null)) {
+      openObservation(answer.read((result) => foundCases(result)?.exactReference ?? null));
     } else {
-      setNotice(resultNotice(result));
+      setNotice(answer.read((result) => readerNotice(apiEndpoints.caseList, result)));
     }
   };
 
@@ -192,7 +202,7 @@ const FindControl = ({
           setQuery({ value, attempt: 0 });
           setNotice(null);
           setSuggestionFailed(false);
-          setSuggestions(null);
+          dropSuggestions();
         }}
       >
         <TextField aria-labelledby={titleId}>
@@ -254,12 +264,12 @@ const FindControl = ({
           )}
         </ListBox>
       </Autocomplete>
-      {suggestions?.display === display && cache.admitsDisplay(display) ? (
+      {suggestions === null ? null : (
         <FindStatus
           empty={results.length === 0}
           wrongDigits={suggestions.wrongReferenceCheckDigits}
         />
-      ) : null}
+      )}
       {suggestionFailed ? (
         <Button
           variant="quiet"

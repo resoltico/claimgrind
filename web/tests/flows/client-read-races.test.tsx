@@ -16,6 +16,7 @@ if (accepted.outcome.kind !== "ACCEPTED") {
 const receipt = accepted.outcome.document;
 const unavailable = {
   kind: "human",
+  about: "REQUESTER",
   advice: {
     message: { messageId: "diagnostic.RESOURCE_UNAVAILABLE", arguments: [] },
     action: "ASK_FOR_ACCESS",

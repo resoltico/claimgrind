@@ -49,6 +49,4 @@ export const invalidateDelivery = (delivery: OperationDelivery): OperationDelive
   };
 };
 export const deliveryStatus = (notice: Notice): OperationDelivery["notice"] =>
-  notice.kind === "local" || notice.kind === "pending" || notice.kind === "accepted"
-    ? notice
-    : null;
+  notice.kind === "local" || notice.kind === "accepted" ? notice : null;

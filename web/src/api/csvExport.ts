@@ -9,9 +9,10 @@ import {
   type ExportFailureReply,
 } from "@contracts/client";
 import type { ApiResult } from "../protocol/types";
-import { localNotice, type Notice } from "../protocol/notices";
+import { localNotice, type OpenNotice } from "../protocol/notices";
 import { sameOwnerScope, type OwnerScope } from "../protocol/ownerScope";
 import { acceptsJsonMedia, admitBytes } from "../protocol/schema";
+import { openNotice } from "./outcomes";
 import { responseBytes } from "./responseBytes";
 import { withinResponseDeadline } from "./responseDeadline";
 import { sendHttp } from "./transport";
@@ -153,7 +154,8 @@ export const requestCsvExport = (
     }
   }, callerSignal);
 
-export const csvExportNotice = (result: ApiResult<CsvOutcome>): Notice | null => {
+/** An export is a read of a list. Its other advice has no arguments (ExportAdvice.fs). */
+export const csvExportNotice = (result: ApiResult<CsvOutcome>): OpenNotice | null => {
   if (result.kind === "deliveryFailure") {
     return result.notice;
   }
@@ -168,13 +170,16 @@ export const csvExportNotice = (result: ApiResult<CsvOutcome>): Notice | null =>
   const { outcome } = result.value.reply;
   switch (outcome.kind) {
     case "REJECTED":
-      return { kind: "human", advice: outcome.rejection.advice };
+      return (
+        openNotice({ kind: "human", advice: outcome.rejection.advice }) ??
+        localNotice("resourceUnavailable")
+      );
     case "FAILED":
       return { kind: "fault", fault: outcome.fault };
     case "LIMIT_EXCEEDED":
     case "PROCESSING_TIMEOUT":
     case "INVALID_CONTINUATION":
-      return { kind: "human", advice: outcome.advice };
+      return openNotice({ kind: "human", advice: outcome.advice }) ?? localNotice("downloadFailed");
   }
 };
 

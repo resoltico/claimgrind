@@ -2,13 +2,18 @@ import {
   createContext,
   useContext,
   useEffect,
+  useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
-import { EndpointCache, privateDisplayLifetimeMs } from "./endpointCache";
+import { EndpointCache } from "./endpointCache";
+import type { ClockReading } from "./displayLease";
+/** Animation frames stop in a covered window that still counts as visible. */
+const coveredWindowCheckMs = 1_000;
 const browserAvailable = () => document.visibilityState === "visible" && window.navigator.onLine;
 
 const Context = createContext<EndpointCache | null>(null);
@@ -41,21 +46,39 @@ export const EndpointProvider = ({
       const active = !left.current && browserAvailable();
       update(active);
       if (active) {
-        watchDeadline();
+        watchLease();
       }
     }
-    function checkFrame() {
-      // A foreground frame can run before a delayed timer. Invalidate before it paints.
+    // Runs before each paint, so also before the first one after the computer slept.
+    function checkLease() {
+      stopWatching();
+      const expired = cache.expiredAnswers();
+      if (expired.length > 0) {
+        flushSync(() => {
+          for (const expire of expired) {
+            expire();
+          }
+        });
+      }
       if (cache.admitsDisplay(cache.display())) {
-        frame = requestAnimationFrame(checkFrame);
+        cache.refreshWhenDue();
+        watchLease();
       } else {
         observe();
       }
     }
-    function watchDeadline() {
-      timer = setTimeout(observe, privateDisplayLifetimeMs);
-      frame = requestAnimationFrame(checkFrame);
+    function watchLease() {
+      timer = setTimeout(checkLease, coveredWindowCheckMs);
+      frame = requestAnimationFrame(checkLease);
     }
+    /** A window that stayed visible keeps its lease and asks for fresh access. */
+    const returned = () => {
+      if (!left.current && cache.admitsDisplay(cache.display())) {
+        void cache.refreshOnReturn();
+      } else {
+        observe();
+      }
+    };
     const suspend = () => {
       left.current = true;
       update(false);
@@ -76,9 +99,9 @@ export const EndpointProvider = ({
       cache.changeDisplay(active);
     }
     if (active) {
-      watchDeadline();
+      watchLease();
     }
-    window.addEventListener("focus", observe);
+    window.addEventListener("focus", returned);
     window.addEventListener("pageshow", resume);
     window.addEventListener("pagehide", suspend);
     window.addEventListener("offline", reportOffline);
@@ -86,7 +109,7 @@ export const EndpointProvider = ({
     document.addEventListener("visibilitychange", observe);
     return () => {
       stopWatching();
-      window.removeEventListener("focus", observe);
+      window.removeEventListener("focus", returned);
       window.removeEventListener("pageshow", resume);
       window.removeEventListener("pagehide", suspend);
       window.removeEventListener("offline", reportOffline);
@@ -104,4 +127,31 @@ export const useDisplayGeneration = () => {
     throw new Error("An endpoint provider is required.");
   }
   return useSyncExternalStore(cache.subscribeInvalidation, cache.display, cache.display);
+};
+
+/** Private facts that no refresh renews leave at their deadline: alone, or with the whole page. */
+export const useUnrenewedFacts = (sent: ClockReading | null, expire?: () => void) => {
+  const cache = useEndpointCache();
+  const expireLatest = useEffectEvent(() => {
+    expire?.();
+  });
+  const alone = expire !== undefined;
+  useLayoutEffect(() => {
+    if (cache === null || sent === null) {
+      return;
+    }
+    return cache.registerView({
+      key: Symbol("unrenewed facts"),
+      leads: false,
+      answer: () => ({ sent, facts: true }),
+      refresh: null,
+      ...(alone
+        ? {
+            expire: () => {
+              expireLatest();
+            },
+          }
+        : {}),
+    });
+  }, [cache, sent, alone]);
 };

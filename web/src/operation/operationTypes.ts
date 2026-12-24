@@ -14,7 +14,7 @@ import type {
   OperationBinding,
 } from "@contracts/client";
 import type { OperationReceipt, CurrentCase, CaseDocument } from "../protocol/types";
-import type { Notice } from "../protocol/notices";
+import type { Notice, OutcomeNotice } from "../protocol/notices";
 import type { OperationSelection } from "../protocol/operationCatalog";
 import type { FormValues, FormValue } from "../protocol/forms";
 import type { PreparedRequest } from "../protocol/preparedRequest";
@@ -145,7 +145,7 @@ export type OperationDelivery = {
   owner: OwnerScope | null;
   credential: string;
   phase: OperationPhase;
-  notice: Extract<Notice, { kind: "local" | "pending" | "accepted" }> | null;
+  notice: Extract<OutcomeNotice, { kind: "local" | "pending" | "accepted" }> | null;
 };
 type DisclosureRead =
   | { resource: typeof apiEndpoints.caseGet; identity: EffectIdentity; query: CaseGetRequest }
@@ -160,9 +160,14 @@ export type DisclosedResource = {
   conflict: RevisionConflictSnapshot | null;
   refused: boolean;
   revision: number;
+  /** Why the last read of the case or conflict failed. The next good one removes it. */
+  readNotice: Notice | null;
+  /** What the last command was refused for. A refresh of the case leaves it alone. */
   notice: Notice | null;
   fieldErrors: FieldErrors;
   rejection: HumanRejection | null;
+  /** The refusal of a command while the page is masked. It may name facts of the case. */
+  withheld: Pick<DisclosedResource, "notice" | "fieldErrors" | "rejection"> | null;
 };
 /** One coordinator commits cross-lifetime transitions and its ephemeral effect outbox. */
 export type OperationState = {
@@ -274,6 +279,9 @@ export type OperationAction =
   | {
       type: "INVALIDATE";
       refused: boolean;
+    }
+  | {
+      type: "ACCESS_REFUSED";
     }
   | {
       type: "RESTORE";

@@ -114,13 +114,32 @@ Returning to the original tab rechecks the requester and installation before res
 account or installation clears it. The draft stays in memory. An operation with an uncertain result keeps its
 existing recovery identity.
 
-An authorized display generation has a 15-second foreground lifetime measured by the browser's
-monotonic clock. The app masks its endpoint views when that generation ends and waits for fresh
-authorization. Foreground animation frames check the same deadline before paint, even if the
-refresh timer is late. If the browser suspends script execution, masking runs when it can process
-the next lifecycle event or frame. An earlier reply cannot restore a masked view. Attachment
-previews and CSV downloads under app control use the same display generation. Screenshots, copied
-text, and files already saved are outside this control.
+Private facts stay on screen for at most 15 seconds after the request that authorized them was
+sent. This is their display lease. While the page is in front, the app asks again 12 seconds after
+the oldest answer on screen was sent, first for the requester and then for the other views, at most
+three at a time. New answers replace the old ones without masking. If one view has no fresh answer
+in time, the whole page is masked at the old deadline, because editors combine facts from several
+views. A refusal masks the page at once. An earlier reply cannot restore a masked view.
+
+The reason a command was refused can name facts of the case, such as the state it must have. It is
+shown as long as the case is. A mask hides it, renewed access to the case brings it back, and a
+refused read, an erasure or another requester removes it.
+
+The reply to a command, search suggestions, a preview and further pages of a conflict's history are
+not asked for again. Each leaves the page at its own deadline and the rest stays. Attachment
+previews and CSV downloads under app control end with the views they came from. Screenshots, copied
+text and files already saved are outside this control.
+
+The lease ends when either the monotonic clock or the wall clock says that 15 seconds have passed,
+so time asleep counts and a wall clock set back does not extend it. Animation frames check it before
+paint, even if a timer is late. After a sleep, the facts are masked before the first paint that the
+browser makes. What the operating system shows before that from its own picture of the window is
+outside the app's control.
+
+A browser may draw no frames in a covered window that it still reports as visible. A timer checks
+the lease there every second, so overdue facts stay for about one second more, or longer if the
+browser delays its timers. A browser that suspends the page altogether can leave its last picture on
+screen. In each case the check runs before the next frame is drawn.
 
 The [read timing probe](../tests/ClaimGrind.IntegrationTests/Storage/ReadTimingProbe.fs) measures
 the requester context, work counts and a case page with their audit writes over repeated

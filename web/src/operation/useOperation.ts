@@ -21,7 +21,8 @@ import { operationTask } from "../protocol/taskCatalog";
 import { createDraft } from "./operationDraft";
 import { ownerScope, sameOwnerScope } from "../protocol/ownerScope";
 import type { MutationLockChange } from "../hooks/useWorkspaceMutationLock";
-import { useEndpointCache } from "../hooks/EndpointProvider";
+import { readClocks, type ClockReading } from "../hooks/displayLease";
+import { useEndpointCache, useUnrenewedFacts } from "../hooks/EndpointProvider";
 import { operationId as mintOperationId } from "./operationId";
 import type { DateEntryPart } from "./dateEntryDraft";
 import { runOperationEffect } from "./operationEffects";
@@ -43,7 +44,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { caseChanged, conflictReviewBasis } from "./operationDisclosure";
+import { caseChanged, conflictReviewBasis, noFeedback } from "./operationDisclosure";
 
 import { prepareRequest } from "../protocol/preparedRequest";
 import type { FormValues, FormValue } from "../protocol/forms";
@@ -173,9 +174,9 @@ const fresh = (
       conflict: null,
       refused: false,
       revision: 0,
-      notice: null,
-      fieldErrors: {},
-      rejection: null,
+      readNotice: null,
+      ...noFeedback,
+      withheld: null,
     },
     delivery: {
       notice: null,
@@ -213,7 +214,7 @@ const publishRecord = (
   }
   if (effect.receipt === "WITHHELD") {
     if (options.onRecordedWithoutReceipt === undefined) {
-      void cache?.revalidate(window.location.pathname);
+      void cache?.revalidate();
     } else {
       options.onRecordedWithoutReceipt(effect.operationId);
     }
@@ -265,6 +266,16 @@ const registerUpload = (
   return () => undefined;
 };
 
+/**
+ * Facts from the operation's own replies. The case itself is renewed by its page's read, and a
+ * refusal stays as long as that does.
+ */
+const holdsReplyFacts = ({ disclosed }: OperationState): boolean =>
+  disclosed.review !== null ||
+  disclosed.receipt !== null ||
+  disclosed.rejection?.kind === "CONFLICT" ||
+  (disclosed.conflict !== null &&
+    (disclosed.conflict.latest !== null || disclosed.conflict.diagnostic !== null));
 const useEffects = (
   state: OperationState,
   dispatch: React.Dispatch<OperationAction>,
@@ -314,6 +325,12 @@ const useEffects = (
     subscribe,
   ]);
   const started = useRef(new Set<string>());
+  const [replySent, setReplySent] = useState<ClockReading | null>(null);
+  const holdsReply = holdsReplyFacts(state);
+  if (!holdsReply && replySent !== null) {
+    setReplySent(null);
+  }
+  useUnrenewedFacts(holdsReply ? replySent : null);
   const alive = useRef(true);
   const latest = useRef({
     options,
@@ -401,6 +418,12 @@ const useEffects = (
           effectMatchesOptions(effect.identity, latest.current.options) &&
           latest.current.disclosureRevision === state.disclosed.revision &&
           latest.current.generation === effect.identity.contextGeneration;
+        const sent = readClocks();
+        const admit = (action: OperationAction) => {
+          // The oldest reply on screen bounds the ones that came after it.
+          setReplySent((earlier) => earlier ?? sent);
+          dispatch(action);
+        };
         const finishTransfer = registerUpload(transfers.current, effect, options.upload);
         void runOperationEffect(effect, {
           journal: options.journal,
@@ -419,9 +442,9 @@ const useEffects = (
             if (!displayCurrent()) {
               dispatch({ type: "INVALIDATE", refused: true });
             }
-            dispatch(action);
+            admit(action);
           } else if (current()) {
-            dispatch(action);
+            admit(action);
           }
         });
       }
@@ -716,6 +739,11 @@ const actions = (
       refused: true,
     });
   },
+  /** Another part of the page was refused, so what a refused command said must not return. */
+  refuseAccess: () => {
+    dispatch({ type: "INVALIDATE", refused: true });
+    dispatch({ type: "ACCESS_REFUSED" });
+  },
   checkOperation: () => {
     if (!ownerVerified) {
       return;
@@ -986,6 +1014,13 @@ export const useOperation = (supplied: Options) => {
             refused: true,
           });
         }
+      }),
+    [cache],
+  );
+  useLayoutEffect(
+    () =>
+      cache?.subscribeRefusal(() => {
+        dispatch({ type: "ACCESS_REFUSED" });
       }),
     [cache],
   );

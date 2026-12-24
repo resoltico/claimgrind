@@ -1,4 +1,4 @@
-import type { Notice } from "../protocol/notices";
+import type { Notice, OutcomeNotice } from "../protocol/notices";
 import { diagnosticMessageKeys } from "@contracts/messages";
 import { exactInteger, recordedTime } from "./format";
 import { renderKey, translate, renderCatalogKey } from "./messages";
@@ -55,7 +55,7 @@ const renderClientNotice = (
 };
 export const renderNotice = (
   preferences: Preferences,
-  notice: Exclude<Notice, { kind: "human" | "humanIssues" }>,
+  notice: Exclude<OutcomeNotice, { kind: "human" | "humanIssues" }>,
 ): string => {
   switch (notice.kind) {
     case "local": {

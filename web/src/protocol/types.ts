@@ -10,7 +10,7 @@ import type {
   replyKinds,
 } from "@contracts/client";
 import type { productMetadata } from "./productMetadata";
-import type { Notice } from "./notices";
+import type { OpenNotice } from "./notices";
 export type SubjectDocument<K extends DocumentSubject["kind"]> = HumanDocument & {
   readonly subject: Extract<DocumentSubject, { kind: K }>;
 };
@@ -77,4 +77,8 @@ export type ApiResult<T> =
       readonly status: number;
       readonly retryAfterMs?: number;
     }
-  | { readonly kind: "deliveryFailure"; readonly notice: Notice; readonly dispatched?: boolean };
+  | {
+      readonly kind: "deliveryFailure";
+      readonly notice: OpenNotice;
+      readonly dispatched?: boolean;
+    };

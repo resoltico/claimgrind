@@ -1,25 +1,25 @@
 import { observeSessionLoss } from "./sessionLoss";
-import type { apiEndpoints } from "../api/service";
 import {
+  apiEndpoints,
   type ApiResult,
-  resultNotice,
+  readerNotice,
   type SessionSnapshot,
   service,
   type ServiceResponse,
 } from "../api/service";
 import { consumerContractIdentity } from "@contracts/client";
-import { localNotice, type Notice } from "../protocol/notices";
+import { localNotice, type OpenNotice } from "../protocol/notices";
 import { markSignedOut, resetSignIn } from "../routing/signInAttempt";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type SessionState =
   | { kind: "loading"; epoch: number }
-  | { kind: "anonymous"; token: string | null; message: Notice | null; epoch: number }
+  | { kind: "anonymous"; token: string | null; message: OpenNotice | null; epoch: number }
   | { kind: "authenticated"; token: string; epoch: number }
-  | { kind: "failure"; message: Notice; epoch: number }
+  | { kind: "failure"; message: OpenNotice; epoch: number }
   | { kind: "ended"; epoch: number }
-  | { kind: "signingOut"; message: Notice | null; epoch: number };
+  | { kind: "signingOut"; message: OpenNotice | null; epoch: number };
 
 type SessionResponse = ServiceResponse<typeof apiEndpoints.session>;
 
@@ -30,7 +30,7 @@ const completedLogout = (result: ApiResult<LogoutResponse>) =>
     ? result.value.outcome.data
     : null;
 
-const logoutNotice = (data: NonNullable<ReturnType<typeof completedLogout>>): Notice | null =>
+const logoutNotice = (data: NonNullable<ReturnType<typeof completedLogout>>): OpenNotice | null =>
   data.kind === "LOCAL_ONLY" && data.reason !== "NO_PROVIDER_SESSION"
     ? { kind: "diagnostic", diagnostic: { code: data.reason, phase: "NOT_STARTED" } }
     : null;
@@ -46,7 +46,7 @@ const snapshot = (result: ApiResult<SessionResponse>): SessionSnapshot | null =>
 
 const stateFor = (
   value: SessionSnapshot | null,
-  failed: Notice | null,
+  failed: OpenNotice | null,
   epoch: number,
 ): SessionState => {
   if (failed !== null || value === null) {
@@ -94,7 +94,7 @@ const storeLogoutPending = (pending: boolean): void => {
   }
 };
 
-const unconfirmedLogout: Notice = {
+const unconfirmedLogout: OpenNotice = {
   kind: "diagnostic",
   diagnostic: { code: "LOGOUT_UNCONFIRMED", phase: null },
 };
@@ -125,7 +125,11 @@ export const useSession = (
       return;
     }
     const value = snapshot(result);
-    const next = stateFor(value, value === null ? resultNotice(result) : null, nextEpoch(epoch));
+    const next = stateFor(
+      value,
+      value === null ? readerNotice(apiEndpoints.session, result) : null,
+      nextEpoch(epoch),
+    );
     if (logoutPending.current && next.kind === "authenticated") {
       logoutToken.current = next.token;
       setState({ kind: "signingOut", message: unconfirmedLogout, epoch: next.epoch });
@@ -218,7 +222,10 @@ export const useSession = (
       }
       setState({
         kind: "signingOut",
-        message: result.kind === "deliveryFailure" ? unconfirmedLogout : resultNotice(result),
+        message:
+          result.kind === "deliveryFailure"
+            ? unconfirmedLogout
+            : readerNotice(apiEndpoints.sessionLogout, result),
         epoch: logoutEpoch,
       });
       return;

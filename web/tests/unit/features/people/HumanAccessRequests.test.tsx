@@ -2,6 +2,8 @@ import type { Affordance, HumanDocument } from "@contracts/client";
 import { operationAffordance } from "../../../support/affordances.fixtures";
 import { requestText } from "../../../support/transport-response.fixtures";
 import { afterEach, expect, it, vi } from "vitest";
+import { leaseClock } from "../../../support/lease-clock";
+import { within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor } from "../../../support/presentation-test-support";
 import { AccessRequests } from "../../../../src/features/people/AccessRequests";
@@ -94,7 +96,10 @@ const reply = (value: unknown) =>
     JSON.stringify({ representation: "HUMAN", outcome: { kind: "SUCCEEDED", document: value } }),
     { status: 200, headers: { "Content-Type": "application/json" } },
   );
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 it("binds Core request row keys to unverified admission controls without reconstructing captions from claims", async () => {
   vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>().mockResolvedValue(reply(document)));
@@ -145,7 +150,6 @@ it("dismisses only the selected principal and refreshes once after a confirmed H
   const dialog = screen.getByRole("dialog");
   expect(dialog).toHaveTextContent("Core second caption Ω");
   expect(dialog).not.toHaveTextContent("Core first caption Ψ");
-  const { within } = await import("@testing-library/react");
   await userEvent.click(within(dialog).getByRole("button", { name: /dismiss/iu }));
   await waitFor(() => {
     expect(fetch).toHaveBeenCalledTimes(3);
@@ -216,4 +220,85 @@ it("does not claim global emptiness while an empty successful page has a continu
   render(<AccessRequests available busy={false} onAdmit={vi.fn()} onDisclosureRefused={vi.fn()} />);
   await screen.findByRole("button", { name: /more/iu });
   expect(screen.queryByText("No pending access requests.")).toBeNull();
+});
+
+const recorded: HumanDocument = {
+  ...document,
+  screen: {
+    regions: [
+      {
+        role: "NOTICE",
+        content: {
+          kind: "NOTICE",
+          notices: [{ messageId: "label.recordedChange", tone: "INFO" }],
+        },
+      },
+    ],
+  },
+};
+const answers = () => {
+  const list = vi.fn(() => document);
+  const send = vi.fn((_command: unknown) => undefined);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>((path, init) => {
+      if (path === "/api/people.requests.dismiss") {
+        send(JSON.parse(requestText(init?.body)));
+        return Promise.resolve(reply(recorded));
+      }
+      return Promise.resolve(reply(list()));
+    }),
+  );
+  return { list, send };
+};
+const chooseDismissal = async () => {
+  await screen.findByText("Core second caption Ω");
+  await userEvent.click(screen.getAllByRole("button", { name: /dismiss/iu })[0]!);
+  return screen.getByRole("dialog");
+};
+
+it("removes the reply to a dismissal at its deadline while the list is renewed", async () => {
+  const clock = leaseClock();
+  answers();
+  render(<AccessRequests available busy={false} onAdmit={vi.fn()} onDisclosureRefused={vi.fn()} />);
+  const dialog = await chooseDismissal();
+  await userEvent.click(within(dialog).getByRole("button", { name: /dismiss/iu }));
+  expect(await screen.findByText("Recorded change")).toBeVisible();
+  clock.pass(12_500);
+  await waitFor(() => {
+    // The first list, the one after the dismissal, and the renewal.
+    expect(fetch).toHaveBeenCalledTimes(4);
+  });
+  clock.pass(3_000);
+  await waitFor(
+    () => {
+      expect(screen.queryByText("Recorded change")).toBeNull();
+    },
+    { timeout: 3_000 },
+  );
+  expect(screen.getByText("Access request dismissed.")).toBeVisible();
+  expect(screen.getByText("Core second caption Ω")).toBeVisible();
+});
+
+it("closes the dismissal of a request that the renewed list no longer offers", async () => {
+  const clock = leaseClock();
+  const { list, send } = answers();
+  render(<AccessRequests available busy={false} onAdmit={vi.fn()} onDisclosureRefused={vi.fn()} />);
+  expect(await chooseDismissal()).toHaveTextContent("Core second caption Ω");
+  const [region] = document.screen.regions;
+  if (region?.role !== "RESULTS" || region.content.kind !== "TABLE") {
+    throw new Error("The fixture lists its requests in a table.");
+  }
+  const rows = region.content.rows.filter(({ key }) => key !== "second");
+  list.mockReturnValue({
+    ...document,
+    screen: { regions: [{ ...region, content: { ...region.content, rows } }] },
+  });
+  clock.pass(12_500);
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  expect(screen.getByRole("alert")).toHaveTextContent("This record has changed");
+  expect(screen.queryByText("Core second caption Ω")).toBeNull();
+  expect(send).not.toHaveBeenCalled();
 });

@@ -10,6 +10,10 @@ import {
 import {
   ownsDisclosure,
   admitCase,
+  confirmDisclosure,
+  dropFeedback,
+  restoreDisclosure,
+  noFeedback,
   caseChanged,
   conflictReviewBasis,
   invalidateResource,
@@ -62,7 +66,13 @@ const authored = (state: OperationState, draft: OperationState["draft"]): Operat
     ...state,
     draft,
     delivery: { ...state.delivery, phase: { kind: "EDITING", exposed: null } },
-    disclosed: { ...state.disclosed, review: null, notice: null, fieldErrors: {}, rejection: null },
+    disclosed: {
+      ...state.disclosed,
+      review: null,
+      readNotice: null,
+      ...noFeedback,
+      withheld: null,
+    },
   };
 };
 const disclosureRevision = (state: OperationState, refused: boolean) =>
@@ -106,9 +116,9 @@ const preview = (
       },
       disclosed: {
         ...state.disclosed,
-        notice: null,
-        fieldErrors: {},
-        rejection: null,
+        readNotice: null,
+        ...noFeedback,
+        withheld: null,
       },
     },
     {
@@ -316,9 +326,9 @@ const reviewLatest = (
       disclosed: {
         ...state.disclosed,
         conflict: null,
-        notice: null,
-        fieldErrors: {},
-        rejection: null,
+        readNotice: null,
+        ...noFeedback,
+        withheld: null,
       },
       delivery: {
         ...state.delivery,
@@ -363,34 +373,54 @@ const canPublishRefusal = (state: OperationState, action: RefuseAction) =>
   (current(state, action.identity) &&
     state.disclosed.confirmedContext === state.disclosed.context &&
     !state.disclosed.refused);
+/** The answer to a command may arrive while the page is masked. It waits for the case's renewal. */
+const awaitsRenewal = (state: OperationState, action: RefuseAction) =>
+  !action.disclosure &&
+  action.rejection?.kind !== "CONFLICT" &&
+  action.identity !== undefined &&
+  current(state, action.identity);
 const refusalFeedback = (
+  state: OperationState,
+  action: RefuseAction,
+  source: ReturnType<typeof operationSource>,
+) => ({
+  notice: deliveryStatus(action.notice) === null ? action.notice : null,
+  fieldErrors: inputErrors(
+    action.rejection,
+    taskForAct(state.draft.entry.subject, state.draft.entry.kind),
+    action.localRows ?? source?.submittedRows ?? {},
+    action.target,
+    action.notice,
+  ),
+  rejection: action.rejection ?? null,
+});
+const refusalDisclosure = (
   state: OperationState,
   action: RefuseAction,
   source: ReturnType<typeof operationSource>,
   sticky: boolean,
 ) => {
-  const publish = canPublishRefusal(state, action);
+  const feedback = refusalFeedback(state, action, source);
+  if (!canPublishRefusal(state, action)) {
+    return {
+      readNotice: null,
+      ...noFeedback,
+      withheld: awaitsRenewal(state, action) ? feedback : null,
+      conflict: null,
+    };
+  }
+  const conflict = conflictFromRefusal(
+    action,
+    source,
+    operationEntry(state.draft.entry),
+    sticky,
+    state.disclosed.caseObservation?.subject.caseId,
+  );
   return {
-    notice: publish && deliveryStatus(action.notice) === null ? action.notice : null,
-    fieldErrors: publish
-      ? inputErrors(
-          action.rejection,
-          taskForAct(state.draft.entry.subject, state.draft.entry.kind),
-          action.localRows ?? source?.submittedRows ?? {},
-          action.target,
-          action.notice,
-        )
-      : {},
-    rejection: publish ? (action.rejection ?? null) : null,
-    conflict: publish
-      ? (conflictFromRefusal(
-          action,
-          source,
-          operationEntry(state.draft.entry),
-          sticky,
-          state.disclosed.caseObservation?.subject.caseId,
-        ) ?? state.disclosed.conflict)
-      : null,
+    readNotice: null,
+    ...feedback,
+    withheld: null,
+    conflict: conflict ?? state.disclosed.conflict,
   };
 };
 const recoveryOnlyAfterRefusal = (phase: OperationPhase, action: RefuseAction) =>
@@ -413,7 +443,7 @@ const refuse = (state: OperationState, action: RefuseAction): OperationState => 
     },
     disclosed: {
       ...state.disclosed,
-      ...refusalFeedback(state, action, source, sticky),
+      ...refusalDisclosure(state, action, source, sticky),
       refused: state.disclosed.refused || action.disclosure,
       revision: disclosureRevision(state, action.disclosure),
     },
@@ -473,7 +503,9 @@ const record = (
     },
     disclosed: {
       ...state.disclosed,
+      readNotice: null,
       notice: null,
+      withheld: null,
       receipt,
       confirmedContext: publish ? state.disclosed.context : state.disclosed.confirmedContext,
       refused: state.disclosed.refused,
@@ -537,6 +569,11 @@ const contextChanged = (
     return state;
   }
   const next = invalidate(state, false);
+  // A mask also hides who the requester is. Only another one, or another target, ends the wait.
+  const sameTask =
+    action.target === state.draft.target &&
+    action.credential === state.delivery.credential &&
+    (action.owner === null || sameOwnerScope(action.owner, state.delivery.owner));
   return {
     ...next,
     draft: { ...next.draft, owner: state.draft.owner ?? action.owner },
@@ -548,6 +585,7 @@ const contextChanged = (
     disclosed: {
       ...next.disclosed,
       conflict: null,
+      withheld: sameTask ? next.disclosed.withheld : null,
       context: {
         owner: action.owner,
         generation: state.disclosed.context.generation + 1,
@@ -723,6 +761,7 @@ type NavigationAction = Exclude<
       | "DATE_ENTRY"
       | "CLEAR_DATE_ENTRIES"
       | "EDIT_FIELDS"
+      | "ACCESS_REFUSED"
       | "READ_CASE"
       | "RESTORE_CREATION_DRAFT"
       | "DISCLOSED"
@@ -751,10 +790,7 @@ const navigation = (state: OperationState, action: NavigationAction): OperationS
     case "RESTORE":
       return {
         ...state,
-        disclosed: {
-          ...state.disclosed,
-          refused: false,
-        },
+        disclosed: restoreDisclosure(state.disclosed),
       };
     case "RETURN":
       return returned(state);
@@ -827,24 +863,31 @@ const restoreCreationDraft = (
     ? {
         ...state,
         disclosed: {
-          ...state.disclosed,
-          confirmedContext: state.disclosed.context,
-          refused: false,
+          ...confirmDisclosure(state.disclosed),
         },
       }
     : state;
 type DisclosureAction = Extract<
   OperationAction,
   {
-    type: "READ_CASE" | "RESTORE_CREATION_DRAFT" | "DISCLOSED" | "DISCLOSURE_READ_FAILED";
+    type:
+      | "ACCESS_REFUSED"
+      | "READ_CASE"
+      | "RESTORE_CREATION_DRAFT"
+      | "DISCLOSED"
+      | "DISCLOSURE_READ_FAILED";
   }
 >;
 const isDisclosureAction = (action: OperationAction): action is DisclosureAction =>
+  action.type === "ACCESS_REFUSED" ||
   action.type === "READ_CASE" ||
   action.type === "RESTORE_CREATION_DRAFT" ||
   action.type === "DISCLOSED" ||
   action.type === "DISCLOSURE_READ_FAILED";
 const disclosureTransition = (state: OperationState, action: DisclosureAction): OperationState => {
+  if (action.type === "ACCESS_REFUSED") {
+    return { ...state, disclosed: dropFeedback(state.disclosed) };
+  }
   if (action.type === "RESTORE_CREATION_DRAFT") {
     return restoreCreationDraft(state, action);
   }
@@ -994,7 +1037,7 @@ export const operationView = (state: OperationState) => {
     target: state.draft.target,
     values: state.draft.values,
     dateEntries: state.draft.dateEntries,
-    notice: state.disclosed.notice ?? state.delivery.notice,
+    notice: state.disclosed.readNotice ?? state.disclosed.notice ?? state.delivery.notice,
     fieldErrors: state.disclosed.fieldErrors,
     rejection: state.disclosed.rejection,
     conflict: state.disclosed.conflict,

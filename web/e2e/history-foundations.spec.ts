@@ -148,7 +148,7 @@ test("Back focuses the Cases heading while loading when a refreshed requester lo
   const refresh = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/context",
   );
-  await page.clock.setFixedTime(new Date(Date.now() + 31_000));
+  await page.clock.setSystemTime(new Date(Date.now() + 31_000));
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   expect((await refresh).status()).toBe(200);
   // Cases is offered only after the refreshed requester has settled.

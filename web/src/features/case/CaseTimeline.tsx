@@ -1,3 +1,5 @@
+import type { ClockReading } from "../../hooks/displayLease";
+import { PrivateAnswer, useKeptAnswer } from "../../hooks/usePrivateAnswer";
 import { Section } from "../../ui/Section";
 import { CsvExportButton } from "../../components/CsvExportButton";
 import { useEndpointCache } from "../../hooks/EndpointProvider";
@@ -54,15 +56,19 @@ type TimelineInput = (cursor: string | null) => CaseTimelineRequest;
 
 const useTimelineAdmission = (input: TimelineInput) => {
   const cache = useEndpointCache()!;
-  const [erasedReadback, setErasedReadback] = useState<{
+  const {
+    value: erasedReadback,
+    keep: keepErasedReadback,
+    drop: dropErasedReadback,
+  } = useKeptAnswer<{
     cache: EndpointCache;
     generation: number;
     input: TimelineInput;
     page: TimelinePage;
-  } | null>(null);
+  }>();
 
   const admit = useCallback(
-    (response: HumanResponseByEndpoint[typeof apiEndpoints.caseTimeline]) => {
+    (response: HumanResponseByEndpoint[typeof apiEndpoints.caseTimeline], sent: ClockReading) => {
       const page = select(response);
       const observation = page?.attachmentDisclosure;
       const { target } = input(null);
@@ -71,7 +77,13 @@ const useTimelineAdmission = (input: TimelineInput) => {
       }
       if (page?.disclosure === "ERASED") {
         if (observation && cache.observeAttachmentErasure(observation.caseId)) {
-          setErasedReadback({ cache, generation: cache.invalidation(), input, page });
+          keepErasedReadback(
+            new PrivateAnswer(
+              { cache, generation: cache.invalidation(), input, page },
+              sent,
+              cache.display(),
+            ),
+          );
         }
         return page;
       }
@@ -80,12 +92,12 @@ const useTimelineAdmission = (input: TimelineInput) => {
         ? null
         : page;
     },
-    [cache, input],
+    [cache, input, keepErasedReadback],
   );
 
   const visibleViews = (loading: boolean, views: ReadonlyArray<PresentedPage>) => {
     if (!loading && erasedReadback !== null) {
-      setErasedReadback(null);
+      dropErasedReadback();
     }
     // This erased page was already admitted by the current request. Keep its structural
     // history until the erasure-triggered revalidation finishes, within the same scope.

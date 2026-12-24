@@ -9,15 +9,23 @@ import {
   type PresentedPage,
   type ServiceResponse,
   requestEndpoint,
-  resultNotice,
   type ApiResult,
   type EndpointOutcome,
+  readerNotice,
+  type ReaderEndpoint,
 } from "../api/service";
 
 import { useEndpointCache } from "./EndpointProvider";
-import { isReadBusy, endpointCacheKey, typedResult, type EndpointCache } from "./endpointCache";
+import {
+  isReadBusy,
+  endpointCacheKey,
+  refreshResult,
+  typedResult,
+  type EndpointCache,
+} from "./endpointCache";
 import { useCredential, useSessionContext } from "../session/SessionContext";
-import type { Notice } from "../protocol/notices";
+import type { OpenNotice } from "../protocol/notices";
+import { readClocks, type ClockReading, type RefreshResult } from "./displayLease";
 import {
   useCallback,
   useEffect,
@@ -41,13 +49,16 @@ type Page<T> = {
 };
 
 type PageSinks<P> = {
-  onDisclosureChanged: ((notice?: Notice) => void) | undefined;
+  endpoint: ReaderEndpoint;
+  onDisclosureChanged: ((notice?: OpenNotice) => void) | undefined;
   setCursor: Dispatch<SetStateAction<string | null>>;
-  setMessage: Dispatch<SetStateAction<Notice | null>>;
+  setMessage: Dispatch<SetStateAction<OpenNotice | null>>;
   setLoading: Dispatch<SetStateAction<boolean>>;
   setPages: Dispatch<SetStateAction<P[]>>;
   setRefreshBusy: (busy: boolean) => void;
 };
+/** How many pages are shown and when the oldest was requested. A shown failure has no pages. */
+type PageAnswer = { current: Readonly<{ sent: ClockReading; pages: number }> | null };
 
 const acceptPage = <T, P extends Page<T>>(
   page: P,
@@ -69,11 +80,12 @@ const acceptPage = <T, P extends Page<T>>(
   if (changed) {
     sinks.onDisclosureChanged?.();
   }
+  return replace;
 };
 
 const fetchPage = async <R extends EndpointOutcome, T, P extends Page<T>>(
   request: (cursor: string | null, signal: AbortSignal) => Promise<ApiResult<R>>,
-  select: (response: R) => P | null,
+  select: (response: R, sent: ClockReading) => P | null,
   sinks: PageSinks<P>,
   cursor: string | null,
   signal: AbortSignal,
@@ -81,42 +93,90 @@ const fetchPage = async <R extends EndpointOutcome, T, P extends Page<T>>(
   continuationKey: ((page: P) => string) | undefined,
   current: () => boolean,
   publish: () => void,
-  quiet: boolean,
+  answer: PageAnswer,
 ): Promise<void> => {
+  const sent = readClocks();
   const result = await request(cursor, signal);
   if (signal.aborted || !current()) {
     return;
   }
   publish();
-  if (quiet && isReadBusy(result)) {
-    sinks.setRefreshBusy(true);
-    sinks.setMessage(null);
-    previousPage.current = null;
-    sinks.setCursor(null);
-    sinks.setPages([]);
-    sinks.setLoading(false);
-    return;
-  }
   sinks.setRefreshBusy(false);
-  const page = result.kind === "outcome" ? select(result.value) : null;
+  const page = result.kind === "outcome" ? select(result.value, sent) : null;
   if (page === null) {
     if (isDisclosureRefused(result)) {
-      sinks.onDisclosureChanged?.(resultNotice(result));
+      sinks.onDisclosureChanged?.(readerNotice(sinks.endpoint, result));
     }
     previousPage.current = null;
+    answer.current = { sent, pages: 0 };
     sinks.setCursor(null);
     sinks.setPages([]);
-    sinks.setMessage(resultNotice(result));
+    sinks.setMessage(readerNotice(sinks.endpoint, result));
   } else {
     sinks.setMessage(null);
-    acceptPage(page, sinks, cursor, previousPage, continuationKey);
+    const replaced = acceptPage(page, sinks, cursor, previousPage, continuationKey);
+    const earlier = replaced ? null : answer.current;
+    answer.current = { sent: earlier?.sent ?? sent, pages: (earlier?.pages ?? 0) + 1 };
   }
   sinks.setLoading(false);
 };
 
+/** A refresh decides itself when the server may be asked, so it always sends its request. */
+type PageRequest<R> = (
+  cursor: string | null,
+  signal: AbortSignal,
+  refresh?: boolean,
+) => Promise<ApiResult<R>>;
+
+/** Reads as many pages as are shown, then replaces them together. */
+const refreshPages = async <R extends EndpointOutcome, T, P extends Page<T>>(
+  request: PageRequest<R>,
+  select: (response: R, sent: ClockReading) => P | null,
+  shown: number,
+  signal: AbortSignal,
+  continuationKey: ((page: P) => string) | undefined,
+): Promise<RefreshResult | Readonly<{ kind: "PAGES"; pages: P[] }>> => {
+  const pages: P[] = [];
+  let cursor: string | null = null;
+  do {
+    const sent = readClocks();
+    // oxlint-disable-next-line no-await-in-loop -- Each page's cursor comes from the page before it.
+    const result = await request(cursor, signal, true);
+    const judged = refreshResult(result);
+    if (judged.kind !== "RENEWED") {
+      return judged;
+    }
+    const page = result.kind === "outcome" ? select(result.value, sent) : null;
+    if (page === null) {
+      return { kind: "WITHDRAWN" };
+    }
+    const [first] = pages;
+    if (
+      first !== undefined &&
+      (first.disclosure !== page.disclosure ||
+        (continuationKey !== undefined && continuationKey(first) !== continuationKey(page)))
+    ) {
+      // The list changed between two pages. The first page stands alone; the rest can be loaded.
+      break;
+    }
+    pages.push(page);
+    cursor = page.nextCursor;
+  } while (cursor !== null && pages.length < shown);
+  return { kind: "PAGES", pages };
+};
+
+const replacePages = <T, P extends Page<T>>(pages: P[], sinks: PageSinks<P>): P | null => {
+  const last = pages.at(-1) ?? null;
+  sinks.setCursor(last?.nextCursor ?? null);
+  sinks.setPages(pages);
+  sinks.setMessage(null);
+  sinks.setRefreshBusy(false);
+  return last;
+};
+
 const usePageLoader = <R extends EndpointOutcome, T, P extends Page<T>>(
-  request: (cursor: string | null, signal: AbortSignal) => Promise<ApiResult<R>>,
-  select: (response: R) => P | null,
+  request: PageRequest<R>,
+  select: (response: R, sent: ClockReading) => P | null,
   sinks: PageSinks<P>,
   continuationKey: ((page: P) => string) | undefined,
   current: () => boolean,
@@ -125,18 +185,18 @@ const usePageLoader = <R extends EndpointOutcome, T, P extends Page<T>>(
   const previousPage = useRef<P | null>(null);
   const controller = useRef<AbortController | null>(null);
   const pending = useRef<{ cursor: string | null; task: Promise<void> } | null>(null);
+  const answer: PageAnswer = useRef(null);
   const load = useCallback(
-    (next: string | null, quiet = false): Promise<void> => {
-      if (next === null && !quiet) {
+    (next: string | null): Promise<void> => {
+      if (next === null) {
         previousPage.current = null;
+        answer.current = null;
         sinks.setCursor(null);
         sinks.setPages([]);
       }
-      if (!quiet) {
-        sinks.setRefreshBusy(false);
-        sinks.setLoading(true);
-        sinks.setMessage(null);
-      }
+      sinks.setRefreshBusy(false);
+      sinks.setLoading(true);
+      sinks.setMessage(null);
       if (pending.current?.cursor === next) {
         return pending.current.task;
       }
@@ -153,7 +213,7 @@ const usePageLoader = <R extends EndpointOutcome, T, P extends Page<T>>(
         continuationKey,
         current,
         publish,
-        quiet,
+        answer,
       ).finally(() => {
         if (controller.current === attempt) {
           pending.current = null;
@@ -164,18 +224,57 @@ const usePageLoader = <R extends EndpointOutcome, T, P extends Page<T>>(
     },
     [request, select, sinks, continuationKey, current, publish],
   );
+  const refresh = useCallback(async (): Promise<RefreshResult> => {
+    // A page the person is loading comes first.
+    await pending.current?.task;
+    const shown = answer.current?.pages ?? 0;
+    const attempt = new AbortController();
+    controller.current = attempt;
+    const sent = readClocks();
+    const refreshed = await refreshPages(request, select, shown, attempt.signal, continuationKey);
+    if (attempt.signal.aborted || !current()) {
+      return { kind: "SUPERSEDED" };
+    }
+    if (refreshed.kind === "PAGES") {
+      publish();
+      previousPage.current = replacePages(refreshed.pages, sinks);
+      answer.current = { sent, pages: refreshed.pages.length };
+      return { kind: "RENEWED" };
+    }
+    if (shown > 0) {
+      return refreshed;
+    }
+    // No facts wait for this answer. Only a busy server concerns the other views.
+    answer.current = { sent, pages: 0 };
+    return refreshed.kind === "FAILED" && isReadBusy(refreshed.reply)
+      ? refreshed
+      : { kind: "RENEWED" };
+  }, [request, select, sinks, continuationKey, current, publish]);
   const abort = useCallback(() => {
     controller.current?.abort();
     pending.current = null;
   }, []);
-  return { load, abort };
+  const view = useMemo(
+    () => ({
+      key: Symbol("pages"),
+      leads: false,
+      answer: () =>
+        answer.current === null
+          ? null
+          : { sent: answer.current.sent, facts: answer.current.pages > 0 },
+      refresh,
+    }),
+    [answer, refresh],
+  );
+  return { load, abort, view };
 };
 
 const usePages = <R extends EndpointOutcome, T, P extends Page<T> = Page<T>>(
+  endpoint: ReaderEndpoint,
   owner: string,
-  request: (cursor: string | null, signal: AbortSignal) => Promise<ApiResult<R>>,
-  select: (response: R) => P | null,
-  onDisclosureChanged?: (notice?: Notice) => void,
+  request: PageRequest<R>,
+  select: (response: R, sent: ClockReading) => P | null,
+  onDisclosureChanged?: (notice?: OpenNotice) => void,
   continuationKey?: (page: P) => string,
 ) => {
   const activeOwner = useRef(owner);
@@ -185,7 +284,7 @@ const usePages = <R extends EndpointOutcome, T, P extends Page<T> = Page<T>>(
   const [publishedOwner, setPublishedOwner] = useState(owner);
   const current = useCallback(() => activeOwner.current === owner, [owner]);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [message, setMessage] = useState<Notice | null>(null);
+  const [message, setMessage] = useState<OpenNotice | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshBusy, setRefreshBusy] = useState(false);
   const [pages, setPages] = useState<P[]>([]);
@@ -195,15 +294,30 @@ const usePages = <R extends EndpointOutcome, T, P extends Page<T> = Page<T>>(
     [pages],
   );
   const sinks = useMemo(
-    () => ({ setCursor, setMessage, setLoading, setPages, setRefreshBusy, onDisclosureChanged }),
-    [setCursor, setMessage, setLoading, setPages, onDisclosureChanged],
+    () => ({
+      endpoint,
+      setCursor,
+      setMessage,
+      setLoading,
+      setPages,
+      setRefreshBusy,
+      onDisclosureChanged,
+    }),
+    [endpoint, setCursor, setMessage, setLoading, setPages, onDisclosureChanged],
   );
   const publish = useCallback(() => {
     if (current()) {
       setPublishedOwner(owner);
     }
   }, [current, owner]);
-  const { load, abort } = usePageLoader(request, select, sinks, continuationKey, current, publish);
+  const { load, abort, view } = usePageLoader(
+    request,
+    select,
+    sinks,
+    continuationKey,
+    current,
+    publish,
+  );
 
   useEffect(() => {
     let active = true;
@@ -229,6 +343,8 @@ const usePages = <R extends EndpointOutcome, T, P extends Page<T> = Page<T>>(
     pages: visible ? pages : [],
     views: visible ? views : [],
     load,
+    view,
+    setRefreshBusy,
   };
 };
 
@@ -242,7 +358,11 @@ type PageSource<K extends EndpointId> = {
   input: RequestByEndpoint[K];
   onResult: ((result: ApiResult<ServiceResponse<K>>) => void) | undefined;
 };
-const endpointPage = async <K extends EndpointId>(source: PageSource<K>, signal: AbortSignal) => {
+const endpointPage = async <K extends EndpointId>(
+  source: PageSource<K>,
+  signal: AbortSignal,
+  refresh: boolean,
+) => {
   const key = endpointCacheKey(
     `${source.owner}\u001f${source.generation}`,
     source.endpoint,
@@ -252,8 +372,10 @@ const endpointPage = async <K extends EndpointId>(source: PageSource<K>, signal:
   const release = source.subscribe(key, () => undefined);
   signal.addEventListener("abort", release, { once: true });
   try {
-    const raw = await source.fetch(key, (owned) =>
-      requestEndpoint(source.endpoint, source.credential, source.input, owned),
+    const raw = await source.fetch(
+      key,
+      (owned) => requestEndpoint(source.endpoint, source.credential, source.input, owned),
+      refresh,
     );
     const result = typedResult(source.endpoint, raw);
     if (result === null) {
@@ -268,11 +390,11 @@ const endpointPage = async <K extends EndpointId>(source: PageSource<K>, signal:
     release();
   }
 };
-export const useEndpointPage = <K extends EndpointId, T, P extends Page<T>>(
+export const useEndpointPage = <K extends ReaderEndpoint, T, P extends Page<T>>(
   endpoint: K,
   input: (cursor: string | null) => RequestByEndpoint[K],
-  select: (response: ServiceResponse<K>) => P | null,
-  onDisclosureChanged?: (notice?: Notice) => void,
+  select: (response: ServiceResponse<K>, sent: ClockReading) => P | null,
+  onDisclosureChanged?: (notice?: OpenNotice) => void,
   onResult?: (result: ApiResult<ServiceResponse<K>>) => void,
   continuationKey?: (page: P) => string,
 ) => {
@@ -304,7 +426,7 @@ export const useEndpointPage = <K extends EndpointId, T, P extends Page<T>>(
   );
 
   const request = useCallback(
-    (cursor: string | null, signal: AbortSignal) =>
+    (cursor: string | null, signal: AbortSignal, refresh = false) =>
       endpointPage(
         {
           subscribe,
@@ -317,25 +439,25 @@ export const useEndpointPage = <K extends EndpointId, T, P extends Page<T>>(
           generation,
         },
         signal,
+        refresh,
       ),
     [subscribe, fetchEndpoint, credential, owner, endpoint, input, observed, generation],
   );
-  const pages = usePages<ServiceResponse<K>, T, P>(
+  const { view, setRefreshBusy, ...pages } = usePages<ServiceResponse<K>, T, P>(
+    endpoint,
     identity,
     request,
     select,
     onDisclosureChanged,
     continuationKey,
   );
-  const { load } = pages;
-  useEffect(
-    () => cache.registerRefresh(window.location.pathname, () => load(null, true)),
-    [cache, load],
-  );
+  useLayoutEffect(() => cache.registerView(view), [cache, view]);
   return {
     ...pages,
     refresh: () => {
-      void cache.revalidate(window.location.pathname);
+      void cache.revalidate().then((result) => {
+        setRefreshBusy(result.kind === "FAILED" && isReadBusy(result.reply));
+      });
     },
   };
 };

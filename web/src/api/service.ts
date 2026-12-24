@@ -5,11 +5,13 @@ import type { PreparedRequest } from "../protocol/preparedRequest";
 import { sendHttp } from "./transport";
 import { reportSessionLoss } from "../session/sessionLoss";
 import { responseBytes } from "./responseBytes";
-import type { ApiResult, ServiceResponse } from "../protocol/types";
+import type { ApiResult, EndpointOutcome, ServiceResponse } from "../protocol/types";
 import { withinResponseDeadline } from "./responseDeadline";
-import { localNotice } from "../protocol/notices";
+import { localNotice, type OpenNotice } from "../protocol/notices";
+import { openNotice, resultNotice } from "./outcomes";
 import {
   type EndpointId,
+  type Link,
   type Representation,
   representationHeader,
   type RequestByEndpoint,
@@ -56,6 +58,20 @@ export const apiEndpoints = {
   terminateOwnSessions: "session.terminateOwn",
   terminatePersonSessions: "people.terminateSessions",
 } as const satisfies Readonly<Record<string, EndpointId>>;
+/**
+ * Requests that the server refuses only for the reader's access or question. The reads are those a
+ * document may link to. They end in Refusal.Access, InvalidCursor,
+ * TraversalChanged, InvalidInput, CaseDateRange or DisclosureDateRange (Application/Reads,
+ * PeopleQueries.fs, OperationService.fs for a lookup). A request for access is about the person who
+ * sends it (AccessRequestQueries.fs). A refused command also says something about the case or
+ * account it was for, even without arguments, so no other command belongs here.
+ */
+export type ReaderEndpoint =
+  Link["endpoint"] | (typeof apiEndpoints)["peopleRequestsSubmit" | "session" | "sessionLogout"];
+export const readerNotice = (
+  _endpoint: ReaderEndpoint,
+  result: ApiResult<EndpointOutcome>,
+): OpenNotice => openNotice(resultNotice(result)) ?? localNotice("incomplete");
 const businessDateScope = (id: EndpointId): BusinessDateScope =>
   id === apiEndpoints.context ? "REQUESTER" : "RESOURCE";
 const responseLimit = strictByteProfile.maximumResponseBytes;
@@ -442,8 +458,6 @@ export const service = {
   session: (signal?: AbortSignal) => request("session", undefined, undefined, signal),
   logout: (credential: string) => request("session.logout", credential, {}),
   context: (credential: string, signal?: AbortSignal) => request("context", credential, {}, signal),
-  get: (caseReference: string, credential: string, signal?: AbortSignal) =>
-    request("case.get", credential, { target: { kind: "REFERENCE", caseReference } }, signal),
   list: (cursor: string | null, limit: number, credential: string, signal?: AbortSignal) =>
     request("case.list", credential, { ...(cursor === null ? {} : { cursor }), limit }, signal),
   peopleList: (cursor: string | null, credential: string, signal?: AbortSignal) =>

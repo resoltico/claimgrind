@@ -6,22 +6,24 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import type { EndpointId, RequestByEndpoint } from "@contracts/client";
+import type { RequestByEndpoint } from "@contracts/client";
 import {
+  apiEndpoints,
   requestEndpoint,
-  resultNotice,
   type ApiResult,
   type EndpointOutcome,
+  readerNotice,
+  type ReaderEndpoint,
 } from "../api/service";
-import { endpointCacheKey, typedResult } from "./endpointCache";
+import { endpointCacheKey, noAnswer, typedResult } from "./endpointCache";
 import { useEndpointCache } from "./EndpointProvider";
 import { useCredential, useSessionContext } from "../session/SessionContext";
-const readMessage = (result: ApiResult<EndpointOutcome> | null) =>
+const readMessage = (endpoint: ReaderEndpoint, result: ApiResult<EndpointOutcome> | null) =>
   result === null ||
   (result.kind === "outcome" && ["SUCCEEDED", "ACCEPTED"].includes(result.value.outcome.kind))
     ? null
-    : resultNotice(result);
-export const useEndpoint = <K extends EndpointId>(
+    : readerNotice(endpoint, result);
+export const useEndpoint = <K extends ReaderEndpoint>(
   endpoint: K,
   input: RequestByEndpoint[K],
   enabled = true,
@@ -46,7 +48,11 @@ export const useEndpoint = <K extends EndpointId>(
     (listener: () => void) => cache.subscribe(key, listener),
     [cache, key],
   );
-  const snapshot = useCallback(() => cache.snapshot(key), [cache, key]);
+  // An inactive read shows no private answer, but need not ask again when it is soon active.
+  const snapshot = useCallback(
+    () => (active ? cache.snapshot(key) : noAnswer),
+    [active, cache, key],
+  );
   const state = useSyncExternalStore(subscribe, snapshot, snapshot);
   const display = cache.display();
   const request = useCallback(
@@ -58,7 +64,6 @@ export const useEndpoint = <K extends EndpointId>(
       void cache.fetch(key, request);
     }
   }, [active, cache, display, key, request, state.loading]);
-  const screen = window.location.pathname;
   const refreshRequest = useRef(request);
   useLayoutEffect(() => {
     refreshRequest.current = request;
@@ -67,12 +72,14 @@ export const useEndpoint = <K extends EndpointId>(
     if (!active) {
       return;
     }
-    return cache.registerRefresh(
-      screen,
-      () => cache.fetch(key, refreshRequest.current, false, true),
+    cache.dropExpired(key);
+    return cache.registerView({
       key,
-    );
-  }, [cache, key, active, screen]);
+      leads: endpoint === apiEndpoints.context,
+      answer: () => cache.answer(key),
+      refresh: () => cache.refresh(key, refreshRequest.current),
+    });
+  }, [cache, key, active, endpoint]);
   const result = useMemo(() => typedResult(endpoint, state.result), [endpoint, state.result]);
   const previous = useMemo(
     () =>
@@ -89,7 +96,7 @@ export const useEndpoint = <K extends EndpointId>(
     value: result?.kind === "outcome" ? result.value : null,
     previous: previous?.kind === "outcome" ? previous.value : null,
     loading: active && state.loading,
-    message: readMessage(result),
+    message: readMessage(endpoint, result),
     reload,
   };
 };

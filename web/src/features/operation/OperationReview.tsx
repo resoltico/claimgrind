@@ -1,3 +1,4 @@
+import { objectIdentity } from "../../utils/objectIdentity";
 import { SuppliedMessage } from "../../ui/SuppliedMessage";
 import { TextInput } from "../../ui/TextField";
 import type { apiEndpoints, CurrentCase } from "../../api/service";
@@ -51,11 +52,11 @@ const ReviewBody = ({ review, showsSubject }: { review: HumanReview; showsSubjec
 };
 const useReviewChallenge = (model: ReviewModel) => {
   const operationId = model.prepared?.input.operationId ?? null;
-  const { review } = model;
+  const review = model.review === null ? null : objectIdentity(model.review);
   const [checked, setChecked] = useState(false);
   const [challenge, setChallenge] = useState<{
     operationId: string | null;
-    review: HumanReview | null;
+    review: number | null;
     text: string;
   }>({ operationId, review, text: "" });
   const changed =
@@ -70,7 +71,7 @@ const useReviewChallenge = (model: ReviewModel) => {
     checked: !changed && checked,
     setChecked,
     operationId,
-    review,
+    reviewed: review,
   };
 };
 const canSubmit = (ready: boolean, paused: boolean, busy: boolean) => ready && !paused && !busy;
@@ -160,8 +161,9 @@ const ExactConfirmation = ({
 const useReviewControls = (model: ReviewModel, paused: boolean) => {
   const p = usePresentation();
   const id = useId();
-  const { typed, setChallenge, checked, setChecked, operationId, review } =
+  const { typed, setChallenge, checked, setChecked, operationId, reviewed } =
     useReviewChallenge(model);
+  const { review } = model;
   if (
     model.prepared === null ||
     review === null ||
@@ -202,7 +204,7 @@ const useReviewControls = (model: ReviewModel, paused: boolean) => {
           }}
           change={(text) => {
             setChecked(false);
-            setChallenge({ operationId, review, text });
+            setChallenge({ operationId, review: reviewed, text });
             model.confirm(text === requirement.expected);
           }}
         />

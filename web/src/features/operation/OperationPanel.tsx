@@ -344,9 +344,9 @@ const OperationSurface = ({
   }
   return review === null ? <EnterOperation {...props} /> : review.body;
 };
-const useFieldSelection = (editorIdentity: unknown) => {
+const useFieldSelection = (editorIdentity: string) => {
   const selection = useRef<{
-    editorIdentity: unknown;
+    editorIdentity: string;
     name: string;
     start: number;
     end: number;

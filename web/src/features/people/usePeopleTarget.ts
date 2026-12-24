@@ -1,3 +1,4 @@
+import { objectIdentity } from "../../utils/objectIdentity";
 import { principalCreationTask } from "../../operation/metadata";
 import { grantFields } from "../../operation/grantTargetDraft";
 import { useEndpointCache } from "../../hooks/EndpointProvider";
@@ -21,7 +22,8 @@ type Snapshot = {
   document: PersonDocument;
   actions: ReadonlyArray<OperationAffordance>;
 };
-type Intent = { epoch: string; source: Snapshot; action: OperationAffordance };
+/** The chosen task alone. Its control is looked up in the current answer when it is used. */
+type Intent = { epoch: string; actorId: string; task: string };
 const retained = (model: OperationModel) => model.protectsIntent;
 const boundActor = (model: OperationModel) =>
   "actorId" in model.bindingSource ? model.bindingSource.actorId : undefined;
@@ -106,14 +108,15 @@ const matchesFixedInputs = (
     ) && Object.entries(seeds).every(([key, value]) => editable.has(key) || authored[key] === value)
   );
 };
+const preparedId = (model: OperationModel) => model.prepared?.input.operationId ?? null;
 const sameFreshTarget = (
   model: OperationModel,
-  request: { source: Snapshot; task: string; prepared: OperationModel["prepared"] },
+  request: { actorId: string; task: string; preparedId: string | null },
 ) =>
   !model.priorUncertain &&
-  boundActor(model) === request.source.document.subject.actorId &&
+  boundActor(model) === request.actorId &&
   model.entry.kind === request.task &&
-  model.prepared === request.prepared;
+  preparedId(model) === request.preparedId;
 export const usePeopleTarget = (
   model: OperationModel,
   revision: number,
@@ -127,16 +130,17 @@ export const usePeopleTarget = (
   const cache = useEndpointCache();
   const freshReview = useRef<{
     epoch: string;
-    source: Snapshot;
+    actorId: string;
+    answer: number;
     task: string;
-    prepared: OperationModel["prepared"];
+    preparedId: string | null;
   } | null>(null);
   useEffect(() => {
     const request = freshReview.current;
     if (request === null) {
       return;
     }
-    if (request.epoch !== epoch || actorId !== request.source.document.subject.actorId) {
+    if (request.epoch !== epoch || actorId !== request.actorId) {
       freshReview.current = null;
       return;
     }
@@ -147,7 +151,7 @@ export const usePeopleTarget = (
       freshReview.current = null;
       return;
     }
-    if (!available || source === null || source.document === request.source.document) {
+    if (!available || source === null || objectIdentity(source.document) === request.answer) {
       return;
     }
     freshReview.current = null;
@@ -194,18 +198,18 @@ export const usePeopleTarget = (
       return;
     }
     if (retained(model)) {
-      setIntent({ epoch, source, action });
+      setIntent({ epoch, actorId: source.document.subject.actorId, task: action.task });
       model.requestDiscard(action.task);
     } else {
       adopt(model, action);
     }
   };
   const discard: OperationModel["discard"] = (acknowledged, kind, values, binding, explicit) => {
-    const pending =
-      intent?.epoch === epoch && available && intent.action.task === kind ? intent : null;
+    const pending = intent?.epoch === epoch && intent.actorId === actorId && intent.task === kind;
+    const offered = source?.actions.find((candidate) => candidate.task === intent?.task);
     const action =
       explicit ??
-      pending?.action ??
+      (pending ? offered : undefined) ??
       source?.actions.find((candidate) => candidate.task === (kind ?? recommended?.task));
     if (action === undefined) {
       model.discard(acknowledged, kind, values, binding);
@@ -225,7 +229,13 @@ export const usePeopleTarget = (
       requestDiscard,
       refreshPrecondition: () => {
         if (source !== null && actorBound && available && !model.busy && !model.priorUncertain) {
-          freshReview.current = { epoch, source, task: model.entry.kind, prepared: model.prepared };
+          freshReview.current = {
+            epoch,
+            actorId: source.document.subject.actorId,
+            answer: objectIdentity(source.document),
+            task: model.entry.kind,
+            preparedId: preparedId(model),
+          };
           cache?.invalidate();
         }
       },

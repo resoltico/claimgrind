@@ -1,5 +1,4 @@
 import { EndpointProvider } from "../../src/hooks/EndpointProvider";
-import { service } from "../../src/api/service";
 import { navigate } from "../../src/routing/navigation";
 import { casePath, referencePath } from "../../src/routing/routes";
 import {
@@ -7,6 +6,7 @@ import {
   caseIdentityScreen,
   caseSubject,
 } from "../support/case-document.fixtures";
+import { requestText } from "../support/transport-response.fixtures";
 import { humanReadReply } from "../support/human-read-reply.fixtures";
 import type { OwnerScope } from "../../src/protocol/ownerScope";
 import { useLayoutEffect } from "react";
@@ -126,8 +126,9 @@ it("lets an authorized alias select an editor without replacing a dirty case dra
   const reference = "cc-55kw-ssj4-8hms-g1bh-73";
   const prior = casePath(id);
   navigate(prior, true);
-  const held = Promise.withResolvers<Awaited<ReturnType<typeof service.get>>>();
-  const lookup = vi.spyOn(service, "get").mockReturnValue(held.promise);
+  const held = Promise.withResolvers<Response>();
+  const lookup = vi.fn<typeof globalThis.fetch>(() => held.promise);
+  vi.stubGlobal("fetch", lookup);
   try {
     render(
       <EndpointProvider>
@@ -144,21 +145,23 @@ it("lets an authorized alias select an editor without replacing a dirty case dra
       navigate(path);
     });
     expect(location.pathname).toBe(prior);
-    expect(lookup).toHaveBeenCalledWith(reference, "token", expect.any(AbortSignal));
+    expect(lookup).toHaveBeenCalledOnce();
+    expect(lookup.mock.calls[0]![0]).toBe("/api/case.get");
+    expect(JSON.parse(requestText(lookup.mock.calls[0]![1]?.body))).toEqual({
+      target: { kind: "REFERENCE", caseReference: reference },
+    });
     await act(async () => {
-      held.resolve({
-        kind: "outcome",
-        status: 200,
-        value: humanReadReply(
-          "case.get",
-          caseDocumentInput(
-            {
-              subject: { ...caseSubject, caseId: id },
-            },
-            caseIdentityScreen,
+      held.resolve(
+        new Response(
+          JSON.stringify(
+            humanReadReply(
+              "case.get",
+              caseDocumentInput({ subject: { ...caseSubject, caseId: id } }, caseIdentityScreen),
+            ),
           ),
+          { headers: { "Content-Type": "application/json" } },
         ),
-      });
+      );
       await held.promise;
     });
     await waitFor(() => {
@@ -167,6 +170,6 @@ it("lets an authorized alias select an editor without replacing a dirty case dra
     expect(screen.getByRole("status")).toHaveTextContent("unsent note");
     expect(screen.queryByRole("dialog")).toBeNull();
   } finally {
-    lookup.mockRestore();
+    vi.unstubAllGlobals();
   }
 });

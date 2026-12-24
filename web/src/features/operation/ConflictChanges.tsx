@@ -4,12 +4,12 @@ import { renderCatalogKey } from "../../presentation/messages";
 import { exactAmount, moneyMinorUnits } from "../../presentation/format";
 import {
   apiEndpoints,
-  requestEndpoint,
-  resultNotice,
+  readerNotice,
   type ApiResult,
   type ServiceResponse,
 } from "../../api/service";
 import { useEffect, useRef, useState, useId } from "react";
+import { useAskPrivately, useKeptAnswer, type EndpointAnswer } from "../../hooks/usePrivateAnswer";
 import type {
   HistoryDisclosure,
   Screen,
@@ -26,7 +26,7 @@ import { isAmountText } from "../../protocol/scalars";
 import { ScreenView } from "../../ui/ScreenView";
 import { usePresentation } from "../../presentation/context";
 import { NoticeView } from "../../presentation/Message";
-import type { Notice } from "../../protocol/notices";
+import type { OpenNotice } from "../../protocol/notices";
 import type { RevisionConflictSnapshot } from "../../operation/operationTypes";
 import type { OperationModel } from "../../operation/useOperation";
 import {} from "./conflict.css";
@@ -40,9 +40,37 @@ const historyDisclosure = (document: HumanDocument): HistoryDisclosure | null =>
       return null;
   }
 };
+type TimelineResult = ApiResult<ServiceResponse<typeof apiEndpoints.caseTimeline>>;
+type FurtherPages = {
+  pages: ReadonlyArray<{ view: Screen; disclosure: HistoryDisclosure }>;
+  cursor: string | null;
+};
+const succeededDocument = (result: TimelineResult): HumanDocument | null =>
+  result.kind === "outcome" && result.value.outcome.kind === "SUCCEEDED"
+    ? result.value.outcome.document
+    : null;
+type TimelineReply =
+  | { kind: "page"; disclosure: HistoryDisclosure; cursor: string | null }
+  | { kind: "withheld" }
+  | { kind: "refused" | "rejected" | "failed"; notice: OpenNotice };
+const timelineReply = (result: TimelineResult): TimelineReply => {
+  const page = succeededDocument(result);
+  if (page !== null) {
+    const disclosure = historyDisclosure(page);
+    return disclosure === null
+      ? { kind: "withheld" }
+      : { kind: "page", disclosure, cursor: page.nextCursor };
+  }
+  const notice = readerNotice(apiEndpoints.caseTimeline, result);
+  if (isDisclosureRefused(result)) {
+    return { kind: "refused", notice };
+  }
+  return result.kind === "outcome" && result.value.outcome.kind === "REJECTED"
+    ? { kind: "rejected", notice }
+    : { kind: "failed", notice };
+};
 type Scope = {
   target: CaseSelector;
-  credential: string;
   onRefused: () => void;
   onDisclosureChanged: (disclosure: HistoryDisclosure) => void;
 };
@@ -61,40 +89,46 @@ const ConflictPage = ({
   const ceiling: HistoryDisclosure = detail === "CURRENT" ? "FULL" : detail;
   const initialDisclosure = historyDisclosure(initial);
   const initialAllowed = initialDisclosure !== null && permitsHistory(ceiling, initialDisclosure);
-  const [history, setHistory] = useState<{
-    detail: typeof detail;
-    pages: ReadonlyArray<{ view: Screen; disclosure: HistoryDisclosure }>;
-  }>({
-    detail,
-    pages: initialAllowed ? [{ view: initial.screen, disclosure: initialDisclosure }] : [],
-  });
-  if (history.detail !== detail) {
-    setHistory({
-      detail,
-      pages: history.pages.filter((page) => permitsHistory(ceiling, page.disclosure)),
-    });
-  }
-  const previousDisclosure = useRef(initialDisclosure);
-  const [cursor, setCursor] = useState(initial.nextCursor);
+  const further = useKeptAnswer<FurtherPages>();
+  const [withdrawn, setWithdrawn] = useState(false);
+  const first = initialAllowed ? [{ view: initial.screen, disclosure: initialDisclosure }] : [];
+  const reached = further.value ?? { pages: first, cursor: initial.nextCursor };
+  const pages = withdrawn ? [] : reached.pages;
+  const cursor = withdrawn ? null : reached.cursor;
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<Notice | null>(null);
+  const [message, setMessage] = useState<OpenNotice | null>(null);
   const pending = useRef<AbortController | null>(null);
+  const ask = useAskPrivately();
   useEffect(
     () => () => {
       pending.current?.abort();
     },
     [],
   );
-  const refusedPage = (result: ApiResult<ServiceResponse<typeof apiEndpoints.caseTimeline>>) => {
-    const rejected = result.kind === "outcome" && result.value.outcome.kind === "REJECTED";
-    const refused = isDisclosureRefused(result);
-    if (rejected || refused) {
-      setHistory((prior) => ({ ...prior, pages: [] }));
-      setCursor(null);
-    }
-    setMessage(resultNotice(result));
-    if (refused) {
-      scope.onRefused();
+  const withdraw = () => {
+    further.drop();
+    setWithdrawn(true);
+  };
+  const append = (
+    answer: EndpointAnswer<typeof apiEndpoints.caseTimeline>,
+    { disclosure, cursor: next }: Extract<TimelineReply, { kind: "page" }>,
+  ) => {
+    const previous = reached.pages.at(-1)?.disclosure ?? initialDisclosure;
+    const changed = previous !== disclosure;
+    further.keep(
+      answer.derive(
+        (result) => ({
+          pages: [
+            ...(changed ? [] : reached.pages),
+            { view: succeededDocument(result)!.screen, disclosure },
+          ],
+          cursor: next,
+        }),
+        changed ? null : further.answer,
+      ),
+    );
+    if (changed) {
+      scope.onDisclosureChanged(disclosure);
     }
   };
   const load = async () => {
@@ -106,37 +140,27 @@ const ConflictPage = ({
     setLoading(true);
     setMessage(null);
     try {
-      const result = await requestEndpoint(
+      const answer = await ask(
         apiEndpoints.caseTimeline,
-        scope.credential,
         { target: scope.target, cursor, limit: 50 },
         controller.signal,
       );
       if (controller.signal.aborted) {
         return;
       }
-      if (result.kind === "outcome" && result.value.outcome.kind === "SUCCEEDED") {
-        const { outcome } = result.value;
-        const page = outcome.document;
-        const disclosure = historyDisclosure(page);
-        if (disclosure === null) {
-          setHistory((prior) => ({ ...prior, pages: [] }));
-          setCursor(null);
-          return;
-        }
-        const changed = previousDisclosure.current !== disclosure;
-        previousDisclosure.current = disclosure;
-        const presented = { view: page.screen, disclosure };
-        setHistory((prior) => ({
-          ...prior,
-          pages: changed ? [presented] : [...prior.pages, presented],
-        }));
-        setCursor(page.nextCursor);
-        if (changed) {
-          scope.onDisclosureChanged(disclosure);
-        }
-      } else {
-        refusedPage(result);
+      const reply = answer.read(timelineReply);
+      if (reply.kind === "page") {
+        append(answer, reply);
+        return;
+      }
+      if (reply.kind !== "failed") {
+        withdraw();
+      }
+      if (reply.kind !== "withheld") {
+        setMessage(reply.notice);
+      }
+      if (reply.kind === "refused") {
+        scope.onRefused();
       }
     } finally {
       if (pending.current === controller) {
@@ -150,7 +174,7 @@ const ConflictPage = ({
   return (
     <div aria-busy={loading}>
       {initialAllowed ? null : <p>{p.text("label.changesWithheld")}</p>}
-      {history.pages
+      {pages
         .filter((page) => permitsHistory(ceiling, page.disclosure))
         .map(({ view }, index) => (
           // oxlint-disable-next-line react/no-array-index-key -- Append-only pages clear on disclosure refusal.
@@ -386,7 +410,6 @@ export const ConflictChanges = ({
           detail={detail}
           scope={{
             target: snapshot.target,
-            credential: snapshot.identity.credential,
             onRefused: onDisclosureChanged,
             onDisclosureChanged: (disclosure) => {
               if (disclosure === "ERASED") {

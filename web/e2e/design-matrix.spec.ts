@@ -435,14 +435,14 @@ test.describe("adopted work surface design matrix", () => {
     );
     const heading = page.locator("#case-list-title");
     const previous = await heading.elementHandle();
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await expect.poll(() => previous.evaluate((element) => element.isConnected)).toBe(false);
     await expect(heading).toBeFocused();
 
     await page.keyboard.press("Tab");
     await expect(heading).not.toBeFocused();
     const current = await heading.elementHandle();
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await expect.poll(() => current.evaluate((element) => element.isConnected)).toBe(false);
     await expect(heading).toBeVisible();
     await expect(heading).not.toBeFocused();

@@ -9,7 +9,7 @@ import { useRequesterContext } from "../hooks/useRequesterContext";
 import { useSessionContext } from "../session/SessionContext";
 import { requestCsvExport, csvExportNotice, saveCsvDownload } from "../api/csvExport";
 import { sameOwnerScope, type OwnerScope } from "../protocol/ownerScope";
-import { localNotice, type Notice } from "../protocol/notices";
+import { localNotice, type OpenNotice } from "../protocol/notices";
 import { NoticeView } from "../presentation/Message";
 import { usePresentation } from "../presentation/context";
 
@@ -29,7 +29,7 @@ const exportOwner = (
 type ExportView = {
   scope: string;
   status: "idle" | "busy" | "downloaded";
-  notice: Notice | null;
+  notice: OpenNotice | null;
 };
 
 const ExportFeedback = ({ view }: { view: ExportView | null }) => {

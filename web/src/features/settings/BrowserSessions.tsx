@@ -6,8 +6,20 @@ import {
   type SessionTerminationScope,
   taskDefinitions,
 } from "@contracts/client";
-import { apiEndpoints, requestEndpoint, resultNotice } from "../../api/service";
-import { isDisclosureRefused } from "../../api/outcomes";
+import {
+  apiEndpoints,
+  resultNotice,
+  type ApiResult,
+  type ServiceResponse,
+} from "../../api/service";
+import {
+  useAskPrivately,
+  useKeptAnswer,
+  useViewNotice,
+  type AskPrivately,
+  type PrivateAnswer,
+} from "../../hooks/usePrivateAnswer";
+import { accessNotice, isDisclosureRefused } from "../../api/outcomes";
 import { useRequesterDocument } from "../../hooks/useRequesterContext";
 import { useEndpoint } from "../../hooks/useEndpoint";
 import { useEndpointCache } from "../../hooks/EndpointProvider";
@@ -15,7 +27,7 @@ import { useSessionContext } from "../../session/SessionContext";
 import { usePresentation } from "../../presentation/context";
 import { renderCatalogKey } from "../../presentation/messages";
 import { NoticeView } from "../../presentation/Message";
-import type { Notice } from "../../protocol/notices";
+import type { Notice, OpenNotice } from "../../protocol/notices";
 import { guardedDeparture } from "../../routing/navigation";
 import {
   clearTermination,
@@ -44,8 +56,8 @@ const sessionAction = (action: Affordance): action is SessionAction =>
   action.task === apiEndpoints.terminateOwnSessions ||
   action.task === apiEndpoints.terminatePersonSessions;
 const sendTermination = (
+  ask: AskPrivately,
   action: SessionAction,
-  credential: string,
   attempt: TerminationAttempt,
   mode: "cut" | "settle" | "retirement",
   signal: AbortSignal,
@@ -56,26 +68,21 @@ const sendTermination = (
     ...(mode === "retirement" ? { "input:confirmRetirement": true } : {}),
   };
   return action.binding.request.command === apiEndpoints.terminateOwnSessions
-    ? requestEndpoint(
-        apiEndpoints.terminateOwnSessions,
-        credential,
-        input,
-        signal,
-        attempt.installationId,
-      )
-    : requestEndpoint(
+    ? ask(apiEndpoints.terminateOwnSessions, input, signal, attempt.installationId)
+    : ask(
         apiEndpoints.terminatePersonSessions,
-        credential,
         { ...input, "input:actorId": action.binding.request["input:actorId"] },
         signal,
         attempt.installationId,
       );
 };
-type Reply = Awaited<ReturnType<typeof sendTermination>>;
-type Feedback =
-  | { kind: "completed"; self: boolean; document: HumanDocument }
-  | { kind: "unknown"; document: HumanDocument | null }
-  | { kind: "failed"; notice: Notice };
+type Reply = ApiResult<
+  ServiceResponse<
+    typeof apiEndpoints.terminateOwnSessions | typeof apiEndpoints.terminatePersonSessions
+  >
+>;
+/** The outcome alone. Its document and the server's reason are kept apart, each for its own time. */
+type Feedback = { kind: "completed"; self: boolean } | { kind: "unknown" } | { kind: "failed" };
 type Phase =
   | { kind: "idle" }
   | {
@@ -88,21 +95,26 @@ type Phase =
   | { kind: "answered"; feedback: Feedback; attempt: TerminationAttempt };
 const feedbackFor = (result: Reply): Feedback => {
   if (result.kind !== "outcome") {
-    return changeConsequence(result).mayHaveRecorded
-      ? { kind: "unknown", document: null }
-      : { kind: "failed", notice: resultNotice(result) };
+    return changeConsequence(result).mayHaveRecorded ? { kind: "unknown" } : { kind: "failed" };
   }
   const { outcome } = result.value;
   switch (outcome.kind) {
     case "SUCCEEDED":
-      return { kind: "completed", self: outcome.self, document: outcome.document };
+      return { kind: "completed", self: outcome.self };
     case "RETIREMENT_CONFIRMED":
     case "OUTCOME_UNKNOWN":
-      return { kind: "unknown", document: outcome.document };
+      return { kind: "unknown" };
     case "REJECTED":
     case "FAILED":
-      return { kind: "failed", notice: resultNotice(result) };
+      return { kind: "failed" };
   }
+};
+const feedbackDocument = (result: Reply | null): HumanDocument | null => {
+  if (result?.kind !== "outcome") {
+    return null;
+  }
+  const { outcome } = result.value;
+  return "document" in outcome ? outcome.document : null;
 };
 const dialogOpen = (phase: Phase) => {
   switch (phase.kind) {
@@ -115,18 +127,30 @@ const dialogOpen = (phase: Phase) => {
       return true;
   }
 };
-const FeedbackView = ({ feedback }: { feedback: Feedback }) => {
+const FeedbackView = ({
+  feedback,
+  document,
+  notice,
+}: {
+  feedback: Feedback;
+  document: HumanDocument | null;
+  notice: Notice | null;
+}) => {
+  const p = usePresentation();
   if (feedback.kind === "failed") {
-    return (
+    return notice === null ? null : (
       <p role="alert">
-        <NoticeView value={feedback.notice} />
+        <NoticeView value={notice} />
       </p>
     );
   }
-  if (feedback.document !== null) {
-    return <ScreenView view={feedback.document.screen} timeZone="UTC" />;
+  if (document !== null) {
+    return <ScreenView view={document.screen} timeZone="UTC" />;
   }
-  return (
+  // Its facts have left the page. What happened may still be said.
+  return feedback.kind === "completed" ? (
+    <p role="status">{p.text("label.sessionsTerminated")}</p>
+  ) : (
     <p role="alert">
       <NoticeView value={{ kind: "client", reason: "sessionTerminationUnconfirmed" }} />
     </p>
@@ -136,7 +160,7 @@ type Props = {
   actions: ReadonlyArray<Affordance>;
   scope?: SessionTerminationScope | undefined;
   disabled?: boolean;
-  onDisclosureRefused?: ((notice?: Notice) => void) | undefined;
+  onDisclosureRefused?: ((notice?: OpenNotice) => void) | undefined;
 };
 type ActionProps = {
   action: SessionAction;
@@ -150,69 +174,71 @@ type Observation =
   { kind: "observed"; scope: SessionTerminationScope } | { kind: "unavailable" | "mismatch" };
 
 const targetObserved = async (
+  ask: AskPrivately,
   attempt: TerminationAttempt,
-  credential: string,
   signal: AbortSignal,
 ): Promise<"match" | "mismatch" | "unavailable"> => {
   if (attempt.target === "self") {
     return "match";
   }
-  const result = await requestEndpoint(
+  const answer = await ask(
     apiEndpoints.peopleGrants,
-    credential,
     { actorId: attempt.target, limit: 1 },
     signal,
     attempt.installationId,
   );
-  if (result.kind !== "outcome" || result.value.outcome.kind === "FAILED") {
-    return "unavailable";
-  }
-  if (result.value.outcome.kind !== "SUCCEEDED") {
-    return "mismatch";
-  }
-  const { document } = result.value.outcome;
-  const matches =
-    document.subject.kind === "PERSON" &&
-    document.subject.actorId === attempt.target &&
-    document.actions.some(
-      (action) =>
-        action.task === apiEndpoints.terminatePersonSessions &&
-        action.blocked === null &&
-        action.binding.request["input:actorId"] === attempt.target,
-    );
-  return matches ? "match" : "mismatch";
+  return answer.read((result) => {
+    if (result.kind !== "outcome" || result.value.outcome.kind === "FAILED") {
+      return "unavailable" as const;
+    }
+    if (result.value.outcome.kind !== "SUCCEEDED") {
+      return "mismatch" as const;
+    }
+    const { document } = result.value.outcome;
+    const matches =
+      document.subject.kind === "PERSON" &&
+      document.subject.actorId === attempt.target &&
+      document.actions.some(
+        (action) =>
+          action.task === apiEndpoints.terminatePersonSessions &&
+          action.blocked === null &&
+          action.binding.request["input:actorId"] === attempt.target,
+      );
+    return matches ? ("match" as const) : ("mismatch" as const);
+  });
 };
 
 const observeTerminationScope = async (
+  ask: AskPrivately,
   attempt: TerminationAttempt,
-  credential: string,
   signal: AbortSignal,
 ): Promise<Observation> => {
-  const result = await requestEndpoint(
-    apiEndpoints.context,
-    credential,
-    {},
-    signal,
-    attempt.installationId,
-  );
-  if (result.kind !== "outcome" || result.value.outcome.kind !== "SUCCEEDED") {
-    return {
-      kind:
-        result.kind === "hostFailure" && result.failure.code === "INSTALLATION_MISMATCH"
-          ? "mismatch"
-          : "unavailable",
-    };
+  const answer = await ask(apiEndpoints.context, {}, signal, attempt.installationId);
+  const failure = answer.read((result) => {
+    if (result.kind === "outcome" && result.value.outcome.kind === "SUCCEEDED") {
+      return null;
+    }
+    return result.kind === "hostFailure" && result.failure.code === "INSTALLATION_MISMATCH"
+      ? ("mismatch" as const)
+      : ("unavailable" as const);
+  });
+  if (failure !== null) {
+    return { kind: failure };
   }
-  const { document } = result.value.outcome;
-  const scope =
-    document.subject.kind === "REQUESTER" ? document.subject.terminationScope : undefined;
+  const scope = answer.read((result) =>
+    result.kind === "outcome" &&
+    result.value.outcome.kind === "SUCCEEDED" &&
+    result.value.outcome.document.subject.kind === "REQUESTER"
+      ? result.value.outcome.document.subject.terminationScope
+      : undefined,
+  );
   if (
     scope?.installationId !== attempt.installationId ||
     scope.requesterKey !== attempt.requesterKey
   ) {
     return { kind: "mismatch" };
   }
-  const target = await targetObserved(attempt, credential, signal);
+  const target = await targetObserved(ask, attempt, signal);
   if (target !== "match") {
     return { kind: target };
   }
@@ -303,6 +329,7 @@ const useTerminationRequest = (
 ) => {
   const session = useSessionContext();
   const cache = useEndpointCache();
+  const ask = useAskPrivately();
   const credential = session.state.kind === "authenticated" ? session.state.token : "";
   const inFlight = useRef<{ key: string; controller: AbortController } | null>(null);
   const owner = useRef(key);
@@ -318,11 +345,11 @@ const useTerminationRequest = (
     [key],
   );
 
-  const observeReply = (result: Reply, feedback: Feedback, resume: boolean) => {
-    if (isDisclosureRefused(result)) {
+  const observeReply = (answer: PrivateAnswer<Reply>, feedback: Feedback, resume: boolean) => {
+    if (answer.read(isDisclosureRefused)) {
       cache?.invalidate();
-      onDisclosureRefused?.(resultNotice(result));
-      if (result.kind === "hostFailure") {
+      onDisclosureRefused?.(answer.read((result) => accessNotice(resultNotice(result))));
+      if (answer.read((result) => result.kind) === "hostFailure") {
         void session.refresh();
       }
     }
@@ -342,22 +369,18 @@ const useTerminationRequest = (
     inFlight.current = { key, controller };
     const current = () => !controller.signal.aborted && owner.current === key;
     const observe = async (): Promise<Observation> => {
-      const observation = await observeTerminationScope(attempt, credential, controller.signal);
+      const observation = await observeTerminationScope(ask, attempt, controller.signal);
       return current() ? observation : { kind: "mismatch" };
     };
     // Retirement uses the same action authority and ordering without issuing a cut.
     const confirmRetirement = async () => {
-      const result = await sendTermination(
-        action,
-        credential,
-        attempt,
-        "retirement",
-        controller.signal,
-      );
+      const answer = await sendTermination(ask, action, attempt, "retirement", controller.signal);
       return (
         current() &&
-        result.kind === "outcome" &&
-        result.value.outcome.kind === "RETIREMENT_CONFIRMED"
+        answer.read(
+          (result: Reply) =>
+            result.kind === "outcome" && result.value.outcome.kind === "RETIREMENT_CONFIRMED",
+        )
       );
     };
     const prepared = await prepareTermination(attempt, resume, scope, observe, confirmRetirement);
@@ -373,9 +396,9 @@ const useTerminationRequest = (
         problem: prepared.status,
       };
     }
-    const result = await sendTermination(
+    const answer: PrivateAnswer<Reply> = await sendTermination(
+      ask,
       action,
-      credential,
       attempt,
       resume ? "settle" : "cut",
       controller.signal,
@@ -384,13 +407,14 @@ const useTerminationRequest = (
     if (!current()) {
       return null;
     }
-    const feedback = feedbackFor(result);
+    const feedback = answer.read(feedbackFor);
     return {
       kind: "replied" as const,
       scope: prepared.scope,
       feedback,
+      answer,
       observe: () => {
-        observeReply(result, feedback, resume);
+        observeReply(answer, feedback, resume);
       },
     };
   };
@@ -413,9 +437,11 @@ const useTermination = ({ action, scope, disabled, onDisclosureRefused }: Action
   const currentScope =
     observation.key === key && observation.base === scope.observedAt ? observation.scope : scope;
   const recovery = recoveryFor(lane, currentScope.retirementCutoff);
-  const recovered = recovery.kind === "available" ? recovery.attempts : [];
-  const other = recovery.kind === "available" && recovery.other;
-  const damaged = recovery.kind === "available" && recovery.damaged;
+  const {
+    attempts: recovered,
+    other,
+    damaged,
+  } = recovery.kind === "available" ? recovery : { attempts: [], other: false, damaged: false };
   const expired = (attempt: TerminationAttempt) =>
     retiredAt(attempt.id, currentScope.retirementCutoff);
   const outsideWindow = (attempt: TerminationAttempt) =>
@@ -423,10 +449,15 @@ const useTermination = ({ action, scope, disabled, onDisclosureRefused }: Action
   const busy = phase.kind === "pending";
   const ready = !disabled && !busy && action.blocked === null && recovery.kind === "available";
   const send = useTerminationRequest(action, key, onDisclosureRefused);
+  const kept = useKeptAnswer<Reply>();
+  // These commands are on the page only while the answer that offers them is shown.
+  const notice = useViewNotice(true);
   const change = (next: Phase) => {
     setState({ key, phase: next });
   };
   const close = () => {
+    kept.drop();
+    notice.drop();
     change({ kind: "idle" });
   };
   const open = (attempt?: TerminationAttempt) => {
@@ -450,6 +481,8 @@ const useTermination = ({ action, scope, disabled, onDisclosureRefused }: Action
     if (!ready) {
       return;
     }
+    kept.drop();
+    notice.drop();
     change({ kind: "pending" });
     const result = await send(attempt, resume, currentScope);
     if (result === null) {
@@ -467,6 +500,10 @@ const useTermination = ({ action, scope, disabled, onDisclosureRefused }: Action
         setStorageFailed(true);
       }
     }
+    kept.keep(result.answer);
+    if (result.feedback.kind === "failed") {
+      notice.keep(result.answer.derive(resultNotice));
+    }
     change({ kind: "answered", feedback: result.feedback, attempt });
     result.observe();
   };
@@ -479,6 +516,8 @@ const useTermination = ({ action, scope, disabled, onDisclosureRefused }: Action
     busy,
     ready,
     phase,
+    document: phase.kind === "answered" ? feedbackDocument(kept.value) : null,
+    notice: notice.value,
     open,
     close,
     confirm,
@@ -665,7 +704,9 @@ const TerminationDialog = ({
         <p>{p.text("ui.newTerminationDescription")}</p>
       ) : null}
       <PreparationNotice phase={phase} />
-      {feedback === null ? null : <FeedbackView feedback={feedback} />}
+      {feedback === null ? null : (
+        <FeedbackView feedback={feedback} document={model.document} notice={model.notice} />
+      )}
     </Dialog>
   );
 };
@@ -679,7 +720,11 @@ const TerminationAction = (props: ActionProps) => {
     <>
       <TerminationChoices model={model} label={label} />
       {model.phase.kind === "answered" && model.phase.feedback.kind === "completed" ? (
-        <FeedbackView feedback={model.phase.feedback} />
+        <FeedbackView
+          feedback={model.phase.feedback}
+          document={model.document}
+          notice={model.notice}
+        />
       ) : null}
       <TerminationDialog model={model} label={label} meaningId={definition.meaningId} />
     </>

@@ -1,4 +1,5 @@
 import { apiEndpoints } from "../api/service";
+import type { Notice } from "../protocol/notices";
 import { sameOwnerScope } from "../protocol/ownerScope";
 import { isCurrentCase } from "../protocol/types";
 import type {
@@ -14,6 +15,10 @@ export const ownsDisclosure = (resource: DisclosedResource, identity: EffectIden
   resource.context.generation === identity.contextGeneration &&
   resource.context.credential === identity.credential &&
   resource.context.target === identity.target;
+export const noFeedback = { notice: null, fieldErrors: {}, rejection: null } as const;
+/** A conflict shows facts of its own and is read again instead. */
+const feedbackToKeep = ({ notice, fieldErrors, rejection }: DisclosedResource) =>
+  notice === null || rejection?.kind === "CONFLICT" ? null : { notice, fieldErrors, rejection };
 export const invalidateResource = (
   resource: DisclosedResource,
   refused: boolean,
@@ -27,9 +32,37 @@ export const invalidateResource = (
   caseObservation: null,
   conflict:
     resource.conflict === null ? null : { ...resource.conflict, diagnostic: null, latest: null },
-  notice: null,
-  fieldErrors: {},
-  rejection: null,
+  readNotice: null,
+  ...noFeedback,
+  withheld: resource.withheld ?? feedbackToKeep(resource),
+});
+/** Nothing that a refused or erased case said about itself may return. */
+export const dropFeedback = (resource: DisclosedResource): DisclosedResource =>
+  resource.notice === null && resource.withheld === null
+    ? resource
+    : { ...resource, ...noFeedback, withheld: null };
+/** Access was confirmed again, so what a mask took away may return. */
+export const restoreDisclosure = (resource: DisclosedResource): DisclosedResource => ({
+  ...resource,
+  ...resource.withheld,
+  withheld: null,
+  refused: false,
+  readNotice: null,
+});
+export const confirmDisclosure = (resource: DisclosedResource): DisclosedResource => ({
+  ...restoreDisclosure(resource),
+  confirmedContext: resource.context,
+});
+const readFailed = (
+  resource: DisclosedResource,
+  action: Readonly<{ notice: Notice; refused: boolean }>,
+): DisclosedResource => ({
+  ...resource,
+  read: null,
+  readNotice: action.notice,
+  refused: resource.refused || action.refused,
+  revision: resource.revision + 1,
+  ...(action.refused ? { ...noFeedback, withheld: null } : {}),
 });
 export const beginCaseRead = (
   resource: DisclosedResource,
@@ -38,17 +71,14 @@ export const beginCaseRead = (
 ): DisclosedResource => ({
   ...resource,
   read: { resource: apiEndpoints.caseGet, identity, query: { target: { kind: "ID", caseId } } },
-  notice: null,
+  readNotice: null,
 });
 export const admitCase = (
   resource: DisclosedResource,
   value: NonNullable<DisclosedResource["caseObservation"]>,
 ): DisclosedResource => ({
-  ...resource,
+  ...confirmDisclosure(resource),
   caseObservation: value,
-  confirmedContext: resource.context,
-  refused: false,
-  notice: null,
 });
 export const caseChanged = (
   basis: OperationDraft["caseBasis"],
@@ -69,6 +99,7 @@ export const beginConflictRead = (
   conflict: { ...snapshot, latest: null },
   caseObservation: null,
   read: { resource: "conflict", identity, query: snapshot.source },
+  readNotice: null,
   notice: null,
 });
 export const observeCase = (
@@ -84,21 +115,13 @@ export const observeCase = (
     return resource;
   }
   if (action.type === "DISCLOSURE_READ_FAILED") {
-    return {
-      ...resource,
-      read: null,
-      notice: action.notice,
-      refused: resource.refused || action.refused,
-      revision: resource.revision + 1,
-    };
+    return readFailed(resource, action);
   }
   if (read.query.target.kind === "ID" && action.value.subject.caseId !== read.query.target.caseId) {
-    return {
-      ...resource,
-      read: null,
+    return readFailed(resource, {
       notice: { kind: "local", reason: "incomplete" },
-      revision: resource.revision + 1,
-    };
+      refused: false,
+    });
   }
   return { ...admitCase(resource, action.value), read: null };
 };
@@ -128,21 +151,13 @@ export const observeConflict = (
     return resource;
   }
   if (action.type === "CONFLICT_READ_FAILED") {
-    return {
-      ...resource,
-      read: null,
-      notice: action.notice,
-      refused: resource.refused || action.refused,
-      revision: resource.revision + 1,
-    };
+    return readFailed(resource, action);
   }
   if (action.value.current.subject.caseId !== snapshot.target.caseId) {
-    return {
-      ...resource,
-      read: null,
+    return readFailed(resource, {
       notice: { kind: "local", reason: "incomplete" },
-      revision: resource.revision + 1,
-    };
+      refused: false,
+    });
   }
   const observed = {
     ...snapshot,
@@ -150,12 +165,10 @@ export const observeConflict = (
     erased: snapshot.erased || action.value.current.disclosure === "ERASED",
   };
   return {
-    ...resource,
+    ...confirmDisclosure(resource),
     conflict: observed,
     caseObservation: conflictCase(observed),
     read: null,
-    confirmedContext: resource.context,
-    refused: false,
     notice: null,
   };
 };

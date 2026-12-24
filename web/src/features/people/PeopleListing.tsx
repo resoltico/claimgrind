@@ -11,7 +11,7 @@ import { renderCatalogKey } from "../../presentation/messages";
 import { Select } from "../../ui/Select";
 import { queryInput } from "../../protocol/taskCatalog";
 import { useCallback, useState } from "react";
-import type { Notice } from "../../protocol/notices";
+import type { OpenNotice } from "../../protocol/notices";
 
 import { useEndpointPage } from "../../hooks/useEndpointPage";
 import { NoticeView } from "../../presentation/Message";
@@ -38,7 +38,7 @@ type Actor = RegionRow;
 type ListingProps = {
   titleId?: string;
   onSelect: (actorId: string) => void;
-  onDisclosureRefused: (notice?: Notice) => void;
+  onDisclosureRefused: (notice?: OpenNotice) => void;
   onDisclosureRestored: (source: "listing") => void;
 };
 type DirectoryFilter = { text: string; role: NonNullable<ActorListRequest["role"]> | "" };
