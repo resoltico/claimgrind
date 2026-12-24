@@ -123,8 +123,7 @@ export const settlePopupTriggerScroll = async (control: Locator): Promise<void> 
  * closed at that point leaves focus on the outer dialog and not on the control that opened it. Our
  * timer starts after the library's and has the same delay, so the browser runs it second.
  *
- * Seen in react-aria 3.54.0. Remove this once `useDialog` refocuses only when the dialog itself still
- * has focus, or drops its timer when an inner dialog opens.
+ * When this can go: https://github.com/resoltico/claimgrind/issues/10
  */
 export const settleOpenedDialog = async (dialog: Locator): Promise<void> => {
   await expect
