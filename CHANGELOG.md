@@ -2,13 +2,15 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
 ### Action required
 
 - Sign in to the CLI again at least every 8 hours; refreshing a token alone no longer extends a sign-in beyond that ([details](docs/operating.md#access-review-and-sessions)).
-- Have your provider ask for credentials at every Web and CLI sign-in, end sessions within 8 hours and deny offline tokens ([details](docs/operating.md#access-review-and-sessions)).
+- Have your provider ask for credentials at every Web and CLI sign-in, end sessions within 8 hours and deny offline tokens ([details](docs/operating.md#access-review-and-sessions), GHSA-4c6c-p584-69cf).
 - Run `deployment/require-fresh-sign-in.sh` on an evaluation stack from 0.3.0 to apply those settings; it signs everyone out ([details](docs/operating.md#existing-evaluation-stacks)).
 - End a person's sessions at the identity provider before you disable and re-enable their account, or old tokens can work again ([details](docs/operating.md#ending-a-persons-access)).
-- Replace the evaluation owner's generated password if you never have; only new evaluation stacks ask for that at the first sign-in.
+- Replace the evaluation owner's generated password if you never have; only new evaluation stacks ask for that at the first sign-in (GHSA-372h-7mw3-jfgm).
 - Let batches of small JSON changes slow to about 2.3 a second per principal after the first 1,024, and wait as `Retry-After` says ([details](docs/operating.md#change-budgets)).
 - Pace uploads to 2.5 GiB an hour and 281 MiB at once per principal; the server refuses more with `RATE_LIMITED` and a `Retry-After` ([details](docs/operating.md#attachment-transfer-budgets)).
 - Rotate container logs on your own deployment: refused requests are logged too and can fill the disk ([details](docs/operating.md#container-log-rotation)).

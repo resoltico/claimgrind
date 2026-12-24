@@ -526,16 +526,18 @@ without credentials. Shorten the provider's session there, and have people sign 
 when they finish.
 
 ClaimGrind honours a sign-in for 8 hours, in a browser and for a CLI token alike, counted from the
-`auth_time` that the provider states. This limit is fixed. A later request is refused with `SIGN_IN_REQUIRED` before it
-changes anything. In a CLI shell or batch that command is reported as not sent, with exit code 2, and
-the next one opens the sign-in. Tokens of service clients carry no sign-in and are not limited this way.
+`auth_time` that the provider states. This limit is fixed. A later request is refused with
+`SIGN_IN_REQUIRED` before it changes anything. In a CLI shell or batch that command is reported as
+not sent, with exit code 2, and the next one opens the sign-in. Tokens of service clients carry no
+sign-in and are not limited this way.
 
 What the provider does decides how long a refresh token can keep up. In Keycloak, refreshing a token
-does not move its `auth_time`. **A new sign-in in the same browser does, for every earlier token of that
-provider session, offline tokens included.** The provider's session maximum, 10 hours by Keycloak's
-default, is therefore the outer limit for a CLI token. An offline token outlives that session, and
-ClaimGrind refuses it 8 hours after the last sign-in in that session. With the session maximum at 8 hours, those
-hours run from the first sign-in in that browser, so a CLI sign-in made late in them ends sooner.
+does not move its `auth_time`. **A new sign-in in the same browser does, for every earlier token of
+that provider session, offline tokens included.** The provider's session maximum, 10 hours by
+Keycloak's default, is therefore the outer limit for a CLI token. An offline token outlives that
+session, and ClaimGrind refuses it 8 hours after the last sign-in in that session. With the session
+maximum at 8 hours, those hours run from the first sign-in in that browser, so a CLI sign-in made
+late in them ends sooner.
 
 ### Ending a person's access
 
@@ -566,13 +568,13 @@ settings, so an evaluation stack set up by 0.3.0 needs two steps:
 1. With the stack running, from the current source checkout, with your configuration directory for
    `CONFIG`:
    `docker compose --env-file CONFIG/compose.env -f deployment/compose.yaml exec -T identity bash -s <deployment/require-fresh-sign-in.sh`.
-   It changes the two clients' sign-in flow and offline access and limits the session maximum to
-   8 hours, keeping a shorter one. It reads the result back and then ends every session in the realm:
-   people sign in again, and no refresh or offline token from before works. It prints the name of the temporary administration client it creates, `claimgrind-setup-` and
-   eight characters, and then that it removed it. If the last line is missing, because the
-   service stopped for example, run it again once the service is healthy: it removes every client
-   in the `master` realm with that prefix. Run it once at a time, because that includes the
-   client of another run still in progress.
+   It changes the two clients' sign-in flow and offline access and limits the session maximum to 8
+   hours, keeping a shorter one. It reads the result back and then ends every session in the realm:
+   people sign in again, and no refresh or offline token from before works. It prints the name of
+   the temporary administration client it creates, `claimgrind-setup-` and eight characters, and
+   then that it removed it. If the last line is missing, because the service stopped for example,
+   run it again once the service is healthy: it removes every client in the `master` realm with that
+   prefix. Run it once at a time, because that includes the client of another run still in progress.
 2. 0.3.0 called the owner's generated password temporary but did not have it replaced. Sign in at
    `/realms/claimgrind/account` on the identity address and set a new password under **Signing in**.
    Treat the old one as exposed only if someone else could have read `owner-login.password`.

@@ -23,8 +23,8 @@
       "claimgrind.valueformat": {
         "type": "Project",
         "dependencies": {
-          "ClaimGrind.Domain": "[0.3.0, )",
-          "ClaimGrind.Json": "[0.3.0, )",
+          "ClaimGrind.Domain": "[0.4.0, )",
+          "ClaimGrind.Json": "[0.4.0, )",
           "FSharp.Core": "[11.0.102, )"
         }
       }

@@ -1,11 +1,12 @@
 #!/bin/bash
-# Makes an existing Keycloak realm ask for credentials at every ClaimGrind sign-in, end each person's
-# session after at most 8 hours and issue no offline tokens to the Web and CLI clients, as a realm that
-# configure-local.sh writes does from its first import. A shorter session maximum is kept. Then ends
-# every session in the realm, so that no refresh or offline token issued earlier works. Runs inside the
-# evaluation stack's identity service. It creates a temporary administration client there and removes it, with any that
-# an interrupted run left behind. Repeating it is safe; run one at a time, because each run removes
-# every such client and work folder, including those of a run still in progress.
+# Makes an existing Keycloak realm ask for credentials at every ClaimGrind sign-in, end each
+# person's session after at most 8 hours and issue no offline tokens to the Web and CLI clients, as
+# a realm that configure-local.sh writes does from its first import. A shorter session maximum is
+# kept. Then ends every session in the realm, so that no refresh or offline token issued earlier
+# works. Runs inside the evaluation stack's identity service. It creates a temporary administration
+# client there and removes it, with any that an interrupted run left behind. Repeating it is safe;
+# run one at a time, because each run removes every such client and work folder, including those of
+# a run still in progress.
 # Usage: docker compose --env-file CONFIG/compose.env -f deployment/compose.yaml \
 #          exec -T identity bash -s <deployment/require-fresh-sign-in.sh
 set -euo pipefail
