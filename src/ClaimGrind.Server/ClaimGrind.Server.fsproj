@@ -24,6 +24,7 @@
     <Compile Include="Composition/Runtime.fs" />
     <Compile Include="MasterKeyFile.fs" />
     <Compile Include="StartupDiagnostics.fs" />
+    <Compile Include="BoundedLog.fs" />
     <Compile Include="StorageFailureLog.fs" />
     <Compile Include="SecurityEventLog.fs" />
     <Compile Include="WriterSocket.fs" />

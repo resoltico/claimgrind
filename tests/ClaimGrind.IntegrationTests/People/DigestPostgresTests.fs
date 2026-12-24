@@ -81,7 +81,11 @@ let private assertDisabledHost
 
             let host configuration =
                 let builder =
-                    HostProgram.configuredBuilder configuration TestServerFixture.oidc runtime
+                    HostProgram.configuredBuilder
+                        (new BoundedLog(TimeProvider.System, IO.TextWriter.Null))
+                        configuration
+                        TestServerFixture.oidc
+                        runtime
 
                 builder.WebHost.UseTestServer() |> ignore
                 builder.Build()

@@ -66,7 +66,8 @@ let tests =
                                     raise (IO.IOException "synthetic writer secret")
                             }
 
-                        use _sink = ClaimGrind.Server.StorageFailureLog.attach writer
+                        use log = new ClaimGrind.Server.BoundedLog(TimeProvider.System, writer)
+                        use _sink = ClaimGrind.Server.StorageFailureLog.attach log
 
                         use _diagnostic = FailureDiagnostics.scope FailurePhase.Commit
 
@@ -335,7 +336,8 @@ let tests =
                 use writer = IO.TextWriter.Synchronized text
 
                 for _ in 1..3 do
-                    let sink = ClaimGrind.Server.StorageFailureLog.attach writer
+                    use log = new ClaimGrind.Server.BoundedLog(TimeProvider.System, writer)
+                    let sink = ClaimGrind.Server.StorageFailureLog.attach log
 
                     do
                         use _attempt = FailureDiagnostics.scope FailurePhase.Read

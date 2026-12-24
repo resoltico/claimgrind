@@ -112,7 +112,7 @@ let private failurePhase dispatched completed phase =
     use sink = new StringWriter()
 
     RouteSupport.handleFailures
-        sink
+        (RequestLog.reportException sink)
         System.Threading.CancellationToken.None
         context
         (RequestDelegate(fun _ ->
@@ -149,7 +149,8 @@ let private requestOutcome ending =
     use stopping = new CancellationTokenSource()
     use sink = new StringWriter()
     use body = new MemoryStream()
-    use diagnostics = StorageFailureLog.attach sink
+    use log = new BoundedLog(TimeProvider.System, sink)
+    use diagnostics = StorageFailureLog.attach log
     use listener = new MeterListener()
     let results = ResizeArray<string>()
 
@@ -238,7 +239,11 @@ let private requestOutcome ending =
 
     let handle =
         RequestDelegate(fun current ->
-            RouteSupport.handleFailures sink stopping.Token current dispatch)
+            RouteSupport.handleFailures
+                (RequestLog.reportException sink)
+                stopping.Token
+                current
+                dispatch)
 
     RequestLog.middleware sink context handle |> _.GetAwaiter().GetResult()
 

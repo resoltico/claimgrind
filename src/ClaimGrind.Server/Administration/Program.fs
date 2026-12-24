@@ -13,7 +13,8 @@ open ClaimGrind.Application.Administration
 open ClaimGrind.HostSecurity
 
 let run name synopsis arguments =
-    use _diagnostics = ClaimGrind.Server.StorageFailureLog.attach Console.Error
+    use log = new ClaimGrind.Server.BoundedLog(TimeProvider.System, Console.Error)
+    use _diagnostics = ClaimGrind.Server.StorageFailureLog.attach log
     use _correlation = ClaimGrind.Application.Runtime.correlate (Guid.NewGuid())
     use lifetime = new ClaimGrind.Server.ProcessLifetime()
 

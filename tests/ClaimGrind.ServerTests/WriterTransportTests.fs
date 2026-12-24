@@ -224,16 +224,14 @@ let private startFrontWithin
         )
         |> ignore
 
-        application.Use(
-            Func<HttpContext, RequestDelegate, Task>(
-                RequestLog.middlewareWith RequestLog.Upstream.Edge (fun _ -> None) log
-            )
-        )
+        application.Use(Func<HttpContext, RequestDelegate, Task>(RequestLog.middleware log))
         |> ignore
 
         application.Use(
             Func<HttpContext, RequestDelegate, Task>(
-                RouteSupport.handleFailures log Threading.CancellationToken.None
+                RouteSupport.handleFailures
+                    (RequestLog.reportException log)
+                    Threading.CancellationToken.None
             )
         )
         |> ignore

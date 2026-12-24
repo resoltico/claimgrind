@@ -10,7 +10,7 @@ open ClaimGrind.Application.Contracts
 open ClaimGrind.Application.Storage
 open ClaimGrind.Server
 
-type private SetClock(start: DateTimeOffset) =
+type internal SetClock(start: DateTimeOffset) =
     inherit TimeProvider()
     member val Now = start with get, set
     override this.GetUtcNow() = this.Now

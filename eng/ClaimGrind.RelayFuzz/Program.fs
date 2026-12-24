@@ -328,6 +328,7 @@ let private run seed cases =
         let http1, http2 = ref 0, ref 0
         use failures = new StringWriter()
         use unexpected = TextWriter.Synchronized failures
+        use requests = new BoundedLog(TimeProvider.System, TextWriter.Null)
 
         let! front =
             host
@@ -352,11 +353,13 @@ let private run seed cases =
                         (RequestLog.middlewareWith
                             RequestLog.Upstream.Edge
                             (fun _ -> None)
-                            TextWriter.Null)
+                            requests)
 
                     middleware
                         application
-                        (RouteSupport.handleFailures unexpected CancellationToken.None)
+                        (RouteSupport.handleFailures
+                            (RequestLog.reportException unexpected)
+                            CancellationToken.None)
 
                     middleware application (fun context next ->
                         task {

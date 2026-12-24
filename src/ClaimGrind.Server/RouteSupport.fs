@@ -222,7 +222,7 @@ module internal RouteSupport =
         context.Abort()
 
     let handleFailures
-        (sink: TextWriter)
+        (report: exn -> unit)
         (stopping: CancellationToken)
         (context: HttpContext)
         (next: RequestDelegate)
@@ -255,7 +255,7 @@ module internal RouteSupport =
                 ->
                 abandon ()
             | error ->
-                RequestLog.reportException sink error
+                report error
 
                 if context.Response.HasStarted then
                     abort DeliveryInterruption.WriteFailed context

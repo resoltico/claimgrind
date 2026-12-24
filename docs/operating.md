@@ -1064,6 +1064,23 @@ The `gate` field names the request check that refused the request, such as `HOST
 A reply that failed because a stored record did not pass its integrity checks records `outcome: INTEGRITY_FAILED`.
 Static files and browser workspace documents are outside that request log.
 
+The number of lines a minute is limited, so that a flood of requests cannot push everything else out of
+the log. The limit depends on the server's endpoints and result codes, never on what a client sends. In
+each process and minute:
+
+| Lines | Written in full | The rest |
+|---|---|---|
+| Requests refused before anyone was authenticated | The first for each endpoint and reason | Counted |
+| Other requests without a sign-in; the front counts every relayed reply here | 60 for each endpoint and result, 300 in all | Counted |
+| Signed-in requests at the writer | 60 for each endpoint and result, 300 in all | Counted |
+| Storage failures and unexpected exceptions | 60 for each kind, 300 in all | Counted |
+
+What is counted appears when the minute ends, or when the process stops, as one line for each kind with
+its `count`: `repeatedRequest` with `endpoint`, `outcome`, `hostCode` and `gate`, `repeatedStorageFailure`
+or `repeatedException`. A counted request leaves no `correlation`, `principalTag` or `actorId`; accepted
+changes and disclosures are recorded in the ledger and the disclosure trail regardless. Metrics count
+every request.
+
 Each component has one in-flight observation and six-second success freshness. An observation may
 take two seconds, or five for the witness, whose own budgets decide first. HTTP probes read the snapshots only. Expired work retains its slot through
 provider cleanup and cannot turn the snapshot green. Observations never replace the independent
@@ -1204,14 +1221,15 @@ sensitive when preparing support reports.
 
 ### Container log rotation
 
-Rotate the logs of every container, or they can fill the host's disk. The front, the writer, the
-identity provider and the streaming edge also log requests they refuse, so log size follows the
-requests that reach them and not the number of accounts. The evaluation Compose stack keeps at
-most five files of 10 MB for each service. The production and streaming Compose files set no logging
-driver, so that yours applies. Docker's default, `json-file`, does not rotate: set `max-size` and
-`max-file` in the daemon's `log-opts`, or use a driver that rotates or forwards. Containers keep the
-settings they were created with, so recreate them after a change. Rotation drops the oldest lines,
-and at a high request rate a small limit can keep only seconds. Forward the logs you must keep, such
+Rotate the logs of every container, or they can fill the host's disk. The front and the writer
+[limit their lines](#startup-and-health) for each minute. The identity provider and the streaming edge
+do not: they also log requests they refuse, so their log size follows the requests that reach them and
+not the number of accounts. The evaluation Compose stack keeps at most five files of 10 MB for each
+service. The production and streaming Compose files set no logging driver, so that yours applies.
+Docker's default, `json-file`, does not rotate: set `max-size` and `max-file` in the daemon's
+`log-opts`, or use a driver that rotates or forwards. Containers keep the settings they were created
+with, so recreate them after a change. Rotation drops the oldest lines, and at a high request rate a
+small limit can keep only seconds of the provider's and the edge's. Forward the logs you must keep, such
 as the writer's [security events](#continuous-verification), to another system.
 
 ## Erasure limits

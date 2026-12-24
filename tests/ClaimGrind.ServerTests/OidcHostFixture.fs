@@ -140,7 +140,9 @@ type Host
 
         application.Use(
             Func<HttpContext, RequestDelegate, Task>(
-                RouteSupport.handleFailures sink application.Lifetime.ApplicationStopping
+                RouteSupport.handleFailures
+                    (RequestLog.reportException sink)
+                    application.Lifetime.ApplicationStopping
             )
         )
         |> ignore

@@ -95,7 +95,8 @@ let private frontStrictTransport (origin: string) =
             builder.WebHost.UseTestServer() |> ignore
             HostProgram.addFrontServices files builder
             use application = builder.Build()
-            HostProgram.configureFrontRoutes files configuration writer application
+            use log = new BoundedLog(TimeProvider.System, IO.TextWriter.Null)
+            HostProgram.configureFrontRoutes log files configuration writer application
             do! application.StartAsync()
 
             try

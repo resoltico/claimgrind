@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Optimized code copied from the server into this program would need references to every
+         assembly that code uses, and which code is copied changes with the server. -->
+    <OtherFlags>$(OtherFlags) --crossoptimize-</OtherFlags>
+  </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../src/ClaimGrind.Server/ClaimGrind.Server.fsproj" />

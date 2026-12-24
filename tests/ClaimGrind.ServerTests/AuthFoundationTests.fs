@@ -444,7 +444,7 @@ let private pushedLanguage () =
 
         application.Use(
             Func<HttpContext, RequestDelegate, Task>(
-                RouteSupport.handleFailures TextWriter.Null application.Lifetime.ApplicationStopping
+                RouteSupport.handleFailures ignore application.Lifetime.ApplicationStopping
             )
         )
         |> ignore
