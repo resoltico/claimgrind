@@ -1240,7 +1240,8 @@ PYTHON
   node "${build_source}/web/e2e/prior-realm-smoke.mjs" "${provider}" \
     "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${prior}" reused
   require_session_maximum 36000 "A realm from an earlier release"
-  if [[ "$(realm_sessions)" == 0 ]]; then
+  left="$(realm_sessions)"
+  if [[ "${left}" == 0 ]]; then
     printf 'The sign-in at the earlier realm left no session for the script to end.\n' >&2
     return 1
   fi
