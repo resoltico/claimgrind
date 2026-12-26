@@ -13,7 +13,10 @@ import {
   reviewed,
   effect,
 } from "../../support/operation-identity.fixtures";
-import { revisionsOf } from "../../../src/operation/operationDraft";
+import { createDraft, revisionsOf } from "../../../src/operation/operationDraft";
+import { principalCreationTask } from "../../../src/operation/metadata";
+import { initialAffordanceValues, operationActions } from "../../../src/operation/affordances";
+import { installationActions } from "../../support/human-requester.fixtures";
 import { preparedFor } from "../../support/operation-form.fixtures";
 import { closeReview, closeReceipt } from "../../support/operation-documents.fixtures";
 const submitted = (state = reviewed(), id = "execute") =>
@@ -42,6 +45,39 @@ it("protects authored or frozen intent without discarding refused preparation", 
   const frozen = reviewed();
   expect(operationView(frozen).protectsIntent).toBe(true);
   expect(operationView(operationReducer(frozen, { type: "RETURN" })).protectsIntent).toBe(false);
+});
+it("takes nothing for the person's work after a refusal but what the person entered", () => {
+  const opened = initial();
+  const entry = { subject: "PEOPLE", kind: principalCreationTask().id } as const;
+  const [admission] = operationActions(installationActions([entry.kind]));
+  if (admission === undefined) {
+    throw new Error("The offer to admit a person is missing.");
+  }
+  const { target, owner } = opened.draft;
+  const untouched = {
+    ...opened,
+    draft: createDraft(
+      entry,
+      target,
+      admission.binding,
+      initialAffordanceValues(admission),
+      owner,
+      admission,
+    ),
+  };
+  const enter = (state: OperationState) =>
+    operationReducer(state, {
+      type: "EDIT",
+      path: "input:principal.subject",
+      value: "synthetic-person",
+      painted: true,
+    });
+  const refuse = (state: OperationState) => operationReducer(state, { type: "ACCESS_REFUSED" });
+  // The form starts with an empty role, which stays on the page.
+  expect(refuse(untouched).draft.values).toHaveProperty("peopleGrants");
+  expect(operationView(refuse(untouched)).protectsIntent).toBe(false);
+  expect(operationView(refuse(enter(untouched))).protectsIntent).toBe(true);
+  expect(operationView(enter(refuse(untouched))).protectsIntent).toBe(true);
 });
 it("edits invalidate exposed preparation without putting executable identity in authored values", () => {
   const untouched = initial();

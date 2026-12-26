@@ -23,6 +23,7 @@ import { render, screen, TestSession } from "../support/presentation-test-suppor
 import userEvent from "@testing-library/user-event";
 import { Dashboard } from "../../src/shell/Dashboard";
 import { PeoplePanel } from "../../src/features/people/PeoplePanel";
+import { RequesterContext } from "../../src/hooks/useRequesterContext";
 import { service, type ApiResult, type ServiceResponse } from "../../src/api/service";
 beforeEach(() => {
   stubViewCounts();
@@ -232,6 +233,26 @@ it.each([false, true])(
     expect(listing).toHaveBeenCalledTimes(retainsRead ? 2 : 3);
   },
 );
+it("keeps no request that nobody started when the people list is refused", async () => {
+  mockEndpoint("context")
+    .mockResolvedValueOnce(success("context"))
+    .mockResolvedValue(emptyOffers());
+  const listing = mockEndpoint("people.list")
+    .mockResolvedValueOnce(refused())
+    .mockImplementation(() => Promise.withResolvers<never>().promise);
+  render(
+    <RequesterContext
+      value={{ ...activeRequester, actions: installationActions(["people.admit"]) }}
+    >
+      <PeoplePanel onLockChange={vi.fn()} />
+    </RequesterContext>,
+  );
+  await waitFor(() => {
+    expect(listing).toHaveBeenCalledTimes(2);
+  });
+  expect(await screen.findAllByRole("alert")).not.toHaveLength(0);
+  expect(screen.queryByRole("button", { name: "Continue current request" })).toBeNull();
+});
 it("aborts prior people reads and ignores their late completion after an uncertain dispatch refusal", async () => {
   mockEndpoint("context")
     .mockResolvedValueOnce(success("context"))

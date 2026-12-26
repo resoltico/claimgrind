@@ -136,14 +136,21 @@ export const enteredDraft = (draft: OperationDraft) => {
     values: Object.fromEntries(Object.entries(draft.values).filter(([key]) => !hidden.has(key))),
   };
 };
+const declaredStart = (draft: OperationDraft): FormValues =>
+  Object.fromEntries(
+    Object.entries(enteredDraft(draft).values).filter(
+      ([key, value]) => !draft.entered.has(key) && value === draft.baseline[key],
+    ),
+  );
 /**
  * After a refusal, or for another requester or session, what the form was opened with must not stay,
- * not even in memory. What the person entered does, and so do names and revisions.
+ * not even in memory. What the person entered does, and so do names and revisions. A value that the
+ * form starts with by its declaration stays its start, so it never passes for the person's work.
  */
 export const withoutOpening = (draft: OperationDraft): OperationDraft => ({
   ...draft,
   values: enteredDraft(draft).values,
-  baseline: {},
+  baseline: declaredStart(draft),
   caseBasis: null,
   affordance: null,
   released: draft.released ?? Object.keys(draft.values),
@@ -152,6 +159,7 @@ export const withoutOpening = (draft: OperationDraft): OperationDraft => ({
 export const withdrawnDraft = (draft: OperationDraft): OperationDraft => ({
   ...withoutOpening(draft),
   values: {},
+  baseline: {},
   entered: new Set(),
   dateEntries: {},
   withdrawn: true,
