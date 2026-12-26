@@ -578,10 +578,13 @@ update the realm of an evaluation stack that an earlier release set up:
    - It reads the result back and then ends every session in the realm: people sign in again, and no
      refresh or offline token from before works.
    - It works through a temporary administration client, `claimgrind-setup-` and eight characters, and
-     prints that name first and its removal last. If the last line is missing, because the run was
-     stopped for example, run it again once the service is healthy. That finishes the update and removes
-     every client in the `master` realm with that prefix. Run it once at a time, because that includes
-     the client of another run still in progress.
+     prints that name first and its removal at the end. If it says that the update is not finished, or
+     the removal is missing because the run was stopped, earlier sign-ins still work: run it again once
+     the service is healthy. That finishes the update and removes every client in the `master` realm
+     with that prefix. Run it once at a time, because that includes the client of another run still in
+     progress.
+   - It stops before it changes the sign-in flow if a flow of your own has the name of one that it
+     needs, and names it. Rename yours first.
 2. Only for a stack set up by 0.3.0, which called the owner's generated password temporary but did not
    have it replaced: sign in at `/realms/claimgrind/account` on the identity address and set a new
    password under **Signing in**.

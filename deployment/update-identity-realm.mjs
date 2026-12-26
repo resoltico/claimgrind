@@ -252,6 +252,28 @@ const bind = async (flow) => {
   }
 };
 
+const nestedNames = (steps) =>
+  steps.flatMap((step) =>
+    step.flow ? [step.flow.alias, ...nestedNames(step.flow.steps)] : [],
+  );
+
+// Flow names are unique in a realm, so another flow with a nested flow's name would stop every run at
+// the renaming. The realm's export is the only list that includes nested flows.
+const refuseTakenNames = async (ownFlows) => {
+  const own = new Set();
+  for (const alias of ownFlows) {
+    for (const step of await stepsOf(alias)) if (step.authenticationFlow) own.add(step.displayName);
+  }
+  const { authenticationFlows } = await admin("POST", "/partial-export", {});
+  const present = new Set(authenticationFlows.map(({ alias }) => alias));
+  const taken = nestedNames(signInFlow.steps).filter((name) => present.has(name) && !own.has(name));
+  if (taken.length > 0) {
+    throw new Error(
+      `Another authentication flow in the realm is already named: ${taken.join(", ")}. Rename that flow in Keycloak's administration console first.`,
+    );
+  }
+};
+
 const settleSignInFlow = async () => {
   const current = await flowNamed(signInFlow.alias);
   const staged = `${signInFlow.alias}${stagedSuffix}`;
@@ -264,6 +286,7 @@ const settleSignInFlow = async () => {
   }
 
   let next = await flowNamed(staged);
+  await refuseTakenNames([current, next].flatMap((flow) => (flow === undefined ? [] : flow.alias)));
   if (next !== undefined && !(await matches(staged))) {
     await admin("DELETE", `/authentication/flows/${next.id}`);
     next = undefined;
@@ -356,6 +379,7 @@ const verify = async () => {
 };
 
 let status = 0;
+let finished = false;
 console.log(`Creating the temporary administration client ${administrator} in the master realm.`);
 try {
   await createAdministrator();
@@ -366,6 +390,7 @@ try {
   await limitSessions();
   await verify();
   await admin("POST", "/logout-all", {});
+  finished = true;
   console.log(
     "Every Web and CLI sign-in now asks for credentials, a session at the provider ends within 8 hours and neither client gets offline tokens. Every earlier session there has ended.",
   );
@@ -384,6 +409,11 @@ try {
     `${error.message}\nThe administration client ${administrator} may remain in the master realm. Run this again to remove it.`,
   );
   status = 1;
+}
+if (!finished) {
+  console.error(
+    "The update is not finished, and earlier sign-ins still work. Run this again to finish it.",
+  );
 }
 agent.destroy();
 process.exitCode = interrupted ?? status;

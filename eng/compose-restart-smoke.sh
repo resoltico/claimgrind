@@ -1237,7 +1237,12 @@ import sys
 
 realm = json.loads(Path(sys.argv[1]).read_bytes())
 prior = Path(sys.argv[2])
-del realm["authenticationFlows"], realm["ssoSessionMaxLifespan"]
+del realm["ssoSessionMaxLifespan"]
+# An operator's own flow that has the name of a nested one of ours.
+realm["authenticationFlows"] = [{
+    "alias": "claimgrind second factor", "providerId": "basic-flow", "topLevel": True,
+    "builtIn": False, "authenticationExecutions": [],
+}]
 for client in realm["clients"]:
     for key in ("authenticationFlowBindingOverrides", "defaultClientScopes", "optionalClientScopes"):
         client.pop(key, None)
@@ -1268,6 +1273,18 @@ PYTHON
     printf 'The comparison found no difference between a new realm and one from an earlier release.\n' >&2
     return 1
   fi
+
+  if node "${update}" "${config}" >"${work}/refused.log" 2>&1 ||
+      ! grep -Fq 'already named: claimgrind second factor.' "${work}/refused.log" ||
+      ! grep -Fq 'The update is not finished, and earlier sign-ins still work.' "${work}/refused.log"; then
+    printf 'The realm update did not refuse a flow name that another flow has.\n' >&2
+    cat "${work}/refused.log" >&2
+    return 1
+  fi
+  "${compose[@]}" exec -T identity-db psql -XqwAt -h /var/run/postgresql -U postgres -d keycloak \
+    -c "DELETE FROM authentication_flow WHERE alias='claimgrind second factor'"
+  "${compose[@]}" restart identity >/dev/null
+  "${compose[@]}" up --detach --wait --wait-timeout 300 identity >/dev/null
 
   node "${update}" "${config}" >"${work}/interrupted.log" 2>&1 &
   interrupted=$!
