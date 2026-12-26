@@ -1,7 +1,8 @@
 // Brings the identity realm of an existing evaluation stack to identity-realm.mjs, because Keycloak
-// imports a realm only once. It replaces a sign-in flow that differs, limits the session maximum but
-// keeps a shorter one, and withholds offline tokens from the Web and CLI clients. It reads the result
-// back and then ends every session in the realm, so that no token issued earlier can be renewed.
+// imports a realm only once. First it has the provider record sign-ins and changes, keeping what an
+// operator set. It then replaces a sign-in flow that differs, limits the session maximum but keeps a
+// shorter one, and withholds offline tokens from the Web and CLI clients. It reads the result back and
+// then ends every session in the realm, so that no token issued earlier can be renewed.
 //
 // It works through a temporary administration client, which it removes with any that an interrupted
 // run left. Repeating it is safe, and finishes what an interrupted run began: both clients keep a
@@ -14,6 +15,7 @@ import { readFileSync } from "node:fs";
 import { Agent, request } from "node:https";
 import path from "node:path";
 import {
+  missingEventSettings,
   realmName,
   refusedScope,
   sessionMaximumSeconds,
@@ -269,7 +271,7 @@ const refuseTakenNames = async (ownFlows) => {
   const taken = nestedNames(signInFlow.steps).filter((name) => present.has(name) && !own.has(name));
   if (taken.length > 0) {
     throw new Error(
-      `Another authentication flow in the realm is already named: ${taken.join(", ")}. Rename that flow in Keycloak's administration console first.`,
+      `Another authentication flow in the realm is already named: ${taken.join(", ")}. Rename or delete that flow first.`,
     );
   }
 };
@@ -348,6 +350,24 @@ const sessionTooLong = ({
   ssoSessionMaxLifespanRememberMe: !(kept >= 0 && kept <= sessionMaximumSeconds),
 });
 
+// The realm is read last, directly before any write, because that write sends back every attribute.
+const eventsToSettle = async () => {
+  const stored = {
+    "sign-in": (await admin("GET", "/events?max=1")).length > 0,
+    operator: (await admin("GET", "/admin-events?max=1")).length > 0,
+  };
+  return missingEventSettings(await admin("GET", ""), stored);
+};
+
+const recordEvents = async () => {
+  const { change, warnings } = await eventsToSettle();
+  if (Object.keys(change).length > 0) {
+    await admin("PUT", "", change);
+    console.log("The provider now records sign-ins, changed factors, lockouts and operator changes.");
+  }
+  for (const warning of warnings) console.warn(warning);
+};
+
 const limitSessions = async () => {
   const change = Object.entries(sessionTooLong(await admin("GET", "")))
     .filter(([, tooLong]) => tooLong)
@@ -371,6 +391,9 @@ const verify = async () => {
       }
     }
   }
+  if (Object.keys((await eventsToSettle()).change).length > 0) {
+    throw new Error("The realm does not record the declared events.");
+  }
   if (Object.values(sessionTooLong(await admin("GET", ""))).includes(true)) {
     throw new Error(
       `A session in the realm can last longer than ${sessionMaximumSeconds} seconds.`,
@@ -385,6 +408,7 @@ try {
   await createAdministrator();
   if ((await signIn()) === undefined)
     throw new Error("The provider refused the administration client.");
+  await recordEvents();
   await settleSignInFlow();
   await withholdOfflineTokens();
   await limitSessions();

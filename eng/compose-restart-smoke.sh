@@ -1129,6 +1129,16 @@ node "${build_source}/web/e2e/production-image-smoke.mjs" \
   "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${config}/owner-login.password"
 echo "Production template boot, session handshake, lazy entry and viewer checks passed."
 
+# Runs one statement in the identity database as its administrator.
+identity_database() {
+  "${compose[@]}" exec -T identity-db psql -XqwAt -v ON_ERROR_STOP=1 -h /var/run/postgresql \
+    -U postgres -d keycloak -c "$1"
+}
+
+identity_event_rows() {
+  identity_database 'SELECT count(*) FROM event_entity'
+}
+
 # The live realm's session maximum in seconds, and how many sessions it holds, offline ones included.
 session_maximum() {
   "${compose[@]}" exec -T identity-db psql -XwAt -h /var/run/postgresql -U postgres -d keycloak \
@@ -1164,9 +1174,91 @@ export_realm() {
   }
 }
 
+identity_events=(node "${build_source}/deployment/list-identity-events.mjs" "${config}")
+
+# The provider's record of the sign-ins above, read by the command that operators use. It must fail
+# here when an upgrade changes the provider's tables.
+verify_identity_events() {
+  local events="${work}/identity-events.log" text status listed before after docker_path
+  "${identity_events[@]}" --user owner >"${events}"
+  # The first sign-in replaced the password and enrolled an authenticator app.
+  for text in ' LOGIN .*name="owner"' ' UPDATE_CREDENTIAL .*credential_type="password"' \
+      ' UPDATE_CREDENTIAL .*credential_type="otp"'; do
+    grep -Eq "${text}" "${events}" || {
+      printf 'The provider recorded no event like %s.\n' "${text}" >&2
+      cut -d ' ' -f 1,2 "${events}" >&2
+      return 1
+    }
+  done
+  # Failed sign-ins need no account, so they must leave nothing that could fill the database.
+  before="$(identity_event_rows)"
+  node "${build_source}/web/e2e/failed-sign-ins-smoke.mjs" \
+    "https://identity.localhost:${identity_port}" 50
+  after="$(identity_event_rows)"
+  if [[ "${before}" != "${after}" ]]; then
+    printf 'Failed sign-ins of unknown names left %s event rows, after %s.\n' "${after}" "${before}" >&2
+    return 1
+  fi
+  if "${identity_events[@]}" --user "x'; DROP TABLE event_entity; --" >"${events}" 2>&1 ||
+      ! grep -Fq 'The realm has nobody with that user name.' "${events}"; then
+    printf 'The event list did not take a hostile user name as a name.\n' >&2
+    cat "${events}" >&2
+    return 1
+  fi
+  "${identity_events[@]}" --limit 1 >"${events}" 2>&1
+  listed="$(grep -c '^20' "${events}" || true)"
+  if [[ "${listed}" != 1 ]] ||
+      ! grep -Fq 'Only the newest 1 events are listed; there are older ones.' "${events}"; then
+    printf 'The event list did not say that it was cut off.\n' >&2
+    cat "${events}" >&2
+    return 1
+  fi
+  "${identity_events[@]}" --since 2100-01-01 >"${events}" 2>&1
+  grep -Fxq 'No recorded event matches.' "${events}"
+  if grep -Fq 'they are off' "${events}"; then
+    printf 'The event list calls a recording realm silent.\n' >&2
+    return 1
+  fi
+  # What people choose must not reach the terminal as control characters.
+  identity_database "UPDATE event_entity SET details_json_long_value=json_build_object(
+      'credential_user_label', E'one\ntwo\u001b[2J\u202Ethree')::text
+    WHERE type='UPDATE_CREDENTIAL'" >/dev/null
+  "${identity_events[@]}" --user owner >"${events}"
+  if ! grep -Fq 'credential_user_label="one\ntwo\u001b[2J\u{202e}three"' "${events}"; then
+    printf 'The event list did not escape a label.\n' >&2
+    cat -v "${events}" >&2
+    return 1
+  fi
+  # The same command with a write for its statements: PostgreSQL itself must refuse.
+  mkdir "${work}/writing"
+  docker_path="$(command -v docker)"
+  printf '#!/usr/bin/env bash\nexec %q "$@" <<<"DELETE FROM event_entity;"\n' "${docker_path}" \
+    >"${work}/writing/docker"
+  chmod 700 "${work}/writing/docker"
+  if PATH="${work}/writing:${PATH}" "${identity_events[@]}" >"${events}" 2>&1 ||
+      ! grep -Fq 'cannot execute DELETE in a read-only transaction' "${events}"; then
+    printf 'The event list could have changed the identity database.\n' >&2
+    cat "${events}" >&2
+    return 1
+  fi
+  # A column that an upgrade renamed is named instead of read as nothing.
+  identity_database 'ALTER TABLE event_entity RENAME COLUMN ip_address TO address' >/dev/null
+  status=0
+  "${identity_events[@]}" >"${events}" 2>&1 || status=$?
+  identity_database 'ALTER TABLE event_entity RENAME COLUMN address TO ip_address' >/dev/null
+  if [[ "${status}" == 0 ]] ||
+      ! grep -Fq 'Missing or changed: event_entity.ip_address.' "${events}"; then
+    printf 'The event list did not refuse a changed table.\n' >&2
+    cat "${events}" >&2
+    return 1
+  fi
+  echo 'The provider records sign-ins and changed factors, no failed sign-in of an unknown name, and lists them escaped, bounded and by person.'
+}
+
 # Before the checks below remove the realm that the first import wrote.
 require_session_maximum 28800 "A new realm"
 export_realm "${work}/fresh-realm.json"
+verify_identity_events
 
 # Last, because it discards the identity database: the realm file was consumed by the first
 # import, so an identity database lost under a kept configuration must keep the identity service,
@@ -1223,12 +1315,25 @@ setup_clients() {
     -c "SELECT count(*) FROM client WHERE client_id LIKE 'claimgrind-setup-%'"
 }
 
+# Only the run on a realm that records failed sign-ins warns, and of nothing else.
+require_update_warning() {
+  local expected=0 warned lines
+  if [[ "$1" == 3600 ]]; then expected=1; fi
+  warned="$(grep -c '^The realm records failed sign-ins' "$2" || true)"
+  lines="$(grep -c '' "$2" || true)"
+  if [[ "${warned}" != "${expected}" || "${lines}" != "${expected}" ]]; then
+    printf 'The realm update did not warn as expected:\n' >&2
+    cat "$2" >&2
+    return 1
+  fi
+}
+
 # update-identity-realm.mjs brings a live provider's realm to the one a first import writes. Start from
 # the realm as releases up to 0.3.0 wrote it, stop one run where it does most harm, with its
 # administration client created, and require the next run to finish the change and leave no such client.
 verify_prior_realm_updated() {
   local prior="${work}/prior-owner" update="${build_source}/deployment/update-identity-realm.mjs"
-  local provider="https://identity.localhost:${identity_port}" interrupted status=0 left=0 run
+  local provider="https://identity.localhost:${identity_port}" interrupted status=0 left=0 run rows
   mkdir -m 700 "${prior}"
   python3 - "${work}/realm.json" "${prior}" <<'PYTHON'
 import json
@@ -1238,6 +1343,11 @@ import sys
 realm = json.loads(Path(sys.argv[1]).read_bytes())
 prior = Path(sys.argv[2])
 del realm["ssoSessionMaxLifespan"]
+for key in ("eventsEnabled", "eventsExpiration", "enabledEventTypes", "adminEventsEnabled",
+            "adminEventsDetailsEnabled"):
+    del realm[key]
+# Setting the expiry of operator events must keep an attribute that an operator added.
+realm["attributes"] = {"operatorNote": "synthetic"}
 # An operator's own flow that has the name of a nested one of ours.
 realm["authenticationFlows"] = [{
     "alias": "claimgrind second factor", "providerId": "basic-flow", "topLevel": True,
@@ -1301,18 +1411,25 @@ PYTHON
     return 1
   fi
 
-  # The first run finishes the interrupted change. The second keeps a maximum the operator lowered and
-  # replaces a sign-in flow whose second factor is switched off (requirement 3).
+  # The first run finishes the interrupted change. The second keeps a maximum the operator lowered, and
+  # events and an expiry they chose, and replaces a sign-in flow whose second factor is switched off
+  # (requirement 3).
   for run in 28800 3600; do
     if [[ "${run}" == 3600 ]]; then
       "${compose[@]}" exec -T identity-db psql -XqwAt -h /var/run/postgresql -U postgres -d keycloak \
         -c "UPDATE realm SET sso_max_lifespan=3600 WHERE name='claimgrind'" \
         -c "UPDATE authentication_execution SET requirement=3 WHERE authenticator='auth-otp-form'
-            AND flow_id IN (SELECT id FROM authentication_flow WHERE alias='claimgrind second factor')"
+            AND flow_id IN (SELECT id FROM authentication_flow WHERE alias='claimgrind second factor')" \
+        -c "UPDATE realm SET events_expiration=2592000 WHERE name='claimgrind'" \
+        -c "DELETE FROM realm_enabled_event_types WHERE value='LOGOUT'
+            AND realm_id=(SELECT id FROM realm WHERE name='claimgrind')" \
+        -c "INSERT INTO realm_enabled_event_types (realm_id, value)
+            SELECT id, 'LOGIN_ERROR' FROM realm WHERE name='claimgrind'"
       "${compose[@]}" restart identity >/dev/null
       "${compose[@]}" up --detach --wait --wait-timeout 300 identity >/dev/null
     fi
-    node "${update}" "${config}"
+    node "${update}" "${config}" 2>"${work}/update-warnings.log"
+    require_update_warning "${run}" "${work}/update-warnings.log"
     require_session_maximum "${run}" "The updated realm"
     left="$(realm_sessions)"
     if [[ "${left}" != 0 ]]; then
@@ -1327,24 +1444,43 @@ PYTHON
     node "${build_source}/web/e2e/prior-realm-smoke.mjs" "${provider}" \
       "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${prior}" fresh
     export_realm "${work}/updated-realm.json"
-    if [[ "${run}" == 3600 ]]; then
-      python3 - "${work}/updated-realm.json" <<'PYTHON'
+    python3 - "${work}/updated-realm.json" "${run}" <<'PYTHON'
 import json
 from pathlib import Path
 import sys
 
 path = Path(sys.argv[1])
 realm = json.loads(path.read_bytes())
-realm["ssoSessionMaxLifespan"] = 28800
+assert realm["attributes"].pop("operatorNote") == "synthetic", "The operator's attribute is gone."
+if sys.argv[2] == "3600":
+    # What the operator chose stays, and is not a difference.
+    assert realm["eventsExpiration"] == 2_592_000, "The operator's expiry is gone."
+    realm["enabledEventTypes"].remove("LOGIN_ERROR")
+    realm["ssoSessionMaxLifespan"] = 28_800
+    realm["eventsExpiration"] = 7_776_000
 path.write_text(json.dumps(realm))
 PYTHON
-    fi
     python3 "${build_source}/eng/identity-realm-difference.py" "${work}/fresh-realm.json" \
       "${work}/updated-realm.json" || {
       printf 'The updated realm differs from a new one.\n' >&2
       return 1
     }
   done
+  # The updates changed the realm after they had switched the recording on, as an operator would.
+  "${identity_events[@]}" --limit 10000 >"${work}/operator-events.log"
+  if ! grep -Eq ' OPERATOR_[A-Z_]+ .*operatorClient="[^"]+".* changed="[^"]+"' "${work}/operator-events.log"; then
+    printf 'The event list shows no change by an operator.\n' >&2
+    cut -d ' ' -f 1,2 "${work}/operator-events.log" >&2
+    return 1
+  fi
+  # The control for the failed sign-ins above: this realm keeps them, as its operator chose.
+  left="$(identity_event_rows)"
+  node "${build_source}/web/e2e/failed-sign-ins-smoke.mjs" "${provider}" 3
+  rows="$(identity_event_rows)"
+  if (( rows != left + 3 )); then
+    printf 'A realm that records failed sign-ins did not record three of them.\n' >&2
+    return 1
+  fi
   echo 'Once updated, a realm from an earlier release equals a new one: it asks for credentials at every sign-in, ends sessions within 8 hours, gives no offline tokens and holds no earlier session.'
 }
 

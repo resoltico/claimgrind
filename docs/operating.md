@@ -564,6 +564,53 @@ on an evaluation stack with the script below, elsewhere with steps 4 and 5 above
 out all sessions of the realm. Browser sessions opened before the upgrade end within 8 hours of their
 sign-in.
 
+### What the provider records
+
+ClaimGrind records no sign-in: who signed in, from where and with which factor is known only to the
+provider. The evaluation stack has Keycloak keep these events for 90 days in the identity database:
+
+- successful sign-ins and sign-outs;
+- a password, authenticator app or passkey that was added, changed or removed;
+- a temporary lockout after repeated wrong passwords;
+- every change that an operator makes through Keycloak's administration interface, without the
+  values.
+
+To list them, oldest first and in UTC, run this from the source checkout with the stack running:
+
+```bash
+node deployment/list-identity-events.mjs CONFIG --user NAME --since 2026-12-01
+```
+
+Leave out `--user` for everyone. `--until` sets an end. The newest 200 matching events are listed,
+or up to 10,000 with `--limit`, and the command says when older ones were left out. It also says
+when the provider's recording is off, which is not the same as finding nothing. It reads the
+identity database in a session that PostgreSQL keeps from writing. The provider does not record that
+someone read the events. The command knows the tables of the Keycloak release in this checkout and
+refuses others.
+
+What to know before you rely on them:
+
+- **Personal data.** An event holds the user name, the person's number at the provider, a network
+  address, the session, the factor and the label the person gave a passkey. Deleting an account at
+  the provider does not delete its events. Backups of the identity database keep them for as long as
+  the backup exists. Whoever administers the provider or its database can read them.
+- **The address** is the one that Keycloak sees. With Docker on a desktop, or behind a proxy that
+  Keycloak is not set up for, that is a gateway's address for everyone.
+- **They prove nothing against the operator**, who can delete events or switch the recording off.
+- **Failed sign-ins are not kept.** They need no account, so anyone could fill the database with
+  them. Keycloak writes each to its log, which holds 50 MB before it drops the oldest lines. Trying
+  one password against many accounts locks none of them, so only the log shows it. To notice that,
+  forward the log.
+- **Size.** An event takes about 1 KB. Someone who has an account can add events without limit by
+  signing in again and again, about 86 MB a day at one sign-in a second; the events name them.
+  Someone without an account can cause at most one lockout a minute for each account whose name they
+  know, about 130 MB in 90 days.
+
+With your own provider, decide what it records and for how long. In Keycloak, sign-in events and
+operator (admin) events are switched on separately under **Realm settings**, **Events**, and each
+has an expiry of its own. Leave `LOGIN_ERROR` out of the saved types unless you limit who can reach
+the provider.
+
 ### Existing evaluation stacks
 
 A realm written by the current `configure-local.sh` already has these provider settings and has the
@@ -575,6 +622,9 @@ update the realm of an evaluation stack that an earlier release set up:
    - It replaces the Web and CLI clients' sign-in flow if it differs, also where you changed it, and
      withholds offline access from both clients. It limits the session maximum to 8 hours, keeping a
      shorter one. Your other settings and all accounts stay as they are.
+   - It has the provider [record sign-ins and changes](#what-the-provider-records) for 90 days. Event
+     types and an expiry that you set stay. If events are already stored and never expire, it sets no
+     expiry, because that would delete the older ones, and says so.
    - It reads the result back and then ends every session in the realm: people sign in again, and no
      refresh or offline token from before works.
    - It works through a temporary administration client, `claimgrind-setup-` and eight characters, and
