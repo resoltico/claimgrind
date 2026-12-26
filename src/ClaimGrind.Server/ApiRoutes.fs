@@ -213,22 +213,7 @@ module internal ApiRoutes =
                 let antiforgery = context.RequestServices.GetRequiredService<IAntiforgery>()
 
                 let verifyPrincipal () =
-                    task {
-                        match!
-                            verify oidc configuration.Binding maximumBytes antiforgery context
-                        with
-                        | Error GateFailure.BodyTooLarge ->
-                            // The transport shape already refused and cannot enter the handler.
-                            // Verify the credential before spending the bounded discard budget.
-                            let! authenticated =
-                                RequestGate.authenticateOversized oidc antiforgery context
-
-                            return
-                                authenticated
-                                |> Result.map (fun principal -> principal, true)
-                                |> Result.mapError (fun _ -> GateFailure.BodyTooLarge)
-                        | result -> return result |> Result.map (fun principal -> principal, false)
-                    }
+                    verify oidc configuration.Binding maximumBytes antiforgery context
 
                 let! verified =
                     if RequestGate.credentialMode context = CredentialMode.Bearer then
@@ -245,17 +230,7 @@ module internal ApiRoutes =
                     else
                         verifyPrincipal ()
 
-                match
-                    verified
-                    |> Result.bind (fun (principal, oversized) ->
-                        admitPrincipal context principal
-                        |> Result.map (fun admitted -> admitted, oversized))
-                with
-                | Ok(_, true) ->
-                    do! HttpBody.drainOversizedRequest context
-                    return Error GateFailure.BodyTooLarge
-                | Ok(principal, false) -> return Ok principal
-                | Error failure -> return Error failure
+                return verified |> Result.bind (admitPrincipal context)
         }
 
     let internal admit (configuration: WriterConfiguration) context =

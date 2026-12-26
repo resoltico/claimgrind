@@ -219,12 +219,6 @@ module RequestGate =
                 return validated |> Result.map (fun () -> principal)
         }
 
-    let internal authenticateOversized configuration antiforgery context =
-        if credentialMode context = CredentialMode.BrowserCookie then
-            verifyBrowserPost true configuration antiforgery context
-        else
-            verifiedPrincipal configuration context
-
     let private browserPost
         acceptsMedia
         headerOnly

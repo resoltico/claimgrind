@@ -18,6 +18,7 @@
 - In a comparison after a conflict, previous and next buttons replace "Load more", as in every list ([details](docs/web-ui.md#pages-of-a-list)).
 - Export and attachment replies name the authorized account ID in `ClaimGrind-Requester`; a client can compare it before saving ([details](docs/integrating.md#csv-downloads)).
 - Looking up a change that is still being recorded shows and announces a status instead of an error alert.
+- Over HTTP/1.1, send `Expect: 100-continue` with a large upload; a client still sending when it is refused can lose the reason ([details](docs/integrating.md#http-admission)).
 
 ### Fixed
 
@@ -38,6 +39,7 @@
 - When a person's own roles change, an open form keeps what was typed or closes with a reason; before, most forms closed without a word ([details](docs/web-ui.md#lifetime-of-private-views)).
 - "Continue current request" on the accounts list opens the unfinished form on its account's page, with the name, the entries and a working review.
 - The people search and role filter, and unfolded payments and notes of a case, stay when Web checks your access again.
+- A large file refused because the session ended or the page is outdated now shows that reason instead of an unconfirmed result.
 
 ### Security
 

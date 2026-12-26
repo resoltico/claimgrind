@@ -16,6 +16,7 @@ open Microsoft.AspNetCore.Hosting
 open Microsoft.AspNetCore.Http
 open Microsoft.AspNetCore.Http.Features
 open Microsoft.AspNetCore.Server.Kestrel.Core
+open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.Hosting
 open Microsoft.Extensions.Logging
 open ClaimGrind.Server
@@ -30,6 +31,9 @@ type private Seen =
         Headers: Set<string>
         /// The declared length and transfer coding, which show how the body was framed.
         Framing: string
+        /// Whether that framing announces a body.
+        Announced: bool
+        Expect: string
         Client: string
     }
 
@@ -169,6 +173,10 @@ let private observe (context: HttpContext) body =
         Headers = request.Headers.Keys |> Seq.map _.ToLowerInvariant() |> Set.ofSeq
         Framing =
             $"{request.Protocol} length={request.ContentLength} coding={request.Headers.TransferEncoding}"
+        Announced =
+            request.ContentLength.GetValueOrDefault() > 0L
+            || request.Headers.TransferEncoding.Count > 0
+        Expect = string request.Headers.Expect
         Client = string context.Connection.RemoteIpAddress
     }
 
@@ -176,6 +184,7 @@ let private host configure (pipeline: WebApplication -> unit) =
     task {
         let builder = WebApplication.CreateBuilder()
         builder.Logging.ClearProviders() |> ignore
+        builder.Services.AddSingleton<RefusedBodies>() |> ignore
 
         builder.WebHost.ConfigureKestrel(Action<KestrelServerOptions> configure)
         |> ignore
@@ -214,7 +223,6 @@ let private withheld =
         "claimgrind-forwarded-client"
         "claimgrind-edge-token"
         "x-forwarded-for"
-        "expect"
         "upgrade"
         "te"
         "trailer"
@@ -242,9 +250,20 @@ let private compare (report: Report) (name: string) (parsed: Seen) (received: Se
     if received.Path <> received.Target.Split('?', 2)[0] then
         fail "the writer served a path other than the one requested"
 
+    if HttpMethods.IsGet parsed.Method || HttpMethods.IsHead parsed.Method then
+        // The front leaves out a body that the writer would not read.
+        if
+            received.Announced
+            || received.Body |> Option.exists (fun (length, _) -> length > 0L)
+        then
+            fail "a body reached the writer with a method that has none"
     // The writer knows a body that broke off is incomplete; one it believes complete must be whole.
-    if received.Body.IsSome && received.Body <> parsed.Body then
+    elif received.Body.IsSome && received.Body <> parsed.Body then
         fail "the body changed"
+
+    // The front asks before it sends a body, in its own words whatever the client's were.
+    if received.Expect <> (if received.Announced then "100-continue" else "") then
+        fail "the front did not ask the writer for exactly the bodies it sends"
 
     if received.Client <> clientAddress then
         fail "the client address is not the front's"

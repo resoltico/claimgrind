@@ -112,55 +112,45 @@ module HttpBody =
             |> Option.map _.ApplicationStopping
             |> Option.defaultValue CancellationToken.None
 
-    /// Read only enough of an authenticated, already refused request to let its client see the reply.
-    let drainOversizedRequest (context: HttpContext) =
+    /// Ends a refused HTTP/2 request only after its body or a short wait, once the reply is written.
+    /// Kestrel resets a stream whose body is unread, and WebKit can then lose the reply although it has
+    /// arrived whole (https://bugs.webkit.org/show_bug.cgi?id=177978). Remove this once WebKit, without
+    /// it, shows the reply of 40 refused 3 MB uploads in a row; Playwright 1.66.1's lost 33 of 40.
+    ///
+    /// The wait alone bounds an admitted body, because a bound in bytes would bring the reset back on a
+    /// fast connection; the route's own limit ends a longer one. Kestrel itself receives what is left of
+    /// an HTTP/1.1 body.
+    let internal receiveRefusedBody (context: HttpContext) =
         task {
-            closeHttp1 context
+            if
+                HttpProtocol.IsHttp2 context.Request.Protocol
+                && not context.RequestAborted.IsCancellationRequested
+            then
+                let bodies = context.RequestServices.GetRequiredService<RefusedBodies>()
 
-            let declared = context.Request.ContentLength
+                match
+                    bodies.TryAcquire(ClientAddress.partition context.Connection.RemoteIpAddress)
+                with
+                | None -> ()
+                | Some lease ->
+                    use _lease = lease
 
-            match context.Features.Get<IHttpMaxRequestBodySizeFeature>() |> Option.ofObj with
-            | Some feature when not feature.IsReadOnly -> feature.MaxRequestBodySize <- declared
-            | _ -> ()
-
-            use deadline =
-                CancellationTokenSource.CreateLinkedTokenSource(
-                    context.RequestAborted,
-                    stoppingToken context
-                )
-
-            deadline.CancelAfter(TimeSpan.FromSeconds 2.)
-            let buffer = Array.zeroCreate<byte> 4096
-            let maximum = 1_048_576L
-
-            let mutable remaining =
-                declared
-                |> Option.ofNullable
-                |> Option.defaultValue maximum
-                |> min maximum
-                |> int
-
-            try
-                while remaining > 0 do
-                    let! size =
-                        context.Request.Body.ReadAsync(
-                            buffer.AsMemory(0, min remaining buffer.Length),
-                            deadline.Token
+                    use wait =
+                        CancellationTokenSource.CreateLinkedTokenSource(
+                            context.RequestAborted,
+                            stoppingToken context
                         )
 
-                    remaining <- if size = 0 then 0 else remaining - size
-            with
-            | :? OperationCanceledException when deadline.IsCancellationRequested -> ()
-            | :? IOException -> ()
-        }
+                    wait.CancelAfter AdmissionPolicy.refusedBodyWait
 
-    let completeRead context result =
-        task {
-            match result with
-            | Error BodyProblem.BodyTooLarge -> do! drainOversizedRequest context
-            | _ -> ()
-
-            return result
+                    try
+                        // The reply stays open meanwhile: WebKit can also lose the text of one that is
+                        // complete before its request.
+                        do! context.Response.Body.FlushAsync wait.Token
+                        do! context.Request.Body.CopyToAsync(Stream.Null, wait.Token)
+                    with
+                    | :? OperationCanceledException
+                    | :? IOException -> ()
         }
 
     let readRequest limit (context: HttpContext) =
@@ -173,6 +163,5 @@ module HttpBody =
                     stoppingToken context
                 )
 
-            let! result = readBounded limit context.Request.Body linked.Token
-            return! completeRead context result
+            return! readBounded limit context.Request.Body linked.Token
         }

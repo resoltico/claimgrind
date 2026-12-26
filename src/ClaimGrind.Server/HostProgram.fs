@@ -363,6 +363,7 @@ let internal addFrontServices (files: PublicAssets.Inventory) (builder: WebAppli
     builder.Services.AddSingleton files |> ignore
     builder.Services.AddSingleton<DynamicIngress>() |> ignore
     builder.Services.AddSingleton<ClientRequests>() |> ignore
+    builder.Services.AddSingleton<RefusedBodies>() |> ignore
 
 let internal configureFrontRoutes
     (log: BoundedLog)

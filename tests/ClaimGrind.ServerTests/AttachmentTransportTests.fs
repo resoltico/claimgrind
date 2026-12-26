@@ -771,35 +771,26 @@ let private authenticatedTransferLimit () =
         do! waitForSlot secondKey true
     }
 
-let private oversizedDrain () =
+let private oversizedUnread () =
     task {
         use host = new TestServerFixture.Host(true)
         let! browser = browserTransfer host "synthetic-oversized"
         let server = host.Services.GetRequiredService<IServer>() :?> TestServer
         let size = 1_048_577
 
-        let shape (request: HttpRequest) =
-            request.Path <- PathString "/api/case.list"
-            request.ContentType <- "application/json"
-            request.ContentLength <- Nullable(int64 size)
-
-        let send body configure token =
-            directUpload
-                server
-                browser
-                body
-                (fun request ->
-                    shape request
-                    configure request)
-                token
-
         for valid in [ false; true ] do
             use body = new CountedBody(Array.zeroCreate size)
 
             let! response =
-                send
+                directUpload
+                    server
+                    browser
                     body
                     (fun request ->
+                        request.Path <- PathString "/api/case.list"
+                        request.ContentType <- "application/json"
+                        request.ContentLength <- Nullable(int64 size)
+
                         if not valid then
                             request.Headers[RequestGate.antiforgeryHeader] <- "invalid")
                     CancellationToken.None
@@ -807,31 +798,70 @@ let private oversizedDrain () =
             use reply = response.Response.Body
             do! reply.CopyToAsync Stream.Null
             Expect.equal response.Response.StatusCode 413 "Oversize is refused in either case"
+            Expect.equal body.Position 0L "The declared length alone refuses it"
 
-            Expect.equal
-                body.Position
-                (if valid then 1_048_576L else 0L)
-                "Read budget requires a verified caller"
-
-        let withheld =
-            TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
-
-        use body = new DeferredBody(withheld.Task, Array.empty)
-        use cleanup = new CancellationTokenSource(TimeSpan.FromSeconds 5.)
-        let pending = send body ignore cleanup.Token
-        do! body.ReadStarted.WaitAsync cleanup.Token
-        Expect.isFalse pending.IsCompleted "The server is waiting for body bytes"
-        let! response = pending.WaitAsync cleanup.Token
-        use reply = response.Response.Body
-        do! reply.CopyToAsync(Stream.Null, cleanup.Token)
-
-        Expect.equal
-            response.Response.StatusCode
-            413
-            "A stalled drain reaches the refusal within the deadline"
-
-        Expect.isFalse withheld.Task.IsCompleted "The refusal does not require the rest of the body"
         Expect.isEmpty host.HandlerStub.Calls "Refused bodies never reach the handler"
+    }
+
+/// The front holds a body back until the writer asks for it, and sends it after an early success, which
+/// can fail. So no route may answer 2xx to a body that it has not read; a GET has none to read.
+let private bodiesReadBeforeSuccess () =
+    task {
+        use host = new TestServerFixture.Host(true)
+        let! browser = browserTransfer host "synthetic-reading"
+        let server = host.Services.GetRequiredService<IServer>() :?> TestServer
+        let mutable posts = 0
+
+        for path, method, route in ApiRouting.routes do
+            let shape (request: HttpRequest) =
+                request.Method <- method.Method
+                request.Path <- PathString path
+
+                if path <> AttachmentTransport.uploadPath then
+                    request.ContentType <- "application/json"
+
+                let representation =
+                    match route with
+                    | ApiRouting.Endpoint endpoint -> Api.requiresRepresentation endpoint
+                    | ApiRouting.Export -> false
+                    | ApiRouting.Attachment transfer -> transfer = AttachmentTransfer.Upload
+
+                if representation then
+                    request.Headers[Representation.HeaderName] <-
+                        Representation.token Representation.Data
+
+            use cleanup = new CancellationTokenSource(TimeSpan.FromSeconds 5.)
+
+            if method = HttpMethod.Get then
+                use body = new CountedBody(Array.zeroCreate 16)
+                let! response = directUpload server browser body shape cleanup.Token
+                Expect.equal response.Response.StatusCode 200 path
+                Expect.equal body.Reads 0 $"{path} ignores a body"
+            else
+                Expect.equal method HttpMethod.Post path
+                posts <- posts + 1
+
+                let withheld =
+                    TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
+
+                use body = new DeferredBody(withheld.Task, Array.empty)
+                let pending = directUpload server browser body shape cleanup.Token
+                let! first = Task.WhenAny(body.ReadStarted, pending)
+
+                if obj.ReferenceEquals(first, pending) then
+                    let! response = pending
+                    failtest $"{path} answered {response.Response.StatusCode} without its body"
+
+                cleanup.Cancel()
+                withheld.TrySetResult() |> ignore
+
+                try
+                    let! _ = pending
+                    ()
+                with :? OperationCanceledException ->
+                    ()
+
+        Expect.isGreaterThan posts 10 "The declared routes were tried"
     }
 
 let private shutdownBody upload () =
@@ -1110,6 +1140,8 @@ let private maximumKestrelFrame () =
             use oversized = new ByteArrayContent(Array.zeroCreate 1_048_576)
             oversized.Headers.ContentType <- MediaTypeHeaderValue.Parse "application/json"
             request.Content <- oversized
+            // The front asks before it sends, as every request to this server does.
+            request.Headers.ExpectContinue <- Nullable true
             use! refused = client.SendAsync(request, deadline.Token)
             let! reply = refused.Content.ReadAsByteArrayAsync deadline.Token
 
@@ -1835,8 +1867,11 @@ let tests =
                 "ephemeral HTTPS Kestrel admits exact-max chunked payload and rejects over limits"
                 maximumKestrelFrame
             testCaseTask
-                "declared body drain is bounded and requires caller verification"
-                oversizedDrain
+                "a declared length over the limit is refused without reading the body"
+                oversizedUnread
+            testTask "no declared route succeeds before it reads its body" {
+                do! bodiesReadBeforeSuccess ()
+            }
             testCaseTask
                 "application shutdown replies 503 before dispatch during multipart body read"
                 (shutdownBody true)

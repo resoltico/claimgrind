@@ -30,6 +30,10 @@ module internal RouteSupport =
         HttpHeaders.noStore context
         HttpBody.closeIfDeclaredOverTransportLimit context
 
+        // The rest of a body that proved too large while it was read is not worth receiving.
+        if reason = HostFailureReason.BodyTooLarge then
+            HttpBody.closeHttp1 context
+
         if reason = HostFailureReason.RateLimited then
             context.Response.Headers.RetryAfter <- "1"
 

@@ -7,6 +7,7 @@ open System.Net.Security
 open System.Net.Sockets
 open System.Text
 open System.Threading.Tasks
+open ClaimGrind.Wire
 open Expecto
 
 /// A TLS connection to the published front. The test probes only how long the front keeps the
@@ -88,7 +89,9 @@ let private slowClients () =
             (TimeSpan.FromSeconds 15.)
             $"The front ends a request whose headers never finish ({headers.TotalSeconds:F1} s)"
 
-        // A body sent at 300 bytes a second, as the field probe sent it.
+        // A body sent at 300 bytes a second, as the field probe sent it. The client is signed in, because
+        // the writer refuses any other from the headers and the front then never asks for the body.
+        let! token = fixture.ServiceToken()
         let! client, stream = connect front
         use _client = client
         use _stream = stream
@@ -96,7 +99,20 @@ let private slowClients () =
         do!
             stream.WriteAsync(
                 Encoding.ASCII.GetBytes(
-                    $"POST /api/operation.execute HTTP/1.1\r\nHost: {origin.Authority}\r\nContent-Type: application/json\r\nContent-Length: 65000\r\nOrigin: {origin.GetLeftPart UriPartial.Authority}\r\nSec-Fetch-Site: same-origin\r\n\r\n{{"
+                    String.concat
+                        "\r\n"
+                        [
+                            "POST /api/operation.execute HTTP/1.1"
+                            $"Host: {origin.Authority}"
+                            $"Authorization: Bearer {token}"
+                            $"ClaimGrind-Contract: {ContractIdentity.value}"
+                            "ClaimGrind-Representation: DATA"
+                            $"ClaimGrind-Installation: {Guid.NewGuid()}"
+                            "Content-Type: application/json"
+                            "Content-Length: 65000"
+                            ""
+                            "{"
+                        ]
                 )
             )
 

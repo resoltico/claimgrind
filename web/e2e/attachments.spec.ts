@@ -1526,6 +1526,31 @@ test("a rejected session masks the previously disclosed attachments", async ({ p
   await expect(page.getByRole("heading", { name: "Your session ended" })).toBeVisible();
 });
 
+test("a large upload after the session ended asks for a new sign-in and leaves nothing unconfirmed @engine", async ({
+  page,
+}) => {
+  await openAuthenticated(page);
+  await openCase(page, `ATTACH-ENDED-${randomUUID().slice(0, 8)}`);
+  const panel = page.getByRole("region", { name: "Attachments", exact: true });
+  const pick = panel.locator('input[type="file"]');
+  await expect(pick).toBeEnabled();
+  const buffer = Buffer.alloc(26_214_400, 7);
+  await pick.setInputFiles({ name: "large.bin", mimeType: "application/octet-stream", buffer });
+  const consent = page.getByRole("dialog").locator("button[data-confirm-operation]");
+  await expect(consent).toBeEnabled();
+  await page.context().clearCookies({ name: "__Host-ClaimGrindSession" });
+  const refusal = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/attachment.upload",
+  );
+  await consent.click();
+  const response = await refusal;
+  expect(response.status()).toBe(401);
+  await expect(page.getByRole("heading", { name: "Your session ended" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+  await expect.poll(() => recoveryRecords(page)).toEqual([]);
+  await expect(page.getByText(/unconfirmed/iu)).toHaveCount(0);
+});
+
 const holdPreviewDigest = async (page: Page) => {
   await page.evaluate(() => {
     const digest = crypto.subtle.digest.bind(crypto.subtle);

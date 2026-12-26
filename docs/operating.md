@@ -1456,13 +1456,21 @@ samples during a collector outage. Alert when `claimgrind.witness.available` is 
 
 ## Request admission
 
-Each writer admits at most 256 requests at once, and each front relays at most 256. One client address
-can hold 32 of them, counting each IPv4 address and each IPv6 /64 as one client; its further requests
-are refused at once as busy. Clients behind one address, such as a proxy, a NAT or Docker port
-publishing on a desktop, share those 32. Each authenticated principal can hold 16
-in-flight requests. The host checks that limit before reading a body and holds the slot through
-response completion. Unauthenticated API requests do not read a body. The 64 KiB JSON cap bounds
-concurrent retained JSON payloads to 16 MiB. Uploads have separate transfer budgets.
+Each writer admits at most 256 requests at once, and each front relays at most 256. One client
+address can hold 32 of them, counting each IPv4 address and each IPv6 /64 as one client; its further
+requests are refused at once as busy. Clients behind one address, such as a proxy, a NAT or Docker
+port publishing on a desktop, share those 32. Each authenticated principal can hold 16 in-flight
+requests. The host checks that limit before reading a body and holds the slot through response
+completion. The writer does not read the body of an unauthenticated API request. The 64 KiB JSON cap
+bounds concurrent retained JSON payloads to 16 MiB. Uploads have separate transfer budgets.
+
+When the writer refuses a request over HTTP/2 before its body has arrived, the front sends the
+refusal and then receives and discards the body for up to two seconds. Without this, Safari's engine
+can report a network failure instead of the reason. At most 32 such requests, and four from one
+client address, are received at once. Any further one, and any request the front itself refuses,
+such as one refused as busy, is cut off at once. A large upload from Safari can then end without a
+shown reason. The change was not made, but the page may list it as unconfirmed; checking it there
+settles it.
 
 One principal can run two reads and queue another eight reads in arrival order. The process read
 queue holds up to 256 requests in arrival order. A read can wait up to five seconds across both

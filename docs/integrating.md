@@ -59,17 +59,24 @@ Browser sign-out reports an unconfirmed outcome separately and can be retried lo
 The OpenAPI extension `x-claimgrind-json-profile` is part of the API identity. It defines the
 65,536-byte request cap (including upload manifests), the 4,194,304-byte JSON reply cap, and the
 JSON byte profile used by generated TypeScript consumers. The limits include whitespace. An
-otherwise valid body at the cap is admitted. For an authenticated request that passes the other
-admission checks, the host handles both declared and read-time overages with typed HTTP 413
-`BODY_TOO_LARGE` and `NOT_STARTED`. It discards up to 1 MiB or 2 seconds of body data, whichever
-comes first, before replying. HTTP/1 replies close the connection. A client still sending beyond
-the drain budget may lose the reply.
+otherwise valid body at the cap is admitted. The host refuses a declared overage from the headers and
+an undeclared one while it reads, with typed HTTP 413 `BODY_TOO_LARGE` and `NOT_STARTED`. HTTP/1
+replies then close the connection.
 
-An earlier refusal keeps its own status, code and execution phase and skips the authenticated
-drain. If the declared length exceeds the transport cap active at the refusal, an HTTP/1 reply
-sends `Connection: close`. This includes an upload refused before the larger multipart cap takes
-effect. Host shutdown during a body read returns `503 RUNTIME_STOPPING` with `NOT_STARTED` while the
-reply connection remains available. An oversized reply cannot settle the request.
+The host decides what the headers allow before it asks for a body, and an earlier refusal keeps its
+own status, code and execution phase. If the declared length exceeds the transport cap active at the
+refusal, an HTTP/1 reply sends `Connection: close`. This includes an upload refused before the
+larger multipart cap takes effect. Host shutdown during a body read returns `503 RUNTIME_STOPPING`
+with `NOT_STARTED` while the reply connection remains available. An oversized reply cannot settle
+the request.
+
+Send `Expect: 100-continue` with an attachment upload over HTTP/1.1, and send the file only once the
+host answers 100: a client that is still sending when a refusal closes the connection can lose the
+reply. HTTP/2 needs no such header. After a refusal the host still receives and discards an HTTP/2
+body for up to two seconds, for a limited number of refusals at once ([request
+admission](operating.md#request-admission)). A client whose body proves invalid part-way, or during
+a shutdown, gets `INTERNAL` with `STARTED_UNCONFIRMED` instead of the reason if it needs more than
+about five seconds to send the rest; look the operation up before you repeat it.
 
 Actor API `INPUT_INVALID` replies can carry a `problem` with a closed reason. A `HEADER` problem
 names the declared header. A `BODY` problem supplies a JSON pointer, with the empty pointer denoting

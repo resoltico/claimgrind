@@ -14,6 +14,12 @@ module internal AdmissionPolicy =
     /// One client's share of ingress, so a single host cannot hold every slot. Clients behind one
     /// address, such as a proxy or a NAT, share it.
     let perClient = 32
+    /// How long the front lets a refused request go on sending its body after the reply.
+    let refusedBodyWait = TimeSpan.FromSeconds 2.
+    /// Such requests in the process and from one client. Each holds an ingress slot, so without a bound
+    /// of their own a few clients could fill every slot with refusals.
+    let refusedBodies = 32
+    let refusedBodiesPerClient = 4
     let inFlightPerPrincipal = 16
     let cookieAuthentication = 2
     let authenticationQueueWait = TimeSpan.FromSeconds 2.
@@ -239,6 +245,37 @@ type internal ClientRequests() =
 
     /// Clients holding at least one slot.
     member _.Clients = lock sync (fun () -> counts.Count)
+
+/// Refused requests whose body the front still receives, within a bound of their own.
+type internal RefusedBodies() =
+    let sync = obj ()
+    let mutable counts: Map<string, int> = Map.empty
+
+    member _.TryAcquire(client: string) =
+        let accepted =
+            lock sync (fun () ->
+                let count = Map.tryFind client counts |> Option.defaultValue 0
+
+                if
+                    count = AdmissionPolicy.refusedBodiesPerClient
+                    || (counts |> Map.fold (fun total _ held -> total + held) 0) =
+                        AdmissionPolicy.refusedBodies
+                then
+                    false
+                else
+                    counts <- Map.add client (count + 1) counts
+                    true)
+
+        if accepted then
+            Some(
+                AdmissionLease.once (fun () ->
+                    lock sync (fun () ->
+                        match counts[client] with
+                        | 1 -> counts <- Map.remove client counts
+                        | count -> counts <- Map.add client (count - 1) counts))
+            )
+        else
+            None
 
 /// Authenticated requests own a slot from admission through response completion.
 type internal InFlightRequests() =

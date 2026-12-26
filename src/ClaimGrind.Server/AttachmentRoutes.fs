@@ -64,8 +64,6 @@ module internal AttachmentRoutes =
                         context.Request.Body
                         token
 
-                let! result = HttpBody.completeRead context result
-
                 return
                     result
                     |> Result.map Upload
@@ -74,9 +72,7 @@ module internal AttachmentRoutes =
             | AttachmentTransfer.Preview ->
                 HttpBody.setTransportLimit manifestLimit context
 
-                let! read = HttpBody.readWithin manifestLimit context.Request.Body token
-
-                match! HttpBody.completeRead context read with
+                match! HttpBody.readWithin manifestLimit context.Request.Body token with
                 | Error problem -> return Error(RouteSupport.bodyFailureReason context problem)
                 | Ok bytes ->
                     return
