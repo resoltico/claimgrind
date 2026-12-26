@@ -1183,6 +1183,33 @@ page still checks authorization and compares its prepared rows with a fresh obse
 before release. A generation change can require another selection-wide scan. Frequent
 writes can increase export costs even when they leave the selected cases unchanged.
 
+### Open pages
+
+While a page is visible, the Web asks the server again every 12 seconds. Each time, a case list reads
+its rows, looks for changes in the whole list and counts its views. The counts in the navigation
+belong to every page. All but the rows visit every case or reminder the person may see, so the cost
+grows with the register. It adds up over everyone who has a page open, whether they work in it or not.
+
+This is the database time of one open page with 200,000 cases and 79,000 pending reminders, and how
+many such pages keep one processor core fully busy:
+
+| Open page | Database time every 12 seconds | Pages per core |
+| --- | --- | --- |
+| Case list, person who sees all cases | 0.84 s | 14 |
+| Reminder list, person who sees all cases | 0.49 s | 25 |
+| Any other page, person who sees all cases | 0.35 s | 34 |
+| Case list, person who sees 1,500 cases | 0.24 s | 51 |
+| Case list, person who sees 40 cases | 0.28 s | 43 |
+
+The figures add up the medians of the single statements, measured one at a time on a development
+host with all data in memory. They leave out the server's own time, the record of each read and
+everything else the database does, so plan for at most half as many pages. For 20,200 cases, the
+largest size the scale stage measures, the same calculation gives about 140 open case lists of
+people who see all cases, if the cost falls in proportion. That has not been measured.
+
+A person who sees few cases still costs a noticeable amount, because some of these reads go through
+the whole register. A hidden page asks for nothing.
+
 ### Process memory, crash dumps and swap
 
 The server processes hold case data in plaintext in memory: full verification decrypts the whole

@@ -13,6 +13,7 @@
 - The front and the writer limit their log lines per minute and count further ones, naming the busiest people, so a flood cannot push out the rest ([details](docs/operating.md#startup-and-health)).
 - The server logs the stage and cause of a digest mail that the relay did not accept, as `digest_send_failure` ([details](docs/operating.md#daily-reminder-digest)).
 - With `traversal: KEEP_POSITION`, case, reminder and access-request lists continue at their place after a change and say so in `listChanged` ([details](docs/integrating.md#read)).
+- A visible page asks the server again every 12 seconds instead of 15, about a quarter more database work for each open page ([details](docs/operating.md#open-pages)).
 - Looking up a change that is still being recorded shows and announces a status instead of an error alert.
 
 ### Fixed
