@@ -77,6 +77,7 @@ const open = (act: "case.amendRegistration" | "case.correct" = "case.amendRegist
     <OperationEditor
       definition={definition}
       current={current}
+      observedCase={current}
       initialAct={act}
       onClose={close}
       onCommitted={vi.fn()}

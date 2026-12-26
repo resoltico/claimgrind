@@ -92,7 +92,9 @@ type Preview = {
   | { kind: "pdf"; bytes: ArrayBuffer }
 );
 type Props = {
-  current: CurrentCase;
+  caseId: string;
+  /** Null while access is checked. */
+  current: CurrentCase | null;
   editing: boolean;
   disclosureAvailable: boolean;
   authoringAvailable: boolean;
@@ -145,17 +147,19 @@ const useAttachmentListRefusal = (
   result: AttachmentListQuery["result"],
   onDisclosureChanged: () => void,
 ) => {
+  const cache = useEndpointCache()!;
   const reportedRefusal = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (
       result !== null &&
       objectIdentity(result) !== reportedRefusal.current &&
-      isDisclosureRefused(result)
+      isDisclosureRefused(result) &&
+      !cache.repeatsRefusal(result)
     ) {
       reportedRefusal.current = objectIdentity(result);
       onDisclosureChanged();
     }
-  }, [result, onDisclosureChanged]);
+  }, [cache, result, onDisclosureChanged]);
 };
 
 const attachmentRegion = (document: HumanDocument | null) =>
@@ -925,7 +929,7 @@ const AttachmentWorkspace = ({
       <AttachmentRows
         table={table}
         emptyId={region?.emptyId}
-        zone={props.current.basis.observation.timeZone}
+        zone={props.current?.basis.observation.timeZone ?? "UTC"}
         editing={editing}
         interaction={interaction}
         onWithdraw={props.onWithdraw}
@@ -953,7 +957,7 @@ const AttachmentsSection = ({
 const ApplicableAttachments = (props: Props) => {
   const p = usePresentation();
   const id = useId();
-  const { caseId } = props.current.subject;
+  const { caseId } = props;
   const target = useMemo(() => ({ kind: "ID" as const, caseId }), [caseId]);
   const { owner, credential, document, sequence, query, invalid } = useAttachmentList(
     target,
@@ -1003,7 +1007,15 @@ const ApplicableAttachments = (props: Props) => {
     </AttachmentsSection>
   );
 };
-export const CaseAttachments = (props: Props) =>
-  props.current.links.some((named) => named.link.endpoint === apiEndpoints.caseAttachments) ? (
-    <ApplicableAttachments {...props} />
-  ) : null;
+export const CaseAttachments = (props: Props) => {
+  const { current } = props;
+  const [applicable, setApplicable] = useState(false);
+  const linked =
+    current === null
+      ? applicable
+      : current.links.some((named) => named.link.endpoint === apiEndpoints.caseAttachments);
+  if (linked !== applicable) {
+    setApplicable(linked);
+  }
+  return linked ? <ApplicableAttachments {...props} /> : null;
+};

@@ -58,6 +58,7 @@ it("keeps the bound case identity outside closure inputs and delegates a reviewe
     <OperationEditor
       definition={definition}
       current={current}
+      observedCase={current}
       initialAct="case.close"
       onClose={vi.fn()}
       onCommitted={committed}

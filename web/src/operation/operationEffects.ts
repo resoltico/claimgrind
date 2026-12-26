@@ -10,7 +10,7 @@ import {
   type ServiceResponse,
 } from "../api/service";
 import { isDisclosureRefused } from "../api/outcomes";
-import type { OperationAction, OperationEffect } from "./operationTypes";
+import type { DirectAction, OperationEffect } from "./operationTypes";
 import { changeConsequence } from "../protocol/delivery";
 import {
   journalBeforeSend,
@@ -43,7 +43,7 @@ const completion = (
   result: Reply,
   consequence = changeConsequence(result),
   canResend = true,
-): OperationAction => {
+): DirectAction => {
   if (result.kind === "outcome") {
     const { outcome } = result.value;
     if (consequence.settlement === "RECORDED") {
@@ -80,7 +80,7 @@ const completion = (
 const lookupAction = (
   identity: OperationEffect["identity"],
   result: RecoveryReply,
-): OperationAction => {
+): DirectAction => {
   if (result.kind === "outcome") {
     if (result.value.outcome.kind === replyKinds.ACCEPTED && !result.value.outcome.byRequester) {
       return {
@@ -162,7 +162,7 @@ const checkOwnedStatus = async (
   journal: RecoveryJournal,
   current: () => boolean,
   reads: Map<string, AbortController>,
-): Promise<OperationAction> => {
+): Promise<DirectAction> => {
   const owned = attempts.get(effect.source.prepared.input.operationId);
   const stillCurrent = () => current() && owned !== undefined && sameRecoveryScope(scope, owned);
   if (owned === undefined || !stillCurrent()) {
@@ -202,7 +202,7 @@ const readCaseDisclosure = async (
     }
   >,
   reads: Map<string, AbortController>,
-): Promise<OperationAction> => {
+): Promise<DirectAction> => {
   const controller = new AbortController();
   reads.set(effect.identity.id, controller);
   try {
@@ -286,7 +286,7 @@ type AttemptContext = {
 const executeOwnedAttempt = async (
   effect: ExecuteEffect,
   context: AttemptContext,
-): Promise<OperationAction> => {
+): Promise<DirectAction> => {
   const { journal, scope, current } = context;
   const { operationId } = effect.source.prepared.input;
   const executing = effect;
@@ -403,7 +403,7 @@ type EffectContext = Omit<AttemptContext, "journal" | "scope"> & {
 export const runOperationEffect = (
   effect: NetworkEffect,
   context: EffectContext,
-): Promise<OperationAction> => {
+): Promise<DirectAction> => {
   const { journal, scope, attempts, current, reads } = context;
   if (isDisclosureEffect(effect)) {
     return readDisclosure(effect, reads);

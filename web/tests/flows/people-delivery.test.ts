@@ -20,6 +20,7 @@ const preparedHook = async () => {
         kind: "people.register",
         affordance: operationAffordance("people.register", { kind: "PEOPLE", expectedRevision: 0 }),
         current: null,
+        observedCase: null,
         credential,
         onLockChange: vi.fn(),
       }),

@@ -16,6 +16,7 @@ const Workspace = () => {
         <OperationEditor
           definition={productMetadata}
           current={null}
+          observedCase={null}
           initialAct="case.open"
           prefill={{
             "field:caseReference": "DETOUR-1",

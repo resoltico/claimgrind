@@ -19,7 +19,7 @@ const Fixture = ({
   visible?: boolean;
   portal?: boolean;
 }) => {
-  const { headingRef, bodyRef } = useReviewEntry(identity, visible, false);
+  const { headingRef, bodyRef } = useReviewEntry(identity, visible, false, false);
   return portal ? (
     <>
       <h2 ref={headingRef} tabIndex={-1}>

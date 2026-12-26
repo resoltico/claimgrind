@@ -22,7 +22,7 @@ import { stubViewCounts } from "../support/dashboard-context.fixtures";
 import { workBasis } from "../support/inputs";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
-import { act } from "@testing-library/react";
+import { act, within } from "@testing-library/react";
 import { render, screen, waitFor } from "../support/presentation-test-support";
 import { mockEndpoint } from "../support/endpoint-mocks";
 import { peoplePreview } from "../support/people-operation.fixtures";
@@ -220,11 +220,12 @@ it("retains the exact uncertain people request when delayed context removes its 
     delayed.finish(contextFor(["CASES", "OPERATIONS"], ["case.open"]));
     await delayed.promise;
   });
-  expect(screen.getByRole("heading", { name: "Accounts and access", level: 1 })).toBeVisible();
-  expect(screen.queryByRole("link", { name: "Accounts and access" })).toBeNull();
+  const behind = { name: "Accounts and access", hidden: true };
+  expect(screen.getByRole("heading", { ...behind, level: 1 })).toBeInTheDocument();
+  expect(screen.queryByRole("link", behind)).toBeNull();
   expect(document.body).not.toHaveTextContent("PREVIOUS_ACTOR_CANARY");
-  await user.click(screen.getByRole("button", { name: "Continue current request" }));
-  await user.click(await screen.findByRole("button", { name: "Send again" }));
+  // The unfinished request stays open.
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Send again" }));
   expect(execute.mock.calls.map(([prepared]) => prepared.bytes)).toEqual([
     original,
     original,

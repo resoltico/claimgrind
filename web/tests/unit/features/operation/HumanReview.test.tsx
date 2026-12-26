@@ -1,3 +1,4 @@
+import { reviewStep } from "../../../../src/operation/reviewStep";
 import { withReviewContext } from "../../../support/review-context.fixtures";
 import { operationAffordance } from "../../../support/affordances.fixtures";
 import { expect, it, vi } from "vitest";
@@ -116,7 +117,7 @@ it("renders Core review content and requires its exact confirmation target while
     review,
   );
   const view = render(
-    <OperationReview model={value}>
+    <OperationReview model={{ ...value, reviewStep: reviewStep(value.review) }}>
       {(parts) =>
         parts === null ? null : (
           <>
@@ -158,7 +159,7 @@ it("refuses a different challenge for the same reviewed target", async () => {
     review,
   );
   const view = render(
-    <OperationReview model={value}>
+    <OperationReview model={{ ...value, reviewStep: reviewStep(value.review) }}>
       {(parts) =>
         parts === null ? null : (
           <>
@@ -189,6 +190,7 @@ it("refuses a different challenge for the same reviewed target", async () => {
       model={{
         ...value,
         review: withReviewContext(next),
+        reviewStep: reviewStep(withReviewContext(next)),
       }}
     >
       {(parts) =>
@@ -247,7 +249,7 @@ it("records a routine review with one consent action", async () => {
     routine,
   );
   const view = render(
-    <OperationReview model={value}>
+    <OperationReview model={{ ...value, reviewStep: reviewStep(value.review) }}>
       {(parts) =>
         parts === null ? null : (
           <>

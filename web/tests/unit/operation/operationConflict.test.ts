@@ -1,11 +1,11 @@
 import { operationAffordance } from "../../support/affordances.fixtures";
 import { expect, it } from "vitest";
 import { operationReducer, operationView } from "../../../src/operation/operationState";
-import { rebasedOperationBinding } from "../../../src/operation/operationConflict";
+import { rebasedOperationBinding, sameCaseAction } from "../../../src/operation/operationConflict";
 import { prepareRequest } from "../../../src/protocol/preparedRequest";
 import { begin, effect, reviewed, secondId } from "../../support/operation-identity.fixtures";
 import { current } from "../../support/operation-form.fixtures";
-import type { HumanRejection_CONFLICT } from "@contracts/client";
+import type { HumanRejection_CONFLICT, OperationBinding } from "@contracts/client";
 const stableTarget = { kind: "ID", caseId: current.subject.caseId } as const;
 const diagnostic: HumanRejection_CONFLICT = {
   kind: "CONFLICT",
@@ -79,6 +79,7 @@ it("rebinds the declared revision without putting executable identity or authori
 it("does not rebase an uncertain request when its exact retry returns a revision conflict", () => {
   let state = operationReducer(reviewed(), {
     type: "EXECUTE",
+    painted: true,
     identity: effect("send"),
   });
   state = operationReducer(state, {
@@ -97,10 +98,7 @@ it("does not rebase an uncertain request when its exact retry returns a revision
     disclosure: false,
   });
   const { bytes } = operationView(state).prepared!;
-  state = operationReducer(state, {
-    type: "EXECUTE",
-    identity: effect("retry"),
-  });
+  state = operationReducer(state, { type: "EXECUTE", painted: true, identity: effect("retry") });
   state = operationReducer(state, {
     type: "REFUSE",
     identity: effect("retry"),
@@ -196,6 +194,7 @@ it.each([
     expect(
       operationReducer(observed, {
         type: "REVIEW_CONFLICT",
+        painted: true,
         identity: effect("new-review"),
         conflictId: snapshot.identity.id,
         generation: observed.draft.generation,
@@ -209,6 +208,7 @@ it.each([
     expect(
       operationReducer(observed, {
         type: "PREVIEW",
+        painted: true,
         identity: effect("implicit"),
         generation: observed.draft.generation,
         source: {
@@ -252,4 +252,25 @@ it("refreshes both erasure preconditions from the supplied current action after 
   expect(() => {
     rebasedOperationBinding(old.input, stableTarget, 8, []);
   }).toThrow("A fresh reviewed action is required.");
+});
+
+it.each([
+  ["PARTY", "party.update", "partyId"],
+  ["REMINDER", "reminder.update", "reminderId"],
+  ["LINK", "link.remove", "linkId"],
+  ["NOTE", "note.remove", "noteId"],
+  ["PAYMENT", "case.correctPayment", "paymentId"],
+  ["ATTACHMENT", "attachment.withdraw", "attachmentId"],
+] as const)("tells the %s entries of a case apart", (kind, task, identity) => {
+  const bound = (id: string) =>
+    ({
+      kind,
+      target: { kind: "ID", caseId: "00000000-0000-4000-8000-000000000002" },
+      [identity]: id,
+      expectedRevision: 1,
+    }) as unknown as OperationBinding;
+  const offered = operationAffordance(task, bound("10000000-0000-4000-8000-000000000001"));
+  expect(sameCaseAction({ task, binding: offered.binding }, offered)).toBe(true);
+  const other = bound("10000000-0000-4000-8000-000000000002");
+  expect(sameCaseAction({ task, binding: other }, offered)).toBe(false);
 });

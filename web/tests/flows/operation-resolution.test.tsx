@@ -50,6 +50,7 @@ const closeOperation = (journal: RecoveryJournal = testJournal) =>
         subject: "CASE",
         kind: "case.close",
         current,
+        observedCase: current,
         credential,
         onLockChange: vi.fn(),
       }),

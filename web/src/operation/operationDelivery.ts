@@ -35,6 +35,7 @@ export const deliveryCompleting = (
     sameRequest(phase.effect, identity)
   );
 };
+/** Back to editing, except for a command that was sent: only its answer or a lookup settles it. */
 export const invalidateDelivery = (delivery: OperationDelivery): OperationDelivery => {
   const { phase } = delivery;
   if (phase.kind === "SUBMITTING" || phase.kind === "RECORDED") {

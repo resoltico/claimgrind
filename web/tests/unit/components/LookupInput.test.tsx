@@ -146,6 +146,7 @@ it("does not list the unavailable assignee carried forward by a work affordance"
       task={operationTask("work.update")}
       binding={binding}
       current={current}
+      caseId={current.subject.caseId}
       affordance={operationAffordance("work.update", binding, {
         "field:responsibleActor": unavailable,
       })}

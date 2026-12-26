@@ -2,7 +2,7 @@ import type { OperationAffordance } from "../../operation/affordances";
 import { Button } from "../../ui/Button";
 import { Select } from "../../ui/Select";
 import { focusField, OperationErrors } from "./OperationErrors";
-import { useRef, useEffect, type RefObject } from "react";
+import { useRef, useEffect, useLayoutEffect, type RefObject, type SyntheticEvent } from "react";
 import { TaskInputs } from "../../components/TaskInputs";
 import { ScreenView } from "../../ui/ScreenView";
 import { usePresentation } from "../../presentation/context";
@@ -25,6 +25,10 @@ type FormModel = {
   rejection: HumanRejection | null;
   notice: OutcomeNotice | null;
   busy: boolean;
+  masked: boolean;
+  hiddenInputs: ReadonlySet<string>;
+  compose: (input: string) => void;
+  editorCaseId: string | null;
   revalidating: boolean;
   phase: string;
   priorUncertain: boolean;
@@ -44,6 +48,8 @@ export type OperationFormProps = {
   onMount?: (form: HTMLFormElement) => void;
   onFieldBlur?: (control: EventTarget | null) => void;
   capturedInputs?: boolean;
+  /** Id of the text that says that access is being checked. */
+  checkingId?: string;
 };
 const FormContext = ({ current, task }: { current: CurrentCase | null; task: string }) =>
   current === null ? null : (
@@ -60,9 +66,17 @@ const FormContext = ({ current, task }: { current: CurrentCase | null; task: str
       timeZone={current.basis.observation.timeZone}
     />
   );
-const OperationInputs = ({ model, current, offered, capturedInputs }: OperationFormProps) => {
+const hiddenInputs = ({ masked, hiddenInputs: inputs }: FormModel, reasonId?: string) =>
+  masked && reasonId !== undefined ? { inputs, reasonId } : undefined;
+const OperationInputs = ({
+  model,
+  current,
+  offered,
+  capturedInputs,
+  checkingId,
+}: OperationFormProps) => {
   const p = usePresentation();
-  const creation = model.task.creates && current === null;
+  const creation = model.task.creates && model.editorCaseId === null;
   const allowed = offered.includes(model.entry.kind);
   return (
     <>
@@ -77,6 +91,7 @@ const OperationInputs = ({ model, current, offered, capturedInputs }: OperationF
           affordance={model.affordance ?? undefined}
           binding={model.bindingSource}
           current={current}
+          caseId={model.editorCaseId}
           values={model.values}
           disabled={
             model.busy ||
@@ -84,6 +99,7 @@ const OperationInputs = ({ model, current, offered, capturedInputs }: OperationF
             model.phase === "REVIEWING" ||
             (!allowed && !creation)
           }
+          hidden={hiddenInputs(model, checkingId)}
           errors={model.fieldErrors}
           onChange={model.edit}
           onFieldsChange={model.editFields}
@@ -91,6 +107,54 @@ const OperationInputs = ({ model, current, offered, capturedInputs }: OperationF
       )}
     </>
   );
+};
+const noticeNumbers = new WeakMap<OutcomeNotice, number>();
+let noticesNumbered = 0;
+/** Tells notices apart without keeping one, because a notice can name a private fact. */
+const noticeNumber = (notice: OutcomeNotice): number => {
+  const known = noticeNumbers.get(notice);
+  if (known !== undefined) {
+    return known;
+  }
+  noticesNumbered += 1;
+  noticeNumbers.set(notice, noticesNumbered);
+  return noticesNumbered;
+};
+const isTextControl = (target: EventTarget): target is HTMLInputElement | HTMLTextAreaElement =>
+  target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+type Caret = { start: number; end: number; direction: "forward" | "backward" | "none" };
+/** Hiding a value moves the caret of its field; this puts it back with the value. */
+const useKeptCaret = (masked: boolean) => {
+  const caret = useRef<{ control: Element; at: Caret } | null>(null);
+  useLayoutEffect(() => {
+    const kept = caret.current;
+    if (
+      !masked &&
+      kept !== null &&
+      kept.control === document.activeElement &&
+      isTextControl(kept.control)
+    ) {
+      kept.control.setSelectionRange(kept.at.start, kept.at.end, kept.at.direction);
+    }
+  }, [masked]);
+  return (event: SyntheticEvent) => {
+    const { target } = event;
+    if (
+      !masked &&
+      isTextControl(target) &&
+      target.selectionStart !== null &&
+      target.selectionEnd !== null
+    ) {
+      caret.current = {
+        control: target,
+        at: {
+          start: target.selectionStart,
+          end: target.selectionEnd,
+          direction: target.selectionDirection ?? "none",
+        },
+      };
+    }
+  };
 };
 export const OperationForm = (props: OperationFormProps) => {
   const { model, offered, onMount, onFieldBlur } = props;
@@ -110,9 +174,18 @@ export const OperationForm = (props: OperationFormProps) => {
       element.removeEventListener("focusout", remember);
     };
   }, [onMount, onFieldBlur]);
+  const rememberCaret = useKeptCaret(model.masked);
+  const announced = useRef<number | null>(null);
   useEffect(() => {
     const element = form.current;
-    if (model.notice === null || element === null) {
+    if (model.masked) {
+      // The same notice comes back afterwards and must not take the focus again.
+      return;
+    }
+    const shown = model.notice === null ? null : noticeNumber(model.notice);
+    const known = announced.current === shown;
+    announced.current = shown;
+    if (model.notice === null || known || element === null) {
       return;
     }
     const selection = Object.entries(model.fieldErrors).find(
@@ -129,16 +202,22 @@ export const OperationForm = (props: OperationFormProps) => {
     if (selection === undefined || !focusField(selection[0], element)) {
       element.querySelector<HTMLElement>("[data-error-summary]")?.focus();
     }
-  }, [model.fieldErrors, model.notice]);
+  }, [model.fieldErrors, model.notice, model.masked]);
   const allowed = offered.includes(model.entry.kind);
   return (
     <form
       className="operation-form"
       id={props.formId}
       ref={form}
+      onSelect={rememberCaret}
+      onCompositionStart={(event) => {
+        if (isTextControl(event.target)) {
+          model.compose(event.target.name);
+        }
+      }}
       onSubmit={(event) => {
         event.preventDefault();
-        if (allowed && model.conflict === null && !model.revalidating) {
+        if (allowed && !model.masked && model.conflict === null && !model.revalidating) {
           void model.preview();
         }
       }}
@@ -181,6 +260,7 @@ export const OperationFormActions = ({
           ref={preview}
           type="submit"
           {...(formId === undefined ? {} : { form: formId })}
+          isWaiting={model.masked}
           isDisabled={model.busy || model.revalidating || !offered.includes(model.entry.kind)}
         >
           {p.text(model.phase === "PREVIEWING" ? "ui.previewing" : "label.reviewTitle")}

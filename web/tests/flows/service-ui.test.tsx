@@ -150,6 +150,7 @@ const acceptsOperation = async (): Promise<void> => {
     <OperationEditor
       definition={definition}
       current={current}
+      observedCase={current}
       initialAct="case.close"
       onClose={vi.fn()}
       onCommitted={committed}

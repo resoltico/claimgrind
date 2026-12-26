@@ -48,9 +48,22 @@ type Page<T> = {
   readonly disclosure: HumanDocument["disclosure"];
 };
 
+/** `repeated` tells that the same read was refused before, so that this takes nothing away. */
+type DisclosureChanged = (notice?: OpenNotice, repeated?: boolean) => void;
+/** Asks the page's views again after a refusal, but not after the same refusal once more. */
+export const useNewRefusal = (ask: (() => void) | undefined): DisclosureChanged =>
+  useCallback(
+    (_notice, repeated = false) => {
+      if (!repeated) {
+        ask?.();
+      }
+    },
+    [ask],
+  );
 type PageSinks<P> = {
   endpoint: ReaderEndpoint;
-  onDisclosureChanged: ((notice?: OpenNotice) => void) | undefined;
+  onDisclosureChanged: DisclosureChanged | undefined;
+  repeatsRefusal: EndpointCache["repeatsRefusal"];
   setCursor: Dispatch<SetStateAction<string | null>>;
   setMessage: Dispatch<SetStateAction<OpenNotice | null>>;
   setLoading: Dispatch<SetStateAction<boolean>>;
@@ -105,7 +118,10 @@ const fetchPage = async <R extends EndpointOutcome, T, P extends Page<T>>(
   const page = result.kind === "outcome" ? select(result.value, sent) : null;
   if (page === null) {
     if (isDisclosureRefused(result)) {
-      sinks.onDisclosureChanged?.(readerNotice(sinks.endpoint, result));
+      sinks.onDisclosureChanged?.(
+        readerNotice(sinks.endpoint, result),
+        sinks.repeatsRefusal(result),
+      );
     }
     previousPage.current = null;
     answer.current = { sent, pages: 0 };
@@ -274,7 +290,8 @@ const usePages = <R extends EndpointOutcome, T, P extends Page<T> = Page<T>>(
   owner: string,
   request: PageRequest<R>,
   select: (response: R, sent: ClockReading) => P | null,
-  onDisclosureChanged?: (notice?: OpenNotice) => void,
+  repeatsRefusal: EndpointCache["repeatsRefusal"],
+  onDisclosureChanged?: DisclosureChanged,
   continuationKey?: (page: P) => string,
 ) => {
   const activeOwner = useRef(owner);
@@ -302,8 +319,9 @@ const usePages = <R extends EndpointOutcome, T, P extends Page<T> = Page<T>>(
       setPages,
       setRefreshFailed,
       onDisclosureChanged,
+      repeatsRefusal,
     }),
-    [endpoint, setCursor, setMessage, setLoading, setPages, onDisclosureChanged],
+    [endpoint, setCursor, setMessage, setLoading, setPages, onDisclosureChanged, repeatsRefusal],
   );
   const publish = useCallback(() => {
     if (current()) {
@@ -376,6 +394,7 @@ const endpointPage = async <K extends EndpointId>(
       key,
       (owned) => requestEndpoint(source.endpoint, source.credential, source.input, owned),
       refresh,
+      endpointCacheKey(source.owner, source.endpoint, source.input, "HUMAN"),
     );
     const result = typedResult(source.endpoint, raw);
     if (result === null) {
@@ -394,7 +413,7 @@ export const useEndpointPage = <K extends ReaderEndpoint, T, P extends Page<T>>(
   endpoint: K,
   input: (cursor: string | null) => RequestByEndpoint[K],
   select: (response: ServiceResponse<K>, sent: ClockReading) => P | null,
-  onDisclosureChanged?: (notice?: OpenNotice) => void,
+  onDisclosureChanged?: DisclosureChanged,
   onResult?: (result: ApiResult<ServiceResponse<K>>) => void,
   continuationKey?: (page: P) => string,
 ) => {
@@ -448,6 +467,7 @@ export const useEndpointPage = <K extends ReaderEndpoint, T, P extends Page<T>>(
     identity,
     request,
     select,
+    cache.repeatsRefusal,
     onDisclosureChanged,
     continuationKey,
   );

@@ -7,6 +7,7 @@ export const RadioGroup = ({
   name,
   label,
   disabled,
+  readOnly = false,
   invalid,
   describedBy,
   value,
@@ -18,6 +19,7 @@ export const RadioGroup = ({
   name: string;
   label: string;
   disabled: boolean;
+  readOnly?: boolean;
   invalid: boolean;
   describedBy?: string | undefined;
   value: string;
@@ -31,6 +33,7 @@ export const RadioGroup = ({
     className="text-field task-choice"
     aria-labelledby={`${id}-label`}
     aria-invalid={invalid || undefined}
+    aria-readonly={readOnly || undefined}
     aria-describedby={describedBy}
   >
     <span className="field-label-row" id={`${id}-label`}>

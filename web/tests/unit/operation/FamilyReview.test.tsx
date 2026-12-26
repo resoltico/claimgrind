@@ -52,6 +52,7 @@ it("explicit family review acquires the new supplied erasure basis without chang
       subject: "CASE",
       kind: "case.erase",
       current: previous,
+      observedCase: previous,
       credential: "token",
       binding: offered.binding,
       affordance: offered,

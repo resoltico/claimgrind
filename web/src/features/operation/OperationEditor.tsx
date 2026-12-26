@@ -5,7 +5,7 @@ import { operationTask } from "../../protocol/taskCatalog";
 import { linkedCaseReceipt } from "../../protocol/types";
 
 import { captureAmountEntry, normalizeAmountValues } from "../../presentation/amountEntry";
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import { useOperationNavigation } from "../../hooks/useOperationNavigation";
 import { useRequesterContext } from "../../hooks/useRequesterContext";
 import { useCredential } from "../../session/SessionContext";
@@ -14,6 +14,8 @@ import { useOperation } from "../../operation/useOperation";
 import { AcceptedOperation } from "./OperationDialogs";
 import { OperationPanel, OperationDiscard } from "./OperationPanel";
 import type { OperationEditorProps } from "../../operation/editorTypes";
+import type { OperationOpening } from "../../operation/opening";
+import { useOpened } from "./useOpened";
 const useCaseOperation = (props: OperationEditorProps) => {
   const credential = useCredential();
   const p = usePresentation();
@@ -21,8 +23,10 @@ const useCaseOperation = (props: OperationEditorProps) => {
     subject: operationTask(props.initialAct).subject,
     ...(props.affordance === undefined ? {} : { affordance: props.affordance }),
     kind: props.initialAct,
+    ...(props.caseId === undefined ? {} : { caseId: props.caseId }),
     current: props.current,
     observedCase: props.observedCase,
+    ...(props.withdrawn === undefined ? {} : { withdrawn: props.withdrawn }),
     prefill: props.prefill ?? {},
     ...(props.binding === undefined ? {} : { binding: props.binding }),
     credential,
@@ -43,14 +47,6 @@ const useCaseOperation = (props: OperationEditorProps) => {
       void model.preview();
     }
   }, [props.autoReview, model]);
-  const invalidate = useEffectEvent(() => {
-    model.invalidateDisclosure();
-  });
-  useLayoutEffect(() => {
-    if (props.disclosureAvailable === false) {
-      invalidate();
-    }
-  }, [props.disclosureAvailable]);
   const navigation = useOperationNavigation(model, props.onClose);
   const recorded = useRef<string | null>(null);
   const commit = useCallback(
@@ -78,7 +74,9 @@ const caseOffers = (
   requester: ReturnType<typeof useRequesterContext>,
 ) => {
   const { subject } = operationTask(props.initialAct);
-  const { affordance } = props;
+  const { affordance, binding } = props;
+  // The binding names the entry, also once a refusal released the control itself.
+  const selected = binding === undefined ? affordance : { task: props.initialAct, binding };
   const exactOffer =
     affordance !== undefined && props.current !== null && !hasCaseAction(props.current, affordance)
       ? [affordance]
@@ -90,9 +88,9 @@ const caseOffers = (
         isCaseAct(action.task) &&
         operationTask(action.task).subject === subject &&
         action.blocked === null &&
-        (affordance === undefined ||
-          action.task !== affordance.task ||
-          sameCaseAction(affordance, action)),
+        (selected === undefined ||
+          action.task !== selected.task ||
+          sameCaseAction(selected, action)),
     )
     .map((action) => action.task);
 };
@@ -137,4 +135,20 @@ export const OperationEditor = (props: OperationEditorProps) => {
       />
     </>
   );
+};
+/** An editor for something a page opened and keeps through a mask. */
+export const OpenedEditor = ({
+  opening,
+  onReleased,
+  ...props
+}: Omit<
+  OperationEditorProps,
+  "caseId" | "current" | "affordance" | "binding" | "prefill" | "entryFacts"
+> & {
+  opening: OperationOpening;
+  /** A refusal released the opening before this editor mounted. The page then forgets it. */
+  onReleased: () => void;
+}) => {
+  const opened = useOpened(opening, onReleased);
+  return opened === null ? null : <OperationEditor {...props} {...opened} />;
 };

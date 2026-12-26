@@ -191,6 +191,7 @@ it.each([
     <OperationEditor
       definition={productMetadata}
       current={current}
+      observedCase={current}
       initialAct="case.removePayment"
       binding={{
         kind: "PAYMENT",
@@ -262,6 +263,7 @@ it("takes the payment currency default only from an offered Core input seed", ()
     <OperationEditor
       definition={productMetadata}
       current={payment}
+      observedCase={payment}
       initialAct="case.recordPayment"
       onClose={vi.fn()}
       onCommitted={vi.fn()}

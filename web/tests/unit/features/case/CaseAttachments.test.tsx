@@ -138,6 +138,7 @@ const setup = async () => {
         }}
       />
       <CaseAttachments
+        caseId={selectedCase.subject.caseId}
         current={selectedCase}
         editing={false}
         disclosureAvailable={available}

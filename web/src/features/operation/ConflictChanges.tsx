@@ -369,7 +369,7 @@ export const ConflictChanges = ({
     OperationModel,
     | "busy"
     | "revalidating"
-    | "invalidateDisclosure"
+    | "refuseAccess"
     | "revalidateDisclosure"
     | "revalidateErasedConflict"
     | "reviewLatest"
@@ -388,7 +388,7 @@ export const ConflictChanges = ({
   const metadataAllowed = snapshot.latest === null || snapshot.latest.current.history !== "NONE";
   const detail = detailFor(snapshot);
   const onDisclosureChanged = () => {
-    model.invalidateDisclosure();
+    model.refuseAccess();
     model.revalidateDisclosure();
   };
   return (

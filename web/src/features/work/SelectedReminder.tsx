@@ -1,3 +1,4 @@
+import { useEndpointCache } from "../../hooks/EndpointProvider";
 import { offersNoticeReread } from "../../protocol/notices";
 import { apiEndpoints } from "../../api/service";
 import { isOperationAffordance } from "../../operation/affordances";
@@ -37,20 +38,21 @@ export const SelectedReminder = ({
 }) => {
   const p = usePresentation();
   const read = useEndpoint(apiEndpoints.reminderGet, { target, reminderId }, enabled, observation);
+  const cache = useEndpointCache()!;
   const notified = useRef(false);
   useEffect(() => {
     if (!enabled) {
       return;
     }
     if (read.result !== null && isDisclosureRefused(read.result)) {
-      if (!notified.current) {
+      if (!notified.current && !cache.repeatsRefusal(read.result)) {
         notified.current = true;
         onDisclosureRefused();
       }
     } else if (read.value?.outcome.kind === "SUCCEEDED") {
       notified.current = false;
     }
-  }, [enabled, read.result, read.value, onDisclosureRefused]);
+  }, [cache, enabled, read.result, read.value, onDisclosureRefused]);
   const document = read.value?.outcome.kind === "SUCCEEDED" ? read.value.outcome.document : null;
   const onAction = (action: Affordance, originId?: string) => {
     if (isOperationAffordance(action)) {

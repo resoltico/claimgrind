@@ -11,6 +11,8 @@ const localMessageKey = (reason: Extract<Notice, { kind: "local" }>["reason"]): 
       return "ui.invalidAmountFormat";
     case "downloadFailed":
       return "ui.downloadFailed";
+    case "reviewChanged":
+      return "diagnostic.REVISION_CONFLICT";
     case "resourceUnavailable":
       return "ui.resourceUnavailable";
     case "recoveryCleanupUnavailable":

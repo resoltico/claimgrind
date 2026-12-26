@@ -73,6 +73,7 @@ const show = (
 ) => {
   const element = (
     <WorkOperation
+      caseId={current.subject.caseId}
       current={current}
       observedCase={current}
       subject="REMINDER"
@@ -82,7 +83,6 @@ const show = (
       onClose={vi.fn()}
       onRecorded={vi.fn()}
       onLockChange={vi.fn()}
-      onDisclosureRefused={vi.fn()}
       {...(prefill === undefined ? {} : { prefill })}
     />
   );

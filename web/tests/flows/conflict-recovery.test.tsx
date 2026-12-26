@@ -324,6 +324,7 @@ const editor = (onCaseObserved = vi.fn()) => (
     <OperationEditor
       definition={definition}
       current={current(1)}
+      observedCase={current(1)}
       initialAct="case.amendRegistration"
       onCaseObserved={onCaseObserved}
       onClose={vi.fn()}
@@ -416,6 +417,7 @@ it("prefills decision edits and keeps money and the Before panel current through
     <OperationEditor
       definition={definition}
       current={decision(1, "4")}
+      observedCase={decision(1, "4")}
       initialAct="case.reviseDecision"
       onClose={vi.fn()}
       onCommitted={vi.fn()}

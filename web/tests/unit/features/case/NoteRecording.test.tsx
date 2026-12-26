@@ -113,6 +113,7 @@ it.each([
         }
       }, [edit, replace]);
       const panels = useCaseWorkPanels({
+        caseId: current.subject.caseId,
         current,
         disclosureAvailable: available,
         attachmentAuthoringAvailable: false,

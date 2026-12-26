@@ -31,6 +31,8 @@ export type TypedFieldProps = {
   value: string;
   inputName: string;
   disabled: boolean;
+  /** Id of the text that says why the value can't be changed for the moment. */
+  readOnlyReason?: string | undefined;
   optional?: boolean | undefined;
   error?: Notice | undefined;
   sharedErrorId?: string | undefined;
@@ -84,6 +86,7 @@ const DateEntry = ({
   value,
   inputName,
   disabled,
+  readOnlyReason,
   error,
   onChange,
   optional,
@@ -101,6 +104,8 @@ const DateEntry = ({
           onChange(next?.toString() ?? "");
         }}
         isDisabled={disabled}
+        isReadOnly={readOnlyReason !== undefined}
+        {...(readOnlyReason === undefined ? {} : { "aria-describedby": readOnlyReason })}
         isInvalid={error !== undefined}
         validationBehavior="aria"
       >
@@ -119,7 +124,7 @@ const DateEntry = ({
             field={field}
             value={value}
             inputName={inputName}
-            disabled={disabled}
+            disabled={disabled || readOnlyReason !== undefined}
             error={error}
             onChange={onChange}
           />

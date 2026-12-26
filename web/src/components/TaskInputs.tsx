@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { exactAmount, moneyMinorUnits } from "../presentation/format";
 import { RadioGroup } from "../ui/RadioGroup";
 import { codeSuggestions } from "../presentation/codeSuggestions";
@@ -34,9 +35,13 @@ type Props = {
   affordance?: OperationAffordance | undefined;
   task: OperationTaskDefinition;
   binding: OperationBinding;
+  /** Null while access is checked. */
   current: CurrentCase | null;
+  caseId: string | null;
   values: FormValues;
   disabled: boolean;
+  /** Inputs whose value is hidden while access is checked, and the text that says so. */
+  hidden?: { inputs: ReadonlySet<string>; reasonId: string } | undefined;
   errors: Readonly<Record<string, Notice>>;
   constraintValues?: FormValues | undefined;
   onChange: (input: string, value: FormValue) => void;
@@ -65,6 +70,10 @@ const ErrorText = ({ value, id }: { value: Notice | undefined; id?: string }) =>
       <NoticeView value={value} />
     </p>
   );
+const hiddenReason = ({ hidden }: Pick<Props, "hidden">, input: Input) =>
+  hidden?.inputs.has(input.id) === true ? hidden.reasonId : undefined;
+const describedBy = (...ids: ReadonlyArray<string | null | undefined>) =>
+  ids.filter((id) => id !== null && id !== undefined).join(" ") || undefined;
 const helpIds = (hintId: string | null, error: Notice | undefined, key: string) =>
   [hintId === null ? null : `${key}-hint`, error === undefined ? null : `${key}-error`]
     .filter((id) => id !== null)
@@ -136,7 +145,11 @@ const ChoiceInput = ({ input, errorKey = input.id, ...props }: ControlProps) => 
       label={label}
       disabled={props.disabled}
       invalid={error !== undefined}
-      describedBy={helpIds(metadata.hintId, error, errorKey)}
+      describedBy={describedBy(
+        helpIds(metadata.hintId, error, errorKey),
+        hiddenReason(props, input),
+      )}
+      readOnly={hiddenReason(props, input) !== undefined}
       value={selected}
       options={
         optional
@@ -231,6 +244,7 @@ const InputControl = ({
     inputName: errorKey,
     value,
     disabled: props.disabled,
+    readOnlyReason: hiddenReason(props, input),
     error,
     sharedErrorId,
     onChange: (next: string) => {
@@ -241,13 +255,14 @@ const InputControl = ({
       }
     },
   };
-  if (input.choicesFrom !== null && props.current !== null) {
+  if (input.choicesFrom !== null && props.caseId !== null) {
     return (
       <LookupInput
         {...common}
         optional={optional || input.clearable}
         metadata={metadata}
-        caseId={props.current.subject.caseId}
+        checking={props.hidden !== undefined}
+        caseId={props.caseId}
         lookup={input.choicesFrom}
         {...retainedChoice(input, props.affordance)}
       />
@@ -276,8 +291,12 @@ const InputControl = ({
         dir="auto"
         value={formValueText(props.values[input.id])}
         disabled={props.disabled}
+        readOnly={hiddenReason(props, input) !== undefined}
         aria-invalid={error !== undefined || undefined}
-        aria-describedby={helpIds(metadata.hintId, error, errorKey)}
+        aria-describedby={describedBy(
+          helpIds(metadata.hintId, error, errorKey),
+          hiddenReason(props, input),
+        )}
         onChange={(event) => {
           props.onChange(input.id, event.target.value);
         }}
@@ -319,6 +338,7 @@ const PairedInputs = ({ input, peer, ...props }: InputProps & { input: Input; pe
       disabled={props.disabled}
       amount={{
         id: input.id,
+        readOnlyReason: hiddenReason(props, input),
         fieldName: amountField.name,
         value: isLocalizedAmount(props.values[input.id])
           ? formValueText(props.values[input.id])
@@ -333,6 +353,7 @@ const PairedInputs = ({ input, peer, ...props }: InputProps & { input: Input; pe
       }}
       currency={{
         id: peer.id,
+        readOnlyReason: hiddenReason(props, peer),
         label: currencyLabel,
         hint: p.hint(currencyField),
         value: currency,
@@ -481,9 +502,10 @@ const RelatedCaseInput = ({ input, ...props }: InputProps & { input: Input }) =>
         dir="ltr"
         value={draft.text}
         disabled={props.disabled}
+        readOnly={hiddenReason(props, input) !== undefined}
         aria-required="true"
         aria-invalid={error !== undefined || undefined}
-        aria-describedby={helpIds(null, error, input.id)}
+        aria-describedby={describedBy(helpIds(null, error, input.id), hiddenReason(props, input))}
         onChange={(event) => {
           props.onChange(input.id, { ...draft, text: event.target.value });
         }}
@@ -655,6 +677,20 @@ const CollectionRows = ({
     </section>
   );
 };
+const caseGroups = (current: CurrentCase | null) =>
+  (current?.screen.currentGroups ?? []).map(({ group }) => group);
+/**
+ * The groups that show the case's present facts beside their fields. A mask hides the case, but
+ * must not move a field to another place in the form: that would replace it, and lose its focus.
+ */
+const useComparedGroups = (current: CurrentCase | null): ReadonlyArray<string | null> => {
+  const present = caseGroups(current);
+  const [shown, setShown] = useState(present);
+  if (current !== null && JSON.stringify(shown) !== JSON.stringify(present)) {
+    setShown(present);
+  }
+  return current === null ? shown : present;
+};
 export const TaskInputs = (props: Props) => {
   const visible = props.task.inputs.filter((input) => permitted(input, props));
   const selected: Record<string, FormValue> = {};
@@ -670,10 +706,9 @@ export const TaskInputs = (props: Props) => {
   const inputProps = { ...props, values, defaults: props.task.defaults };
   const selectors = visible.filter((input) => taskInput(input.id).kind === "GROUP");
   const sectionName = (input: Input) => taskInput(input.id).group;
-  const currentGroups = props.current?.screen.currentGroups ?? [];
+  const compared = useComparedGroups(props.current);
   const grouped = visible.filter(
-    (input) =>
-      input.mode === "UPDATE" && currentGroups.some((group) => group.group === sectionName(input)),
+    (input) => input.mode === "UPDATE" && compared.includes(sectionName(input)),
   );
   const groups = new Set([...selectors, ...grouped].map(sectionName));
   const ordinary = visible.filter((input) => !groups.has(sectionName(input)));

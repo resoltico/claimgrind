@@ -19,6 +19,7 @@ export type LocalNoticeReason =
   | "invalidSession"
   | "missingCsrf"
   | "receiptUnavailable"
+  | "reviewChanged"
   | "outcomeUnknown"
   | "committedUnanchored"
   | "outcomeCheckRequired"

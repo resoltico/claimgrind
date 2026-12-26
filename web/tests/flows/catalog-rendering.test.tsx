@@ -371,6 +371,7 @@ it("uses the same Latvian term when opening and changing a payment decision", as
         <OperationEditor
           definition={productMetadata}
           current={currentFor(task)}
+          observedCase={currentFor(task)}
           initialAct={task}
           onClose={vi.fn()}
           onCommitted={vi.fn()}
@@ -394,6 +395,7 @@ it.each(examples)(
       <OperationEditor
         definition={productMetadata}
         current={act.kind === "case.open" ? null : currentFor(act.kind)}
+        observedCase={act.kind === "case.open" ? null : currentFor(act.kind)}
         initialAct={act.kind}
         {...(act.kind === "case.removePayment"
           ? {

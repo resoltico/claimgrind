@@ -3,7 +3,7 @@ import type { Affordance, HumanResponseByEndpoint } from "@contracts/client";
 import { hasDocumentSubject, type CurrentCase } from "../../protocol/types";
 import { useCallback, useLayoutEffect } from "react";
 
-import { useEndpointPage } from "../../hooks/useEndpointPage";
+import { useEndpointPage, useNewRefusal } from "../../hooks/useEndpointPage";
 import { usePresentation } from "../../presentation/context";
 import { NoticeView } from "../../presentation/Message";
 import { Button } from "../../ui/Button";
@@ -53,7 +53,7 @@ export const CasePaymentPages = ({
     apiEndpoints.casePayments,
     input,
     select,
-    onChanged,
+    useNewRefusal(onChanged),
     undefined,
     continuationKey,
   );

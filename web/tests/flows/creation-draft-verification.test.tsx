@@ -25,6 +25,7 @@ it("consumes a fresh successful requester observation once and never reuses its 
         subject: "CASE",
         kind: "case.open",
         current: null,
+        observedCase: null,
         credential: "token",
         onLockChange: vi.fn(),
       }),
@@ -38,7 +39,7 @@ it("consumes a fresh successful requester observation once and never reuses its 
   );
   expect(view.result.current.disclosureCurrent).toBe(true);
   act(() => {
-    view.result.current.invalidateDisclosure();
+    view.result.current.refuseAccess();
   });
   expect(view.result.current.disclosureCurrent).toBe(false);
   view.rerender();
@@ -47,7 +48,7 @@ it("consumes a fresh successful requester observation once and never reuses its 
   view.rerender();
   expect(view.result.current.disclosureCurrent).toBe(true);
   act(() => {
-    view.result.current.invalidateDisclosure();
+    view.result.current.refuseAccess();
   });
   view.rerender();
   expect(view.result.current.disclosureCurrent).toBe(false);

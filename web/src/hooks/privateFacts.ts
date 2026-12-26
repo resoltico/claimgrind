@@ -9,9 +9,19 @@ import type {
 } from "@contracts/client";
 import type { OpenNotice } from "../protocol/notices";
 
+export const opensFacts: unique symbol = Symbol("opens facts");
+/** Leads to private facts that a mask only hides. Whoever keeps one must be declared by name. */
+type Handle = { readonly [opensFacts]: true };
 /** What the server disclosed to one person. It may be shown only while its display lease holds. */
 type PrivateFact =
-  Affordance | CaseSummary | HumanDocument | PresentedMessage | Region | RegionRow | Screen;
+  | Handle
+  | Affordance
+  | CaseSummary
+  | HumanDocument
+  | PresentedMessage
+  | Region
+  | RegionRow
+  | Screen;
 export const sealed: unique symbol = Symbol("sealed");
 /** An answer that shows its facts only through the hook that ends them at their deadline. */
 type Sealed = { readonly [sealed]: true };

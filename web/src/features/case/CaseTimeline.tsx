@@ -22,7 +22,7 @@ import { ResultPages } from "../../ui/ResultPages";
 import { useCallback, useState, useEffect, useRef } from "react";
 
 import { Button } from "../../ui/Button";
-import { useEndpointPage } from "../../hooks/useEndpointPage";
+import { useEndpointPage, useNewRefusal } from "../../hooks/useEndpointPage";
 import { NoticeView } from "../../presentation/Message";
 import { usePresentation } from "../../presentation/context";
 import {} from "./timeline.css";
@@ -171,6 +171,7 @@ export const CaseTimeline = ({
 }) => {
   const p = usePresentation();
   const [localFilter, setLocalFilter] = useState<TimelineFilter>("ALL");
+  const onRefused = useNewRefusal(onDisclosureChanged);
   const filter = selection?.value ?? localFilter;
   const targetKind = target.kind;
   const targetValue = selectorValue(target);
@@ -191,7 +192,7 @@ export const CaseTimeline = ({
     typeof apiEndpoints.caseTimeline,
     RegionTimelineEntry,
     TimelinePage
-  >(apiEndpoints.caseTimeline, input, admit, onDisclosureChanged, undefined, timelineContinuation);
+  >(apiEndpoints.caseTimeline, input, admit, onRefused, undefined, timelineContinuation);
   const suppressed = useTimelineDisclosure(result.page, disclosure, result.loading, result.load);
   const views = visibleViews(result.loading, result.views);
 

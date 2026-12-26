@@ -9,6 +9,7 @@ import { chooseRoleForReview } from "../support/people-input.fixtures";
 import { beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent } from "@testing-library/react";
 import { render, screen, waitFor } from "../support/presentation-test-support";
+import { navigate } from "../../src/routing/navigation";
 import { PeoplePanel } from "../../src/features/people/PeoplePanel";
 import { Dashboard } from "../../src/shell/Dashboard";
 import { service } from "../../src/api/service";
@@ -378,4 +379,55 @@ it("opens a row revocation with the exact supplied principal, role and case hand
     },
   });
   expect(getEndpointMock("people.grants")).toHaveBeenCalledOnce();
+});
+it("asks again only once the chosen account is shown, and then opens that account's form", async () => {
+  setupActorTargets(["people.grant", "people.disable"]);
+  actorRoute();
+  const lock = vi.fn();
+  const view = render(<PeoplePanel onLockChange={lock} disclosureAvailable />);
+  await expectBoundActor();
+  chooseRoleForReview();
+  await openActor(secondActor.actor.actorId);
+  await waitFor(() => {
+    expect(screen.getAllByText(secondActor.principal.subject).length).toBeGreaterThan(0);
+  });
+  await grantToSelected();
+  view.rerender(<PeoplePanel onLockChange={lock} disclosureAvailable={false} />);
+  const start = screen.getByRole("button", { name: "Discard and change action" });
+  expect(start).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(start);
+  expect(screen.getByRole("dialog", { name: "Discard these draft changes?" })).toBeVisible();
+  view.rerender(<PeoplePanel onLockChange={lock} disclosureAvailable />);
+  await waitFor(() => {
+    expect(start).not.toHaveAttribute("aria-disabled");
+  });
+  fireEvent.click(start);
+  const form = await screen.findByRole("dialog", { name: "Grant role" });
+  expect(form).toHaveTextContent("server-second");
+  expect(form).not.toHaveTextContent("server-first");
+});
+it("goes on with an unfinished form on the page of its account, with its name and control", async () => {
+  const preview = setupActorTargets(["people.grant", "people.disable"]);
+  actorRoute();
+  render(<PeoplePanel onLockChange={vi.fn()} disclosureAvailable />);
+  await expectBoundActor();
+  chooseRoleForReview();
+  act(() => {
+    navigate("/people");
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Continue current request" }));
+  expect(location.pathname).toBe(`/people/${firstActor.actor.actorId}`);
+  const form = await screen.findByRole("dialog", { name: "Grant role" });
+  await waitFor(() => {
+    expect(form).toHaveTextContent("server-first");
+  });
+  expect(form.querySelector('[value="CASE_READER"]')).toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
+  await waitFor(() => {
+    expect(preview).toHaveBeenCalledOnce();
+  });
+  expect(preview.mock.calls[0]![0].input).toMatchObject({
+    task: "people.grant",
+    binding: { kind: "PEOPLE", expectedRevision: 1, actorId: firstActor.actor.actorId },
+  });
 });

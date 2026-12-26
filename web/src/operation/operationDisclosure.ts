@@ -16,53 +16,34 @@ export const ownsDisclosure = (resource: DisclosedResource, identity: EffectIden
   resource.context.credential === identity.credential &&
   resource.context.target === identity.target;
 export const noFeedback = { notice: null, fieldErrors: {}, rejection: null } as const;
-/** A conflict shows facts of its own and is read again instead. */
-const feedbackToKeep = ({ notice, fieldErrors, rejection }: DisclosedResource) =>
-  notice === null || rejection?.kind === "CONFLICT" ? null : { notice, fieldErrors, rejection };
-export const invalidateResource = (
-  resource: DisclosedResource,
-  refused: boolean,
-): DisclosedResource => ({
+/** What a refused or erased case, or one of another requester, told this operation. */
+export const dropFacts = (resource: DisclosedResource): DisclosedResource => ({
   ...resource,
-  refused: resource.refused || refused,
-  revision: resource.revision + (refused ? 1 : 0),
+  revision: resource.revision + 1,
   read: null,
   review: null,
   receipt: null,
+  replied: null,
   caseObservation: null,
   conflict:
     resource.conflict === null ? null : { ...resource.conflict, diagnostic: null, latest: null },
   readNotice: null,
   ...noFeedback,
-  withheld: resource.withheld ?? feedbackToKeep(resource),
 });
-/** Nothing that a refused or erased case said about itself may return. */
-export const dropFeedback = (resource: DisclosedResource): DisclosedResource =>
-  resource.notice === null && resource.withheld === null
-    ? resource
-    : { ...resource, ...noFeedback, withheld: null };
-/** Access was confirmed again, so what a mask took away may return. */
-export const restoreDisclosure = (resource: DisclosedResource): DisclosedResource => ({
+/** Access was confirmed again after a refusal. What the refusal took away stays gone. */
+export const grant = (resource: DisclosedResource): DisclosedResource => ({
   ...resource,
-  ...resource.withheld,
-  withheld: null,
   refused: false,
   readNotice: null,
-});
-export const confirmDisclosure = (resource: DisclosedResource): DisclosedResource => ({
-  ...restoreDisclosure(resource),
-  confirmedContext: resource.context,
 });
 const readFailed = (
   resource: DisclosedResource,
   action: Readonly<{ notice: Notice; refused: boolean }>,
 ): DisclosedResource => ({
-  ...resource,
+  ...(action.refused ? dropFacts(resource) : { ...resource, revision: resource.revision + 1 }),
   read: null,
   readNotice: action.notice,
   refused: resource.refused || action.refused,
-  revision: resource.revision + 1,
-  ...(action.refused ? { ...noFeedback, withheld: null } : {}),
 });
 export const beginCaseRead = (
   resource: DisclosedResource,
@@ -77,18 +58,18 @@ export const admitCase = (
   resource: DisclosedResource,
   value: NonNullable<DisclosedResource["caseObservation"]>,
 ): DisclosedResource => ({
-  ...confirmDisclosure(resource),
+  ...grant(resource),
   caseObservation: value,
 });
 export const caseChanged = (
-  basis: OperationDraft["caseBasis"],
+  openedAt: OperationDraft["openedAt"],
   observed: DisclosedResource["caseObservation"],
 ): boolean =>
-  basis !== null &&
+  openedAt !== null &&
   observed !== null &&
-  observed.subject.caseId === basis.subject.caseId &&
-  (observed.subject.revision > basis.subject.revision ||
-    observed.subject.workRevision > basis.subject.workRevision);
+  observed.subject.caseId === openedAt.caseId &&
+  (observed.subject.revision > openedAt.revision ||
+    observed.subject.workRevision > openedAt.workRevision);
 
 export const beginConflictRead = (
   resource: DisclosedResource,
@@ -151,7 +132,10 @@ export const observeConflict = (
     return resource;
   }
   if (action.type === "CONFLICT_READ_FAILED") {
-    return readFailed(resource, action);
+    const failed = readFailed(resource, action);
+    return failed.conflict === null || !action.refused
+      ? failed
+      : { ...failed, conflict: { ...failed.conflict, refused: true } };
   }
   if (action.value.current.subject.caseId !== snapshot.target.caseId) {
     return readFailed(resource, {
@@ -162,10 +146,11 @@ export const observeConflict = (
   const observed = {
     ...snapshot,
     latest: action.value,
+    refused: false,
     erased: snapshot.erased || action.value.current.disclosure === "ERASED",
   };
   return {
-    ...confirmDisclosure(resource),
+    ...grant(resource),
     conflict: observed,
     caseObservation: conflictCase(observed),
     read: null,

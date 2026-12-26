@@ -39,6 +39,12 @@ const noticeAdmission = {
   importNames: ["openNotice"],
   message: "Use readerNotice or accessNotice, which also judge what was asked.",
 };
+/** A page may keep an opening through a mask because it can't show what is in it. */
+const openingAccess = {
+  group: ["**/operation/opening", "**/operation/opening.ts"],
+  importNames: ["openedWith"],
+  message: "Render OpenedEditor or OpenedWorkOperation, which show an opening under the lease.",
+};
 /** The type check guards useState, useRef and useReducer only. These keep values as well. */
 const otherStateHolders = {
   name: "react",
@@ -61,12 +67,22 @@ const restricted = (...patterns: object[]): NonNullable<Override["rules"]> => ({
 export const importPolicy: Override[] = [
   {
     files: ["src/**/*.ts", "src/**/*.tsx"],
+    rules: restricted(transportImport, privateRequest, noticeAdmission, openingAccess),
+  },
+  {
+    files: ["src/features/operation/useOpened.ts"],
     rules: restricted(transportImport, privateRequest, noticeAdmission),
   },
   {
     files: coordinatorFiles,
     excludeFiles: transportAdapters,
-    rules: restricted(transportImport, presentationImport, privateRequest, noticeAdmission),
+    rules: restricted(
+      transportImport,
+      presentationImport,
+      privateRequest,
+      noticeAdmission,
+      openingAccess,
+    ),
   },
   {
     files: ["src/api/**"],
@@ -76,6 +92,6 @@ export const importPolicy: Override[] = [
   { files: transportAdapters, rules: restricted(presentationImport) },
   {
     files: privateFactOwners,
-    rules: restricted(transportImport, presentationImport, noticeAdmission),
+    rules: restricted(transportImport, presentationImport, noticeAdmission, openingAccess),
   },
 ];

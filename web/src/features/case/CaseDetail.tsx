@@ -23,6 +23,7 @@ import { CaseActions } from "./CaseActions";
 import "./case.css";
 
 import { useCaseDisclosure } from "../../hooks/useCaseDisclosure";
+import { useEndpointCache } from "../../hooks/EndpointProvider";
 import { CaseFactRegions } from "./CaseFactRegions";
 import { CaseTitleStrip } from "./CaseTitleStrip";
 import { RegionView } from "../../ui/regions/RegionView";
@@ -36,13 +37,12 @@ type CaseDetailProps = {
         act: ActKind;
         onClose?: () => void;
         render: (
-          current: CurrentCase,
+          current: CurrentCase | null,
           revalidate: () => void,
           onUnavailable: () => void,
           available: boolean,
-          onObserved: (value: CurrentCase) => void,
+          onObserved: () => void,
           currentForEntry: boolean,
-          observedCase: CurrentCase | null,
         ) => ReactNode;
       }
     | undefined;
@@ -101,6 +101,7 @@ const CurrentFeedback = ({
 };
 
 const CurrentPresentation = ({
+  caseId,
   current,
   view,
   onChanged,
@@ -112,7 +113,9 @@ const CurrentPresentation = ({
   onAct,
 }: {
   timeline: ReactNode;
-  current: CurrentCase;
+  caseId: string;
+  /** Null while access is checked. The person's own input stays. */
+  current: CurrentCase | null;
   view: Screen | null;
   onChanged: () => void;
   disclosureAvailable: boolean;
@@ -122,6 +125,7 @@ const CurrentPresentation = ({
   onAct: CaseDetailProps["onAct"];
 }) => {
   const panels = useCaseWorkPanels({
+    caseId,
     current,
     onChanged,
     onLockChange: onMutationLockChange,
@@ -130,7 +134,7 @@ const CurrentPresentation = ({
     attachmentAuthoringAvailable,
   });
   const facts =
-    disclosureAvailable && view !== null ? (
+    current !== null && disclosureAvailable && view !== null ? (
       <CaseFactRegions
         current={current}
         view={view}
@@ -152,7 +156,7 @@ const CurrentPresentation = ({
           <div className="case-area-notes">{panels.notes}</div>
           <div className="case-area-attachments">{panels.attachments}</div>
         </div>
-        {view === null || !disclosureAvailable ? null : (
+        {current === null || view === null || !disclosureAvailable ? null : (
           <div className="case-area-related">
             <ScreenView
               view={view}
@@ -312,12 +316,14 @@ const UnavailableAct = ({
   );
 };
 const ignoreMutationLock = (_locked: boolean): void => undefined;
-const useRetainedCase = (lookup: CurrentCase | null) => {
-  const [retained, setRetained] = useState<CurrentCase | null>(null);
-  if (lookup !== null && lookup !== retained) {
-    setRetained(lookup);
+/** Which case the page has shown, so that its drafts and editors stay while access is checked. */
+const useShownCaseId = (lookup: CurrentCase | null) => {
+  const [shown, setShown] = useState<string | null>(null);
+  const caseId = lookup?.subject.caseId ?? shown;
+  if (caseId !== shown) {
+    setShown(caseId);
   }
-  return lookup ?? retained;
+  return caseId;
 };
 const useTimelineSelection = (access: string) => {
   const [selection, setSelection] = useState<{ access: string; value: TimelineFilter }>({
@@ -392,31 +398,6 @@ const caseReadPresentation = (
     );
   return timeline;
 };
-type OperationObservation = {
-  key: string;
-  document: CurrentCase;
-  workspaceBasis: HumanDocument | null;
-};
-const pageObservation = (
-  current: ReturnType<typeof useCaseDisclosure>,
-  disclosureAvailable: boolean,
-  operation: CaseDetailProps["operation"],
-  updated: OperationObservation | null,
-) => {
-  if (!disclosureAvailable) {
-    return null;
-  }
-  if (
-    updated !== null &&
-    updated.key === operation?.key &&
-    updated.workspaceBasis === current.value &&
-    current.value?.disclosure === "CURRENT"
-  ) {
-    return updated.document;
-  }
-  return current.value;
-};
-
 const OperationBanner = ({
   state,
   operation,
@@ -434,55 +415,44 @@ const OperationBanner = ({
 
 const OperationLayer = ({
   operation,
-  mounted,
+  current,
   availability,
   currentForEntry,
-  observedCase,
   revalidate,
   onUnavailable,
   onObserved,
 }: {
   operation: CaseDetailProps["operation"];
-  mounted: CurrentCase | null;
+  current: CurrentCase | null;
   availability: boolean;
   currentForEntry: boolean;
-  observedCase: CurrentCase | null;
   revalidate: () => void;
   onUnavailable: (key: string) => void;
-  onObserved: (observation: { key: string; document: CurrentCase }) => void;
+  onObserved: () => void;
 }) => {
-  if (operation === undefined || mounted === null) {
+  if (operation === undefined) {
     return null;
   }
   return operation.render(
-    mounted,
+    current,
     revalidate,
     () => {
       onUnavailable(operation.key);
     },
     availability,
-    (document) => {
-      onObserved({ key: operation.key, document });
-    },
+    onObserved,
     currentForEntry,
-    observedCase,
   );
 };
 
-const useCaseOperationObservation = (operation: CaseDetailProps["operation"]) => {
+const useUnavailableAct = (operation: CaseDetailProps["operation"]) => {
   const [unavailable, setUnavailable] = useState<string | null>(null);
-  const [updated, setUpdated] = useState<OperationObservation | null>(null);
-  if (updated !== null && updated.key !== operation?.key) {
-    setUpdated(null);
-  }
   if (unavailable !== null && unavailable !== operation?.key) {
     setUnavailable(null);
   }
   return {
     unavailableAct: unavailable === operation?.key ? operation.act : null,
-    updated,
     reportUnavailable: setUnavailable,
-    observe: setUpdated,
   };
 };
 
@@ -503,6 +473,11 @@ const operationIsAvailable = (
   lookup: CurrentCase | null,
 ) => available && !current.denied && (lookup !== null || current.loading);
 
+const currentForEntry = (
+  current: ReturnType<typeof useCaseDisclosure>,
+  lookup: CurrentCase | null,
+) => lookup !== null && !current.loading && !current.denied;
+
 const CaseDisclosure = ({
   target,
   onBack,
@@ -515,15 +490,15 @@ const CaseDisclosure = ({
   authoringAvailable = disclosureAvailable,
 }: CaseDetailProps) => {
   const current = useCaseDisclosure(target, disclosureAvailable);
-  const { unavailableAct, updated, reportUnavailable, observe } =
-    useCaseOperationObservation(operation);
+  const cache = useEndpointCache();
+  const { unavailableAct, reportUnavailable } = useUnavailableAct(operation);
   useCaseRefresh(reloadSignal, disclosureAvailable, current.loading, current.revalidate);
   const retainedNoteOffer = useRetainedNoteOffer(current.value, current.denied);
-  const state = pageObservation(current, disclosureAvailable, operation, updated);
+  const state = disclosureAvailable ? current.value : null;
   const historyAccess = state?.history ?? current.historyAccess;
   const timelineSelection = useTimelineSelection(historyAccess);
   const lookup = asCurrentCase(state);
-  const mounted = useRetainedCase(lookup);
+  const caseId = useShownCaseId(lookup);
   const timeline = caseReadPresentation(
     state,
     disclosureAvailable,
@@ -560,11 +535,12 @@ const CaseDisclosure = ({
         }}
       />
       <CaseNotices state={state} />
-      {mounted === null ? (
+      {caseId === null ? (
         timeline
       ) : (
         <CurrentPresentation
-          current={mounted}
+          caseId={caseId}
+          current={lookup}
           timeline={timeline}
           disclosureAvailable={lookup !== null}
           authoringAvailable={authoringAvailable && retainedNoteOffer}
@@ -577,14 +553,14 @@ const CaseDisclosure = ({
       )}
       <OperationLayer
         operation={operation}
-        mounted={mounted}
+        current={lookup}
         revalidate={current.revalidate}
         onUnavailable={reportUnavailable}
-        onObserved={(observation) => {
-          observe({ ...observation, workspaceBasis: current.value });
+        onObserved={() => {
+          // The editor read a newer case itself. The page behind it asks for its own answer.
+          void cache?.revalidate();
         }}
-        observedCase={asCurrentCase(current.value)}
-        currentForEntry={lookup !== null && !current.loading && !current.denied}
+        currentForEntry={currentForEntry(current, lookup)}
         availability={operationIsAvailable(disclosureAvailable, current, lookup)}
       />
     </Page>

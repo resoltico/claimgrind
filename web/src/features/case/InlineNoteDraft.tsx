@@ -238,8 +238,11 @@ const NoteDeparture = ({ state, draft }: { state: State; draft: Draft | null }) 
         return true;
       }
 
-      const display = cache.display();
-      if (state.draft !== null && target?.kind === "REFERENCE" && cache.admitsDisplay(display)) {
+      if (
+        state.draft !== null &&
+        target?.kind === "REFERENCE" &&
+        cache.admitsDisplay(cache.display())
+      ) {
         const routeRevision = routeRevisionSnapshot();
         const request = new AbortController();
         selection = request;
@@ -251,7 +254,8 @@ const NoteDeparture = ({ state, draft }: { state: State; draft: Draft | null }) 
           if (request.signal.aborted || routeRevision !== routeRevisionSnapshot()) {
             return;
           }
-          if (cache.admitsDisplay(display) && answer.read(observedCaseId) === draft.caseId) {
+          // Only two case IDs are compared, so a mask meanwhile changes nothing.
+          if (answer.read(observedCaseId) === draft.caseId) {
             proceed();
           } else {
             setPending({ draft, proceed });

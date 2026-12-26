@@ -43,6 +43,15 @@ it.each([
     ],
   ),
   ...[
+    "src/features/work/WorkOperation.tsx",
+    "src/hooks/new.ts",
+    "src/operation/useOperation.ts",
+  ].map((path) => [
+    path,
+    'import { openedWith } from "../../operation/opening"; openedWith();',
+    "Render OpenedEditor or OpenedWorkOperation",
+  ]),
+  ...[
     "import React from 'react'; React.useState();",
     "import * as React from 'react'; React.useOptimistic();",
     "import { Component } from 'react'; new Component();",
@@ -66,6 +75,14 @@ it.each([
 
 it.each([
   ["src/hooks/usePrivateAnswer.ts", request],
+  [
+    "src/features/operation/useOpened.ts",
+    'import { openedWith } from "../../operation/opening"; openedWith();',
+  ],
+  [
+    "src/features/work/New.tsx",
+    'import { Openings } from "../../operation/opening"; new Openings();',
+  ],
   ["src/api/attachments.ts", 'import { openNotice } from "./outcomes"; openNotice();'],
   [
     "src/features/work/New.tsx",

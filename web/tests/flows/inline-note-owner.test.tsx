@@ -122,54 +122,62 @@ it.each([
   expect(screen.getByRole("status").textContent).toBe("");
 });
 
-it("lets an authorized alias select an editor without replacing a dirty case draft", async () => {
-  const reference = "cc-55kw-ssj4-8hms-g1bh-73";
-  const prior = casePath(id);
-  navigate(prior, true);
-  const held = Promise.withResolvers<Response>();
-  const lookup = vi.fn<typeof globalThis.fetch>(() => held.promise);
-  vi.stubGlobal("fetch", lookup);
-  try {
-    render(
-      <EndpointProvider>
-        <InlineNoteDraftProvider owner={testWorkspaceIdentity}>
-          <Probe />
-        </InlineNoteDraftProvider>
-      </EndpointProvider>,
-    );
-    act(() => {
-      notes.edit(id, "unsent note");
-    });
-    const path = `${referencePath(reference)}/acts/party.update?partyId=10000000-0000-4000-8000-000000000002`;
-    act(() => {
-      navigate(path);
-    });
-    expect(location.pathname).toBe(prior);
-    expect(lookup).toHaveBeenCalledOnce();
-    expect(lookup.mock.calls[0]![0]).toBe("/api/case.get");
-    expect(JSON.parse(requestText(lookup.mock.calls[0]![1]?.body))).toEqual({
-      target: { kind: "REFERENCE", caseReference: reference },
-    });
-    await act(async () => {
-      held.resolve(
-        new Response(
-          JSON.stringify(
-            humanReadReply(
-              "case.get",
-              caseDocumentInput({ subject: { ...caseSubject, caseId: id } }, caseIdentityScreen),
-            ),
-          ),
-          { headers: { "Content-Type": "application/json" } },
-        ),
+it.each([{ masked: false }, { masked: true }])(
+  "lets an authorized alias select an editor without replacing a dirty case draft, masked=$masked",
+  async ({ masked }) => {
+    const reference = "cc-55kw-ssj4-8hms-g1bh-73";
+    const prior = casePath(id);
+    navigate(prior, true);
+    const held = Promise.withResolvers<Response>();
+    const lookup = vi.fn<typeof globalThis.fetch>(() => held.promise);
+    vi.stubGlobal("fetch", lookup);
+    try {
+      render(
+        <EndpointProvider>
+          <InlineNoteDraftProvider owner={testWorkspaceIdentity}>
+            <Probe />
+          </InlineNoteDraftProvider>
+        </EndpointProvider>,
       );
-      await held.promise;
-    });
-    await waitFor(() => {
-      expect(location.pathname + location.search).toBe(path);
-    });
-    expect(screen.getByRole("status")).toHaveTextContent("unsent note");
-    expect(screen.queryByRole("dialog")).toBeNull();
-  } finally {
-    vi.unstubAllGlobals();
-  }
-});
+      act(() => {
+        notes.edit(id, "unsent note");
+      });
+      const path = `${referencePath(reference)}/acts/party.update?partyId=10000000-0000-4000-8000-000000000002`;
+      act(() => {
+        navigate(path);
+      });
+      expect(location.pathname).toBe(prior);
+      expect(lookup).toHaveBeenCalledOnce();
+      expect(lookup.mock.calls[0]![0]).toBe("/api/case.get");
+      expect(JSON.parse(requestText(lookup.mock.calls[0]![1]?.body))).toEqual({
+        target: { kind: "REFERENCE", caseReference: reference },
+      });
+      if (masked) {
+        act(() => {
+          window.dispatchEvent(new Event("offline"));
+        });
+      }
+      await act(async () => {
+        held.resolve(
+          new Response(
+            JSON.stringify(
+              humanReadReply(
+                "case.get",
+                caseDocumentInput({ subject: { ...caseSubject, caseId: id } }, caseIdentityScreen),
+              ),
+            ),
+            { headers: { "Content-Type": "application/json" } },
+          ),
+        );
+        await held.promise;
+      });
+      await waitFor(() => {
+        expect(location.pathname + location.search).toBe(path);
+      });
+      expect(screen.getByRole("status")).toHaveTextContent("unsent note");
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);

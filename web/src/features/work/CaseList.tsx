@@ -23,6 +23,7 @@ import { CaseReassignment, type ReassignmentSelection } from "./worklist/CaseRea
 
 import { useRequesterContext, useCaseCreationControl } from "../../hooks/useRequesterContext";
 import { operationTask } from "../../protocol/taskCatalog";
+import { useOpenings } from "../../hooks/EndpointProvider";
 import { renderCatalogKey } from "../../presentation/messages";
 import { followLink } from "../../routing/followLink";
 import { NoticeView } from "../../presentation/Message";
@@ -366,10 +367,10 @@ const ReadyCaseList = ({
     rememberWorklist(worklistPath(query));
   }, [query]);
 
+  const openings = useOpenings();
   const [selection, setSelection] = useState<ReassignmentSelection | null>(null);
   const close = () => {
-    const id =
-      selection?.row.binding.target.kind === "ID" ? selection.row.binding.target.caseId : undefined;
+    const id = selection?.caseId;
     setSelection(null);
     requestAnimationFrame(() => {
       (
@@ -434,7 +435,20 @@ const ReadyCaseList = ({
           onSelect={onSelect}
           editing={selection !== null}
           reassign={(row) => {
-            setSelection({ row, readId: crypto.randomUUID() });
+            if (row.binding.target.kind === "ID") {
+              setSelection({
+                caseId: row.binding.target.caseId,
+                task: row.task,
+                readId: crypto.randomUUID(),
+                opening: openings.seal({
+                  current: null,
+                  affordance: row,
+                  prefill: {
+                    "field:responsibleActor": row.seeds["field:responsibleActor"] ?? "",
+                  },
+                }),
+              });
+            }
           }}
         />
         <WorklistFeedback page={page} action={primary} />
@@ -446,9 +460,6 @@ const ReadyCaseList = ({
           disclosureAvailable={disclosureAvailable}
           close={close}
           onLockChange={onMutationLockChange}
-          refused={() => {
-            void page.load(null);
-          }}
           recorded={close}
         />
       )}
@@ -483,14 +494,14 @@ const AvailableCaseList = (props: Props) => {
       document.getElementById("case-list-title")?.focus();
     }
   }, [admission]);
-  if (context === null) {
-    return null;
-  }
   if (admission.kind === "invalid") {
     return <CaseSelectionRecovery key={search} admission={admission} />;
   }
   const query = admission.selection;
   if (Object.keys(query).length === 0) {
+    if (context === null) {
+      return null;
+    }
     const cases = context.links.find(
       (named) => named.rel === "VIEW" && named.link.endpoint === apiEndpoints.caseList,
     );

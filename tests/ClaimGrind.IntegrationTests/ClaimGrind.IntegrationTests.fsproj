@@ -16,6 +16,7 @@
     <Compile Include="Operations/OperationStorageTests.fs" />
     <Compile Include="Operations/OperationReadTests.fs" />
     <Compile Include="Server/RepresentationDispatchTests.fs" />
+    <Compile Include="Operations/RepeatedReviewTests.fs" />
     <Compile Include="Operations/ExpiryFrontierPostgresTests.fs" />
     <Compile Include="Operations/ExpiryConfirmationTests.fs" />
     <Compile Include="Administration/CheckpointAdministrationTests.fs" />

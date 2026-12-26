@@ -16,6 +16,10 @@
 - Closing a dialog opened from another within half a second returns keyboard focus to its button; opening a dialog now focuses its title, and opening a calendar the chosen day or today.
 - The filter panel of the case and reminder lists stays open, with its choices, when it is opened before the list has finished loading.
 - A page whose loading ends late, such as with a slow image, keeps its facts instead of blanking and reading them all a second time.
+- Pages renew private facts before their 15 seconds end instead of blanking; a failed refresh keeps the rows until then and says so ([details](docs/web-ui.md#lifetime-of-private-views)).
+- An open editor keeps its text, focus and step while access is checked; an open review returns if nothing in it changed ([details](docs/web-ui.md#lifetime-of-private-views)).
+- Confirming a discard while the page checks access no longer opens a form that cannot go on; it waits for the check and keeps the chosen account and action.
+- "Continue current request" on the accounts list opens the unfinished form on its account's page, with the name, the entries and a working review.
 
 ### Contributors
 

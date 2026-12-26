@@ -63,8 +63,8 @@ const Probe = () => {
   );
 };
 it("refreshes date-dependent reads on focus and server-day changes without polling or work.overview", async () => {
-  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
-  vi.setSystemTime(new Date("2031-06-15T12:00:00Z"));
+  // The wall clock stays real: moving it a minute would also end the display lease.
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   let advanced = false;
   const fetch = vi.fn((url: string) => {
     expect(url).toBe("/api/case.list");
@@ -129,7 +129,7 @@ const PageProbe = () => {
   );
 };
 it("refreshes completed paginated rows on focus and business-date invalidation without polling", async () => {
-  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   let advanced = false;
   const fetch = vi
     .fn<typeof globalThis.fetch>()

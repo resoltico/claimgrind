@@ -13,6 +13,8 @@ import type { HumanReadReply, OperationTaskDefinition, PresentedValue } from "@c
 type Props = Omit<TypedFieldProps, "field"> & {
   metadata: { labelId: string; hintId: string | null };
   caseId: string;
+  /** The choices are hidden while access is checked; the control keeps its place and focus. */
+  checking?: boolean;
   retainedChoice?: { value: string; labelId: string };
   lookup: NonNullable<OperationTaskDefinition["inputs"][number]["choicesFrom"]>;
 };
@@ -85,7 +87,34 @@ const LookupFeedback = ({ result }: { result: LookupResult }) => {
 
 const lookupUnavailable = (result: LookupResult, options: ReadonlyArray<unknown>) =>
   result.loading || result.page === null || options.length === 0;
-const LookupChoices = ({ caseId, lookup, ...props }: Props) => {
+const lookupOptions = (
+  p: ReturnType<typeof usePresentation>,
+  items: LookupPage["items"],
+  { retainedChoice: retained, optional }: Pick<Props, "retainedChoice" | "optional">,
+) => {
+  const options = items.map((item) => ({
+    value: item.value,
+    label: renderCatalogKey(
+      p,
+      item.label.messageId,
+      Object.fromEntries(
+        item.label.arguments.map(({ key, value: argument }) => [key, choiceArgument(p, argument)]),
+      ),
+    ),
+  }));
+  if (
+    retained !== undefined &&
+    retained.value !== "" &&
+    !options.some((option) => option.value === retained.value)
+  ) {
+    options.unshift({ value: retained.value, label: renderCatalogKey(p, retained.labelId) });
+  }
+  if (optional === true) {
+    options.unshift({ value: "", label: p.text("label.notRecorded") });
+  }
+  return options;
+};
+const LookupChoices = ({ caseId, lookup, checking = false, ...props }: Props) => {
   const p = usePresentation();
   const input = useCallback(
     (cursor: string | null) => ({
@@ -100,29 +129,12 @@ const LookupChoices = ({ caseId, lookup, ...props }: Props) => {
     input,
     choices,
   );
-  const { metadata, inputName, disabled, error, optional, value, onChange, sharedErrorId } = props;
+  const { metadata, inputName, disabled, error, value, onChange, sharedErrorId } = props;
   const errorId = sharedErrorId ?? `field-${inputName}-error`;
-  const options = result.items.map((item) => ({
-    value: item.value,
-    label: renderCatalogKey(
-      p,
-      item.label.messageId,
-      Object.fromEntries(
-        item.label.arguments.map(({ key, value: argument }) => [key, choiceArgument(p, argument)]),
-      ),
-    ),
-  }));
-  const retained = props.retainedChoice;
-  if (
-    retained !== undefined &&
-    retained.value !== "" &&
-    !options.some((option) => option.value === retained.value)
-  ) {
-    options.unshift({ value: retained.value, label: renderCatalogKey(p, retained.labelId) });
-  }
-  if (optional === true) {
-    options.unshift({ value: "", label: p.text("label.notRecorded") });
-  }
+  const describedBy = [error === undefined ? undefined : errorId, props.readOnlyReason]
+    .filter((id) => id !== undefined)
+    .join(" ");
+  const options = lookupOptions(p, result.items, props);
   return (
     <FieldGroup>
       <div className="text-field lookup-input">
@@ -134,13 +146,14 @@ const LookupChoices = ({ caseId, lookup, ...props }: Props) => {
             value === "" || result.page === null ? "" : p.text("label.choiceNotListed")
           }
           invalid={error !== undefined}
-          {...(error === undefined ? {} : { describedBy: errorId })}
+          {...(describedBy === "" ? {} : { describedBy })}
           options={options}
           description={metadata.hintId === null ? undefined : renderCatalogKey(p, metadata.hintId)}
-          disabled={disabled || lookupUnavailable(result, options)}
+          readOnly={checking}
+          disabled={disabled || (!checking && lookupUnavailable(result, options))}
           onChange={onChange}
         />
-        <LookupFeedback result={result} />
+        {checking ? null : <LookupFeedback result={result} />}
         {error === undefined ? null : (
           <p id={errorId} role="alert">
             <NoticeView value={error} />

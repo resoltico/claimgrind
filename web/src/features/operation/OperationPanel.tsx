@@ -1,3 +1,4 @@
+import { localNotice } from "../../protocol/notices";
 import { recommendedActions } from "@contracts/client";
 import { TechnicalDetails } from "../../ui/TechnicalDetails";
 import { useCompact } from "../../hooks/useCompact";
@@ -13,7 +14,7 @@ import { Button } from "../../ui/Button";
 import { renderCatalogKey } from "../../presentation/messages";
 import { ConflictChanges } from "./ConflictChanges";
 import { IdentifierValue } from "../../components/IdentifierValue";
-import { useCallback, useEffect, useRef, useId, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useId, useState, type ReactNode } from "react";
 import { usePresentation } from "../../presentation/context";
 import { NoticeView } from "../../presentation/Message";
 import { CopyValue } from "../../components/CopyValue";
@@ -138,13 +139,15 @@ type Props = Omit<OperationFormProps, "onAct" | "model"> & {
 };
 type DiscardProps = {
   model: OperationModel;
+  /** Whether the action that the person wants instead can start now. */
+  canStart?: boolean;
   onClose?: () => void;
 };
 type DialogProps = DiscardProps & {
   pending: string | null;
   setPending: (kind: string | null) => void;
 };
-const DiscardDialog = ({ model, onClose, pending, setPending }: DialogProps) => {
+const DiscardDialog = ({ model, canStart = true, onClose, pending, setPending }: DialogProps) => {
   const p = usePresentation();
   let description = "ui.changeActDescription" as
     "ui.changeActDescription" | "ui.discardUnknownDescription" | "ui.leaveDraftDescription";
@@ -169,7 +172,11 @@ const DiscardDialog = ({ model, onClose, pending, setPending }: DialogProps) => 
       <button
         type="button"
         disabled={model.busy}
+        aria-disabled={!canStart || undefined}
         onClick={() => {
+          if (!canStart) {
+            return;
+          }
           model.discard(
             model.priorUncertain,
             pending === "LEAVE" || pending === null ? undefined : pending,
@@ -230,6 +237,19 @@ const UnavailableDisclosure = ({
     </section>
   );
 };
+/** The editor keeps its place and the person's entries. Its facts return with the next answer. */
+const CheckingAccess = ({ model, id }: { model: OperationModel; id: string }) => {
+  const p = usePresentation();
+  return (
+    <section role="status" id={id}>
+      {model.notice === null ? (
+        <p>{p.text(model.canRevalidateCase ? "ui.loadingCurrentCase" : "ui.loading")}</p>
+      ) : (
+        <NoticeView value={model.notice} />
+      )}
+    </section>
+  );
+};
 const requestClose = (model: OperationModel, onClose: Props["onClose"]) => {
   if (model.busy) {
     return;
@@ -264,6 +284,9 @@ const EnterOperation = (props: Props) => {
   const p = usePresentation();
   const { model } = props;
   const requestChange = (kind: string) => {
+    if (model.masked) {
+      return;
+    }
     if (model.protectsIntent) {
       model.requestDiscard(kind);
     } else {
@@ -304,6 +327,41 @@ const hasCurrentDisclosure = (model: OperationModel, available = true) =>
   !model.disclosureRefused &&
   !model.contextChanged &&
   model.disclosureCurrent;
+const RecordedNotice = ({
+  model,
+  notice,
+}: {
+  model: OperationModel;
+  notice: NonNullable<OperationModel["notice"]>;
+}) => {
+  const p = usePresentation();
+  const operationId = model.prepared?.input.operationId;
+  return (
+    <>
+      <p role="status">
+        <NoticeView value={notice} />
+      </p>
+      {model.ownerVerified && operationId !== undefined ? (
+        <OperationMetadata
+          metadata={[{ label: p.fieldLabel("operationId"), value: operationId, identifier: true }]}
+        />
+      ) : null}
+    </>
+  );
+};
+/** Takes the place of a form whose entry no longer offers the action. */
+const WithdrawnOperation = () => {
+  const reason = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    // The focused field left with the form.
+    reason.current?.focus();
+  }, []);
+  return (
+    <p role="alert" tabIndex={-1} ref={reason}>
+      <NoticeView value={localNotice("resourceUnavailable")} />
+    </p>
+  );
+};
 const OperationSurface = ({
   props,
   review,
@@ -312,28 +370,18 @@ const OperationSurface = ({
   review: { body: ReactNode; actions: ReactNode } | null;
 }) => {
   const { model, disclosureAvailable = true } = props;
-  const p = usePresentation();
+  const checkingId = useId();
   if (model.phase === "RECORDED" && model.notice !== null) {
-    const operationId = model.prepared?.input.operationId;
-    return (
-      <>
-        <p role="status">
-          <NoticeView value={model.notice} />
-        </p>
-        {model.ownerVerified && operationId !== undefined ? (
-          <OperationMetadata
-            metadata={[
-              { label: p.fieldLabel("operationId"), value: operationId, identifier: true },
-            ]}
-          />
-        ) : null}
-      </>
-    );
+    return <RecordedNotice model={model} notice={model.notice} />;
   }
   if (model.priorUncertain) {
     return <UnknownOperation model={model} />;
   }
-  if (!hasCurrentDisclosure(model, disclosureAvailable)) {
+  if (model.withdrawn) {
+    return <WithdrawnOperation />;
+  }
+  const painted = hasCurrentDisclosure(model, disclosureAvailable);
+  if (!painted && !model.masked) {
     return (
       <UnavailableDisclosure
         model={model}
@@ -342,7 +390,12 @@ const OperationSurface = ({
       />
     );
   }
-  return review === null ? <EnterOperation {...props} /> : review.body;
+  return (
+    <>
+      {painted ? null : <CheckingAccess model={model} id={checkingId} />}
+      {review === null ? <EnterOperation {...props} checkingId={checkingId} /> : review.body}
+    </>
+  );
 };
 const useFieldSelection = (editorIdentity: string) => {
   const selection = useRef<{
@@ -422,6 +475,7 @@ const OperationSteps = ({ model }: { model: OperationModel }) => {
   const p = usePresentation();
   if (
     model.priorUncertain ||
+    model.withdrawn ||
     !["EDITING", "PREVIEWING", "REVIEWING", "PREPARING", "SUBMITTING"].includes(model.phase)
   ) {
     return null;
@@ -481,7 +535,8 @@ const OperationFooter = ({
   if (
     model.phase === "RECORDED" ||
     model.priorUncertain ||
-    !hasCurrentDisclosure(model, disclosureAvailable)
+    model.withdrawn ||
+    !(model.masked || hasCurrentDisclosure(model, disclosureAvailable))
   ) {
     return (
       <Button variant="secondary" isDisabled={model.busy} onPress={close}>
@@ -517,8 +572,8 @@ const operationVisible = (
     !paused &&
     open &&
     model.pendingDiscard === null &&
-    model.ownerVerified &&
-    (disclosureAvailable || model.priorUncertain || recordedNotice) &&
+    (model.ownerVerified || model.masked) &&
+    (disclosureAvailable || model.masked || model.priorUncertain || recordedNotice) &&
     (!recorded || recordedNotice)
   );
 };
@@ -526,7 +581,9 @@ const reviewVisible = (model: OperationModel, visible: boolean, offered: Readonl
   visible && model.review !== null && model.notice === null && offered.includes(model.entry.kind);
 const useCompletionAnchor = ({ model, disclosureAvailable, completionAnchor }: Props) => {
   const compact = useCompact();
-  return compact || model.priorUncertain || !hasCurrentDisclosure(model, disclosureAvailable)
+  return compact ||
+    model.priorUncertain ||
+    !(model.masked || hasCurrentDisclosure(model, disclosureAvailable))
     ? undefined
     : completionAnchor;
 };
@@ -542,7 +599,17 @@ const EditorEntryFacts = ({ props }: { props: Props }) => {
   return <Entries entries={props.entryFacts} timeZone={props.current.basis.observation.timeZone} />;
 };
 
-export const OperationPanel = (props: Props) => {
+/** What the last answer offered. While access is checked no answer says otherwise. */
+const useOffered = ({ model, offered }: Props) => {
+  const [settled, setSettled] = useState(offered);
+  if (!model.masked && JSON.stringify(settled) !== JSON.stringify(offered)) {
+    setSettled(offered);
+  }
+  return model.masked ? settled : offered;
+};
+
+export const OperationPanel = (supplied: Props) => {
+  const props = { ...supplied, offered: useOffered(supplied) };
   const { model, disclosureAvailable = true, open = true } = props;
   const p = usePresentation();
   const formId = useId();
@@ -553,6 +620,7 @@ export const OperationPanel = (props: Props) => {
     model.reviewIdentity ?? null,
     reviewVisible(model, visible, props.offered),
     model.phase === "EDITING",
+    model.masked,
   );
   const recorded = model.phase === "RECORDED";
   const selection = useFieldSelection(JSON.stringify([model.task.id, model.bindingSource]));

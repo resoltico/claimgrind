@@ -38,6 +38,8 @@ const PeopleEditor = () => {
       actorId: "10000000-0000-4000-8000-000000000001",
     }),
     current: null,
+    observedCase: null,
+    selectedPerson: { actorId: "10000000-0000-4000-8000-000000000001", observed: true },
     credential,
     prefill: {
       "input:principal.kind": principal.kind,
@@ -97,6 +99,7 @@ it.each(["CASE", "PEOPLE"] as const)(
         <OperationEditor
           definition={productMetadata}
           current={current}
+          observedCase={current}
           initialAct="case.close"
           onClose={noLock}
           onCommitted={noLock}

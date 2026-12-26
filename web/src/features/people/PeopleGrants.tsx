@@ -10,6 +10,9 @@ import { useCallback, useEffect, type ReactNode } from "react";
 import type { OpenNotice } from "../../protocol/notices";
 
 import { useEndpointPage } from "../../hooks/useEndpointPage";
+import { PrivateAnswer } from "../../hooks/usePrivateAnswer";
+import { useEndpointCache } from "../../hooks/EndpointProvider";
+import type { ClockReading } from "../../hooks/displayLease";
 import { NoticeView } from "../../presentation/Message";
 import { usePresentation } from "../../presentation/context";
 import { PresentedValue } from "../../components/PresentedValue";
@@ -26,6 +29,8 @@ export type RevocationControl = OperationAffordance;
 const grantPage = (
   response: ServiceResponse<typeof apiEndpoints.peopleGrants>,
   actorId: string,
+  sent: ClockReading,
+  display: number,
 ) => {
   if (response.outcome.kind !== "SUCCEEDED") {
     return null;
@@ -47,6 +52,7 @@ const grantPage = (
     disclosure: document.disclosure,
     basis: document.basis.observation,
     document,
+    answer: new PrivateAnswer(document, sent, display),
   };
 };
 type GrantPage = NonNullable<ReturnType<typeof grantPage>>;
@@ -54,7 +60,7 @@ type Props = {
   actorId: string;
   onBack: () => void;
   onDisclosureRefused: (notice?: OpenNotice) => void;
-  onActor?: ((document: PersonDocument) => void) | undefined;
+  onActor?: ((answer: PrivateAnswer<PersonDocument>) => void) | undefined;
   open?: boolean;
   actions?: ReactNode;
   onRevoke?: ((grant: RevocationControl) => void) | undefined;
@@ -62,13 +68,15 @@ type Props = {
 const continuationKey = (page: GrantPage) =>
   JSON.stringify([page.document.disclosure, page.document.actions]);
 const useActorGrants = (actorId: string, onDisclosureRefused: Props["onDisclosureRefused"]) => {
+  const cache = useEndpointCache();
   const input = useCallback(
     (cursor: string | null) => ({ actorId, ...(cursor === null ? {} : { cursor }), limit: 50 }),
     [actorId],
   );
   const select = useCallback(
-    (response: ServiceResponse<typeof apiEndpoints.peopleGrants>) => grantPage(response, actorId),
-    [actorId],
+    (response: ServiceResponse<typeof apiEndpoints.peopleGrants>, sent: ClockReading) =>
+      grantPage(response, actorId, sent, cache?.display() ?? 0),
+    [actorId, cache],
   );
   return useEndpointPage<typeof apiEndpoints.peopleGrants, RegionRow, GrantPage>(
     apiEndpoints.peopleGrants,
@@ -198,6 +206,14 @@ const PersonAccountFacts = ({
       {...(countLink === undefined ? {} : { countLink })}
     />
   );
+const PersonTitle = ({ caption, timeZone }: { caption: Value | undefined; timeZone: string }) => {
+  const p = usePresentation();
+  return caption === undefined ? (
+    p.text("label.account")
+  ) : (
+    <PresentedValue value={caption} timeZone={timeZone} avatar />
+  );
+};
 export const PeopleGrants = ({
   actorId,
   onBack,
@@ -211,23 +227,18 @@ export const PeopleGrants = ({
   const settings = useSettingsDetour();
   const page = useActorGrants(actorId, onDisclosureRefused);
   const document = page.page?.document ?? null;
+  const answer = page.page?.answer ?? null;
   useEffect(() => {
-    if (document !== null) {
-      onActor?.(document);
+    if (answer !== null) {
+      onActor?.(answer);
     }
-  }, [document, onActor]);
+  }, [answer, onActor]);
   const { caption, body } = accountPresentation(page.views.at(-1)?.view);
   const zone = page.page?.basis.timeZone ?? "UTC";
   const countLink = responsibilityLink(document);
   return (
     <WorkDialog
-      title={
-        caption === undefined ? (
-          p.text("label.account")
-        ) : (
-          <PresentedValue value={caption} timeZone={zone} avatar />
-        )
-      }
+      title={<PersonTitle caption={caption} timeZone={zone} />}
       identity={<PersonAccountFacts body={body} timeZone={zone} countLink={countLink} />}
       closeLabel={p.text("ui.close")}
       headerEnd={

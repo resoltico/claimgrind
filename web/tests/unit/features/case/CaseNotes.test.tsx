@@ -82,6 +82,7 @@ it("renders Core note text without history access and binds removal to the suppl
   const remove = vi.fn();
   render(
     <CaseNotes
+      caseId={view.subject.caseId}
       current={view}
       editing={false}
       onAdd={vi.fn()}
@@ -111,6 +112,7 @@ it("keeps the composed text exact for shared review and obeys current permission
   const user = userEvent.setup();
   const result = render(
     <CaseNotes
+      caseId={view.subject.caseId}
       current={view}
       editing={false}
       onAdd={add}
@@ -134,6 +136,7 @@ it("keeps the composed text exact for shared review and obeys current permission
   );
   result.rerender(
     <CaseNotes
+      caseId={view.subject.caseId}
       current={{
         ...view,
         actions: [],
@@ -188,6 +191,7 @@ it("refreshes the case when the first expanded notes page reports erasure", asyn
   const refused = vi.fn();
   render(
     <CaseNotes
+      caseId={view.subject.caseId}
       current={view}
       editing={false}
       onAdd={vi.fn()}

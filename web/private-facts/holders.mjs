@@ -1,7 +1,7 @@
-const openingCopy =
-  "An editor keeps what it opened with. The current answer beside it masks the page.";
 const listPages = "useEndpointPage registers its pages with the display lease and renews them.";
 const operation = "useOperation registers the answers it shows with the display lease.";
+const opening =
+  "Names what an editor was opened with. The endpoint cache holds the facts and releases them.";
 const recovery = "RecoveryContext registers the answers it shows with the display lease.";
 
 /**
@@ -12,13 +12,11 @@ export const privateFactHolders = {
   "src/features/case/CaseAttachments.tsx": {
     retainedPreview: "A file on show. useUnrenewedFacts closes it at its deadline.",
   },
-  "src/features/case/CaseDetail.tsx": { retained: openingCopy, updated: openingCopy },
-  "src/features/case/useCaseWorkPanels.tsx": { editor: openingCopy },
-  "src/features/people/usePeopleTarget.ts": { snapshot: openingCopy },
-  "src/features/work/CaseList.tsx": { selection: openingCopy },
-  "src/features/work/ReminderQueueWork.tsx": { parent: openingCopy, selection: openingCopy },
-  "src/features/work/worklist/CaseReassignment.tsx": { parent: openingCopy },
-  "src/shell/RoutedContent.tsx": { opened: openingCopy },
+  "src/features/case/useCaseWorkPanels.tsx": { editor: opening },
+  "src/features/work/CaseList.tsx": { selection: opening },
+  "src/features/work/ReminderQueueWork.tsx": { opening, selection: opening },
+  "src/features/work/worklist/CaseReassignment.tsx": { opening },
+  "src/features/work/WorkOperation.tsx": { renewed: opening },
   "src/hooks/useEndpoint.ts": {
     refreshRequest: "How to ask again. It returns the answer to the cache, which holds it.",
   },
@@ -30,6 +28,7 @@ export const privateFactHolders = {
     requestedReview: operation,
   },
   "src/recovery/RecoveryContext.tsx": { view: recovery, viewRef: recovery },
+  "src/shell/RoutedContent.tsx": { opened: opening },
   "src/shell/ViewModule.tsx": {
     state: "The code of a view that is loaded on demand. It is generic in the view's properties.",
   },

@@ -7,12 +7,17 @@ import type { ActKind } from "./metadata";
 export type OperationEditorProps = {
   affordance?: OperationAffordance;
   definition: ProductMetadata;
+  /** The case that the page opened. It stays known when `current` is released. */
+  caseId?: string | null;
   current: CurrentCase | null;
-  observedCase?: CurrentCase | null | undefined;
+  /** The case's current answer. Without one, nothing about the case is painted. */
+  observedCase: CurrentCase | null;
   initialAct: ActKind;
   prefill?: FormValues;
   entryFacts?: ReadonlyArray<PresentedEntry> | undefined;
   autoReview?: boolean;
+  /** The entry was read again and no longer offers the action. */
+  withdrawn?: boolean;
   binding?: OperationBinding;
   disclosureAvailable?: boolean;
   onCaseObserved?: (current: CurrentCase) => void;

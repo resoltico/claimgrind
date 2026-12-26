@@ -228,7 +228,8 @@ it.each([false, true])(
       expect(screen.queryByText(listPrincipal())).toBeNull();
     }
     expect(screen.queryByRole("option")).toBeNull();
-    expect(listing).toHaveBeenCalledTimes(2);
+    // A list that is refused for the first time has every view asked once more.
+    expect(listing).toHaveBeenCalledTimes(retainsRead ? 2 : 3);
   },
 );
 it("aborts prior people reads and ignores their late completion after an uncertain dispatch refusal", async () => {
@@ -295,18 +296,23 @@ const revalidatingReads = async () => {
   await waitFor(() => {
     expect(listing).toHaveBeenCalledTimes(2);
   });
-  return { context, listing, finishContext, finishListing };
+  return {
+    context,
+    listing,
+    finishContext: (value: Awaited<ReturnType<typeof service.context>>) => finishContext?.(value),
+    finishListing: (value: Awaited<ReturnType<typeof service.peopleList>>) =>
+      finishListing?.(value),
+  };
 };
 it("keeps discard actionable when readonly restoration completes during a pointer press", async () => {
   const { finishContext, finishListing } = await revalidatingReads();
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Continue current request" }));
   const discard = screen.getAllByRole("button", { name: "Close" })[0]!;
   expect(discard).not.toBeDisabled();
   await user.pointer({ target: discard, keys: "[MouseLeft>]" });
   await finishRead(() => {
-    finishContext?.(emptyOffers());
-    finishListing?.(success("people.list"));
+    finishContext(emptyOffers());
+    finishListing(success("people.list"));
   });
   expect(screen.getAllByRole("button", { name: "Close" })[0]).toBe(discard);
   await user.pointer({ keys: "[/MouseLeft]" });
@@ -321,9 +327,9 @@ it.each(["context", "listing"] as const)(
     const { context, listing, finishContext, finishListing } = await revalidatingReads();
     await finishRead(() => {
       if (first === "context") {
-        finishContext?.(success("context"));
+        finishContext(success("context"));
       } else {
-        finishListing?.(success("people.list"));
+        finishListing(success("people.list"));
       }
     });
     if (first === "listing") {
@@ -331,31 +337,40 @@ it.each(["context", "listing"] as const)(
     }
     await finishRead(() => {
       if (first === "context") {
-        finishListing?.(refused());
+        finishListing(refused());
       } else {
-        finishContext?.(refused());
+        finishContext(refused());
       }
     });
     expect(screen.queryByText(listPrincipal())).toBeNull();
-    expect(context).toHaveBeenCalledTimes(2);
-    expect(listing).toHaveBeenCalledTimes(2);
+    // What was refused now is refused for the first time, so every view is asked once more.
+    await waitFor(() => {
+      expect(context).toHaveBeenCalledTimes(3);
+      expect(listing).toHaveBeenCalledTimes(3);
+    });
+    await finishRead(() => {
+      finishContext(refused());
+      finishListing(refused());
+    });
+    expect(screen.queryByText(listPrincipal())).toBeNull();
+    expect(context).toHaveBeenCalledTimes(3);
+    expect(listing).toHaveBeenCalledTimes(3);
     expect(screen.queryByText("synthetic-authored")).toBeNull();
     expect(screen.queryByRole("option")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => {
-      expect(listing).toHaveBeenCalledTimes(3);
+      expect(listing).toHaveBeenCalledTimes(4);
     });
-    expect(context).toHaveBeenCalledTimes(3);
+    expect(context).toHaveBeenCalledTimes(4);
   },
 );
 it.each(["context", "listing"] as const)(
-  "brings the account editor back only after both reads were granted, first %s",
+  "brings the editor of a new account back once the requester's own answer offers it, first %s",
   async (first) => {
     const { finishContext, finishListing } = await revalidatingReads();
-    await userEvent.click(screen.getByRole("button", { name: "Continue current request" }));
     const grants = [
-      () => finishContext?.(success("context")),
-      () => finishListing?.(success("people.list")),
+      () => finishContext(success("context")),
+      () => finishListing(success("people.list")),
     ];
     const [one, other] = first === "context" ? grants : grants.toReversed();
     const authored = () => document.querySelector('[name="input:principal.subject"]');
@@ -363,10 +378,65 @@ it.each(["context", "listing"] as const)(
     await finishRead(() => {
       one?.();
     });
-    expect(authored()).toBeNull();
+    if (first === "listing") {
+      expect(authored()).toBeNull();
+    } else {
+      expect(authored()).toHaveValue("synthetic-authored");
+    }
     await finishRead(() => {
       other?.();
     });
+    await waitFor(() => {
+      expect(authored()).toHaveValue("synthetic-authored");
+    });
+  },
+);
+it.each(["context", "listing"] as const)(
+  "brings a new account's form back after a refused list only once both reads were granted, first %s",
+  async (first) => {
+    type Reply<K extends "context" | "people.list"> = ApiResult<ServiceResponse<K>>;
+    const requesterAgain = Promise.withResolvers<Reply<"context">>();
+    const listAgain = Promise.withResolvers<Reply<"people.list">>();
+    const context = mockEndpoint("context").mockResolvedValue(success("context"));
+    const listing = mockEndpoint("people.list").mockResolvedValueOnce(success("people.list"));
+    let refresh = () => undefined as void;
+    render(
+      <TestSession>
+        <DisclosureRefreshDriver
+          capture={(invalidate) => {
+            refresh = invalidate;
+          }}
+        />
+        <PeoplePanel onLockChange={vi.fn()} />
+      </TestSession>,
+    );
+    await screen.findByText(listPrincipal());
+    await author();
+    const authored = () => document.querySelector('[name="input:principal.subject"]');
+    listing.mockImplementationOnce(() => {
+      context.mockReturnValue(requesterAgain.promise);
+      return Promise.resolve(refused());
+    });
+    listing.mockReturnValue(listAgain.promise);
+    act(() => {
+      refresh();
+    });
+    await waitFor(() => {
+      expect(listing).toHaveBeenCalledTimes(3);
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Continue current request" }));
+    const grants = [
+      () => {
+        requesterAgain.resolve(success("context"));
+      },
+      () => {
+        listAgain.resolve(success("people.list"));
+      },
+    ];
+    for (const grant of first === "context" ? grants : grants.toReversed()) {
+      expect(authored()).toBeNull();
+      await finishRead(grant);
+    }
     await waitFor(() => {
       expect(authored()).toHaveValue("synthetic-authored");
     });
@@ -439,6 +509,20 @@ it.each([
       // People workspace; its ensuing refusal revalidation remains bounded.
       expect(context).toHaveBeenCalledTimes(reviewed && !returned ? 2 : 4);
     });
+    const refusedForm = screen.queryByRole("dialog");
+    if (refusedForm !== null) {
+      // The form whose own request was refused stays open with the reason.
+      expect(within(refusedForm).getByText(/you do not have access to it/u)).toBeVisible();
+      await user.click(within(refusedForm).getAllByRole("button", { name: "Close" })[0]!);
+      await user.click(screen.getByRole("button", { name: "Keep editing" }));
+      await user.click(
+        within(screen.getByRole("dialog")).getAllByRole("button", { name: "Close" })[0]!,
+      );
+      await user.click(
+        within(screen.getByRole("dialog")).getByRole("button", { name: "Discard and leave" }),
+      );
+      expect(screen.queryByRole("dialog")).toBeNull();
+    }
     expect(screen.getByRole("button", { name: /^Account(?: · |$)/u })).not.toBeDisabled();
     expect(screen.getByRole("link", { name: /^Cases(?: \d+)?$/u })).not.toHaveAttribute(
       "aria-disabled",
@@ -446,10 +530,12 @@ it.each([
     );
     // Leaving the area requests discard through the global navigation boundary,
     // even when current disclosure has removed the operation dialog entirely.
-    await user.click(screen.getByRole("link", { name: /^Cases(?: \d+)?$/u }));
-    await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Discard and leave" }),
-    );
+    if (refusedForm === null) {
+      await user.click(screen.getByRole("link", { name: /^Cases(?: \d+)?$/u }));
+      await user.click(
+        within(screen.getByRole("dialog")).getByRole("button", { name: "Discard and leave" }),
+      );
+    }
     expect(screen.getByRole("button", { name: /^Account(?: · |$)/u })).not.toBeDisabled();
     expect(screen.getByRole("link", { name: /^Cases(?: \d+)?$/u })).not.toHaveAttribute(
       "aria-disabled",

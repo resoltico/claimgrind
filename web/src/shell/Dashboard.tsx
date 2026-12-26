@@ -437,7 +437,8 @@ const WorkspaceArea = ({
       advertised={advertised}
       retainOperation={
         ["people", "caseAct", "newCase"].includes(routing.route.screen) ||
-        ((routing.route.screen === "case" || recovery) && checking)
+        // While access is checked, no answer says that this screen is no longer offered.
+        checking
       }
       noViews={routing.route.screen === "home" && noViews}
       known={known}

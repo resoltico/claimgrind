@@ -225,7 +225,11 @@ for (const language of ["ar", "en-XA"] as const) {
         ? ui("ar", "label.operationPending")
         : `⟦${pseudolocalizeLiteral(ui("en", "label.operationPending"))}⟧`;
     const notice = scope.locator('.region-notice[data-tone="INFO"]');
-    await expect(notice).toHaveAttribute("role", "status");
+    // The section's own status region announces it, so the notice must not be a second one.
+    await expect(scope.getByRole("status").locator('.region-notice[data-tone="INFO"]')).toHaveCount(
+      1,
+    );
+    await expect(notice).not.toHaveAttribute("role");
     await expect(notice).toContainText(meaning);
     const deadline = notice.locator("time");
     await expect(deadline).toHaveAttribute("datetime", finalAt);

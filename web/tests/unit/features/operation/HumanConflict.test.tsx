@@ -68,6 +68,7 @@ const input = {
 const snapshot: RevisionConflictSnapshot = {
   target: { kind: "ID", caseId: "20000000-0000-4000-8000-000000000001" },
   minimumRevision: 5,
+  refused: false,
   erased: false,
   identity: {
     id: "conflict",
@@ -101,7 +102,7 @@ const model = () => ({
   comparisonInputs: null,
   busy: false,
   revalidating: false,
-  invalidateDisclosure: vi.fn(),
+  refuseAccess: vi.fn(),
   revalidateDisclosure: vi.fn(),
   revalidateErasedConflict: vi.fn(),
   reviewLatest: vi.fn().mockResolvedValue(undefined),

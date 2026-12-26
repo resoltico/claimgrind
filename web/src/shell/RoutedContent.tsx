@@ -12,7 +12,7 @@ import { operationTask } from "../protocol/taskCatalog";
 import type { ServiceResponse, CurrentCase, CaseLinkedReceipt } from "../api/service";
 import { useCaseCreationControl, useRequesterContext } from "../hooks/useRequesterContext";
 import { hasDocumentSubject } from "../protocol/types";
-import { useEndpointPage } from "../hooks/useEndpointPage";
+import { useEndpointPage, useNewRefusal } from "../hooks/useEndpointPage";
 import type {
   Affordance,
   CaseSelector,
@@ -47,7 +47,12 @@ import { ReminderQueue } from "../features/work/ReminderQueue";
 import { CaseReport } from "../features/work/worklist/SummaryBand";
 import { CaseList } from "../features/work/CaseList";
 import { MissingPage } from "./MissingPage";
-import type { OperationEditor as OperationEditorType } from "../features/operation/OperationEditor";
+import type {
+  OpenedEditor as OpenedEditorType,
+  OperationEditor as OperationEditorType,
+} from "../features/operation/OperationEditor";
+import type { OperationOpening, Openings } from "../operation/opening";
+import { useOpenings } from "../hooks/EndpointProvider";
 
 const AccountSelectionRecovery = () => {
   const p = usePresentation();
@@ -84,6 +89,11 @@ const loadOperationEditor = () =>
 const OperationEditor = (props: ComponentProps<typeof OperationEditorType>) => (
   <ViewModule load={loadOperationEditor} viewProps={props} />
 );
+const loadOpenedEditor = () =>
+  import("../features/operation/OperationEditor").then((module) => module.OpenedEditor);
+const OpenedEditor = (props: ComponentProps<typeof OpenedEditorType>) => (
+  <ViewModule load={loadOpenedEditor} viewProps={props} />
+);
 const loadRecoveryPanel = () =>
   import("../features/recovery/RecoveryPanel").then((module) => module.RecoveryPanel);
 const RecoveryPanel = ({ operationId }: { operationId: string }) => (
@@ -98,15 +108,10 @@ export type EditorCallbacks = {
   committed: (receipt: CaseLinkedReceipt, operationId: string) => void;
 };
 type EditorRoute = Extract<Route, { screen: "caseAct" }>;
-type SelectedEditor = {
-  current: CurrentCase;
-  action: OperationAffordance;
-  entryFacts?: ReadonlyArray<PresentedEntry>;
-};
 type EditorSelectionProps = {
   current: CurrentCase;
   route: EditorRoute;
-  onExact: (value: SelectedEditor) => void;
+  onExact: (value: OperationOpening) => void;
   onChoose: (current: CurrentCase, action: OperationAffordance) => void;
   onClose: () => void;
   onUnavailable: () => void;
@@ -214,13 +219,12 @@ const entryFacts = (screen: CurrentCase["screen"], action: OperationAffordance) 
 };
 
 const selectedEditor = (
+  openings: Openings,
   current: CurrentCase,
   action: OperationAffordance,
   screen = current.screen,
-): SelectedEditor => {
-  const facts = entryFacts(screen, action);
-  return facts === undefined ? { current, action } : { current, action, entryFacts: facts };
-};
+): OperationOpening =>
+  openings.seal({ current, affordance: action, entryFacts: entryFacts(screen, action) });
 
 const entrySelection = (page: EntryQuery, current: CurrentCase, route: EditorRoute) => {
   const exact = route.selection?.kind === "selected";
@@ -334,17 +338,20 @@ const EntryChoiceRows = ({
     );
   });
 
-export const EntrySelection = ({
+type EntryReadProps = Pick<
+  EditorSelectionProps,
+  "current" | "route" | "onExact" | "onUnavailable"
+> & { revalidate: () => void; declaration: EntrySelectionDeclaration };
+/** Reads the case's entries, page by page until the one that the route names. */
+const useEntryPages = ({
   current,
   route,
   onExact,
-  onChoose,
-  onClose,
   onUnavailable,
   revalidate,
   declaration,
-}: EditorSelectionProps & { revalidate: () => void; declaration: EntrySelectionDeclaration }) => {
-  const p = usePresentation();
+}: EntryReadProps) => {
+  const openings = useOpenings();
   const input = useCallback(
     (cursor: string | null) => ({
       target: route.target,
@@ -356,19 +363,53 @@ export const EntrySelection = ({
     EntrySelectionSource,
     Affordance,
     NonNullable<ReturnType<typeof entrySelectionPage>>
-  >(declaration.from, input, entrySelectionPage, revalidate, undefined, entrySelectionKey);
+  >(
+    declaration.from,
+    input,
+    entrySelectionPage,
+    useNewRefusal(revalidate),
+    undefined,
+    entrySelectionKey,
+  );
   const { exact, action, outdated, unavailable } = entrySelection(page, current, route);
   useEffect(() => {
     if (outdated) {
       revalidate();
     } else if (action !== undefined) {
-      onExact(selectedEditor(current, action, page.page?.screen));
+      onExact(selectedEditor(openings, current, action, page.page?.screen));
     } else if (unavailable) {
       onUnavailable();
     } else if (exact && !page.loading && page.message === null && page.cursor !== null) {
       void page.load(page.cursor);
     }
-  }, [outdated, action, current, onExact, onUnavailable, revalidate, exact, page, unavailable]);
+  }, [
+    outdated,
+    action,
+    current,
+    onExact,
+    onUnavailable,
+    openings,
+    revalidate,
+    exact,
+    page,
+    unavailable,
+  ]);
+  return { page, exact, outdated, unavailable };
+};
+/** Finds the entry of a form again after a refusal took its control. The form itself stays. */
+const EntryAgain = (props: EntryReadProps) => {
+  useEntryPages(props);
+  return null;
+};
+
+export const EntrySelection = ({
+  onChoose,
+  onClose,
+  ...read
+}: EditorSelectionProps & EntryReadProps) => {
+  const p = usePresentation();
+  const { current, route, declaration } = read;
+  const { page, exact, outdated, unavailable } = useEntryPages(read);
   if (unavailable) {
     return null;
   }
@@ -433,14 +474,19 @@ export const EntrySelection = ({
   );
 };
 
-const selectCurrentEditor = (current: CurrentCase, route: EditorRoute, direct: boolean) => {
+const selectCurrentEditor = (
+  openings: Openings,
+  current: CurrentCase,
+  route: EditorRoute,
+  direct: boolean,
+) => {
   if (!direct) {
     return null;
   }
   const action = allActions(current).find((candidate): candidate is OperationAffordance =>
     matchesEditorAction(candidate, route, current),
   );
-  return action === undefined ? null : selectedEditor(current, action);
+  return action === undefined ? null : selectedEditor(openings, current, action);
 };
 
 const editorEntry = (route: EditorRoute & { act: ActKind }, current: boolean) => {
@@ -458,6 +504,13 @@ const editorEntry = (route: EditorRoute & { act: ActKind }, current: boolean) =>
   };
 };
 
+/** Where to read the entry whose control a refusal released, if it has a place of its own. */
+const lostEntry = (
+  openings: Openings,
+  opened: OperationOpening,
+  picker: EntrySelectionDeclaration | null,
+) => (openings.read(opened, () => true) === null ? picker : null);
+
 const RoutableCaseEditor = ({
   route,
   current,
@@ -468,24 +521,26 @@ const RoutableCaseEditor = ({
   onObserved,
   disclosureAvailable,
   currentForEntry,
-  observedCase,
   committed,
   setLocked,
 }: EditorCallbacks & {
   route: EditorRoute & { act: ActKind };
-  current: CurrentCase;
+  current: CurrentCase | null;
   revalidate: () => void;
   onClose: () => void;
   onChoose: EditorSelectionProps["onChoose"];
   onUnavailable: () => void;
-  onObserved: (value: CurrentCase) => void;
+  onObserved: () => void;
   disclosureAvailable: boolean;
   currentForEntry: boolean;
-  observedCase: CurrentCase | null;
 }) => {
-  const [opened, setOpened] = useState<SelectedEditor | null>(null);
+  const openings = useOpenings();
+  const [opened, setOpened] = useState<OperationOpening | null>(null);
+  const [withdrawn, setWithdrawn] = useState(false);
   const entry = editorEntry(route, currentForEntry);
-  const selection = opened ?? selectCurrentEditor(current, route, entry.direct);
+  const selection =
+    opened ??
+    (current === null ? null : selectCurrentEditor(openings, current, route, entry.direct));
   if (opened === null && selection !== null) {
     setOpened(selection);
   }
@@ -496,7 +551,7 @@ const RoutableCaseEditor = ({
     }
   }, [onUnavailable, unavailable]);
   if (selection === null) {
-    return entry.picker === null ? null : (
+    return entry.picker === null || current === null ? null : (
       <EntrySelection
         declaration={entry.picker}
         route={route}
@@ -509,22 +564,38 @@ const RoutableCaseEditor = ({
       />
     );
   }
+  const lost = withdrawn ? null : lostEntry(openings, selection, entry.picker);
   return (
-    <OperationEditor
-      definition={productMetadata}
-      current={selection.current}
-      observedCase={observedCase}
-      initialAct={route.act}
-      affordance={selection.action}
-      binding={selection.action.binding}
-      autoReview={entry.autoReview}
-      entryFacts={selection.entryFacts}
-      disclosureAvailable={disclosureAvailable}
-      onCaseObserved={onObserved}
-      onClose={onClose}
-      onCommitted={committed}
-      onMutationLockChange={setLocked}
-    />
+    <>
+      {lost !== null && current !== null ? (
+        <EntryAgain
+          declaration={lost}
+          route={route}
+          current={current}
+          onExact={setOpened}
+          onUnavailable={() => {
+            setWithdrawn(true);
+          }}
+          revalidate={revalidate}
+        />
+      ) : null}
+      <OpenedEditor
+        definition={productMetadata}
+        opening={selection}
+        withdrawn={withdrawn}
+        onReleased={() => {
+          setOpened(null);
+        }}
+        observedCase={current}
+        initialAct={route.act}
+        autoReview={entry.autoReview}
+        disclosureAvailable={disclosureAvailable}
+        onCaseObserved={onObserved}
+        onClose={onClose}
+        onCommitted={committed}
+        onMutationLockChange={setLocked}
+      />
+    </>
   );
 };
 
@@ -566,6 +637,7 @@ const NewCaseEditor = ({
       <OperationEditor
         definition={productMetadata}
         current={null}
+        observedCase={null}
         initialAct={initial}
         disclosureAvailable={disclosureAvailable && action?.task === initial}
         onClose={onClose}
@@ -661,15 +733,7 @@ const CaseRoute = ({
           onClose: () => {
             caseNavigation.closeAct(route.target);
           },
-          render: (
-            current,
-            revalidate,
-            onUnavailable,
-            available,
-            onObserved,
-            currentForEntry,
-            observedCase,
-          ) => (
+          render: (current, revalidate, onUnavailable, available, onObserved, currentForEntry) => (
             <RoutableCaseEditor
               key={operationKey}
               route={{ ...route, act }}
@@ -683,7 +747,6 @@ const CaseRoute = ({
               }}
               disclosureAvailable={available}
               currentForEntry={currentForEntry}
-              observedCase={observedCase}
               setLocked={setLocked}
               committed={committed}
             />

@@ -19,6 +19,7 @@ type Props = {
   inlineLabel?: boolean;
   options: ReadonlyArray<SelectOption>;
   disabled?: boolean;
+  readOnly?: boolean;
   onChange: (value: string) => void;
 };
 
@@ -52,6 +53,12 @@ const SelectLabel = ({
   );
 };
 
+const ids = (...parts: ReadonlyArray<string | undefined>) => parts.filter(Boolean).join(" ");
+const pickableOptions = (
+  options: ReadonlyArray<SelectOption>,
+  disabled: boolean,
+  readOnly: boolean | undefined,
+) => (disabled || readOnly === true ? [] : options);
 /** A select-only picker without native select/HiddenSelect, which violates CSP in qualified WebKit. */
 export const Select = ({
   id,
@@ -59,6 +66,7 @@ export const Select = ({
   value,
   options,
   disabled = false,
+  readOnly,
   onChange,
   help,
   description,
@@ -95,7 +103,7 @@ export const Select = ({
     lang: undefined,
   };
   const begin = (strategy: true | "first" | "last", pending = value) => {
-    if (disabled || options.length === 0) {
+    if (pickableOptions(options, disabled, readOnly).length === 0) {
       return;
     }
     if (strategy === "first") {
@@ -125,10 +133,13 @@ export const Select = ({
         role="combobox"
         value={value}
         aria-labelledby={labelId}
-        aria-describedby={[valueId, description === undefined ? null : descriptionId, describedBy]
-          .filter(Boolean)
-          .join(" ")}
+        aria-describedby={ids(
+          valueId,
+          description === undefined ? undefined : descriptionId,
+          describedBy,
+        )}
         aria-invalid={invalid}
+        aria-readonly={readOnly}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}

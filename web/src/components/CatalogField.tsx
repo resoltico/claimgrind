@@ -19,6 +19,7 @@ type CatalogFieldProps = {
   error?: Notice | undefined;
   sharedErrorId?: string | undefined;
   disabled?: boolean;
+  readOnlyReason?: string | undefined;
   optional?: boolean | undefined;
   onChange: (value: string) => void;
 };
@@ -105,6 +106,7 @@ export const CatalogField = ({
   error,
   sharedErrorId,
   disabled = false,
+  readOnlyReason,
   optional,
   onChange,
 }: CatalogFieldProps) => {
@@ -115,11 +117,15 @@ export const CatalogField = ({
     value,
     inputName: name,
     disabled,
+    readOnlyReason,
     error,
     sharedErrorId,
     onChange,
     optional,
   };
+  const describedBy = [error === undefined ? undefined : sharedErrorId, readOnlyReason]
+    .filter((id) => id !== undefined)
+    .join(" ");
   if (isDate(field)) {
     return <DateField {...typed} />;
   }
@@ -131,9 +137,8 @@ export const CatalogField = ({
       id={`field-${name}`}
       label={p.fieldLabel(field.name)}
       optional={optional === true ? p.text("label.optional") : undefined}
-      {...(error === undefined || sharedErrorId === undefined
-        ? {}
-        : { "aria-describedby": sharedErrorId })}
+      {...(describedBy === "" ? {} : { "aria-describedby": describedBy })}
+      isReadOnly={readOnlyReason !== undefined}
       isInvalid={error !== undefined}
       isDisabled={disabled}
       value={value}

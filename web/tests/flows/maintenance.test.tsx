@@ -12,7 +12,6 @@ import { prefixedInputs } from "../support/submission-inputs";
 import { operationAffordance } from "../support/affordances.fixtures";
 
 import { afterEach, expect, it, vi } from "vitest";
-import { act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   render,
@@ -26,12 +25,10 @@ import { UnresolvedNotice } from "../../src/features/operation/UnresolvedNotice"
 import { RecoveryProvider } from "../../src/recovery/RecoveryContext";
 
 import { fields } from "../support/service-ui.fixtures";
-import { DisclosureRefreshDriver } from "../support/people-dialog.fixtures";
 import { pendingLookup } from "../support/operation-lookup.fixtures";
-import { mockEndpoint } from "../support/endpoint-mocks";
 import { productMetadata } from "../../src/protocol/productMetadata";
 import { changeField } from "../support/field-entry";
-import { service } from "../../src/api/service";
+import { service, type CurrentCase } from "../../src/api/service";
 import {
   clearRecoveryFixtures,
   recoveryRecord,
@@ -72,53 +69,26 @@ it.each([false, true])(
       kind: "deliveryFailure",
       notice: { kind: "local", reason: "unreachable" },
     });
-    const read = mockEndpoint("case.get")
-      .mockResolvedValueOnce({
-        kind: "outcome",
-        status: 200,
-        value: { representation: "HUMAN", outcome: { kind: "SUCCEEDED", document: paused } },
-      })
-      .mockResolvedValue({
-        kind: "outcome",
-        status: 200,
-        value: { representation: "HUMAN", outcome: { kind: "SUCCEEDED", document: current } },
-      });
-    let invalidate: (() => void) | undefined;
-    render(
-      <>
-        <DisclosureRefreshDriver
-          capture={(next) => {
-            invalidate = next;
-          }}
-        />
-        <OperationEditor
-          definition={productMetadata}
-          current={current}
-          initialAct="case.amendRegistration"
-          {...(supply ? { affordance: amendment } : {})}
-          onClose={vi.fn()}
-          onCommitted={vi.fn()}
-          onMutationLockChange={vi.fn()}
-        />
-      </>,
+    const editor = (observedCase: CurrentCase | null) => (
+      <OperationEditor
+        definition={productMetadata}
+        current={current}
+        observedCase={observedCase}
+        initialAct="case.amendRegistration"
+        {...(supply ? { affordance: amendment } : {})}
+        onClose={vi.fn()}
+        onCommitted={vi.fn()}
+        onMutationLockChange={vi.fn()}
+      />
     );
+    const { rerender } = render(editor(current));
     const user = userEvent.setup();
     changeField("Policy number", "Retained local draft");
-    act(() => {
-      invalidate!();
-    });
-    await user.click(await screen.findByRole("button", { name: "Reload current case" }));
-    await waitFor(() => {
-      expect(read).toHaveBeenCalledOnce();
-    });
-    expect(screen.queryByRole("textbox", { name: "Policy number" })).toBeNull();
+    rerender(editor(paused));
     expect(screen.getByRole("button", { name: "Review changes" })).toBeDisabled();
     expect(preview).not.toHaveBeenCalled();
-    act(() => {
-      invalidate!();
-    });
-    await user.click(await screen.findByRole("button", { name: "Reload current case" }));
-    expect(await screen.findByRole("textbox", { name: "Policy number" })).toHaveValue(
+    rerender(editor(caseDocumentInput(current)));
+    expect(screen.getByRole("textbox", { name: "Policy number" })).toHaveValue(
       "Retained local draft",
     );
     expect(preview).not.toHaveBeenCalled();

@@ -126,7 +126,42 @@ The reason a command was refused can name facts of the case, such as the state i
 shown as long as the case is. A mask hides it, renewed access to the case brings it back, and a
 refused read, an erasure or another requester removes it.
 
-The reply to a command, search suggestions, a preview and further pages of a conflict's history are
+An open editor stays open while the page is masked: its draft, step, focus and caret stay as they are.
+The form shows only what the person entered. A prefilled field that nobody touched is empty and
+read-only until access is confirmed. The form keeps its height and scroll position. Once someone has typed in a prefilled field, its text is their
+draft. **It stays on screen during a mask with whatever private fact it began with**, also if it is
+typed back to its original value. Nothing starts from a masked form, and hidden values reach neither
+a request, a message nor the stored draft. A request already under way goes on. While the name
+of a chosen person is hidden, the picker shows "Account" instead.
+
+While masked, the page keeps the facts of an open editor in memory. They leave it when access is refused,
+to a view or to a request of the form itself, when the case is erased, and when the session ends or another requester signs in, also in a hidden page. What the
+person entered stays, and so does the text of a command that they already sent.
+
+When access is granted again, the form starts from the case as it is now, with what the person entered. The draft
+keeps the revision it was opened at. If the case has changed since, the server refuses to save it until the person
+has compared their draft with the latest case.
+
+The form of an account works the same way: it goes on with the control in the page's next answer about that account.
+A reminder, payment, note or attachment is read on its own for this. If the case, the entry or the account no longer offers the
+action, the form closes, what was typed in it is lost, and the page says why. If the account has changed since,
+the server refuses the review and the person chooses to go on from the latest account. The form of a new account goes
+on with what the requester may do now, or stays read-only until the person discards it. What was typed is lost in a
+form opened from an access request, which closes after any refusal, and in an account's form when the list of accounts
+itself is refused.
+
+The mask covers the page. It covers neither the address nor the browser's history. An address names its page by
+the identifier of the case, person or reminder, and may hold search text and filters.
+
+A review leaves the page at its own deadline or with a mask. When access is confirmed, the app asks for the
+same review again. The review returns, with a typed confirmation, only if nothing but the time of
+the reading has changed. Otherwise the form returns with a notice. For an attachment, this sends the
+name, length and digest, not the file.
+
+A read that was refused before and is refused again masks nothing. After a new refusal, each view is
+asked once more, and those still granted return.
+
+The reply to a command, search suggestions and further pages of a conflict's history are
 not asked for again. Each leaves the page at its own deadline and the rest stays. Attachment
 previews and CSV downloads under app control end with the views they came from. Screenshots, copied
 text and files already saved are outside this control.
@@ -138,8 +173,8 @@ browser makes. What the operating system shows before that from its own picture 
 outside the app's control.
 
 A browser may draw no frames in a covered window that it still reports as visible. A timer checks
-the lease there every second, so overdue facts stay for about one second more, or longer if the
-browser delays its timers. A browser that suspends the page altogether can leave its last picture on
+the lease there every second, so overdue facts stay for about one second more (1,008 ms was the
+longest in measurements with Chromium, Firefox and WebKit), or longer if the browser delays its timers. A browser that suspends the page altogether can leave its last picture on
 screen. In each case the check runs before the next frame is drawn.
 
 Component state must not hold documents, screens, rows or controls. Lint type-checks the sources

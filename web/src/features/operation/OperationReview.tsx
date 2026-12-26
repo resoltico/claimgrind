@@ -1,3 +1,4 @@
+import type { ReviewStep } from "../../operation/reviewStep";
 import { objectIdentity } from "../../utils/objectIdentity";
 import { SuppliedMessage } from "../../ui/SuppliedMessage";
 import { TextInput } from "../../ui/TextField";
@@ -17,6 +18,8 @@ import { renderCatalogKey } from "../../presentation/messages";
 type ReviewModel = {
   prepared: PreparedRequest<typeof apiEndpoints.operationExecute> | null;
   review: HumanReview | null;
+  /** How to confirm the review in this step, also while its facts are not shown. */
+  reviewStep: ReviewStep | null;
   phase: string;
   busy: boolean;
   confirmed: boolean;
@@ -75,22 +78,36 @@ const useReviewChallenge = (model: ReviewModel) => {
   };
 };
 const canSubmit = (ready: boolean, paused: boolean, busy: boolean) => ready && !paused && !busy;
-const describeTarget = (
-  target: Extract<HumanReview["document"]["subject"], { kind: "REVIEW" }>["confirmation"],
+const confirmationLabel = (
+  kind: ReviewStep["confirmation"],
   p: ReturnType<typeof usePresentation>,
 ) => {
+  switch (kind) {
+    case "ACKNOWLEDGEMENT":
+      return null;
+    case "CASE_REFERENCE":
+      return p.text("ui.exactCaseReference", { label: p.fieldLabel("caseReference") });
+    case "OPERATION":
+      return p.text("ui.exactOperationId");
+    case "PRINCIPAL":
+      return p.text("ui.exactPrincipalSubject");
+  }
+};
+/** What to type, or null while the review's facts are not shown. */
+const expectedText = (review: HumanReview | null) => {
+  if (review?.document.subject.kind !== "REVIEW") {
+    return null;
+  }
+  const target = review.document.subject.confirmation;
   switch (target.kind) {
     case "ACKNOWLEDGEMENT":
       return null;
     case "CASE_REFERENCE":
-      return {
-        expected: target.reference,
-        label: p.text("ui.exactCaseReference", { label: p.fieldLabel("caseReference") }),
-      };
+      return target.reference;
     case "OPERATION":
-      return { expected: target.operationId, label: p.text("ui.exactOperationId") };
+      return target.operationId;
     case "PRINCIPAL":
-      return { expected: target.confirmationText, label: p.text("ui.exactPrincipalSubject") };
+      return target.confirmationText;
   }
 };
 const ExactConfirmation = ({
@@ -106,7 +123,7 @@ const ExactConfirmation = ({
 }: {
   id: string;
   label: string;
-  expected: string;
+  expected: string | null;
   typed: string;
   timeZone: string;
   disabled: boolean;
@@ -118,13 +135,15 @@ const ExactConfirmation = ({
   return (
     <div className="text-field irreversible-confirmation">
       <p id={`${id}-instruction`}>
-        <SuppliedMessage
-          timeZone={timeZone}
-          message={{
-            messageId: "label.review.exactInstruction",
-            arguments: [{ key: "target", value: { kind: "IDENTIFIER", value: expected } }],
-          }}
-        />
+        {expected === null ? null : (
+          <SuppliedMessage
+            timeZone={timeZone}
+            message={{
+              messageId: "label.review.exactInstruction",
+              arguments: [{ key: "target", value: { kind: "IDENTIFIER", value: expected } }],
+            }}
+          />
+        )}
       </p>
       <label htmlFor={id}>{label}</label>
       <TextInput
@@ -158,62 +177,62 @@ const ExactConfirmation = ({
     </div>
   );
 };
+const submitLabel = (
+  p: ReturnType<typeof usePresentation>,
+  phase: ReviewModel["phase"],
+  labelId: string,
+) => {
+  if (phase === "PREPARING") {
+    return p.text("ui.preparingRecovery");
+  }
+  return phase === "SUBMITTING" ? p.text("ui.submitting") : renderCatalogKey(p, labelId);
+};
 const useReviewControls = (model: ReviewModel, paused: boolean) => {
   const p = usePresentation();
   const id = useId();
   const { typed, setChallenge, checked, setChecked, operationId, reviewed } =
     useReviewChallenge(model);
-  const { review } = model;
-  if (
-    model.prepared === null ||
-    review === null ||
-    review.document.subject.kind !== "REVIEW" ||
-    review.document.basis.kind !== "SNAPSHOT"
-  ) {
+  const { review, reviewStep: step } = model;
+  if (model.prepared === null || step === null) {
     return null;
   }
   const task = taskForCommand(model.prepared.input);
-  const binding = review.document.subject;
-  const target = binding.confirmation;
-  const requirement = describeTarget(target, p);
-  const irreversible = binding.consequence === "IRREVERSIBLE";
-  const ready = requirement === null ? !irreversible : typed === requirement.expected;
-  let submitText = renderCatalogKey(p, task.labelId);
-  if (model.phase === "PREPARING") {
-    submitText = p.text("ui.preparingRecovery");
-  } else if (model.phase === "SUBMITTING") {
-    submitText = p.text("ui.submitting");
-  }
+  const label = confirmationLabel(step.confirmation, p);
+  const expected = expectedText(review);
+  const ready = label === null ? !step.irreversible : typed === expected;
+  const timeZone =
+    review?.document.basis.kind === "SNAPSHOT" ? review.document.basis.observation.timeZone : "UTC";
   return {
     body:
-      requirement === null ? (
+      label === null ? (
         <p>{renderCatalogKey(p, "label.review.acknowledgement")}</p>
       ) : (
         <ExactConfirmation
           id={id}
-          label={requirement.label}
-          expected={requirement.expected}
+          label={label}
+          expected={expected}
           typed={typed}
-          timeZone={review.document.basis.observation.timeZone}
+          timeZone={timeZone}
           disabled={model.busy}
-          mismatch={checked && !ready}
+          mismatch={review !== null && checked && !ready}
           check={() => {
-            if (!ready) {
+            if (review !== null && !ready) {
               setChecked(true);
             }
           }}
           change={(text) => {
             setChecked(false);
             setChallenge({ operationId, review: reviewed, text });
-            model.confirm(text === requirement.expected);
+            model.confirm(text === expected);
           }}
         />
       ),
     action: (
       <Button
-        variant={irreversible ? "danger" : "primary"}
+        variant={step.irreversible ? "danger" : "primary"}
         data-confirm-operation
-        isDisabled={!canSubmit(ready, paused, model.busy)}
+        isWaiting={review === null}
+        isDisabled={review !== null && !canSubmit(ready, paused, model.busy)}
         onPress={() => {
           if (canSubmit(ready, paused, model.busy)) {
             model.confirm(true);
@@ -221,20 +240,18 @@ const useReviewControls = (model: ReviewModel, paused: boolean) => {
           }
         }}
       >
-        {submitText}
+        {submitLabel(p, model.phase, task.labelId)}
       </Button>
     ),
   };
 };
-const ReviewContents = ({
+const ReviewFacts = ({
   review,
   complete,
-  confirmation,
   showsSubject,
 }: {
   review: HumanReview;
   complete: boolean;
-  confirmation: ReactNode;
   showsSubject: boolean;
 }) => {
   const p = usePresentation();
@@ -260,10 +277,12 @@ const ReviewContents = ({
         </details>
       ) : null}
       <p className="review-advisory">{p.text("ui.unchangedUntilSubmit")}</p>
-      {confirmation}
     </>
   );
 };
+/** Hidden facts can't be incomplete; the review is checked when it is shown again. */
+const isComplete = ({ review, prepared }: ReviewModel, current?: CurrentCase | null) =>
+  review === null || (prepared !== null && isHumanReviewComplete(review, prepared.input, current));
 export const OperationReview = ({
   model,
   paused = false,
@@ -278,20 +297,18 @@ export const OperationReview = ({
   children: (parts: { body: ReactNode; actions: ReactNode } | null) => ReactNode;
 }) => {
   const p = usePresentation();
-  const complete =
-    model.review === null ||
-    (model.prepared !== null && isHumanReviewComplete(model.review, model.prepared.input, current));
+  const complete = isComplete(model, current);
   const controls = useReviewControls(model, paused || !complete);
-  if (model.review === null || model.prepared === null) {
+  if ((model.review === null && model.reviewStep === null) || model.prepared === null) {
     return children(null);
   }
   const body = (
-    <ReviewContents
-      review={model.review}
-      complete={complete}
-      confirmation={complete ? controls?.body : null}
-      showsSubject={showsSubject}
-    />
+    <>
+      {model.review === null ? null : (
+        <ReviewFacts review={model.review} complete={complete} showsSubject={showsSubject} />
+      )}
+      {complete ? controls?.body : null}
+    </>
   );
   const actions = (
     <>

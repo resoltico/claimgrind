@@ -3,6 +3,8 @@ import { expect, it } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { render, screen } from "../../support/presentation-test-support";
 import { CorrectionInputs } from "../../../src/components/CorrectionInputs";
+import { TaskInputs } from "../../../src/components/TaskInputs";
+import { operationTask } from "../../../src/protocol/taskCatalog";
 import type { CurrentCase } from "../../../src/protocol/types";
 const current: CurrentCase = {
   screen: {
@@ -127,4 +129,38 @@ it("removes the saved Before section synchronously when its core group disappear
       name: "Authored replacement",
     }),
   ).toHaveValue("Edited unfinished draft");
+});
+
+it("keeps a field and its focus in its group while access is checked", () => {
+  const task = operationTask("case.amendRegistration");
+  const caseId = "00000000-0000-4000-8000-000000000001";
+  const form = (observed: CurrentCase | null) => (
+    <TaskInputs
+      task={task}
+      binding={{ kind: "CASE", target: { kind: "ID", caseId }, expectedRevision: 7 }}
+      current={observed}
+      caseId={caseId}
+      values={{ "field:policyNumber": observed === null ? "" : "PRIVATE-POLICY" }}
+      disabled={false}
+      hidden={
+        observed === null
+          ? { inputs: new Set(["field:policyNumber"]), reasonId: "checking" }
+          : undefined
+      }
+      errors={{}}
+      onChange={() => undefined}
+      onFieldsChange={() => undefined}
+    />
+  );
+  const view = render(form(current));
+  const field = document.querySelector<HTMLInputElement>('[name="field:policyNumber"]')!;
+  expect(field.closest(".correction-group")).not.toBeNull();
+  field.focus();
+  view.rerender(form(null));
+  expect(field).toHaveFocus();
+  expect(field).toHaveValue("");
+  expect(screen.queryByText("Core saved group caption Ω")).toBeNull();
+  view.rerender(form(current));
+  expect(field).toHaveFocus();
+  expect(field).toHaveValue("PRIVATE-POLICY");
 });

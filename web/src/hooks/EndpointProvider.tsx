@@ -121,6 +121,14 @@ export const EndpointProvider = ({
 };
 export const useEndpointCache = () => useContext(Context);
 
+export const useOpenings = () => {
+  const cache = useEndpointCache();
+  if (cache === null) {
+    throw new Error("An endpoint provider is required.");
+  }
+  return cache.openings;
+};
+
 export const useDisplayGeneration = () => {
   const cache = useEndpointCache();
   if (cache === null) {

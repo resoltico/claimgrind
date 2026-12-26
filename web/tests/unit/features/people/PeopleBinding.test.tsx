@@ -71,11 +71,14 @@ const fixture = () => {
   );
   vi.stubGlobal("fetch", fetch);
   let current: OperationModel | undefined;
+  let selected = first;
   const Harness = () => {
     current = useOperation({
       subject: "PEOPLE",
       kind: "people.enable",
       current: null,
+      observedCase: null,
+      selectedPerson: { actorId: selected, observed: true },
       affordances: [
         operationAffordance("people.enable", {
           kind: "PEOPLE",
@@ -101,6 +104,9 @@ const fixture = () => {
     return current;
   };
   return {
+    select: (actorId: string) => {
+      selected = actorId;
+    },
     model,
     bodies,
     fetch,
@@ -188,6 +194,7 @@ it("an explicit target reset clears consent and allocates the next identity only
   expect(old.confirmed).toBe(true);
   await act(() =>
     Promise.try(() => {
+      f.select(second);
       f.model().discard(
         false,
         "people.enable",
@@ -221,4 +228,18 @@ it("an explicit target reset clears consent and allocates the next identity only
     operationRequest(f.bodies[0]).operationId,
   );
   expect(f.model().confirmed).toBe(false);
+});
+
+it("starts no action on an account for which no control was supplied", () => {
+  const f = fixture();
+  const before = f.model().bindingSource;
+  act(() => {
+    f.model().discard(false, "people.setProfile");
+  });
+  expect(f.model().entry.kind).toBe("people.enable");
+  expect(f.model().bindingSource).toBe(before);
+  act(() => {
+    f.model().discard(false, "people.disable");
+  });
+  expect(f.model().entry.kind).toBe("people.disable");
 });

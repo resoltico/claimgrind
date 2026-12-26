@@ -16,6 +16,7 @@ export const hook = () =>
         subject: "CASE",
         kind: "case.close",
         current: target,
+        observedCase: target,
         credential,
         onLockChange: vi.fn(),
       }),

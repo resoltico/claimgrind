@@ -1,4 +1,5 @@
 import type { HumanAdvice, HumanDocument, Region, Screen } from "@contracts/client";
+import { onPage } from "../support/page-content";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { casePath } from "../../src/routing/routes";
@@ -183,7 +184,7 @@ const shown = (fact: string) =>
   }, limit);
 const hidden = (fact: string) =>
   waitFor(() => {
-    expect(document.documentElement.outerHTML).not.toContain(fact);
+    expect(onPage()).not.toContain(fact);
   }, limit);
 const refuseCommand = async ({ path, open, value, fact, advice }: (typeof notices)[number]) => {
   commandAdvice = advice;
@@ -241,5 +242,5 @@ it.each(notices)("drops $notice for good after a refusal", async (row) => {
   window.dispatchEvent(new Event("online"));
   // The editor and the typed text are back, so the notice had its chance to return.
   expect(await screen.findByDisplayValue(`${row.value}2`, {}, limit)).toBeVisible();
-  expect(document.documentElement.outerHTML).not.toContain(row.fact);
+  expect(onPage()).not.toContain(row.fact);
 });

@@ -5,6 +5,22 @@ import type { EffectIdentity } from "../../operation/operationTypes";
 const scrollOwner = (body: HTMLDivElement): HTMLElement =>
   body.closest<HTMLElement>(".work-dialog") ?? body;
 
+/**
+ * Without its facts a form is shorter, and the browser would move what the person is looking at.
+ * The dialog that scrolls as a whole keeps its height while access is checked.
+ */
+const keepHeight = (body: HTMLDivElement | null, height: number | null) => {
+  if (body === null || scrollOwner(body) === body) {
+    return;
+  }
+  const owner = scrollOwner(body);
+  body.style.minBlockSize = "";
+  const missing = height === null ? 0 : height - owner.scrollHeight;
+  if (missing > 0) {
+    body.style.minBlockSize = `${body.offsetHeight + missing}px`;
+  }
+};
+
 type Reading = {
   identity: EffectIdentity;
   entered: boolean;
@@ -16,14 +32,17 @@ export const useReviewEntry = (
   identity: EffectIdentity | null,
   visible: boolean,
   editing: boolean,
+  masked: boolean,
 ) => {
-  const current = useRef({ identity, visible, editing });
+  const current = useRef({ identity, visible, editing, masked });
   const reading = useRef<Reading | null>(null);
   const attached = useRef<Reading | null>(null);
   const body = useRef<HTMLDivElement | null>(null);
   const heading = useRef<HTMLElement | null>(null);
   const resizeObserver = useRef<ResizeObserver | null>(null);
   const authoring = useRef(0);
+  /** The height of everything in the dialog while its facts are shown. */
+  const fullHeight = useRef(0);
   const frame = useRef<number | null>(null);
   const detachIntent = useRef<(() => void) | null>(null);
   const cancel = useCallback(() => {
@@ -89,7 +108,8 @@ export const useReviewEntry = (
   }, [cancel]);
   const scroll = useCallback(() => {
     const node = body.current;
-    if (node === null) {
+    // Leaving facts shorten the page, which moves it without the person.
+    if (node === null || current.current.masked) {
       return;
     }
     if (node.querySelector("form.operation-form") !== null) {
@@ -125,8 +145,16 @@ export const useReviewEntry = (
               active.scrollIntoView({ block: "nearest", inline: "nearest" });
             }
           };
-          resizeObserver.current = new ResizeObserver(preserveFocus);
+          resizeObserver.current = new ResizeObserver((changes) => {
+            if (!current.current.masked) {
+              fullHeight.current = owner.scrollHeight;
+            }
+            if (changes.some(({ target }) => target === owner)) {
+              preserveFocus();
+            }
+          });
           resizeObserver.current.observe(owner);
+          resizeObserver.current.observe(node);
         }
         enter();
       }
@@ -137,7 +165,18 @@ export const useReviewEntry = (
     heading.current = node;
   }, []);
   useLayoutEffect(() => {
-    current.current = { identity, visible, editing };
+    const changed = current.current.masked !== masked;
+    current.current = { identity, visible, editing, masked };
+    keepHeight(body.current, masked ? fullHeight.current : null);
+    if (changed && body.current !== null) {
+      // The browser cut the position off when the facts left.
+      scrollOwner(body.current).scrollTop = editing
+        ? authoring.current
+        : (attached.current?.position ?? 0);
+    }
+    if (masked) {
+      return cancel;
+    }
     if (editing && body.current !== null && attached.current !== null) {
       cancel();
       scrollOwner(body.current).scrollTop = authoring.current;
@@ -146,6 +185,6 @@ export const useReviewEntry = (
       enter();
     }
     return cancel;
-  }, [identity, visible, editing, enter, cancel]);
+  }, [identity, visible, editing, masked, enter, cancel]);
   return { bodyRef, headingRef };
 };

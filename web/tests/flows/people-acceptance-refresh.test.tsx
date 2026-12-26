@@ -238,14 +238,10 @@ it.each(["context", "listing"] as const)(
     await finish(contextRead, context());
     if (first === "context") {
       await openPersonEditor();
-      expect(document.querySelector('[name="input:principal.subject"]')).toBeNull();
-      await finish(listingRead, listing());
-      await waitFor(() => {
-        expect(document.querySelector('[name="input:principal.subject"]')).not.toBeNull();
-      });
       fireEvent.change(document.querySelector('[name="input:principal.subject"]')!, {
         target: { value: "synthetic-next" },
       });
+      await finish(listingRead, listing());
       fireEvent.change(document.querySelector('[name="input:profile.displayName"]')!, {
         target: { value: "Synthetic registered person" },
       });

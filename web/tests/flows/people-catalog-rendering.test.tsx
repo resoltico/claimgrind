@@ -64,6 +64,8 @@ const PeopleBinding = ({
       : { kind: "PEOPLE", expectedRevision: 1, actorId: "10000000-0000-4000-8000-000000000001" },
     prefill: { "input:principal.kind": "HUMAN" },
     current: null,
+    observedCase: null,
+    selectedPerson: { actorId: "10000000-0000-4000-8000-000000000001", observed: true },
     credential,
     onLockChange: () => undefined,
     onRecorded: setRecorded,

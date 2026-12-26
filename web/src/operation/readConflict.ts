@@ -6,7 +6,12 @@ import { sameChild } from "./operationConflict";
 import { hasDocumentSubject } from "../protocol/types";
 
 import { isDisclosureRefused } from "../api/outcomes";
-import type { OperationAction, OperationEffect, ConflictObservation } from "./operationTypes";
+import type {
+  DirectAction,
+  OperationAction,
+  OperationEffect,
+  ConflictObservation,
+} from "./operationTypes";
 type Effect = Extract<OperationEffect, { kind: "READ_CONFLICT" }>;
 type Result =
   | { kind: "observed"; value: ConflictObservation }
@@ -91,7 +96,7 @@ const observe = async (
 export const readConflict = async (
   effect: Effect,
   reads: Map<string, AbortController>,
-): Promise<OperationAction> => {
+): Promise<DirectAction> => {
   const controller = new AbortController();
   reads.set(effect.identity.id, controller);
   const common = { identity: effect.identity, conflictId: effect.conflictId };

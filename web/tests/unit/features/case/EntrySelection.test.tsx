@@ -1,4 +1,11 @@
+import {
+  openedWith,
+  type OperationOpening,
+  type Openings,
+} from "../../../../src/operation/opening";
+import { useOpenings } from "../../../../src/hooks/EndpointProvider";
 import type { HumanResponseByEndpoint } from "@contracts/client";
+import type { ComponentProps } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { EntrySelection } from "../../../../src/shell/RoutedContent";
@@ -101,8 +108,13 @@ it.each(["manual choice", "exact match on a later page"])(
     vi.stubGlobal("fetch", fetcher);
     const onExact = vi.fn();
     const onChoose = vi.fn();
+    let openings: Openings | undefined;
+    const Page = (props: ComponentProps<typeof EntrySelection>) => {
+      openings = useOpenings();
+      return <EntrySelection {...props} />;
+    };
     render(
-      <EntrySelection
+      <Page
         current={current}
         route={{
           screen: "caseAct",
@@ -120,8 +132,10 @@ it.each(["manual choice", "exact match on a later page"])(
     );
     if (exact) {
       await waitFor(() => {
-        expect(onExact).toHaveBeenCalledWith({ current, action });
+        expect(onExact).toHaveBeenCalledOnce();
       });
+      const [opening] = onExact.mock.calls[0] as [OperationOpening];
+      expect(openedWith(openings!, opening)).toMatchObject({ current, affordance: action });
       expect(onChoose).not.toHaveBeenCalled();
       expect(fetcher).toHaveBeenCalledTimes(2);
       return;

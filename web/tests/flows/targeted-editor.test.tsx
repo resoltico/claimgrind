@@ -93,6 +93,7 @@ const editor = () =>
       <OperationEditor
         definition={productMetadata}
         current={current}
+        observedCase={current}
         initialAct="case.amendRegistration"
         onClose={vi.fn()}
         onCommitted={vi.fn()}

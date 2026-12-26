@@ -1,3 +1,4 @@
+import { Openings } from "../operation/opening";
 import { isDisclosureRefused } from "../api/outcomes";
 import type { EndpointId, HumanDocument, Representation } from "@contracts/client";
 import {
@@ -36,6 +37,8 @@ type Entry = {
   controller: AbortController | null;
   pending: Promise<ApiResult<EndpointOutcome>> | null;
   request: ((signal: AbortSignal) => Promise<ApiResult<EndpointOutcome>>) | null;
+  /** Names what is read, across the generations of a page. */
+  read: string;
 };
 const compareNames = (left: string, right: string): number => {
   if (left < right) {
@@ -133,6 +136,13 @@ const requesterAuthority = (reply: EndpointOutcome | null): string | null => {
         subject.state,
         subject.authorityVersion,
       ])
+    : null;
+};
+/** Who the reader is, by an answer about the requester; null for every other answer. */
+const readerOf = (reply: EndpointOutcome | null): string | null => {
+  const subject = admittedRead(reply)?.subject;
+  return subject?.kind === "REQUESTER"
+    ? JSON.stringify([subject.installationId, subject.actorId])
     : null;
 };
 /** Classifies a refresh of facts on screen. Only a server that did not answer lets them stand. */
@@ -442,7 +452,39 @@ export class EndpointCache {
       this.refusalListeners.delete(listener);
     };
   };
+  /** The reads whose last answer was a refusal. */
+  private readonly refusedReads = new Set<string>();
+  private readonly repeated = new WeakSet<ApiResult<EndpointOutcome>>();
+  private observeRefusal(read: string, result: ApiResult<EndpointOutcome>): void {
+    if (this.refusedReads.has(read)) {
+      this.repeated.add(result);
+    } else {
+      this.refusedReads.add(read);
+      this.reportRefusal();
+    }
+  }
+  /** A read that was refused before and is refused again takes nothing away from the page. */
+  repeatsRefusal = (result: ApiResult<EndpointOutcome>): boolean => this.repeated.has(result);
+  /** What the page's editors were opened with. */
+  readonly openings = new Openings();
+  private reader: string | null = null;
+  /** Another person may take over within the same session. */
+  private observeReader(result: ApiResult<EndpointOutcome>): void {
+    const reader = readerOf(previousOutcome(result));
+    if (reader !== null) {
+      if (this.reader !== null && this.reader !== reader) {
+        this.openings.release();
+      }
+      this.reader = reader;
+    }
+  }
+  /** A refused operation takes the same away as a refused read, and every view is asked again. */
+  observeOperationRefusal = (): void => {
+    this.reportRefusal();
+    this.maskDisplay();
+  };
   private reportRefusal(): void {
+    this.openings.release();
     this.refusalListeners.forEach((listener) => {
       listener();
     });
@@ -465,6 +507,7 @@ export class EndpointCache {
         controller: null,
         pending: null,
         request: null,
+        read: key,
       };
       this.entries.set(key, entry);
     }
@@ -495,8 +538,10 @@ export class EndpointCache {
     key: string,
     request: (signal: AbortSignal) => Promise<ApiResult<EndpointOutcome>>,
     retry = false,
+    read = key,
   ): Promise<ApiResult<EndpointOutcome>> => {
     const entry = this.entry(key);
+    entry.read = read;
     if (!this.admitsDisplay(this.displayGeneration)) {
       return Promise.resolve(incomplete());
     }
@@ -553,7 +598,10 @@ export class EndpointCache {
       }
       entry.pending = null;
       if (isDisclosureRefused(result)) {
-        this.reportRefusal();
+        this.observeRefusal(entry.read, result);
+      } else if (result.kind === "outcome") {
+        this.refusedReads.delete(entry.read);
+        this.observeReader(result);
       }
       const admitted = this.admitsAnswer({ sent, display: generation }) ? result : incomplete();
       if (admits(admitted)) {
