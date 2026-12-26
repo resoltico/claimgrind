@@ -40,7 +40,7 @@ it("contains keyboard focus and returns it after allowed dismissal", async () =>
   const dialog = screen.getByRole("dialog", { name: "Review change" });
   const input = within(dialog).getByRole("textbox", { name: "Draft" });
   await waitFor(() => {
-    expect(dialog).toHaveFocus();
+    expect(within(dialog).getByRole("heading", { name: "Review change" })).toHaveFocus();
   });
   await user.tab();
   expect(input).toHaveFocus();
@@ -81,9 +81,45 @@ it("lets keyboard users enter a read-only work dialog body before its fixed foot
   const dialog = screen.getByRole("dialog", { name: "Read-only review" });
   const body = screen.getByText("Complete proposed effects").closest(".ui-dialog-body")!;
   await waitFor(() => {
-    expect(dialog).toHaveFocus();
+    expect(within(dialog).getByRole("heading", { name: "Read-only review" })).toHaveFocus();
   });
   await user.tab();
   expect(body).toHaveFocus();
   expect(body).toHaveAccessibleName("Read-only review");
+});
+
+it("does not focus itself after it opened, also when focus is nowhere for a moment", async () => {
+  render(
+    <Dialog title="Outer" closeLabel="Close" isOpen isDismissable onOpenChange={vi.fn()}>
+      <p>Content</p>
+    </Dialog>,
+  );
+  const dialog = screen.getByRole("dialog", { name: "Outer" });
+  const title = within(dialog).getByRole("heading", { name: "Outer" });
+  expect(title).toHaveFocus();
+  let taken = 0;
+  dialog.addEventListener("focus", () => {
+    taken += 1;
+  });
+  // As while an inner dialog closes. Without a focused title, react-aria focuses the dialog now and
+  // again 500 ms after it opened.
+  title.blur();
+  await new Promise((resolve) => {
+    setTimeout(resolve, 700);
+  });
+  expect(taken).toBe(0);
+});
+
+it("leaves initial focus to a control that takes it", () => {
+  const focusOnMount = (node: HTMLInputElement | null) => {
+    node?.focus();
+  };
+  render(
+    <Dialog title="Rename" closeLabel="Close" isOpen isDismissable onOpenChange={vi.fn()}>
+      <label>
+        Name <input ref={focusOnMount} />
+      </label>
+    </Dialog>,
+  );
+  expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
 });

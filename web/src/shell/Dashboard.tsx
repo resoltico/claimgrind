@@ -124,7 +124,11 @@ const routeFocusTarget = (root: HTMLElement, id: string | null) => {
       (candidate) => candidate.closest('[hidden],[inert],[aria-hidden="true"]') === null,
     ) ?? null;
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-  return { element: requested ?? dialog ?? heading, restored: requested !== null };
+  // An open dialog has settled its focus already; only one without any gets it here.
+  const active = document.activeElement;
+  const settled =
+    active instanceof HTMLElement && dialog?.contains(active) === true ? active : dialog;
+  return { element: requested ?? settled ?? heading, restored: requested !== null };
 };
 const moveRouteFocus = (element: HTMLElement, scrollY: number | null) => {
   const closed = element.closest<HTMLDetailsElement>("details:not([open])");

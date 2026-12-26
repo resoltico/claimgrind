@@ -51,6 +51,8 @@ const CalendarPopup = ({ field, value, disabled, onChange }: TypedFieldProps) =>
           <Dialog aria-label={p.fieldLabel(field.name)}>
             <I18nProvider locale={p.displayLocale}>
               <Calendar
+                // oxlint-disable-next-line jsx-a11y/no-autofocus -- Focus follows explicit popup opening. Without it react-aria focuses the dialog itself, and again 500 ms later.
+                autoFocus
                 aria-label={p.fieldLabel(field.name)}
                 value={dateValue(value)}
                 onChange={(next) => {

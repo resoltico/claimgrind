@@ -5,11 +5,7 @@ import {
   dimensionCaseTitle,
   type Dimension,
 } from "./design-matrix-plan";
-import {
-  settledWorkspaceHeader,
-  settleOpenedDialog,
-  settlePopupTriggerScroll,
-} from "./workspace-navigation";
+import { settledWorkspaceHeader, settlePopupTriggerScroll } from "./workspace-navigation";
 import { clippedControlEdges } from "./layout-support";
 import { fillBusinessField } from "./typed-entry";
 import { expectCaseReadsSettled } from "./case-readiness";
@@ -63,7 +59,6 @@ const expandedFilters = async (run: Run) => {
   const main = run.page.locator(".worklist-toolbar");
   if (run.dimension.width < 640 || run.dimension.reflowScale !== undefined) {
     await main.getByRole("button").last().click();
-    await settleOpenedDialog(run.page.getByRole("dialog"));
   }
   const grid = run.page.locator(".worklist-filter-controls");
   const trigger = grid.locator('button[aria-haspopup="dialog"]');
@@ -535,12 +530,15 @@ test.describe("adopted work surface design matrix", () => {
       const received = dialog.locator('[data-field-name="receivedDate"]');
       for (const width of [639, 640]) {
         await page.setViewportSize({ width, height: 900 });
-        expect(await workFrame(dialog)).toMatchObject({ centered: true, contained: true });
-        const first = await incident.boundingBox();
-        const second = await received.boundingBox();
-        expect(first).not.toBeNull();
-        expect(second).not.toBeNull();
-        expect(Math.abs(first!.y - second!.y) < 2).toBe(width >= 640);
+        // The editor closes and reopens while access is rechecked every 15 seconds.
+        await expect(async () => {
+          expect(await workFrame(dialog)).toMatchObject({ centered: true, contained: true });
+          const first = await incident.boundingBox();
+          const second = await received.boundingBox();
+          expect(first).not.toBeNull();
+          expect(second).not.toBeNull();
+          expect(Math.abs(first!.y - second!.y) < 2).toBe(width >= 640);
+        }).toPass({ timeout: 10_000 });
       }
     });
   };

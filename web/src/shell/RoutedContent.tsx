@@ -1,6 +1,7 @@
 import { Page } from "../ui/Page";
 import { DocumentTitleScope, useDocumentTitle } from "../hooks/useDocumentTitle";
 import { WorkDialog } from "../ui/WorkDialog";
+import { hasOwnFocus } from "../ui/dialog-focus";
 import { Button } from "../ui/Button";
 import { DataTable } from "../ui/DataTable";
 import { SubjectHeader } from "../ui/SubjectHeader";
@@ -243,8 +244,7 @@ const focusSelectionPrompt = (element: HTMLParagraphElement | null) => {
   if (element !== null) {
     requestAnimationFrame(() => {
       const dialog = element.closest('[role="dialog"]');
-      const active = document.activeElement;
-      if (dialog !== null && (active === dialog || !dialog.contains(active))) {
+      if (dialog !== null && !hasOwnFocus(dialog)) {
         element.focus();
       }
     });

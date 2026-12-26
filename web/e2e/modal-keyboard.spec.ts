@@ -105,3 +105,39 @@ test("the mounted work dialog keeps a single scroll surface through live resize 
   }
   await surface?.dispose();
 });
+
+test("an opened dialog rests on its title and gives focus back to the control that opened it @engine", async ({
+  page,
+}) => {
+  await openAuthenticated(page);
+  const open = page.getByRole("link", { name: "Open a case", exact: true });
+  await open.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Open a case", exact: true });
+  const title = dialog.getByRole("heading", { name: "Open a case", exact: true });
+  await expect(title).toBeFocused();
+  // Reached by keyboard, so where focus rests is visible.
+  expect(await title.evaluate((node) => getComputedStyle(node).outlineStyle)).not.toBe("none");
+  await page.keyboard.press("Tab");
+  // The title is not a tab stop; the first control after it is.
+  expect(
+    await dialog.evaluate(
+      (node) =>
+        node.contains(document.activeElement) &&
+        document.activeElement?.matches("button, input, textarea, [tabindex='0']"),
+    ),
+  ).toBe(true);
+  await page.keyboard.press("Shift+Tab");
+  await expect(title).not.toBeFocused();
+
+  // The calendar inside it is a dialog of its own and rests on a day.
+  const field = dialog.locator('[data-field-name="incidentDate"]');
+  const trigger = field.locator("..").locator("button[aria-label]").last();
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const calendar = page.locator(".calendar-popover");
+  await expect(calendar.locator('[role="gridcell"] :focus')).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(calendar).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});

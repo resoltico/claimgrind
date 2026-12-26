@@ -15,7 +15,7 @@ import { stubViewCounts } from "../support/dashboard-context.fixtures";
 import { navigate } from "../../src/routing/navigation";
 import { mockEndpoint, getEndpointMock } from "../support/endpoint-mocks";
 import { peoplePreview, peopleAcceptance } from "../support/people-operation.fixtures";
-import { act, fireEvent, waitFor } from "@testing-library/react";
+import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render, screen } from "../support/presentation-test-support";
 import { Dashboard } from "../../src/shell/Dashboard";
@@ -306,7 +306,11 @@ it("loads no grants without explicit core-offered selection and discards a late 
   expect(screen.queryByText(`GRANT-${first}`)).toBeNull();
   expect(screen.getAllByText(`header-${second}`)[0]).toBeVisible();
   await waitFor(() => {
-    expect(screen.getByRole("dialog", { name: `header-${second}` })).toHaveFocus();
+    expect(
+      within(screen.getByRole("dialog", { name: `header-${second}` })).getByRole("heading", {
+        name: `header-${second}`,
+      }),
+    ).toHaveFocus();
   });
 });
 it("uses the Core row link rather than inferring a destination from actor facts", async () => {

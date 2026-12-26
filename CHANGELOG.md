@@ -10,6 +10,10 @@
 
 - The front and the writer limit their log lines per minute and count further ones, naming the busiest people, so a flood cannot push out the rest ([details](docs/operating.md#startup-and-health)).
 
+### Fixed
+
+- Closing a dialog opened from another within half a second returns keyboard focus to its button; opening a dialog now focuses its title, and opening a calendar the chosen day or today.
+
 ### Contributors
 
 - Send every change to `main` through a pull request; it merges once its Gate has passed ([details](docs/contributing.md#verification)).

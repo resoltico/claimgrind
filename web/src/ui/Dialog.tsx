@@ -1,11 +1,20 @@
 import "./dialog.css";
-import { createContext, useId, type ReactNode, type RefObject } from "react";
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Dialog as AriaDialog } from "react-aria-components/Dialog";
 import { Popover } from "react-aria-components/ComboBox";
 import { Heading } from "react-aria-components/Heading";
 import { Modal, ModalOverlay } from "react-aria-components/Modal";
 import { Icon } from "./icons";
 import { Button } from "./Button";
+import { hasOwnFocus } from "./dialog-focus";
 
 export const InsideDialog = createContext(false);
 
@@ -62,6 +71,23 @@ const DialogFooter = ({
     </footer>
   ) : null;
 };
+/**
+ * Focuses the title of an opened dialog unless something in the dialog already has focus.
+ *
+ * Without focus inside it, react-aria focuses the dialog itself and again 500 ms later, which takes
+ * focus from the control that opened an inner dialog when that one closes at that moment. Rendered
+ * last in the dialog, so that its content focuses first and react-aria, in the parent, looks afterwards.
+ */
+const InitialFocus = ({ title }: { title: RefObject<HTMLElement | null> }) => {
+  useEffect(() => {
+    const heading = title.current;
+    const dialog = heading?.closest('[role="dialog"]') ?? null;
+    if (heading !== null && dialog !== null && !hasOwnFocus(dialog)) {
+      heading.focus({ preventScroll: true });
+    }
+  }, [title]);
+  return null;
+};
 /** react-aria owns focus containment and restoration; dismissal remains an explicit caller policy. */
 export const Dialog = ({
   title,
@@ -90,6 +116,14 @@ export const Dialog = ({
   const generatedTitleId = useId();
   const titleId = headingId ?? generatedTitleId;
   const descriptionId = useId();
+  const titleRef = useRef<HTMLElement | null>(null);
+  const attachTitle = useCallback(
+    (node: HTMLElement | null) => {
+      titleRef.current = node;
+      headingRef?.(node);
+    },
+    [headingRef],
+  );
   const contents = (
     <AriaDialog
       aria-labelledby={titleId}
@@ -103,8 +137,8 @@ export const Dialog = ({
               <div className="ui-dialog-title-group">
                 {titleIcon}
                 <Heading
-                  ref={headingRef}
-                  tabIndex={headingRef === undefined ? undefined : -1}
+                  ref={attachTitle}
+                  tabIndex={-1}
                   id={titleId}
                   slot="title"
                   className="ui-dialog-title"
@@ -144,6 +178,7 @@ export const Dialog = ({
           >
             {footer}
           </DialogFooter>
+          <InitialFocus title={titleRef} />
         </InsideDialog>
       )}
     </AriaDialog>
