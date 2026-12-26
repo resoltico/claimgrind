@@ -1,5 +1,6 @@
 import type { Notice } from "../../protocol/notices";
 import { OperationIdentity } from "./OperationIdentity";
+import { withoutTechnicalRegions } from "./technicalRegions";
 import type { Screen } from "@contracts/client";
 import { recoveryTask, type RecoveryRecord } from "../../protocol/recoveryJournal";
 import { casePath } from "../../routing/routes";
@@ -31,7 +32,7 @@ const RecoveryContent = ({
   notRecorded: boolean;
 }) => {
   if (view !== undefined && view !== null && view.regions.length > 0) {
-    return <ScreenView view={view} timeZone={timeZone} />;
+    return <ScreenView view={withoutTechnicalRegions(view)} timeZone={timeZone} />;
   }
   return notRecorded ? (
     <p>
@@ -86,6 +87,13 @@ const RecoveryControls = ({
     </>
   );
 };
+/** The time zone that an answer was recorded in, or else the one that the requester sees. */
+const useAnswerZone = (answer: RecoveryFinalAnswer | undefined) => {
+  const requester = useRequesterContext();
+  return answer?.outcome.kind === "RECORDED"
+    ? answer.outcome.timeZone
+    : (requester?.basis.observation.timeZone ?? "UTC");
+};
 const RecoveryCard = ({
   record,
   answer,
@@ -103,15 +111,11 @@ const RecoveryCard = ({
   check: (record: RecoveryRecord) => void;
 }) => {
   const p = usePresentation();
-  const requester = useRequesterContext();
   useAnswerRenewal(record);
   const task = recoveryTask(record);
   const state = answer?.outcome.kind ?? "CHECKING";
   const view = answer?.outcome.view ?? pending;
-  const zone =
-    answer?.outcome.kind === "RECORDED"
-      ? answer.outcome.timeZone
-      : (requester?.basis.observation.timeZone ?? "UTC");
+  const zone = useAnswerZone(answer);
   return (
     <li className="recovery-attempt">
       <div className="recovery-card-heading">
@@ -130,7 +134,7 @@ const RecoveryCard = ({
         </div>
       )}
       <RecoveryControls answer={answer} record={record} busy={busy} check={check} />
-      <OperationIdentity operationId={record.operationId} view={view} />
+      <OperationIdentity operationId={record.operationId} view={view} timeZone={zone} />
     </li>
   );
 };
