@@ -141,13 +141,14 @@ test("reversed ranges use the same declared diagnostic on Cases reads and both C
 });
 
 test("keeps a paused search draft and commits it on explicit submission", async ({ page }) => {
+  // A page that already runs can read the year 1970 while the clock is being installed.
+  await page.clock.install();
   await openAuthenticated(page);
   await selectLanguage(page, "en");
   const original = "/cases?view=ALL&status=OPENED";
   await page.goto(original, { waitUntil: "networkidle" });
   const search = page.getByRole("searchbox", { name: /Filter this view/u });
   await expect(search).toBeVisible();
-  await page.clock.install();
   const reads: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
