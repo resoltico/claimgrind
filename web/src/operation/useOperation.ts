@@ -320,7 +320,7 @@ const registerUpload = (
 
 /** Without a recovery to keep changes out of, nothing asks which ones are being sent. */
 const unlistedSends = createOwnSends();
-/** The page leaves, or shows another owner: what it was sending is recovery's from now on. */
+/** The page leaves, or shows another owner or target: what it was sending is recovery's from now on. */
 const handOverSends = (sends: Set<OwnSend>) => {
   for (const sending of sends) {
     sending.handOver();
@@ -411,10 +411,8 @@ const useEffects = (
         controller.abort();
       }
     }
-    if (
-      latest.current.generation !== state.disclosed.context.generation ||
-      latest.current.options.credential !== options.credential
-    ) {
+    // Another credential or target is another context generation too.
+    if (latest.current.generation !== state.disclosed.context.generation) {
       handOverSends(sends.current);
     }
     latest.current = {

@@ -44,6 +44,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
+type Shown = { credential: string; target: typeof current };
 /** A workspace that watches unconfirmed changes, with an editor that can leave it. */
 const workspace = () => {
   const shown: Recovery[] = [];
@@ -52,33 +53,33 @@ const workspace = () => {
     shown.push(useRecovery());
     return null;
   };
-  const Editor = ({ credential }: { credential: string }) => {
+  const Editor = ({ credential, target }: Shown) => {
     model = useOperation({
       recoveryScope,
       journal,
       subject: "CASE",
       kind: "case.close",
-      current,
-      observedCase: current,
+      current: target,
+      observedCase: target,
       credential,
       onLockChange: vi.fn(),
     });
     return null;
   };
-  const ui = (editor: { credential: string } | null) => (
+  const ui = (editor: Shown | null) => (
     <JournalContext value={journal}>
       <RecoveryProvider identity={testWorkspaceIdentity}>
         <Watch />
-        {editor === null ? null : <Editor credential={editor.credential} />}
+        {editor === null ? null : <Editor {...editor} />}
       </RecoveryProvider>
     </JournalContext>
   );
-  const view = render(ui({ credential: "token" }));
+  const view = render(ui({ credential: "token", target: current }));
   return {
     shown,
     latest: () => shown.at(-1)!,
     editor: () => model!,
-    show: (editor: { credential: string } | null) => {
+    show: (editor: Shown | null) => {
       view.rerender(ui(editor));
     },
     leave: view.unmount,
@@ -179,9 +180,16 @@ it("takes over when the page closes during the send, and reports the result", as
   expect(await testJournal.list(recoveryScope)).toEqual([]);
 });
 
-it("takes over when the page changes its owner during the send", async () => {
+const otherCase = {
+  ...current,
+  subject: { ...current.subject, caseId: "00000000-0000-4000-8000-000000000077" },
+};
+it.each([
+  { change: "session", shows: { credential: "another", target: current } },
+  { change: "case", shows: { credential: "token", target: otherCase } },
+])("takes over when the page changes its $change during the send", async ({ shows }) => {
   const page = await sending();
-  page.show({ credential: "another" });
+  page.show(shows);
   await takesOver(page);
 });
 
