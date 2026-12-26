@@ -787,7 +787,7 @@ const reset = (
       };
 const checkingStatus = (
   state: OperationState,
-  { identity, reply }: Extract<OperationAction, { type: "CHECK_OPERATION" }>,
+  { identity, answered: known }: Extract<OperationAction, { type: "CHECK_OPERATION" }>,
 ): OperationState =>
   state.delivery.phase.kind === "UNRESOLVED" && !operationBusy(state) && current(state, identity)
     ? append(
@@ -807,7 +807,7 @@ const checkingStatus = (
         {
           kind: "CHECK_OPERATION",
           identity,
-          ...(reply === undefined ? {} : { reply }),
+          ...(known === undefined ? {} : { answered: known }),
           source: state.delivery.phase.source,
         },
       )

@@ -1,4 +1,4 @@
-import type { RecoveryReply } from "../recovery/recoveryLookup";
+import type { RecoveryAnswer } from "../recovery/recoveryLookup";
 import type { ApiResult, EndpointOutcome, apiEndpoints } from "../api/service";
 import type { OperationAffordance } from "./affordances";
 import type { OwnerScope } from "../protocol/ownerScope";
@@ -110,7 +110,7 @@ export type OperationEffect =
   | {
       kind: "CHECK_OPERATION";
       identity: EffectIdentity;
-      reply?: RecoveryReply;
+      answered?: RecoveryAnswer;
       source: LocalSource;
     }
   | {
@@ -326,7 +326,7 @@ export type DirectAction =
   | {
       type: "CHECK_OPERATION";
       identity: EffectIdentity;
-      reply?: RecoveryReply;
+      answered?: RecoveryAnswer;
     }
   | {
       type: "OPERATION_PENDING";

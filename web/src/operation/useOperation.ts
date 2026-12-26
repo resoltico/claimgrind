@@ -26,6 +26,7 @@ import { operationTask } from "../protocol/taskCatalog";
 import { createDraft, enteredDraft } from "./operationDraft";
 import { ownerScope, sameOwnerScope } from "../protocol/ownerScope";
 import type { MutationLockChange } from "../hooks/useWorkspaceMutationLock";
+import type { Asked } from "../hooks/endpointCache";
 import { readClocks, refreshOutcome, type RefreshResult } from "../hooks/displayLease";
 import { useEndpointCache, useHeldFacts } from "../hooks/EndpointProvider";
 import { operationId as mintOperationId } from "./operationId";
@@ -316,6 +317,8 @@ const registerUpload = (
   return () => undefined;
 };
 
+const askingOf = (cache: ReturnType<typeof useEndpointCache>): Asked =>
+  cache?.asking() ?? { sent: readClocks(), generation: 0, display: 0 };
 const useEffects = (
   state: OperationState,
   dispatch: React.Dispatch<OperationAction>,
@@ -335,18 +338,21 @@ const useEffects = (
       return;
     }
     if (subscribe !== null) {
-      return subscribe(state.delivery.phase.source.prepared.input.operationId, (reply, owner) => {
-        if (
-          owner.credential === options.credential &&
-          sameOwnerScope(owner, ownerScope(options.recoveryScope, options.contextEpoch ?? 0))
-        ) {
-          dispatch({
-            type: "CHECK_OPERATION",
-            identity: identity(options, state.disclosed.context.generation),
-            reply,
-          });
-        }
-      });
+      return subscribe(
+        state.delivery.phase.source.prepared.input.operationId,
+        (answered, owner) => {
+          if (
+            owner.credential === options.credential &&
+            sameOwnerScope(owner, ownerScope(options.recoveryScope, options.contextEpoch ?? 0))
+          ) {
+            dispatch({
+              type: "CHECK_OPERATION",
+              identity: identity(options, state.disclosed.context.generation),
+              answered,
+            });
+          }
+        },
+      );
     }
     const timer = window.setTimeout(() => {
       dispatch({
@@ -445,7 +451,6 @@ const useEffects = (
         // A mask doesn't end a request. Its reply waits in the state until it may be painted.
         const current = () =>
           alive.current && requestStands(effect.identity, latest.current.options) && unchanged();
-        const credential = { sent: readClocks(), display: cache?.display() ?? 0 };
         const finishTransfer = registerUpload(transfers.current, effect, options.upload);
         void runOperationEffect(effect, {
           journal: options.journal,
@@ -454,15 +459,16 @@ const useEffects = (
           reads: reads.current,
           transfers: transfers.current,
           current,
+          asking: () => askingOf(cache),
           upload: options.upload,
           handoff: () => {
             dispatch({ type: "HANDOFF", identity: effect.identity });
           },
-        }).then((action) => {
+        }).then(({ answer, credential }) => {
           finishTransfer();
           // The outcome of a command that was sent is recorded whatever happened meanwhile.
           if ((effect.kind === "EXECUTE" && alive.current) || current()) {
-            dispatch({ type: "ANSWERED", answer: action, credential });
+            dispatch({ type: "ANSWERED", answer, credential });
           }
         });
       }
@@ -1182,7 +1188,7 @@ const useRefresh = (
     asking.current?.abort();
     const controller = new AbortController();
     asking.current = controller;
-    const credential = { sent: readClocks(), display: cache?.display() ?? 0 };
+    const credential = askingOf(cache);
     const request = identity(options, state.disclosed.context.generation);
     const { answer, failure } = await reply.ask(request, controller.signal);
     if (controller.signal.aborted) {

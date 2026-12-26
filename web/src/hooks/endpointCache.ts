@@ -182,6 +182,9 @@ const incomplete = (): ApiResult<EndpointOutcome> => ({
 /** The answer of a request whose place a newer one took, or that nobody waits for any more. */
 const superseded = incomplete();
 
+/** When a request was sent, and what its answer may still show depends on. */
+export type Asked = Readonly<{ sent: ClockReading; generation: number; display: number }>;
+
 export class EndpointCache {
   private readonly entries = new Map<string, Entry>();
   private generation = 0;
@@ -506,6 +509,12 @@ export class EndpointCache {
   }
   private readonly invalidationListeners = new Set<() => void>();
   invalidation = (): number => this.generation;
+  /** To be read as a request is sent: its answer counts from then, and a mask since hides it. */
+  asking = (): Asked => ({
+    sent: readClocks(),
+    generation: this.generation,
+    display: this.displayGeneration,
+  });
   subscribeInvalidation = (listener: () => void) => {
     this.invalidationListeners.add(listener);
     return () => {

@@ -1,3 +1,4 @@
+import { EndpointCache } from "../../../src/hooks/endpointCache";
 import { afterEach, expect, it, vi } from "vitest";
 import { attachmentTransport } from "@contracts/client";
 import { runOperationEffect } from "../../../src/operation/operationEffects";
@@ -52,7 +53,7 @@ it.each([
     const attempts = new Map<string, RecoveryRecord>();
     const target = { kind: "ID", caseId } as const;
 
-    const decision = await runOperationEffect(
+    const { answer: decision } = await runOperationEffect(
       {
         kind: "EXECUTE",
         identity: {
@@ -91,6 +92,7 @@ it.each([
         journal: { list: () => Promise.resolve([]), put, remove },
         attempts,
         reads: new Map(),
+        asking: () => new EndpointCache().asking(),
         transfers: new Map([[attemptId, new AbortController()]]),
         current: () => true,
         handoff,

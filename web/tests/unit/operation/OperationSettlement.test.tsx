@@ -1,3 +1,4 @@
+import { EndpointCache } from "../../../src/hooks/endpointCache";
 import { withReviewContext } from "../../support/review-context.fixtures";
 import { operationAffordance } from "../../support/affordances.fixtures";
 import type {
@@ -21,9 +22,13 @@ import type { RecoveryJournal, RecoveryRecord } from "../../../src/protocol/reco
 import { prepareRequest } from "../../../src/protocol/preparedRequest";
 import type { CurrentCase } from "../../../src/protocol/types";
 const caseId = "00000000-0000-4000-8000-000000000001";
-it.each([false, true])(
-  "retains a terminal attempt in memory only when its durable retirement fails (%s)",
-  async (cleanupFails) => {
+it.each([
+  { cleanupFails: false, handedOver: false },
+  { cleanupFails: true, handedOver: false },
+  { cleanupFails: false, handedOver: true },
+])(
+  "retains a terminal attempt only when its retirement fails, and counts its reply from the request ($cleanupFails, $handedOver)",
+  async ({ cleanupFails, handedOver }) => {
     const scope = {
       serviceOrigin: "https://claimgrind.example",
       installationId: "00000000-0000-4000-8000-000000000002",
@@ -42,10 +47,17 @@ it.each([false, true])(
     const remove: RecoveryJournal["remove"] = vi.fn(() =>
       cleanupFails ? Promise.reject(new Error("Storage denied")) : Promise.resolve(),
     );
-    vi.spyOn(service, "operationGet").mockResolvedValue(absentLookup(operationId));
-    const decision = await runOperationEffect(
+    const cache = new EndpointCache();
+    const asked = cache.asking();
+    const reply = absentLookup(operationId);
+    const get = vi.spyOn(service, "operationGet").mockImplementation(() => {
+      cache.maskDisplay();
+      return Promise.resolve(reply);
+    });
+    const { answer: decision, credential } = await runOperationEffect(
       {
         kind: "CHECK_OPERATION",
+        ...(handedOver ? { answered: { reply, asked } } : {}),
         identity: {
           owner: { ...scope, sessionEpoch: 0 },
           id: "lookup",
@@ -75,10 +87,17 @@ it.each([false, true])(
         scope,
         attempts,
         reads: new Map(),
+        asking: () => cache.asking(),
         transfers: new Map(),
       },
     );
     expect(decision.type).toBe("RECORD_ABSENT");
+    expect(get).toHaveBeenCalledTimes(handedOver ? 0 : 1);
+    // Neither a reply handed over later nor one that a mask overtook counts from its arrival.
+    expect(credential.display).toBe(asked.display);
+    if (handedOver) {
+      expect(credential).toBe(asked);
+    }
     expect(remove).toHaveBeenCalledExactlyOnceWith(attempt);
     expect(attempts.get(operationId)).toBe(cleanupFails ? attempt : undefined);
   },

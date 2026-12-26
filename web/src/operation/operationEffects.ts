@@ -10,8 +10,10 @@ import {
   type ServiceResponse,
 } from "../api/service";
 import { isDisclosureRefused } from "../api/outcomes";
+import type { Asked } from "../hooks/endpointCache";
 import type {
   DirectAction,
+  OperationAction,
   EffectIdentity,
   LocalSource,
   OperationEffect,
@@ -156,6 +158,7 @@ const settleAttempt = async (
     attempts.delete(owned.operationId);
   }
 };
+type AnsweredEffect = Pick<Extract<OperationAction, { type: "ANSWERED" }>, "answer" | "credential">;
 const checkOwnedStatus = async (
   effect: Extract<
     OperationEffect,
@@ -168,20 +171,21 @@ const checkOwnedStatus = async (
   journal: RecoveryJournal,
   current: () => boolean,
   reads: Map<string, AbortController>,
-): Promise<DirectAction> => {
+  asking: () => Asked,
+): Promise<AnsweredEffect> => {
   const owned = attempts.get(effect.source.prepared.input.operationId);
   const stillCurrent = () => current() && owned !== undefined && sameRecoveryScope(scope, owned);
   if (owned === undefined || !stillCurrent()) {
     return {
-      type: "REFUSE",
-      identity: effect.identity,
-      notice: {
-        kind: "local",
-        reason: "recoveryUnavailable",
+      credential: asking(),
+      answer: {
+        type: "REFUSE",
+        identity: effect.identity,
+        notice: { kind: "local", reason: "recoveryUnavailable" },
+        target: null,
+        uncertain: true,
+        disclosure: false,
       },
-      target: null,
-      uncertain: true,
-      disclosure: false,
     };
   }
   // A passive read uses the existing attempt; it never publishes another journal write.
@@ -190,15 +194,15 @@ const checkOwnedStatus = async (
     throw new Error("Operation recovery requires an owned identity");
   }
   const { sessionEpoch } = identity.owner;
-  const reply =
-    effect.reply ??
+  const { reply, asked } =
+    effect.answered ??
     (await ownedNetworkRead(identity, reads, (signal) =>
-      recoveryLookup(owned, identity.credential, sessionEpoch, signal),
+      recoveryLookup(owned, identity.credential, sessionEpoch, signal, { asking }),
     ));
   if (stillCurrent() && changeConsequence(reply).settlesRecovery) {
     await settleAttempt(journal, attempts, owned, true);
   }
-  return lookupAction(identity, reply);
+  return { answer: lookupAction(identity, reply), credential: asked ?? asking() };
 };
 const readCaseDisclosure = async (
   effect: Extract<
@@ -422,13 +426,23 @@ type EffectContext = Omit<AttemptContext, "journal" | "scope"> & {
   journal: RecoveryJournal | undefined;
   scope: RecoveryScope | undefined;
   reads: Map<string, AbortController>;
+  asking: () => Asked;
 };
 
-export const runOperationEffect = (
-  effect: NetworkEffect,
+const withoutRecovery = ({ identity }: NetworkEffect): DirectAction => ({
+  type: "REFUSE",
+  identity,
+  notice: { kind: "local", reason: "recoveryUnavailable" },
+  target: null,
+  uncertain: false,
+  disclosure: false,
+});
+
+const sendEffect = (
+  effect: Exclude<NetworkEffect, { kind: "CHECK_OPERATION" }>,
   context: EffectContext,
 ): Promise<DirectAction> => {
-  const { journal, scope, attempts, current, reads } = context;
+  const { journal, scope, reads } = context;
   if (isDisclosureEffect(effect)) {
     return readDisclosure(effect, reads);
   }
@@ -441,16 +455,22 @@ export const runOperationEffect = (
     );
   }
   if (scope === undefined || journal === undefined) {
-    return Promise.resolve({
-      type: "REFUSE",
-      identity: effect.identity,
-      notice: { kind: "local", reason: "recoveryUnavailable" },
-      target: null,
-      uncertain: false,
-      disclosure: false,
-    });
+    return Promise.resolve(withoutRecovery(effect));
   }
-  return effect.kind === "CHECK_OPERATION"
-    ? checkOwnedStatus(effect, scope, attempts, journal, current, reads)
-    : executeOwnedAttempt(effect, { ...context, scope, journal });
+  return executeOwnedAttempt(effect, { ...context, scope, journal });
+};
+
+/** The answer, and the moment its facts count from. */
+export const runOperationEffect = async (
+  effect: NetworkEffect,
+  context: EffectContext,
+): Promise<AnsweredEffect> => {
+  const credential = context.asking();
+  if (effect.kind !== "CHECK_OPERATION") {
+    return { answer: await sendEffect(effect, context), credential };
+  }
+  const { journal, scope, attempts, current, reads, asking } = context;
+  return scope === undefined || journal === undefined
+    ? { answer: withoutRecovery(effect), credential }
+    : checkOwnedStatus(effect, scope, attempts, journal, current, reads, asking);
 };

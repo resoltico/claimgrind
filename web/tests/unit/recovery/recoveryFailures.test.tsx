@@ -4,11 +4,15 @@ import { afterEach, expect, it, vi } from "vitest";
 import { service } from "../../../src/api/service";
 import type { RecoveryRecord } from "../../../src/protocol/recoveryJournal";
 import { JournalContext } from "../../../src/recovery/JournalContext";
+import { recoveryLookup } from "../../../src/recovery/recoveryLookup";
 import { RecoveryProvider, useRecovery } from "../../../src/recovery/RecoveryContext";
+import { EndpointCache } from "../../../src/hooks/endpointCache";
 import { leaseClock } from "../../support/lease-clock";
 import { absentLookup, pendingLookup } from "../../support/operation-lookup.fixtures";
 import { render, testWorkspaceIdentity } from "../../support/presentation-test-support";
 import { recoveryRecord } from "../../support/recovery.fixtures";
+
+vi.mock(import("../../../src/recovery/recoveryLookup"), { spy: true });
 
 type Recovery = ReturnType<typeof useRecovery>;
 type Lookup = Awaited<ReturnType<typeof service.operationGet>>;
@@ -94,7 +98,10 @@ it("keeps no failure of a change that has no card, and tells whoever waits for i
   // Another tab settled the change. This one leads and asks for the outcome on its own account.
   open({ list: [], confirmed: [record] });
   await waitFor(() => {
-    expect(observer).toHaveBeenCalledWith(unreachable, expect.anything());
+    expect(observer).toHaveBeenCalledWith(
+      expect.objectContaining({ reply: unreachable }),
+      expect.anything(),
+    );
   });
   await waitFor(
     () => {
@@ -103,4 +110,113 @@ it("keeps no failure of a change that has no card, and tells whoever waits for i
     { timeout: 4_000 },
   );
   expect(shown.filter(({ failures }) => Object.keys(failures).length > 0)).toEqual([]);
+});
+
+const receiptView = pendingLookup("").value.outcome.document.screen;
+const recorded = (operationId: string): Lookup => ({
+  kind: "outcome",
+  status: 200,
+  value: {
+    representation: "HUMAN",
+    operationId,
+    outcome: {
+      kind: "ACCEPTED",
+      byRequester: true,
+      document: {
+        ...pendingLookup(operationId).value.outcome.document,
+        subject: { kind: "RECEIPT", operationId },
+        basis: {
+          kind: "SNAPSHOT",
+          observation: {
+            observedAt: "2026-11-07T10:00:00.000000Z",
+            businessDate: "2026-11-07",
+            timeZone: "Etc/UTC",
+          },
+        },
+        disclosure: "CURRENT",
+      },
+    },
+  },
+});
+const recordedView = (recovery: Recovery, { attemptId }: RecoveryRecord) => {
+  const outcome = recovery.finals[attemptId]?.outcome;
+  return outcome?.kind === "RECORDED" ? outcome.view : undefined;
+};
+
+it("shows the facts of a final answer although its check had waited longer than they may", async () => {
+  const clock = leaseClock();
+  const { record, latest, open } = start(vi.fn());
+  const get = vi
+    .spyOn(service, "operationGet")
+    .mockResolvedValueOnce(pendingLookup(record.operationId))
+    .mockResolvedValueOnce(pendingLookup(record.operationId))
+    .mockResolvedValue(recorded(record.operationId));
+  open({ list: [record], confirmed: [] });
+  const queued = (busy: string | null) =>
+    waitFor(
+      () => {
+        expect(latest().busy).toBe(busy);
+      },
+      { timeout: 3_000, interval: 5 },
+    );
+  await waitFor(
+    () => {
+      expect(get).toHaveBeenCalledTimes(2);
+    },
+    { timeout: 3_000 },
+  );
+  await queued(null);
+  await queued(record.attemptId);
+  clock.pass(16_000);
+  expect(get).toHaveBeenCalledTimes(2);
+  await waitFor(
+    () => {
+      expect(recordedView(latest(), record)).toBeDefined();
+    },
+    { timeout: 4_000 },
+  );
+  expect(recordedView(latest(), record)).toEqual(receiptView);
+}, 15_000);
+
+it("shows no facts of a request that a mask overtook, although the check joined it later", async () => {
+  const observer = vi.fn();
+  const { record, latest, open } = start(observer);
+  const answer = Promise.withResolvers<Lookup>();
+  const get = vi.spyOn(service, "operationGet").mockReturnValue(answer.promise);
+  const { credential, sessionEpoch } = testWorkspaceIdentity;
+  const before = new EndpointCache().asking();
+  void recoveryLookup(record, credential, sessionEpoch, new AbortController().signal, {
+    asking: () => ({ ...before, generation: before.generation - 1 }),
+  });
+  open({ list: [record], confirmed: [] });
+  await waitFor(() => {
+    expect(latest().busy).toBe(record.attemptId);
+  });
+  await act(async () => {
+    answer.resolve(recorded(record.operationId));
+    await answer.promise;
+  });
+  await waitFor(() => {
+    expect(recordedView(latest(), record)).toBeNull();
+  });
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(observer).not.toHaveBeenCalled();
+});
+
+it("shows the failure of a check that nothing was sent for, until a later answer", async () => {
+  const { record, latest, open } = start(vi.fn());
+  const get = vi
+    .spyOn(service, "operationGet")
+    .mockResolvedValue(pendingLookup(record.operationId));
+  vi.mocked(recoveryLookup).mockImplementation(() => {
+    throw new Error("The check could not start.");
+  });
+  open({ list: [record], confirmed: [] });
+  await waitFor(() => {
+    expect(latest().failures).toHaveProperty(record.attemptId);
+  });
+  expect(get).not.toHaveBeenCalled();
+  await act(() => latest().renew(record));
+  expect(latest().presentations).toHaveProperty(record.attemptId);
+  expect(latest().failures).toEqual({});
 });

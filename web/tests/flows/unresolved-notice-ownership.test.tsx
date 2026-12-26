@@ -709,6 +709,48 @@ describe("two questions about one attempt under way at once", () => {
   );
 });
 
+it("shows the failure of a check that waited while the card was renewed", async () => {
+  const clock = leaseClock();
+  const record = { ...recoveryRecord(), operationId: crypto.randomUUID() };
+  await testJournal.put(record);
+  const pendingReply = pendingLookup(record.operationId);
+  const get = vi
+    .spyOn(service, "operationGet")
+    .mockReturnValue(Promise.withResolvers<typeof pendingReply>().promise);
+  // Three checks, and then the renewal that overtakes the fourth.
+  for (let answered = 0; answered < 4; answered += 1) {
+    get.mockResolvedValueOnce(pendingReply);
+  }
+  get.mockResolvedValueOnce({
+    kind: "deliveryFailure",
+    notice: { kind: "local", reason: "unreachable" },
+  });
+  const asked = (times: number) =>
+    waitFor(
+      () => {
+        expect(get).toHaveBeenCalledTimes(times);
+      },
+      { timeout: 6_000 },
+    );
+  render(view(requester));
+  await asked(3);
+  // The next check is queued within a second, and waits for more than three.
+  await act(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 1_200);
+      }),
+  );
+  expect(get).toHaveBeenCalledTimes(3);
+  clock.pass(12_200);
+  await asked(4);
+  expect(document.querySelector('[data-state="CHECKING"]')).toBeVisible();
+  await asked(5);
+  await waitFor(() => {
+    expect(document.querySelector(".recovery-attempt .recovery-feedback")).toBeVisible();
+  });
+}, 20_000);
+
 describe("several changes on the page", () => {
   type Lookup = Awaited<ReturnType<typeof service.operationGet>>;
   const unreachable: Lookup = {
