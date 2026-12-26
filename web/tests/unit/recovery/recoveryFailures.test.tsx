@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers/promises";
 import { act, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -20,7 +21,10 @@ const unreachable: Lookup = {
   kind: "deliveryFailure",
   notice: { kind: "local", reason: "unreachable" },
 };
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.mocked(recoveryLookup).mockReset();
+  vi.restoreAllMocks();
+});
 
 /** A page with someone who waits for the outcome of the change, as an open editor does. */
 const start = (observer: () => void) => {
@@ -219,4 +223,70 @@ it("shows the failure of a check that nothing was sent for, until a later answer
   await act(() => latest().renew(record));
   expect(latest().presentations).toHaveProperty(record.attemptId);
   expect(latest().failures).toEqual({});
+});
+
+const journalChanged = () =>
+  act(async () => {
+    globalThis.dispatchEvent(new Event("claimgrind-recovery-changed"));
+    await Promise.resolve();
+  });
+/** The tab that sent the change learns that it was recorded, and forgets the attempt. */
+const settledBySender = (records: Record<"list" | "confirmed", RecoveryRecord[]>) => {
+  records.list = [];
+  return journalChanged();
+};
+
+it("asks no more about a change once the page that sent it knows the result", async () => {
+  const { record, shown, latest, open } = start(vi.fn());
+  const get = vi
+    .spyOn(service, "operationGet")
+    .mockResolvedValueOnce(pendingLookup(record.operationId))
+    .mockResolvedValue(recorded(record.operationId));
+  const records = { list: [record], confirmed: [] };
+  open(records);
+  await waitFor(() => {
+    expect(latest().presentations).toHaveProperty(record.attemptId);
+  });
+  // The next check waits for its turn.
+  await journalChanged();
+  await waitFor(() => {
+    expect(latest().busy).toBe(record.attemptId);
+  });
+  expect(get).toHaveBeenCalledTimes(1);
+  await settledBySender(records);
+  await waitFor(() => {
+    expect(latest().operations).toEqual([]);
+  });
+  await waitFor(() => {
+    expect(latest().busy).toBeNull();
+  });
+  // Past the time at which the waiting check was due.
+  await act(async () => {
+    await setTimeout(1_200);
+  });
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(shown.filter(({ finals }) => Object.keys(finals).length > 0)).toEqual([]);
+});
+
+it("shows no card for a change that was settled while a check of it was under way", async () => {
+  const { record, shown, latest, open } = start(vi.fn());
+  const answer = Promise.withResolvers<Lookup>();
+  const get = vi.spyOn(service, "operationGet").mockReturnValue(answer.promise);
+  const records = { list: [record], confirmed: [] };
+  open(records);
+  await waitFor(() => {
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+  await settledBySender(records);
+  await waitFor(() => {
+    expect(latest().operations).toEqual([]);
+  });
+  await act(async () => {
+    answer.resolve(recorded(record.operationId));
+    await answer.promise;
+  });
+  await waitFor(() => {
+    expect(latest().busy).toBeNull();
+  });
+  expect(shown.filter(({ finals }) => Object.keys(finals).length > 0)).toEqual([]);
 });

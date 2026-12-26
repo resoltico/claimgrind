@@ -356,7 +356,7 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
     let automaticChecks = new AbortController();
     const controller = new AbortController();
     const observed = new Set<string>();
-    const scheduled = new Set<string>();
+    const scheduled = new Map<string, { automatic: boolean; request: AbortController }>();
     const current = () => !controller.signal.aborted && latest.current === owner;
     const update = (change: (previous: RecoveryView) => RecoveryView) => {
       if (current()) {
@@ -382,9 +382,11 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
       automatic: boolean,
       leadership?: RecoveryLeadership,
     ) => {
+      const request = new AbortController();
       const signal = automatic
         ? AbortSignal.any([
             controller.signal,
+            request.signal,
             automaticChecks.signal,
             leadership?.signal ?? controller.signal,
           ])
@@ -398,7 +400,7 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
       ) {
         return;
       }
-      scheduled.add(record.attemptId);
+      scheduled.set(record.attemptId, { automatic, request });
       update((previous) => ({ ...previous, busy: record.attemptId }));
       void checkAttempt(record, workspace, signal, attemptCurrent, automatic).finally(() => {
         scheduled.delete(record.attemptId);
@@ -408,10 +410,20 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
         }));
       });
     };
+    /** The tab that sent a change shows its result, so no check of it may bring the change back. */
+    const withdrawSettled = (candidates: ReadonlyArray<RecoveryRecord>) => {
+      const wanted = new Set(candidates.map((record) => record.attemptId));
+      for (const [attemptId, { automatic, request }] of scheduled) {
+        if (automatic && !wanted.has(attemptId)) {
+          request.abort();
+        }
+      }
+    };
     const scheduleCandidates = (
       operations: ReadonlyArray<RecoveryRecord>,
       handoffs: ReadonlyArray<RecoveryRecord>,
     ) => {
+      withdrawSettled([...operations, ...handoffs]);
       const authority = leader?.current() === true ? leader : null;
       const listed = authority === null ? [...operations, ...handoffs] : operations;
       update((previous) => ({
