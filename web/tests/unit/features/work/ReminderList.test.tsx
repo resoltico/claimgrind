@@ -183,7 +183,7 @@ it("keeps null timing for terminal and inactive parent observations without gues
   expect(rendered[3]).toHaveTextContent("Inactive work");
 });
 
-it("retains each loaded row's server timing and date basis when a later page uses another basis", async () => {
+it("shows each page with its own server timing and date basis", async () => {
   vi.stubGlobal(
     "fetch",
     vi
@@ -206,12 +206,12 @@ it("retains each loaded row's server timing and date basis when a later page use
   );
   const view = render(<ReminderList filter={{ state: "PENDING" }} />);
   await screen.findByText("Action 2");
-  await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+  const items = () => view.container.querySelectorAll(".reminder-list .table-view tbody > tr");
+  expect(items()[0]).toHaveTextContent("Today");
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByText("Action 4");
-  const items = view.container.querySelectorAll(".reminder-list .table-view tbody > tr");
-  expect(items).toHaveLength(2);
-  expect(items[0]).toHaveTextContent("Today");
-  expect(items[1]).toHaveTextContent("Overdue");
+  expect(items()).toHaveLength(1);
+  expect(items()[0]).toHaveTextContent("Overdue");
   expect(view.container.querySelectorAll("[data-region=DETAILS]")).toHaveLength(0);
   expect(view.container.querySelector(".list-footer-update")).toHaveTextContent("Updated");
 });

@@ -1,3 +1,4 @@
+import { HeldPlaces } from "./listPlace";
 import { Openings } from "../operation/opening";
 import { isDisclosureRefused } from "../api/outcomes";
 import type { EndpointId, HumanDocument, Representation } from "@contracts/client";
@@ -173,6 +174,7 @@ const superseded = incomplete();
 export class EndpointCache {
   private readonly entries = new Map<string, Entry>();
   private generation = 0;
+  readonly places = new HeldPlaces();
   private readonly views = new Set<PrivateView>();
   private round: Promise<RefreshResult> | null = null;
   private nextRound: Promise<RefreshResult> | null = null;

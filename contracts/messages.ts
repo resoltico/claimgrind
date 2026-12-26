@@ -1396,6 +1396,7 @@ export type MessageArgs = {
   "ui.filtersWithCount.two": { readonly "count": string };
   "ui.filtersWithCount.zero": { readonly "count": string };
   "ui.findCase": Readonly<Record<string, never>>;
+  "ui.firstPage": Readonly<Record<string, never>>;
   "ui.forgetTermination": Readonly<Record<string, never>>;
   "ui.formatPreview": { readonly "amount": string; readonly "date": string };
   "ui.incompatiblePreferences": Readonly<Record<string, never>>;
@@ -1415,6 +1416,7 @@ export type MessageArgs = {
   "ui.legalProjectNotice": Readonly<Record<string, never>>;
   "ui.legalSource": Readonly<Record<string, never>>;
   "ui.legalThirdParty": Readonly<Record<string, never>>;
+  "ui.listRestarted": Readonly<Record<string, never>>;
   "ui.loadMore": Readonly<Record<string, never>>;
   "ui.loading": Readonly<Record<string, never>>;
   "ui.loadingCases": Readonly<Record<string, never>>;
@@ -1427,9 +1429,6 @@ export type MessageArgs = {
   "ui.modeSet": { readonly "value": string };
   "ui.more": Readonly<Record<string, never>>;
   "ui.moreCaseActions": Readonly<Record<string, never>>;
-  "ui.moreNotes": Readonly<Record<string, never>>;
-  "ui.morePayments": Readonly<Record<string, never>>;
-  "ui.moreRoles": Readonly<Record<string, never>>;
   "ui.moreViews": Readonly<Record<string, never>>;
   "ui.newTermination": Readonly<Record<string, never>>;
   "ui.newTerminationDescription": Readonly<Record<string, never>>;
@@ -1443,6 +1442,8 @@ export type MessageArgs = {
   "ui.operationUnresolved": Readonly<Record<string, never>>;
   "ui.pageNotFound": Readonly<Record<string, never>>;
   "ui.pageNotFoundDescription": Readonly<Record<string, never>>;
+  "ui.pageNumber": { readonly "page": string };
+  "ui.pages": Readonly<Record<string, never>>;
   "ui.pairedFacts": { readonly "first": string; readonly "second": string };
   "ui.preferencesNotSaved": Readonly<Record<string, never>>;
   "ui.preparingRecovery": Readonly<Record<string, never>>;

@@ -42,7 +42,7 @@ import {
 } from "../../routing/worklistQuery";
 import { CaseSelectionRecovery } from "./worklist/CaseSelectionRecovery";
 import { WorklistToolbar } from "./worklist/WorklistToolbar";
-import { ResultPages } from "../../ui/ResultPages";
+import { ResultPage } from "../../ui/ResultPage";
 import { ScreenView } from "../../ui/ScreenView";
 import {
   caseQueueCounts,
@@ -91,10 +91,7 @@ const casePage = (response: ServiceResponse<typeof apiEndpoints.caseList>) => {
   };
 };
 const useWorklist = (query: WorklistQuery) => {
-  const input = useCallback(
-    (cursor: string | null) => listRequest(query, cursor),
-    [query],
-  );
+  const input = useCallback((cursor: string | null) => listRequest(query, cursor), [query]);
   const page = useEndpointPage<
     typeof apiEndpoints.caseList,
     RegionRow,
@@ -112,8 +109,7 @@ const useWorklist = (query: WorklistQuery) => {
   };
 };
 type CaseListPage = ReturnType<typeof useWorklist>;
-const pageIsEmpty = (page: CaseListPage) =>
-  page.page !== null && !page.loading && page.message === null && page.items.length === 0;
+const pageIsEmpty = (page: CaseListPage) => page.empty && !page.loading && page.message === null;
 
 const worklistHeaderAction = (page: CaseListPage, empty: boolean, primary: ReactNode) =>
   empty || page.page === null ? null : primary;
@@ -160,14 +156,14 @@ const useWorklistRestart = (page: CaseListPage) => {
     if (document.activeElement === origin) {
       heading?.focus();
     }
-    void page.load(null);
+    page.retry();
   };
 };
 const WorklistFeedback = ({ page, action }: { page: CaseListPage; action: ReactNode }) => {
   const p = usePresentation();
   const restart = useWorklistRestart(page);
   const filtered = Object.keys(page.query).some((key) => key !== "view" && key !== "order");
-  const current = page.message === null ? page.page : null;
+  const current = page.message === null ? page.view : null;
   return (
     <>
       {page.message === null ? null : (
@@ -184,14 +180,9 @@ const WorklistFeedback = ({ page, action }: { page: CaseListPage; action: ReactN
         </div>
       )}
       {current === null ? null : (
-        <ScreenView view={current.screen} timeZone={current.basis.timeZone} roles={["NOTICE"]} />
+        <ScreenView view={current.view} timeZone={current.basis.timeZone} roles={["NOTICE"]} />
       )}
-      {page.page === null ||
-      page.loading ||
-      page.message !== null ||
-      page.items.length > 0 ? null : (
-        <WorklistEmpty page={page} filtered={filtered} action={action} />
-      )}
+      {pageIsEmpty(page) ? <WorklistEmpty page={page} filtered={filtered} action={action} /> : null}
     </>
   );
 };
@@ -199,7 +190,7 @@ const WorklistLoading = ({ page }: { page: CaseListPage }) => {
   const p = usePresentation();
   return page.loading ? (
     <>
-      <div className="worklist-skeleton" aria-hidden="true" />
+      {page.page === null ? <div className="worklist-skeleton" aria-hidden="true" /> : null}
       <p role="status">{p.text("ui.loadingCases")}</p>
     </>
   ) : null;
@@ -221,9 +212,9 @@ const WorklistResults = ({
   return (
     <>
       {page.items.length === 0 && exact === null ? null : (
-        <ResultPages
+        <ResultPage
           showTableSections={false}
-          views={page.views}
+          page={page.view}
           roles={["RESULTS"]}
           actionPresentation={(action) => {
             if (action.binding.kind !== "WORK" || action.binding.target.kind !== "ID") {
@@ -275,11 +266,8 @@ const WorklistResults = ({
           subject="cases"
           count={page.items.length}
           basis={current.basis}
-          continuation={page.cursor}
-          loading={page.loading}
-          load={(cursor) => {
-            void page.load(cursor);
-          }}
+          moves={page.moves}
+          top="case-list-title"
           refreshFailed={page.refreshFailed}
           refresh={page.refresh}
         />

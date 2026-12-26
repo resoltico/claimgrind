@@ -18,8 +18,13 @@ const admit = (query: string) => {
 it("forwards a core view without constructing competing lifecycle or progress predicates", () => {
   const path = worklistPath({ view: "UNDECIDED" });
   expect(path).toBe("/cases?view=UNDECIDED");
-  expect(listRequest(admit("?view=UNDECIDED"), null)).toEqual({ limit: 50, view: "UNDECIDED" });
+  expect(listRequest(admit("?view=UNDECIDED"), null)).toEqual({
+    traversal: "KEEP_POSITION",
+    limit: 50,
+    view: "UNDECIDED",
+  });
   expect(listRequest({ view: "DECIDED_UNPAID" }, null)).toEqual({
+    traversal: "KEEP_POSITION",
     limit: 50,
     view: "DECIDED_UNPAID",
   });
@@ -30,6 +35,7 @@ it("admits independent filters, UTF-8 search with a literal plus and an explicit
     "?view=ALL&lifecycle=ACTIVE&lifecycle=VOIDED&status=OPENED&status=CLOSED&progress=PAID&q=%D8%B9%2B%25&order=REFERENCE&receivedFrom=2024-02-29",
   );
   expect(listRequest(query, "opaque-page")).toEqual({
+    traversal: "KEEP_POSITION",
     limit: 50,
     view: "ALL",
     lifecycle: ["ACTIVE", "VOIDED"],

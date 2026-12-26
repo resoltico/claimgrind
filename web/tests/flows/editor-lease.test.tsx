@@ -1637,7 +1637,7 @@ describe("a removal whose entry the answer about the case may not hold", () => {
   });
   const older = async () => {
     await userEvent.click(await screen.findByRole("button", { name: "Show all notes" }, opening));
-    await userEvent.click(await screen.findByRole("button", { name: /more notes/iu }, opening));
+    await userEvent.click(await screen.findByRole("button", { name: "Next page" }, opening));
   };
   const listed = async () => {
     await screen.findByRole("button", { name: "Actions for synthetic.pdf" }, opening);

@@ -12,6 +12,7 @@ import {
 import { flushSync } from "react-dom";
 import { EndpointCache } from "./endpointCache";
 import type { ClockReading } from "./displayLease";
+import { routeRevisionSnapshot, subscribeRoute } from "../routing/navigation";
 /** Animation frames stop in a covered window that still counts as visible. */
 const coveredWindowCheckMs = 1_000;
 const browserAvailable = () => document.visibilityState === "visible" && window.navigator.onLine;
@@ -25,6 +26,13 @@ export const EndpointProvider = ({
   scope?: string;
 }) => {
   const { cache } = useMemo(() => ({ scope, cache: new EndpointCache(browserAvailable) }), [scope]);
+  useEffect(() => {
+    const enter = () => {
+      cache.places.enter(routeRevisionSnapshot());
+    };
+    enter();
+    return subscribeRoute(enter);
+  }, [cache]);
   // The page was left, whichever session it shows when it returns.
   const left = useRef(false);
   useEffect(() => {

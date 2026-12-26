@@ -7,6 +7,7 @@ import { useEndpointPage, useNewRefusal } from "../../hooks/useEndpointPage";
 import { usePresentation } from "../../presentation/context";
 import { NoticeView } from "../../presentation/Message";
 import { Button } from "../../ui/Button";
+import { PageMoves } from "../../ui/PageMoves";
 import { PaymentRows } from "./PaymentRows";
 
 const select = (reply: HumanResponseByEndpoint[typeof apiEndpoints.casePayments]) => {
@@ -34,10 +35,12 @@ type Handle = Page["items"][number];
 const continuationKey = (page: Page) => `${page.caseId}:${page.revision}`;
 export const CasePaymentPages = ({
   current,
+  opening,
   onAction,
   onChanged,
 }: {
   current: CurrentCase;
+  opening: number;
   onAction: (action: Affordance, origin?: string) => void;
   onChanged: () => void;
 }) => {
@@ -56,6 +59,7 @@ export const CasePaymentPages = ({
     useNewRefusal(onChanged),
     undefined,
     continuationKey,
+    opening,
   );
   const { page } = result;
   const matches =
@@ -73,36 +77,29 @@ export const CasePaymentPages = ({
   }
   return (
     <div className="case-payment-pages" aria-busy={result.loading}>
-      {result.views.map((observed) => {
-        const region = observed.view.regions.find((candidate) => candidate.role === "PAYMENTS");
-        const content = region?.content;
-        return content?.kind === "TABLE" ? (
+      {result.view?.view.regions.map(({ role, emptyId, content }) =>
+        role === "PAYMENTS" && content.kind === "TABLE" ? (
           <PaymentRows
             key={content.rows[0]?.key ?? "empty"}
             content={content}
-            emptyId={region?.emptyId}
-            zone={observed.basis.timeZone}
+            emptyId={emptyId}
+            zone={result.view!.basis.timeZone}
             onAction={onAction}
           />
-        ) : null;
-      })}
+        ) : null,
+      )}
       {result.message === null ? null : (
-        <p role="alert">
-          <NoticeView value={result.message} />
-        </p>
+        <>
+          <p role="alert">
+            <NoticeView value={result.message} />
+          </p>
+          <Button variant="secondary" onPress={result.retry}>
+            {p.text("ui.tryAgain")}
+          </Button>
+        </>
       )}
       {result.loading ? <p role="status">{p.text("ui.loading")}</p> : null}
-      {result.cursor === null && result.message === null ? null : (
-        <Button
-          variant="secondary"
-          isDisabled={result.loading}
-          onPress={() => {
-            void result.load(result.cursor);
-          }}
-        >
-          {p.text(result.message === null ? "ui.morePayments" : "ui.tryAgain")}
-        </Button>
-      )}
+      <PageMoves moves={result.moves} top="case-payments-title" />
     </div>
   );
 };

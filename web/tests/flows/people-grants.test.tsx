@@ -321,7 +321,7 @@ it("uses the Core row link rather than inferring a destination from actor facts"
   expect(screen.queryByRole("link", { name: /listed-/u })).toBeNull();
   expect(request).not.toHaveBeenCalled();
 });
-it("masks roles on a transient error and reloads from the beginning", async () => {
+it("masks roles on a transient error and reloads the same page", async () => {
   const request = mockEndpoint("people.grants")
     .mockResolvedValueOnce(grants(first, "next"))
     .mockResolvedValueOnce({
@@ -332,12 +332,13 @@ it("masks roles on a transient error and reloads from the beginning", async () =
       grants(first, null, "SECOND-PAGE", "20000000-0000-4000-8000-000000000002"),
     );
   render(<PeopleGrants actorId={first} onBack={vi.fn()} onDisclosureRefused={vi.fn()} />);
-  fireEvent.click(await screen.findByRole("button", { name: "More roles" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
   await screen.findByRole("alert");
   expect(screen.queryByText(`GRANT-${first}`)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Reload roles" }));
-  await screen.findByText("All roles are shown.");
-  expect(request.mock.calls.map((call) => call[1].cursor ?? null)).toEqual([null, "next", null]);
+  await screen.findByText("SECOND-PAGE");
+  expect(screen.getByText("Only some roles are shown.")).toBeVisible();
+  expect(request.mock.calls.map((call) => call[1].cursor ?? null)).toEqual([null, "next", "next"]);
 });
 
 it("loads and clears the selected grant page without request-per-row reads", async () => {
@@ -354,14 +355,15 @@ it("loads and clears the selected grant page without request-per-row reads", asy
   await screen.findByText("Only some roles are shown.");
   expect(document.querySelectorAll('[role="dialog"] .table-view tbody > tr')).toHaveLength(1);
   expect(request).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("button", { name: "More roles" }));
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByText("SECOND");
-  expect(document.querySelectorAll('[role="dialog"] .table-view tbody > tr')).toHaveLength(2);
+  expect(document.querySelectorAll('[role="dialog"] .table-view tbody > tr')).toHaveLength(1);
   expect(request).toHaveBeenCalledTimes(2);
-  fireEvent.click(screen.getByRole("button", { name: "Reload roles" }));
+  fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
   await waitFor(() => {
-    expect(document.querySelectorAll('[role="dialog"] .table-view tbody > tr')).toHaveLength(0);
+    expect(request).toHaveBeenCalledTimes(3);
   });
+  expect(screen.getByText("SECOND")).toBeVisible();
   await act(() =>
     Promise.resolve().then(() => {
       reload.finish(grants(first));
@@ -414,7 +416,7 @@ it.each(["session", "access"])(
     render(<PeoplePanel onLockChange={vi.fn()} />);
     fireEvent.click((await screen.findAllByRole("link", { name: /listed-/u }))[0]!);
     await screen.findByText(`GRANT-${first}`);
-    fireEvent.click(screen.getByRole("button", { name: "More roles" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     fireEvent.click(screen.getByRole("button", { name: /^Grant role/u }));
     await chooseAdmissionRole();
     fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
@@ -454,7 +456,7 @@ it("ignores an in-flight grant page after an accepted people mutation resets sel
   render(<PeoplePanel onLockChange={vi.fn()} />);
   fireEvent.click((await screen.findAllByRole("link", { name: /listed-/u }))[0]!);
   await screen.findByText(`GRANT-${first}`);
-  fireEvent.click(screen.getByRole("button", { name: "More roles" }));
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
   fireEvent.click(screen.getByRole("button", { name: /^Grant role/u }));
   await chooseAdmissionRole();
   fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
@@ -482,7 +484,7 @@ it("clears pending pagination on back and never restores it on late completion",
     .mockReturnValueOnce(late.promise);
   render(<PeoplePanel onLockChange={vi.fn()} />);
   fireEvent.click((await screen.findAllByRole("link", { name: /listed-/u }))[0]!);
-  fireEvent.click(await screen.findByRole("button", { name: "More roles" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
   await closePersonDetails();
   expect(request.mock.calls[1]?.[2]?.aborted).toBe(true);
   await act(() =>
@@ -494,7 +496,7 @@ it("clears pending pagination on back and never restores it on late completion",
   expect(screen.queryByText(`GRANT-${first}`)).toBeNull();
 });
 
-it("resets only the selected grant page on invalid continuation and reloads it without a cursor", async () => {
+it("starts at the first grant page when the place in the list is refused", async () => {
   const request = mockEndpoint("people.grants")
     .mockResolvedValueOnce(grants(first, "old"))
     .mockResolvedValueOnce({
@@ -517,15 +519,11 @@ it("resets only the selected grant page on invalid continuation and reloads it w
     .mockResolvedValueOnce(grants(first));
   const onRefused = vi.fn();
   render(<PeopleGrants actorId={first} onBack={vi.fn()} onDisclosureRefused={onRefused} />);
-  fireEvent.click(await screen.findByRole("button", { name: "More roles" }));
-  await screen.findByRole("alert");
-  expect(screen.queryByText(`GRANT-${first}`)).toBeNull();
-  expect(screen.queryByText(`header-${first}`)).toBeNull();
-  expect(screen.queryByRole("button", { name: "More roles" })).toBeNull();
-  expect(onRefused).not.toHaveBeenCalled();
-  expect(request).toHaveBeenCalledTimes(2);
-  fireEvent.click(screen.getByRole("button", { name: "Reload roles" }));
-  await screen.findByText(`GRANT-${first}`);
+  fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
+  await screen.findByText(/no longer valid. This is the first page/u);
+  expect(screen.getByText(`GRANT-${first}`)).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(request).toHaveBeenCalledTimes(3);
   expect(request.mock.calls[2]?.[1].cursor ?? null).toBeNull();
   expect(onRefused).not.toHaveBeenCalled();
 });
@@ -579,7 +577,7 @@ it("focuses the stable actors heading during a pending reload and keeps it after
     expect(heading).toHaveFocus();
   });
 });
-it("focuses the actors heading when a page-two origin is absent from refreshed page one", async () => {
+it("focuses the actors heading when the origin is absent from its refreshed page", async () => {
   reads();
   getEndpointMock("people.list")
     .mockResolvedValueOnce(actorPage([first], "second"))
@@ -599,17 +597,53 @@ it("focuses the actors heading when a page-two origin is absent from refreshed p
       <Dashboard />
     </>,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
   await screen.findByText(`listed-${second}`);
-  fireEvent.click(screen.getAllByRole("link", { name: /listed-/u })[1]!);
+  fireEvent.click(screen.getByRole("link", { name: /listed-/u }));
   await screen.findByText(`GRANT-${second}`);
   await act(() => Promise.resolve().then(refresh));
   await screen.findByText(`listed-${first}`);
   expect(screen.queryByText(`listed-${second}`)).toBeNull();
+  expect(getEndpointMock("people.list").mock.calls.at(-1)?.[1]).toMatchObject({ cursor: "second" });
   await focusedBack();
   await waitFor(() => {
     expect(screen.getByRole("heading", { name: "Accounts and access" })).toHaveFocus();
   });
+});
+it("keeps the search of the directory while access is checked again", async () => {
+  reads();
+  let refresh: () => void = () => {
+    throw new Error("Refresh driver not mounted");
+  };
+  render(
+    <>
+      <DisclosureRefreshDriver
+        capture={(invalidate) => {
+          refresh = invalidate;
+        }}
+      />
+      <Dashboard />
+    </>,
+  );
+  await screen.findByText(`listed-${first}`);
+  const search = () => document.querySelector<HTMLInputElement>("#people-search")!;
+  fireEvent.change(search(), { target: { value: "synthetic" } });
+  fireEvent.keyDown(search(), { key: "Enter" });
+  await waitFor(() => {
+    expect(getEndpointMock("people.list").mock.calls.at(-1)?.[1]).toMatchObject({
+      text: "synthetic",
+    });
+  });
+  const asked = getEndpointMock("people.list").mock.calls.length;
+  await act(() => Promise.resolve().then(refresh));
+  await waitFor(() => {
+    expect(getEndpointMock("people.list").mock.calls.length).toBeGreaterThan(asked);
+  });
+  await screen.findByText(`listed-${first}`);
+  expect(getEndpointMock("people.list").mock.calls.at(-1)?.[1]).toMatchObject({
+    text: "synthetic",
+  });
+  expect(search()).toHaveValue("synthetic");
 });
 it("does not restore actor focus when global disclosure refusal removes the selected pane", async () => {
   reads();
@@ -621,13 +655,14 @@ it("does not restore actor focus when global disclosure refusal removes the sele
   await screen.findByText(`GRANT-${first}`);
   screen.getAllByRole("button", { name: "Close" })[0]!.focus();
   const focus = vi.spyOn(HTMLElement.prototype, "focus");
-  fireEvent.click(screen.getByRole("button", { name: "More roles" }));
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
   await waitFor(() => {
     expect(getEndpointMock("people.list")).toHaveBeenCalledTimes(2);
   });
   await screen.findByText(`listed-${first}`);
   expect(screen.queryByRole("heading", { name: `header-${first}` })).toBeNull();
-  expect(focus).not.toHaveBeenCalled();
+  // Only the start of the roles was focused, when the next page was asked for.
+  expect(focus).toHaveBeenCalledOnce();
   expect(document.body).toHaveFocus();
 });
 it("focuses the people route heading without restoring an actor after disclosure refusal", async () => {
@@ -641,7 +676,7 @@ it("focuses the people route heading without restoring an actor after disclosure
   await screen.findByText(`GRANT-${first}`);
   screen.getAllByRole("button", { name: "Close" })[0]!.focus();
   const focus = vi.spyOn(HTMLElement.prototype, "focus");
-  fireEvent.click(screen.getByRole("button", { name: "More roles" }));
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
   await waitFor(() => {
     expect(screen.queryByRole("heading", { name: `header-${first}` })).toBeNull();
     expect(screen.getByRole("heading", { name: "Accounts and access", level: 1 })).toHaveFocus();
@@ -667,7 +702,7 @@ it("binds a repeated page-local grant key to the selected page's case scope", as
       onRevoke={revoke}
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "More roles" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
   await screen.findByText("SECOND-SCOPE");
   await selectRowAction(
     userEvent.setup(),

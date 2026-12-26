@@ -784,11 +784,6 @@
     "source": "c2eec812666c",
     "machineMade": true
   },
-  "ui.moreNotes": {
-    "text": "Vairāk piezīmju",
-    "source": "290e950a5d5c",
-    "machineMade": true
-  },
   "ui.notePlaceholder": {
     "text": "Ierakstiet piezīmi…",
     "source": "14d759598e8e",
@@ -814,11 +809,6 @@
     "source": "d43925e74ff6",
     "machineMade": true
   },
-  "ui.morePayments": {
-    "text": "Vairāk maksājumu",
-    "source": "a5bbc385d875",
-    "machineMade": true
-  },
   "ui.showAllPayments": {
     "text": "Rādīt visus maksājumus",
     "source": "e1c9ee7b6ef7",
@@ -827,11 +817,6 @@
   "ui.resourceUnavailable": {
     "text": "Šis vienums nav pieejams.",
     "source": "46275555e5f4",
-    "machineMade": true
-  },
-  "ui.moreRoles": {
-    "text": "Vairāk lomu",
-    "source": "729c5362a7b7",
     "machineMade": true
   },
   "ui.reloadRoles": {
@@ -887,6 +872,26 @@
   "ui.previousPage": {
     "text": "Iepriekšējā lapa",
     "source": "1208ec01f223",
+    "machineMade": true
+  },
+  "ui.pages": {
+    "text": "Lapas",
+    "source": "9046da16aea9",
+    "machineMade": true
+  },
+  "ui.pageNumber": {
+    "text": "{page}. lapa",
+    "source": "7b2478a95138",
+    "machineMade": true
+  },
+  "ui.firstPage": {
+    "text": "Pirmā lapa",
+    "source": "0bdbb750609c",
+    "machineMade": true
+  },
+  "ui.listRestarted": {
+    "text": "Jūsu vieta šajā sarakstā vairs nav derīga. Šī ir pirmā lapa.",
+    "source": "8e2cf80ce0a2",
     "machineMade": true
   },
   "ui.documentPage.zero": {

@@ -47,7 +47,7 @@ import {
 import { isDisclosureRefused } from "../../api/outcomes";
 
 import { PeopleGrants, type RevocationControl } from "./PeopleGrants";
-import { PeopleListing } from "./PeopleListing";
+import { PeopleListing, useDirectorySearch } from "./PeopleListing";
 import { localNotice, type OpenNotice } from "../../protocol/notices";
 import { NoticeView } from "../../presentation/Message";
 import { usePresentation } from "../../presentation/context";
@@ -85,6 +85,7 @@ const usePeopleContext = (disclosure: Disclosure) => {
   }, [query.result, refused, restored]);
   return { ...query, value: query.value === null ? null : contextData(query.value) };
 };
+type DirectorySearch = ReturnType<typeof useDirectorySearch>;
 const ContextStatus = ({
   loading,
   notice,
@@ -152,7 +153,9 @@ const PeopleDirectory = ({
   open,
   actions,
   onRevoke,
+  search,
 }: {
+  search: DirectorySearch;
   onRevoke: ((grant: RevocationControl) => void) | undefined;
   open: boolean;
   actions: ReactNode;
@@ -180,6 +183,7 @@ const PeopleDirectory = ({
         onSelect={onSelect}
         onDisclosureRefused={disclosure.refused}
         onDisclosureRestored={disclosure.restored}
+        search={search}
       />
     </>
   );
@@ -294,7 +298,9 @@ const PeopleWorkspace = ({
   target,
   editor,
   before,
+  search,
 }: {
+  search: DirectorySearch;
   editor: PeopleEditor;
   before: ReactNode;
   model: OperationModel;
@@ -399,6 +405,7 @@ const PeopleWorkspace = ({
             }}
             disclosure={disclosure}
             available={disclosureAvailable}
+            search={search}
             onSelect={setSelectedActorId}
             onActor={onActor}
           />
@@ -435,6 +442,7 @@ type PeopleEditor = {
   admit: (action: AccessRequestControl) => void;
 };
 type PeopleLayoutProps = {
+  search: DirectorySearch;
   editor: PeopleEditor;
   model: OperationModel;
   target: PeopleTarget;
@@ -487,6 +495,7 @@ const PeopleLayout = ({
   disclosureAvailable,
   target,
   editor,
+  search,
 }: PeopleLayoutProps) => {
   const p = usePresentation();
   const credential = useCredential();
@@ -510,6 +519,7 @@ const PeopleLayout = ({
       target={target}
       editor={editor}
       before={before}
+      search={search}
     />
   ) : (
     <Page
@@ -601,6 +611,7 @@ const usePeopleOperation = ({ onLockChange, disclosureAvailable = true }: People
   };
 };
 const PeopleEditorPanel = (props: PeoplePanelProps) => {
+  const search = useDirectorySearch();
   const state = usePeopleOperation(props);
   /** The form opened from an access request, with whom it names until a refusal removes that. */
   const [admission, setAdmission] = useState<{ principal: Principal | null } | null>(null);
@@ -654,6 +665,7 @@ const PeopleEditorPanel = (props: PeoplePanelProps) => {
   const navigation = useOperationNavigation(target.model, closeEditor, "/people");
   return (
     <PeopleLayout
+      search={search}
       disclosure={state.disclosure}
       model={target.model}
       target={target}

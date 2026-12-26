@@ -106,7 +106,7 @@ it.each([
     expect(fetch).toHaveBeenCalledTimes(1);
   },
 );
-it("keeps the selected actor filter when appending an older people history page", async () => {
+it("keeps the selected actor filter on an older page of the people history", async () => {
   const older: RegionTimelineEntry = {
     ...owner,
     key: "30:0",
@@ -118,15 +118,15 @@ it("keeps the selected actor filter when appending an older people history page"
     .mockResolvedValueOnce(historyResponse([older]));
   vi.stubGlobal("fetch", fetch);
   const view = render(<PeopleHistory actorId={context.self.actorId} />);
-  const more = await screen.findByRole("button", { name: "Load more" });
+  const more = await screen.findByRole("button", { name: "Next page" });
   await userEvent.setup().click(more);
   await screen.findByText("Disable account", { exact: true });
-  expect(view.container.querySelectorAll(".region-timeline > li")).toHaveLength(2);
+  expect(view.container.querySelectorAll(".region-timeline > li")).toHaveLength(1);
   expect(fetch).toHaveBeenLastCalledWith(
     "/api/people.history",
     expect.objectContaining({
       body: JSON.stringify({ limit: 50, actorId: context.self.actorId, cursor: "older-page" }),
     }),
   );
-  expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
 });

@@ -37,6 +37,7 @@ it("selects the first core view and changes views without adding hidden state pr
   expect(reads.mock.calls[0]?.[1]).toEqual({
     view: "PENDING",
     text: "literal",
+    traversal: "KEEP_POSITION",
     limit: 50,
   });
   const user = userEvent.setup();
@@ -48,6 +49,7 @@ it("selects the first core view and changes views without adding hidden state pr
   expect(reads.mock.calls[1]?.[1]).toEqual({
     view: "COMPLETED",
     text: "literal",
+    traversal: "KEEP_POSITION",
     limit: 50,
   });
   expect(screen.getByRole("searchbox", { name: "Filter this view" })).toHaveValue(
@@ -92,7 +94,11 @@ it("changes only the selected view when switching mode and shows owner defaults 
   await waitFor(() => {
     expect(reads).toHaveBeenCalledTimes(2);
   });
-  expect(reads.mock.calls[1]?.[1]).toEqual({ text: "literal", limit: 50 });
+  expect(reads.mock.calls[1]?.[1]).toEqual({
+    text: "literal",
+    traversal: "KEEP_POSITION",
+    limit: 50,
+  });
   expect(location.pathname + location.search).toBe("/reminders?q=literal&filters=manual");
   expect(screen.queryByRole("tab")).toBeNull();
   await user.click(moreFilters());
@@ -104,7 +110,12 @@ it("changes only the selected view when switching mode and shows owner defaults 
   await waitFor(() => {
     expect(reads).toHaveBeenCalledTimes(3);
   });
-  expect(reads.mock.calls[2]?.[1]).toEqual({ text: "literal", includeInactive: true, limit: 50 });
+  expect(reads.mock.calls[2]?.[1]).toEqual({
+    text: "literal",
+    includeInactive: true,
+    traversal: "KEEP_POSITION",
+    limit: 50,
+  });
   await user.click(moreFilters());
   await user.click(mode());
   await waitFor(() => {
@@ -114,6 +125,7 @@ it("changes only the selected view when switching mode and shows owner defaults 
     view: "PENDING",
     text: "literal",
     includeInactive: true,
+    traversal: "KEEP_POSITION",
     limit: 50,
   });
   await user.click(moreFilters());

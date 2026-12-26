@@ -101,6 +101,35 @@ balance changes.
 The [deployment qualification](../web/e2e/deployment-qualification.mjs) checks the framed mark in
 Web and Keycloak using the served SVG and rendered pixels.
 
+## Pages of a list
+
+A long list shows one page at a time: cases, reminders, people, roles, access requests, both
+histories, the access and export log, payments, notes and the choices of a form field. A page has at
+most 50 rows, or 20 payments, so a refresh costs the same on every page. The
+[page hook](../web/src/hooks/useEndpointPage.ts) and its [buttons](../web/src/ui/PageMoves.tsx) are
+the same everywhere.
+
+- **Previous page** and **Next page** keep their place and are disabled where there is no page.
+  The page number counts from the first page. The server gives no number of pages.
+- A new page begins at the top of the list. Focus goes to the start of the list, and the page number
+  is announced.
+- A refresh or a mask keeps the person on their page, which shows what now follows its place in the
+  list. If the server says that the list changed, the list says so and offers the first page.
+  Screen readers announce this once, not at every refresh.
+- If the server no longer accepts the place, the list shows its first page and says so.
+- A new filter, order or search starts at the first page. The place is not part of the address.
+- A chosen access request counts as gone only when its own page was read again without it.
+
+Printing and the browser's own search cover the page on screen. The CSV download of cases, reminders,
+a timeline, the account history or the case report has the whole selection. Whoever leaves a list, also
+to open a case, comes back to its first page, even if access was being checked when they left. All
+payments or notes of a case stay unfolded while access is checked. Recording a note or changing the
+payments folds them, and they start at the first page when they are unfolded again.
+
+Two views differ. In a comparison after a conflict, **Load more** adds further changes below the
+earlier ones, and they are not asked for again. The case report moves forwards only and restarts when the
+facts behind its totals change.
+
 ## Lifetime of private views
 
 Private endpoint views start masked when the document is hidden or the browser reports it is

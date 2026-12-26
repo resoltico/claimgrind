@@ -784,11 +784,6 @@
     "source": "732bb0a64015",
     "machineMade": true
   },
-  "ui.moreNotes": {
-    "text": "さらにメモを表示",
-    "source": "290e950a5d5c",
-    "machineMade": true
-  },
   "ui.notePlaceholder": {
     "text": "メモを入力…",
     "source": "14d759598e8e",
@@ -814,11 +809,6 @@
     "source": "d43925e74ff6",
     "machineMade": true
   },
-  "ui.morePayments": {
-    "text": "さらに支払いを表示",
-    "source": "a5bbc385d875",
-    "machineMade": true
-  },
   "ui.showAllPayments": {
     "text": "すべての支払いを表示",
     "source": "e1c9ee7b6ef7",
@@ -827,11 +817,6 @@
   "ui.resourceUnavailable": {
     "text": "この項目は利用できません。",
     "source": "46275555e5f4",
-    "machineMade": true
-  },
-  "ui.moreRoles": {
-    "text": "他の役割を表示",
-    "source": "729c5362a7b7",
     "machineMade": true
   },
   "ui.reloadRoles": {
@@ -887,6 +872,26 @@
   "ui.previousPage": {
     "text": "前のページ",
     "source": "1208ec01f223",
+    "machineMade": true
+  },
+  "ui.pages": {
+    "text": "ページ",
+    "source": "9046da16aea9",
+    "machineMade": true
+  },
+  "ui.pageNumber": {
+    "text": "{page}ページ",
+    "source": "7b2478a95138",
+    "machineMade": true
+  },
+  "ui.firstPage": {
+    "text": "最初のページ",
+    "source": "0bdbb750609c",
+    "machineMade": true
+  },
+  "ui.listRestarted": {
+    "text": "この一覧での表示位置は無効になりました。最初のページを表示しています。",
+    "source": "8e2cf80ce0a2",
     "machineMade": true
   },
   "ui.documentPage.zero": {

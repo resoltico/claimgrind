@@ -64,10 +64,11 @@ it("composes target assignment due text and state through queue paging and reset
     due: "TODAY",
     assignment: "ASSIGNED_TO_ME",
     text: "A&B",
+    traversal: "KEEP_POSITION",
     limit: 50,
   };
   expect(list.mock.calls[0]![1]).toEqual(expected);
-  await user.click(screen.getByRole("button", { name: "Load more" }));
+  await user.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByText("SECOND-PAGE");
   expect(list.mock.calls[1]![1]).toEqual({ ...expected, cursor: "next-selected-page" });
   await chooseOption(user, screen.getByRole("combobox", { name: "Reminder due" }), "UPCOMING");

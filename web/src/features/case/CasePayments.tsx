@@ -1,6 +1,7 @@
 import { Section } from "../../ui/Section";
 import type { Affordance, Region } from "@contracts/client";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import type { ListOpening } from "../../hooks/useListOpening";
 import { CasePaymentPages } from "./CasePaymentPages";
 import { PaymentRows } from "./PaymentRows";
 
@@ -71,18 +72,18 @@ export const CasePayments = ({
   children,
   region,
   current,
+  opening,
   onAct,
   onChanged,
 }: {
   children?: ReactNode;
   region: Region;
   current: CurrentCase;
+  opening: ListOpening;
   onAct: (action: Affordance, origin?: string) => void;
   onChanged: () => void;
 }) => {
   const p = usePresentation();
-  const owner = `${current.subject.caseId}:${current.subject.revision}`;
-  const [expanded, setExpanded] = useState<string | null>(null);
   if (region.content.kind !== "TABLE") {
     return null;
   }
@@ -102,8 +103,13 @@ export const CasePayments = ({
       <PaymentDecisionEntries sections={content.sections ?? []} zone={zone} />
       {children}
       {meter === undefined ? null : <MoneyMeter meter={meter} timeZone={zone} />}
-      {expanded === owner && total !== null ? (
-        <CasePaymentPages current={current} onAction={onAct} onChanged={onChanged} />
+      {opening.number !== null && total !== null ? (
+        <CasePaymentPages
+          opening={opening.number}
+          current={current}
+          onAction={onAct}
+          onChanged={onChanged}
+        />
       ) : (
         <PaymentPreview
           content={content}
@@ -111,9 +117,7 @@ export const CasePayments = ({
           total={total}
           zone={zone}
           onAction={onAct}
-          onExpand={() => {
-            setExpanded(owner);
-          }}
+          onExpand={opening.open}
         />
       )}
     </Section>

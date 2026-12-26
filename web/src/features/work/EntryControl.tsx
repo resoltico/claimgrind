@@ -30,7 +30,7 @@ type EntryPage = NonNullable<ReturnType<typeof entryPage>>;
  * about the case.
  */
 export const EntryControl = ({
-  read,
+  read: source,
   entry,
   caseId,
   onOffered,
@@ -43,7 +43,7 @@ export const EntryControl = ({
   /** Must stay the same function, because another one starts the read again. */
   onWithdrawn: () => void;
 }) => {
-  const { from, input: request, identity } = read;
+  const { from, input: request, identity } = source;
   const target = useMemo(() => ({ kind: "ID" as const, caseId }), [caseId]);
   const input = useCallback(
     (cursor: string | null) => request(target, identity, cursor),
@@ -60,20 +60,19 @@ export const EntryControl = ({
       action.blocked === null && sameCaseAction(entry, action),
   );
   const answered = !page.loading && page.message === null && page.page !== null;
-  const settle = useEffectEvent((next: string | null) => {
+  const settle = useEffectEvent(() => {
     if (offered !== undefined) {
       onOffered(offered);
-    } else if (next === null) {
-      onWithdrawn();
+    } else if (page.moves.next !== null && page.restarts <= 1) {
+      page.moves.next();
     } else {
-      void page.load(next);
+      onWithdrawn();
     }
   });
-  const { cursor } = page;
   useEffect(() => {
     if (answered) {
-      settle(cursor);
+      settle();
     }
-  }, [answered, cursor]);
+  }, [answered]);
   return null;
 };

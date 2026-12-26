@@ -158,7 +158,7 @@ const expandPayments = async (page: Page, sizes: ReadonlyArray<number>) => {
     );
     await section
       .getByRole("button", {
-        name: index === 0 ? "Show all payments" : "More payments",
+        name: index === 0 ? "Show all payments" : "Next page",
         exact: true,
       })
       .click();
@@ -179,14 +179,14 @@ const expandPayments = async (page: Page, sizes: ReadonlyArray<number>) => {
           ) ?? [],
       ),
     );
-    await expect(section.locator(".case-payment-pages tbody tr")).toHaveCount(ids.length);
+    await expect(section.locator(".case-payment-pages tbody tr")).toHaveCount(size);
   }
   await expect(
     section.getByRole("button", {
-      name: "More payments",
+      name: "Next page",
       exact: true,
     }),
-  ).toHaveCount(0);
+  ).toBeDisabled();
   return ids;
 };
 test("expands more than fifty genuine payments, removes an older entry and reflows as Arabic cards", async ({
@@ -238,9 +238,8 @@ test("expands more than fifty genuine payments, removes an older entry and reflo
   if (original === undefined) {
     throw new Error("The oldest recorded payment is required.");
   }
-  const older = payments
-    .locator(".case-payment-pages tbody tr")
-    .nth(ids.indexOf(original.operationId));
+  expect(ids.at(-1)).toBe(original.operationId);
+  const older = payments.locator(".case-payment-pages tbody tr").last();
   const preview = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/operation.preview",
   );

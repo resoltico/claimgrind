@@ -5,7 +5,7 @@ import type { RegionRow, Screen, Region, PresentedValue as Value } from "@contra
 
 import { ScreenView } from "../../ui/ScreenView";
 
-import { useCallback, useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useId, type ReactNode } from "react";
 
 import type { OpenNotice } from "../../protocol/notices";
 
@@ -19,6 +19,7 @@ import { PresentedValue } from "../../components/PresentedValue";
 import { IconButton } from "../../ui/IconButton";
 import { WorkDialog } from "../../ui/WorkDialog";
 import { Button } from "../../ui/Button";
+import { PageMoves } from "../../ui/PageMoves";
 import { useSettingsDetour } from "../../hooks/SettingsDetourContext";
 import { followLink } from "../../routing/followLink";
 import { navigate } from "../../routing/navigation";
@@ -97,31 +98,31 @@ const PersonContents = ({
   onRevoke: Props["onRevoke"];
 }) => {
   const p = usePresentation();
+  const id = useId();
+  const { view, moves } = page;
+  const whole = moves.previous === null && moves.next === null;
   return (
     <>
       {actions}
-      {page.pages.map((observed) => (
-        <ScreenView
-          key={observed.nextCursor === null ? "END" : `NEXT:${observed.nextCursor}`}
-          view={observed.screen}
-          timeZone={observed.basis.timeZone}
-          roles={["ACCESS"]}
-          onAction={(action) => {
-            if (isOperationAffordance(action)) {
-              onRevoke?.(action);
-            }
-          }}
-        />
-      ))}
-      {page.views
-        .at(-1)
-        ?.view.regions.filter((region) => region.role === "DETAILS")
-        .map((region) => (
-          <RegionView
-            key={region.role}
-            region={region}
-            timeZone={page.views.at(-1)!.basis.timeZone}
+      {view === null ? null : (
+        <section id={id} tabIndex={-1} aria-label={p.text("field.grants.label")}>
+          <ScreenView
+            key={page.moves.number}
+            view={view.view}
+            timeZone={view.basis.timeZone}
+            roles={["ACCESS"]}
+            onAction={(action) => {
+              if (isOperationAffordance(action)) {
+                onRevoke?.(action);
+              }
+            }}
           />
+        </section>
+      )}
+      {view?.view.regions
+        .filter((region) => region.role === "DETAILS")
+        .map((region) => (
+          <RegionView key={region.role} region={region} timeZone={view.basis.timeZone} />
         ))}
       {page.message === null ? null : (
         <p role="alert">
@@ -145,16 +146,12 @@ const PersonContents = ({
         </a>
       )}
       {page.page === null ? null : (
-        <p role="status">{p.text(page.cursor === null ? "ui.rolesEnd" : "ui.rolesPartial")}</p>
+        <p role="status">{p.text(whole ? "ui.rolesEnd" : "ui.rolesPartial")}</p>
       )}
-      <button type="button" disabled={page.loading} onClick={() => void page.load(null)}>
+      <button type="button" disabled={page.loading} onClick={page.retry}>
         {p.text("ui.reloadRoles")}
       </button>
-      {page.cursor === null ? null : (
-        <button type="button" disabled={page.loading} onClick={() => void page.load(page.cursor)}>
-          {p.text("ui.moreRoles")}
-        </button>
-      )}
+      <PageMoves moves={page.moves} top={id} />
     </>
   );
 };
@@ -233,7 +230,7 @@ export const PeopleGrants = ({
       onActor?.(answer);
     }
   }, [answer, onActor]);
-  const { caption, body } = accountPresentation(page.views.at(-1)?.view);
+  const { caption, body } = accountPresentation(page.view?.view);
   const zone = page.page?.basis.timeZone ?? "UTC";
   const countLink = responsibilityLink(document);
   return (

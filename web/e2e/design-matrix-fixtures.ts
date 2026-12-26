@@ -203,6 +203,7 @@ const worklistRoutes = (marker: string, mineReference: string): MatrixRoute[] =>
     ready: "#case-list-title",
     endpoint: "case.list",
     expectedInput: {
+      traversal: "KEEP_POSITION",
       limit: 50,
       view: "MINE",
     },
@@ -213,6 +214,7 @@ const worklistRoutes = (marker: string, mineReference: string): MatrixRoute[] =>
     ready: "#case-list-title",
     endpoint: "case.list",
     expectedInput: {
+      traversal: "KEEP_POSITION",
       limit: 50,
       view: "ALL",
       order: "RECEIVED",
@@ -236,6 +238,7 @@ const worklistRoutes = (marker: string, mineReference: string): MatrixRoute[] =>
     ready: "#case-list-title",
     endpoint: "case.list" as const,
     expectedInput: {
+      traversal: "KEEP_POSITION",
       limit: 50,
       ...view.input,
       text: marker,
@@ -254,6 +257,7 @@ const worklistRoutes = (marker: string, mineReference: string): MatrixRoute[] =>
     ready: "#case-list-title",
     endpoint: "case.list",
     expectedInput: {
+      traversal: "KEEP_POSITION",
       view: "ALL",
       lifecycle: ["ACTIVE"],
       status: ["OPENED"],

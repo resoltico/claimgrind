@@ -3,6 +3,7 @@ import { DocumentTitleScope, useDocumentTitle } from "../hooks/useDocumentTitle"
 import { WorkDialog } from "../ui/WorkDialog";
 import { hasOwnFocus } from "../ui/dialog-focus";
 import { Button } from "../ui/Button";
+import { PageMoves } from "../ui/PageMoves";
 import { DataTable } from "../ui/DataTable";
 import { SubjectHeader } from "../ui/SubjectHeader";
 import { renderCatalogKey } from "../presentation/messages";
@@ -226,6 +227,9 @@ const selectedEditor = (
 ): OperationOpening =>
   openings.seal({ current, affordance: action, entryFacts: entryFacts(screen, action) });
 
+/** Every page was searched. A place that was refused twice would be refused for ever. */
+const searchEnded = ({ loading, message, moves, restarts }: EntryQuery) =>
+  !loading && message === null && (moves.next === null || restarts > 1);
 const entrySelection = (page: EntryQuery, current: CurrentCase, route: EditorRoute) => {
   const exact = route.selection?.kind === "selected";
   const matching = page.items.filter((candidate): candidate is OperationAffordance =>
@@ -238,9 +242,7 @@ const entrySelection = (page: EntryQuery, current: CurrentCase, route: EditorRou
     exact,
     action: exact && !wrongCase ? matching[0] : undefined,
     outdated: outdated && !wrongCase,
-    unavailable:
-      wrongCase ||
-      (!page.loading && page.cursor === null && matching.length === 0 && page.message === null),
+    unavailable: wrongCase || (searchEnded(page) && matching.length === 0),
   };
 };
 
@@ -379,8 +381,8 @@ const useEntryPages = ({
       onExact(selectedEditor(openings, current, action, page.page?.screen));
     } else if (unavailable) {
       onUnavailable();
-    } else if (exact && !page.loading && page.message === null && page.cursor !== null) {
-      void page.load(page.cursor);
+    } else if (exact && !page.loading && page.message === null) {
+      page.moves.next?.();
     }
   }, [
     outdated,
@@ -408,6 +410,7 @@ export const EntrySelection = ({
   ...read
 }: EditorSelectionProps & EntryReadProps) => {
   const p = usePresentation();
+  const promptId = useId();
   const { current, route, declaration } = read;
   const { page, exact, outdated, unavailable } = useEntryPages(read);
   if (unavailable) {
@@ -434,7 +437,7 @@ export const EntrySelection = ({
       }}
     >
       {exact ? null : (
-        <p tabIndex={-1} ref={focusSelectionPrompt}>
+        <p id={promptId} tabIndex={-1} ref={focusSelectionPrompt}>
           {renderCatalogKey(p, declaration.promptId)}
         </p>
       )}
@@ -443,12 +446,7 @@ export const EntrySelection = ({
           <p role="alert">
             <NoticeView value={page.message} />
           </p>
-          <Button
-            variant="secondary"
-            onPress={() => {
-              void page.load(null);
-            }}
-          >
+          <Button variant="secondary" onPress={page.retry}>
             {p.text("ui.tryAgain")}
           </Button>
         </>
@@ -460,16 +458,7 @@ export const EntrySelection = ({
         current={current}
         onChoose={onChoose}
       />
-      {page.cursor === null || exact ? null : (
-        <Button
-          variant="secondary"
-          onPress={() => {
-            void page.load(page.cursor);
-          }}
-        >
-          {p.text("label.nextPage")}
-        </Button>
-      )}
+      {exact ? null : <PageMoves moves={page.moves} top={promptId} />}
     </WorkDialog>
   );
 };

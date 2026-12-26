@@ -670,10 +670,6 @@
     "text": "Filter this view",
     "terms": []
   },
-  "ui.moreNotes": {
-    "text": "More notes",
-    "terms": ["note"]
-  },
   "ui.notePlaceholder": {
     "text": "Write a note…",
     "terms": ["note"]
@@ -694,20 +690,12 @@
     "text": "Not available with the current facts.",
     "terms": []
   },
-  "ui.morePayments": {
-    "text": "More payments",
-    "terms": ["payment"]
-  },
   "ui.showAllPayments": {
     "text": "Show all payments",
     "terms": ["payment"]
   },
   "ui.resourceUnavailable": {
     "text": "This item is unavailable.",
-    "terms": []
-  },
-  "ui.moreRoles": {
-    "text": "More roles",
     "terms": []
   },
   "ui.reloadRoles": {
@@ -752,6 +740,26 @@
   },
   "ui.previousPage": {
     "text": "Previous page",
+    "terms": [],
+    "context": "Moves between the pages of a list or of a previewed PDF document"
+  },
+  "ui.pages": {
+    "text": "Pages",
+    "terms": [],
+    "context": "Names the group of buttons that move between the pages of a list"
+  },
+  "ui.pageNumber": {
+    "text": "Page {page}",
+    "terms": [],
+    "context": "Position in a list, counted from its first page"
+  },
+  "ui.firstPage": {
+    "text": "First page",
+    "terms": [],
+    "context": "Button that returns to the first page of a list"
+  },
+  "ui.listRestarted": {
+    "text": "Your place in this list is no longer valid. This is the first page.",
     "terms": []
   },
   "ui.documentPage.zero": {
@@ -978,7 +986,7 @@
   "ui.nextPage": {
     "text": "Next page",
     "terms": [],
-    "context": "Advancing a previewed PDF document"
+    "context": "Moves between the pages of a list or of a previewed PDF document"
   },
   "ui.titleWithContext": {
     "text": "{title} {separator} {context}",

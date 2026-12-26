@@ -8,15 +8,17 @@ import { useInlineNoteDraft, type NoteIntent } from "./InlineNoteDraft";
 
 import type { RegionRow, HumanResponseByEndpoint, Screen } from "@contracts/client";
 import { TaskControls } from "../../ui/TaskControls";
-import { useCallback, useId, useLayoutEffect, useState } from "react";
+import { useCallback, useId, useLayoutEffect } from "react";
 
 import type { CurrentCase } from "../../protocol/types";
+import { useListOpening, type ListOpening } from "../../hooks/useListOpening";
 import { useEndpointPage, useNewRefusal } from "../../hooks/useEndpointPage";
 import { usePresentation } from "../../presentation/context";
 import { renderCatalogKey } from "../../presentation/messages";
 import { PresentedValue } from "../../components/PresentedValue";
 import { NoticeView } from "../../presentation/Message";
 import { Button } from "../../ui/Button";
+import { PageMoves } from "../../ui/PageMoves";
 import {} from "./notes.css";
 
 type NoteRow = RegionRow;
@@ -115,10 +117,14 @@ const NoteRows = ({
   );
 };
 const AllNotes = ({
+  titleId,
+  opening,
   current,
   onRemove,
   onDisclosureRefused,
 }: {
+  titleId: string;
+  opening: number;
   current: CurrentCase;
   onRemove?: (action: OperationAffordance) => void;
   onDisclosureRefused: () => void;
@@ -137,6 +143,9 @@ const AllNotes = ({
     input,
     select,
     useNewRefusal(onDisclosureRefused),
+    undefined,
+    undefined,
+    opening,
   );
   const { page: latestPage } = result;
   const matches =
@@ -152,31 +161,26 @@ const AllNotes = ({
   }
   return (
     <>
-      {result.views.map((page) => (
+      {result.view === null ? null : (
         <NoteRows
-          key={pageKey(page.view)}
-          view={page.view}
-          zone={page.basis.timeZone}
+          key={pageKey(result.view.view)}
+          view={result.view.view}
+          zone={result.view.basis.timeZone}
           {...(onRemove === undefined ? {} : { onRemove })}
         />
-      ))}
+      )}
       {result.message === null ? null : (
-        <p role="alert">
-          <NoticeView value={result.message} />
-        </p>
+        <>
+          <p role="alert">
+            <NoticeView value={result.message} />
+          </p>
+          <Button variant="secondary" onPress={result.retry}>
+            {p.text("ui.tryAgain")}
+          </Button>
+        </>
       )}
       {result.loading ? <p role="status">{p.text("ui.loading")}</p> : null}
-      {result.cursor === null && result.message === null ? null : (
-        <Button
-          variant="secondary"
-          isDisabled={result.loading}
-          onPress={() => {
-            void result.load(result.cursor);
-          }}
-        >
-          {p.text(result.message === null ? "ui.moreNotes" : "ui.tryAgain")}
-        </Button>
-      )}
+      <PageMoves moves={result.moves} top={titleId} />
     </>
   );
 };
@@ -189,26 +193,23 @@ const useCaseNoteComposer = (caseId: string) => {
   return { text, edit, capture };
 };
 const NoteDisclosure = ({
+  titleId,
+  opening,
   current,
   editing,
   onRemove,
   onDisclosureRefused,
 }: {
+  titleId: string;
+  opening: ListOpening;
   current: CurrentCase;
   editing: boolean;
   onRemove: (action: OperationAffordance) => void;
   onDisclosureRefused: () => void;
 }) => {
   const p = usePresentation();
-  const [expanded, setExpanded] = useState(false);
   const { total, shown } = noteCounts(current.screen);
-  return expanded ? (
-    <AllNotes
-      current={current}
-      onDisclosureRefused={onDisclosureRefused}
-      {...(editing ? {} : { onRemove })}
-    />
-  ) : (
+  return opening.number === null ? (
     <>
       <NoteRows
         view={current.screen}
@@ -216,16 +217,19 @@ const NoteDisclosure = ({
         {...(editing ? {} : { onRemove })}
       />
       {(total ?? 0) > shown ? (
-        <Button
-          variant="secondary"
-          onPress={() => {
-            setExpanded(true);
-          }}
-        >
+        <Button variant="secondary" onPress={opening.open}>
           {p.text("ui.showAllNotes")}
         </Button>
       ) : null}
     </>
+  ) : (
+    <AllNotes
+      opening={opening.number}
+      titleId={titleId}
+      current={current}
+      onDisclosureRefused={onDisclosureRefused}
+      {...(editing ? {} : { onRemove })}
+    />
   );
 };
 
@@ -307,6 +311,8 @@ export const CaseNotes = ({
 }) => {
   const p = usePresentation();
   const id = useId();
+  // A note recorded here folds the list, which then begins with it.
+  const opening = useListOpening(`${caseId}:${refresh}`);
   const readable = disclosureAvailable ? current : null;
   const region = notesRegion(current);
   if (current !== null && region === undefined) {
@@ -331,7 +337,8 @@ export const CaseNotes = ({
       ) : null}
       {readable === null ? null : (
         <NoteDisclosure
-          key={refresh}
+          titleId={`${id}-title`}
+          opening={opening}
           current={readable}
           editing={editing}
           onRemove={onRemove}

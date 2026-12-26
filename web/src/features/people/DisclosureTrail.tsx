@@ -13,7 +13,7 @@ import { NoticeView } from "../../presentation/Message";
 import { isTerm } from "../../presentation/terms";
 import { ListFooter } from "../../ui/ListFooter";
 import { Toolbar } from "../../ui/Toolbar";
-import { ResultPages } from "../../ui/ResultPages";
+import { ResultPage } from "../../ui/ResultPage";
 import { Select } from "../../ui/Select";
 
 const endpoint = apiEndpoints.disclosureTrail;
@@ -156,10 +156,6 @@ export const DisclosureTrail = () => {
     [selection],
   );
   const page = useEndpointPage<typeof endpoint, RegionRow, TrailPage>(endpoint, input, select);
-  const load = (cursor: string) => {
-    document.getElementById("disclosure-trail-title")?.focus({ preventScroll: true });
-    void page.load(cursor);
-  };
   return (
     <Page
       id="disclosure-trail-title"
@@ -173,20 +169,13 @@ export const DisclosureTrail = () => {
           <NoticeView value={page.message} />
         </div>
       )}
-      <ResultPages views={page.views} />
+      <ResultPage page={page.view} />
       <ListFooter
         basis={page.page?.basis ?? null}
-        continuation={page.cursor}
-        loading={page.loading}
+        moves={page.moves}
+        top="disclosure-trail-title"
         refreshFailed={page.refreshFailed}
-        load={load}
-        refresh={
-          page.page === null || page.message !== null
-            ? () => {
-                void page.load(null);
-              }
-            : page.refresh
-        }
+        refresh={page.page === null ? page.retry : page.refresh}
       />
     </Page>
   );

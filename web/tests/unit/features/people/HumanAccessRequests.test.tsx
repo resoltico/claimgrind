@@ -184,7 +184,7 @@ it("shows no-pending only after a successful terminal empty page", async () => {
   await screen.findByText("No pending access requests.");
   expect(screen.queryByRole("table")).toBeNull();
 });
-it("retains earlier rows after an empty continuation and never calls the aggregate empty", async () => {
+it("never calls the list empty because a later page is", async () => {
   const fetch = vi
     .fn<typeof globalThis.fetch>()
     .mockResolvedValueOnce(reply({ ...document, nextCursor: "opaque-next-page" }))
@@ -192,11 +192,12 @@ it("retains earlier rows after an empty continuation and never calls the aggrega
   vi.stubGlobal("fetch", fetch);
   render(<AccessRequests available busy={false} onAdmit={vi.fn()} onDisclosureRefused={vi.fn()} />);
   await screen.findByText("Core second caption Ω");
-  await userEvent.click(screen.getByRole("button", { name: /more/iu }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   await waitFor(() => {
     expect(fetch).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Core second caption Ω")).toBeNull();
   });
-  expect(screen.getByText("Core second caption Ω")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Previous page" })).toBeEnabled();
   expect(screen.queryByText("No pending access requests.")).toBeNull();
 });
 it("does not turn a failed first read into no pending requests", async () => {
@@ -218,7 +219,7 @@ it("does not claim global emptiness while an empty successful page has a continu
       ),
   );
   render(<AccessRequests available busy={false} onAdmit={vi.fn()} onDisclosureRefused={vi.fn()} />);
-  await screen.findByRole("button", { name: /more/iu });
+  await screen.findByRole("button", { name: "Next page" });
   expect(screen.queryByText("No pending access requests.")).toBeNull();
 });
 

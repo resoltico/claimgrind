@@ -1,3 +1,4 @@
+import { useListOpening } from "../../hooks/useListOpening";
 import { offersNoticeReread } from "../../protocol/notices";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { CasesBreadcrumb } from "../../components/CasesBreadcrumb";
@@ -133,11 +134,15 @@ const CurrentPresentation = ({
     authoringAvailable,
     attachmentAuthoringAvailable,
   });
+  const payments = useListOpening(
+    current === null ? null : `${current.subject.caseId}:${current.subject.revision}`,
+  );
   const facts =
     current !== null && disclosureAvailable && view !== null ? (
       <CaseFactRegions
         current={current}
         view={view}
+        payments={payments}
         onChanged={onChanged}
         onAct={(action, origin) => {
           onAct(current, action, origin);

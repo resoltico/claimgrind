@@ -12,6 +12,7 @@
 
 - The front and the writer limit their log lines per minute and count further ones, naming the busiest people, so a flood cannot push out the rest ([details](docs/operating.md#startup-and-health)).
 - The server logs the stage and cause of a digest mail that the relay did not accept, as `digest_send_failure` ([details](docs/operating.md#daily-reminder-digest)).
+- Long lists show one page with previous and next buttons instead of growing; a refresh or a change elsewhere keeps your page ([details](docs/web-ui.md#pages-of-a-list)).
 - With `traversal: KEEP_POSITION`, case, reminder and access-request lists continue at their place after a change and say so in `listChanged` ([details](docs/integrating.md#read)).
 - A visible page asks the server again every 12 seconds instead of 15, about a quarter more database work for each open page ([details](docs/operating.md#open-pages)).
 - Looking up a change that is still being recorded shows and announces a status instead of an error alert.
@@ -26,6 +27,7 @@
 - Confirming a discard while the page checks access no longer opens a form that cannot go on; it waits for the check and keeps the chosen account and action.
 - When a person's own roles change, an open form keeps what was typed or closes with a reason; before, most forms closed without a word ([details](docs/web-ui.md#lifetime-of-private-views)).
 - "Continue current request" on the accounts list opens the unfinished form on its account's page, with the name, the entries and a working review.
+- The people search and role filter, and unfolded payments and notes of a case, stay when Web checks your access again.
 
 ### Security
 

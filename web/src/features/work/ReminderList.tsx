@@ -9,9 +9,9 @@ import type {
 import { reminderActionPresentation, type ReminderActHandler } from "./reminderActions";
 
 import { ListFooter } from "../../ui/ListFooter";
-import { ResultPages } from "../../ui/ResultPages";
+import { ResultPage } from "../../ui/ResultPage";
 import {} from "./reminder-list.css";
-import { useCallback, useRef, type ReactNode } from "react";
+import { useCallback, useId, type ReactNode } from "react";
 
 import { useEndpointPage } from "../../hooks/useEndpointPage";
 import { usePresentation } from "../../presentation/context";
@@ -52,18 +52,19 @@ export const ReminderList = ({
   renderQueue,
 }: {
   target?: CaseSelector;
-  filter: Omit<ReminderListRequest, "target" | "cursor" | "limit">;
+  filter: Omit<ReminderListRequest, "target" | "traversal" | "cursor" | "limit">;
   onAct?: ReminderActHandler;
   onDisclosureRefused?: () => void;
   renderQueue?: ReminderQueueLayout;
 }) => {
   const p = usePresentation();
-  const region = useRef<HTMLElement>(null);
+  const region = useId();
   const input = useCallback(
     (cursor: string | null): ReminderListRequest => ({
       ...filter,
       ...(target === undefined ? {} : { target }),
       ...(cursor === null ? {} : { cursor }),
+      traversal: "KEEP_POSITION",
       limit: 50,
     }),
     [filter, target],
@@ -74,15 +75,9 @@ export const ReminderList = ({
     select,
     onDisclosureRefused,
   );
-  const load = (cursor: string | null, origin?: Element) => {
-    if (origin === undefined || document.activeElement === origin) {
-      region.current?.focus({ preventScroll: true });
-    }
-    void result.load(cursor);
-  };
   const content = (
     <section
-      ref={region}
+      id={region}
       className="reminder-list"
       aria-label={p.text("label.reminders")}
       aria-busy={result.loading}
@@ -94,7 +89,10 @@ export const ReminderList = ({
           <button
             type="button"
             onClick={(event) => {
-              load(null, event.currentTarget);
+              if (document.activeElement === event.currentTarget) {
+                document.getElementById(region)?.focus({ preventScroll: true });
+              }
+              result.retry();
             }}
           >
             {p.text("ui.tryAgain")}
@@ -102,9 +100,9 @@ export const ReminderList = ({
         </div>
       )}
       {result.loading ? <p role="status">{p.text("ui.loading")}</p> : null}
-      <ResultPages
+      <ResultPage
         showTableSections={false}
-        views={result.views}
+        page={result.view}
         actionPresentation={reminderActionPresentation}
         {...(onAct === undefined
           ? {}
@@ -121,9 +119,8 @@ export const ReminderList = ({
           subject="reminders"
           count={result.items.length}
           basis={result.page.basis}
-          continuation={result.cursor}
-          loading={result.loading}
-          load={load}
+          moves={result.moves}
+          top={region}
           refreshFailed={result.refreshFailed}
           refresh={result.refresh}
         />

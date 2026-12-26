@@ -747,6 +747,7 @@ test("renders core view ordering, counts and row semantics without reconstructin
   await expect(page.getByRole("button", { name: "Find a case", exact: true })).toBeVisible();
   expect(requests).toEqual([
     {
+      traversal: "KEEP_POSITION",
       limit: 50,
       view: "NEEDS_ATTENTION",
     },
@@ -963,11 +964,13 @@ test("reminder views keep URL state and leave implicit state predicates to the c
     {
       view: "COMPLETED",
       text: "literal",
+      traversal: "KEEP_POSITION",
       limit: 50,
     },
     {
       view: "PENDING",
       text: "literal",
+      traversal: "KEEP_POSITION",
       limit: 50,
     },
   ]);
@@ -2775,6 +2778,7 @@ test("People uses core roles and state without row reads and forwards known-zero
   await expect.poll(() => summaryInputs.length).toBe(1);
   expect(listInputs).toEqual([
     {
+      traversal: "KEEP_POSITION",
       limit: 50,
       view: "ALL",
       status: ["OPENED"],

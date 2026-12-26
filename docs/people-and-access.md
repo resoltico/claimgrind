@@ -86,7 +86,8 @@ appear on recorded changes. **Enabled** means the account is enabled and has ass
 can do still depends on those roles and where they apply. A disabled account and its roles remain
 reviewable.
 
-Select a person to review their profile, responsibilities and all grants, following **Load more** when offered. A row summary is not a full grant list.
+Select a person to review their profile, responsibilities and all grants, on several pages when
+there are many. A row summary is not a full grant list.
 
 **Responsible open cases** counts active open cases assigned to that person within *your* case-read access.
 Follow its link to the filtered Cases view. Use each row's **Reassign** action to hand over a case: choose
@@ -148,7 +149,7 @@ current profiles, including profile erasure.
 
 Use **Person** to find and select a person, or enter an exact account ID and press Enter.
 This restricts history to changes affecting that account. Clear **Person** and press Enter to
-return to all accessible activity. **Load more** and **Download CSV** use the selected account.
+return to all accessible activity. **Next page** and **Download CSV** use the selected account.
 The download starts at the beginning of that selection and applies current disclosure rules.
 
 If a change cannot be confirmed, keep its identifier and use [delivery recovery](integrating.md#recover-an-uncertain-change).

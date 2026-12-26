@@ -1,4 +1,8 @@
+import { act } from "@testing-library/react";
+import { useLayoutEffect, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { useEndpointCache } from "../../../src/hooks/EndpointProvider";
+import { requestText } from "../../support/transport-response.fixtures";
 import userEvent from "@testing-library/user-event";
 import type { HumanResponseByEndpoint } from "@contracts/client";
 import { fireEvent, render, screen } from "../../support/presentation-test-support";
@@ -166,4 +170,74 @@ it("does not list the unavailable assignee carried forward by a work affordance"
   expect(screen.queryByRole("option", { name: "Keep current selection" })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("option", { name: "Core opaque choice Ψ" }));
   expect(change).toHaveBeenCalledExactlyOnceWith("field:responsibleActor", choice);
+});
+
+it("names a choice made on another page only while that page is renewed", async () => {
+  const other = "00000000-0000-4000-8000-000000000005";
+  const listing = (value: string, caption: string, nextCursor: string | null) => {
+    const text = JSON.stringify(page)
+      .replace(`"value":"${choice}"`, `"value":"${value}"`)
+      .replace("Core opaque choice Ψ", caption)
+      .replace('"nextCursor":null', `"nextCursor":${JSON.stringify(nextCursor)}`);
+    expect(text).toContain(caption);
+    return text;
+  };
+  const pages: Record<string, string> = {
+    "": listing(choice, "Chosen on page one", "second"),
+    second: listing(other, "Offered on page two", null),
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>((_url, init) => {
+      const { cursor = "" } = JSON.parse(requestText(init?.body)) as { cursor?: string };
+      return Promise.resolve(
+        new Response(pages[cursor], {
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    }),
+  );
+  let cache: ReturnType<typeof useEndpointCache> = null;
+  const Field = () => {
+    const provided = useEndpointCache();
+    useLayoutEffect(() => {
+      cache = provided;
+    }, [provided]);
+    const [value, setValue] = useState("");
+    return (
+      <LookupInput
+        lookup="case.parties"
+        caseId={caseId}
+        metadata={taskInput("input:payee")}
+        inputName="payee"
+        value={value}
+        disabled={false}
+        onChange={setValue}
+      />
+    );
+  };
+  render(<Field />);
+  const user = userEvent.setup();
+  const picker = screen.getByRole("combobox", { name: "Payee" });
+  await user.click(await screen.findByRole("button", { name: "Next page" }));
+  await user.click(await screen.findByRole("button", { name: "Previous page" }));
+  await user.click(picker);
+  await user.click(await screen.findByRole("option", { name: "Chosen on page one" }));
+  await user.click(screen.getByRole("button", { name: "Next page" }));
+  await screen.findByText("Page 2");
+  expect(await screen.findByText("Chosen on page one")).toBeVisible();
+  expect(picker).toHaveValue(choice);
+  act(() => {
+    cache!.maskDisplay();
+  });
+  expect(screen.queryByText("Chosen on page one")).toBeNull();
+  expect(screen.queryByText("The current choice is not among those listed.")).toBeNull();
+  expect(picker).toHaveTextContent("Payee");
+  expect(await screen.findByText("Chosen on page one")).toBeVisible();
+  expect(screen.getByText("Page 2")).toBeVisible();
+  pages[""] = listing(other, "Somebody else", "second");
+  act(() => {
+    cache!.maskDisplay();
+  });
+  expect(await screen.findByText("The current choice is not among those listed.")).toBeVisible();
 });

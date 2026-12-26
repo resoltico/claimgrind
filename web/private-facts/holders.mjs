@@ -1,4 +1,4 @@
-const listPages = "useEndpointPage registers its pages with the display lease and renews them.";
+const listPages = "useEndpointPage registers its page with the display lease and renews it.";
 const operation = "useOperation registers the answers it shows with the display lease.";
 const opening =
   "Names what an editor was opened with. The endpoint cache holds the facts and releases them.";
@@ -20,7 +20,7 @@ export const privateFactHolders = {
   "src/hooks/useEndpoint.ts": {
     refreshRequest: "How to ask again. It returns the answer to the cache, which holds it.",
   },
-  "src/hooks/useEndpointPage.ts": { previousPage: listPages, pages: listPages },
+  "src/hooks/useEndpointPage.ts": { previousPage: listPages, shown: listPages },
   "src/operation/useOperation.ts": {
     latest: operation,
     observed: "The requester's context, only compared, to tell a new answer from an old one.",

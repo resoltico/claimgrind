@@ -18,8 +18,9 @@ import {
 import { isTerm } from "../../presentation/terms";
 import { permitsHistory } from "../../api/historyDisclosure";
 import { ViewTabs } from "../../ui/ViewTabs";
-import { ResultPages } from "../../ui/ResultPages";
-import { useCallback, useState, useEffect, useRef } from "react";
+import { ResultPage } from "../../ui/ResultPage";
+import { PageMoves } from "../../ui/PageMoves";
+import { useCallback, useState, useEffect, useEffectEvent, useRef } from "react";
 
 import { Button } from "../../ui/Button";
 import { useEndpointPage, useNewRefusal } from "../../hooks/useEndpointPage";
@@ -95,7 +96,7 @@ const useTimelineAdmission = (input: TimelineInput) => {
     [cache, input, keepErasedReadback],
   );
 
-  const visibleViews = (loading: boolean, views: ReadonlyArray<PresentedPage>) => {
+  const visibleView = (loading: boolean, view: PresentedPage | null) => {
     if (!loading && erasedReadback !== null) {
       dropErasedReadback();
     }
@@ -105,29 +106,30 @@ const useTimelineAdmission = (input: TimelineInput) => {
       erasedReadback?.cache === cache &&
       erasedReadback.input === input &&
       erasedReadback.generation === cache.invalidation()
-      ? [{ view: erasedReadback.page.screen, basis: erasedReadback.page.basis }]
-      : views;
+      ? { view: erasedReadback.page.screen, basis: erasedReadback.page.basis }
+      : view;
   };
 
-  return { admit, visibleViews };
+  return { admit, visibleView };
 };
 
 const useTimelineDisclosure = (
   page: TimelinePage | null,
   disclosure: HistoryDisclosure,
   loading: boolean,
-  load: (cursor: string | null) => Promise<void>,
+  readAgain: () => void,
 ) => {
   const suppressed = page !== null && !permitsHistory(disclosure, page.disclosure);
+  const askAgain = useEffectEvent(readAgain);
   const requestedFor = useRef<HistoryDisclosure | null>(null);
   useEffect(() => {
     if (!suppressed && page !== null) {
       requestedFor.current = null;
     } else if (suppressed && !loading && requestedFor.current !== disclosure) {
       requestedFor.current = disclosure;
-      void load(null);
+      askAgain();
     }
-  }, [suppressed, loading, load, disclosure, page]);
+  }, [suppressed, loading, disclosure, page]);
   return suppressed;
 };
 const filterOptions = taskChoices.timelineFilter;
@@ -187,14 +189,14 @@ export const CaseTimeline = ({
     }),
     [targetKind, targetValue, filter],
   );
-  const { admit, visibleViews } = useTimelineAdmission(input);
+  const { admit, visibleView } = useTimelineAdmission(input);
   const result = useEndpointPage<
     typeof apiEndpoints.caseTimeline,
     RegionTimelineEntry,
     TimelinePage
   >(apiEndpoints.caseTimeline, input, admit, onRefused, undefined, timelineContinuation);
-  const suppressed = useTimelineDisclosure(result.page, disclosure, result.loading, result.load);
-  const views = visibleViews(result.loading, result.views);
+  const suppressed = useTimelineDisclosure(result.page, disclosure, result.loading, result.retry);
+  const view = visibleView(result.loading, result.view);
 
   return (
     <Section
@@ -245,36 +247,20 @@ export const CaseTimeline = ({
           </p>
         )}
         {result.loading ? <p role="status">{p.text("ui.loading")}</p> : null}
-        <ResultPages views={suppressed ? [] : views} roles={["ACTIVITY", "RESULTS"]} />
-        {result.page !== null && result.items.length === 0 && !result.loading ? (
-          <p>{p.text("empty.activity")}</p>
-        ) : null}
-        <div className="worklist-actions" role="group" aria-label={p.text("ui.timeline.title")}>
-          {result.message === null ? null : (
-            <Button
-              variant="secondary"
-              isDisabled={result.loading}
-              onPress={() => {
-                document.getElementById("timeline-title")?.focus({ preventScroll: true });
-                void result.load(null);
-              }}
-            >
-              {p.text("ui.tryAgain")}
-            </Button>
-          )}
-          {result.cursor === null ? null : (
-            <Button
-              variant="secondary"
-              isDisabled={result.loading}
-              onPress={() => {
-                document.getElementById("timeline-title")?.focus({ preventScroll: true });
-                void result.load(result.cursor);
-              }}
-            >
-              {p.text("ui.loadMore")}
-            </Button>
-          )}
-        </div>
+        <ResultPage page={suppressed ? null : view} roles={["ACTIVITY", "RESULTS"]} />
+        {result.empty && !result.loading ? <p>{p.text("empty.activity")}</p> : null}
+        {result.message === null ? null : (
+          <Button
+            variant="secondary"
+            onPress={() => {
+              document.getElementById("timeline-title")?.focus({ preventScroll: true });
+              result.retry();
+            }}
+          >
+            {p.text("ui.tryAgain")}
+          </Button>
+        )}
+        <PageMoves moves={result.moves} top="timeline-title" />
       </ViewTabs>
     </Section>
   );

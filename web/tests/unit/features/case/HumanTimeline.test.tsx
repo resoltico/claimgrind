@@ -70,7 +70,7 @@ it("renders only Core history and replaces prior full pages on a summary continu
   const changed = vi.fn();
   render(<CaseTimeline target={target} onDisclosureChanged={changed} />);
   await screen.findByText("Core full recorder Ω");
-  await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByText("Core summary recorder Ψ");
   expect(screen.queryByText("Core full recorder Ω")).not.toBeInTheDocument();
   expect(changed).toHaveBeenCalledTimes(1);

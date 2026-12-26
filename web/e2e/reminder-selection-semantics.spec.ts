@@ -61,6 +61,7 @@ test("the supplied case link and ordinary Any control expose pending completed a
     target: { kind: "REFERENCE", caseReference: reference },
     state: "ANY",
     includeInactive: true,
+    traversal: "KEEP_POSITION",
     limit: 50,
   });
   const queue = page.locator(".reminder-queue");
@@ -118,6 +119,7 @@ test("a Completed view shows its owner inactive default and explicit false remov
   expect((await first).request().postDataJSON()).toEqual({
     view: "COMPLETED",
     text: marker,
+    traversal: "KEEP_POSITION",
     limit: 50,
   });
   const queue = page.locator(".reminder-queue");
@@ -137,6 +139,7 @@ test("a Completed view shows its owner inactive default and explicit false remov
     view: "COMPLETED",
     text: marker,
     includeInactive: false,
+    traversal: "KEEP_POSITION",
     limit: 50,
   });
   await expect(queue.getByText(opened, { exact: true })).toBeVisible();
@@ -147,6 +150,7 @@ test("a Completed view shows its owner inactive default and explicit false remov
     view: "COMPLETED",
     text: marker,
     includeInactive: false,
+    traversal: "KEEP_POSITION",
     limit: 50,
   });
   await filters.click();

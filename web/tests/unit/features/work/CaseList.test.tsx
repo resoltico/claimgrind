@@ -324,7 +324,7 @@ it.each(["access", "session"])(
     render(<CaseList onSelect={vi.fn()} />);
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Load more",
+        name: "Next page",
       }),
     );
     await screen.findByRole("alert");
@@ -340,7 +340,7 @@ it.each(["access", "session"])(
     ).toBeNull();
     expect(
       screen.queryByRole("button", {
-        name: "Load more",
+        name: "Next page",
       }),
     ).toBeNull();
   },
@@ -392,7 +392,7 @@ it("masks the last accepted rows after a request-local failure", async () => {
   render(<CaseList onSelect={vi.fn()} />);
   fireEvent.click(
     await screen.findByRole("button", {
-      name: "Load more",
+      name: "Next page",
     }),
   );
   await waitFor(() => {

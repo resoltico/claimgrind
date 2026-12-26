@@ -5,7 +5,7 @@ import { apiEndpoints, type ApiResult, type ServiceResponse } from "../../api/se
 import { personLinkActorId } from "../../routing/coreLinks";
 import type { RegionRow, ActorListRequest } from "@contracts/client";
 import { isTerm } from "../../presentation/terms";
-import { ResultPages } from "../../ui/ResultPages";
+import { ResultPage } from "../../ui/ResultPage";
 import { renderCatalogKey } from "../../presentation/messages";
 
 import { Select } from "../../ui/Select";
@@ -40,6 +40,14 @@ type ListingProps = {
   onSelect: (actorId: string) => void;
   onDisclosureRefused: (notice?: OpenNotice) => void;
   onDisclosureRestored: (source: "listing") => void;
+  search: DirectorySearch;
+};
+type DirectorySearch = ReturnType<typeof useDirectorySearch>;
+/** The person's search. It belongs to the page, because a mask takes the list away. */
+export const useDirectorySearch = () => {
+  const [draft, setDraft] = useState("");
+  const [filter, setFilter] = useState<DirectoryFilter>({ text: "", role: "" });
+  return { draft, setDraft, filter, setFilter };
 };
 type DirectoryFilter = { text: string; role: NonNullable<ActorListRequest["role"]> | "" };
 const usePeoplePage = (
@@ -74,10 +82,10 @@ const DirectoryResults = (props: ListingProps & { filter: DirectoryFilter }) => 
   const page = usePeoplePage(props, props.filter);
   return (
     <section>
-      <ResultPages
+      <ResultPage
         showTableSections={false}
         labelledBy={props.titleId ?? "people-actors-title"}
-        views={page.views}
+        page={page.view}
         linkNavigation={(link) => {
           const actor = personLinkActorId(link);
           return actor === undefined
@@ -101,12 +109,9 @@ const DirectoryResults = (props: ListingProps & { filter: DirectoryFilter }) => 
           subject="people"
           count={page.items.length}
           basis={page.page.basis}
-          continuation={page.cursor}
-          loading={page.loading}
+          moves={page.moves}
+          top={props.titleId ?? "people-actors-title"}
           refreshFailed={page.refreshFailed}
-          load={(cursor) => {
-            void page.load(cursor);
-          }}
           refresh={page.refresh}
         />
       )}
@@ -117,8 +122,7 @@ const DirectoryResults = (props: ListingProps & { filter: DirectoryFilter }) => 
 const roleFilter = queryInput(apiEndpoints.peopleList, "input:roleFilter");
 export const PeopleListing = (props: ListingProps) => {
   const p = usePresentation();
-  const [draft, setDraft] = useState("");
-  const [filter, setFilter] = useState<DirectoryFilter>({ text: "", role: "" });
+  const { draft, setDraft, filter, setFilter } = props.search;
   return (
     <section>
       {props.titleId === undefined ? (

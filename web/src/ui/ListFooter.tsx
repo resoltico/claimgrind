@@ -2,24 +2,25 @@ import { listCountMessages, type WorkDateBasis } from "@contracts/client";
 import { usePresentation } from "../presentation/context";
 import { Button } from "./Button";
 import { Icon } from "./icons";
+import { PageMoves } from "./PageMoves";
+import type { PageMoves as Moves } from "../hooks/useEndpointPage";
 import "./list-footer.css";
 
 export const ListFooter = ({
   subject,
   count,
   basis,
-  continuation,
-  loading,
+  moves,
+  top,
   refreshFailed = false,
-  load,
   refresh,
 }: {
   basis: WorkDateBasis | null;
-  continuation: string | null;
-  loading: boolean;
+  moves: Moves;
+  /** The id of the heading or control that the list begins with. */
+  top: string;
   /** The refresh the person asked for failed. The rows stay as long as access to them does. */
   refreshFailed?: boolean;
-  load: (cursor: string) => void;
   refresh: () => void;
 } & (
   { subject: keyof typeof listCountMessages; count: number } | { subject?: never; count?: never }
@@ -34,18 +35,7 @@ export const ListFooter = ({
       {message === null || count === undefined ? null : (
         <span>{p.text(message, { count: p.integer(count) })}</span>
       )}
-      {continuation === null ? null : (
-        <Button
-          variant="quiet"
-          compact
-          isDisabled={loading}
-          onPress={() => {
-            load(continuation);
-          }}
-        >
-          {p.text("ui.loadMore")}
-        </Button>
-      )}
+      <PageMoves moves={moves} top={top} />
       <span className="list-footer-update">
         {basis === null ? null : (
           <time dateTime={basis.observedAt}>
@@ -56,7 +46,7 @@ export const ListFooter = ({
         <Button
           variant="quiet"
           compact
-          isDisabled={loading}
+          isDisabled={moves.loading}
           aria-label={p.text(refreshFailed ? "ui.retryRefresh" : "ui.refresh")}
           onPress={refresh}
         >
