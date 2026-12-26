@@ -15,6 +15,16 @@ open ClaimGrind.Domain
 open ClaimGrind.TestSupport.MailpitFixture
 open Expecto
 
+/// Sends and returns the result with the failures that the sender reported.
+let private send smtp recipient subject body ct =
+    task {
+        let failures = ResizeArray<DigestSendFailure>()
+        let! result = DigestSmtp.send failures.Add smtp recipient subject body ct
+        return result, List.ofSeq failures
+    }
+
+let private failed stage cause = [ { Stage = stage; Cause = cause } ]
+
 let private sendsOnlyThroughTls tls =
     task {
         use timeout = new CancellationTokenSource(TimeSpan.FromMinutes 2.)
@@ -27,16 +37,31 @@ let private sendsOnlyThroughTls tls =
         let subject = "1 reminder"
         let body = "1 overdue deadline\nhttps://claims.example.test/reminders?scope=mine"
 
-        let! untrusted =
-            DigestSmtp.send { smtp with TrustRoot = None } recipient subject body ct
+        let! untrusted = send { smtp with TrustRoot = None } recipient subject body ct
 
-        Expect.equal untrusted DigestRelayResult.Refused "The private certificate requires its root"
+        match untrusted with
+        | DigestRelayResult.Refused,
+          [ {
+                Stage = DigestSendStage.Greeting
+                Cause = DigestSendCause.Tls(errors, _)
+            } ] ->
+            Expect.isTrue
+                (errors.HasFlag SslPolicyErrors.RemoteCertificateChainErrors)
+                "The private certificate requires its root"
+        | other -> failtestf "The private certificate requires its root: %A" other
 
-        let! sent = DigestSmtp.send smtp recipient subject body ct
-        Expect.equal sent DigestRelayResult.Accepted "The relay acknowledged the message"
+        let! sent = send smtp recipient subject body ct
+        Expect.equal sent (DigestRelayResult.Accepted, []) "The relay acknowledged the message"
 
-        let! denied = DigestSmtp.send smtp "denied@example.test" subject body ct
-        Expect.equal denied DigestRelayResult.Refused "SMTP refused the recipient"
+        let! denied = send smtp "denied@example.test" subject body ct
+
+        Expect.equal
+            denied
+            (DigestRelayResult.Refused,
+             failed
+                 DigestSendStage.Submission
+                 (DigestSendCause.Rejected MailKit.Net.Smtp.SmtpStatusCode.MailboxUnavailable))
+            "SMTP refused the recipient"
 
         use http = new HttpClient(BaseAddress = fixture.Api)
         let! messages = http.GetStringAsync("messages", ct)
@@ -127,20 +152,52 @@ let private losesDataAcknowledgement () =
             }
 
         let! result =
-            DigestSmtp.send
-                smtp
-                "recipient@example.test"
-                "Synthetic digest"
-                "Synthetic aggregate counts"
-                token
+            send smtp "recipient@example.test" "Synthetic digest" "Synthetic aggregate counts" token
 
         let! acceptedLines = relay
         Expect.isGreaterThan acceptedLines 0 "The TLS relay received a complete message"
 
         Expect.equal
             result
-            DigestRelayResult.Uncertain
+            (DigestRelayResult.Uncertain,
+             failed DigestSendStage.Submission DigestSendCause.Disconnected)
             "A lost final SMTP response gives uncertain delivery"
+    }
+
+let private closesDuringHandshake () =
+    task {
+        use listener = new TcpListener(IPAddress.Loopback, 0)
+        listener.Start()
+
+        let closing =
+            task {
+                use! connection = listener.AcceptTcpClientAsync()
+                let! _ = connection.GetStream().ReadAsync(Memory(Array.zeroCreate<byte> 1))
+                connection.Client.LingerState <- LingerOption(true, 0)
+            }
+
+        let! result =
+            send
+                {
+                    Host = "127.0.0.1"
+                    Port = (listener.LocalEndpoint :?> IPEndPoint).Port
+                    Tls = DigestSmtpTls.Implicit
+                    Credentials = None
+                    TrustRoot = None
+                    From = MimeKit.MailboxAddress("", "digest@example.test")
+                }
+                "recipient@example.test"
+                "Synthetic digest"
+                "Synthetic counts"
+                CancellationToken.None
+
+        do! closing
+
+        Expect.equal
+            result
+            (DigestRelayResult.Refused,
+             failed DigestSendStage.Greeting (DigestSendCause.Socket SocketError.ConnectionReset))
+            "The cause is the broken connection"
     }
 
 [<Tests>]
@@ -159,18 +216,52 @@ let tests =
                         From = MimeKit.MailboxAddress("", "digest@example.test")
                     }
 
-                let! result =
-                    DigestSmtp.send
-                        smtp
-                        "<recipient@example.test>"
-                        "Synthetic digest"
-                        "Synthetic counts"
-                        CancellationToken.None
+                let attempt recipient =
+                    send smtp recipient "Synthetic digest" "Synthetic counts" CancellationToken.None
+
+                let! malformed = attempt "<recipient@example.test>"
 
                 Expect.equal
-                    result
-                    DigestRelayResult.Refused
+                    malformed
+                    (DigestRelayResult.Refused,
+                     failed DigestSendStage.Composition DigestSendCause.InvalidAddress)
                     "Malformed recipient is a definite refusal"
+
+                let! unreachable = attempt "recipient@example.test"
+
+                Expect.equal
+                    unreachable
+                    (DigestRelayResult.Refused,
+                     failed
+                         DigestSendStage.Greeting
+                         (DigestSendCause.Socket SocketError.ConnectionRefused))
+                    "A relay that cannot be reached is a definite refusal"
+            }
+            testCase "a failed send is logged by stage and cause only"
+            <| fun _ ->
+                for cause, expected in
+                    [
+                        DigestSendCause.Rejected MailKit.Net.Smtp.SmtpStatusCode.MailboxUnavailable,
+                        "\"cause\":\"REJECTED\",\"detail\":\"550\""
+                        DigestSendCause.Tls(
+                            SslPolicyErrors.RemoteCertificateChainErrors,
+                            X509ChainStatusFlags.UntrustedRoot
+                        ),
+                        "\"cause\":\"TLS\",\"detail\":\"RemoteCertificateChainErrors; UntrustedRoot\""
+                        DigestSendCause.Disconnected, "\"cause\":\"DISCONNECTED\",\"detail\":null"
+                    ] do
+                    Expect.equal
+                        (DigestService.failureLine
+                            {
+                                Stage = DigestSendStage.Submission
+                                Cause = cause
+                            })
+                        ("{"
+                         + expected
+                         + ",\"kind\":\"digest_send_failure\",\"stage\":\"submission\"}")
+                        "The line holds the stage, the cause and its code"
+            testTask "a relay that closes during the TLS handshake is told from a bad certificate" {
+                do! closesDuringHandshake ()
             }
             testTask "losing the final SMTP response after DATA is uncertain" {
                 do! losesDataAcknowledgement ()

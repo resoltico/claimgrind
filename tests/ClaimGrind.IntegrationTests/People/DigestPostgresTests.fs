@@ -611,6 +611,17 @@ let private integration
                     "FAILED_BEFORE_ACCEPTANCE"
                     "Logs identify the outcome"
 
+                Expect.stringContains
+                    deliveryLog
+                    (DigestService.failureLine
+                        {
+                            Stage = DigestSendStage.Submission
+                            Cause =
+                                DigestSendCause.Rejected
+                                    MailKit.Net.Smtp.SmtpStatusCode.MailboxUnavailable
+                        })
+                    "Logs give the stage and cause of the refused send"
+
                 Expect.isFalse (deliveryLog.Contains "example.test") "Logs exclude addresses"
 
                 let outcomes =
@@ -681,6 +692,7 @@ let private integration
 
                         let! accepted =
                             DigestSmtp.send
+                                ignore
                                 config.Smtp
                                 (EmailAddress.format recipient)
                                 "Synthetic digest"
@@ -1281,6 +1293,7 @@ let private integration
 
                                 return!
                                     DigestSmtp.send
+                                        ignore
                                         config.Smtp
                                         (EmailAddress.format recipient)
                                         "Synthetic midnight digest"

@@ -789,6 +789,24 @@ occurrence uses the current address. A change made while SMTP is under way comes
 worker records expired incomplete authorizations as unknown. ClaimGrind never
 automatically resends an authorized attempt.
 
+A send that the relay did not accept also writes a `digest_send_failure` log line. It holds the
+`stage` (`composition`, `greeting`, `authentication` or `submission`), a `cause` and, for some causes,
+a `detail`:
+
+| Cause | Meaning and detail |
+| --- | --- |
+| `SOCKET` | The relay could not be reached. The detail is the socket error, such as `ConnectionRefused`. |
+| `TLS` | The TLS handshake failed. The detail says what was wrong with the certificate, such as `RemoteCertificateNameMismatch` or `UntrustedRoot`. |
+| `TLS_UNAVAILABLE` | The relay does not offer the required TLS upgrade. |
+| `CREDENTIALS_REFUSED` | The relay refused the user name or password. |
+| `REJECTED` | The relay refused the sender, the recipient or the message. The detail is its SMTP status code. |
+| `DISCONNECTED` | The relay closed the connection or broke the protocol. |
+| `TIMED_OUT_OR_STOPPED` | The send ran out of time, or the server was stopping. |
+| `INVALID_ADDRESS` | The recipient's address cannot be used in a message. |
+| `OTHER` | None of these. |
+
+The line never holds an address, the message, credentials or the relay's reply text.
+
 Monitor `digest_runs` log summaries for durable outcome counts, in-flight attempts and expired
 authorizations. The `claimgrind_digest_total` counter reports process observations by outcome. These
 observations exclude recipient information and relay replies. Housekeeping prunes old terminal
