@@ -1,6 +1,6 @@
 import { busyBeforeDispatch } from "../../support/service-ui.fixtures";
 import { afterEach, expect, it, vi } from "vitest";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useLayoutEffect } from "react";
 import { act, waitFor } from "@testing-library/react";
 import type { ApiResult, EndpointOutcome, ServiceResponse } from "../../../src/protocol/types";
 import { localNotice } from "../../../src/protocol/notices";
@@ -110,7 +110,8 @@ const Harness = ({ actorId }: { actorId: string }) => {
   );
   const page = useEndpointPage<"case.timeline", string, Page>("case.timeline", input, select);
   const provided = useEndpointCache();
-  useEffect(() => {
+  // Before the page is painted, so that a test never acts on the state before the one it sees.
+  useLayoutEffect(() => {
     current = page;
     endpoints = provided ?? undefined;
   }, [page, provided]);
@@ -306,7 +307,7 @@ it("keeps the place when a mask takes the view away, but not when the person lea
   const cursors = serve(threePages());
   const Leaving = ({ shown }: { shown: boolean }) => {
     const provided = useEndpointCache();
-    useEffect(() => {
+    useLayoutEffect(() => {
       endpoints = provided ?? undefined;
     }, [provided]);
     return shown ? <Harness actorId={caseA} /> : null;
