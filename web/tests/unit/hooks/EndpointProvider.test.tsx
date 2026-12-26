@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
@@ -45,6 +45,33 @@ it("admits the visible online control", async () => {
   );
   expect(await screen.findByText("PRIVATE_RESULT")).toBeInTheDocument();
   expect(read).toHaveBeenCalledOnce();
+});
+
+it("reads once although the page load ends after the first answer", async () => {
+  render(
+    <EndpointProvider>
+      <Fixture />
+    </EndpointProvider>,
+  );
+  expect(await screen.findByText("PRIVATE_RESULT")).toBeInTheDocument();
+  fireEvent(window, new PageTransitionEvent("pageshow", { persisted: false }));
+  expect(screen.getByText("PRIVATE_RESULT")).toBeInTheDocument();
+  expect(read).toHaveBeenCalledOnce();
+});
+
+it("masks a page that was left and reads again when it returns", async () => {
+  render(
+    <EndpointProvider>
+      <Fixture />
+    </EndpointProvider>,
+  );
+  expect(await screen.findByText("PRIVATE_RESULT")).toBeInTheDocument();
+  fireEvent(window, new PageTransitionEvent("pagehide", { persisted: true }));
+  expect(screen.getByText("masked")).toBeInTheDocument();
+  expect(read).toHaveBeenCalledOnce();
+  fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
+  expect(await screen.findByText("PRIVATE_RESULT")).toBeInTheDocument();
+  expect(read).toHaveBeenCalledTimes(2);
 });
 
 it.each([

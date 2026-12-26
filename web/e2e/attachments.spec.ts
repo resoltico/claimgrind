@@ -1681,6 +1681,7 @@ test("withdrawal closes a pending PDF frame and discards its queued page reply @
   await independent.close();
   await page.bringToFront();
   await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
     window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
   });
   await expect(panel.locator("iframe")).toHaveCount(0);

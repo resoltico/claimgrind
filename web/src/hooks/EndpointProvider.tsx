@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
@@ -19,10 +20,11 @@ export const EndpointProvider = ({
   scope?: string;
 }) => {
   const { cache } = useMemo(() => ({ scope, cache: new EndpointCache(browserAvailable) }), [scope]);
+  // The page was left, whichever session it shows when it returns.
+  const left = useRef(false);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let frame: number | undefined;
-    let suspended = false;
     const stopWatching = () => {
       clearTimeout(timer);
       if (frame !== undefined) {
@@ -36,7 +38,7 @@ export const EndpointProvider = ({
       });
     };
     function observe() {
-      const active = !suspended && browserAvailable();
+      const active = !left.current && browserAvailable();
       update(active);
       if (active) {
         watchDeadline();
@@ -55,18 +57,21 @@ export const EndpointProvider = ({
       frame = requestAnimationFrame(checkFrame);
     }
     const suspend = () => {
-      suspended = true;
+      left.current = true;
       update(false);
     };
+    // Every page load ends with this event too. Only a page that was left starts again.
     const resume = () => {
-      suspended = false;
-      observe();
+      if (left.current) {
+        left.current = false;
+        observe();
+      }
     };
     const reportOffline = () => {
       update(false);
     };
     // Reconcile changes between render and listener installation.
-    const active = browserAvailable();
+    const active = !left.current && browserAvailable();
     if (active !== cache.admitsDisplay(cache.display())) {
       cache.changeDisplay(active);
     }

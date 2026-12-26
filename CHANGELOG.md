@@ -14,6 +14,7 @@
 
 - Closing a dialog opened from another within half a second returns keyboard focus to its button; opening a dialog now focuses its title, and opening a calendar the chosen day or today.
 - The filter panel of the case and reminder lists stays open, with its choices, when it is opened before the list has finished loading.
+- A page whose loading ends late, such as with a slow image, keeps its facts instead of blanking and reading them all a second time.
 
 ### Contributors
 

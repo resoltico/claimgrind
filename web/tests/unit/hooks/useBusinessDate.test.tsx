@@ -181,7 +181,8 @@ it("masks on history suspension and renews only the current cache on activation"
   fireEvent(window, new Event("pagehide"));
   expect(first).toHaveBeenCalledWith(false);
   view.rerender(probe("second", second));
+  expect(second).toHaveBeenCalledExactlyOnceWith(false);
   fireEvent(window, new Event("pageshow"));
-  expect(second).toHaveBeenCalledWith(true);
+  expect(second).toHaveBeenLastCalledWith(true);
   expect(first).toHaveBeenCalledExactlyOnceWith(false);
 });
