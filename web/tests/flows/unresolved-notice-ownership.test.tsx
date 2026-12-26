@@ -1,11 +1,12 @@
-import { absentLookup, pendingLookup } from "../support/operation-lookup.fixtures";
+import { absentLookup, pendingLookup, refusedLookup } from "../support/operation-lookup.fixtures";
 import { RecoveryProvider } from "../../src/recovery/RecoveryContext";
 import userEvent from "@testing-library/user-event";
-import { useEndpointCache } from "../../src/hooks/EndpointProvider";
+import { useDisplayGeneration, useEndpointCache } from "../../src/hooks/EndpointProvider";
+import { leaseClock } from "../support/lease-clock";
 import { navigate } from "../../src/routing/navigation";
 import type { Screen, HumanDocument } from "@contracts/client";
 import { act, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "../support/presentation-test-support";
 import { RequesterContext } from "../../src/hooks/useRequesterContext";
 import { SessionContext } from "../../src/session/SessionContext";
@@ -28,8 +29,10 @@ afterEach(() => {
 });
 const Invalidate = () => {
   const cache = useEndpointCache();
+  const generation = useDisplayGeneration();
   return (
     <button
+      data-generation={generation}
       onClick={() => {
         cache?.invalidate();
       }}
@@ -429,7 +432,7 @@ it("keeps a known recorded card through cleanup failure and retries identity cle
   expect(execute).not.toHaveBeenCalled();
 });
 
-it.each(["actor", "installation", "epoch", "invalidation"])(
+it.each(["actor", "installation", "epoch"])(
   "clears a disclosed result when %s changes",
   async (change) => {
     await testJournal.put(recoveryRecord());
@@ -439,35 +442,63 @@ it.each(["actor", "installation", "epoch", "invalidation"])(
     await waitFor(async () => {
       expect(await testJournal.list(recoveryScope)).toEqual([]);
     });
-    if (change === "invalidation") {
-      await userEvent.click(screen.getByRole("button", { name: "Refresh authoritative reads" }));
-    } else {
-      rendered.rerender(
-        view(
-          {
-            ...requester,
-            subject: {
-              ...requester.subject,
-              ...(change === "actor" ? { actorId: "20000000-0000-4000-8000-000000000099" } : {}),
-              ...(change === "installation"
-                ? { installationId: "90000000-0000-4000-8000-000000000099" }
-                : {}),
-            },
+    rendered.rerender(
+      view(
+        {
+          ...requester,
+          subject: {
+            ...requester.subject,
+            ...(change === "actor" ? { actorId: "20000000-0000-4000-8000-000000000099" } : {}),
+            ...(change === "installation"
+              ? { installationId: "90000000-0000-4000-8000-000000000099" }
+              : {}),
           },
-          "token",
-          change === "epoch" ? 1 : 0,
-        ),
-      );
-    }
+        },
+        "token",
+        change === "epoch" ? 1 : 0,
+      ),
+    );
     expect(screen.queryByText("CC-9114-03WS-D48B-CH82-28")).toBeNull();
     expect(screen.queryByRole("link", { name: "Open case" })).toBeNull();
   },
 );
 
+it("keeps under a mask that a change was recorded, and reads its receipt again", async () => {
+  const record = recoveryRecord();
+  await testJournal.put(record);
+  const gate = pending<Awaited<ReturnType<typeof service.operationGet>>>();
+  const get = vi
+    .spyOn(service, "operationGet")
+    .mockResolvedValueOnce(recorded())
+    .mockReturnValueOnce(gate.promise);
+  render(view(requester));
+  await screen.findByRole("link", { name: "Open case" });
+  await waitFor(async () => {
+    expect(await testJournal.list(recoveryScope)).toEqual([]);
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Refresh authoritative reads" }));
+  expect(screen.queryByText("CC-9114-03WS-D48B-CH82-28")).toBeNull();
+  expect(screen.queryByRole("link", { name: "Open case" })).toBeNull();
+  expect(document.querySelector('[data-state="RECORDED"]')).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Technical details" }));
+  expect(await screen.findByRole("dialog")).toHaveTextContent(record.operationId);
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await act(async () => {
+    gate.finish(recorded());
+    await gate.promise;
+  });
+  expect(await screen.findByRole("link", { name: "Open case" })).toBeVisible();
+  expect(get).toHaveBeenCalledTimes(2);
+});
+
 it("completes an in-flight identity check across invalidation without surfacing its older receipt", async () => {
   await testJournal.put(recoveryRecord());
   const gate = pending<Awaited<ReturnType<typeof service.operationGet>>>();
-  const get = vi.spyOn(service, "operationGet").mockReturnValue(gate.promise);
+  const get = vi
+    .spyOn(service, "operationGet")
+    .mockReturnValueOnce(gate.promise)
+    // The receipt that may be shown now is asked for separately.
+    .mockReturnValue(Promise.withResolvers<never>().promise);
   render(view(requester));
   await waitFor(() => {
     expect(get).toHaveBeenCalledTimes(1);
@@ -480,7 +511,91 @@ it("completes an in-flight identity check across invalidation without surfacing 
   await waitFor(async () => {
     expect(await testJournal.list(recoveryScope)).toEqual([]);
   });
-  expect(get).toHaveBeenCalledTimes(1);
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(document.querySelector('[data-state="RECORDED"]')).toBeVisible();
   expect(screen.queryByText("CC-9114-03WS-D48B-CH82-28")).toBeNull();
   expect(screen.queryByRole("link", { name: "Open case" })).toBeNull();
+});
+
+describe("a recorded card on screen", () => {
+  const reference = "CC-9114-03WS-D48B-CH82-28";
+  const generation = () =>
+    screen.getByRole("button", { name: "Refresh authoritative reads" }).dataset["generation"];
+  const start = async () => {
+    const clock = leaseClock();
+    await testJournal.put(recoveryRecord());
+    const get = vi.spyOn(service, "operationGet").mockResolvedValue(recorded());
+    render(view(requester));
+    await screen.findByText(reference);
+    await waitFor(async () => {
+      expect(await testJournal.list(recoveryScope)).toEqual([]);
+    });
+    return { clock, get, shown: generation() };
+  };
+  const seen = async (get: { mock: { calls: ReadonlyArray<unknown> } }, count: number) => {
+    await waitFor(
+      () => {
+        expect(get.mock.calls).toHaveLength(count);
+      },
+      { timeout: 2_500 },
+    );
+    await act(() => Promise.resolve());
+  };
+
+  it("is renewed with the page and keeps its place", async () => {
+    const { clock, get, shown } = await start();
+    const text = screen.getByText(reference);
+    for (let round = 0; round < 5; round += 1) {
+      clock.pass(12_200);
+      await seen(get, round + 2);
+      expect(text).toBeVisible();
+    }
+    expect(generation()).toBe(shown);
+    expect(get).toHaveBeenCalledTimes(6);
+  });
+
+  it("hides its receipt alone after 15 seconds without an answer", async () => {
+    const { clock, get, shown } = await start();
+    get.mockResolvedValue({
+      kind: "deliveryFailure",
+      notice: { kind: "local", reason: "unreachable" },
+    });
+    clock.pass(14_000);
+    await seen(get, 2);
+    expect(screen.getByText(reference)).toBeVisible();
+    clock.pass(1_000);
+    await waitFor(
+      () => {
+        expect(screen.queryByText(reference)).toBeNull();
+      },
+      { timeout: 2_500 },
+    );
+    expect(document.querySelector('[data-state="RECORDED"]')).toBeVisible();
+    // The rest of the page keeps its lease.
+    expect(generation()).toBe(shown);
+  });
+
+  it("hides its receipt after a refusal and leaves the next question to the person", async () => {
+    const { clock, get } = await start();
+    get.mockResolvedValue(refusedLookup(recoveryRecord().operationId));
+    clock.pass(12_200);
+    await waitFor(
+      () => {
+        expect(screen.queryByText(reference)).toBeNull();
+      },
+      { timeout: 2_500 },
+    );
+    expect(document.querySelector('[data-state="RECORDED"]')).toBeVisible();
+    clock.pass(12_200);
+    await act(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(resolve, 1_500);
+        }),
+    );
+    expect(get).toHaveBeenCalledTimes(2);
+    get.mockResolvedValue(recorded());
+    await userEvent.click(screen.getByRole("button", { name: "Check now" }));
+    expect(await screen.findByText(reference)).toBeVisible();
+  });
 });

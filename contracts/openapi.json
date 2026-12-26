@@ -14291,6 +14291,13 @@
                   "$ref": "#/components/schemas/Uuid"
                 }
               },
+              "ClaimGrind-Requester": {
+                "x-claimgrind-csv-success-only": true,
+                "x-claimgrind-csv-required": true,
+                "schema": {
+                  "$ref": "#/components/schemas/Uuid"
+                }
+              },
               "Content-Encoding": {
                 "x-claimgrind-csv-success-only": true,
                 "x-claimgrind-csv-required": true,
@@ -15492,6 +15499,12 @@
                   "$ref": "#/components/schemas/Uuid"
                 }
               },
+              "ClaimGrind-Requester": {
+                "schema": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "x-claimgrind-binary-success-only": true
+              },
               "ClaimGrind-Case": {
                 "schema": {
                   "$ref": "#/components/schemas/Uuid"
@@ -16057,6 +16070,12 @@
                 "schema": {
                   "$ref": "#/components/schemas/Uuid"
                 }
+              },
+              "ClaimGrind-Requester": {
+                "schema": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "x-claimgrind-binary-success-only": true
               },
               "ClaimGrind-Case": {
                 "schema": {

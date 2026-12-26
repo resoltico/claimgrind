@@ -26,11 +26,11 @@ import { operationTask } from "../protocol/taskCatalog";
 import { createDraft, enteredDraft } from "./operationDraft";
 import { ownerScope, sameOwnerScope } from "../protocol/ownerScope";
 import type { MutationLockChange } from "../hooks/useWorkspaceMutationLock";
-import { readClocks } from "../hooks/displayLease";
-import { useEndpointCache, useUnrenewedFacts } from "../hooks/EndpointProvider";
+import { readClocks, refreshOutcome, type RefreshResult } from "../hooks/displayLease";
+import { useEndpointCache, useHeldFacts } from "../hooks/EndpointProvider";
 import { operationId as mintOperationId } from "./operationId";
 import type { DateEntryPart } from "./dateEntryDraft";
-import { runOperationEffect } from "./operationEffects";
+import { previewAgain, runOperationEffect } from "./operationEffects";
 import { rebasedOperationBinding, sameCaseAction } from "./operationConflict";
 import { SessionContext } from "../session/SessionContext";
 import { useRequesterContext } from "../hooks/useRequesterContext";
@@ -64,7 +64,13 @@ import {
   type OperationAction,
   type EffectIdentity,
 } from "./operationState";
-import type { AnswerCredential, LocalSource, OperationEffect } from "./operationTypes";
+import {
+  operationSource,
+  type AnswerCredential,
+  type LocalSource,
+  type OperationEffect,
+} from "./operationTypes";
+import { readConflict } from "./readConflict";
 
 type Options = {
   affordance?: OperationAffordance | undefined;
@@ -1031,13 +1037,18 @@ const editorBasis = ({ disclosed: { conflict }, draft: { caseBasis } }: Operatio
   }
   return isCurrentCase(latest) ? latest : null;
 };
-const caseDisclosure = (state: OperationState, disclosureCurrent: boolean) => {
+const caseDisclosure = (
+  state: OperationState,
+  { disclosureCurrent, repliesAdmitted }: { disclosureCurrent: boolean; repliesAdmitted: boolean },
+) => {
   const { conflict, caseObservation } = state.disclosed;
   const { openedAt, binding } = state.draft;
   const editorCase = editorBasis(state);
+  // The case of a conflict came with the reply that shows the conflict, and leaves with it.
+  const painted = disclosureCurrent && (conflict === null || repliesAdmitted);
   return {
-    currentCase: disclosureCurrent ? caseObservation : null,
-    editorCase: disclosureCurrent ? editorCase : null,
+    currentCase: painted ? caseObservation : null,
+    editorCase: painted ? editorCase : null,
     editorCaseId: editorCase?.subject.caseId ?? openedAt?.caseId ?? null,
     caseChanged:
       disclosureCurrent &&
@@ -1077,13 +1088,16 @@ const paintedNotice = (
     notice?.kind === "humanIssues" || (notice?.kind === "human" && notice.about !== "REQUESTER");
   return disclosureCurrent || !names ? notice : null;
 };
+/** The comparison keeps its place while its facts are hidden. */
+const withoutConflictFacts = (conflict: OperationView["conflict"]) =>
+  conflict === null ? null : { ...conflict, diagnostic: null, latest: null };
 const paintedReplies = (
   view: OperationView,
   shown: { disclosureCurrent: boolean; reviewAdmitted: boolean; repliesAdmitted: boolean },
 ) => ({
   review: shown.reviewAdmitted ? view.review : null,
   receipt: shown.repliesAdmitted ? view.receipt : null,
-  conflict: shown.repliesAdmitted ? view.conflict : null,
+  conflict: shown.repliesAdmitted ? view.conflict : withoutConflictFacts(view.conflict),
   rejection: shown.repliesAdmitted ? view.rejection : null,
   notice: paintedNotice(view, shown.disclosureCurrent, shown.repliesAdmitted),
   fieldErrors: shown.disclosureCurrent ? view.fieldErrors : {},
@@ -1103,11 +1117,10 @@ const shownDraft = (state: OperationState, options: Options, disclosureCurrent: 
   };
 };
 /** What may be painted now, by the page's own disclosure and the lease. */
-const useAdmission = (
+const admission = (
   { disclosed: { review, replied } }: OperationState,
   cache: ReturnType<typeof useEndpointCache>,
   disclosed: () => boolean,
-  expireReply: () => void,
 ) => {
   // Asked again at each event: the lease may have ended since the last render.
   const admits = (credential: AnswerCredential | null) =>
@@ -1115,60 +1128,108 @@ const useAdmission = (
     (cache === null ||
       (cache.admitsDisplay(cache.display()) &&
         (credential === null || cache.admitsAnswer(credential))));
-  const reviewed = review?.credential ?? null;
-  const reviewAdmitted = admits(reviewed);
-  const repliesAdmitted = admits(replied);
-  // These replies leave alone at their deadline; the rest of the page stays.
-  useUnrenewedFacts(reviewAdmitted ? (reviewed?.sent ?? null) : null, expireReply);
-  useUnrenewedFacts(repliesAdmitted ? (replied?.sent ?? null) : null, expireReply);
-  return { admits, disclosureCurrent: admits(null), reviewAdmitted, repliesAdmitted };
+  return {
+    admits,
+    disclosureCurrent: admits(null),
+    reviewAdmitted: admits(review?.credential ?? null),
+    repliesAdmitted: admits(replied),
+  };
 };
-/** A reply that may no longer be painted is asked for again once the case is granted. */
+/** The reply on screen that can be asked for again, and how. */
+const renewable = (state: OperationState) => {
+  const { reviewIdentity, prepared } = operationView(state);
+  const { conflict, read } = state.disclosed;
+  const source = operationSource(state.delivery.phase);
+  if (conflict !== null) {
+    return read !== null || conflict.latest === null
+      ? null
+      : {
+          shown: conflict.identity,
+          ask: (request: EffectIdentity, signal: AbortSignal) =>
+            readConflict(
+              { ...conflict, conflictId: conflict.identity.id, identity: request },
+              signal,
+            ),
+        };
+  }
+  return reviewIdentity === null || prepared === null || source === null
+    ? null
+    : {
+        shown: reviewIdentity,
+        ask: (request: EffectIdentity, signal: AbortSignal) =>
+          previewAgain(source, request, signal),
+      };
+};
+/** Asks for the reply on screen again. A newer request for it ends the one before. */
+const useRefresh = (
+  state: OperationState,
+  dispatch: Dispatch,
+  options: Options,
+  reply: ReturnType<typeof renewable>,
+) => {
+  const cache = useEndpointCache();
+  const asking = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      asking.current?.abort();
+    },
+    [],
+  );
+  if (reply === null || !requesterKnown(options)) {
+    return null;
+  }
+  return async (): Promise<RefreshResult> => {
+    asking.current?.abort();
+    const controller = new AbortController();
+    asking.current = controller;
+    const credential = { sent: readClocks(), display: cache?.display() ?? 0 };
+    const request = identity(options, state.disclosed.context.generation);
+    const { answer, failure } = await reply.ask(request, controller.signal);
+    if (controller.signal.aborted) {
+      return { kind: "SUPERSEDED" };
+    }
+    // The operation itself reports a refusal of its own, which masks the page once.
+    dispatch({ type: "RENEWED", shown: reply.shown, answer, credential });
+    return refreshOutcome(failure);
+  };
+};
+/**
+ * The review or the conflict on screen is renewed with the rest of the page. If its time ended all
+ * the same, it is asked for again once the case is granted.
+ */
 const useReplyRenewal = (
   state: OperationState,
   dispatch: Dispatch,
   options: Options,
   requester: ReturnType<typeof useRequesterContext>,
   shown: { disclosureCurrent: boolean; reviewAdmitted: boolean; repliesAdmitted: boolean },
+  expire: () => void,
 ) => {
+  const { review, replied } = state.disclosed;
+  // A conflict or a receipt takes the place of the review before it.
+  const [credential, admitted] =
+    replied === null
+      ? [review?.credential ?? null, shown.reviewAdmitted]
+      : [replied, shown.repliesAdmitted];
+  const reply = stillOffered(state, requester) ? renewable(state) : null;
+  const refresh = useRefresh(state, dispatch, options, reply);
+  useHeldFacts(admitted && credential !== null ? credential.sent : null, { refresh, expire });
   // One attempt for each answer that grants the case, so that a failing server is not asked at once.
   const attempted = useRef<number | null>(null);
-  const answer = options.observedCase ?? requester;
-  const granted = answer === null ? null : objectIdentity(answer);
-  const { review, conflict } = state.disclosed;
-  const askable = shown.disclosureCurrent && stillOffered(state, requester);
-  const reviewDue = askable && review !== null && !shown.reviewAdmitted && review.renewal === null;
-  const conflictDue =
-    askable &&
-    !reviewDue &&
-    conflict !== null &&
-    !shown.repliesAdmitted &&
-    state.disclosed.read === null;
+  const granting = options.observedCase ?? requester;
+  const granted = granting === null ? null : objectIdentity(granting);
+  // Once a change is on its way, its own reply comes next. A hidden review need not return.
+  const idle = refresh !== null && !operationView(state).busy;
+  const due = shown.disclosureCurrent && idle && !admitted;
+  const askAgain = useEffectEvent(() => {
+    void refresh?.();
+  });
   useEffect(() => {
-    if (!(reviewDue || conflictDue) || granted === null || attempted.current === granted) {
-      return;
+    if (due && granted !== null && attempted.current !== granted) {
+      attempted.current = granted;
+      askAgain();
     }
-    attempted.current = granted;
-    const request = identity(options, state.disclosed.context.generation);
-    if (reviewDue) {
-      dispatch({ type: "RENEW_REVIEW", identity: request });
-    } else if (conflict !== null) {
-      dispatch({
-        type: "READ_CONFLICT",
-        identity: request,
-        conflictId: conflict.identity.id,
-        renew: true,
-      });
-    }
-  }, [
-    reviewDue,
-    conflictDue,
-    granted,
-    conflict,
-    options,
-    state.disclosed.context.generation,
-    dispatch,
-  ]);
+  }, [due, granted]);
 };
 
 /**
@@ -1334,20 +1395,22 @@ export const useOperation = (supplied: Options) => {
   const transfer = useEffects(state, dispatch, options, ownership, reportRefusal);
   useLock(state, options.onLockChange, ownerChanged);
   const view = operationView(state);
-  const { admits, disclosureCurrent, reviewAdmitted, repliesAdmitted } = useAdmission(
+  const { admits, disclosureCurrent, reviewAdmitted, repliesAdmitted } = admission(
     state,
     cache,
     () => ownerVerified && hasCurrentDisclosure(state, options, contextEpoch),
-    expireReply,
   );
   const controls = actions(state, dispatch, options, ownership, () =>
     admits(state.disclosed.review?.credential ?? null),
   );
-  useReplyRenewal(state, dispatch, options, requester, {
-    disclosureCurrent,
-    reviewAdmitted,
-    repliesAdmitted,
-  });
+  useReplyRenewal(
+    state,
+    dispatch,
+    options,
+    requester,
+    { disclosureCurrent, reviewAdmitted, repliesAdmitted },
+    expireReply,
+  );
   const requestReview = useRequestedReview(state, controls, ownership);
   useEntryControl(state, controls, options, ownership);
 
@@ -1382,7 +1445,7 @@ export const useOperation = (supplied: Options) => {
       }
     },
     disclosureCurrent,
-    ...caseDisclosure(state, disclosureCurrent),
+    ...caseDisclosure(state, { disclosureCurrent, repliesAdmitted }),
     revalidating: state.disclosed.read !== null,
     canRevalidateCase: options.subject !== "PEOPLE" && caseOf(options) !== null,
     /** A refusal took the control that the form was opened with, and no answer replaced it. */

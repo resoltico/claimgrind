@@ -316,6 +316,12 @@ let private reserves () =
 let private delivery () =
     task {
         let installation = Guid.Parse "10000000-0000-7000-8000-000000000001"
+
+        let requester =
+            Guid.Parse "10000000-0000-7000-8000-000000000002"
+            |> ActorId.create
+            |> Option.get
+
         let name = AttachmentName.parse "Résumé.pdf" |> Option.get
 
         let intent =
@@ -324,7 +330,8 @@ let private delivery () =
 
         let content =
             {
-                AttachmentContent.CaseId = CaseId.create installation |> Option.get
+                AttachmentContent.AuthorizedFor = requester
+                CaseId = CaseId.create installation |> Option.get
                 AttachmentId = AttachmentId.create installation |> Option.get
                 Bytes =
                     VerifiedAttachment.verify
@@ -390,6 +397,11 @@ let private delivery () =
             (installation.ToString "D")
             "Confirmed installation"
 
+        Expect.equal
+            (header "ClaimGrind-Requester")
+            ((ActorId.value requester).ToString "D")
+            "The person whom the bytes were authorized for"
+
         let cache = nonNull response.Headers.CacheControl
         Expect.isTrue cache.NoStore "Private bytes are not cacheable"
         Expect.isTrue cache.NoTransform "Private bytes cannot be transformed"
@@ -426,6 +438,11 @@ let private delivery () =
                 (preview.Headers.GetValues("ClaimGrind-Installation") |> Seq.exactlyOne)
                 (header "ClaimGrind-Installation")
                 "Preview has its installation"
+
+            Expect.equal
+                (preview.Headers.GetValues("ClaimGrind-Requester") |> Seq.exactlyOne)
+                (header "ClaimGrind-Requester")
+                "Preview names its person"
 
             Expect.sequenceEqual
                 preview.Content.Headers.ContentEncoding

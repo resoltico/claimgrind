@@ -1,5 +1,5 @@
 import type { RecoveryReply } from "../recovery/recoveryLookup";
-import type { apiEndpoints } from "../api/service";
+import type { ApiResult, EndpointOutcome, apiEndpoints } from "../api/service";
 import type { OperationAffordance } from "./affordances";
 import type { OwnerScope } from "../protocol/ownerScope";
 import type { DateEntryPart, DateEntryDrafts } from "./dateEntryDraft";
@@ -166,8 +166,6 @@ export type DisclosedReview = {
   identity: EffectIdentity;
   value: HumanReview;
   credential: AnswerCredential;
-  /** The same question under way again, to prove that the review still says the same. */
-  renewal: EffectIdentity | null;
 };
 /**
  * Private facts of this operation. A mask changes only what is painted. They leave this state with
@@ -216,7 +214,6 @@ export type DirectAction =
       identity: EffectIdentity;
       conflictId: string;
       erased?: true;
-      renew?: true;
     }
   | {
       type: "CONFLICT_OBSERVED";
@@ -288,10 +285,6 @@ export type DirectAction =
       identity: EffectIdentity;
     }
   | {
-      type: "RENEW_REVIEW";
-      identity: EffectIdentity;
-    }
-  | {
       type: "RECORD";
       receipt: OperationReceipt | null;
       identity: EffectIdentity;
@@ -348,12 +341,29 @@ export type DirectAction =
       type: "EFFECT_STARTED";
       id: string;
     };
+type RenewalAnswer = Extract<
+  DirectAction,
+  { type: "REVIEW" | "REFUSE" | "RECORD" | "CONFLICT_OBSERVED" | "CONFLICT_READ_FAILED" }
+>;
+/** What the server said about a reply on screen, and its own reply if it said nothing about it. */
+export type Renewal = Readonly<{
+  answer: RenewalAnswer;
+  failure: ApiResult<EndpointOutcome> | null;
+}>;
 export type OperationAction =
   | DirectAction
   | {
       /** A reply to one of this operation's own requests. */
       type: "ANSWERED";
       answer: DirectAction;
+      credential: AnswerCredential;
+    }
+  | {
+      /** The review or conflict on screen was asked for again, without the person's doing. */
+      type: "RENEWED";
+      /** What was on screen then. The answer says nothing about what replaced it. */
+      shown: EffectIdentity;
+      answer: RenewalAnswer;
       credential: AnswerCredential;
     };
 export const operationSource = (phase: OperationPhase): LocalSource | null =>

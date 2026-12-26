@@ -999,11 +999,6 @@
     "source": "76c7269afa9f",
     "machineMade": true
   },
-  "ui.loadMore": {
-    "text": "Mehr laden",
-    "source": "ac8991ef0101",
-    "machineMade": true
-  },
   "ui.updatedAt": {
     "text": "Aktualisiert {time}",
     "source": "2f87419441e6",
@@ -1167,6 +1162,11 @@
   "ui.attachmentPreviewFailed": {
     "text": "Der Browser konnte die Vorschau des Anhangs nicht öffnen.",
     "source": "976d890bc3b8",
+    "machineMade": true
+  },
+  "ui.attachmentPreviewEnded": {
+    "text": "Die Vorschau wurde geschlossen, weil sich die Anhänge geändert haben.",
+    "source": "57cdbb439f5f",
     "machineMade": true
   },
   "ui.sessionTerminationUnconfirmed": {

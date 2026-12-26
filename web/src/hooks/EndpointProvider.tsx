@@ -11,7 +11,8 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { EndpointCache } from "./endpointCache";
-import type { ClockReading } from "./displayLease";
+import type { ClockReading, RefreshResult } from "./displayLease";
+import type { OwnerScope } from "../protocol/ownerScope";
 import { routeRevisionSnapshot, subscribeRoute } from "../routing/navigation";
 /** Animation frames stop in a covered window that still counts as visible. */
 const coveredWindowCheckMs = 1_000;
@@ -28,10 +29,16 @@ export const EndpointProvider = ({
   const { cache } = useMemo(() => ({ scope, cache: new EndpointCache(browserAvailable) }), [scope]);
   useEffect(() => {
     const enter = () => {
-      cache.places.enter(routeRevisionSnapshot());
+      const visit = routeRevisionSnapshot();
+      cache.places.enter(visit);
+      cache.transfers.enter(visit);
     };
     enter();
-    return subscribeRoute(enter);
+    const unsubscribe = subscribeRoute(enter);
+    return () => {
+      unsubscribe();
+      cache.transfers.end();
+    };
   }, [cache]);
   // The page was left, whichever session it shows when it returns.
   const left = useRef(false);
@@ -141,6 +148,22 @@ export const useOpenings = () => {
   return openings;
 };
 
+/** What became of a transfer that this owner started. Without an owner, access is being checked. */
+export const useTransfer = (name: string, owner: OwnerScope | null) => {
+  const cache = useEndpointCache();
+  if (cache === null) {
+    throw new Error("An endpoint provider is required.");
+  }
+  const { transfers } = cache;
+  const view = useSyncExternalStore(transfers.subscribe, () => transfers.view(name, owner));
+  useLayoutEffect(() => {
+    if (owner !== null) {
+      transfers.admitOwner(name, owner);
+    }
+  });
+  return { transfers, view };
+};
+
 export const useDisplayGeneration = () => {
   const cache = useEndpointCache();
   if (cache === null) {
@@ -149,29 +172,32 @@ export const useDisplayGeneration = () => {
   return useSyncExternalStore(cache.subscribeInvalidation, cache.display, cache.display);
 };
 
-/** Private facts that no refresh renews leave at their deadline: alone, or with the whole page. */
-export const useUnrenewedFacts = (sent: ClockReading | null, expire?: () => void) => {
+/**
+ * Private facts that a component holds outside the cache. They take part in each refresh if they can
+ * be asked for again. Without a fresh answer they leave alone at their deadline.
+ */
+export const useHeldFacts = (
+  sent: ClockReading | null,
+  { refresh, expire }: { refresh: (() => Promise<RefreshResult>) | null; expire: () => void },
+) => {
   const cache = useEndpointCache();
-  const expireLatest = useEffectEvent(() => {
-    expire?.();
-  });
-  const alone = expire !== undefined;
+  const refreshLatest = useEffectEvent(
+    (): Promise<RefreshResult> => refresh?.() ?? Promise.resolve({ kind: "SUPERSEDED" }),
+  );
+  const expireLatest = useEffectEvent(expire);
+  const renewable = refresh !== null;
   useLayoutEffect(() => {
     if (cache === null || sent === null) {
       return;
     }
     return cache.registerView({
-      key: Symbol("unrenewed facts"),
+      key: Symbol("held facts"),
       leads: false,
       answer: () => ({ sent, facts: true }),
-      refresh: null,
-      ...(alone
-        ? {
-            expire: () => {
-              expireLatest();
-            },
-          }
-        : {}),
+      refresh: renewable ? () => refreshLatest() : null,
+      expire: () => {
+        expireLatest();
+      },
     });
-  }, [cache, sent, alone]);
+  }, [cache, sent, renewable]);
 };

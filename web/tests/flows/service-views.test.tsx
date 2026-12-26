@@ -606,6 +606,7 @@ it.each([
         "content-encoding": "identity",
         "content-disposition": `attachment; filename="${csvExportTransport.filenames[endpoint]}"`,
         "ClaimGrind-Installation": installationId,
+        [csvExportTransport.requesterHeader]: activeRequester.subject.actorId,
       },
     });
 

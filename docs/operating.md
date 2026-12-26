@@ -1207,6 +1207,9 @@ everything else the database does, so plan for at most half as many pages. For 2
 largest size the scale stage measures, the same calculation gives about 140 open case lists of
 people who see all cases, if the cost falls in proportion. That has not been measured.
 
+An open review, comparison or receipt adds one to three reads of a single case or operation to its page
+every 12 seconds, so it counts as the page it is on. Each of these reads is recorded too.
+
 A person who sees few cases still costs a noticeable amount, because some of these reads go through
 the whole register. A hidden page asks for nothing.
 

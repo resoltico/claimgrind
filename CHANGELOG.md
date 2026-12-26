@@ -15,6 +15,8 @@
 - Long lists show one page with previous and next buttons instead of growing; a refresh or a change elsewhere keeps your page ([details](docs/web-ui.md#pages-of-a-list)).
 - With `traversal: KEEP_POSITION`, case, reminder and access-request lists continue at their place after a change and say so in `listChanged` ([details](docs/integrating.md#read)).
 - A visible page asks the server again every 12 seconds instead of 15, about a quarter more database work for each open page ([details](docs/operating.md#open-pages)).
+- In a comparison after a conflict, previous and next buttons replace "Load more", as in every list ([details](docs/web-ui.md#pages-of-a-list)).
+- Export and attachment replies name the authorized account ID in `ClaimGrind-Requester`; a client can compare it before saving ([details](docs/integrating.md#csv-downloads)).
 - Looking up a change that is still being recorded shows and announces a status instead of an error alert.
 
 ### Fixed
@@ -23,7 +25,11 @@
 - The filter panel of the case and reminder lists stays open, with its choices, when it is opened before the list has finished loading.
 - A page whose loading ends late, such as with a slow image, keeps its facts instead of blanking and reading them all a second time.
 - Pages renew private facts before their 15 seconds end instead of blanking; a failed refresh keeps the rows until then and says so ([details](docs/web-ui.md#lifetime-of-private-views)).
-- An open editor keeps its text, focus and step while access is checked; an open review returns if nothing in it changed ([details](docs/web-ui.md#lifetime-of-private-views)).
+- An open editor keeps its text, focus and step while access is checked ([details](docs/web-ui.md#lifetime-of-private-views)).
+- An open review, comparison or receipt no longer leaves after 15 seconds; a review keeps the typed confirmation unless a fact in it changed.
+- Downloads, exports and uploads that take longer than a few seconds finish while the page checks access; one that ends without a file says so.
+- An open attachment preview stays while the case still offers it, and closes as soon as it does not ([details](docs/web-ui.md#lifetime-of-private-views)).
+- That a change was recorded, with its operation ID, stays on the page while access is checked; before, the message left with each check.
 - Confirming a discard while the page checks access no longer opens a form that cannot go on; it waits for the check and keeps the chosen account and action.
 - When a person's own roles change, an open form keeps what was typed or closes with a reason; before, most forms closed without a word ([details](docs/web-ui.md#lifetime-of-private-views)).
 - "Continue current request" on the accounts list opens the unfinished form on its account's page, with the name, the entries and a working review.

@@ -845,12 +845,44 @@ describe("what a command was refused for", () => {
       answer: { type: "REVIEW", identity: effect(), review: {} as never },
     });
     expect(shown.delivery.phase.kind).toBe("REVIEWING");
-    const asked = operationReducer(shown, { type: "RENEW_REVIEW", identity: effect("again") });
     const denied = operationReducer(
-      { ...asked, outbox: [] },
+      { ...shown, outbox: [] },
       {
-        type: "ANSWERED",
+        type: "RENEWED",
+        shown: effect(),
         credential,
+        answer: { ...notOffered, identity: effect("again"), disclosure: true },
+      },
+    );
+    expectReleased(denied);
+  });
+
+  it("gives a comparison no more time when its renewal fails", () => {
+    const base = conflicted();
+    const state = { ...base, outbox: [], disclosed: { ...base.disclosed, read: null } };
+    const shown = state.disclosed.conflict!.identity;
+    const failed = operationReducer(state, {
+      type: "RENEWED",
+      shown,
+      credential: { sent: { monotonic: 0, wall: 0 }, display: 0 },
+      answer: {
+        type: "CONFLICT_READ_FAILED",
+        identity: effect("again"),
+        conflictId: shown.id,
+        notice: { kind: "local", reason: "unreachable" },
+        refused: false,
+      },
+    });
+    expect(failed).toBe(state);
+  });
+
+  it("releases it as well when that refusal comes after the person went back to editing", () => {
+    const denied = operationReducer(
+      { ...initial(), outbox: [] },
+      {
+        type: "RENEWED",
+        shown: effect(),
+        credential: { sent: { monotonic: 0, wall: 0 }, display: 0 },
         answer: { ...notOffered, identity: effect("again"), disclosure: true },
       },
     );

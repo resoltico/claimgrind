@@ -1,3 +1,4 @@
+import { OperationIdentity } from "./OperationIdentity";
 import { useOperationObservation } from "../../hooks/useOperationObservation";
 import { usePresentation } from "../../presentation/context";
 import { NoticeView } from "../../presentation/Message";
@@ -13,16 +14,20 @@ export const ObservedReceipt = ({ operationId }: { operationId: string }) => {
     ((notice.kind === "diagnostic" && notice.diagnostic.code === "RATE_LIMITED") ||
       (notice.kind === "local" &&
         (notice.reason === "unreachable" || notice.reason === "responseTimeout")));
+  const { receipt } = observation;
   return (
     <>
-      {observation.receipt === null || observation.receipt.basis.kind !== "SNAPSHOT" ? null : (
+      {receipt?.basis.kind === "SNAPSHOT" ? (
         <ScreenView
           embedded
           copyReferences
-          view={observation.receipt.screen}
-          timeZone={observation.receipt.basis.observation.timeZone}
+          view={receipt.screen}
+          timeZone={receipt.basis.observation.timeZone}
         />
+      ) : (
+        <p>{p.text("label.recordedChange")}</p>
       )}
+      <OperationIdentity operationId={operationId} view={receipt?.screen} />
       {observation.loading ? <p role="status">{p.text("ui.loading")}</p> : null}
       {observation.message === null ? null : (
         <p role="alert">

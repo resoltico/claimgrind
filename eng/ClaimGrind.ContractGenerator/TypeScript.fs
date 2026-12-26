@@ -273,6 +273,7 @@ module TypeScript =
                     mediaType = ExportTransport.successMediaType
                     filenames = ExportTransport.filenamesByQuery
                     installationHeader = ExportTransport.installationHeader
+                    requesterHeader = ExportTransport.requesterHeader
                     completeHeader = ExportTransport.completeHeader
                     completeValue = ExportTransport.completeValue
                     nextHeader = ExportTransport.nextHeader
@@ -312,6 +313,7 @@ module TypeScript =
                     digestHeader = AttachmentTransport.digestHeader
                     caseHeader = AttachmentTransport.caseHeader
                     attachmentHeader = AttachmentTransport.attachmentHeader
+                    requesterHeader = AttachmentTransport.requesterHeader
                     maximumFileBytes = AttachmentLimits.FileBytes
                     deadlineMilliseconds =
                         int AttachmentTransport.transferDeadline.TotalMilliseconds

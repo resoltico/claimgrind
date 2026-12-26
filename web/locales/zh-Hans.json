@@ -999,11 +999,6 @@
     "source": "76c7269afa9f",
     "machineMade": true
   },
-  "ui.loadMore": {
-    "text": "加载更多",
-    "source": "ac8991ef0101",
-    "machineMade": true
-  },
   "ui.updatedAt": {
     "text": "更新于 {time}",
     "source": "2f87419441e6",
@@ -1167,6 +1162,11 @@
   "ui.attachmentPreviewFailed": {
     "text": "浏览器无法打开附件预览。",
     "source": "976d890bc3b8",
+    "machineMade": true
+  },
+  "ui.attachmentPreviewEnded": {
+    "text": "附件已更改，因此预览已关闭。",
+    "source": "57cdbb439f5f",
     "machineMade": true
   },
   "ui.sessionTerminationUnconfirmed": {

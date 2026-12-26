@@ -858,10 +858,6 @@
     "text": "More views",
     "terms": []
   },
-  "ui.loadMore": {
-    "text": "Load more",
-    "terms": []
-  },
   "ui.updatedAt": {
     "text": "Updated {time}",
     "terms": []
@@ -994,6 +990,10 @@
   },
   "ui.attachmentPreviewFailed": {
     "text": "The browser could not open the attachment preview.",
+    "terms": ["attachment"]
+  },
+  "ui.attachmentPreviewEnded": {
+    "text": "The preview closed because the attachments changed.",
     "terms": ["attachment"]
   },
   "ui.sessionTerminationUnconfirmed": {

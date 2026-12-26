@@ -124,10 +124,16 @@ let private totalDeliveryBudget () =
         let result =
             WebWire.csvWithBudget
                 (TimeSpan.FromMilliseconds 100.)
-                (bytes "header\r\n")
+                {
+                    Body =
+                        {
+                            Bytes = bytes "header\r\n"
+                            NextCursor = None
+                        }
+                    AuthorizedFor = ActorId.create (Guid.CreateVersion7()) |> Option.get
+                }
                 "claimgrind-cases.csv"
                 (Guid.NewGuid())
-                None
 
         let delivery = result.ExecuteAsync context
 

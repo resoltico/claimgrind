@@ -67,6 +67,7 @@ module AttachmentTransport =
     let digestHeader = "Content-Digest"
     let caseHeader = "ClaimGrind-Case"
     let attachmentHeader = "ClaimGrind-Attachment"
+    let requesterHeader = ExportTransport.requesterHeader
     let transferDeadline = TimeSpan.FromSeconds 200.
 
     [<Literal>]

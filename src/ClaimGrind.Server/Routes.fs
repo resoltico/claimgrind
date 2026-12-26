@@ -14,7 +14,7 @@ open ClaimGrind.Json
 [<RequireQualifiedAccess; NoComparison>]
 type RouteBody =
     | Json of ClassifiedReply
-    | Csv of Released<ExportBody> * filename: string * installation: System.Guid
+    | Csv of Released<ReleasedExport> * filename: string * installation: System.Guid
     | Attachment of AttachmentTransfer * Released<AttachmentContent> * installation: System.Guid
 
 [<NoComparison>]

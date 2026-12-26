@@ -1467,15 +1467,6 @@ describe("a form whose own request is refused", () => {
       clock.pass(12_500);
       await waitFor(
         () => {
-          expect(calls("context")).toHaveLength(context + 1);
-        },
-        { timeout: beforeDeadline },
-      );
-      await settled();
-      // The page is renewed. The review is as old as its own request, so its time ends now.
-      clock.pass(3_000);
-      await waitFor(
-        () => {
           expect(calls("operation.preview").length).toBeGreaterThan(previews);
           expect(release).toHaveBeenCalledTimes(1);
         },
@@ -1488,7 +1479,7 @@ describe("a form whose own request is refused", () => {
       await settled();
       expect(release).toHaveBeenCalledTimes(1);
       expect(calls("operation.preview")).toHaveLength(previews + 1);
-      // One round renewed the page and led to the renewal; its refusal asked once more.
+      // One round renewed the page and the review; its refusal asked once more.
       expect(calls("context")).toHaveLength(context + 2);
       expect(queryReviewConfirm()).toBeNull();
     },

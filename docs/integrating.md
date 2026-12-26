@@ -499,7 +499,9 @@ POST endpoints take a tagged case selector and attachment ID. Bind the request t
 ID and attachment ID from the current authorized list for the confirmed installation. On binary
 success verify `ClaimGrind-Installation`, `ClaimGrind-Case`, `ClaimGrind-Attachment`, media type,
 identity encoding, full byte count and `Content-Digest`. Compare the SHA-256 of the received bytes
-with the independent `delivery.sha256` before releasing them. Downloads use
+with the independent `delivery.sha256` before releasing them. `ClaimGrind-Requester` holds the account ID
+of the person or service that the server authorized. Compare it before you release a file if the session can
+change while the transfer runs. Downloads use
 `application/octet-stream` and `Content-Disposition: attachment; filename*=UTF-8''<encoded>`.
 Compare that filename with `delivery.name`. Keep delivery digests out of URLs, logs and recovery journals.
 Eligible previews use `image/png`, `image/jpeg` or `application/pdf` according to the verified bytes.
@@ -767,7 +769,8 @@ without `cursor` or `limit`. Bounded mode starts a fresh traversal. Supply the n
 authentication/origin/antiforgery and installation headers. Omit `ClaimGrind-Representation` on export requests.
 
 A success is complete UTF-8 `text/csv` with identity content encoding, exact `Content-Length`, a fixed
-safe attachment filename and the confirmed `ClaimGrind-Installation`. JSON failures retain typed
+safe attachment filename, the confirmed `ClaimGrind-Installation` and the requester's account ID in
+`ClaimGrind-Requester`. JSON failures retain typed
 Core refusal/fault meaning or bounded-export resource advice. A Core refusal contains
 `outcome.rejection.diagnostic` and `outcome.rejection.advice`. Check `diagnostic.code` for decisions.
 OpenAPI describes both media bodies and identifies headers required for CSV success only, including the installation binding.

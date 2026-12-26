@@ -49,6 +49,24 @@ let private isolation () =
         ()
     }
 
+/// The Web renews an open review by reading it again. The person's own change needs the write place.
+let private changeBesideReads () =
+    task {
+        use admission = new PrincipalAdmission(2, 8)
+        use! _first = acquire admission "person" RequestWorkload.Read |> admitted
+        use! _second = acquire admission "person" RequestWorkload.Read |> admitted
+        let waiting = [| for _ in 1..8 -> acquire admission "person" RequestWorkload.Read |]
+
+        Expect.isTrue
+            (waiting |> Array.forall (fun pending -> not pending.IsCompleted))
+            "Every place for this person's reads is taken"
+
+        let change = acquire admission "person" RequestWorkload.Write
+        Expect.isTrue change.IsCompleted "The change does not wait for a read"
+        use! _change = change |> admitted
+        ()
+    }
+
 let private principalWriteQueue () =
     task {
         use admission = new PrincipalAdmission(2, 8)
@@ -419,6 +437,9 @@ let tests =
             testCaseAsync
                 "bounds queued writers while preserving read capacity"
                 (async { do! boundedQueue () |> Async.AwaitTask })
+            testCaseAsync
+                "admits a person's change while their reads fill every place"
+                (async { do! changeBesideReads () |> Async.AwaitTask })
             testCaseAsync
                 "queues four writes FIFO per principal while another principal writes"
                 (async { do! principalWriteQueue () |> Async.AwaitTask })

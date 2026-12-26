@@ -126,9 +126,9 @@ to open a case, comes back to its first page, even if access was being checked w
 payments or notes of a case stay unfolded while access is checked. Recording a note or changing the
 payments folds them, and they start at the first page when they are unfolded again.
 
-Two views differ. In a comparison after a conflict, **Load more** adds further changes below the
-earlier ones, and they are not asked for again. The case report moves forwards only and restarts when the
-facts behind its totals change.
+The further changes in a comparison after a conflict work the same way. Their first page came with the
+refused command. The case report differs: it moves forwards only and restarts when the facts behind its
+totals change.
 
 ## Lifetime of private views
 
@@ -188,18 +188,32 @@ return; the person asks for it again. Another person, or a new session, starts w
 The mask covers the page. It covers neither the address nor the browser's history. An address names its page by
 the identifier of the case, person or reminder, and may hold search text and filters.
 
-A review leaves the page at its own deadline or with a mask. When access is confirmed, the app asks for the
-same review again. The review returns, with a typed confirmation, only if nothing but the time of
-the reading has changed. Otherwise the form returns with a notice. For an attachment, this sends the
-name, length and digest, not the file.
+An open review, a comparison after a conflict, a receipt and the results of unresolved changes are asked
+for again with the rest of the page. A review that comes back unchanged except for the time of the
+reading changes nothing on screen, so a typed confirmation and the focus stay. If anything else in it
+changed, the form returns with a notice and the confirmation is gone. **Confirm** therefore always sends
+the review on screen. For an attachment, this sends the name, length and digest, not the file. A comparison goes on
+with the latest state of the case; the changes that came with the refusal stay as they were.
+
+A review, a comparison and the result of an unresolved change without a fresh answer leave the page
+alone at their own deadline, and so does everything under a mask. They are asked for again once access is
+confirmed. That a change was recorded stays on the page all the time, with its operation ID.
+
+A download, an export or an upload that the person started goes on while the page is masked, because
+the server authorized it when it began. It ends when the person cancels it or leaves its page, when access is refused, when
+the case is erased, and when the session ends or another person signs in. The app saves a file only if the
+reply names the account that started the transfer. If a transfer ended without a file, the page says so when it
+returns. An export also ends after 20 seconds without a reply.
+
+An open attachment preview stays as long as the renewed list of attachments still offers it with the same content.
+Its bytes are not asked for again. They leave memory when the preview closes, when the list no longer offers it, when the page is
+left and when access is refused.
 
 A read that was refused before and is refused again masks nothing. After a new refusal, each view is
 asked once more, and those still granted return.
 
-The reply to a command, search suggestions and further pages of a conflict's history are
-not asked for again. Each leaves the page at its own deadline and the rest stays. Attachment
-previews and CSV downloads under app control end with the views they came from. Screenshots, copied
-text and files already saved are outside this control.
+Search suggestions are not asked for again. They leave the page at their own deadline and the rest
+stays. Screenshots, copied text and files already saved are outside this control.
 
 The lease ends when either the monotonic clock or the wall clock says that 15 seconds have passed,
 so time asleep counts and a wall clock set back does not extend it. Animation frames check it before

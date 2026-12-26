@@ -11,6 +11,8 @@ type AttachmentReadRequest =
 
 type AttachmentContent =
     {
+        /// The person whom the read was authorized for.
+        AuthorizedFor: ActorId
         CaseId: CaseId
         AttachmentId: AttachmentId
         Bytes: VerifiedAttachment

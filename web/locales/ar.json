@@ -999,11 +999,6 @@
     "source": "76c7269afa9f",
     "machineMade": true
   },
-  "ui.loadMore": {
-    "text": "تحميل المزيد",
-    "source": "ac8991ef0101",
-    "machineMade": true
-  },
   "ui.updatedAt": {
     "text": "آخر تحديث {time}",
     "source": "2f87419441e6",
@@ -1167,6 +1162,11 @@
   "ui.attachmentPreviewFailed": {
     "text": "تعذّر على المتصفح فتح معاينة المرفق.",
     "source": "976d890bc3b8",
+    "machineMade": true
+  },
+  "ui.attachmentPreviewEnded": {
+    "text": "أُغلقت المعاينة لأن المرفقات تغيّرت.",
+    "source": "57cdbb439f5f",
     "machineMade": true
   },
   "ui.sessionTerminationUnconfirmed": {

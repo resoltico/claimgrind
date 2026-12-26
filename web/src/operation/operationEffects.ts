@@ -10,7 +10,13 @@ import {
   type ServiceResponse,
 } from "../api/service";
 import { isDisclosureRefused } from "../api/outcomes";
-import type { DirectAction, OperationEffect } from "./operationTypes";
+import type {
+  DirectAction,
+  EffectIdentity,
+  LocalSource,
+  OperationEffect,
+  Renewal,
+} from "./operationTypes";
 import { changeConsequence } from "../protocol/delivery";
 import {
   journalBeforeSend,
@@ -43,7 +49,7 @@ const completion = (
   result: Reply,
   consequence = changeConsequence(result),
   canResend = true,
-): DirectAction => {
+): Extract<DirectAction, { type: "RECORD" | "REVIEW" | "REFUSE" }> => {
   if (result.kind === "outcome") {
     const { outcome } = result.value;
     if (consequence.settlement === "RECORDED") {
@@ -267,7 +273,25 @@ type DisclosureEffect = Extract<
 const isDisclosureEffect = (effect: OperationEffect): effect is DisclosureEffect =>
   effect.kind === "READ_CASE" || effect.kind === "READ_CONFLICT";
 const readDisclosure = (effect: DisclosureEffect, reads: Map<string, AbortController>) =>
-  effect.kind === "READ_CONFLICT" ? readConflict(effect, reads) : readCaseDisclosure(effect, reads);
+  effect.kind === "READ_CONFLICT"
+    ? ownedNetworkRead(
+        effect.identity,
+        reads,
+        async (signal) => (await readConflict(effect, signal)).answer,
+      )
+    : readCaseDisclosure(effect, reads);
+/** Asks for the review on screen again, under the same operation ID. */
+export const previewAgain = async (
+  source: LocalSource,
+  identity: EffectIdentity,
+  signal: AbortSignal,
+): Promise<Renewal> => {
+  const reply = await service.preview(source.prepared, identity.credential, signal);
+  const answer = completion({ kind: "PREVIEW", identity, source }, reply);
+  const unanswered =
+    answer.type === "REFUSE" && answer.rejection === undefined && !answer.disclosure;
+  return { answer, failure: unanswered ? reply : null };
+};
 type ExecuteEffect = Extract<
   OperationEffect,
   {

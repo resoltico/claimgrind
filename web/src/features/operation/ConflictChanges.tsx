@@ -2,17 +2,21 @@ import { operationTask, taskInput, taskScalar } from "../../protocol/taskCatalog
 import { isTerm, isVocabulary } from "../../presentation/terms";
 import { renderCatalogKey } from "../../presentation/messages";
 import { exactAmount, moneyMinorUnits } from "../../presentation/format";
+import { apiEndpoints } from "../../api/service";
+import { timelinePage, type TimelinePage } from "../../api/timelinePage";
 import {
-  apiEndpoints,
-  readerNotice,
-  type ApiResult,
-  type ServiceResponse,
-} from "../../api/service";
-import { useEffect, useRef, useState, useId } from "react";
-import { useAskPrivately, useKeptAnswer, type EndpointAnswer } from "../../hooks/usePrivateAnswer";
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { useEndpointPage, useNewRefusal } from "../../hooks/useEndpointPage";
 import type {
   HistoryDisclosure,
-  Screen,
+  RegionTimelineEntry,
   HumanDocument,
   CaseSelector,
   TaskInputId,
@@ -20,13 +24,14 @@ import type {
 } from "@contracts/client";
 
 import { permitsHistory } from "../../api/historyDisclosure";
-import { isDisclosureRefused } from "../../api/outcomes";
 import { PresentedValue } from "../../components/PresentedValue";
 import { isAmountText } from "../../protocol/scalars";
 import { ScreenView } from "../../ui/ScreenView";
 import { usePresentation } from "../../presentation/context";
 import { NoticeView } from "../../presentation/Message";
-import type { OpenNotice } from "../../protocol/notices";
+import { Button } from "../../ui/Button";
+import { PageMoves } from "../../ui/PageMoves";
+import { ResultPage } from "../../ui/ResultPage";
 import type { RevisionConflictSnapshot } from "../../operation/operationTypes";
 import type { OperationModel } from "../../operation/useOperation";
 import {} from "./conflict.css";
@@ -40,156 +45,129 @@ const historyDisclosure = (document: HumanDocument): HistoryDisclosure | null =>
       return null;
   }
 };
-type TimelineResult = ApiResult<ServiceResponse<typeof apiEndpoints.caseTimeline>>;
-type FurtherPages = {
-  pages: ReadonlyArray<{ view: Screen; disclosure: HistoryDisclosure }>;
-  cursor: string | null;
-};
-const succeededDocument = (result: TimelineResult): HumanDocument | null =>
-  result.kind === "outcome" && result.value.outcome.kind === "SUCCEEDED"
-    ? result.value.outcome.document
-    : null;
-type TimelineReply =
-  | { kind: "page"; disclosure: HistoryDisclosure; cursor: string | null }
-  | { kind: "withheld" }
-  | { kind: "refused" | "rejected" | "failed"; notice: OpenNotice };
-const timelineReply = (result: TimelineResult): TimelineReply => {
-  const page = succeededDocument(result);
-  if (page !== null) {
-    const disclosure = historyDisclosure(page);
-    return disclosure === null
-      ? { kind: "withheld" }
-      : { kind: "page", disclosure, cursor: page.nextCursor };
-  }
-  const notice = readerNotice(apiEndpoints.caseTimeline, result);
-  if (isDisclosureRefused(result)) {
-    return { kind: "refused", notice };
-  }
-  return result.kind === "outcome" && result.value.outcome.kind === "REJECTED"
-    ? { kind: "rejected", notice }
-    : { kind: "failed", notice };
-};
 type Scope = {
   target: CaseSelector;
   onRefused: () => void;
   onDisclosureChanged: (disclosure: HistoryDisclosure) => void;
 };
-const ConflictPage = ({
-  initial,
-  detail,
-  scope,
-  timeZone,
-}: {
-  initial: HumanDocument;
-  detail: "CURRENT" | "SUMMARY" | "ERASED";
-  scope: Scope;
+type Shown = Readonly<{
+  ceiling: HistoryDisclosure;
   timeZone: string;
+  /** The heading above the changes, to which each move between the pages returns. */
+  top: string;
+}>;
+const pageLimit = 50;
+/** The pages after the one that came with the refusal. They begin where that one ended. */
+const FurtherChanges = ({
+  start,
+  back,
+  scope: { target, onRefused, onDisclosureChanged },
+  shown: { ceiling, top },
+}: {
+  start: string;
+  back: () => void;
+  scope: Scope;
+  shown: Shown;
 }) => {
   const p = usePresentation();
-  const ceiling: HistoryDisclosure = detail === "CURRENT" ? "FULL" : detail;
-  const initialDisclosure = historyDisclosure(initial);
-  const initialAllowed = initialDisclosure !== null && permitsHistory(ceiling, initialDisclosure);
-  const further = useKeptAnswer<FurtherPages>();
-  const [withdrawn, setWithdrawn] = useState(false);
-  const first = initialAllowed ? [{ view: initial.screen, disclosure: initialDisclosure }] : [];
-  const reached = further.value ?? { pages: first, cursor: initial.nextCursor };
-  const pages = withdrawn ? [] : reached.pages;
-  const cursor = withdrawn ? null : reached.cursor;
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<OpenNotice | null>(null);
-  const pending = useRef<AbortController | null>(null);
-  const ask = useAskPrivately();
-  useEffect(
-    () => () => {
-      pending.current?.abort();
-    },
-    [],
+  const input = useCallback(
+    (cursor: string | null) => ({ target, cursor: cursor ?? start, limit: pageLimit }),
+    [target, start],
   );
-  const withdraw = () => {
-    further.drop();
-    setWithdrawn(true);
-  };
-  const append = (
-    answer: EndpointAnswer<typeof apiEndpoints.caseTimeline>,
-    { disclosure, cursor: next }: Extract<TimelineReply, { kind: "page" }>,
-  ) => {
-    const previous = reached.pages.at(-1)?.disclosure ?? initialDisclosure;
-    const changed = previous !== disclosure;
-    further.keep(
-      answer.derive(
-        (result) => ({
-          pages: [
-            ...(changed ? [] : reached.pages),
-            { view: succeededDocument(result)!.screen, disclosure },
-          ],
-          cursor: next,
-        }),
-        changed ? null : further.answer,
-      ),
-    );
-    if (changed) {
-      scope.onDisclosureChanged(disclosure);
+  // The list is read again whenever this callback changes, so it stays the same.
+  const refused = useRef(onRefused);
+  useLayoutEffect(() => {
+    refused.current = onRefused;
+  }, [onRefused]);
+  const reportRefusal = useCallback(() => {
+    refused.current();
+  }, []);
+  const result = useEndpointPage<
+    typeof apiEndpoints.caseTimeline,
+    RegionTimelineEntry,
+    TimelinePage
+  >(apiEndpoints.caseTimeline, input, timelinePage, useNewRefusal(reportRefusal));
+  const { page, view, message, loading, moves } = result;
+  const level = page?.disclosure ?? null;
+  const reported = useRef<HistoryDisclosure>(ceiling);
+  const report = useEffectEvent(onDisclosureChanged);
+  useEffect(() => {
+    // Another level than the case's own shows that access changed since the case was read.
+    if (level !== null && level !== ceiling && level !== reported.current) {
+      reported.current = level;
+      report(level);
     }
-  };
-  const load = async () => {
-    if (cursor === null || pending.current !== null) {
-      return;
-    }
-    const controller = new AbortController();
-    pending.current = controller;
-    setLoading(true);
-    setMessage(null);
-    try {
-      const answer = await ask(
-        apiEndpoints.caseTimeline,
-        { target: scope.target, cursor, limit: 50 },
-        controller.signal,
-      );
-      if (controller.signal.aborted) {
-        return;
-      }
-      const reply = answer.read(timelineReply);
-      if (reply.kind === "page") {
-        append(answer, reply);
-        return;
-      }
-      if (reply.kind !== "failed") {
-        withdraw();
-      }
-      if (reply.kind !== "withheld") {
-        setMessage(reply.notice);
-      }
-      if (reply.kind === "refused") {
-        scope.onRefused();
-      }
-    } finally {
-      if (pending.current === controller) {
-        pending.current = null;
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    }
-  };
+  }, [level, ceiling]);
   return (
     <div aria-busy={loading}>
-      {initialAllowed ? null : <p>{p.text("label.changesWithheld")}</p>}
-      {pages
-        .filter((page) => permitsHistory(ceiling, page.disclosure))
-        .map(({ view }, index) => (
-          // oxlint-disable-next-line react/no-array-index-key -- Append-only pages clear on disclosure refusal.
-          <ScreenView key={index} view={view} timeZone={timeZone} />
-        ))}
       {message === null ? null : (
         <p role="alert">
           <NoticeView value={message} />
         </p>
       )}
-      {cursor === null ? null : (
-        <button type="button" disabled={loading} onClick={() => void load()}>
-          {p.text("ui.loadMore")}
-        </button>
+      {loading ? <p role="status">{p.text("ui.loading")}</p> : null}
+      <ResultPage page={level !== null && permitsHistory(ceiling, level) ? view : null} />
+      {message === null ? null : (
+        <Button variant="secondary" onPress={result.retry}>
+          {p.text("ui.tryAgain")}
+        </Button>
       )}
+      <PageMoves
+        top={top}
+        moves={{
+          ...moves,
+          number: moves.number + 1,
+          previous: moves.previous ?? back,
+          first: back,
+        }}
+      />
+    </div>
+  );
+};
+/** The changes since the person's version: first those that came with the refusal, then the rest. */
+const ConflictHistory = ({
+  initial,
+  scope,
+  shown,
+  further: { opened, open },
+}: {
+  initial: HumanDocument;
+  scope: Scope;
+  shown: Shown;
+  further: Readonly<{ opened: boolean; open: (opened: boolean) => void }>;
+}) => {
+  const p = usePresentation();
+  const back = () => {
+    open(false);
+  };
+  if (opened && initial.nextCursor !== null) {
+    return <FurtherChanges start={initial.nextCursor} back={back} scope={scope} shown={shown} />;
+  }
+  const disclosure = historyDisclosure(initial);
+  return (
+    <div>
+      {disclosure !== null && permitsHistory(shown.ceiling, disclosure) ? (
+        <ScreenView view={initial.screen} timeZone={shown.timeZone} />
+      ) : (
+        <p>{p.text("label.changesWithheld")}</p>
+      )}
+      <PageMoves
+        top={shown.top}
+        moves={{
+          number: 1,
+          loading: false,
+          listChanged: false,
+          restarted: false,
+          previous: null,
+          next:
+            initial.nextCursor === null
+              ? null
+              : () => {
+                  open(true);
+                },
+          first: back,
+        }}
+      />
     </div>
   );
 };
@@ -300,14 +278,14 @@ const ConflictComparison = ({
   );
 };
 
-const detailFor = (snapshot: RevisionConflictSnapshot) => {
+/** The most that the case's own answer lets the changes show. */
+const historyCeiling = (snapshot: RevisionConflictSnapshot): HistoryDisclosure => {
   if (snapshot.erased) {
     return "ERASED";
   }
-  if (snapshot.latest === null) {
-    return "CURRENT";
-  }
-  return snapshot.latest.current.history === "FULL" ? "CURRENT" : "SUMMARY";
+  return snapshot.latest === null || snapshot.latest.current.history === "FULL"
+    ? "FULL"
+    : "SUMMARY";
 };
 const ConflictActions = ({
   model,
@@ -350,10 +328,12 @@ const conflictDocument = (snapshot: RevisionConflictSnapshot) =>
   snapshot.diagnostic?.document ?? null;
 const ConflictHistoryFallback = ({ snapshot }: { snapshot: RevisionConflictSnapshot }) => {
   const p = usePresentation();
+  // Without any answer nothing is known about access, for example while it is checked again.
+  const unknown = snapshot.latest === null && !snapshot.refused;
   if (
     conflictDocument(snapshot) === null &&
-    snapshot.latest?.current.history === "FULL" &&
-    !snapshot.erased
+    !snapshot.erased &&
+    (unknown || snapshot.latest?.current.history === "FULL")
   ) {
     return null;
   }
@@ -386,7 +366,8 @@ export const ConflictChanges = ({
   }, []);
   const changes = conflictDocument(snapshot);
   const metadataAllowed = snapshot.latest === null || snapshot.latest.current.history !== "NONE";
-  const detail = detailFor(snapshot);
+  // Kept here, because a mask takes the changes themselves away.
+  const [furtherOpened, setFurtherOpened] = useState(false);
   const onDisclosureChanged = () => {
     model.refuseAccess();
     model.revalidateDisclosure();
@@ -404,10 +385,9 @@ export const ConflictChanges = ({
       {changes === null || historyDisclosure(changes) === null || !metadataAllowed ? (
         <ConflictHistoryFallback snapshot={snapshot} />
       ) : (
-        <ConflictPage
-          key={snapshot.identity.id}
+        <ConflictHistory
           initial={changes}
-          detail={detail}
+          further={{ opened: furtherOpened, open: setFurtherOpened }}
           scope={{
             target: snapshot.target,
             onRefused: onDisclosureChanged,
@@ -419,11 +399,14 @@ export const ConflictChanges = ({
               }
             },
           }}
-          timeZone={
-            snapshot.latest?.current.basis.kind === "SNAPSHOT"
-              ? snapshot.latest.current.basis.observation.timeZone
-              : "UTC"
-          }
+          shown={{
+            ceiling: historyCeiling(snapshot),
+            top: title,
+            timeZone:
+              snapshot.latest?.current.basis.kind === "SNAPSHOT"
+                ? snapshot.latest.current.basis.observation.timeZone
+                : "UTC",
+          }}
         />
       )}
       {model.revalidating ? <p role="status">{p.text("ui.conflict.loading")}</p> : null}

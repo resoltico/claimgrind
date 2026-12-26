@@ -63,14 +63,10 @@ const View = () => {
   const recovery = useRecovery();
   const cache = useEndpointCache()!;
   const final = recovery.finals[record.attemptId];
+  const finalView = final?.outcome.view ?? null;
   return (
     <>
-      {final?.outcome.kind === "RECORDED" ? (
-        <ScreenView view={final.outcome.view} timeZone={final.outcome.timeZone} />
-      ) : null}
-      {final?.outcome.kind === "NOT_RECORDED" && final.outcome.view !== null ? (
-        <ScreenView view={final.outcome.view} timeZone="Etc/UTC" />
-      ) : null}
+      {finalView === null ? null : <ScreenView view={finalView} timeZone="Etc/UTC" />}
       {recovery.presentations[record.attemptId] === undefined ? null : (
         <ScreenView view={recovery.presentations[record.attemptId]!} timeZone="Etc/UTC" />
       )}

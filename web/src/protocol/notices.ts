@@ -39,6 +39,7 @@ type ClientNotice =
         | "attachmentPreparationFailed"
         | "attachmentSingleFile"
         | "attachmentPreviewFailed"
+        | "attachmentPreviewEnded"
         | "sessionTerminationUnconfirmed";
     };
 

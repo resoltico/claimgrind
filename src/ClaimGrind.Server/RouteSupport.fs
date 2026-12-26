@@ -209,7 +209,7 @@ module internal RouteSupport =
         match result.Response with
         | RouteBody.Json value -> WebWire.reply value.Wire
         | RouteBody.Csv(body, filename, installation) ->
-            WebWire.csv body.Value.Bytes filename installation body.Value.NextCursor
+            WebWire.csv body.Value filename installation
         | RouteBody.Attachment(transfer, content, installation) ->
             WebWire.attachment transfer content.Value installation
 

@@ -1,15 +1,14 @@
 import type { HumanReview } from "@contracts/client";
-
-/**
- * Differs between two replies that say the same, so it can't tell whether a review changed. Every
- * other field counts, also one that a later contract adds.
- */
-const observationTime = "document.basis.observation.observedAt";
+import type { ConflictObservation } from "./operationTypes";
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null;
-const sameValue = (left: unknown, right: unknown, path: string): boolean => {
-  if (path === observationTime || Object.is(left, right)) {
+/**
+ * Every field counts, also one that a later contract adds. Only `observedAt`, the path of the time
+ * at which the server looked, differs between two replies that say the same.
+ */
+const sameReply = (observedAt: string, left: unknown, right: unknown, path = ""): boolean => {
+  if (path === observedAt || Object.is(left, right)) {
     return true;
   }
   if (!isRecord(left) || !isRecord(right) || Array.isArray(left) !== Array.isArray(right)) {
@@ -17,8 +16,12 @@ const sameValue = (left: unknown, right: unknown, path: string): boolean => {
   }
   const fields = new Set([...Object.keys(left), ...Object.keys(right)]);
   return [...fields].every((field) =>
-    sameValue(left[field], right[field], path === "" ? field : `${path}.${field}`),
+    sameReply(observedAt, left[field], right[field], path === "" ? field : `${path}.${field}`),
   );
 };
 export const sameReview = (left: HumanReview, right: HumanReview): boolean =>
-  sameValue(left, right, "");
+  sameReply("document.basis.observation.observedAt", left, right);
+export const sameObservation = (
+  left: ConflictObservation | null,
+  right: ConflictObservation,
+): boolean => sameReply("current.basis.observation.observedAt", left, right);

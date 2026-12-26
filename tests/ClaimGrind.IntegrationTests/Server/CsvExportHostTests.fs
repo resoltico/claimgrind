@@ -1655,6 +1655,19 @@ let private caseExportWitnessCounts () =
             use! first = send None
             let! _, cursor = readCsvPage first
             Expect.isSome cursor "The first page supplies a continuation"
+
+            let! released =
+                DatabaseSession.rows
+                    observer
+                    "SELECT actor_id FROM claimgrind.disclosure_trail WHERE kind='EXPORT' AND outcome='SUCCEEDED' ORDER BY id DESC LIMIT 1"
+                    [||]
+                    token
+
+            Expect.equal
+                (first.Headers.GetValues ExportTransport.requesterHeader |> Seq.exactlyOne)
+                ((DatabaseSession.value<Guid> 0 (List.exactlyOne released)).ToString "D")
+                "The file names the person whose export the trail records"
+
             do! openCase 83000 "unrelated-before-preparation"
 
             let continueAcrossWrite (write: unit -> Task<unit>) =

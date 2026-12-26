@@ -367,6 +367,8 @@ module OpenApi =
                                 ]
                             ExportTransport.installationHeader,
                             csvHeader true (schema Codec.uuid.Schema)
+                            ExportTransport.requesterHeader,
+                            csvHeader true (schema Codec.uuid.Schema)
                             "Content-Encoding", csvHeader true (object [ "const", text "identity" ])
                             ExportTransport.completeHeader,
                             csvHeader
@@ -471,6 +473,8 @@ module OpenApi =
                                 "required", JsonValue.Boolean true
                                 "schema", schema Codec.uuid.Schema
                             ]
+                        AttachmentTransport.requesterHeader,
+                        schema Codec.uuid.Schema |> responseHeader
                         AttachmentTransport.caseHeader, schema Codec.uuid.Schema |> responseHeader
                         AttachmentTransport.attachmentHeader,
                         schema Codec.uuid.Schema |> responseHeader

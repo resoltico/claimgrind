@@ -47,7 +47,7 @@ import { inputErrors } from "./inputErrors";
 import { allActions, type OperationAffordance } from "./affordances";
 import type { CurrentCase } from "../protocol/types";
 import { oldestReading } from "../hooks/displayLease";
-import { sameReview } from "./reviewComparison";
+import { sameObservation, sameReview } from "./reviewComparison";
 import {
   operationSource,
   type EffectIdentity,
@@ -259,10 +259,9 @@ const readConflict = (
   ) {
     return state;
   }
-  const target = action.erased === true ? { ...snapshot, erased: true } : snapshot;
   return acquireConflict(
     state,
-    action.renew === true ? { ...target, diagnostic: null } : target,
+    action.erased === true ? { ...snapshot, erased: true } : snapshot,
     action.identity,
   );
 };
@@ -311,6 +310,36 @@ const conflictObservation = (
   return state.disclosed.conflict?.refused === true
     ? released
     : reportRefusal(released, action.identity);
+};
+/** The comparison on screen goes on with the case as it is now. */
+const conflictRenewed = (state: OperationState, { shown, answer }: Renewed): OperationState => {
+  const { conflict, read, notice } = state.disclosed;
+  if (
+    (answer.type !== "CONFLICT_OBSERVED" && answer.type !== "CONFLICT_READ_FAILED") ||
+    conflict === null ||
+    conflict.identity.id !== shown.id ||
+    // What the person asked for since then answers more than this does.
+    read !== null ||
+    (answer.type === "CONFLICT_READ_FAILED" && !answer.refused)
+  ) {
+    return state;
+  }
+  if (answer.type === "CONFLICT_OBSERVED" && sameObservation(conflict.latest, answer.value)) {
+    return { ...state };
+  }
+  const renewed = conflictObservation(
+    {
+      ...state,
+      disclosed: {
+        ...state.disclosed,
+        read: { resource: "conflict", identity: answer.identity, query: conflict.source },
+      },
+    },
+    answer,
+  );
+  return answer.type === "CONFLICT_OBSERVED"
+    ? { ...renewed, disclosed: { ...renewed.disclosed, notice } }
+    : renewed;
 };
 const caseRefreshed = (
   state: OperationState,
@@ -589,65 +618,39 @@ const reviewed = (
     },
     disclosed: {
       ...state.disclosed,
-      review: { identity: action.identity, value: action.review, credential, renewal: null },
+      review: { identity: action.identity, value: action.review, credential },
       refused: false,
     },
   };
 };
-const renewing = (state: OperationState, identity: EffectIdentity) => {
-  const review = state.disclosed.review ?? null;
-  return review !== null &&
-    review.renewal !== null &&
-    sameRequest(review.renewal, identity) &&
-    state.delivery.phase.kind === "REVIEWING"
-    ? { review, phase: state.delivery.phase }
-    : null;
-};
-/** Asks the server for the same review again. Its reply decides whether this one may return. */
-const renewReview = (state: OperationState, identity: EffectIdentity): OperationState => {
-  const { phase } = state.delivery;
-  const { review } = state.disclosed;
-  return phase.kind === "REVIEWING" &&
-    review !== null &&
-    review.renewal === null &&
-    !state.disclosed.refused &&
-    current(state, identity)
-    ? append(
-        { ...state, disclosed: { ...state.disclosed, review: { ...review, renewal: identity } } },
-        { kind: "PREVIEW", identity, source: phase.source },
-      )
-    : state;
-};
-/** A renewed review returns only if every fact it shows is unchanged. */
+type Renewed = Extract<OperationAction, { type: "RENEWED" }>;
+/** A renewed review stays only if every fact it shows is unchanged. */
 const reviewRenewed = (
   state: OperationState,
-  answer: DirectAction,
-  credential: AnswerCredential,
-): OperationState | null => {
-  if (!("identity" in answer) || answer.identity === undefined) {
-    return null;
+  { shown, answer, credential }: Renewed,
+): OperationState => {
+  const { review } = state.disclosed;
+  if (review === null || !sameEffect(review.identity, shown)) {
+    return state;
   }
-  const renewal = renewing(state, answer.identity);
-  if (renewal === null) {
-    return null;
-  }
-  const { review, phase } = renewal;
-  const withReview = (next: OperationState["disclosed"]["review"]): OperationState => ({
-    ...state,
-    disclosed: { ...state.disclosed, review: next },
-  });
   if (answer.type === "REVIEW" && sameReview(review.value, answer.review)) {
-    return withReview({ ...review, credential, renewal: null });
+    return { ...state, disclosed: { ...state.disclosed, review: { ...review, credential } } };
   }
-  if (answer.type === "REFUSE" && answer.rejection === undefined && !answer.disclosure) {
-    // The server gave no answer about the review. It stays hidden until the next attempt.
-    return withReview({ ...review, renewal: null });
+  const { phase } = state.delivery;
+  const answered =
+    answer.type === "REVIEW" ||
+    (answer.type === "REFUSE" && (answer.rejection !== undefined || answer.disclosure));
+  // What the person confirmed is already on its way, so only its own reply counts. Without an
+  // answer about the review, this one stands until its deadline.
+  if (phase.kind !== "REVIEWING" || !answered) {
+    return state;
   }
   const editing: OperationState = {
-    ...withReview(null),
+    ...state,
+    disclosed: { ...state.disclosed, review: null },
     delivery: { ...state.delivery, phase: { kind: "EDITING", exposed: phase.source } },
   };
-  return answer.type === "REFUSE" && (answer.rejection !== undefined || answer.disclosure)
+  return answer.type === "REFUSE"
     ? refuse(editing, { ...answer, identity: undefined }, answer.identity)
     : {
         ...editing,
@@ -923,7 +926,7 @@ type NavigationAction = Exclude<
       | "RECORD"
       | "REVIEW"
       | "ANSWERED"
-      | "RENEW_REVIEW"
+      | "RENEWED"
       | "HANDOFF"
       | "OPERATION_PENDING";
   }
@@ -1138,8 +1141,6 @@ const transition = (state: OperationState, action: DirectAction): OperationState
       return stillUnresolved(state, action.identity, action.screen);
     case "REVIEW":
       return state;
-    case "RENEW_REVIEW":
-      return renewReview(state, action.identity);
     default:
       return navigation(state, action);
   }
@@ -1161,8 +1162,7 @@ const answered = (
   { answer, credential }: Extract<OperationAction, { type: "ANSWERED" }>,
 ): OperationState => {
   const next =
-    reviewRenewed(state, answer, credential) ??
-    (answer.type === "REVIEW" ? reviewed(state, answer, credential) : transition(state, answer));
+    answer.type === "REVIEW" ? reviewed(state, answer, credential) : transition(state, answer);
   if (next === state) {
     return state;
   }
@@ -1175,8 +1175,42 @@ const answered = (
     },
   };
 };
-export const operationReducer = (state: OperationState, action: OperationAction): OperationState =>
-  action.type === "ANSWERED" ? answered(state, action) : transition(state, action);
+const refusesDisclosure = (answer: Renewed["answer"]): boolean =>
+  (answer.type === "REFUSE" && answer.disclosure) ||
+  (answer.type === "CONFLICT_READ_FAILED" && answer.refused);
+const renewed = (state: OperationState, action: Renewed): OperationState => {
+  const { answer, credential } = action;
+  if (
+    answer.identity === undefined ||
+    !current(state, answer.identity) ||
+    state.disclosed.refused
+  ) {
+    return state;
+  }
+  const ofConflict = state.disclosed.conflict !== null;
+  const next = ofConflict ? conflictRenewed(state, action) : reviewRenewed(state, action);
+  if (next === state) {
+    // The person went on meanwhile. A refusal counts all the same.
+    return refusesDisclosure(answer) ? reportRefusal(refuseAccess(state), answer.identity) : state;
+  }
+  return {
+    ...next,
+    disclosed: { ...next.disclosed, replied: showsReplies(next.disclosed) ? credential : null },
+  };
+};
+export const operationReducer = (
+  state: OperationState,
+  action: OperationAction,
+): OperationState => {
+  switch (action.type) {
+    case "ANSWERED":
+      return answered(state, action);
+    case "RENEWED":
+      return renewed(state, action);
+    default:
+      return transition(state, action);
+  }
+};
 const disclosedReview = (state: OperationState) => {
   const { phase } = state.delivery;
   const reviewIdentity =

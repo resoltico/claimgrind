@@ -51,6 +51,8 @@ const renderClientNotice = (
       return renderKey(preferences, "label.attachmentSingleFile");
     case "attachmentPreviewFailed":
       return renderKey(preferences, "ui.attachmentPreviewFailed");
+    case "attachmentPreviewEnded":
+      return renderKey(preferences, "ui.attachmentPreviewEnded");
     case "sessionTerminationUnconfirmed":
       return renderKey(preferences, "ui.sessionTerminationUnconfirmed");
   }

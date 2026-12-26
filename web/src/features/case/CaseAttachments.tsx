@@ -14,7 +14,6 @@ import {
   type RegionRow,
 } from "@contracts/client";
 import {
-  useCallback,
   useEffect,
   useEffectEvent,
   useId,
@@ -29,6 +28,7 @@ import {
   attachmentCaptureBusy,
   attachmentNotice,
   captureAttachment,
+  type AttachmentBinary,
   type CapturedAttachment,
   isAttachmentDisclosureRefused,
   requestAttachment,
@@ -37,12 +37,10 @@ import {
 import { isDisclosureRefused } from "../../api/outcomes";
 import { apiEndpoints, type CurrentCase } from "../../api/service";
 import { DataTable } from "../../ui/DataTable";
-import { readClocks, type ClockReading } from "../../hooks/displayLease";
-import {
-  useDisplayGeneration,
-  useEndpointCache,
-  useUnrenewedFacts,
-} from "../../hooks/EndpointProvider";
+import { useEndpointCache, useTransfer } from "../../hooks/EndpointProvider";
+import { SealedPreview } from "../../hooks/sealedPreview";
+import { transferFailed, type TransferEnd } from "../../hooks/transfers";
+import { saveFile } from "../../api/saveFile";
 import { useEndpoint } from "../../hooks/useEndpoint";
 import { useRequesterContext } from "../../hooks/useRequesterContext";
 import { isOperationAffordance, type OperationAffordance } from "../../operation/affordances";
@@ -80,17 +78,6 @@ const suppressTransferActivation = (event: KeyboardEvent<HTMLDivElement>) => {
   }
 };
 
-type Preview = {
-  display: number;
-  sent: ClockReading;
-  id: string;
-  generation: number;
-  labelId: string;
-  focusOrigin: Element | null;
-} & (
-  | { kind: "image"; name: string; url: string; state: "loading" | "ready" | "failed" }
-  | { kind: "pdf"; bytes: ArrayBuffer }
-);
 type Props = {
   caseId: string;
   /** Null while access is checked. */
@@ -107,23 +94,6 @@ type AttachmentTable = Extract<
   HumanDocument["screen"]["regions"][number]["content"],
   { kind: "TABLE" }
 >;
-const downloadFile = (bytes: Uint8Array<ArrayBuffer>, mediaType: string, name: string) => {
-  const url = URL.createObjectURL(new Blob([bytes], { type: mediaType }));
-  const link = document.createElement("a");
-  try {
-    link.href = url;
-    link.download = name;
-    link.hidden = true;
-    document.body.append(link);
-    link.click();
-  } finally {
-    link.remove();
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-    }, 0);
-  }
-};
-
 const useAttachmentDisclosure = (selectedCase: string, document: HumanDocument | null) => {
   const cache = useEndpointCache()!;
   useSyncExternalStore(cache.subscribeInvalidation, cache.invalidation, cache.invalidation);
@@ -365,17 +335,9 @@ const useAttachmentList = (target: Target, available: boolean, onDisclosureChang
   return { owner, credential, document, sequence, query, invalid };
 };
 
-const captureSelection = async (select: NonNullable<FileSelection>, signal: AbortSignal) => {
-  try {
-    return await captureAttachment(select, signal);
-  } catch {
-    return { kind: "failed" } as const;
-  }
-};
-
 const captureNotice = (
-  failure: Exclude<Awaited<ReturnType<typeof captureSelection>>, { kind: "captured" }>,
-): OpenNotice | null => {
+  failure: Exclude<Awaited<ReturnType<typeof captureAttachment>>, { kind: "captured" }>,
+): OpenNotice => {
   switch (failure.kind) {
     case "tooLarge":
       return {
@@ -388,11 +350,47 @@ const captureNotice = (
       return { kind: "client", reason: "attachmentChanged" };
     case "unreadable":
       return { kind: "client", reason: "attachmentUnreadable" };
-    case "failed":
-      return { kind: "client", reason: "attachmentPreparationFailed" };
     case "inactive":
-      return null;
+      return localNotice("cancelled");
   }
+};
+
+/** The preview, if the list on show still offers it for the same file. */
+const offeredPreview = (
+  view: ReturnType<typeof useTransfer>["view"],
+  rows: ReadonlyArray<RegionRow>,
+  sequence: number,
+): SealedPreview | null => {
+  if (view.kind !== "PREVIEW") {
+    return null;
+  }
+  const { offer } = view.preview;
+  const offered =
+    offer.sequence === sequence &&
+    rows.some(
+      ({ key, transfers }) =>
+        key === offer.id &&
+        transfers?.some(
+          ({ kind, delivery }) => kind === "PREVIEW" && delivery.sha256 === offer.sha256,
+        ) === true,
+    );
+  return offered ? view.preview : null;
+};
+
+const transferName = (caseId: string) => `attachment:${caseId}`;
+const receivedFile = (
+  control: AttachmentTransferControl,
+  file: AttachmentBinary,
+  sequence: number,
+  focusOrigin: Element | null,
+): TransferEnd => {
+  const { name, sha256 } = control.delivery;
+  if (control.kind === "DOWNLOAD") {
+    saveFile(file.bytes, file.mediaType, name);
+    return { kind: "SAVED" };
+  }
+  const offer = { id: control.request.attachmentId, sha256, sequence };
+  return { kind: "PREVIEW", preview: new SealedPreview(offer, file, focusOrigin) };
 };
 
 const useAttachmentInteraction = (
@@ -400,288 +398,191 @@ const useAttachmentInteraction = (
   target: Target,
   credential: string,
   sequence: number,
-  onRefusal: (notice: OpenNotice) => void,
-  clearRefusal: () => void,
+  rows: ReadonlyArray<RegionRow>,
+  onRefusal: () => void,
 ) => {
-  const cache = useEndpointCache()!;
-  const display = useDisplayGeneration();
-  const alive = useRef(true);
-  const active = useRef<AbortController | null>(null);
-  const url = useRef<string | null>(null);
-  const generation = useRef(0);
-  const [retainedPreview, setRetainedPreview] = useState<Preview | null>(null);
-  const preview = retainedPreview?.display === display ? retainedPreview : null;
-  const [busyDisplay, setBusyDisplay] = useState<number | null>(null);
-  const busy = busyDisplay === display;
-  const [notice, setNotice] = useState<OpenNotice | null>(null);
-  const trigger = useRef<HTMLElement | null>(null);
-
-  const releaseUrl = useCallback(() => {
-    if (url.current !== null) {
-      URL.revokeObjectURL(url.current);
-      url.current = null;
-    }
-  }, []);
+  const name = transferName(target.caseId);
+  const { transfers, view } = useTransfer(name, owner);
+  const busy = view.kind === "RUNNING";
+  const preview = offeredPreview(view, rows, sequence);
+  /** The menu of each row, which gets the focus back. A mask replaces the rows. */
+  const menus = useRef(new Map<string, HTMLElement>());
+  const origin = useRef<HTMLElement | null>(null);
+  const focusMenu = (id: string) => {
+    (menus.current.get(id) ?? origin.current)?.focus();
+  };
+  const ended = view.kind === "PREVIEW" && preview === null ? view.preview.offer.id : null;
   useLayoutEffect(() => {
-    alive.current = cache.admitsDisplay(display);
-    return () => {
-      alive.current = false;
-      active.current?.abort();
-      active.current = null;
-      releaseUrl();
-    };
-  }, [cache, releaseUrl, display]);
+    if (ended !== null) {
+      transfers.stop(name, { kind: "client", reason: "attachmentPreviewEnded" });
+      if (document.activeElement === document.body) {
+        menus.current.get(ended)?.focus();
+      }
+    }
+  }, [ended, name, transfers]);
   const close = (restoreFocus = false) => {
-    releaseUrl();
-    setRetainedPreview(null);
-    if (restoreFocus) {
-      trigger.current?.focus();
-    }
-  };
-  useUnrenewedFacts(preview?.sent ?? null, () => {
-    close(true);
-  });
-  const currentOwner = () =>
-    alive.current &&
-    cache.admitsDisplay(display) &&
-    !cache.attachmentsErased(target.caseId) &&
-    (cache.attachmentDisclosure(target.caseId) ?? sequence) === sequence
-      ? owner
-      : null;
-  const begin = (available: boolean) => {
-    if (!available || currentOwner() === null || active.current !== null) {
-      return null;
-    }
-    const controller = new AbortController();
-    active.current = controller;
-    setBusyDisplay(display);
-    setNotice(null);
-    clearRefusal();
-    close();
-    return controller;
-  };
-  const finish = (request: AbortController): boolean => {
-    if (currentOwner() === null || active.current !== request || request.signal.aborted) {
-      return false;
-    }
-    active.current = null;
-    setBusyDisplay(null);
-    return true;
-  };
-  const deliver = (
-    control: AttachmentTransferControl,
-    file: { bytes: Uint8Array<ArrayBuffer>; mediaType: string },
-    focusOrigin: Element | null,
-    sent: ClockReading,
-  ) => {
-    const { bytes, mediaType } = file;
-    const {
-      kind,
-      delivery: { name },
-      labelId,
-      request: { attachmentId: id },
-    } = control;
-    if (kind === "DOWNLOAD") {
-      downloadFile(bytes, mediaType, name);
-      return;
-    }
-    const presentation = {
-      id,
-      labelId,
-      display,
-      sent,
-      generation: ++generation.current,
-      focusOrigin,
-    };
-    if (mediaType === attachmentTransport.pdfMediaType) {
-      setRetainedPreview({ ...presentation, kind: "pdf", bytes: bytes.buffer });
-      return;
-    }
-    const next = URL.createObjectURL(new Blob([bytes], { type: mediaType }));
-    url.current = next;
-    setRetainedPreview({ ...presentation, kind: "image", name, url: next, state: "loading" });
-  };
-  const receive = async (control: AttachmentTransferControl, element: Element) => {
-    const request = begin(selectsCase(control.request.target, target));
-    if (request === null) {
-      return;
-    }
-    trigger.current = element instanceof HTMLElement ? element : null;
-
-    const initialFocus = document.activeElement;
-    let focusMoved = false;
-    const observeFocus = (event: FocusEvent) => {
-      if (event.target !== initialFocus && event.target !== document.body) {
-        focusMoved = true;
-      }
-    };
-    if (control.kind === "PREVIEW") {
-      document.addEventListener("focusin", observeFocus, { signal: request.signal });
-    }
-    const sent = readClocks();
-    const result = await requestAttachment(
-      control.kind,
-      control.request,
-      control.delivery,
-      credential,
-      owner,
-      currentOwner,
-      request.signal,
-    ).finally(() => {
-      document.removeEventListener("focusin", observeFocus);
-    });
-    if (!finish(request)) {
-      return;
-    }
-    const feedback = attachmentNotice(result);
-    if (feedback !== null && isAttachmentDisclosureRefused(result)) {
-      close();
-      onRefusal(feedback);
-      return;
-    }
-    setNotice(feedback);
-    if (result.kind === "outcome" && result.value.kind === "RECEIVED") {
-      try {
-        deliver(control, result.value.file, focusMoved ? null : document.activeElement, sent);
-      } catch {
-        const failed: OpenNotice =
-          control.kind === "DOWNLOAD"
-            ? localNotice("downloadFailed")
-            : { kind: "client", reason: "attachmentPreviewFailed" };
-        setNotice(failed);
+    if (view.kind === "PREVIEW") {
+      transfers.clear(name);
+      if (restoreFocus) {
+        focusMenu(view.preview.offer.id);
       }
     }
   };
-  const choose = async (
-    selection: FileSelection,
-    available: () => boolean,
-    selected: (value: CapturedAttachment) => void,
-  ) => {
-    const request = begin(available() && !attachmentCaptureBusy());
-    if (request === null) {
+  const receive = async (control: AttachmentTransferControl) => {
+    if (!selectsCase(control.request.target, target)) {
       return;
     }
-    if (selection === null) {
-      if (finish(request)) {
-        setNotice({ kind: "client", reason: "attachmentSingleFile" });
-      }
+    const failure: OpenNotice =
+      control.kind === "DOWNLOAD"
+        ? localNotice("downloadFailed")
+        : { kind: "client", reason: "attachmentPreviewFailed" };
+    const end = await transfers.start(
+      name,
+      { subject: control.request.attachmentId, owner, visit: null, failure },
+      async (signal) => {
+        const initialFocus = document.activeElement;
+        let focusMoved = false;
+        const observeFocus = (event: FocusEvent) => {
+          if (event.target !== initialFocus && event.target !== document.body) {
+            focusMoved = true;
+          }
+        };
+        document.addEventListener("focusin", observeFocus);
+        const result = await requestAttachment(
+          control.kind,
+          control.request,
+          control.delivery,
+          credential,
+          owner,
+          signal,
+        ).finally(() => {
+          document.removeEventListener("focusin", observeFocus);
+        });
+        return () =>
+          result.kind === "outcome" && result.value.kind === "RECEIVED"
+            ? receivedFile(
+                control,
+                result.value.file,
+                sequence,
+                focusMoved ? null : document.activeElement,
+              )
+            : transferFailed(
+                attachmentNotice(result) ?? failure,
+                isAttachmentDisclosureRefused(result),
+              );
+      },
+    );
+    if (end?.kind === "FAILED" && end.refused) {
+      onRefusal();
+    }
+  };
+  const choose = async (selection: FileSelection) => {
+    if (attachmentCaptureBusy()) {
       return;
     }
-    const origin = document.activeElement;
-    trigger.current = origin instanceof HTMLElement ? origin : null;
-    const result = await captureSelection(selection, request.signal);
-    if (finish(request) && available()) {
-      if (result.kind === "captured") {
-        selected(result.value);
-      } else {
-        setNotice(captureNotice(result));
-      }
-    }
+    origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const failure: OpenNotice = { kind: "client", reason: "attachmentPreparationFailed" };
+    await transfers.start(
+      name,
+      { subject: target.caseId, owner, visit: null, failure },
+      async (signal) => {
+        if (selection === null) {
+          return () => transferFailed({ kind: "client", reason: "attachmentSingleFile" });
+        }
+        const result = await captureAttachment(selection, signal);
+        return () =>
+          result.kind === "captured"
+            ? { kind: "CAPTURED", file: result.value }
+            : transferFailed(captureNotice(result));
+      },
+    );
   };
   const cancel = () => {
-    if (active.current === null) {
-      return;
-    }
-    active.current.abort();
-    active.current = null;
-    setBusyDisplay(null);
-    setNotice(localNotice("cancelled"));
-    trigger.current?.focus();
-  };
-  const decoded = (value: Extract<Preview, { kind: "image" }>, ready: boolean) => {
-    if (url.current === value.url) {
-      if (!ready) {
-        releaseUrl();
-      }
-      setRetainedPreview({ ...value, state: ready ? "ready" : "failed" });
+    if (view.kind === "RUNNING") {
+      transfers.stop(name, localNotice("cancelled"));
+      focusMenu(view.subject);
     }
   };
-  return { preview, busy, notice, receive, choose, close, cancel, decoded };
+  const consume = () => {
+    transfers.clear(name);
+  };
+  return { view, preview, busy, menus, receive, choose, close, cancel, consume };
 };
 type Interaction = ReturnType<typeof useAttachmentInteraction>;
 
-const AttachmentPreview = ({
-  preview,
-  interaction,
-}: {
-  preview: Preview;
-  interaction: Interaction;
-}) => {
+const ImagePreview = ({ url, name }: { url: string; name: string }) => {
   const p = usePresentation();
-  const unavailable = p.text("ui.attachmentPreviewFailed");
-  const control = useRef<HTMLButtonElement>(null);
   const image = useRef<HTMLImageElement>(null);
-  const { focusOrigin } = preview;
-  const decoded = useEffectEvent((value: Extract<Preview, { kind: "image" }>, ready: boolean) => {
-    interaction.decoded(value, ready);
-  });
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   useEffect(() => {
-    if (preview.kind !== "image" || preview.state !== "loading" || image.current === null) {
-      return;
-    }
-    let current = true;
-    const settle = (ready: boolean) => {
-      if (current) {
-        current = false;
-        decoded(preview, ready);
+    let settled = false;
+    const settle = (next: "ready" | "failed") => {
+      if (!settled) {
+        settled = true;
+        setState(next);
       }
     };
-    const timeout = window.setTimeout(() => {
-      settle(false);
-    }, 20_000);
-    void image.current.decode().then(
+    const timeout = window.setTimeout(settle, 20_000, "failed");
+    void image.current?.decode().then(
       () => {
-        settle(true);
+        settle("ready");
       },
       () => {
-        settle(false);
+        settle("failed");
       },
     );
     return () => {
-      current = false;
+      settled = true;
       window.clearTimeout(timeout);
     };
-  }, [preview]);
+  }, []);
+  return state === "failed" ? (
+    <p role="alert">{p.text("ui.attachmentPreviewFailed")}</p>
+  ) : (
+    <>
+      <p role="status">
+        {p.text(state === "ready" ? "ui.attachments.previewReady" : "ui.loading")}
+      </p>
+      <img ref={image} hidden={state !== "ready"} alt={name} src={url} />
+    </>
+  );
+};
+
+const AttachmentPreview = ({
+  preview,
+  name,
+  labelId,
+  close,
+}: {
+  preview: SealedPreview;
+  name: string;
+  labelId: string;
+  close: () => void;
+}) => {
+  const p = usePresentation();
+  const control = useRef<HTMLButtonElement>(null);
+  const { focusOrigin } = preview;
   useEffect(() => {
     if (focusOrigin !== null && document.activeElement === focusOrigin) {
       control.current?.focus();
     }
   }, [focusOrigin]);
-  const body = () => {
-    if (preview.kind === "pdf") {
-      return (
-        <DocumentPreview
-          bytes={preview.bytes}
-          title={renderCatalogKey(p, preview.labelId)}
-          unavailable={unavailable}
-          closeButton={control}
-        />
-      );
-    }
-    return preview.state === "failed" ? (
-      <p role="alert">{unavailable}</p>
-    ) : (
-      <>
-        <p role="status">
-          {p.text(preview.state === "ready" ? "ui.attachments.previewReady" : "ui.loading")}
-        </p>
-        <img ref={image} hidden={preview.state !== "ready"} alt={preview.name} src={preview.url} />
-      </>
-    );
-  };
+  const isDocument = preview.mediaType === attachmentTransport.pdfMediaType;
+  const url = isDocument ? null : preview.url();
   return (
     <div className="attachment-preview" onKeyDownCapture={suppressTransferActivation}>
-      <ButtonControl
-        data-attachment-control
-        type="button"
-        ref={control}
-        onPress={() => {
-          interaction.close(true);
-        }}
-      >
+      <ButtonControl data-attachment-control type="button" ref={control} onPress={close}>
         {p.text("ui.close")}
       </ButtonControl>
-      {body()}
+      {isDocument ? (
+        <DocumentPreview
+          preview={preview}
+          title={renderCatalogKey(p, labelId)}
+          unavailable={p.text("ui.attachmentPreviewFailed")}
+          closeButton={control}
+        />
+      ) : null}
+      {url === null ? null : <ImagePreview url={url} name={name} />}
     </div>
   );
 };
@@ -702,6 +603,17 @@ const AttachmentControls = ({
 }) => {
   const p = usePresentation();
   const trigger = useRef<HTMLButtonElement>(null);
+  const { menus } = interaction;
+  useLayoutEffect(() => {
+    const known = menus.current;
+    const menu = trigger.current;
+    if (menu !== null) {
+      known.set(row.key, menu);
+    }
+    return () => {
+      known.delete(row.key);
+    };
+  }, [menus, row.key]);
   const items: React.ComponentProps<typeof ActionMenu>["items"][number][] = (
     row.transfers ?? []
   ).map((transfer) => ({
@@ -712,7 +624,7 @@ const AttachmentControls = ({
       requestAnimationFrame(() => {
         if (trigger.current !== null) {
           trigger.current.focus();
-          void interaction.receive(transfer, trigger.current);
+          void interaction.receive(transfer);
         }
       });
     },
@@ -820,34 +732,46 @@ const AttachmentRows = ({
       renderDetailActions={(row) => (
         <CopyValue label={p.fieldLabel("attachmentId")} value={row.key} />
       )}
-      renderSupplement={(row) =>
-        preview === null || preview.id !== row.key ? null : (
-          <AttachmentPreview key={preview.generation} preview={preview} interaction={interaction} />
-        )
-      }
+      renderSupplement={(row) => {
+        const control = row.transfers?.find(({ kind }) => kind === "PREVIEW");
+        return preview === null || preview.offer.id !== row.key || control === undefined ? null : (
+          <AttachmentPreview
+            key={objectIdentity(preview)}
+            preview={preview}
+            name={control.delivery.name}
+            labelId={control.labelId}
+            close={() => {
+              interaction.close(true);
+            }}
+          />
+        );
+      }}
     />
   );
 };
 
-const useCurrentUpload = (
-  enabled: boolean,
+/**
+ * Reading a file takes time. It then goes to the control that is on show at that moment, or waits
+ * while access is checked. A form that opened in the meantime takes its place.
+ */
+const useCapturedUpload = (
+  { view, consume }: { view: Interaction["view"]; consume: () => void },
+  { current, editing, authoringAvailable, onAdd }: Props,
   offer: OperationAffordance | undefined,
-  onAdd: Props["onAdd"],
 ) => {
-  // Reading a file takes time. The file then goes to the offer that is current at that moment.
-  const add = (file: CapturedAttachment) => {
-    if (enabled && offer !== undefined) {
-      onAdd(offer, file);
+  const file = view.kind === "CAPTURED" ? view.file : null;
+  const deliver = useEffectEvent((captured: CapturedAttachment) => {
+    consume();
+    if (!editing && authoringAvailable && offer !== undefined) {
+      onAdd(offer, captured);
     }
-  };
-  const current = useRef({ enabled, add });
-  useLayoutEffect(() => {
-    current.current = { enabled, add };
   });
-  const select = (file: CapturedAttachment) => {
-    current.current.add(file);
-  };
-  return { available: () => current.current.enabled, select };
+  const waiting = current === null;
+  useLayoutEffect(() => {
+    if (file !== null && !waiting) {
+      deliver(file);
+    }
+  }, [file, waiting]);
 };
 
 const AttachmentTransferStatus = ({
@@ -868,8 +792,21 @@ const AttachmentTransferStatus = ({
       </>
     );
   }
-  return capturing ? <p role="status">{p.text("ui.attachments.transferStopping")}</p> : null;
+  const { view } = interaction;
+  return (
+    <>
+      {capturing ? <p role="status">{p.text("ui.attachments.transferStopping")}</p> : null}
+      {view.kind === "FAILED" && !view.refused ? (
+        <p role="alert">
+          <NoticeView value={view.notice} />
+        </p>
+      ) : null}
+    </>
+  );
 };
+
+const attachmentTable = (region: Region | undefined): AttachmentTable | null =>
+  region?.content.kind === "TABLE" ? region.content : null;
 
 const AttachmentWorkspace = ({
   owner,
@@ -878,7 +815,6 @@ const AttachmentWorkspace = ({
   document,
   sequence,
   onRefusal,
-  clearRefusal,
   props,
 }: {
   owner: OwnerScope;
@@ -886,29 +822,27 @@ const AttachmentWorkspace = ({
   credential: string;
   document: HumanDocument;
   sequence: number;
-  onRefusal: (notice: OpenNotice) => void;
-  clearRefusal: () => void;
+  onRefusal: () => void;
   props: Props;
 }) => {
-  const interaction = useAttachmentInteraction(
-    owner,
-    target,
-    credential,
-    sequence,
-    onRefusal,
-    clearRefusal,
-  );
   const capturing = useSyncExternalStore(
     subscribeAttachmentCapture,
     attachmentCaptureBusy,
     attachmentCaptureBusy,
   );
   const region = attachmentRegion(document);
-  const content = region?.content;
-  const table = content?.kind === "TABLE" ? content : null;
+  const table = attachmentTable(region);
+  const interaction = useAttachmentInteraction(
+    owner,
+    target,
+    credential,
+    sequence,
+    table?.rows ?? [],
+    onRefusal,
+  );
   const add = addOffer(document);
   const editing = props.editing || !props.authoringAvailable;
-  const upload = useCurrentUpload(!editing, add, props.onAdd);
+  useCapturedUpload(interaction, props, add);
   return (
     <div>
       {add === undefined || !props.authoringAvailable ? null : (
@@ -916,16 +850,11 @@ const AttachmentWorkspace = ({
           enabled={!editing}
           busy={interaction.busy || capturing}
           choose={(selection) => {
-            void interaction.choose(selection, upload.available, upload.select);
+            void interaction.choose(selection);
           }}
         />
       )}
       <AttachmentTransferStatus interaction={interaction} capturing={capturing} />
-      {interaction.notice === null ? null : (
-        <p role="alert">
-          <NoticeView value={interaction.notice} />
-        </p>
-      )}
       <AttachmentRows
         table={table}
         emptyId={region?.emptyId}
@@ -964,10 +893,16 @@ const ApplicableAttachments = (props: Props) => {
     props.disclosureAvailable,
     props.onDisclosureChanged,
   );
-  const scope = JSON.stringify([owner, target, credential]);
-  const [refusal, setRefusal] = useState<{ scope: string; notice: OpenNotice } | null>(null);
+  const { transfers, view } = useTransfer(transferName(caseId), owner);
+  // A mask leaves this component in its place. It goes when the person leaves the case.
+  useLayoutEffect(
+    () => () => {
+      transfers.clear(transferName(caseId));
+    },
+    [transfers, caseId],
+  );
   const listNotice = invalid ? localNotice("incomplete") : query.message;
-  const notice = refusal?.scope === scope ? refusal.notice : listNotice;
+  const notice = view.kind === "FAILED" && view.refused ? view.notice : listNotice;
   const region = attachmentRegion(document);
   if (owner === null || (!props.disclosureAvailable && notice === null)) {
     return null;
@@ -987,17 +922,12 @@ const ApplicableAttachments = (props: Props) => {
       )}
       {document === null || sequence === null ? null : (
         <AttachmentWorkspace
-          key={JSON.stringify([owner, target, credential, sequence])}
           owner={owner}
           target={target}
           credential={credential}
           document={document}
           sequence={sequence}
-          clearRefusal={() => {
-            setRefusal(null);
-          }}
-          onRefusal={(feedback) => {
-            setRefusal({ scope, notice: feedback });
+          onRefusal={() => {
             query.reload();
             props.onDisclosureChanged();
           }}

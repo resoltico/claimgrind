@@ -915,7 +915,7 @@ for (const [transfer, key] of [
   });
 }
 
-test("private display expiry drops a held preview and a fresh admission restores it @engine", async ({
+test("a preview held under a mask opens once the case is confirmed again @engine", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -929,10 +929,14 @@ test("private display expiry drops a held preview and a fresh admission restores
   );
   const preview = attachmentMenu(row);
   const frame = page.locator(`.case-workspace iframe[src="${viewerPath}"]`);
-  const { isTransfer, heldStatus, release, aborted } = await holdAttachmentTransferResponse(
+  const { isTransfer, heldStatus, release } = await holdAttachmentTransferResponse(
     page,
     "/api/attachment.preview",
   );
+  let requests = 0;
+  page.on("request", (request) => {
+    requests += isTransfer(request) ? 1 : 0;
+  });
   const freshCaseRequested = Promise.withResolvers<void>();
   const admitFreshCase = Promise.withResolvers<void>();
   const path = "**/api/case.get";
@@ -949,19 +953,15 @@ test("private display expiry drops a held preview and a fresh admission restores
 
     await page.clock.fastForward(16_000);
     await freshCaseRequested.promise;
-    await aborted;
+    await expect(page.locator("body")).not.toContainText(name);
+    release();
     await expect(page.locator("body")).not.toContainText(name);
     await expect(frame).toHaveCount(0);
-    release();
 
     admitFreshCase.resolve();
-    await expect(preview).toBeEnabled();
-    await expect(frame).toHaveCount(0);
-    const freshPreview = page.waitForResponse((response) => isTransfer(response.request()));
-    await chooseAttachmentAction(row, "Try preview");
-    expect((await freshPreview).status()).toBe(200);
     await expect(frame).toHaveCount(1);
     await expect(row.getByRole("status")).toHaveText("Page 1 of 1");
+    expect(requests).toBe(1);
   } finally {
     release();
     admitFreshCase.resolve();

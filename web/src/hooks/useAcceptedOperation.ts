@@ -46,11 +46,13 @@ type AcceptedOperation = {
 const displayedReceipt = (
   receipt: AcceptedOperation | null,
   owner: VerifiedOwner | null,
-  requester: RequesterDocument | null,
   path: string,
-) => (requester !== null && receipt?.owner === owner && receipt.path === path ? receipt : null);
+) => (receipt !== null && receipt.owner === owner && receipt.path === path ? receipt : null);
 
-/** Mask feedback during a requester reread. A verified owner change retires it. */
+/**
+ * That a change was recorded, and its operation ID, are no private facts, so they stay while access
+ * is confirmed again. A verified change of owner ends them.
+ */
 export const useAcceptedOperation = (current?: RequesterDocument | null, denied = false) => {
   const { state } = useSessionContext();
   const context = useRequesterDocument();
@@ -77,10 +79,13 @@ export const useAcceptedOperation = (current?: RequesterDocument | null, denied 
       setAccepted((receipt) => (receipt?.path === path ? receipt : null));
     }
   }
-  const visible = displayedReceipt(accepted, owner, requester, path);
+  const visible = displayedReceipt(accepted, owner, path);
   const focused = useRef<string | null>(null);
+  // The page behind a mask is still to be built again, which would lose the focus.
+  const confirmed = requester !== null;
   const shouldFocus = useCallback(() => {
     if (
+      !confirmed ||
       visible === null ||
       latestOwner.current !== visible.owner ||
       focused.current === visible.operationId
@@ -89,7 +94,7 @@ export const useAcceptedOperation = (current?: RequesterDocument | null, denied 
     }
     focused.current = visible.operationId;
     return true;
-  }, [visible]);
+  }, [visible, confirmed]);
   return {
     owner,
     shouldFocus,

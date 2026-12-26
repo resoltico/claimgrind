@@ -384,8 +384,6 @@ let tests =
                             CaseId = CaseId.ofOperationId stamp.Stamp.OperationId
                         }
 
-                    let unavailable = Refusal.Access AccessRefusal.ResourceUnavailable
-
                     for principal, view in
                         [ human, handler; human, reader; service, serviceReader ] do
                         for family in [ openCase; closed; voided ] do
@@ -393,10 +391,14 @@ let tests =
                                 (AttachmentAccess.read principal view (snapshot family))
                                 "Readable case"
 
-                        for snapshot in [ snapshot erased; wrongParent ] do
+                        for snapshot, barrier in
+                            [
+                                snapshot erased, AttachmentBarrier.CaseErased
+                                wrongParent, AttachmentBarrier.CaseUnreadable
+                            ] do
                             Expect.equal
                                 (AttachmentAccess.read principal view snapshot)
-                                (Error unavailable)
+                                (Error barrier)
                                 "Unavailable case"
 
                     let upload =

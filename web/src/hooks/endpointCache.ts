@@ -1,4 +1,5 @@
 import { HeldPlaces } from "./listPlace";
+import { Transfers } from "./transfers";
 import { Openings } from "../operation/opening";
 import { isDisclosureRefused } from "../api/outcomes";
 import type { EndpointId, HumanDocument, Representation } from "@contracts/client";
@@ -175,6 +176,7 @@ export class EndpointCache {
   private readonly entries = new Map<string, Entry>();
   private generation = 0;
   readonly places = new HeldPlaces();
+  readonly transfers = new Transfers();
   private readonly views = new Set<PrivateView>();
   private round: Promise<RefreshResult> | null = null;
   private nextRound: Promise<RefreshResult> | null = null;
@@ -487,6 +489,7 @@ export class EndpointCache {
   };
   private reportRefusal(): void {
     this.openings.release();
+    this.transfers.refuse();
     this.refusalListeners.forEach((listener) => {
       listener();
     });

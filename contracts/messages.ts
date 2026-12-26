@@ -1322,6 +1322,7 @@ export type MessageArgs = {
   "ui.appearance": Readonly<Record<string, never>>;
   "ui.applyFilters": Readonly<Record<string, never>>;
   "ui.attachmentPreparationFailed": Readonly<Record<string, never>>;
+  "ui.attachmentPreviewEnded": Readonly<Record<string, never>>;
   "ui.attachmentPreviewFailed": Readonly<Record<string, never>>;
   "ui.attachments.cancelTransfer": Readonly<Record<string, never>>;
   "ui.attachments.drop": Readonly<Record<string, never>>;
@@ -1417,7 +1418,6 @@ export type MessageArgs = {
   "ui.legalSource": Readonly<Record<string, never>>;
   "ui.legalThirdParty": Readonly<Record<string, never>>;
   "ui.listRestarted": Readonly<Record<string, never>>;
-  "ui.loadMore": Readonly<Record<string, never>>;
   "ui.loading": Readonly<Record<string, never>>;
   "ui.loadingCases": Readonly<Record<string, never>>;
   "ui.loadingCurrentCase": Readonly<Record<string, never>>;

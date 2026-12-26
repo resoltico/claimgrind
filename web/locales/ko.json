@@ -999,11 +999,6 @@
     "source": "76c7269afa9f",
     "machineMade": true
   },
-  "ui.loadMore": {
-    "text": "더 불러오기",
-    "source": "ac8991ef0101",
-    "machineMade": true
-  },
   "ui.updatedAt": {
     "text": "업데이트됨 {time}",
     "source": "2f87419441e6",
@@ -1167,6 +1162,11 @@
   "ui.attachmentPreviewFailed": {
     "text": "브라우저에서 첨부 파일 미리보기를 열 수 없습니다.",
     "source": "976d890bc3b8",
+    "machineMade": true
+  },
+  "ui.attachmentPreviewEnded": {
+    "text": "첨부 파일이 변경되어 미리보기를 닫았습니다.",
+    "source": "57cdbb439f5f",
     "machineMade": true
   },
   "ui.sessionTerminationUnconfirmed": {

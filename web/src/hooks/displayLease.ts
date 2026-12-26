@@ -39,13 +39,17 @@ export type RefreshResult =
   | Readonly<{ kind: "SUPERSEDED" }>
   | Readonly<{ kind: "FAILED"; reply: ApiResult<EndpointOutcome> }>;
 
+/** Of a view that judges its answers itself. Only a server that said nothing about it failed. */
+export const refreshOutcome = (failure: ApiResult<EndpointOutcome> | null): RefreshResult =>
+  failure === null ? { kind: "RENEWED" } : { kind: "FAILED", reply: failure };
+
 export type PrivateView = Readonly<{
   /** Two views of one answer share its key, so one refresh serves both. */
   key: string | symbol;
   /** The verified requester decides whether the other views may be read at all. */
   leads: boolean;
   answer: () => Readonly<{ sent: ClockReading; facts: boolean }> | null;
-  /** Null when nothing can renew these facts. They then end the lease at their own deadline. */
+  /** Null when nothing can renew these facts. */
   refresh: (() => Promise<RefreshResult>) | null;
   /** Removes these facts alone at their deadline, so that they do not end the lease. */
   expire?: () => void;
@@ -66,12 +70,13 @@ export const leaseExpired = (views: Iterable<PrivateView>, now: ClockReading): b
 
 /** A refresh is pointless when facts that nothing can renew end the lease first. */
 export const refreshDue = (views: Iterable<PrivateView>, now: ClockReading): boolean => {
-  const answered = ages(views, now, false).filter(({ view }) => view.expire === undefined);
-  const oldest = (renewable: boolean) =>
+  const answered = ages(views, now, false);
+  const oldest = (counts: (view: PrivateView) => boolean) =>
     Math.max(
       Number.NEGATIVE_INFINITY,
-      ...answered.flatMap(({ view, age }) => ((view.refresh !== null) === renewable ? [age] : [])),
+      ...answered.flatMap(({ view, age }) => (counts(view) ? [age] : [])),
     );
-  const renewable = oldest(true);
-  return renewable >= displayRefreshMs && renewable > oldest(false);
+  const renewable = oldest(({ refresh }) => refresh !== null);
+  const ending = oldest(({ refresh, expire }) => refresh === null && expire === undefined);
+  return renewable >= displayRefreshMs && renewable > ending;
 };

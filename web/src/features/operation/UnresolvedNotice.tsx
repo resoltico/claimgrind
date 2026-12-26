@@ -1,12 +1,12 @@
-import { TechnicalDetails } from "../../ui/TechnicalDetails";
+import { OperationIdentity } from "./OperationIdentity";
 import type { Screen } from "@contracts/client";
 import { recoveryTask, type RecoveryRecord } from "../../protocol/recoveryJournal";
 import { casePath } from "../../routing/routes";
 import { followLink } from "../../routing/followLink";
 import { navigate } from "../../routing/navigation";
-import { IdentifierValue } from "../../components/IdentifierValue";
-import { CopyValue } from "../../components/CopyValue";
-import { useRecovery, type RecoveryFinalAnswer } from "../../recovery/RecoveryContext";
+import { useRecovery } from "../../recovery/RecoveryContext";
+import type { RecoveryFinalAnswer } from "../../recovery/recoveryAnswers";
+import { useAnswerRenewal } from "../../recovery/useAnswerRenewal";
 import { useRequesterContext } from "../../hooks/useRequesterContext";
 import { NoticeView } from "../../presentation/Message";
 import { renderCatalogKey } from "../../presentation/messages";
@@ -38,29 +38,11 @@ const RecoveryContent = ({
     </p>
   ) : null;
 };
-const RecoveryIdentity = ({
-  operationId,
-  view,
-}: {
-  operationId: string;
-  view: Screen | undefined | null;
-}) => {
-  const p = usePresentation();
-  if (view?.regions.some((region) => region.role === "DETAILS") === true) {
-    return null;
-  }
-  return (
-    <TechnicalDetails>
-      <dl>
-        <dt>{p.fieldLabel("operationId")}</dt>
-        <dd>
-          <IdentifierValue value={operationId} />
-          <CopyValue label={p.fieldLabel("operationId")} value={operationId} />
-        </dd>
-      </dl>
-    </TechnicalDetails>
-  );
-};
+/** Nothing is left to ask about. After a refusal, the person may ask again. */
+const isSettled = (answer: RecoveryFinalAnswer | undefined) =>
+  answer !== undefined &&
+  answer.cleanup === null &&
+  (answer.renews || answer.outcome.kind === "NOT_RECORDED");
 const RecoveryControls = ({
   answer,
   record,
@@ -89,7 +71,7 @@ const RecoveryControls = ({
           {p.text("ui.openCase")}
         </a>
       )}
-      {answer !== undefined && cleanup === null ? null : (
+      {isSettled(answer) ? null : (
         <button
           type="button"
           disabled={busy}
@@ -123,6 +105,7 @@ const RecoveryCard = ({
 }) => {
   const p = usePresentation();
   const requester = useRequesterContext();
+  useAnswerRenewal(record);
   const task = recoveryTask(record);
   const state = answer?.outcome.kind ?? "CHECKING";
   const view = answer?.outcome.view ?? pending;
@@ -143,7 +126,7 @@ const RecoveryCard = ({
       <RecoveryContent view={view} timeZone={zone} notRecorded={state === "NOT_RECORDED"} />
       {state === "RECORDED" ? null : <p>{p.text("ui.recoveryIdentityOnly")}</p>}
       <RecoveryControls answer={answer} record={record} busy={busy} check={check} />
-      <RecoveryIdentity operationId={record.operationId} view={view} />
+      <OperationIdentity operationId={record.operationId} view={view} />
     </li>
   );
 };

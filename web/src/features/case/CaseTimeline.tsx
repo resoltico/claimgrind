@@ -17,6 +17,7 @@ import {
 } from "@contracts/client";
 import { isTerm } from "../../presentation/terms";
 import { permitsHistory } from "../../api/historyDisclosure";
+import { timelinePage, type TimelinePage } from "../../api/timelinePage";
 import { ViewTabs } from "../../ui/ViewTabs";
 import { ResultPage } from "../../ui/ResultPage";
 import { PageMoves } from "../../ui/PageMoves";
@@ -27,29 +28,6 @@ import { useEndpointPage, useNewRefusal } from "../../hooks/useEndpointPage";
 import { NoticeView } from "../../presentation/Message";
 import { usePresentation } from "../../presentation/context";
 import {} from "./timeline.css";
-const select = (reply: HumanResponseByEndpoint[typeof apiEndpoints.caseTimeline]) => {
-  if (reply.outcome.kind !== "SUCCEEDED") {
-    return null;
-  }
-  const doc = reply.outcome.document;
-  if (
-    doc.basis.kind !== "SNAPSHOT" ||
-    (doc.disclosure !== "FULL" && doc.disclosure !== "SUMMARY" && doc.disclosure !== "ERASED")
-  ) {
-    return null;
-  }
-  return {
-    items: doc.screen.regions.flatMap((region) =>
-      region.content.kind === "TIMELINE" ? region.content.entries : [],
-    ),
-    screen: doc.screen,
-    nextCursor: doc.nextCursor,
-    basis: doc.basis.observation,
-    disclosure: doc.disclosure,
-    attachmentDisclosure: doc.attachmentObservation,
-  };
-};
-type TimelinePage = NonNullable<ReturnType<typeof select>>;
 const timelineContinuation = (page: TimelinePage) =>
   String(page.attachmentDisclosure?.sequence ?? "");
 
@@ -70,7 +48,7 @@ const useTimelineAdmission = (input: TimelineInput) => {
 
   const admit = useCallback(
     (response: HumanResponseByEndpoint[typeof apiEndpoints.caseTimeline], sent: ClockReading) => {
-      const page = select(response);
+      const page = timelinePage(response);
       const observation = page?.attachmentDisclosure;
       const { target } = input(null);
       if (observation && target.kind === "ID" && observation.caseId !== target.caseId) {

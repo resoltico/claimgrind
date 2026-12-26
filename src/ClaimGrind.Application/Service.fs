@@ -31,6 +31,13 @@ type ExportBody =
         NextCursor: string option
     }
 
+/// What leaves the application, and for whom it was authorized.
+type ReleasedExport =
+    {
+        Body: ExportBody
+        AuthorizedFor: ActorId
+    }
+
 /// A transport candidate carries its ordered subject and encoded-content fingerprint.
 type ExportCandidate =
     {
@@ -361,7 +368,15 @@ module Service =
                     }
 
                 return!
-                    DisclosureReads.release services token (Outcome.Succeeded body, Some disclosure)
+                    DisclosureReads.release
+                        services
+                        token
+                        (Outcome.Succeeded
+                            {
+                                ReleasedExport.Body = body
+                                AuthorizedFor = after.Actor
+                            },
+                         Some disclosure)
         }
 
     /// Prepare and re-observe within application-owned snapshots, then require durable evidence

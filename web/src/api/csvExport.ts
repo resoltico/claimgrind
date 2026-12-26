@@ -10,7 +10,7 @@ import {
 } from "@contracts/client";
 import type { ApiResult } from "../protocol/types";
 import { localNotice, type OpenNotice } from "../protocol/notices";
-import { sameOwnerScope, type OwnerScope } from "../protocol/ownerScope";
+import type { OwnerScope } from "../protocol/ownerScope";
 import { acceptsJsonMedia, admitBytes } from "../protocol/schema";
 import { openNotice } from "./outcomes";
 import { responseBytes } from "./responseBytes";
@@ -71,7 +71,8 @@ const csvMetadata = (response: Response, selection: ExportRequest, owner: OwnerS
     response.headers.has(csvExportTransport.nextHeader) ||
     response.headers.get("content-encoding")?.trim().toLowerCase() !== "identity" ||
     !safeDisposition ||
-    response.headers.get(csvExportTransport.installationHeader) !== owner.installationId
+    response.headers.get(csvExportTransport.installationHeader) !== owner.installationId ||
+    response.headers.get(csvExportTransport.requesterHeader) !== owner.actorId
   ) {
     return null;
   }
@@ -81,13 +82,12 @@ const receive = async (
   response: Response,
   selection: ExportRequest,
   owner: OwnerScope,
-  currentOwner: () => OwnerScope | null,
   signal: AbortSignal,
 ): Promise<ApiResult<CsvOutcome>> => {
   try {
     if (response.status !== 200 || media(response) !== csvExportTransport.mediaType) {
       const result = await jsonFailure(response, signal);
-      return signal.aborted || !sameOwnerScope(owner, currentOwner())
+      return signal.aborted
         ? { kind: "deliveryFailure", notice: localNotice("cancelled") }
         : result;
     }
@@ -97,11 +97,7 @@ const receive = async (
       return invalid(response.status);
     }
     const bytes = await responseBytes(response, csvExportTransport.maximumResponseBytes, signal);
-    if (
-      bytes.length !== metadata.length ||
-      signal.aborted ||
-      !sameOwnerScope(owner, currentOwner())
-    ) {
+    if (bytes.length !== metadata.length || signal.aborted) {
       return invalid(response.status);
     }
     new TextDecoder("utf-8", { fatal: true }).decode(bytes);
@@ -116,16 +112,15 @@ const receive = async (
       : invalid(response.status);
   }
 };
-/** The complete body and current owner are admitted before a caller can construct a download. */
+/** Admits only a complete file that the server released to the person who asked for it. */
 export const requestCsvExport = (
   selection: ExportRequest,
   credential: string,
   owner: OwnerScope,
-  currentOwner: () => OwnerScope | null,
-  callerSignal?: AbortSignal,
+  callerSignal: AbortSignal,
 ): Promise<ApiResult<CsvOutcome>> =>
   withinResponseDeadline(async (signal) => {
-    if (!sameOwnerScope(owner, currentOwner()) || owner.serviceOrigin !== window.location.origin) {
+    if (owner.serviceOrigin !== window.location.origin) {
       return { kind: "deliveryFailure", notice: localNotice("cancelled"), dispatched: false };
     }
     const body = JSON.stringify(selection);
@@ -145,7 +140,7 @@ export const requestCsvExport = (
         body,
         signal,
       );
-      return await receive(response, selection, owner, currentOwner, signal);
+      return await receive(response, selection, owner, signal);
     } catch {
       return {
         kind: "deliveryFailure",
@@ -180,45 +175,5 @@ export const csvExportNotice = (result: ApiResult<CsvOutcome>): OpenNotice | nul
     case "PROCESSING_TIMEOUT":
     case "INVALID_CONTINUATION":
       return openNotice({ kind: "human", advice: outcome.advice }) ?? localNotice("downloadFailed");
-  }
-};
-
-/** Called only after complete response admission; releases its object URL on completion or owner cleanup. */
-export const saveCsvDownload = (
-  download: CsvDownload,
-  owner: OwnerScope,
-  currentOwner: () => OwnerScope | null,
-): (() => void) => {
-  if (!sameOwnerScope(owner, currentOwner())) {
-    return () => undefined;
-  }
-  const url = URL.createObjectURL(new Blob([download.bytes], { type: "text/csv;charset=utf-8" }));
-  let released = false;
-  const release = () => {
-    if (!released) {
-      released = true;
-      URL.revokeObjectURL(url);
-    }
-  };
-  try {
-    if (!sameOwnerScope(owner, currentOwner())) {
-      release();
-      return release;
-    }
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = download.filename;
-    link.hidden = true;
-    document.body.append(link);
-    try {
-      link.click();
-    } finally {
-      link.remove();
-    }
-    setTimeout(release, 0);
-    return release;
-  } catch (error) {
-    release();
-    throw error;
   }
 };

@@ -9,9 +9,6 @@ const recovery = "RecoveryContext registers the answers it shows with the displa
  * @type {Record<string, Record<string, string>>}
  */
 export const privateFactHolders = {
-  "src/features/case/CaseAttachments.tsx": {
-    retainedPreview: "A file on show. useUnrenewedFacts closes it at its deadline.",
-  },
   "src/features/case/useCaseWorkPanels.tsx": { editor: opening },
   "src/features/work/CaseList.tsx": { selection: opening },
   "src/features/work/ReminderQueueWork.tsx": { opening, selection: opening },
@@ -27,7 +24,11 @@ export const privateFactHolders = {
     state: operation,
     requestedReview: operation,
   },
-  "src/recovery/RecoveryContext.tsx": { view: recovery, viewRef: recovery },
+  "src/recovery/RecoveryContext.tsx": {
+    renew: "How to ask again. It publishes the answer to the view, which holds it.",
+    view: recovery,
+    viewRef: recovery,
+  },
   "src/shell/RoutedContent.tsx": { opened: opening },
   "src/shell/ViewModule.tsx": {
     state: "The code of a view that is loaded on demand. It is generic in the view's properties.",

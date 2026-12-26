@@ -11,7 +11,7 @@ import {
   type AttachmentTransferFailureReply,
 } from "@contracts/client";
 import previewResources from "virtual:attachment-preview-resources";
-import { sameOwnerScope, type OwnerScope } from "../protocol/ownerScope";
+import type { OwnerScope } from "../protocol/ownerScope";
 import { localNotice, type OpenNotice } from "../protocol/notices";
 import { acceptsJsonMedia, admitBytes } from "../protocol/schema";
 import type { ApiResult } from "../protocol/types";
@@ -62,7 +62,8 @@ const identified = (headers: Headers, selection: AttachmentReadRequest, owner: O
   selection.target.kind === "ID" &&
   headers.get(attachmentTransport.caseHeader) === selection.target.caseId &&
   headers.get(attachmentTransport.attachmentHeader) === selection.attachmentId &&
-  headers.get("ClaimGrind-Installation") === owner.installationId;
+  headers.get("ClaimGrind-Installation") === owner.installationId &&
+  headers.get(attachmentTransport.requesterHeader) === owner.actorId;
 
 const admission = (
   response: Response,
@@ -118,14 +119,13 @@ const binaryResult = async (
   response: Response,
   metadata: NonNullable<ReturnType<typeof admission>>,
   expectedDigest: string,
-  current: () => boolean,
   signal: AbortSignal,
 ): Promise<ApiResult<TransferOutcome>> => {
   const bytes = await exactResponseBytes(response, metadata.length, signal);
   const hash = new Uint8Array(await digestBytes(bytes));
   const digest = btoa(String.fromCharCode(...hash));
   const hexadecimal = Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  if (signal.aborted || !current()) {
+  if (signal.aborted) {
     return expired;
   }
   return metadata.digest === `sha-256=:${digest}:` && hexadecimal === expectedDigest
@@ -142,22 +142,21 @@ const receive = async (
   selection: AttachmentReadRequest,
   delivery: AttachmentDelivery,
   owner: OwnerScope,
-  current: () => boolean,
   signal: AbortSignal,
 ): Promise<ApiResult<TransferOutcome>> => {
   try {
     if (acceptsJsonMedia(response.headers)) {
       const result = await jsonFailure(response, owner, signal);
-      return signal.aborted || !current() ? expired : result;
+      return signal.aborted ? expired : result;
     }
     const metadata = admission(response, kind, selection, delivery, owner);
     if (metadata === null) {
       void response.body?.cancel().catch(() => undefined);
       return invalid(response.status);
     }
-    return await binaryResult(response, metadata, delivery.sha256, current, signal);
+    return await binaryResult(response, metadata, delivery.sha256, signal);
   } catch {
-    return signal.aborted || !current() ? expired : invalid(response.status);
+    return signal.aborted ? expired : invalid(response.status);
   }
 };
 
@@ -167,14 +166,11 @@ export const requestAttachment = (
   delivery: AttachmentDelivery,
   credential: string,
   owner: OwnerScope,
-  currentOwner: () => OwnerScope | null,
   callerSignal: AbortSignal,
 ): Promise<ApiResult<TransferOutcome>> =>
   withinResponseDeadline(
     async (signal) => {
-      const current = () =>
-        sameOwnerScope(owner, currentOwner()) && owner.serviceOrigin === window.location.origin;
-      if (!current()) {
+      if (owner.serviceOrigin !== window.location.origin) {
         return { ...expired, dispatched: false };
       }
       const body = JSON.stringify(selection);
@@ -200,9 +196,9 @@ export const requestAttachment = (
           body,
           signal,
         );
-        return await receive(response, kind, selection, delivery, owner, current, signal);
+        return await receive(response, kind, selection, delivery, owner, signal);
       } catch {
-        return signal.aborted || !current()
+        return signal.aborted
           ? expired
           : { kind: "deliveryFailure", notice: localNotice("unreachable") };
       }
