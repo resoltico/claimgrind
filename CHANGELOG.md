@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Contributors
+
+- Dispatch a release from its tag, not from `main`; the workflow no longer takes a `tag` input ([details](docs/contributing.md#releases)).
+- `bash eng/verify.sh unit` no longer checks the disclosure boundary; run the `disclosure` stage for that. The default and `--fast` runs include it.
+
 ## [0.4.0] - 2026-12-24
 
 ### Action required

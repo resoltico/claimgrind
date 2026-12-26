@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: compose-restart-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  group: compose-restart-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:

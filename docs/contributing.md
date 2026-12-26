@@ -259,6 +259,13 @@ Use `bash eng/verify.sh --fast` at coherent checkpoints. For final qualification
 commit. PRs run the Linux musl x64 and ARM64 targets and the Chromium shards defined by [CI policy](../eng/ci_policy.py).
 A PR that changes the Playwright browser bundle also runs the complete Firefox qualification.
 Main pushes, merge groups and manual dispatch add macOS ARM64 and all three engines. Use the automatic full main-push result for a release candidate.
+
+GitHub can be short of macOS runners and cancels a job that waits too long for one. A full run
+therefore asks for a single macOS runner, after both Linux targets have passed their unit stage.
+Rerun only the cancelled job: `gh run rerun RUN_ID --failed` keeps every other result and the built
+release files. `python3 eng/rerun_unassigned_jobs.py RUN_ID` repeats that until the run passes, and
+stops at any job that ran and failed or that somebody cancelled.
+
 The required Gate includes [Compose restart](../.github/workflows/compose.yml) on full runs and on
 PRs that affect the image build or stack. It also runs weekly and on demand. For a focused local check,
 run `bash eng/compose-restart-smoke.sh`. The [CI policy](../eng/ci_policy.py) owns change selection
@@ -275,7 +282,8 @@ The sample covers 0–204, multiples of 9,973 through 1,994,600 and boundaries n
 
 Each CLI release target publishes and runs the CLI apphost on its own CPU against a synthetic HTTPS
 identity provider and service, and qualifies its dependency closure, notices and source archive.
-The distribution job then qualifies the built release archive for each target the same way. Complete
+The distribution job then qualifies the built release archive for each target the same way; on macOS
+that job runs the unit stage too. Complete
 published service/client integration runs on the Ubuntu x64 runner.
 
 The attachment fallback cases need `CLAIMGRIND_ATTACHMENT_TEST_CROSS_DEVICE_DIRECTORY` on a filesystem
@@ -455,7 +463,7 @@ Keep an empty `Unreleased` section above the dated section.
 When preparing the candidate through a pull request, merge after review and the automatic PR checks
 pass. For release qualification, use the automatic main-push CI result for the exact release commit.
 After that Gate succeeds, create and push an annotated `vMAJOR.MINOR.PATCH` tag at that commit, then
-dispatch publication from main. Start from a clean main checkout synchronized with origin and
+dispatch publication from that tag. Start from a clean main checkout synchronized with origin and
 confirm its SHA matches the successful CI run:
 
 ```sh
@@ -464,13 +472,14 @@ claimgrind_release_version="$(python3 eng/versioning.py version)"
 claimgrind_release_tag="v${claimgrind_release_version}"
 git tag -a "$claimgrind_release_tag" "$claimgrind_release_sha" -m "Release $claimgrind_release_tag"
 git push origin "$claimgrind_release_tag"
-gh workflow run release.yml --ref main -f tag="$claimgrind_release_tag" -f expected_sha="$claimgrind_release_sha"
+gh workflow run release.yml --ref "$claimgrind_release_tag" -f expected_sha="$claimgrind_release_sha"
 ```
 
 The tag must match the commit at dispatch because the attestations identify that commit. The
 workflow checks the version, dated notes and translations. It retrieves the server image and native-
-qualified archives from the successful main-push run for the tagged commit, verifies their identities
-and publishes those files. The CI artifacts are available for three days.
+qualified archives from the successful main-push run for the tagged commit, requires them to be the
+files that run's Gate recorded as qualified, and publishes them. It refuses a version that is already
+released. The CI artifacts are available for fourteen days.
 
 Confirm the workflow succeeded and the public release contains the dated changelog section,
 archive checksums and server image digest. Verify the attestations using the

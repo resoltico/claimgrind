@@ -25,6 +25,15 @@ NATIVE_PLATFORMS = {
     "linux-musl-arm64": {"os": "ubuntu-24.04-arm", "container": "alpine", "platform": "linux/arm64"},
     "osx-arm64": {"os": "macos-15", "container": "", "platform": ""},
 }
+# The eng/verify.sh stages each target runs in the unit and distribution jobs. GitHub often has no
+# macOS runner to give, so that target asks for one runner only: its unit stage runs in the
+# distribution job, once the Linux targets have passed theirs. What the compiler rejects does not
+# depend on the platform, so the disclosure stage runs once, on Linux.
+NATIVE_STAGES = {
+    "linux-musl-x64": {"unit": "unit disclosure", "distribution": "distribution"},
+    "linux-musl-arm64": {"unit": "unit", "distribution": "distribution"},
+    "osx-arm64": {"unit": "", "distribution": "unit distribution"},
+}
 
 
 def documentation(path):
@@ -131,21 +140,24 @@ def release_targets(project):
 
 
 def native_platforms(full, targets):
-    """Native runners for each release target. Pull requests qualify both Linux targets."""
+    """The native jobs of each release target. Pull requests qualify both Linux targets."""
     unknown = [rid for rid in targets if rid not in NATIVE_PLATFORMS]
     if unknown or len(set(targets)) != len(targets):
         raise ValueError(f"No single native qualification platform for CLI targets {targets}.")
-    return [
-        {"rid": rid, **NATIVE_PLATFORMS[rid]}
-        for rid in targets
-        if full or NATIVE_PLATFORMS[rid]["container"] == "alpine"
-    ]
+    return {
+        job: {"include": [
+            {"rid": rid, **NATIVE_PLATFORMS[rid], "stages": NATIVE_STAGES[rid][job]}
+            for rid in targets
+            if NATIVE_STAGES[rid][job] and (full or NATIVE_PLATFORMS[rid]["container"] == "alpine")
+        ]}
+        for job in ("unit", "distribution")
+    }
 
 
 # Playwright shards by file. Six Chromium shards put attachment transport and the design matrix
 # in separate suite budgets for the current inventory; a full WebKit run in one shard hit the suite
 # deadline before the last case could run.
-BROWSER_SHARDS = {"chromium": 6, "firefox": 1, "webkit": 2}
+BROWSER_SHARDS = {"chromium": 6, "firefox": 2, "webkit": 2}
 # One shard's Playwright run, which its globalTimeout bounds.
 BROWSER_SHARD_PLAYWRIGHT_MINUTES = 20
 # One shard's whole run: its published fixture, bootstrap, Playwright run and readback.
@@ -213,7 +225,7 @@ def plan():
     outputs.update(
         native_acceptance=json.dumps({"shard": list(manifest())}, separators=(",", ":")),
         native_acceptance_job_minutes=str(JOB_MINUTES),
-        platforms=json.dumps({"include": platforms}, separators=(",", ":")),
+        platforms=json.dumps(platforms, separators=(",", ":")),
         engines=json.dumps({"include": browser_matrix(full, playwright_changed)}, separators=(",", ":")),
         node_image=pinned_node_image(dockerfile),
     )
@@ -223,10 +235,10 @@ def plan():
 
 
 def platform_failures(platforms, full, targets):
-    """The native matrix the jobs actually expanded must be the complete policy for the event."""
+    """The native matrices the jobs actually expanded must be the complete policy for the event."""
     expected = native_platforms(full, targets)
-    if platforms != {"include": expected}:
-        return [f"Native platform matrix {platforms} differs from the required {expected}."]
+    if platforms != expected:
+        return [f"Native platform matrices {platforms} differ from the required {expected}."]
     return []
 
 

@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-default_stages=(lint unit frontend workflows advisories integration acceptance)
-fast_stages=(lint unit frontend)
+default_stages=(lint unit disclosure frontend workflows advisories integration acceptance)
+fast_stages=(lint unit disclosure frontend)
 valid_stages=("${default_stages[@]}" postgres server browsers acceptance-native acceptance-browser automation-contract distribution scale)
 
 if [[ $# -eq 1 && "$1" == --help ]]; then
@@ -230,8 +230,12 @@ PYTHON
   for project in "${unit_projects[@]}"; do
     restore_native "${project}"
     dotnet build "${project}" --configuration Debug --no-restore -p:Optimize=false
-    tests "${project}" Debug 15m
+    # The distribution stage alone qualifies the release archive, also when one run has both.
+    (unset CLAIMGRIND_DISTRIBUTION_DIRECTORY; tests "${project}" Debug 15m)
   done
+}
+
+disclosure() {
   bash eng/check-disclosure-boundary.sh
 }
 
@@ -312,7 +316,8 @@ server() {
   local stage=server project
   for project in "${server_projects[@]}"; do
     build_native "${project}"
-    tests "${project}" Release 20m
+    # Below the CI job's bound, so that a hanging test still leaves its evidence.
+    tests "${project}" Release 12m
   done
   # Seeded, so a failure repeats; see eng/README.md for longer runs.
   build_native eng/ClaimGrind.RelayFuzz/ClaimGrind.RelayFuzz.fsproj
