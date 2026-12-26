@@ -45,6 +45,17 @@ const opened = caseAt(3, [offered]);
 describe("what a page keeps of an opening", () => {
   let cache: EndpointCache;
   const forgotten = vi.fn();
+  const refuseView = () =>
+    cache.fetch("other view", () =>
+      Promise.resolve({
+        kind: "outcome",
+        status: 403,
+        value: {
+          representation: "HUMAN",
+          outcome: { kind: "REJECTED", rejection: { code: "RESOURCE_UNAVAILABLE" } },
+        },
+      } as never),
+    );
   const Capture = (): null => {
     cache = useEndpointCache()!;
     return null;
@@ -110,21 +121,7 @@ describe("what a page keeps of an opening", () => {
   });
 
   it.each([
-    [
-      "a refusal",
-      "first",
-      () =>
-        cache.fetch("other view", () =>
-          Promise.resolve({
-            kind: "outcome",
-            status: 403,
-            value: {
-              representation: "HUMAN",
-              outcome: { kind: "REJECTED", rejection: { code: "RESOURCE_UNAVAILABLE" } },
-            },
-          } as never),
-        ),
-    ],
+    ["a refusal", "first", () => refuseView()],
     ["an erasure", "first", () => cache.observeAttachmentErasure(caseId)],
     [
       "another requester in the same session",
@@ -171,12 +168,14 @@ describe("what a page keeps of an opening", () => {
     expect(screen.getByText(caseId)).toBeInTheDocument();
   });
 
-  it("leaves a mounted editor in its place without facts", () => {
+  it("leaves a mounted editor in its place and takes the facts from it at once", async () => {
     render(page(true));
-    act(() => {
-      cache.observeAttachmentErasure(caseId);
+    expect(screen.getByText(caseId)).toBeInTheDocument();
+    await act(async () => {
+      await refuseView();
     });
-    // The operation of a real editor renders at a refusal. Here the page does.
+    // Nothing else on the page renders. The editor's operation would go on with what it was given.
+    expect(screen.getByText("no facts")).toBeInTheDocument();
     expect(forgotten).not.toHaveBeenCalled();
   });
 

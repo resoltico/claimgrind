@@ -126,7 +126,11 @@ export const useOpenings = () => {
   if (cache === null) {
     throw new Error("An endpoint provider is required.");
   }
-  return cache.openings;
+  const { openings, subscribeRefusal } = cache;
+  // A release renders its readers at once. Otherwise an editor that renders by itself in between
+  // would go on with the control and the facts that it was given before.
+  useSyncExternalStore(subscribeRefusal, openings.releases);
+  return openings;
 };
 
 export const useDisplayGeneration = () => {

@@ -33,6 +33,7 @@ export type OperationOpening = Readonly<{
  */
 export class Openings {
   #contents = new WeakMap<OperationOpening, Opening>();
+  #releases = 0;
 
   seal({ upload, ...opening }: Opening & { upload?: File | undefined }): OperationOpening {
     const { current, affordance } = opening;
@@ -68,7 +69,11 @@ export class Openings {
 
   release(): void {
     this.#contents = new WeakMap();
+    this.#releases += 1;
   }
+
+  /** How often everything was released. What a view took out before no longer counts then. */
+  releases = (): number => this.#releases;
 
   static {
     contentsOf = (openings, opening) => openings.#contents.get(opening) ?? null;
