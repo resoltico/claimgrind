@@ -232,3 +232,72 @@ let reuseSession (local: HttpClient) (identity: HttpClient) =
 
         return int response.StatusCode, issued
     }
+
+/// What a provider answers when a browser that has only passed the password asks it to go on past
+/// the enrolment it still owes.
+type OwedActionAnswer =
+    /// The provider still asks for the second factor.
+    | AsksForSecondFactor
+    /// The provider still asks for a new password.
+    | AsksForNewPassword
+    /// The provider returned to ClaimGrind with an authorization code.
+    | IssuedCode
+    | Other of status: int
+
+let rec private settle (browser: HttpClient) (page: Uri) (response: HttpResponseMessage) remaining =
+    task {
+        if int response.StatusCode = 302 && remaining > 0 then
+            let next = Uri(page, location response)
+
+            if next.AbsolutePath = "/signin-oidc" then
+                return IssuedCode
+            else
+                use! following = browser.GetAsync next
+                return! settle browser next following (remaining - 1)
+        else
+            let! html = response.Content.ReadAsStringAsync()
+
+            return
+                if html.Contains("name=\"totpSecret\"", StringComparison.Ordinal) then
+                    AsksForSecondFactor
+                elif html.Contains("name=\"password-new\"", StringComparison.Ordinal) then
+                    AsksForNewPassword
+                elif html.Contains("name=\"code\"", StringComparison.Ordinal) then
+                    IssuedCode
+                else
+                    Other(int response.StatusCode)
+    }
+
+/// Signs in with a password alone to an account that owes a second factor or a new password, then
+/// posts to the provider's consent step in place of what is owed (CVE-2026-133221).
+let passOverOwedAction (local: HttpClient) (browser: HttpClient) (user: JsonElement) =
+    task {
+        use! challenge = local.GetAsync("/auth/login")
+        requireStatus 302 challenge
+        let! action, keycloakCookies = loginPage browser (location challenge)
+        use! accepted = postCredentials browser action keycloakCookies user
+        requireStatus 302 accepted
+        let owed = Uri(action, location accepted)
+
+        if
+            not (
+                owed.AbsolutePath.EndsWith(
+                    "/login-actions/required-action",
+                    StringComparison.Ordinal
+                )
+            )
+        then
+            invalidOp "Synthetic OIDC provider did not ask for the owed action after the password."
+
+        let kept =
+            owed.Query.TrimStart('?').Split('&')
+            |> Array.filter (fun pair ->
+                pair.StartsWith("client_id=", StringComparison.Ordinal)
+                || pair.StartsWith("tab_id=", StringComparison.Ordinal))
+
+        let consent = Uri(owed, "consent?" + String.Join('&', kept))
+
+        use fields = new FormUrlEncodedContent([ KeyValuePair("accept", "Yes") ])
+        use! answer = browser.PostAsync(consent, fields)
+        return! settle browser consent answer 4
+    }

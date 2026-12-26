@@ -4,6 +4,7 @@
 
 ### Action required
 
+- Upgrade your own Keycloak to 26.8.4 or later: before it, a password alone can pass over an owed second factor ([details](docs/operating.md#access-review-and-sessions), CVE-2026-133221).
 - Run `node deployment/update-identity-realm.mjs CONFIG` on an evaluation stack from an earlier release; it signs everyone out ([details](docs/operating.md#existing-evaluation-stacks)).
 
 ### Changes
@@ -22,6 +23,11 @@
 - Confirming a discard while the page checks access no longer opens a form that cannot go on; it waits for the check and keeps the chosen account and action.
 - When a person's own roles change, an open form keeps what was typed or closes with a reason; before, most forms closed without a word ([details](docs/web-ui.md#lifetime-of-private-views)).
 - "Continue current request" on the accounts list opens the unfinished form on its account's page, with the name, the entries and a working review.
+
+### Security
+
+- The evaluation stack runs Keycloak 26.8.4, where a password alone no longer passes over a second factor that is still owed (CVE-2026-133221).
+- MailKit 5.2.0 and MimeKit.Core 5.2.0 bring the security fixes of their 5.1.1 and 5.2.0 releases to the digest mail that the server sends.
 
 ### Contributors
 

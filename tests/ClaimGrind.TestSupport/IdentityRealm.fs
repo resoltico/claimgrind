@@ -10,6 +10,8 @@ type Account =
     {
         Subject: string option
         Username: string
+        /// What the provider asks of the person before their first sign-in is complete.
+        RequiredActions: string list
     }
 
 type Definition =
@@ -51,6 +53,7 @@ let workflowAccounts =
         {
             Subject = Some subject
             Username = username
+            RequiredActions = []
         })
 
 let browserAccounts =
@@ -58,8 +61,25 @@ let browserAccounts =
         {
             Subject = None
             Username = "synthetic-human"
+            RequiredActions = []
         }
     ]
+
+/// Has a password but not yet the second factor that its realm asks for.
+let enrollingAccount =
+    {
+        Subject = None
+        Username = "synthetic-enrolling"
+        RequiredActions = [ "CONFIGURE_TOTP" ]
+    }
+
+/// Has a password that its realm wants replaced before the next sign-in.
+let renewingAccount =
+    {
+        Subject = None
+        Username = "synthetic-renewing"
+        RequiredActions = [ "UPDATE_PASSWORD" ]
+    }
 
 let private parse source =
     JsonNode.Parse(source: string) |> nonNull
@@ -187,12 +207,18 @@ let bytes (definition: Definition) (secrets: ClientSecrets) password =
     for account in definition.Accounts do
         let user =
             parse
-                """{"enabled":true,"firstName":"Synthetic","lastName":"User","emailVerified":true,"requiredActions":[]}"""
+                """{"enabled":true,"firstName":"Synthetic","lastName":"User","emailVerified":true}"""
 
         account.Subject
         |> Option.iter (fun subject -> user["id"] <- JsonValue.Create subject)
 
         user["username"] <- JsonValue.Create account.Username
+        let actions = JsonArray()
+
+        for action in account.RequiredActions do
+            actions.Add(JsonValue.Create<string> action)
+
+        user["requiredActions"] <- actions
         user["email"] <- JsonValue.Create(account.Username + "@example.test")
         let credential = parse """{"type":"password","temporary":false}"""
         credential["value"] <- JsonValue.Create<string> password

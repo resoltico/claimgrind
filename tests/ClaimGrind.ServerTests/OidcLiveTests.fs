@@ -96,6 +96,29 @@ let private qualify
         let! repeated = login host.Client identity credentials.RootElement stage
         Expect.isNonEmpty repeated "The same browser signs in again with its credentials"
 
+        let owes user expected =
+            task {
+                use handler = AuthMiddleware.syntheticTrustHandler server.Root
+                handler.UseCookies <- true
+                use owing = new HttpClient(handler, Timeout = TimeSpan.FromSeconds 30.)
+
+                let! answer =
+                    passOverOwedAction
+                        host.Client
+                        owing
+                        (credentials.RootElement.GetProperty("users")[user])
+
+                Expect.equal
+                    answer
+                    expected
+                    "A password alone does not get past what the provider still asks for"
+            }
+
+        stage "enrolment passed over"
+        do! owes 1 AsksForSecondFactor
+        stage "new password passed over"
+        do! owes 2 AsksForNewPassword
+
         let! status = bearerRequest host.Client idToken
         Expect.equal status 401 "An ID token is not API access"
         stage "bearer controls"
@@ -139,6 +162,7 @@ let private liveIdentity () =
                     "https://localhost:5443",
                     15,
                     IdentityRealm.browserAccounts
+                    @ [ IdentityRealm.enrollingAccount; IdentityRealm.renewingAccount ]
                 )
             )
 
@@ -179,5 +203,5 @@ let private liveIdentity () =
 [<Tests>]
 let tests =
     testCaseTask
-        "owned Keycloak proves HTTPS, PKCE, bearer refusal controls and key rotation"
+        "owned Keycloak proves HTTPS, PKCE, owed actions, bearer refusal controls and key rotation"
         liveIdentity

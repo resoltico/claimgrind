@@ -500,6 +500,11 @@ credentials with user flows disabled. List the exact allowed machine client IDs 
 code with S256 PKCE and service accounts disabled. The Web client uses confidential authorization
 code with S256 PKCE. Restrict mapper configuration and token grants to trusted issuer operators.
 
+If you run your own Keycloak, use 26.8.4 or later. Earlier versions let a person who has only entered
+the password pass over what the provider still asks of them, such as setting up a second factor or
+replacing the password, and still sign in
+([CVE-2026-133221](https://github.com/keycloak/keycloak/issues/55375)).
+
 Configure the provider to ask for credentials at every ClaimGrind sign-in, for the Web and the CLI
 client alike. ClaimGrind requests this with `prompt=login` and `max_age=0`. The Web server also
 refuses a sign-in whose `auth_time` is earlier than its start, less the two-second clock allowance. It
