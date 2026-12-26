@@ -22,6 +22,7 @@
 ### Fixed
 
 - Closing a dialog opened from another within half a second returns keyboard focus to its button; opening a dialog now focuses its title, and opening a calendar the chosen day or today.
+- The CLI explains a refusal caused by a wrong device clock or an expired operation instead of failing while it prints the text.
 - The filter panel of the case and reminder lists stays open, with its choices, when it is opened before the list has finished loading.
 - A page whose loading ends late, such as with a slow image, keeps its facts instead of blanking and reading them all a second time.
 - Pages renew private facts before their 15 seconds end instead of blanking; a failed refresh keeps the rows until then and says so ([details](docs/web-ui.md#lifetime-of-private-views)).
