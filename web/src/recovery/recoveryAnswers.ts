@@ -23,7 +23,10 @@ export type RecoveryFinalAnswer = Disclosed & {
   cleanup: Notice | null;
 };
 export type PendingAnswer = Disclosed & { view: Screen | null };
+/** Why the last question about an attempt brought no answer, and when it was asked. */
+type AttemptFailure = { notice: Notice; sent: ClockReading };
 export type RecoveryAnswers = {
+  failures: Readonly<Record<string, AttemptFailure>>;
   finals: Readonly<Record<string, RecoveryFinalAnswer>>;
   presentations: Readonly<Record<string, PendingAnswer>>;
 };
@@ -143,45 +146,55 @@ type AttemptReply = {
   feedback: AttemptFeedback;
 };
 
-type Known = RecoveryAnswers & { notice: Notice | null };
-
-const withRefusal = <Answers extends Known>(
+const withoutFailure = <Answers extends RecoveryAnswers>(
   known: Answers,
   attemptId: string,
-  notice: Notice,
+): Answers => ({ ...known, failures: withoutAttempt(known.failures, attemptId) });
+
+const withFailure = <Answers extends RecoveryAnswers>(
+  known: Answers,
+  attemptId: string,
+  failure: AttemptFailure,
+): Answers => ({
+  ...known,
+  failures: { ...known.failures, [attemptId]: failure },
+  presentations: withoutAttempt(known.presentations, attemptId),
+});
+
+const withRefusal = <Answers extends RecoveryAnswers>(
+  known: Answers,
+  attemptId: string,
+  failure: AttemptFailure,
 ): Answers => {
   const final = known.finals[attemptId];
-  return {
-    ...known,
-    notice,
-    finals:
-      final === undefined
-        ? known.finals
-        : { ...known.finals, [attemptId]: { ...finalWithoutFacts(final), renews: false } },
-    presentations: withoutAttempt(known.presentations, attemptId),
-  };
+  const refused = withFailure(known, attemptId, failure);
+  return final === undefined
+    ? refused
+    : {
+        ...refused,
+        finals: { ...known.finals, [attemptId]: { ...finalWithoutFacts(final), renews: false } },
+      };
 };
 
-const withFinal = <Answers extends Known>(
+const withFinal = <Answers extends RecoveryAnswers>(
   known: Answers,
   answer: RecoveryFinalAnswer,
   keepsKnown: boolean,
 ): Answers => {
   const { attemptId } = answer.record;
   const final = known.finals[attemptId];
-  return {
+  const shown =
+    keepsKnown && final !== undefined ? final : { ...answer, cleanup: final?.cleanup ?? null };
+  const settled = {
     ...known,
-    notice: null,
-    finals: {
-      ...known.finals,
-      [attemptId]:
-        keepsKnown && final !== undefined ? final : { ...answer, cleanup: final?.cleanup ?? null },
-    },
+    finals: { ...known.finals, [attemptId]: shown },
     presentations: withoutAttempt(known.presentations, attemptId),
   };
+  // The reason of a refusal stays with a card that the refusal took the facts from.
+  return isSettled({ ...shown, cleanup: null }) ? withoutFailure(settled, attemptId) : settled;
 };
 
-const askedBefore = (sent: ClockReading, known: Disclosed | undefined): boolean => {
+const askedBefore = (sent: ClockReading, known: { sent: ClockReading | null } | undefined) => {
   const latest = known?.sent ?? null;
   return latest !== null && sent.monotonic < latest.monotonic;
 };
@@ -190,8 +203,9 @@ const askedBefore = (sent: ClockReading, known: Disclosed | undefined): boolean 
  * The one rule for which answer about an attempt counts, because two questions about it may be under
  * way at once and answer in either order. A final answer is never replaced by a pending one or a
  * failure. Otherwise the answer that was asked for later counts. A refusal always takes the facts.
+ * What is known about other attempts stays as it is.
  */
-export const withReply = <Answers extends Known>(
+export const withReply = <Answers extends RecoveryAnswers>(
   known: Answers,
   record: RecoveryRecord,
   { generation, sent, disclosed, refused, feedback }: AttemptReply,
@@ -207,15 +221,38 @@ export const withReply = <Answers extends Known>(
       : withFinal(known, finalWithoutFacts(answer), true);
   }
   if (refused && feedback.kind === "notice") {
-    return withRefusal(known, attemptId, feedback.notice);
+    return withRefusal(known, attemptId, { notice: feedback.notice, sent });
   }
-  if (superseded || (feedback.kind === "pending" ? final !== undefined : isSettled(final))) {
+  if (superseded || askedBefore(sent, known.failures[attemptId])) {
     return known;
   }
-  const others = withoutAttempt(known.presentations, attemptId);
   if (feedback.kind === "notice") {
-    return { ...known, notice: feedback.notice, presentations: others };
+    return isSettled(final)
+      ? known
+      : withFailure(known, attemptId, { notice: feedback.notice, sent });
   }
   const answer = { generation, sent, renews: true, view: feedback.view };
-  return { ...known, notice: null, presentations: { ...others, [attemptId]: answer } };
+  return final === undefined
+    ? {
+        ...withoutFailure(known, attemptId),
+        presentations: { ...known.presentations, [attemptId]: answer },
+      }
+    : known;
+};
+
+/** A failure leaves with its attempt. */
+export const withKnownFailures = <Answers extends RecoveryAnswers>(
+  known: Answers,
+  operations: ReadonlyArray<RecoveryRecord>,
+): Answers => {
+  const attempts = new Set([
+    ...operations.map(({ attemptId }) => attemptId),
+    ...Object.keys(known.finals),
+  ]);
+  return {
+    ...known,
+    failures: Object.fromEntries(
+      Object.entries(known.failures).filter(([attemptId]) => attempts.has(attemptId)),
+    ),
+  };
 };

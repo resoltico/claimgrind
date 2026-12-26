@@ -71,7 +71,7 @@ const View = () => {
         <ScreenView view={recovery.presentations[record.attemptId]!} timeZone="Etc/UTC" />
       )}
       <output data-testid="answer">{JSON.stringify(final)}</output>
-      <output data-testid="notice">{recovery.notice?.kind ?? ""}</output>
+      <output data-testid="notice">{recovery.failures[record.attemptId]?.notice.kind ?? ""}</output>
       <button
         onClick={() => {
           recovery.check(record);

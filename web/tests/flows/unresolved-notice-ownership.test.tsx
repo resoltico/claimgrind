@@ -21,7 +21,7 @@ import {
   recoveryScope,
   clearRecoveryFixtures,
 } from "../support/recovery.fixtures";
-import type { RecoveryJournal } from "../../src/protocol/recoveryJournal";
+import type { RecoveryJournal, RecoveryRecord } from "../../src/protocol/recoveryJournal";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -46,6 +46,8 @@ const view = (
   credential = "token",
   epoch = 0,
   journal: RecoveryJournal = testJournal,
+  /** Whoever the page belongs to. A mask leaves them known while their access is confirmed. */
+  owner = context,
 ) => (
   <SessionContext
     value={{
@@ -59,11 +61,11 @@ const view = (
       <RequesterContext value={context}>
         <RecoveryProvider
           identity={
-            context === null
+            owner === null
               ? null
               : {
-                  actorId: context.subject.actorId,
-                  installationId: context.subject.installationId,
+                  actorId: owner.subject.actorId,
+                  installationId: owner.subject.installationId,
                   credential,
                   sessionEpoch: epoch,
                   serviceOrigin: location.origin,
@@ -705,4 +707,132 @@ describe("two questions about one attempt under way at once", () => {
       expect(document.querySelector(".recovery-feedback")).toBeNull();
     },
   );
+});
+
+describe("several changes on the page", () => {
+  type Lookup = Awaited<ReturnType<typeof service.operationGet>>;
+  const unreachable: Lookup = {
+    kind: "deliveryFailure",
+    notice: { kind: "local", reason: "unreachable" },
+  };
+  const attempt = (change: RecoveryRecord["act"]) => ({
+    ...recoveryRecord(crypto.randomUUID()),
+    operationId: crypto.randomUUID(),
+    act: change,
+  });
+  const taskNames = { answered: "Close the case", failing: "Void case record" };
+  const card = (change: keyof typeof taskNames) =>
+    screen.queryByText(taskNames[change])?.closest(".recovery-attempt") ?? null;
+  const failure = (change: keyof typeof taskNames) =>
+    card(change)?.querySelector(".recovery-feedback") ?? null;
+
+  /** One change is answered with the page. The question about the other failed once and is held now. */
+  const start = async (answer: (operationId: string) => Lookup, journal = testJournal) => {
+    const clock = leaseClock();
+    const answered = attempt("case.close");
+    const failing = attempt("case.void");
+    await testJournal.put(answered);
+    await testJournal.put(failing);
+    const reply = { current: answer };
+    const asked: string[] = [];
+    vi.spyOn(service, "operationGet").mockImplementation((operationId) => {
+      const first = !asked.includes(operationId);
+      asked.push(operationId);
+      if (operationId === answered.operationId) {
+        return Promise.resolve(reply.current(operationId));
+      }
+      return first ? Promise.resolve(unreachable) : Promise.withResolvers<Lookup>().promise;
+    });
+    render(view(requester, "token", 0, journal));
+    await waitFor(() => {
+      expect(failure("failing")).toBeVisible();
+    });
+    const renewed = async () => {
+      const before = asked.filter((id) => id === answered.operationId).length;
+      clock.pass(12_200);
+      await waitFor(
+        () => {
+          expect(asked.filter((id) => id === answered.operationId).length).toBeGreaterThan(before);
+        },
+        { timeout: 4_000 },
+      );
+      await act(
+        () =>
+          new Promise((resolve) => {
+            setTimeout(resolve, 100);
+          }),
+      );
+    };
+    return { failing, reply, renewed };
+  };
+
+  it.each([
+    { kind: "a pending answer", answer: pendingLookup, state: "CHECKING" },
+    { kind: "a final answer", answer: absentLookup, state: "NOT_RECORDED" },
+  ] as const)(
+    "$kind about one change keeps the failure in the card of the other",
+    async ({ answer, state }) => {
+      const { renewed } = await start(answer);
+      await renewed();
+      expect(card("answered")?.querySelector(`[data-state="${state}"]`)).toBeVisible();
+      expect(failure("answered")).toBeNull();
+      expect(failure("failing")).toBeVisible();
+    },
+  );
+
+  it("a refusal about one change keeps the failure in the card of the other", async () => {
+    const { reply, renewed } = await start(absentLookup);
+    const reason = failure("failing")!.textContent;
+    reply.current = refusedLookup;
+    await renewed();
+    expect(failure("answered")).toBeVisible();
+    expect(failure("answered")).not.toHaveTextContent(reason);
+    expect(failure("failing")).toHaveTextContent(reason);
+  });
+
+  it("a failure leaves with its change", async () => {
+    const { failing } = await start(absentLookup);
+    await act(() => testJournal.remove(failing));
+    await waitFor(() => {
+      expect(card("failing")).toBeNull();
+    });
+    expect(document.querySelector(".recovery-feedback")).toBeNull();
+    expect(card("answered")).toBeVisible();
+  });
+
+  it("only a listing that succeeds clears the failure of a listing", async () => {
+    const listing = { works: true };
+    const { renewed } = await start(pendingLookup, {
+      ...testJournal,
+      list: (scope, issue) =>
+        listing.works
+          ? testJournal.list(scope, issue)
+          : Promise.reject(new Error("storage unavailable")),
+    });
+    const text = /^Recovery identities cannot be read/u;
+    expect(screen.queryByText(text)).toBeNull();
+    listing.works = false;
+    const alert = await screen.findByText(text, undefined, { timeout: 3_000 });
+    await renewed();
+    expect(alert).toBeVisible();
+    listing.works = true;
+    await waitFor(
+      () => {
+        expect(screen.queryByText(text)).toBeNull();
+      },
+      { timeout: 3_000 },
+    );
+  });
+});
+
+it("keeps the alert about this browser's storage in its place through a mask", async () => {
+  const journal: RecoveryJournal = {
+    ...testJournal,
+    list: () => Promise.reject(new Error("storage unavailable")),
+  };
+  const { rerender } = render(view(requester, "token", 0, journal));
+  const alert = await screen.findByRole("alert");
+  rerender(view(null, "token", 0, journal, requester));
+  rerender(view(requester, "token", 0, journal));
+  expect(screen.getByRole("alert")).toBe(alert);
 });

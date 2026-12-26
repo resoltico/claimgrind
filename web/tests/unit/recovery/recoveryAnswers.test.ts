@@ -1,14 +1,18 @@
 import { expect, it } from "vitest";
-import { isSettled, withReply, type RecoveryAnswers } from "../../../src/recovery/recoveryAnswers";
+import {
+  isSettled,
+  withKnownFailures,
+  withReply,
+  type RecoveryAnswers,
+} from "../../../src/recovery/recoveryAnswers";
 import type { Notice } from "../../../src/protocol/notices";
 import type { Screen } from "@contracts/client";
 import { recoveryRecord } from "../../support/recovery.fixtures";
 
-type Known = RecoveryAnswers & { notice: Notice | null };
 type Reply = Parameters<typeof withReply>[2];
 const record = recoveryRecord();
 const { attemptId } = record;
-const nothing: Known = { finals: {}, presentations: {}, notice: null };
+const nothing: RecoveryAnswers = { finals: {}, presentations: {}, failures: {} };
 const unreachable: Notice = { kind: "local", reason: "unreachable" };
 const facts = (): Screen => ({ regions: [] });
 const at = (monotonic: number) => ({
@@ -59,11 +63,11 @@ it("takes the one asked for later of two pending answers, and ignores an earlier
   const newer = pending(2);
   for (const known of [after(older, newer), after(newer, older), after(newer, failed(1))]) {
     expect(known.presentations[attemptId]?.sent).toBe(newer.sent);
-    expect(known.notice).toBeNull();
+    expect(known.failures).toEqual({});
   }
   const unanswered = after(newer, failed(3));
   expect(unanswered.presentations).toEqual({});
-  expect(unanswered.notice).toBe(unreachable);
+  expect(unanswered.failures[attemptId]?.notice).toBe(unreachable);
 });
 
 it.each([
@@ -90,6 +94,44 @@ it("an answer from before a refusal does not bring the facts back", () => {
 
 it("shows the failure of a question the person asked again after a refusal", () => {
   const known = after(recorded(1), refused(2), failed(3));
-  expect(known.notice).toBe(unreachable);
+  expect(known.failures[attemptId]?.notice).toBe(unreachable);
   expect(isSettled(known.finals[attemptId])).toBe(false);
+});
+
+it("an answer that was asked for before a failure does not hide it", () => {
+  const known = after(failed(2), pending(1));
+  expect(known.failures[attemptId]?.notice).toBe(unreachable);
+  expect(known.presentations).toEqual({});
+  expect(after(failed(2), pending(3)).failures).toEqual({});
+  expect(after(failed(2), recorded(1)).failures).toEqual({});
+});
+
+it("the reason of a refusal stays until a later answer", () => {
+  const withheld = after(recorded(1), refused(3));
+  const late = withReply(withheld, record, { ...recorded(2), disclosed: false });
+  expect(late.failures[attemptId]?.notice).toBe(unreachable);
+  expect(withReply(late, record, recorded(4)).failures).toEqual({});
+});
+
+const other = { ...record, attemptId: "10000000-0000-4000-8000-000000000003" };
+it.each([
+  { kind: "a pending answer", reply: pending(3) },
+  { kind: "a final answer", reply: recorded(3) },
+  { kind: "a failure", reply: failed(3) },
+  { kind: "a refusal", reply: refused(3) },
+])("$kind about one change keeps what is known about another", ({ reply }) => {
+  const known = withReply(after(recorded(1), refused(2)), other, pending(1));
+  expect(known.failures[attemptId]?.notice).toBe(unreachable);
+  const next = withReply(known, other, reply);
+  expect(next.failures[attemptId]).toBe(known.failures[attemptId]);
+  expect(next.finals[attemptId]).toBe(known.finals[attemptId]);
+  const both = withReply(known, record, reply);
+  expect(both.presentations[other.attemptId]).toBe(known.presentations[other.attemptId]);
+});
+
+it("a failure leaves with its attempt", () => {
+  const known = withReply(after(failed(1)), other, failed(1));
+  expect(Object.keys(withKnownFailures(known, [other]).failures)).toEqual([other.attemptId]);
+  const settled = after(recorded(1), refused(2));
+  expect(Object.keys(withKnownFailures(settled, []).failures)).toEqual([attemptId]);
 });

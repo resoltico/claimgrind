@@ -30,6 +30,7 @@
 - Downloads, exports and uploads that take longer than a few seconds finish while the page checks access; one that ends without a file says so.
 - An open attachment preview stays while the case still offers it, and closes as soon as it does not ([details](docs/web-ui.md#lifetime-of-private-views)).
 - The attachment list of a case keeps your place and focus when someone adds or withdraws a file.
+- Why a check of an unconfirmed change failed shows with that change and stays until it is answered; before, an answer about another change removed it.
 - That a change was recorded, with its operation ID, stays on the page while access is checked; before, the message left with each check.
 - Confirming a discard while the page checks access no longer opens a form that cannot go on; it waits for the check and keeps the chosen account and action.
 - When a person's own roles change, an open form keeps what was typed or closes with a reason; before, most forms closed without a word ([details](docs/web-ui.md#lifetime-of-private-views)).

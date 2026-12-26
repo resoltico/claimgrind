@@ -4,6 +4,7 @@ import {
   disclosedAnswers,
   renewableAnswers,
   withinLifetime,
+  withKnownFailures,
   withReply,
   type RecoveryAnswers,
   type RecoveryFinalAnswer,
@@ -59,7 +60,6 @@ type RecoveryView = RecoveryAnswers & {
   owner: RecoveryOwner | null;
   operations: ReadonlyArray<RecoveryRecord>;
   busy: string | null;
-  notice: Notice | null;
   coordinationUnavailable: boolean;
   journalIssues: ReadonlyArray<JournalIssue | "unavailable">;
 };
@@ -85,8 +85,8 @@ const empty: RecoveryView = {
   operations: [],
   finals: {},
   presentations: {},
+  failures: {},
   busy: null,
-  notice: null,
   coordinationUnavailable: false,
   journalIssues: [],
 };
@@ -156,6 +156,13 @@ const asking = (cache: EndpointCache): Asked => ({
   sent: readClocks(),
 });
 
+/** Keeps no failure that no card shows, such as that of a change which another tab has settled. */
+const withShownReply = (
+  previous: RecoveryView,
+  record: RecoveryRecord,
+  reply: Parameters<typeof withReply>[2],
+): RecoveryView => withKnownFailures(withReply(previous, record, reply), previous.operations);
+
 /** Shows what a reply says about the attempt, and tells whether its facts may still be shown. */
 const showReply = (
   record: RecoveryRecord,
@@ -166,7 +173,7 @@ const showReply = (
   const { disclose, generation } = observeReceipt(result, cache, asked.generation);
   const disclosed = disclose && generation === cache.invalidation();
   update((previous) =>
-    withReply(previous, record, {
+    withShownReply(previous, record, {
       generation,
       sent: asked.sent,
       disclosed,
@@ -194,13 +201,13 @@ const publishReply = async (
 
 const checkAttempt = async (
   record: RecoveryRecord,
+  asked: Asked,
   workspace: Workspace,
   signal: AbortSignal,
   current: () => boolean,
   automatic: boolean,
 ) => {
-  const { owner, cache } = workspace;
-  const asked = asking(cache);
+  const { owner } = workspace;
   const result = await recoveryLookup(record, owner.credential, owner.sessionEpoch, signal, {
     admitted: current,
     automatic,
@@ -356,11 +363,18 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
         observed.add(record.attemptId);
       },
     };
-    const unavailable = () => {
-      update((previous) => ({
-        ...previous,
-        notice: { kind: "local", reason: "recoveryListingUnavailable" },
-      }));
+    const checkFailed = (record: RecoveryRecord, asked: Asked) => {
+      update((previous) =>
+        withShownReply(previous, record, {
+          ...asked,
+          disclosed: false,
+          refused: false,
+          feedback: {
+            kind: "notice",
+            notice: { kind: "local", reason: "recoveryListingUnavailable" },
+          },
+        }),
+      );
     };
     const enqueue = (
       record: RecoveryRecord,
@@ -385,8 +399,11 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
       }
       scheduled.add(record.attemptId);
       update((previous) => ({ ...previous, busy: record.attemptId }));
-      void checkAttempt(record, workspace, signal, attemptCurrent, automatic)
-        .catch(unavailable)
+      const asked = asking(cache);
+      void checkAttempt(record, asked, workspace, signal, attemptCurrent, automatic)
+        .catch(() => {
+          checkFailed(record, asked);
+        })
         .finally(() => {
           scheduled.delete(record.attemptId);
           update((previous) => ({
@@ -400,9 +417,10 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
       handoffs: ReadonlyArray<RecoveryRecord>,
     ) => {
       const authority = leader?.current() === true ? leader : null;
+      const listed = authority === null ? [...operations, ...handoffs] : operations;
       update((previous) => ({
-        ...previous,
-        operations: authority === null ? [...operations, ...handoffs] : operations,
+        ...withKnownFailures(previous, listed),
+        operations: listed,
       }));
       if (authority === null) {
         // A waiting editor needs its own authorized receipt after another tab settles.
@@ -522,14 +540,8 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
     };
   }, [owner, journal, cache]);
   const visible = view.owner === owner && owner !== null ? view : empty;
-  const disclosed = verified
-    ? visible
-    : {
-        ...visible,
-        notice: null,
-        coordinationUnavailable: false,
-        journalIssues: [],
-      };
+  // What is wrong with this browser's storage is no private fact, so a mask leaves it in its place.
+  const disclosed = verified ? visible : { ...visible, failures: {} };
   // Invalidation hides disclosed results synchronously without aborting an identity-only check.
   const answers = disclosedAnswers(
     disclosed,

@@ -1,3 +1,4 @@
+import type { Notice } from "../../protocol/notices";
 import { OperationIdentity } from "./OperationIdentity";
 import type { Screen } from "@contracts/client";
 import { recoveryTask, type RecoveryRecord } from "../../protocol/recoveryJournal";
@@ -89,12 +90,15 @@ const RecoveryCard = ({
   record,
   answer,
   pending,
+  failure,
   busy,
   check,
 }: {
   record: RecoveryRecord;
   answer: RecoveryFinalAnswer | undefined;
   pending: Screen | undefined;
+  /** Why the last question about this change brought no answer. */
+  failure: Notice | undefined;
   busy: boolean;
   check: (record: RecoveryRecord) => void;
 }) => {
@@ -120,6 +124,11 @@ const RecoveryCard = ({
       </div>
       <RecoveryContent view={view} timeZone={zone} notRecorded={state === "NOT_RECORDED"} />
       {state === "RECORDED" ? null : <p>{p.text("ui.recoveryIdentityOnly")}</p>}
+      {failure === undefined ? null : (
+        <div className="recovery-feedback">
+          <NoticeView value={failure} />
+        </div>
+      )}
       <RecoveryControls answer={answer} record={record} busy={busy} check={check} />
       <OperationIdentity operationId={record.operationId} view={view} />
     </li>
@@ -135,7 +144,7 @@ const journalMessage = {
 
 export const UnresolvedNotice = ({ showEmpty = false }: { showEmpty?: boolean }) => {
   const p = usePresentation();
-  const { operations, presentations, finals, busy, notice, journalIssues, check } = useRecovery();
+  const { operations, presentations, finals, failures, busy, journalIssues, check } = useRecovery();
   const records = [
     ...operations,
     ...Object.values(finals)
@@ -144,12 +153,12 @@ export const UnresolvedNotice = ({ showEmpty = false }: { showEmpty?: boolean })
       )
       .map((answer) => answer.record),
   ];
-  if (!showEmpty && records.length === 0 && notice === null && journalIssues.length === 0) {
+  if (!showEmpty && records.length === 0 && journalIssues.length === 0) {
     return null;
   }
   return (
     <section className="unconfirmed-list" role="status" aria-busy={busy !== null}>
-      {showEmpty && records.length === 0 && notice === null && journalIssues.length === 0 ? (
+      {showEmpty && records.length === 0 && journalIssues.length === 0 ? (
         <p>{p.text("ui.recoveryEmpty")}</p>
       ) : null}
       {journalIssues.map((issue) => (
@@ -164,16 +173,12 @@ export const UnresolvedNotice = ({ showEmpty = false }: { showEmpty?: boolean })
             record={record}
             answer={finals[record.attemptId]}
             pending={presentations[record.attemptId]}
+            failure={failures[record.attemptId]?.notice}
             busy={busy !== null}
             check={check}
           />
         ))}
       </ul>
-      {notice === null ? null : (
-        <div className="recovery-feedback">
-          <NoticeView value={notice} />
-        </div>
-      )}
     </section>
   );
 };
