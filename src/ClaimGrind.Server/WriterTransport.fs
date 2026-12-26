@@ -447,6 +447,7 @@ module WriterTransport =
     let private forward
         (transferDeadline: TimeSpan)
         (ordinaryDeadline: TimeSpan)
+        (refusedBodyWait: TimeSpan)
         (client: Client)
         (recovery: byte array)
         (target: string)
@@ -604,7 +605,7 @@ module WriterTransport =
                         do! body.CopyToAsync(context.Response.Body, deadline.Token)
 
                         if int response.StatusCode >= 400 && not (isNull message.Content) then
-                            do! HttpBody.receiveRefusedBody context
+                            do! HttpBody.receiveRefusedBody refusedBodyWait context
                     with
                     | :? OperationCanceledException when
                         deadline.IsCancellationRequested
@@ -635,10 +636,12 @@ module WriterTransport =
                && probe.Target <> HealthTarget.Live
                && path.Value = probe.Route.Path)
 
-    /// Front middleware with the deadlines of a transfer and of any other exchange as explicit inputs.
+    /// Front middleware with explicit inputs for the deadlines of a transfer and of any other exchange, and
+    /// for how long it receives a refused body.
     let relayWithin
         (transferDeadline: TimeSpan)
         (ordinaryDeadline: TimeSpan)
+        (refusedBodyWait: TimeSpan)
         (client: Client)
         (recovery: byte array)
         (context: HttpContext)
@@ -647,7 +650,15 @@ module WriterTransport =
         if writerPath context.Request.Path then
             match RequestTarget.relayable context with
             | Some target ->
-                forward transferDeadline ordinaryDeadline client recovery target context :> Task
+                forward
+                    transferDeadline
+                    ordinaryDeadline
+                    refusedBodyWait
+                    client
+                    recovery
+                    target
+                    context
+                :> Task
             | None ->
                 HttpHeaders.noStore context
                 (RouteSupport.gateFailure context GateFailure.TargetRejected).ExecuteAsync context
@@ -659,6 +670,7 @@ module WriterTransport =
         relayWithin
             AdmissionPolicy.attachmentTransferDeadline
             AdmissionPolicy.relayDeadline
+            AdmissionPolicy.refusedBodyWait
             client
             recovery
             context

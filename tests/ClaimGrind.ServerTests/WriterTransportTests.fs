@@ -262,6 +262,7 @@ let private recoveryDocument = "<!doctype html><title>Synthetic recovery</title>
 let private startFrontWithin
     (transferDeadline: TimeSpan)
     (ordinaryDeadline: TimeSpan)
+    (refusedBodyWait: TimeSpan)
     (log: TextWriter)
     (socket: string)
     (kestrel: (int64 * Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols) option)
@@ -324,6 +325,7 @@ let private startFrontWithin
                 WriterTransport.relayWithin
                     transferDeadline
                     ordinaryDeadline
+                    refusedBodyWait
                     client
                     recoveryDocument
             )
@@ -338,18 +340,11 @@ let private startFrontWithin
         return application, client
     }
 
-let private startFrontWith log socket kestrel =
-    startFrontWithin
-        AdmissionPolicy.attachmentTransferDeadline
-        AdmissionPolicy.relayDeadline
-        log
-        socket
-        kestrel
-
 let private http1 = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1
 let private http2 = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2
 
-let private withLoggedPairOn
+let private withPairWaiting
+    refusedBodyWait
     log
     kestrel
     peer
@@ -363,7 +358,15 @@ let private withLoggedPairOn
 
         try
             let! writer = startWriter socket peer sink served
-            let! front, client = startFrontWith log socket kestrel
+
+            let! front, client =
+                startFrontWithin
+                    AdmissionPolicy.attachmentTransferDeadline
+                    AdmissionPolicy.relayDeadline
+                    refusedBodyWait
+                    log
+                    socket
+                    kestrel
 
             try
                 use http =
@@ -384,6 +387,9 @@ let private withLoggedPairOn
         finally
             directory.Delete true
     }
+
+let private withLoggedPairOn log kestrel peer action =
+    withPairWaiting AdmissionPolicy.refusedBodyWait log kestrel peer action
 
 let private withPairOn kestrel peer action =
     withLoggedPairOn TextWriter.Null kestrel peer action
@@ -410,6 +416,7 @@ let private withTransferPair
                 startFrontWithin
                     transferDeadline
                     transferDeadline
+                    AdmissionPolicy.refusedBodyWait
                     logged
                     socket
                     (Some(int64 Limits.MaximumRequestBytes, http1))
@@ -908,8 +915,12 @@ let private refusedWithoutEnd =
 /// Refusals from several clients, more in all than the front has ingress slots.
 let private refusalsLeaveSlots =
     testTask "refused uploads that are still sending leave slots for other clients" {
+        // On a busy machine the refusals together take longer than the front's own wait, and the first
+        // held body would be let go before the last is counted.
+        let wait = TimeSpan.FromMinutes 5.
+
         do!
-            withPairOn frontHttp2 (self ()) (fun http _ _ ->
+            withPairWaiting wait TextWriter.Null frontHttp2 (self ()) (fun http _ _ ->
                 task {
                     let clients = AdmissionPolicy.ingress / 30 + 2
 

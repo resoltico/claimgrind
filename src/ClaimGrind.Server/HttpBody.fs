@@ -120,7 +120,7 @@ module HttpBody =
     /// The wait alone bounds an admitted body, because a bound in bytes would bring the reset back on a
     /// fast connection; the route's own limit ends a longer one. Kestrel itself receives what is left of
     /// an HTTP/1.1 body.
-    let internal receiveRefusedBody (context: HttpContext) =
+    let internal receiveRefusedBody (limit: TimeSpan) (context: HttpContext) =
         task {
             if
                 HttpProtocol.IsHttp2 context.Request.Protocol
@@ -141,7 +141,7 @@ module HttpBody =
                             stoppingToken context
                         )
 
-                    wait.CancelAfter AdmissionPolicy.refusedBodyWait
+                    wait.CancelAfter limit
 
                     try
                         // The reply stays open meanwhile: WebKit can also lose the text of one that is
