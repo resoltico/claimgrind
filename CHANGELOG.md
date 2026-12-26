@@ -40,6 +40,7 @@
 - "Continue current request" on the accounts list opens the unfinished form on its account's page, with the name, the entries and a working review.
 - The people search and role filter, and unfolded payments and notes of a case, stay when Web checks your access again.
 - A large file refused because the session ended or the page is outdated now shows that reason instead of an unconfirmed result.
+- `attachment add` in the CLI shows why the server refused a large file instead of an uncertain result.
 
 ### Security
 

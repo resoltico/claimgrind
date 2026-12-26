@@ -165,7 +165,8 @@ module RemoteServiceCall =
 
         if unwitnessed first && not settles then first else resent
 
-    let private sendOnce
+    let rec private sendAsking
+        ask
         (client: HttpClient)
         (access: Access)
         frame
@@ -201,7 +202,11 @@ module RemoteServiceCall =
                 )
 
             match upload with
-            | Some bytes -> request.Content <- multipart frame bytes
+            | Some bytes ->
+                request.Content <- multipart frame bytes
+                // The server can refuse from the headers alone; a file on its way would hide why.
+                // HttpClient waits a second at most, because a proxy may never answer the question.
+                request.Headers.ExpectContinue <- Nullable ask
             | None when Api.method endpoint = HttpMethod.Post ->
                 let content = new ByteArrayContent(Frames.inputBytes frame)
                 content.Headers.ContentType <- MediaTypeHeaderValue "application/json"
@@ -215,15 +220,21 @@ module RemoteServiceCall =
                 use! response =
                     client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline)
 
-                let! reply = readResponse frame response deadline
+                if ask && response.StatusCode = HttpStatusCode.ExpectationFailed then
+                    // Something on the way cannot pass the question on, and has acted on nothing.
+                    return! sendAsking false client access frame beforeSend cancelled deadline
+                else
+                    let! reply = readResponse frame response deadline
 
-                match reply.Frame.Result with
-                | FrameResult.Reply _ when
-                    upload.IsSome
-                    && not (access.InstallationId |> Option.exists (fun id -> confirms id response))
-                    ->
-                    return invalid frame, None
-                | _ -> return reply, retryDelay reply response
+                    match reply.Frame.Result with
+                    | FrameResult.Reply _ when
+                        upload.IsSome
+                        && not (
+                            access.InstallationId |> Option.exists (fun id -> confirms id response)
+                        )
+                        ->
+                        return invalid frame, None
+                    | _ -> return reply, retryDelay reply response
             with
             | :? OperationCanceledException when cancelled.IsCancellationRequested ->
                 return
@@ -244,7 +255,14 @@ module RemoteServiceCall =
             use deadline = HttpRequestDeadline.link client cancelled
 
             let send () =
-                sendOnce client access frame beforeSend cancelled deadline.Token
+                sendAsking
+                    (Frames.upload frame).IsSome
+                    client
+                    access
+                    frame
+                    beforeSend
+                    cancelled
+                    deadline.Token
 
             let! first, retry = send ()
 
