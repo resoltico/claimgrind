@@ -26,7 +26,7 @@ import { useEndpointCache } from "../../hooks/EndpointProvider";
 import { parseRoute } from "../../routing/routes";
 import { Dialog } from "../../ui/Dialog";
 import { usePresentation } from "../../presentation/context";
-type Owner = OwnerScope & { credential: string; authorityEpoch?: number };
+type Owner = OwnerScope & { credential: string };
 export type NoteIntent = Readonly<{
   owner: Owner;
   caseId: string;
@@ -42,8 +42,7 @@ type Draft = {
   intent: string | null;
   operationId: string | null;
 };
-const same = (a: Owner, b: Owner) =>
-  sameOwnerScope(a, b) && a.credential === b.credential && a.authorityEpoch === b.authorityEpoch;
+const same = (a: Owner, b: Owner) => sameOwnerScope(a, b) && a.credential === b.credential;
 type State = {
   draft: Draft | null;
   observe: (id: string) => void;

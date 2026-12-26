@@ -602,19 +602,29 @@ const usePeopleOperation = ({ onLockChange, disclosureAvailable = true }: People
 };
 const PeopleEditorPanel = (props: PeoplePanelProps) => {
   const state = usePeopleOperation(props);
-  const [admissionPrincipal, setAdmissionPrincipal] = useState<Principal | null>(null);
+  /** The form opened from an access request, with whom it names until a refusal removes that. */
+  const [admission, setAdmission] = useState<{ principal: Principal | null } | null>(null);
+  const cache = useEndpointCache();
+  useLayoutEffect(
+    () =>
+      cache?.subscribeRefusal(() => {
+        setAdmission((current) => (current === null ? null : { principal: null }));
+      }),
+    [cache],
+  );
   /** Where a form closed because its action was no longer offered. Other places say nothing. */
   const [withdrawnFrom, setWithdrawnFrom] = useState<{ actorId: string | null } | null>(null);
   const { actorId } = state.actor;
   const withdrawn = withdrawnFrom !== null && withdrawnFrom.actorId === actorId;
   const withdraw = useCallback(() => {
     setWithdrawnFrom({ actorId });
+    setAdmission(null);
   }, [actorId]);
   const target = usePeopleTarget(
     state.model,
     state.actor,
     state.available,
-    admissionPrincipal,
+    admission?.principal ?? null,
     withdraw,
   );
   const route = useContentRoute();
@@ -650,7 +660,7 @@ const PeopleEditorPanel = (props: PeoplePanelProps) => {
       editor={{
         active: editorOpen,
         withdrawn,
-        requested: admissionPrincipal !== null,
+        requested: admission !== null,
         withdraw,
         open,
         resume: () => {
@@ -672,7 +682,7 @@ const PeopleEditorPanel = (props: PeoplePanelProps) => {
             (kind === "HUMAN" || kind === "SERVICE") &&
             typeof issuer === "string" &&
             typeof subject === "string";
-          setAdmissionPrincipal(fixed ? { kind, issuer, subject } : null);
+          setAdmission(fixed ? { principal: { kind, issuer, subject } } : null);
           state.model.discard(
             false,
             action.task,

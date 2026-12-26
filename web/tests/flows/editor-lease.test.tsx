@@ -2,6 +2,7 @@ import type { Affordance, HumanDocument, Screen } from "@contracts/client";
 import { onPage } from "../support/page-content";
 import userEvent from "@testing-library/user-event";
 import { type MockInstance, beforeEach, describe, afterEach, expect, it, vi } from "vitest";
+import { operationTask } from "../../src/protocol/taskCatalog";
 import { casePath } from "../../src/routing/routes";
 import { navigate } from "../../src/routing/navigation";
 import { App } from "../../src/shell/App";
@@ -17,12 +18,13 @@ import {
 } from "../support/case-document.fixtures";
 import { activeRequester, requesterLinks } from "../support/human-requester.fixtures";
 import { workBasis } from "../support/inputs";
+import { queryReviewConfirm, waitForReviewConfirm } from "../support/review-controls";
+import { withReviewContext } from "../support/review-context.fixtures";
 import { leaseClock } from "../support/lease-clock";
 import { act, fireEvent, within } from "@testing-library/react";
 import { render, screen, waitFor } from "../support/presentation-test-support";
 import { Openings } from "../../src/operation/opening";
 import { humanReviewEnvelope } from "../support/human-review-response.fixtures";
-import { queryReviewConfirm, waitForReviewConfirm } from "../support/review-controls";
 import {
   endpointResponse,
   operationRequest,
@@ -104,7 +106,8 @@ const list = (view: Screen): HumanDocument => ({
   disclosure: "CURRENT",
 });
 
-type Server = "CURRENT" | "REFUSED" | "ERASED" | "SILENT" | "HELD";
+/** ACCESS answers only what the requester may do and holds every other reply. */
+type Server = "CURRENT" | "REFUSED" | "ERASED" | "SILENT" | "HELD" | "ACCESS";
 let server: Server;
 /** One view the server refuses while it answers the others. */
 let refusedView: string | null;
@@ -118,6 +121,8 @@ let caseRevision: number | null;
 let entryOffered: boolean;
 /** Whether the case still accepts work. */
 let workOffered: boolean;
+/** Counts the changes of what the requester may do. */
+let authorityVersion: number;
 /** Ends when the test lets the held replies go. */
 let held: PromiseWithResolvers<undefined>;
 const refused = {
@@ -185,7 +190,7 @@ const person = (): HumanDocument => ({
   actions: offered ? [rename(offeredName, accountRevision)] : [],
 });
 const answers: Record<string, () => unknown> = {
-  context: () => succeeded(requester),
+  context: () => succeeded({ ...requester, subject: { ...requester.subject, authorityVersion } }),
   "work.views": () => succeeded(workViewsDocument()),
   "case.get": () => {
     if (server === "ERASED") {
@@ -232,6 +237,7 @@ beforeEach(() => {
   caseRevision = null;
   entryOffered = true;
   workOffered = true;
+  authorityVersion = 1;
   held = Promise.withResolvers();
   vi.stubGlobal(
     "fetch",
@@ -250,7 +256,9 @@ beforeEach(() => {
           ? refused
           : answer();
       const reply = () => endpointResponse(endpoint, { representation: "HUMAN", outcome });
-      return server === "HELD" ? held.promise.then(reply) : Promise.resolve(reply());
+      return server === "HELD" || (server === "ACCESS" && endpoint !== "context")
+        ? held.promise.then(reply)
+        : Promise.resolve(reply());
     }),
   );
 });
@@ -932,6 +940,288 @@ describe("the form of an account after another view was refused", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
     await screen.findByText("1 account shown");
     expect(contact()).not.toBeInTheDocument();
+  });
+});
+
+it.each(editors)(
+  "keeps what the person typed in the $editor editor when their own access changed",
+  async (row) => {
+    const clock = leaseClock();
+    await openEditor(row);
+    const own = "Typed before the change";
+    const { name } = textField() as HTMLInputElement;
+    const field = () => document.querySelector(`[role="dialog"] [name="${name}"]`);
+    await userEvent.clear(field()!);
+    await userEvent.type(field()!, own);
+    authorityVersion = 2;
+    clock.pass(12_500);
+    await waitFor(
+      () => {
+        expect(
+          vi
+            .mocked(globalThis.fetch)
+            .mock.calls.filter(([address]) => requestAddress(address) === "/api/context").length,
+        ).toBeGreaterThan(1);
+      },
+      { timeout: beforeDeadline },
+    );
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 300);
+      });
+    });
+    await waitFor(() => {
+      expect(field()).toHaveValue(own);
+      expect(field()).toBeEnabled();
+    });
+  },
+);
+
+describe("a change of the requester's own access", () => {
+  const changeAccess = (clock: ReturnType<typeof leaseClock>, next: Server) => {
+    authorityVersion += 1;
+    server = next;
+    clock.pass(12_500);
+  };
+  const answerAll = () => {
+    server = "CURRENT";
+    held.resolve(undefined);
+  };
+  const asked = (endpoint: string) =>
+    vi
+      .mocked(globalThis.fetch)
+      .mock.calls.filter(([address]) => requestAddress(address) === `/api/${endpoint}`).length;
+
+  it("shows nothing that was read before it, also on pages that were left", async () => {
+    const clock = leaseClock();
+    navigate("/cases?view=ALL", true);
+    render(<Dashboard />);
+    await screen.findByText(`${fact} row`, {}, opening);
+    act(() => {
+      navigate(casePath(caseId));
+    });
+    await screen.findByRole("button", { name: "Edit handling summary" }, opening);
+    const before = asked("case.list");
+    changeAccess(clock, "ACCESS");
+    // Long before the deadline, and with no other answer yet.
+    await factLeaves(beforeDeadline);
+    act(() => {
+      navigate("/cases?view=ALL");
+    });
+    await waitFor(() => {
+      expect(asked("case.list")).toBeGreaterThan(before);
+    });
+    expect(onPage()).not.toContain(fact);
+    answerAll();
+    await screen.findByText(`${fact} row`);
+  });
+
+  it.each(editors)(
+    "closes the $editor editor and says why when its item is no longer readable",
+    async (row) => {
+      const clock = leaseClock();
+      await openEditor(row);
+      await userEvent.type(textField(), " and more");
+      changeAccess(clock, "REFUSED");
+      await waitFor(
+        () => {
+          expect(document.querySelector("form.operation-form")).toBeNull();
+          expect(onPage()).not.toContain(fact);
+        },
+        { timeout: beforeDeadline },
+      );
+      await waitFor(() => {
+        expect(screen.getAllByRole("alert").map(({ textContent }) => textContent)).toEqual(
+          expect.arrayContaining([
+            expect.stringMatching(/unavailable|you do not have access to it/iu),
+          ]),
+        );
+      });
+      expect(screen.queryByRole("button", { name: "Review changes" })).toBeNull();
+    },
+  );
+
+  it("closes the form of an access request that is no longer readable", async () => {
+    const clock = leaseClock();
+    navigate("/people", true);
+    render(<Dashboard />);
+    const requests = await screen.findByRole("region", { name: "Access requests" }, opening);
+    await userEvent.click(await within(requests).findByRole("button", { name: /Add/u }, opening));
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: /^Name/u })).toHaveValue(fact);
+    }, opening);
+    changeAccess(clock, "REFUSED");
+    await waitFor(
+      () => {
+        expect(document.querySelector("form.operation-form")).toBeNull();
+        expect(onPage()).not.toContain(fact);
+        expect(onPage()).not.toContain("requesting-subject");
+      },
+      { timeout: beforeDeadline },
+    );
+    expect(screen.getAllByRole("alert").map(({ textContent }) => textContent)).toEqual(
+      expect.arrayContaining([expect.stringMatching(/unavailable|you do not have access to it/iu)]),
+    );
+  });
+
+  it("keeps the workspace for the same person and starts a new one for another", async () => {
+    const clock = leaseClock();
+    navigate(casePath(caseId), true);
+    render(<Dashboard />);
+    await screen.findByRole("button", { name: "Edit handling summary" }, opening);
+    const workspace = document.querySelector(".workspace-shell")!;
+    changeAccess(clock, "CURRENT");
+    await waitFor(() => {
+      expect(asked("context")).toBeGreaterThan(1);
+    });
+    await screen.findByRole("button", { name: "Edit handling summary" });
+    expect(document.querySelector(".workspace-shell")).toBe(workspace);
+    const answer = answers["context"]!;
+    answers["context"] = () =>
+      succeeded({
+        ...requester,
+        subject: { ...requester.subject, actorId: "40000000-0000-4000-8000-000000000004" },
+      });
+    try {
+      clock.pass(12_500);
+      await waitFor(() => {
+        expect(workspace.isConnected).toBe(false);
+      });
+    } finally {
+      answers["context"] = answer;
+    }
+  });
+
+  describe("under an open review", () => {
+    const reviewed = "PRIVATE-REVIEWED-FACT";
+    const review = () => ({
+      kind: "REVIEWED",
+      review: withReviewContext({
+        document: {
+          screen: { regions: [] },
+          subject: {
+            kind: "REVIEW",
+            confirmation: { kind: "ACKNOWLEDGEMENT" },
+            consequence: operationTask("case.amendRegistration").consequence,
+          },
+          actions: [operationAffordance("case.amendRegistration", amend.binding, {}, [])],
+          links: [],
+          history: null,
+          nextCursor: null,
+          basis,
+          disclosure: "CURRENT",
+        },
+        presentation: {
+          changes: [
+            {
+              key: "responsibleActor",
+              labelId: "field.responsibleActor.label",
+              before: { kind: "TEXT", value: reviewed },
+              after: { kind: "TEXT", value: "" },
+            },
+          ],
+        },
+      }),
+    });
+    afterEach(() => {
+      delete answers["operation.preview"];
+    });
+    const openReview = async () => {
+      answers["operation.preview"] = review;
+      await openEditor(editors[0]!);
+      await userEvent.type(textField(), " and more");
+      await userEvent.click(screen.getByRole("button", { name: "Review changes" }));
+      await screen.findByText(reviewed);
+      expect(queryReviewConfirm()).not.toBeNull();
+    };
+
+    const change = async (next: Server) => {
+      const clock = leaseClock();
+      await openReview();
+      expect(asked("operation.preview")).toBe(1);
+      changeAccess(clock, next);
+      await waitFor(
+        () => {
+          expect(onPage()).not.toContain(reviewed);
+          expect(queryReviewConfirm()).toBeNull();
+        },
+        { timeout: beforeDeadline },
+      );
+    };
+    const reviewAgain = async () => {
+      await waitFor(() => {
+        expect(screen.getByDisplayValue(`${fact} and more`)).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Review changes" })).toBeEnabled();
+      });
+      expect(onPage()).not.toContain(reviewed);
+      await userEvent.click(screen.getByRole("button", { name: "Review changes" }));
+      await waitFor(() => {
+        expect(asked("operation.preview")).toBe(2);
+      });
+    };
+
+    it("offers a confirmation only after the person had it reviewed again", async () => {
+      await change("ACCESS");
+      answerAll();
+      await reviewAgain();
+      await screen.findByText(reviewed);
+      expect(queryReviewConfirm()).not.toBeNull();
+      expect(asked("operation.execute")).toBe(0);
+    });
+
+    it("offers none when the new access does not cover it", async () => {
+      await change("CURRENT");
+      refusedView = "operation.preview";
+      await reviewAgain();
+      await screen.findByRole("alert");
+      expect(queryReviewConfirm()).toBeNull();
+      expect(onPage()).not.toContain(reviewed);
+      expect(asked("operation.execute")).toBe(0);
+    });
+  });
+
+  it("keeps the note that the person is writing on the case", async () => {
+    const answer = answers["case.get"]!;
+    const addNote = operationAffordance("note.add", { kind: "NOTE", target }, {}, [
+      "input:noteText",
+    ]);
+    answers["case.get"] = () =>
+      succeeded(
+        caseDocumentInput(
+          { actions: [...currentCase.actions, addNote] },
+          {
+            regions: [
+              ...caseIdentityScreen.regions,
+              {
+                role: "NOTES",
+                titleId: "section.notes.label",
+                count: { kind: "notes", value: 0 },
+                content: { kind: "TABLE", columns: [], rows: [] },
+              },
+            ],
+          },
+        ),
+      );
+    try {
+      const clock = leaseClock();
+      navigate(casePath(caseId), true);
+      render(<Dashboard />);
+      const note = () => screen.queryByRole("textbox", { name: "Note" });
+      await waitFor(() => {
+        expect(note()).not.toBeNull();
+      }, opening);
+      await userEvent.type(note()!, "Own note");
+      const before = asked("case.get");
+      changeAccess(clock, "CURRENT");
+      await waitFor(() => {
+        expect(asked("case.get")).toBeGreaterThan(before);
+      });
+      await waitFor(() => {
+        expect(note()).toHaveValue("Own note");
+      });
+    } finally {
+      answers["case.get"] = answer;
+    }
   });
 });
 

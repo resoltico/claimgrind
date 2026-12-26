@@ -463,8 +463,8 @@ const WorkspaceRoute = ({
 );
 type WorkspaceOwner = OwnerScope & {
   credential: string;
-  authorityVersion: number | null;
-  authorityEpoch: number;
+  /** Counts the people this window has worked for. Each starts with an empty workspace. */
+  workspace: number;
 };
 const BusinessDateNotice = ({ date, refresh }: { date: string; refresh: () => void }) => {
   const p = usePresentation();
@@ -478,26 +478,21 @@ const BusinessDateNotice = ({ date, refresh }: { date: string; refresh: () => vo
   );
 };
 
-const nextAuthorityEpoch = (owner: WorkspaceOwner | null, requester: ActiveRequester) =>
-  owner === null
-    ? 0
-    : owner.authorityEpoch +
-      Number(
-        owner.actorId === requester.subject.actorId &&
-          owner.installationId === requester.subject.installationId &&
-          owner.authorityVersion !== requester.subject.authorityVersion,
-      );
+const worksForAnother = (owner: WorkspaceOwner | null, requester: ActiveRequester | null) =>
+  owner !== null &&
+  requester !== null &&
+  (owner.actorId !== requester.subject.actorId ||
+    owner.installationId !== requester.subject.installationId);
 
 const useVerifiedWorkspaceOwner = (requester: ActiveRequester | null) => {
   const { state: session } = useSessionContext();
   const [owner, setOwner] = useState<WorkspaceOwner | null>(null);
+  const anotherPerson = worksForAnother(owner, requester);
   if (
     requester !== null &&
     session.kind === "authenticated" &&
     (owner === null ||
-      owner.actorId !== requester.subject.actorId ||
-      owner.installationId !== requester.subject.installationId ||
-      owner.authorityVersion !== requester.subject.authorityVersion ||
+      anotherPerson ||
       owner.sessionEpoch !== session.epoch ||
       owner.credential !== session.token)
   ) {
@@ -507,11 +502,10 @@ const useVerifiedWorkspaceOwner = (requester: ActiveRequester | null) => {
       installationId: requester.subject.installationId,
       sessionEpoch: session.epoch,
       credential: session.token,
-      authorityVersion: requester.subject.authorityVersion,
-      authorityEpoch: nextAuthorityEpoch(owner, requester),
+      workspace: owner === null ? 0 : owner.workspace + Number(anotherPerson),
     });
   }
-  return { owner, session };
+  return { owner, session, workspace: owner?.workspace ?? 0 };
 };
 const WorkspacePresence = ({
   inactive,
@@ -575,35 +569,12 @@ const requesterTasks = (requester: ActiveRequester | null): ReadonlyArray<TaskId
       ];
 const inactiveRequester = (requester: RequesterDocument | null) =>
   requester?.subject.state === "ACTIVE" ? null : requester;
-const useWorkspaceDraftScope = (
-  owner: WorkspaceOwner | null,
-  route: Route,
-  cache: ReturnType<typeof useEndpointCache>,
-) => {
-  const authorityEpoch = owner?.authorityEpoch ?? 0;
-  const caseEditor = route.screen === "caseAct";
-  const [scope, setScope] = useState(authorityEpoch);
-  if (!caseEditor && scope !== authorityEpoch) {
-    setScope(authorityEpoch);
-  }
-  const observed = useRef(authorityEpoch);
-  useLayoutEffect(() => {
-    const changed = observed.current !== authorityEpoch;
-    observed.current = authorityEpoch;
-    if (caseEditor && changed) {
-      cache?.maskDisplay();
-    }
-  }, [authorityEpoch, cache, caseEditor]);
-  // Keep the original reducer and its private basis while fresh access is checked.
-  return caseEditor ? scope : authorityEpoch;
-};
 export const Dashboard = ({ offlineSettings = null }: { offlineSettings?: HTMLElement | null }) => {
   const route = useRoute();
   const { context, requester, actorContext, presentation, views, active, noViews } =
     useWorkspaceAccess(route);
   const cache = useEndpointCache();
-  const { owner, session } = useVerifiedWorkspaceOwner(actorContext);
-  const draftScope = useWorkspaceDraftScope(owner, route, cache);
+  const { owner, session, workspace } = useVerifiedWorkspaceOwner(actorContext);
   const retainedDraft = useContext(SessionDraftContext);
   useLayoutEffect(() => {
     if (retainedDraft === null || requester === null || session.kind !== "authenticated") {
@@ -673,7 +644,7 @@ export const Dashboard = ({ offlineSettings = null }: { offlineSettings?: HTMLEl
   };
   const inactive = inactiveRequester(requester);
   return (
-    <InlineNoteDraftProvider key={draftScope} owner={lockOwner}>
+    <InlineNoteDraftProvider key={workspace} owner={lockOwner}>
       <RequesterContext value={requester}>
         <WorkspacePresence
           inactive={inactive}

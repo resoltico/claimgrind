@@ -87,6 +87,14 @@ const uncertainAdmission = async (page: Page, prepared: { bytes: Buffer; operati
   ).toBeVisible();
 };
 
+const expectNobodysData = async (page: Page) => {
+  await expect(page.locator(".people-rows > tr")).toHaveCount(0);
+  await expect(page.locator(".people-listing .data-table")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: ui("en", "ui.continuePeopleRequest"), exact: true }),
+  ).toHaveCount(0);
+};
+
 const refusedRetry = async (page: Page, bytes: Buffer) => {
   const pending = await pauseJsonReply(page, "operation.execute");
   await page.getByRole("button", { name: ui("en", "ui.retryExact"), exact: true }).click();
@@ -102,21 +110,22 @@ const refusedRetry = async (page: Page, bytes: Buffer) => {
       },
     },
   });
+  // The page is looked at while access is checked and after it, so that no engine sees only one.
+  const checking = await pauseJsonReply(page, "context");
   pending.release();
-  await expect(page.locator(".people-rows > tr")).toHaveCount(0);
-  // Empty rows also occur during revalidation; wait for the revoked view and its data to disappear.
+  await checking.ready;
+  await expectNobodysData(page);
+  checking.release();
   await expect(
     page.locator(
       '.workspace-sidebar nav a[href="/people"], .workspace-mobile-tabs a[href="/people"]',
     ),
   ).toHaveCount(0);
-  await expect(page.locator(".people-listing .data-table")).toHaveCount(0);
+  await expectNobodysData(page);
+  // Whether the change was made is still unknown, so the request comes back and can be sent again.
   await expect(
-    page.getByRole("button", { name: ui("en", "ui.continuePeopleRequest"), exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: ui("en", "ui.retryExact"), exact: true }),
-  ).toHaveCount(0);
+    page.getByRole("dialog").getByRole("button", { name: ui("en", "ui.retryExact"), exact: true }),
+  ).toBeVisible();
 };
 
 const cleanupPeople = async (
@@ -233,7 +242,10 @@ test("people review and uncertainty survive locale changes while refusal clears 
     ownsTemporaryGrant = false;
     await refusedRetry(steward, prepared.bytes);
     expect(writes).toEqual([prepared.bytes.toString("utf8"), prepared.bytes.toString("utf8")]);
-    await expect(steward.locator('section[aria-labelledby="people-title"]')).toHaveCount(0);
+    // The page stays behind the unfinished request, without anyone's data.
+    await expect(
+      steward.locator('section[aria-labelledby="people-title"] .actor-identity'),
+    ).toHaveCount(0);
     await expect(steward.locator("body")).not.toContainText(priorName);
     await expect(steward.locator("body")).not.toContainText(subject);
     await expectAccessible(steward);

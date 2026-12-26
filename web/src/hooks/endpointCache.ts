@@ -138,13 +138,6 @@ const requesterAuthority = (reply: EndpointOutcome | null): string | null => {
       ])
     : null;
 };
-/** Who the reader is, by an answer about the requester; null for every other answer. */
-const readerOf = (reply: EndpointOutcome | null): string | null => {
-  const subject = admittedRead(reply)?.subject;
-  return subject?.kind === "REQUESTER"
-    ? JSON.stringify([subject.installationId, subject.actorId])
-    : null;
-};
 /** Classifies a refresh of facts on screen. Only a server that did not answer lets them stand. */
 export const refreshResult = (result: ApiResult<EndpointOutcome>): RefreshResult => {
   if (previousOutcome(result) !== null) {
@@ -467,16 +460,23 @@ export class EndpointCache {
   repeatsRefusal = (result: ApiResult<EndpointOutcome>): boolean => this.repeated.has(result);
   /** What the page's editors were opened with. */
   readonly openings = new Openings();
-  private reader: string | null = null;
-  /** Another person may take over within the same session. */
-  private observeReader(result: ApiResult<EndpointOutcome>): void {
-    const reader = readerOf(previousOutcome(result));
-    if (reader !== null) {
-      if (this.reader !== null && this.reader !== reader) {
-        this.openings.release();
-      }
-      this.reader = reader;
+  private authority: string | null = null;
+  /**
+   * Whether an answer about the requester shows another person or changed access. Everything else
+   * was then read under access that no longer holds, so it goes. Only this answer is current.
+   */
+  private releasesEarlierAccess(result: ApiResult<EndpointOutcome>): boolean {
+    const authority = requesterAuthority(previousOutcome(result));
+    if (authority === null || authority === this.authority) {
+      return false;
     }
+    const known = this.authority !== null;
+    this.authority = authority;
+    if (known) {
+      this.reportRefusal();
+      this.maskDisplay();
+    }
+    return known;
   }
   /** A refused operation takes the same away as a refused read, and every view is asked again. */
   observeOperationRefusal = (): void => {
@@ -571,10 +571,7 @@ export class EndpointCache {
         // No facts wait for this answer. Only a busy server concerns the other views.
         return isReadBusy(result) ? judged : { kind: "RENEWED" };
       }
-      return judged.kind === "RENEWED" &&
-        requesterAuthority(shown) !== requesterAuthority(previousOutcome(result))
-        ? { kind: "WITHDRAWN" }
-        : judged;
+      return judged;
     };
     // A request already under way, as after an invalidation, answers for this refresh too.
     const result = await (entry.pending ??
@@ -597,14 +594,16 @@ export class EndpointCache {
         return superseded;
       }
       entry.pending = null;
+      let released = false;
       if (isDisclosureRefused(result)) {
         this.observeRefusal(entry.read, result);
       } else if (result.kind === "outcome") {
         this.refusedReads.delete(entry.read);
-        this.observeReader(result);
+        released = this.releasesEarlierAccess(result);
       }
-      const admitted = this.admitsAnswer({ sent, display: generation }) ? result : incomplete();
-      if (admits(admitted)) {
+      const display = released ? this.displayGeneration : generation;
+      const admitted = this.admitsAnswer({ sent, display }) ? result : incomplete();
+      if (released || admits(admitted)) {
         entry.sent = sent;
         this.publish(entry, {
           result: admitted,

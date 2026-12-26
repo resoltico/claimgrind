@@ -19,6 +19,7 @@
 - Pages renew private facts before their 15 seconds end instead of blanking; a failed refresh keeps the rows until then and says so ([details](docs/web-ui.md#lifetime-of-private-views)).
 - An open editor keeps its text, focus and step while access is checked; an open review returns if nothing in it changed ([details](docs/web-ui.md#lifetime-of-private-views)).
 - Confirming a discard while the page checks access no longer opens a form that cannot go on; it waits for the check and keeps the chosen account and action.
+- When a person's own roles change, an open form keeps what was typed or closes with a reason; before, most forms closed without a word ([details](docs/web-ui.md#lifetime-of-private-views)).
 - "Continue current request" on the accounts list opens the unfinished form on its account's page, with the name, the entries and a working review.
 
 ### Contributors

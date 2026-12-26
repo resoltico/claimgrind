@@ -126,13 +126,14 @@ The reason a command was refused can name facts of the case, such as the state i
 shown as long as the case is. A mask hides it, renewed access to the case brings it back, and a
 refused read, an erasure or another requester removes it.
 
-An open editor stays open while the page is masked: its draft, step, focus and caret stay as they are.
-The form shows only what the person entered. A prefilled field that nobody touched is empty and
-read-only until access is confirmed. The form keeps its height and scroll position. Once someone has typed in a prefilled field, its text is their
-draft. **It stays on screen during a mask with whatever private fact it began with**, also if it is
-typed back to its original value. Nothing starts from a masked form, and hidden values reach neither
-a request, a message nor the stored draft. A request already under way goes on. While the name
-of a chosen person is hidden, the picker shows "Account" instead.
+An open editor stays open while the page is masked: its draft, step, focus and caret stay as they
+are. The form shows only what the person entered. A prefilled field that nobody touched is empty and
+read-only until access is confirmed. The form keeps its height and scroll position. Once someone has
+typed in a prefilled field, its text is their draft. **It stays on screen during a mask with
+whatever private fact it began with**, also if it is typed back to its original value. Nothing
+starts from a masked form, and hidden values reach neither a request, a message nor the stored
+draft. A request already under way goes on. While the name of a chosen person is hidden, the picker
+shows "Account" instead.
 
 While masked, the page keeps the facts of an open editor in memory. They leave it when access is refused,
 to a view or to a request of the form itself, when the case is erased, and when the session ends or another requester signs in, also in a hidden page. What the
@@ -149,6 +150,11 @@ the server refuses the review and the person chooses to go on from the latest ac
 on with what the requester may do now, or stays read-only until the person discards it. What was typed is lost in a
 form opened from an access request, which closes after any refusal, and in an account's form when the list of accounts
 itself is refused.
+
+When the requester's own roles change, everything that was read before leaves the page at once, also on pages that
+were left, and is asked for again. An open form follows the same rules as after a refusal: it goes on with what the
+person entered if the action is still offered, or closes and says why. A review made before the change does not
+return; the person asks for it again. Another person, or a new session, starts with an empty workspace.
 
 The mask covers the page. It covers neither the address nor the browser's history. An address names its page by
 the identifier of the case, person or reminder, and may hold search text and filters.

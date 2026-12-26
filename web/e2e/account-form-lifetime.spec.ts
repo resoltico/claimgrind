@@ -100,6 +100,107 @@ test("an account's form names the account from its first step and goes on from t
   });
 });
 
+test("an account's form goes on after a refusal only with a current control for that account @engine", async ({
+  page: owner,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  if (baseURL === undefined) {
+    throw Error("Expected the published workspace origin.");
+  }
+  await openAuthenticated(owner);
+  const account = await register(owner);
+  const inventory = await syntheticPrincipals();
+  const second = await selectedActor(owner, {
+    kind: "HUMAN",
+    issuer: inventory.issuer,
+    subject: inventory.stewardSubject,
+  });
+  let readsCases = true;
+  let isOwner = false;
+  const setRole = async (role: "OWNER" | "DATA_STEWARD", active: boolean) => {
+    await applyPeople(owner, {
+      operationId: operationId(),
+      task: active ? "people.grant" : "people.revoke",
+      binding: await reviewedPeopleBinding(owner, second),
+      inputs: { "input:role": role, "input:scope": { kind: "INSTALLATION" } },
+    });
+    if (role === "OWNER") {
+      isOwner = active;
+    } else {
+      readsCases = active;
+    }
+  };
+  const cookies = await authenticateSteward(browser, baseURL);
+  const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
+  try {
+    await setRole("OWNER", true);
+    const page = await context.newPage();
+    await openAuthenticated(page, "Cases", cookies);
+    await page.goto(`/people/${account.actorId}`);
+    const form = await act(page, "Update profile");
+    const contact = form.getByRole("textbox", { name: "Contact details", exact: true });
+    await expect(contact).toHaveValue("before@example.test");
+    await contact.fill("typed@example.test");
+    const sent = commands(page);
+
+    // The second person loses the cases, and a colleague changes the same field of the account.
+    const cases = page.locator('nav a[href="/cases"]');
+    await expect(cases).toHaveCount(1);
+    await setRole("DATA_STEWARD", false);
+    const opened = await reviewedPeopleBinding(owner, account.actorId);
+    await applyPeople(owner, {
+      operationId: operationId(),
+      task: "people.setProfile",
+      binding: opened,
+      inputs: {
+        "input:profile.displayName": account.name,
+        "input:profile.contact": "colleague@example.test",
+      },
+    });
+    await page.bringToFront();
+    await expect(cases).toHaveCount(0, { timeout: 22_000 });
+    await expect(contact).toHaveValue("typed@example.test");
+    await setRole("DATA_STEWARD", true);
+    const changed = await reviewedPeopleBinding(owner, account.actorId);
+    expect(changed.expectedRevision).toBeGreaterThan(opened.expectedRevision);
+    await page.bringToFront();
+    await expect(cases).toHaveCount(1, { timeout: 22_000 });
+    await expect(contact).toHaveValue("typed@example.test");
+    await expect(contact).toBeEditable();
+    await expect(form.locator(".ui-dialog-header")).toContainText(account.name);
+
+    // The person is told, and goes on only by their own choice.
+    await form.getByRole("button", { name: "Review changes", exact: true }).click();
+    await expect(form).toContainText("This account changed since your review.");
+    expect(sent.map(({ endpoint, body }) => [endpoint, body.binding])).toEqual([
+      ["operation.preview", opened],
+    ]);
+    await form.getByRole("button", { name: "Review against latest", exact: true }).click();
+    await expect(form).not.toContainText("This account changed since your review.");
+    await expect(contact).toHaveValue("typed@example.test");
+    await form.getByRole("button", { name: "Review changes", exact: true }).click();
+    // The review shows the colleague's value beside the person's own.
+    await expect(form.locator("button[data-confirm-operation]")).toBeVisible();
+    await expect(form).toContainText("colleague@example.test");
+    await expect(form).toContainText("typed@example.test");
+    expect(await confirm(page)).toBe("ACCEPTED");
+    expect(sent.at(-1)).toMatchObject({
+      endpoint: "operation.execute",
+      body: { task: "people.setProfile", binding: changed },
+    });
+  } finally {
+    await context.close();
+    if (!readsCases) {
+      await setRole("DATA_STEWARD", true);
+    }
+    if (isOwner) {
+      await setRole("OWNER", false);
+    }
+  }
+});
+
 test("an account's form leaves with access to the accounts and opens anew once it is granted again @engine", async ({
   page: owner,
   browser,

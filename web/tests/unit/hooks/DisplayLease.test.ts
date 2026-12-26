@@ -224,7 +224,7 @@ describe("the refresh", () => {
         subject: { ...activeRequester.subject, authorityVersion: 999 },
       }),
     ],
-  ])("masks every view at once after %s", async (_name, reply) => {
+  ])("masks every other view at once after %s", async (name, reply) => {
     const cache = new EndpointCache();
     const other = await show(cache, "case");
     const context = await show(cache, "context", [answered(), reply], true);
@@ -232,7 +232,8 @@ describe("the refresh", () => {
     await cache.revalidate();
     expect(cache.display()).toBeGreaterThan(display);
     expect(other.shown()).toBe(false);
-    expect(context.shown()).toBe(false);
+    // The answer that shows the change was read under the new access. It alone stays.
+    expect(context.shown()).toBe(name !== "a refusal");
     expect(other.request).toHaveBeenCalledTimes(1);
   });
 
