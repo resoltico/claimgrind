@@ -489,5 +489,25 @@ class AdvisoryTests(unittest.TestCase):
         )
 
 
+def limits_inside_a_group(configuration):
+    """Name the update entries whose own limit makes GitHub refuse the whole Dependabot file."""
+    entries = re.split(r"(?m)^  - package-ecosystem: ", configuration)[1:]
+    return [
+        entry.split("\n", 1)[0] for entry in entries
+        if "\n    multi-ecosystem-group:" in entry and "\n    open-pull-requests-limit:" in entry
+    ]
+
+
+class DependabotTests(unittest.TestCase):
+    def test_only_the_group_limits_its_pull_requests(self):
+        # GitHub shows a refused file only on the repository's Dependabot page, and updates just stop.
+        configuration = (Path(__file__).parents[1] / ".github/dependabot.yml").read_text()
+        self.assertEqual(limits_inside_a_group(configuration), [])
+        membership = "    multi-ecosystem-group: dotnet\n"
+        self.assertEqual(configuration.count(membership), 3)
+        broken = configuration.replace(membership, membership + "    open-pull-requests-limit: 5\n", 1)
+        self.assertEqual(limits_inside_a_group(broken), ["nuget"])
+
+
 if __name__ == "__main__":
     unittest.main()
