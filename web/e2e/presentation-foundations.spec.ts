@@ -749,7 +749,6 @@ test("renders core view ordering, counts and row semantics without reconstructin
     {
       limit: 50,
       view: "NEEDS_ATTENTION",
-      consistentSnapshot: true,
     },
   ]);
   await expectAccessible(page);
@@ -965,13 +964,11 @@ test("reminder views keep URL state and leave implicit state predicates to the c
       view: "COMPLETED",
       text: "literal",
       limit: 50,
-      consistentSnapshot: true,
     },
     {
       view: "PENDING",
       text: "literal",
       limit: 50,
-      consistentSnapshot: true,
     },
   ]);
   await expect(filter).toHaveValue("unsubmitted filter");
@@ -2779,7 +2776,6 @@ test("People uses core roles and state without row reads and forwards known-zero
   expect(listInputs).toEqual([
     {
       limit: 50,
-      consistentSnapshot: true,
       view: "ALL",
       status: ["OPENED"],
       lifecycle: ["ACTIVE"],

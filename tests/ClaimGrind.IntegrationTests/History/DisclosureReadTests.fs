@@ -166,7 +166,7 @@ let private disclosureReads (database: PostgresFixture.Database) =
                 Service.list
                     owner
                     {
-                        ConsistentSnapshot = None
+                        Traversal = None
                         Filter = CaseListFilter.create [] [] [] text (Some CaseListOrder.Reference)
                         Page = { AfterCursor = None; Limit = 5 }
                     }
@@ -369,7 +369,7 @@ let private disclosureReads (database: PostgresFixture.Database) =
             Service.list
                 owner
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Filter = CaseListFilter.empty
                     Page = { Limit = 1; AfterCursor = None }
                 }

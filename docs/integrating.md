@@ -166,14 +166,29 @@ and account captions. On `TRAVERSAL_CHANGED`, restart from the first page. Conti
 belong to the build and installation that issued them.
 Case and reminder list pages carry `viewCounts` in DATA and a `VIEW_COUNTS` region in HUMAN;
 the counts ignore the search text, as [work view counts](#work-view-counts) describes.
-Rows and counts come from one authorized read before paging. Set `consistentSnapshot: true` to
-bind a continuation to the observed register state, as the Web queues do. A register write
-between pages requires a restart in this mode. Ordinary list traversals show current authorized
-values for fields outside their membership and order witness. Timeline and people history traverse immutable accepting positions and apply current
-disclosure on every read. The access-request inbox binds its continuation to the authorized
+Rows and counts come from one authorized read before paging. Continued pages show current authorized
+values for fields outside their membership and order. Timeline and people history traverse
+immutable accepting positions and apply current disclosure on every read. The access-request inbox binds its continuation to the authorized
 requester and the unexpired membership and last-seen order. A refresh that moves a requester,
 a new or dismissed request, or expiry that changes membership returns `TRAVERSAL_CHANGED`.
-Use Try again in Web or start the CLI traversal without the cursor.
+Start the traversal again without the cursor.
+
+`traversal` chooses what a continued case list, reminder list or access-request inbox does when it
+changed since its first page:
+
+- `END_ON_CHANGE`, the default, returns `TRAVERSAL_CHANGED`, so the pages you collected always belong
+  together. Use it to read a whole list.
+- `KEEP_POSITION` returns the page that now follows the position in the cursor, also when the row at
+  that position moved or is gone. Use it to show one page and to read that page again. `listChanged`
+  is then `true`, and stays so on later pages. It means that the membership or order of the list, as
+  the requester may see it, has changed since the first page was read. A write that changes neither
+  is not reported, and rows hidden from the requester never count. A first page always has `false`.
+
+Both modes refuse the same cursors: those of the other mode, of another requester, filter or order,
+and of another business date, which returns `TRAVERSAL_CHANGED`. Access is checked on every page.
+
+A cursor is sealed, so only the server can read the position in it: for cases the order's date and the
+reference, for reminders the due date and ID, for access requests the time and identity last shown.
 
 The people directory orders by immutable account ID. Grants order by role and scope, and case
 lookups use immutable IDs. These remain live selections for choosing a currently eligible item.
@@ -798,8 +813,7 @@ A completed traversal requires an admitted final page. The completion claim is l
 to the page release cuts. Facts that change after the final cut belong to a later observation.
 CLI `--all --format csv` keeps bytes already written to stdout and exits nonzero with an
 incomplete-export notice on stderr if a later page fails. Use a fresh traversal to replace
-those bytes. `--consistent-snapshot` is available for indicated text and JSON commands.
-Combining it with CSV is a usage error. Web requests a bounded download and validates the
+those bytes. `--traversal` is for text and JSON; combining it with CSV is a usage error. Web requests a bounded download and validates the
 complete body and owner scope before creating a Blob.
 
 ## CLI use

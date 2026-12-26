@@ -14,5 +14,7 @@ type ReminderPage =
         Basis: WorkDateBasis
         Items: ReminderReadModel list
         NextCursor: string option
+        /// The list changed, as `ListTraversal` defines it. Always false on a first page.
+        ListChanged: bool
         ViewCounts: ReminderViewCount list
     }

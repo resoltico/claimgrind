@@ -188,7 +188,7 @@ let private monthReporting (database: PostgresFixture.Database) =
             Service.list
                 owner
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Filter = filters
                     Page = { AfterCursor = None; Limit = 20 }
                 }
@@ -216,7 +216,7 @@ let private monthReporting (database: PostgresFixture.Database) =
             Service.list
                 owner
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Filter = received
                     Page = { AfterCursor = None; Limit = 20 }
                 }
@@ -871,7 +871,7 @@ let private caseExportWitnessWork (database: PostgresFixture.Database) =
 
         let nextPage after =
             ScopedTraversal.pageByGeneration
-                false
+                ListTraversal.EndOnChange
                 (Some selection)
                 export
                 "qualification-case-export"
@@ -887,7 +887,7 @@ let private caseExportWitnessWork (database: PostgresFixture.Database) =
                 after
 
         let! first = nextPage None
-        let cursor = first |> Result.defaultWith (string >> failtest) |> snd
+        let cursor = first |> Result.defaultWith (string >> failtest) |> _.Next
 
         for _ in 1..10 do
             let! subsequent = nextPage cursor
@@ -934,7 +934,7 @@ let private maximumEnvelope (database: PostgresFixture.Database) =
                 "qualification-envelope"
                 capacity
                 actor
-                None
+                (DateOnly(2026, 3, 8))
                 Ok
                 (fun value -> value)
                 (fun () ->
@@ -947,17 +947,17 @@ let private maximumEnvelope (database: PostgresFixture.Database) =
                 (fun () -> System.Threading.Tasks.Task.FromResult "w")
                 (fun _ _ -> System.Threading.Tasks.Task.FromResult(String('a', length)))
                 false
-                false
+                ListTraversal.EndOnChange
                 None
                 Some
                 None
 
         // Independent byte calculation: 24,576 total bytes encode to 32,768 base64url
-        // characters. The authenticated header uses 76 bytes and the traversal metadata 44.
-        let! result = emit 24456
+        // characters. The authenticated header uses 76 bytes and the traversal metadata 54.
+        let! result = emit 24446
 
         let continuation =
-            result |> Result.defaultWith (string >> failtest) |> snd |> Option.get
+            result |> Result.defaultWith (string >> failtest) |> _.Next |> Option.get
 
         Expect.equal
             continuation.Length
@@ -965,7 +965,12 @@ let private maximumEnvelope (database: PostgresFixture.Database) =
             "The actual encrypted continuation reaches the published outer limit"
 
         let request cursor =
-            Api.peopleRequests.Input.Write { AfterCursor = Some cursor; Limit = 1 }
+            Api.peopleRequests.Input.Write
+                {
+                    AfterCursor = Some cursor
+                    Limit = 1
+                    Traversal = None
+                }
 
         Expect.isOk
             (Api.peopleRequests.Input.Read "$" (request continuation))
@@ -976,6 +981,7 @@ let private maximumEnvelope (database: PostgresFixture.Database) =
                 Basis = ServiceContext.basis (core database.Fixture database.Fixture.Owner) stamp
                 Items = []
                 NextCursor = Some continuation
+                ListChanged = false
             }
 
         let admit (codec: Codec<_>) value = codec.Read "$" (codec.Write value)
@@ -1025,7 +1031,7 @@ let private maximumEnvelope (database: PostgresFixture.Database) =
         let mutable refused = false
 
         try
-            let! _ = emit 24457
+            let! _ = emit 24447
             ()
         with :? RecordCorruptException ->
             refused <- true
@@ -1141,7 +1147,7 @@ let private contributionReconciliation (database: PostgresFixture.Database) =
                 Service.list
                     observation
                     {
-                        ConsistentSnapshot = None
+                        Traversal = None
                         Filter = CaseListFilter.empty<string>
                         Page = { Limit = 1; AfterCursor = cursor }
                     }

@@ -127,7 +127,7 @@ let private qualify () =
                     Service.list
                         actor
                         {
-                            ConsistentSnapshot = None
+                            Traversal = None
                             Page = { AfterCursor = None; Limit = 50 }
                             Filter = CaseListFilter.empty
                         }

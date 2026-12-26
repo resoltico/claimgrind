@@ -298,7 +298,15 @@ let internal lifecycle fixture =
             (DisplayName.Named(PartyName.parse profile.DisplayName |> required))
             "Current names come from the authored profile"
 
-        let! requests = Service.accessRequests owner { AfterCursor = None; Limit = 50 } token
+        let! requests =
+            Service.accessRequests
+                owner
+                {
+                    AfterCursor = None
+                    Limit = 50
+                    Traversal = None
+                }
+                token
 
         Expect.isFalse
             ((successful requests).Items
@@ -620,7 +628,15 @@ let internal atomicWrites fixture =
         let! _ =
             Service.requestAccess (core fixture target |> Service.withClaims hints) () token
 
-        let! pending = Service.accessRequests owner { AfterCursor = None; Limit = 50 } token
+        let! pending =
+            Service.accessRequests
+                owner
+                {
+                    AfterCursor = None
+                    Limit = 50
+                    Traversal = None
+                }
+                token
 
         let original =
             (successful pending).Items |> List.find (fun value -> value.Principal = target)
@@ -736,7 +752,15 @@ let internal atomicWrites fixture =
                 (required absent).Actor
                 "No identity, profile or grant projection survives rollback"
 
-            let! waiting = Service.accessRequests owner { AfterCursor = None; Limit = 50 } token
+            let! waiting =
+                Service.accessRequests
+                    owner
+                    {
+                        AfterCursor = None
+                        Limit = 50
+                        Traversal = None
+                    }
+                    token
 
             let retained =
                 (successful waiting).Items |> List.find (fun value -> value.Principal = target)

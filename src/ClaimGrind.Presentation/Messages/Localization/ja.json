@@ -5904,14 +5904,29 @@
     "source": "c7f09f79feec",
     "machineMade": true
   },
-  "input.consistentSnapshot.label": {
-    "text": "同じ台帳の状態を維持",
-    "source": "1eee71db4a0b",
+  "input.traversal.label": {
+    "text": "一覧が変わったとき",
+    "source": "c06247305c98",
     "machineMade": true
   },
-  "input.consistentSnapshot.rule": {
-    "text": "追加の読み込み中に台帳が変更された場合は、最初のページからやり直してください。",
-    "source": "6a6641f6f2ee",
+  "input.traversal.rule": {
+    "text": "最初のページの後に一覧が変わった場合の、以降のページの動作を選択します。指定しない場合は終了し、最初からやり直します。",
+    "source": "b288ea1dca98",
+    "machineMade": true
+  },
+  "listTraversal.END_ON_CHANGE.label": {
+    "text": "最初のページからやり直す",
+    "source": "7e234e2758e7",
+    "machineMade": true
+  },
+  "listTraversal.KEEP_POSITION.label": {
+    "text": "同じ位置から続ける",
+    "source": "a680bdae28ff",
+    "machineMade": true
+  },
+  "notice.listChanged": {
+    "text": "この一覧は変更されました。",
+    "source": "7f5646f2bf06",
     "machineMade": true
   },
   "label.review.exactInstruction": {

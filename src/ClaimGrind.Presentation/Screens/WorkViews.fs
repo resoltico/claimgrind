@@ -51,7 +51,7 @@ module WorkViewsScreen =
 
         Link.CaseList
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 Page =
                     {
                         AfterCursor = None

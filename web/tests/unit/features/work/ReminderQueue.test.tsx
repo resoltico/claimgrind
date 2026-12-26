@@ -36,7 +36,6 @@ it("selects the first core view and changes views without adding hidden state pr
   });
   expect(reads.mock.calls[0]?.[1]).toEqual({
     view: "PENDING",
-    consistentSnapshot: true,
     text: "literal",
     limit: 50,
   });
@@ -48,7 +47,6 @@ it("selects the first core view and changes views without adding hidden state pr
   });
   expect(reads.mock.calls[1]?.[1]).toEqual({
     view: "COMPLETED",
-    consistentSnapshot: true,
     text: "literal",
     limit: 50,
   });
@@ -114,7 +112,6 @@ it("changes only the selected view when switching mode and shows owner defaults 
   });
   expect(reads.mock.calls[3]?.[1]).toEqual({
     view: "PENDING",
-    consistentSnapshot: true,
     text: "literal",
     includeInactive: true,
     limit: 50,

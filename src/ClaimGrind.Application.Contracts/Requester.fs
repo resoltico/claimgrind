@@ -120,4 +120,6 @@ type AccessRequestPage =
         Basis: WorkDateBasis
         Items: AccessRequest list
         NextCursor: string option
+        /// The list changed, as `ListTraversal` defines it. Always false on a first page.
+        ListChanged: bool
     }

@@ -39,7 +39,7 @@ let private queue actor cursor =
     Service.reminders
         actor
         {
-            ConsistentSnapshot = None
+            Traversal = None
             Target = Some target
             State = None
             Kind = None
@@ -101,7 +101,7 @@ let private deadlineKinds database =
             Service.reminders
                 actor
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Target = Some target
                     State = Some ReminderStateSelection.Any
                     Kind = kind
@@ -270,7 +270,7 @@ let private dates database =
                 Service.reminders
                     actor
                     {
-                        ConsistentSnapshot = None
+                        Traversal = None
                         Target = Some target
                         State = None
                         Kind = None
@@ -364,7 +364,7 @@ let private dates database =
             Service.list
                 actor
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page = { AfterCursor = None; Limit = 50 }
                     Filter =
                         { CaseListFilter.empty with
@@ -404,7 +404,7 @@ let private dates database =
             Service.list
                 actor
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page = { AfterCursor = None; Limit = 1 }
                     Filter = selection
                 }
@@ -513,7 +513,7 @@ let private dates database =
             Service.list
                 actor
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page = { AfterCursor = None; Limit = 1 }
                     Filter = filter
                 }
@@ -526,7 +526,7 @@ let private dates database =
             Service.list
                 actor
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page =
                         {
                             AfterCursor = page.NextCursor
@@ -551,7 +551,7 @@ let private dates database =
             Service.list
                 actor
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page = { AfterCursor = None; Limit = 1 }
                     Filter = notified
                 }
@@ -591,7 +591,7 @@ let private dates database =
             Service.list
                 actor
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page =
                         {
                             AfterCursor = oldest.NextCursor
@@ -1063,7 +1063,7 @@ let private casePageOwners database =
 
         let request =
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 CaseListRequest.Page = { AfterCursor = None; Limit = 1 }
                 Filter = CaseListFilter.empty
             }

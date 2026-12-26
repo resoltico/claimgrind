@@ -276,7 +276,7 @@ let internal peopleFieldPresentation () =
             | TaskInputId.ReminderDue
             | TaskInputId.ReminderKindFilter
             | TaskInputId.DeadlineOutcomeFilter
-            | TaskInputId.ConsistentSnapshot
+            | TaskInputId.Traversal
             | TaskInputId.IncludeInactive
             | TaskInputId.SettleOnly
             | TaskInputId.ConfirmRetirement

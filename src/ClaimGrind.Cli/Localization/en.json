@@ -335,10 +335,8 @@
     "terms": []
   },
   "cli.help.liveTraversal": {
-    "text": "Text and JSON page reads recheck access and may require restarting the traversal. Use --consistent-snapshot where offered to require the same register state.\nCSV checks its own continuation and cannot be combined with --consistent-snapshot. With --all --format csv, a later refusal leaves earlier bytes on stdout and exits with an incomplete export diagnostic.",
-    "terms": [
-      "register"
-    ]
+    "text": "Text and JSON page reads recheck access. A list that changed since its first page ends there, and you start again. With --traversal KEEP_POSITION, where offered, it continues at the same place and says that it changed.\nCSV checks its own continuation and cannot be combined with --traversal. With --all --format csv, a later refusal leaves earlier bytes on stdout and exits with an incomplete export diagnostic.",
+    "terms": []
   },
   "cli.help.recovery": {
     "text": "List unconfirmed changes with `recovery list`.\nCheck one with `recovery check ATTEMPT_ID`; interactive checks wait for a final answer.\nUse --format json for machine output.\nRestart recovery checks earlier changes without resending them.",

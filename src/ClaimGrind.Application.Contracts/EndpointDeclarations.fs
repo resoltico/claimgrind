@@ -121,7 +121,7 @@ module EndpointDeclarations =
             query QueryTaskId.CaseParties (caseTarget :: page) ordinaryPage false
             query
                 QueryTaskId.CaseList
-                (worklist @ [ optional TaskInputId.ConsistentSnapshot ] @ page)
+                (worklist @ [ optional TaskInputId.Traversal ] @ page)
                 (paging
                     Paging.MaximumCaseCursorCharacters
                     Paging.MaximumPageSize
@@ -171,7 +171,7 @@ module EndpointDeclarations =
                     optional TaskInputId.DeadlineOutcomeFilter
                     optional TaskInputId.Assignment
                     optional (target InputTarget.Text)
-                    optional TaskInputId.ConsistentSnapshot
+                    optional TaskInputId.Traversal
                     optional TaskInputId.IncludeInactive
                  ]
                  @ page)
@@ -204,7 +204,7 @@ module EndpointDeclarations =
             query QueryTaskId.PeopleHistory (optional TaskInputId.ActorId :: page) ordinaryPage true
             query
                 QueryTaskId.PeopleRequests
-                page
+                (optional TaskInputId.Traversal :: page)
                 (paging
                     Paging.MaximumAccessRequestCursorCharacters
                     Paging.MaximumPageSize

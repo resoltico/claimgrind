@@ -39,7 +39,7 @@ module TaskInputPresentation =
         | TaskInputId.ReminderDue
         | TaskInputId.ReminderKindFilter
         | TaskInputId.DeadlineOutcomeFilter
-        | TaskInputId.ConsistentSnapshot
+        | TaskInputId.Traversal
         | TaskInputId.IncludeInactive
         | TaskInputId.SettleOnly
         | TaskInputId.ConfirmRetirement
@@ -93,7 +93,7 @@ module TaskInputPresentation =
         | TaskInputId.CountReminders
         | TaskInputId.SettleOnly
         | TaskInputId.ConfirmRetirement
-        | TaskInputId.ConsistentSnapshot
+        | TaskInputId.Traversal
         | TaskInputId.IncludeInactive -> None
         | _ -> Some(messageKey input "hint")
 

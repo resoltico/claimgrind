@@ -335,8 +335,8 @@
     "machineMade": true
   },
   "cli.help.liveTraversal": {
-    "text": "Al leer páginas de texto o JSON se vuelve a comprobar el acceso y puede ser necesario empezar desde la primera página. Usa --consistent-snapshot, cuando esté disponible, para exigir el mismo estado del registro.\nCSV verifica su propio cursor de continuación y no admite --consistent-snapshot. Con --all --format csv, si se rechaza una página posterior, se conservan los bytes ya escritos en stdout y el comando termina con un aviso de exportación incompleta.",
-    "source": "446bd2885523",
+    "text": "Al leer páginas de texto o JSON se vuelve a comprobar el acceso. Si una lista ha cambiado desde su primera página, termina ahí y hay que empezar de nuevo. Con --traversal KEEP_POSITION, cuando esté disponible, continúa en el mismo lugar e indica que ha cambiado.\nCSV verifica su propio cursor de continuación y no admite --traversal. Con --all --format csv, si se rechaza una página posterior, se conservan los bytes ya escritos en stdout y el comando termina con un aviso de exportación incompleta.",
+    "source": "d8bc50120168",
     "machineMade": true
   },
   "cli.help.recovery": {

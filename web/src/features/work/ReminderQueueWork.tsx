@@ -108,7 +108,7 @@ const SelectedReminder = ({
 type QueueProps = {
   renderQueue?: ReminderQueueLayout;
   renderToolbar: (exportAction: ReactNode) => ReactNode;
-  filter: Omit<ReminderListRequest, "cursor" | "limit" | "consistentSnapshot">;
+  filter: Omit<ReminderListRequest, "cursor" | "limit" | "traversal">;
   onLockChange: MutationLockChange;
   disclosureAvailable: boolean;
 };

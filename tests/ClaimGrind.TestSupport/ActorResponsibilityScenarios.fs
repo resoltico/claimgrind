@@ -53,7 +53,7 @@ let private cases services filter =
             Service.list
                 services
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page = { AfterCursor = None; Limit = 50 }
                     Filter = filter
                 }
@@ -363,7 +363,7 @@ let run (fixture: Fixture) (corrupt: ActorId -> CaseId -> Task<unit>) =
             Service.list
                 globalServices
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page = { AfterCursor = None; Limit = 1 }
                     Filter = baseFilter
                 }
@@ -376,7 +376,7 @@ let run (fixture: Fixture) (corrupt: ActorId -> CaseId -> Task<unit>) =
             Service.list
                 globalServices
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page =
                         {
                             AfterCursor = first.NextCursor
@@ -398,7 +398,7 @@ let run (fixture: Fixture) (corrupt: ActorId -> CaseId -> Task<unit>) =
             Service.list
                 globalServices
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page =
                         {
                             AfterCursor = first.NextCursor
@@ -415,7 +415,7 @@ let run (fixture: Fixture) (corrupt: ActorId -> CaseId -> Task<unit>) =
             Service.list
                 globalServices
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page =
                         {
                             AfterCursor = second.NextCursor

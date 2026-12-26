@@ -137,7 +137,7 @@ let private issuedIdentity (database: PostgresFixture.Database) =
             Service.list
                 service
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     CaseListRequest.Filter =
                         { CaseListFilter.empty with
                             Text = Some "SYNTHETIC-POLICY-42"

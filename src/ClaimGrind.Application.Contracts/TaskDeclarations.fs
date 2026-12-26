@@ -28,6 +28,7 @@ type TaskChoiceId =
     | DeadlineOutcomeFilter
     | DecisionCorrection
     | GroupBy
+    | Traversal
 
 module TaskChoiceId =
     let vocabulary =
@@ -56,6 +57,7 @@ module TaskChoiceId =
         | TaskChoiceId.Assignment -> vocabularyTokens CaseAssignment.vocabulary
         | TaskChoiceId.NextReminderTiming -> vocabularyTokens NextReminderTiming.vocabulary
         | TaskChoiceId.GroupBy -> vocabularyTokens CaseGrouping.vocabulary
+        | TaskChoiceId.Traversal -> vocabularyTokens ListTraversal.vocabulary
         | TaskChoiceId.ReminderState -> vocabularyTokens ReminderStateSelection.vocabulary
         | TaskChoiceId.ReminderKind -> vocabularyTokens ReminderKind.vocabulary
         | TaskChoiceId.DeadlineOutcomeFilter -> vocabularyTokens DeadlineOutcome.vocabulary
@@ -83,6 +85,7 @@ module TaskChoiceId =
         | TaskChoiceId.Assignment -> Vocabulary.name CaseAssignment.vocabulary
         | TaskChoiceId.NextReminderTiming -> Vocabulary.name NextReminderTiming.vocabulary
         | TaskChoiceId.GroupBy -> Vocabulary.name CaseGrouping.vocabulary
+        | TaskChoiceId.Traversal -> Vocabulary.name ListTraversal.vocabulary
         | TaskChoiceId.ReminderState -> Vocabulary.name ReminderStateSelection.vocabulary
         | TaskChoiceId.ReminderKind -> Vocabulary.name ReminderKind.vocabulary
         | TaskChoiceId.DeadlineOutcomeFilter -> Vocabulary.name DeadlineOutcome.vocabulary
@@ -111,6 +114,7 @@ module TaskChoiceId =
         | TaskInputId.Order -> Some TaskChoiceId.Order
         | TaskInputId.Assignment -> Some TaskChoiceId.Assignment
         | TaskInputId.NextReminderTiming -> Some TaskChoiceId.NextReminderTiming
+        | TaskInputId.Traversal -> Some TaskChoiceId.Traversal
         | TaskInputId.GroupBy -> Some TaskChoiceId.GroupBy
         | TaskInputId.ReminderState -> Some TaskChoiceId.ReminderState
         | TaskInputId.Target InputTarget.ReminderPlanKind -> Some TaskChoiceId.ReminderKind
@@ -138,7 +142,6 @@ module TaskChoiceId =
         | TaskInputId.ConfirmRetirement
         | TaskInputId.CountCases
         | TaskInputId.CountReminders
-        | TaskInputId.ConsistentSnapshot
         | TaskInputId.IncludeInactive -> None
 
 [<RequireQualifiedAccess>]

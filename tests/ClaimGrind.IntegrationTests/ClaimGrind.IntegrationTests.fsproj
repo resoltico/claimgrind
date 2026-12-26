@@ -109,6 +109,7 @@
     <Compile Include="Work/CaseListReadSequencingTests.fs" />
     <Compile Include="Paging/PaginationScenarios.fs" />
     <Compile Include="Paging/PositionPaginationTests.fs" />
+    <Compile Include="Paging/KeepPositionTests.fs" />
     <Compile Include="People/PeopleContinuationTests.fs" />
     <Compile Include="Server/ProtocolMappingTests.fs" />
     <Compile Include="Verification/DiagnosticWitnesses.fs" />

@@ -22,6 +22,7 @@ export const caseListData = (exactReference: ExactCaseReference | null) =>
         data: {
           items: [],
           nextCursor: null,
+          listChanged: false,
           offers: [],
           basis: workBasis,
           exactReference,

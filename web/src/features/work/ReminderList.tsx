@@ -59,16 +59,14 @@ export const ReminderList = ({
 }) => {
   const p = usePresentation();
   const region = useRef<HTMLElement>(null);
-  const pinned = renderQueue !== undefined;
   const input = useCallback(
     (cursor: string | null): ReminderListRequest => ({
       ...filter,
       ...(target === undefined ? {} : { target }),
       ...(cursor === null ? {} : { cursor }),
       limit: 50,
-      ...(pinned ? { consistentSnapshot: true } : {}),
     }),
-    [filter, target, pinned],
+    [filter, target],
   );
   const result = useEndpointPage<typeof apiEndpoints.reminderList, RegionRow, ObservedReminderPage>(
     apiEndpoints.reminderList,

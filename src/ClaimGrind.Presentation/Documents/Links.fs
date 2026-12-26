@@ -24,7 +24,7 @@ type Link =
     | PeopleList of ActorListRequest
     | PeopleGrants of GrantsRequest
     | PeopleHistory of PeopleHistoryRequest
-    | PeopleRequests of PageRequest
+    | PeopleRequests of AccessRequestsRequest
     | DisclosureTrail of DisclosureTrailRequest
 
 module Link =
@@ -57,7 +57,7 @@ module Link =
     let remindersForCase target =
         Link.ReminderList
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 View = None
                 Target = Some target
                 State = Some ReminderStateSelection.Any
@@ -82,7 +82,7 @@ module Link =
     let caseList view =
         Link.CaseList
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 Page =
                     {
                         AfterCursor = None
@@ -97,7 +97,7 @@ module Link =
     let reminderList view =
         Link.ReminderList
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 View = Some view
                 Target = None
                 State = None

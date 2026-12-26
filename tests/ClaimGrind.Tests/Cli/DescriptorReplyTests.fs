@@ -233,6 +233,7 @@ let tests =
                                         (Outcome.Succeeded
                                             {
                                                 Basis = DomainInputs.workBasis
+                                                ListChanged = false
                                                 Items =
                                                     [
                                                         {

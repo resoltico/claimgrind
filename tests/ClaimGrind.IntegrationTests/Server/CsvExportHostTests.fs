@@ -238,7 +238,7 @@ let private qualify () =
 
             let reminders =
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     ReminderListRequest.Target = Some target
                     View = None
                     State = Some(ReminderStateSelection.State ReminderState.Pending)
@@ -337,7 +337,7 @@ let private qualify () =
                                 Service.list
                                     service
                                     {
-                                        ConsistentSnapshot = None
+                                        Traversal = None
                                         Filter = filter
                                         Page =
                                             {
@@ -1154,7 +1154,7 @@ let private changingPagedExports () =
                 Api.caseList.Input.Write
                     {
                         Filter = filter
-                        ConsistentSnapshot = None
+                        Traversal = None
                         Page = { Limit = 10; AfterCursor = None }
                     }
                 |> WireWriter.bytes

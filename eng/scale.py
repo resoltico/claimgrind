@@ -280,7 +280,6 @@ def measure(config, cli, profile, environment, public_environment, size, write_s
     probes = [(f"list/{view}", "case.list", {**page, "view": view}) for view in views]
     probes.extend([
         ("list/search", "case.list", {**page, "view": "ALL", "text": "synthetic claimant"}),
-        ("list/snapshot", "case.list", {**page, "view": "NEEDS_ATTENTION", "consistentSnapshot": True}),
         ("summary", "case.summary", page),
         ("views", "work.views", {}),
     ])

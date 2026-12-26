@@ -365,8 +365,8 @@
     "machineMade": true
   },
   "cli.help.liveTraversal": {
-    "text": "Lasot teksta un JSON lapas, piekļuve tiek pārbaudīta atkārtoti, tāpēc var būt jāsāk no pirmās lapas. Izmantojiet --consistent-snapshot, ja šī opcija ir pieejama, lai pieprasītu nemainīgu reģistra stāvokli.\nCSV pārbauda savu turpinājuma kursoru, un to nevar apvienot ar --consistent-snapshot. Ja ar --all --format csv tiek atteikta kāda nākamā lapa, stdout jau ierakstītie baiti paliek un komanda beidzas ar paziņojumu par nepabeigtu eksportu.",
-    "source": "446bd2885523",
+    "text": "Lasot teksta un JSON lapas, piekļuve tiek pārbaudīta atkārtoti. Ja saraksts kopš pirmās lapas ir mainījies, tas tur beidzas, un jāsāk no sākuma. Ar --traversal KEEP_POSITION, ja šī opcija ir pieejama, tas turpinās tajā pašā vietā un paziņo, ka ir mainījies.\nCSV pārbauda savu turpinājuma kursoru, un to nevar apvienot ar --traversal. Ja ar --all --format csv tiek atteikta kāda nākamā lapa, stdout jau ierakstītie baiti paliek un komanda beidzas ar paziņojumu par nepabeigtu eksportu.",
+    "source": "d8bc50120168",
     "machineMade": true
   },
   "cli.help.recovery": {

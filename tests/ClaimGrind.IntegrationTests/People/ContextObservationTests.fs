@@ -253,7 +253,14 @@ let peoplePageBasis =
                     check (read history).Basis
 
                     let! requests =
-                        Service.accessRequests service { AfterCursor = None; Limit = 50 } token
+                        Service.accessRequests
+                            service
+                            {
+                                AfterCursor = None
+                                Limit = 50
+                                Traversal = None
+                            }
+                            token
                         |> Async.AwaitTask
 
                     check (read requests).Basis

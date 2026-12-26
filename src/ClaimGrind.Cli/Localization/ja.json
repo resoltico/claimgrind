@@ -335,8 +335,8 @@
     "machineMade": true
   },
   "cli.help.liveTraversal": {
-    "text": "テキストと JSON のページではアクセス権を再確認し、最初のページからのやり直しが必要な場合があります。--consistent-snapshot が利用できる場合は、台帳の状態が変わっていないことを要求できます。\nCSV は専用の継続カーソルを検証します。--consistent-snapshot は併用できません。--all --format csv で後続ページが拒否された場合、stdout に出力済みのデータは残り、エクスポートが不完全であることを通知して終了します。",
-    "source": "446bd2885523",
+    "text": "テキストと JSON のページではアクセス権を再確認します。最初のページ以降に一覧が変わった場合はそこで終了し、最初からやり直します。--traversal KEEP_POSITION が利用できる場合は、同じ位置から続行し、一覧が変わったことを知らせます。\nCSV は専用の継続カーソルを検証します。--traversal は併用できません。--all --format csv で後続ページが拒否された場合、stdout に出力済みのデータは残り、エクスポートが不完全であることを通知して終了します。",
+    "source": "d8bc50120168",
     "machineMade": true
   },
   "cli.help.recovery": {

@@ -825,9 +825,13 @@ let summaryCsv (fixture: PublishedFixture.Fixture) =
         "CLI text agrees with CSV"
 
     let invalid =
-        invoke fixture environment (caseArgs @ [ "--consistent-snapshot"; "true" ]) Array.empty 64
+        invoke fixture environment (caseArgs @ [ "--traversal"; "KEEP_POSITION" ]) Array.empty 64
 
-    Expect.equal invalid.ExitCode 64 "CSV rejects the JSON snapshot option at admission"
+    Expect.equal
+        invalid.ExitCode
+        64
+        "CSV rejects the traversal option of text and JSON at admission"
+
     Expect.isEmpty invalid.StandardOutput "An inadmissible command publishes no CSV"
 
     let serviceActor =

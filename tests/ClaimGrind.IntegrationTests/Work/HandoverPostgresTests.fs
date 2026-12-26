@@ -169,7 +169,7 @@ let private handover (database: PostgresFixture.Database) =
             Service.list
                 owner
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page = { AfterCursor = None; Limit = 50 }
                     Filter = filter
                 }

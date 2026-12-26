@@ -341,17 +341,11 @@ module internal WorkQueries =
                                                         ]
 
                                                 let paged =
-                                                    let pinned =
-                                                        request.ConsistentSnapshot = Some true
-
                                                     ScopedTraversal.pageByGeneration
-                                                        pinned
+                                                        (ListTraversal.effective request.Traversal)
                                                         None
                                                         tx
-                                                        (if pinned then
-                                                             "reminder-snapshot"
-                                                         else
-                                                             "reminder-traversal")
+                                                        "reminder-traversal"
                                                         selection.ActorId
                                                         selection.DateBasis.BusinessDate
                                                         (Cursors.decodeReminders
@@ -385,7 +379,9 @@ module internal WorkQueries =
 
                                                 match! paged with
                                                 | Error refusal -> return Outcome.Rejected refusal
-                                                | Ok(page, next) ->
+                                                | Ok continued ->
+                                                    let page = continued.Page
+
                                                     let! maintenance =
                                                         RegisterReads.maintenance tx ()
 
@@ -519,7 +515,8 @@ module internal WorkQueries =
                                                                     selection.DateBasis
                                                                 Items = items
                                                                 ViewCounts = counts
-                                                                NextCursor = next
+                                                                NextCursor = continued.Next
+                                                                ListChanged = continued.ListChanged
                                                             })
                                                         |> Result.map Outcome.Succeeded
                                                         |> Result.defaultWith Outcome.Failed

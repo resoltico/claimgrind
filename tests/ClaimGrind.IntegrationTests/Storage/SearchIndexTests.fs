@@ -390,7 +390,7 @@ let private literalLifecycle (database: PostgresFixture.Database) =
 
         let pageRequest =
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 CaseListRequest.Filter = filter
                 Page = { AfterCursor = None; Limit = 50 }
             }
@@ -666,7 +666,7 @@ let private registrationIdentifiers (database: PostgresFixture.Database) =
                     Service.list
                         actor
                         {
-                            ConsistentSnapshot = None
+                            Traversal = None
                             Filter =
                                 { CaseListFilter.empty<string> with
                                     Text = Some text

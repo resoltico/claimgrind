@@ -31,6 +31,13 @@ type PeopleHistoryRequest =
         Limit: int
     }
 
+type AccessRequestsRequest =
+    {
+        AfterCursor: string option
+        Limit: int
+        Traversal: ListTraversal option
+    }
+
 type CaseGetRequest = { Target: CaseSelector }
 
 type OperationLookup = { OperationId: Guid }
@@ -40,7 +47,7 @@ type CaseListRequest =
     {
         Page: PageRequest
         Filter: CaseListFilter<string>
-        ConsistentSnapshot: bool option
+        Traversal: ListTraversal option
     }
 
 type CaseSummarySelection =
@@ -94,7 +101,7 @@ type ReminderListRequest =
         AfterCursor: string option
         Limit: int
         IncludeInactive: bool option
-        ConsistentSnapshot: bool option
+        Traversal: ListTraversal option
     }
 
 module ReminderListRequest =
@@ -111,7 +118,7 @@ module ReminderListRequest =
             AfterCursor = None
             Limit = Paging.DefaultPageSize
             IncludeInactive = None
-            ConsistentSnapshot = None
+            Traversal = None
         }
 
 type WorkViewsRequest =

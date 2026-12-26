@@ -50,7 +50,7 @@ let private list core filter =
     Service.list
         core
         {
-            ConsistentSnapshot = None
+            Traversal = None
             Page = { AfterCursor = None; Limit = 50 }
             Filter = filter
         }
@@ -338,7 +338,7 @@ let internal assignmentAndDisclosure fixture =
 
         let scopedQueue: ReminderListRequest =
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 Target = Some(CaseSelector.Id caseId)
                 State = Some(ReminderStateSelection.State ReminderState.Pending)
                 Kind = None
@@ -722,7 +722,7 @@ let internal dueFiltersAndOrder fixture =
 
         let request: ReminderListRequest =
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 Target = None
                 State = Some(ReminderStateSelection.State ReminderState.Pending)
                 Kind = None
@@ -928,7 +928,7 @@ let internal reminderTiming fixture =
 
         let request: ReminderListRequest =
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 Target = Some target
                 State = None
                 Kind = None
@@ -1770,7 +1770,7 @@ let internal finiteDateRange fixture =
 
         let request: ReminderListRequest =
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 Target = Some((caseTarget fixture "DATE-MIN"))
                 State = Some(ReminderStateSelection.State ReminderState.Pending)
                 Kind = None
@@ -1808,7 +1808,7 @@ let internal finiteDateRange fixture =
                 Service.list
                     owner
                     {
-                        ConsistentSnapshot = None
+                        Traversal = None
                         Page = { AfterCursor = caseCursor; Limit = 1 }
                         Filter =
                             { CaseListFilter.empty with
@@ -1896,7 +1896,7 @@ let internal pairedPage fixture =
         for order in [ CaseListOrder.Reference; CaseListOrder.Received ] do
             let request =
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     CaseListRequest.Page = { AfterCursor = None; Limit = 2 }
                     Filter =
                         { CaseListFilter.empty with

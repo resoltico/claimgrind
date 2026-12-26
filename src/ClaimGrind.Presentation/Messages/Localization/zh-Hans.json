@@ -5904,14 +5904,29 @@
     "source": "c7f09f79feec",
     "machineMade": true
   },
-  "input.consistentSnapshot.label": {
-    "text": "保持相同的登记册状态",
-    "source": "1eee71db4a0b",
+  "input.traversal.label": {
+    "text": "列表发生变化时",
+    "source": "c06247305c98",
     "machineMade": true
   },
-  "input.consistentSnapshot.rule": {
-    "text": "如果加载更多结果时登记册有更新，请从第一页重新开始。",
-    "source": "6a6641f6f2ee",
+  "input.traversal.rule": {
+    "text": "选择列表自第一页后发生变化时后续页面的行为。未设置时，分页结束，需要重新开始。",
+    "source": "b288ea1dca98",
+    "machineMade": true
+  },
+  "listTraversal.END_ON_CHANGE.label": {
+    "text": "从第一页重新开始",
+    "source": "7e234e2758e7",
+    "machineMade": true
+  },
+  "listTraversal.KEEP_POSITION.label": {
+    "text": "从同一位置继续",
+    "source": "a680bdae28ff",
+    "machineMade": true
+  },
+  "notice.listChanged": {
+    "text": "此列表已发生变化。",
+    "source": "7f5646f2bf06",
     "machineMade": true
   },
   "label.review.exactInstruction": {

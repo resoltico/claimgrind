@@ -64,7 +64,6 @@ it("shows the owner view defaults and preserves an explicit false contrast again
   expect(await screen.findByText("Completed closed reminder")).toBeVisible();
   expect(reads.mock.calls[0]?.[1]).toEqual({
     view: "COMPLETED",
-    consistentSnapshot: true,
     limit: 50,
   });
   expect(screen.getByRole("combobox", { name: "Reminder state" })).toHaveTextContent("Any");
@@ -79,7 +78,6 @@ it("shows the owner view defaults and preserves an explicit false contrast again
   await waitFor(() => {
     expect(reads.mock.calls[1]?.[1]).toEqual({
       view: "COMPLETED",
-      consistentSnapshot: true,
       includeInactive: false,
       limit: 50,
     });
@@ -118,7 +116,6 @@ it("keeps false and Any through a supplied-target page continuation, clear restr
   await waitFor(() => {
     expect(reads.mock.calls.at(-1)?.[1]).toEqual({
       view: "COMPLETED",
-      consistentSnapshot: true,
       state: "ANY",
       includeInactive: false,
       limit: 50,
@@ -134,7 +131,6 @@ it("keeps false and Any through a supplied-target page continuation, clear restr
   await waitFor(() => {
     expect(reads.mock.calls.at(-1)?.[1]).toEqual({
       view: "COMPLETED",
-      consistentSnapshot: true,
       state: "ANY",
       includeInactive: false,
       limit: 50,

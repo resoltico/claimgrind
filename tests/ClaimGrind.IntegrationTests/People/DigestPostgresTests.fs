@@ -368,7 +368,7 @@ let private integration
                     Service.list
                         workerService
                         {
-                            ConsistentSnapshot = None
+                            Traversal = None
                             Filter = filter
                             Page = { Limit = 10; AfterCursor = None }
                         }

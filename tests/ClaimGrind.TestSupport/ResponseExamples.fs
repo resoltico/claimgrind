@@ -359,6 +359,7 @@ let internal replies () : IEndpointOutput list =
                         Items = []
                         Offers = []
                         NextCursor = None
+                        ListChanged = false
                         ExactReference = None
                         Order = CaseListOrder.Recent
                         WrongReferenceCheckDigits = false
@@ -486,7 +487,7 @@ let internal replies () : IEndpointOutput list =
                 Api.reminders
                 (ReminderListScreen.document (
                     {
-                        ConsistentSnapshot = None
+                        Traversal = None
                         View = None
                         Target = None
                         State = None
@@ -506,6 +507,7 @@ let internal replies () : IEndpointOutput list =
                         Basis = basis
                         Items = []
                         NextCursor = None
+                        ListChanged = false
                     })
         yield!
             actorRead
@@ -552,6 +554,7 @@ let internal replies () : IEndpointOutput list =
                         Basis = basis
                         Items = []
                         NextCursor = None
+                        ListChanged = false
                     })
         yield!
             actorRead

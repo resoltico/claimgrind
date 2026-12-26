@@ -6560,23 +6560,31 @@
       "reminder"
     ]
   },
-  "input.consistentSnapshot.label": {
-    "text": "Keep the same register state",
-    "terms": [
-      "register"
-    ]
-  },
-  "input.consistentSnapshot.rule": {
-    "text": "If the register changes while loading more, start again from the first page.",
-    "terms": [
-      "register"
-    ],
+  "input.traversal.label": {
+    "text": "When the list changes",
+    "terms": [],
     "not": [
       {
         "term": "change",
         "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
       }
     ]
+  },
+  "input.traversal.rule": {
+    "text": "Choose what a later page does if the list changed since the first page. When unset, the pages end and you start again.",
+    "terms": []
+  },
+  "listTraversal.END_ON_CHANGE.label": {
+    "text": "Start again from the first page",
+    "terms": []
+  },
+  "listTraversal.KEEP_POSITION.label": {
+    "text": "Continue from the same place",
+    "terms": []
+  },
+  "notice.listChanged": {
+    "text": "This list has changed.",
+    "terms": []
   },
   "label.review.exactInstruction": {
     "text": "Type {target} exactly to confirm.",

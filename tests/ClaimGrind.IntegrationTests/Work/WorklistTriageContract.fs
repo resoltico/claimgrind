@@ -325,7 +325,7 @@ let private list actor filter cursor =
             Service.list
                 actor
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page = { Limit = 1; AfterCursor = cursor }
                     Filter = filter
                 }
@@ -370,7 +370,7 @@ let internal oldestPaging fixture =
             Service.list
                 owner
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page =
                         {
                             Limit = 1

@@ -686,7 +686,7 @@ let private lockedBounds () =
                 Service.list
                     actor
                     {
-                        ConsistentSnapshot = None
+                        Traversal = None
                         Page = { AfterCursor = None; Limit = 50 }
                         Filter = CaseListFilter.empty<string>
                     }
@@ -820,7 +820,7 @@ let private closedFinancialExceptions () =
                 Service.list
                     actor
                     {
-                        ConsistentSnapshot = None
+                        Traversal = None
                         Page = { AfterCursor = None; Limit = 50 }
                         Filter =
                             { CaseListFilter.empty<string> with

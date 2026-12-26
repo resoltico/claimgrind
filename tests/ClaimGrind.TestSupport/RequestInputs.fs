@@ -36,7 +36,7 @@ let all () : IEndpointInput list =
             EndpointValues.input
                 Api.caseList
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page = page
                     Filter = CaseListFilter.empty
                 }
@@ -79,7 +79,7 @@ let all () : IEndpointInput list =
             EndpointValues.input
                 Api.reminders
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Target = None
                     View = None
                     State = None
@@ -117,7 +117,14 @@ let all () : IEndpointInput list =
                     AfterCursor = None
                     Limit = 50
                 }
-        yield EndpointValues.input Api.peopleRequests page
+        yield
+            EndpointValues.input
+                Api.peopleRequests
+                {
+                    AfterCursor = page.AfterCursor
+                    Limit = page.Limit
+                    Traversal = Some ListTraversal.KeepPosition
+                }
         yield
             EndpointValues.input
                 Api.disclosureTrail

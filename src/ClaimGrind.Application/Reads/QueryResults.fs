@@ -79,6 +79,23 @@ module internal QueryResults =
 
 /// A continuation authenticates the requester, selection, date and authorized traversal witness.
 module internal ScopedTraversal =
+    type Continued<'Page> =
+        {
+            Page: 'Page
+            Next: string option
+            ListChanged: bool
+        }
+
+    /// Stands in a cursor for the first page's witness once a page reported the change.
+    [<Literal>]
+    let private Changed = "changed"
+
+    /// The mode is sealed with the cursor, so neither mode accepts a cursor of the other.
+    let private cursorPurpose purpose =
+        function
+        | ListTraversal.EndOnChange -> purpose
+        | ListTraversal.KeepPosition -> purpose + "-position"
+
     type Basis =
         {
             Generation: string
@@ -149,31 +166,33 @@ module internal ScopedTraversal =
         | true, value when value >= 0L && value <= DateTimeOffset.MaxValue.UtcTicks -> Some value
         | _ -> None
 
+    /// Every continuation ends with the business date it was issued on, whichever list it belongs to.
     let pageWithBasis
         (tx: ReadTx)
         purpose
         maximumCharacters
         requester
-        (businessDate: System.DateOnly option)
+        (businessDate: System.DateOnly)
         decode
         encode
         (readBasis: unit -> System.Threading.Tasks.Task<Basis>)
         (readWitness: unit -> System.Threading.Tasks.Task<string>)
         readPage
         proveFirst
-        pinGeneration
+        traversal
         caseSelection
         next
         after
         =
         task {
             let date =
-                businessDate
-                |> Option.map (fun date ->
-                    date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))
-                |> Option.defaultValue ""
+                businessDate.ToString(
+                    "yyyy-MM-dd",
+                    System.Globalization.CultureInfo.InvariantCulture
+                )
 
             let requester = ActorId.value requester
+            let purpose = cursorPurpose purpose traversal
 
             let readWitness =
                 if tx.ExportSnapshot && not tx.PagedExport then
@@ -215,12 +234,6 @@ module internal ScopedTraversal =
                             }
                     else
                         readBasis ()
-
-                let generationChanged =
-                    pinGeneration
-                    && (continuation
-                        |> Option.exists (fun ((generation, _, _, _), _) ->
-                            generation <> basis.Generation))
 
                 let cachedWitness =
                     continuation
@@ -268,7 +281,7 @@ module internal ScopedTraversal =
 
                             tx.ObserveExportTraversal current
                             return Some current
-                        | Some _ when generationChanged -> return None
+                        | Some((_, _, _, Changed), _) -> return None
                         | None when not proveFirst -> return None
                         | _ ->
                             match cachedWitness with
@@ -278,11 +291,11 @@ module internal ScopedTraversal =
                                 return Some current
                     }
 
-                if
-                    generationChanged
-                    || (continuation
-                        |> Option.exists (fun ((_, _, _, digest), _) -> Some digest <> witness))
-                then
+                let listChanged =
+                    continuation
+                    |> Option.exists (fun ((_, _, _, digest), _) -> Some digest <> witness)
+
+                if listChanged && traversal = ListTraversal.EndOnChange then
                     return Error Refusal.TraversalChanged
                 else
                     match caseSelection, continuation, witness with
@@ -301,10 +314,18 @@ module internal ScopedTraversal =
                     let! page = readPage witness (Option.map snd continuation)
 
                     match next page with
-                    | None -> return Ok(page, None)
+                    | None ->
+                        return
+                            Ok
+                                {
+                                    Page = page
+                                    Next = None
+                                    ListChanged = listChanged
+                                }
                     | Some position ->
                         let! current =
                             match witness with
+                            | _ when listChanged -> System.Threading.Tasks.Task.FromResult Changed
                             | Some value -> System.Threading.Tasks.Task.FromResult value
                             | None -> readWitness ()
 
@@ -332,11 +353,17 @@ module internal ScopedTraversal =
                                         "A generated continuation exceeds its transport limit."
                                 )
                         else
-                            return Ok(page, Some token)
+                            return
+                                Ok
+                                    {
+                                        Page = page
+                                        Next = Some token
+                                        ListChanged = listChanged
+                                    }
         }
 
     let pageByGeneration
-        pin
+        traversal
         caseSelection
         tx
         purpose
@@ -354,30 +381,15 @@ module internal ScopedTraversal =
             purpose
             Paging.MaximumCaseCursorCharacters
             requester
-            (Some date)
+            date
             decode
             encode
             (ledgerBasis tx)
             readWitness
             (fun _ -> readPage)
             false
-            pin
+            traversal
             caseSelection
-            next
-            after
-
-    let page tx purpose requester date decode encode readWitness readPage next after =
-        pageByGeneration
-            false
-            None
-            tx
-            purpose
-            requester
-            date
-            decode
-            encode
-            readWitness
-            readPage
             next
             after
 
@@ -394,14 +406,14 @@ module internal ScopedTraversal =
                     purpose
                     Paging.MaximumCaseCursorCharacters
                     requester
-                    (Some date)
+                    date
                     decode
                     encode
                     (ledgerBasis tx)
                     readWitness
                     readPage
                     true
-                    false
+                    ListTraversal.EndOnChange
                     None
                     next
                     after

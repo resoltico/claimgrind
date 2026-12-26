@@ -5904,14 +5904,29 @@
     "source": "c7f09f79feec",
     "machineMade": true
   },
-  "input.consistentSnapshot.label": {
-    "text": "Mantener el mismo estado del registro",
-    "source": "1eee71db4a0b",
+  "input.traversal.label": {
+    "text": "Cuando la lista cambia",
+    "source": "c06247305c98",
     "machineMade": true
   },
-  "input.consistentSnapshot.rule": {
-    "text": "Si el registro cambia al cargar más resultados, vuelve a empezar por la primera página.",
-    "source": "6a6641f6f2ee",
+  "input.traversal.rule": {
+    "text": "Elige qué hace una página posterior si la lista cambió desde la primera página. Si no se indica, las páginas terminan y tienes que empezar de nuevo.",
+    "source": "b288ea1dca98",
+    "machineMade": true
+  },
+  "listTraversal.END_ON_CHANGE.label": {
+    "text": "Empezar de nuevo desde la primera página",
+    "source": "7e234e2758e7",
+    "machineMade": true
+  },
+  "listTraversal.KEEP_POSITION.label": {
+    "text": "Continuar desde el mismo lugar",
+    "source": "a680bdae28ff",
+    "machineMade": true
+  },
+  "notice.listChanged": {
+    "text": "Esta lista ha cambiado.",
+    "source": "7f5646f2bf06",
     "machineMade": true
   },
   "label.review.exactInstruction": {

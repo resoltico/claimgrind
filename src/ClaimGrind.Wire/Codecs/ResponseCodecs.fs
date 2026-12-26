@@ -555,11 +555,12 @@ module ResponseCodecs =
         |> named "AccessRequest"
 
     let accessRequestsPage =
-        (record (fun basis items cursor ->
+        (record (fun basis items cursor changed ->
             {
                 Basis = basis
                 AccessRequestPage.Items = items
                 NextCursor = cursor
+                ListChanged = changed
             })
         : Fields<AccessRequestPage, _>)
         |> field "basis" _.Basis ResponseScalars.workDateBasis
@@ -568,6 +569,7 @@ module ResponseCodecs =
             "nextCursor"
             _.NextCursor
             (nullable (boundedText 1 Paging.MaximumAccessRequestCursorCharacters))
+        |> field "listChanged" _.ListChanged boolean
         |> build
         |> named "AccessRequestPage"
 
@@ -895,11 +897,13 @@ module ResponseCodecs =
                 wrongReferenceCheckDigits
                 authorizedScopeEmpty
                 order
-                counts ->
+                counts
+                changed ->
                 {
                     Basis = basis
                     Items = items
                     NextCursor = next
+                    ListChanged = changed
                     Offers = offers
                     ExactReference = exact
                     WrongReferenceCheckDigits = wrongReferenceCheckDigits
@@ -920,6 +924,7 @@ module ResponseCodecs =
         |> field "authorizedScopeEmpty" _.AuthorizedScopeEmpty boolean
         |> field "order" _.Order (VocabularyCodec.create CaseListOrder.vocabulary)
         |> field "viewCounts" _.ViewCounts (list CaseView.all.Length ViewCountCodecs.caseCount)
+        |> field "listChanged" _.ListChanged boolean
         |> build
         |> named "CasesPage"
 

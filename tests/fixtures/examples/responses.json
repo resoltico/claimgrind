@@ -294,6 +294,7 @@
               }
             ],
             "nextCursor": null,
+            "listChanged": false,
             "basis": {
               "observedAt": "2026-11-04T12:00:00.000000Z",
               "businessDate": "2026-11-04",
@@ -749,6 +750,7 @@
               }
             ],
             "nextCursor": "x",
+            "listChanged": false,
             "offers": [
               {
                 "kind": "case.open",
@@ -1860,7 +1862,8 @@
                 "claimants": ["Synthetic claimant"]
               }
             ],
-            "nextCursor": null
+            "nextCursor": null,
+            "listChanged": false
           }
         },
         "representation": "DATA"
@@ -2739,6 +2742,7 @@
             "viewCounts": [],
             "items": [],
             "nextCursor": null,
+            "listChanged": false,
             "offers": [],
             "wrongReferenceCheckDigits": false,
             "exactReference": null,

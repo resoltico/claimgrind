@@ -5904,14 +5904,29 @@
     "source": "c7f09f79feec",
     "machineMade": true
   },
-  "input.consistentSnapshot.label": {
-    "text": "Saglabāt to pašu reģistra stāvokli",
-    "source": "1eee71db4a0b",
+  "input.traversal.label": {
+    "text": "Kad saraksts mainās",
+    "source": "c06247305c98",
     "machineMade": true
   },
-  "input.consistentSnapshot.rule": {
-    "text": "Ja reģistrs ielādes laikā tiek mainīts, sāciet no pirmās lapas.",
-    "source": "6a6641f6f2ee",
+  "input.traversal.rule": {
+    "text": "Izvēlieties, ko dara nākamā lapa, ja saraksts kopš pirmās lapas ir mainījies. Ja nav norādīts, lapas beidzas un jāsāk no jauna.",
+    "source": "b288ea1dca98",
+    "machineMade": true
+  },
+  "listTraversal.END_ON_CHANGE.label": {
+    "text": "Sākt vēlreiz no pirmās lapas",
+    "source": "7e234e2758e7",
+    "machineMade": true
+  },
+  "listTraversal.KEEP_POSITION.label": {
+    "text": "Turpināt no tās pašas vietas",
+    "source": "a680bdae28ff",
+    "machineMade": true
+  },
+  "notice.listChanged": {
+    "text": "Šis saraksts ir mainījies.",
+    "source": "7f5646f2bf06",
     "machineMade": true
   },
   "label.review.exactInstruction": {

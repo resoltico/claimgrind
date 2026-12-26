@@ -103,7 +103,7 @@ test("successive foreground events obtain fresh reminder queue results @engine",
     { path: "/api/context", input: {} },
     {
       path: "/api/reminder.list",
-      input: { view: "PENDING", text: filter, limit: 50, consistentSnapshot: true },
+      input: { view: "PENDING", text: filter, limit: 50 },
     },
     { path: "/api/work.views", input: {} },
   ];
@@ -211,7 +211,7 @@ test("restarts a targeted reminder queue by keyboard after a real continuation r
   await page.keyboard.press("Enter");
   const fresh = await restarted;
   const input = fresh.request().postDataJSON() as unknown;
-  expect(input).toMatchObject({ target, view: "PENDING", consistentSnapshot: true });
+  expect(input).toMatchObject({ target, view: "PENDING" });
   expect(input).not.toHaveProperty("cursor");
   expect(await fresh.json()).toMatchObject({ outcome: { kind: "SUCCEEDED" } });
   await expect(alert).toHaveCount(0);

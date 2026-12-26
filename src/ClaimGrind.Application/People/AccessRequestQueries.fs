@@ -14,7 +14,7 @@ open ClaimGrind.RecordFormat
 module internal AccessRequestQueries =
     open QueryResults
 
-    let page (services: ServiceContext) (request: PageRequest) token =
+    let page (services: ServiceContext) (request: AccessRequestsRequest) token =
         task {
             let! result =
                 DisclosureReads.pageRead
@@ -48,13 +48,15 @@ module internal AccessRequestQueries =
                                     else
                                         let requester = actor.Actor |> Option.get |> _.ActorId
 
+                                        let basis = ServiceContext.basis services tx.ObservedAt
+
                                         let traversal =
                                             ScopedTraversal.pageWithBasis
                                                 tx
                                                 "access-request-traversal"
                                                 Paging.MaximumAccessRequestCursorCharacters
                                                 requester
-                                                None
+                                                basis.BusinessDate
                                                 (Cursors.decodeAccessRequests
                                                     Paging.MaximumAccessRequestCursorCharacters
                                                     services.InstallationId)
@@ -98,25 +100,25 @@ module internal AccessRequestQueries =
                                                             Limit = request.Limit
                                                         })
                                                 false
-                                                false
+                                                (ListTraversal.effective request.Traversal)
                                                 None
                                                 _.Next
                                                 request.AfterCursor
 
                                         match! traversal with
                                         | Error refusal -> return Outcome.Rejected refusal
-                                        | Ok(page, _) when page.Items.Length > request.Limit ->
+                                        | Ok continued when
+                                            continued.Page.Items.Length > request.Limit
+                                            ->
                                             return Outcome.Failed CoreFault.StoreIntegrityError
-                                        | Ok(page, next) ->
+                                        | Ok continued ->
                                             return
                                                 Outcome.Succeeded
                                                     {
-                                                        AccessRequestPage.Basis =
-                                                            ServiceContext.basis
-                                                                services
-                                                                tx.ObservedAt
-                                                        Items = page.Items
-                                                        NextCursor = next
+                                                        AccessRequestPage.Basis = basis
+                                                        Items = continued.Page.Items
+                                                        NextCursor = continued.Next
+                                                        ListChanged = continued.ListChanged
                                                     }
 
                                 }

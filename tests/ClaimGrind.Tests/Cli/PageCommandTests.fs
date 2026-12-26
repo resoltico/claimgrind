@@ -80,6 +80,7 @@ let private page items next =
     {
         ViewCounts = []
         Basis = DomainInputs.workBasis
+        ListChanged = false
         Items = items
         Offers = []
         NextCursor = next
@@ -285,6 +286,7 @@ let accessRequestRestart =
             let first =
                 {
                     AccessRequestPage.Basis = DomainInputs.workBasis
+                    ListChanged = false
                     Items =
                         [
                             {

@@ -335,8 +335,8 @@
     "machineMade": true
   },
   "cli.help.liveTraversal": {
-    "text": "Text- und JSON-Seiten prüfen den Zugriff erneut und können einen Neustart ab Seite eins erfordern. Mit --consistent-snapshot muss der Registerzustand gleich bleiben, sofern die Option angeboten wird.\nCSV prüft seinen eigenen Fortsetzungscursor. --consistent-snapshot ist dabei unzulässig. Wird bei --all --format csv eine spätere Seite abgelehnt, bleiben die bereits geschriebenen Bytes auf stdout erhalten. Der Befehl endet mit einem Hinweis auf den unvollständigen Export.",
-    "source": "446bd2885523",
+    "text": "Text- und JSON-Seiten prüfen den Zugriff erneut. Hat sich eine Liste seit ihrer ersten Seite geändert, endet sie dort, und Sie beginnen von vorn. Mit --traversal KEEP_POSITION wird sie, sofern die Option angeboten wird, an derselben Stelle fortgesetzt, und die Änderung wird gemeldet.\nCSV prüft seinen eigenen Fortsetzungscursor. --traversal ist dabei unzulässig. Wird bei --all --format csv eine spätere Seite abgelehnt, bleiben die bereits geschriebenen Bytes auf stdout erhalten. Der Befehl endet mit einem Hinweis auf den unvollständigen Export.",
+    "source": "d8bc50120168",
     "machineMade": true
   },
   "cli.help.recovery": {

@@ -5904,14 +5904,29 @@
     "source": "c7f09f79feec",
     "machineMade": true
   },
-  "input.consistentSnapshot.label": {
-    "text": "維持相同的登記冊狀態",
-    "source": "1eee71db4a0b",
+  "input.traversal.label": {
+    "text": "清單發生變化時",
+    "source": "c06247305c98",
     "machineMade": true
   },
-  "input.consistentSnapshot.rule": {
-    "text": "如果載入更多結果時登記冊有更新，請從第一頁重新開始。",
-    "source": "6a6641f6f2ee",
+  "input.traversal.rule": {
+    "text": "選擇清單自第一頁後發生變化時後續頁面的行為。未設定時，分頁結束，需要重新開始。",
+    "source": "b288ea1dca98",
+    "machineMade": true
+  },
+  "listTraversal.END_ON_CHANGE.label": {
+    "text": "從第一頁重新開始",
+    "source": "7e234e2758e7",
+    "machineMade": true
+  },
+  "listTraversal.KEEP_POSITION.label": {
+    "text": "從同一位置繼續",
+    "source": "a680bdae28ff",
+    "machineMade": true
+  },
+  "notice.listChanged": {
+    "text": "此清單已發生變化。",
+    "source": "7f5646f2bf06",
     "machineMade": true
   },
   "label.review.exactInstruction": {

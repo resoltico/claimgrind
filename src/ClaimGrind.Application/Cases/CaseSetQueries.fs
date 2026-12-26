@@ -46,14 +46,14 @@ module internal CaseSetQueries =
                         AfterPosition = None
                     }))
 
-    let private scopedCasePage pinned (tx: ReadTx) (query: TransactionPages.CaseQuery) after =
+    let private scopedCasePage traversal (tx: ReadTx) (query: TransactionPages.CaseQuery) after =
         let selected = query.Selection
 
         ScopedTraversal.pageByGeneration
-            pinned
+            traversal
             (Some selected)
             tx
-            (if pinned then "case-snapshot" else "case-traversal")
+            "case-traversal"
             selected.ActorId
             selected.DateBasis.BusinessDate
             (Cursors.decodeCases tx.InstallationId selected.Filter)
@@ -287,13 +287,14 @@ module internal CaseSetQueries =
                                         | Ok selection ->
                                             match!
                                                 scopedCasePage
-                                                    (request.ConsistentSnapshot = Some true)
+                                                    (ListTraversal.effective request.Traversal)
                                                     tx
                                                     selection
                                                     request.Page.AfterCursor
                                             with
                                             | Error refusal -> return Outcome.Rejected refusal
-                                            | Ok(page, next) ->
+                                            | Ok continued ->
+                                                let page = continued.Page
                                                 let maintenance = facts.Maintenance
 
                                                 if page.Items.Length > Paging.MaximumPageSize then
@@ -369,7 +370,9 @@ module internal CaseSetQueries =
                                                                                 .installationOffers
                                                                                 principal
                                                                                 actor.View
-                                                                    NextCursor = next
+                                                                    NextCursor = continued.Next
+                                                                    ListChanged =
+                                                                        continued.ListChanged
                                                                 }
 
                                     })
@@ -413,7 +416,7 @@ module internal CaseSetQueries =
 
                                         let request =
                                             {
-                                                ConsistentSnapshot = None
+                                                Traversal = None
                                                 CaseListRequest.Page =
                                                     {
                                                         Limit = summary.Page.Limit
@@ -481,7 +484,9 @@ module internal CaseSetQueries =
 
                                             match! scope with
                                             | Error refusal -> return Outcome.Rejected refusal
-                                            | Ok((counts, groups, _), next) ->
+                                            | Ok continued ->
+                                                let counts, groups, _ = continued.Page
+
                                                 let! scopeEmpty =
                                                     authorizedScopeEmpty
                                                         tx
@@ -496,7 +501,7 @@ module internal CaseSetQueries =
                                                             AuthorizedScopeEmpty = scopeEmpty
                                                             GroupBy = grouping
                                                             Groups = groups
-                                                            NextCursor = next
+                                                            NextCursor = continued.Next
                                                         }
                                     }
                             Requester = services.RequesterResolved

@@ -51,7 +51,7 @@ module internal ViewQueries =
 
                                         let query =
                                             {
-                                                ConsistentSnapshot = None
+                                                Traversal = None
                                                 CaseListRequest.Filter = filter
                                                 Page =
                                                     {

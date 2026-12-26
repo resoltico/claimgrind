@@ -320,7 +320,7 @@ let tests =
                         ControlHints.link (
                             Link.CaseList
                                 {
-                                    ConsistentSnapshot = None
+                                    Traversal = None
                                     Page = { AfterCursor = None; Limit = 17 }
                                     Filter = filter
                                 }

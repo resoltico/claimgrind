@@ -58,7 +58,7 @@ let private render language dateBasis value =
         ReminderScreen.document { Basis = dateBasis; Item = value }
         ReminderListScreen.document
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 View = None
                 Target = None
                 State = None
@@ -74,6 +74,7 @@ let private render language dateBasis value =
             {
                 ViewCounts = []
                 Basis = dateBasis
+                ListChanged = false
                 Items = [ value ]
                 NextCursor = None
             }

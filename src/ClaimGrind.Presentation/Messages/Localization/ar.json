@@ -5904,14 +5904,29 @@
     "source": "c7f09f79feec",
     "machineMade": true
   },
-  "input.consistentSnapshot.label": {
-    "text": "الحفاظ على حالة السجل نفسها",
-    "source": "1eee71db4a0b",
+  "input.traversal.label": {
+    "text": "عند تغيّر القائمة",
+    "source": "c06247305c98",
     "machineMade": true
   },
-  "input.consistentSnapshot.rule": {
-    "text": "إذا تغيّر السجل أثناء تحميل المزيد، ابدأ من الصفحة الأولى من جديد.",
-    "source": "6a6641f6f2ee",
+  "input.traversal.rule": {
+    "text": "اختر ما تفعله صفحة لاحقة إذا تغيّرت القائمة منذ الصفحة الأولى. إن لم تحدد شيئًا، تنتهي الصفحات وتبدأ من جديد.",
+    "source": "b288ea1dca98",
+    "machineMade": true
+  },
+  "listTraversal.END_ON_CHANGE.label": {
+    "text": "البدء من جديد من الصفحة الأولى",
+    "source": "7e234e2758e7",
+    "machineMade": true
+  },
+  "listTraversal.KEEP_POSITION.label": {
+    "text": "المتابعة من الموضع نفسه",
+    "source": "a680bdae28ff",
+    "machineMade": true
+  },
+  "notice.listChanged": {
+    "text": "تغيّرت هذه القائمة.",
+    "source": "7f5646f2bf06",
     "machineMade": true
   },
   "label.review.exactInstruction": {

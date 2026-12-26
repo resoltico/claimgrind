@@ -117,7 +117,6 @@ test("a Completed view shows its owner inactive default and explicit false remov
   await page.goto(`/reminders?view=COMPLETED&q=${encodeURIComponent(marker)}`);
   expect((await first).request().postDataJSON()).toEqual({
     view: "COMPLETED",
-    consistentSnapshot: true,
     text: marker,
     limit: 50,
   });
@@ -136,7 +135,6 @@ test("a Completed view shows its owner inactive default and explicit false remov
   await expect(queue.getByRole("combobox", { name: "Reminder state" })).toContainText("Any");
   expect((await restricted).request().postDataJSON()).toEqual({
     view: "COMPLETED",
-    consistentSnapshot: true,
     text: marker,
     includeInactive: false,
     limit: 50,
@@ -147,7 +145,6 @@ test("a Completed view shows its owner inactive default and explicit false remov
   await page.reload();
   expect((await reloaded).request().postDataJSON()).toEqual({
     view: "COMPLETED",
-    consistentSnapshot: true,
     text: marker,
     includeInactive: false,
     limit: 50,

@@ -155,6 +155,7 @@ describe("generated finite structural interpreter", () => {
           },
         ],
         nextCursor: null,
+        listChanged: false,
       },
     },
   });

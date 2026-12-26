@@ -93,6 +93,7 @@ let private documents () =
             {
                 ViewCounts = []
                 Basis = DomainInputs.workBasis
+                ListChanged = false
                 Items = [ case ]
                 Offers = []
                 NextCursor = Some "case-next"
@@ -103,7 +104,7 @@ let private documents () =
             }
         (ReminderListScreen.document (
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 View = None
                 Target = None
                 State = None
@@ -120,6 +121,7 @@ let private documents () =
             {
                 ViewCounts = []
                 Basis = DomainInputs.workBasis
+                ListChanged = false
                 Items = [ action ]
                 NextCursor = Some "reminder-next"
             }
@@ -143,6 +145,7 @@ let tests =
                         {
                             ViewCounts = []
                             Basis = DomainInputs.workBasis
+                            ListChanged = false
                             Items = []
                             Offers = []
                             NextCursor = None

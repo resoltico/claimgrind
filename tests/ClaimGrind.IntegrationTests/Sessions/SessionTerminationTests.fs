@@ -586,7 +586,7 @@ let private serviceAdmissionRetry (database: PostgresFixture.Database) =
             {
                 Page = { AfterCursor = None; Limit = 10 }
                 Filter = CaseListFilter.empty
-                ConsistentSnapshot = None
+                Traversal = None
             }
 
         let stale = caller staleIssued

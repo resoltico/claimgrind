@@ -464,6 +464,7 @@ module ContextScreen =
                                     LinkRelation.View
                                     (Link.PeopleRequests
                                         {
+                                            Traversal = None
                                             AfterCursor = None
                                             Limit = Paging.DefaultPageSize
                                         })

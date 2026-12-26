@@ -92,7 +92,7 @@ const casePage = (response: ServiceResponse<typeof apiEndpoints.caseList>) => {
 };
 const useWorklist = (query: WorklistQuery) => {
   const input = useCallback(
-    (cursor: string | null) => ({ ...listRequest(query, cursor), consistentSnapshot: true }),
+    (cursor: string | null) => listRequest(query, cursor),
     [query],
   );
   const page = useEndpointPage<

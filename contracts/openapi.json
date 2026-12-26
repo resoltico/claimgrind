@@ -17509,12 +17509,16 @@
                 "type": "null"
               }
             ]
+          },
+          "listChanged": {
+            "type": "boolean"
           }
         },
         "required": [
           "basis",
           "items",
-          "nextCursor"
+          "nextCursor",
+          "listChanged"
         ]
       },
       "AccessRequestSubmitReply": {
@@ -17647,6 +17651,12 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "traversal": {
+            "enum": [
+              "END_ON_CHANGE",
+              "KEEP_POSITION"
+            ]
+          },
           "cursor": {
             "type": "string",
             "minLength": 1,
@@ -21168,6 +21178,17 @@
             "minItems": 0,
             "maxItems": 4
           },
+          "input:traversal": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "END_ON_CHANGE",
+                "KEEP_POSITION"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 2
+          },
           "input:groupBy": {
             "type": "array",
             "items": {
@@ -21472,7 +21493,7 @@
           "input:deadlineOutcome": {
             "$ref": "#/components/schemas/InputAtom"
           },
-          "input:consistentSnapshot": {
+          "input:traversal": {
             "$ref": "#/components/schemas/InputAtom"
           },
           "input:includeInactive": {
@@ -24431,8 +24452,11 @@
             "minLength": 10,
             "maxLength": 10
           },
-          "consistentSnapshot": {
-            "type": "boolean"
+          "traversal": {
+            "enum": [
+              "END_ON_CHANGE",
+              "KEEP_POSITION"
+            ]
           }
         },
         "required": [
@@ -27290,6 +27314,9 @@
             },
             "minItems": 0,
             "maxItems": 11
+          },
+          "listChanged": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -27301,7 +27328,8 @@
           "wrongReferenceCheckDigits",
           "authorizedScopeEmpty",
           "order",
-          "viewCounts"
+          "viewCounts",
+          "listChanged"
         ]
       },
       "ChangeReferences": {
@@ -41723,8 +41751,11 @@
           "includeInactive": {
             "type": "boolean"
           },
-          "consistentSnapshot": {
-            "type": "boolean"
+          "traversal": {
+            "enum": [
+              "END_ON_CHANGE",
+              "KEEP_POSITION"
+            ]
           },
           "cursor": {
             "type": "string",
@@ -41838,13 +41869,17 @@
                 "type": "null"
               }
             ]
+          },
+          "listChanged": {
+            "type": "boolean"
           }
         },
         "required": [
           "basis",
           "items",
           "viewCounts",
-          "nextCursor"
+          "nextCursor",
+          "listChanged"
         ]
       },
       "ReminderPartDescription": {
@@ -44532,7 +44567,7 @@
           "input:reminderDue",
           "input:reminderKind",
           "input:deadlineOutcome",
-          "input:consistentSnapshot",
+          "input:traversal",
           "input:includeInactive",
           "input:settleOnly",
           "input:confirmRetirement",
