@@ -4,6 +4,7 @@
 
 ### Contributors
 
+- Send every change to `main` through a pull request; it merges once its Gate has passed ([details](docs/contributing.md#verification)).
 - Dispatch a release from its tag, not from `main`; the workflow no longer takes a `tag` input ([details](docs/contributing.md#releases)).
 - `bash eng/verify.sh unit` no longer checks the disclosure boundary; run the `disclosure` stage for that. The default and `--fast` runs include it.
 

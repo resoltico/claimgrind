@@ -271,6 +271,11 @@ PRs that affect the image build or stack. It also runs weekly and on demand. For
 run `bash eng/compose-restart-smoke.sh`. The [CI policy](../eng/ci_policy.py) owns change selection
 and checks that every required job completed.
 
+Repository [rulesets](https://github.com/resoltico/claimgrind/rules) let changes reach `main` only
+through a pull request whose Gate passed, and refuse to move or delete a `v*` tag once it exists. An
+administrator can merge a pull request past a missing Gate; only a security release calls for that.
+
+
 Locale goldens keep exact dates, times, offsets and surrounding wording. They admit verified
 locale-data variants, including the wide Korean day periods `오전` and `오후` and the abbreviated
 `AM` and `PM` supplied by different ICU data sets. The pinned Alpine SDK image supplies full ICU
@@ -462,7 +467,8 @@ Keep an empty `Unreleased` section above the dated section.
 
 When preparing the candidate through a pull request, merge after review and the automatic PR checks
 pass. For release qualification, use the automatic main-push CI result for the exact release commit.
-After that Gate succeeds, create and push an annotated `vMAJOR.MINOR.PATCH` tag at that commit, then
+After that Gate succeeds, create and push an annotated `vMAJOR.MINOR.PATCH` tag at that commit, which
+cannot be moved afterwards, then
 dispatch publication from that tag. Start from a clean main checkout synchronized with origin and
 confirm its SHA matches the successful CI run:
 
@@ -501,8 +507,9 @@ advisory identifiers; they become public with the fix.
 
 On release day, in one sitting:
 
-1. Merge the fork's pull request from the advisory. Publishing the advisory deletes the fork, so
-   merge first.
+1. Merge the fork's pull request from the advisory, as an administrator past the Gate it cannot have.
+   If GitHub refuses, disable the ruleset for `main` for this one merge and enable it again at once.
+   Publishing the advisory deletes the fork, so merge first.
 2. Wait for the main-push CI run of that commit, then release it as described above.
 3. Set the advisory's patched version to the release and publish the advisory.
 4. Remove the embargo marker.
