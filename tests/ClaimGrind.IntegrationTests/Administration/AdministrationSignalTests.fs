@@ -225,6 +225,11 @@ let private signalled () =
             /// time from the statement's start, both on the server's clock. Absent when the server
             /// logged no cancellation for that backend.
             let waitEnd (pid: int) (statementStart: DateTime) (since: DateTime) =
+                // The log cuts its times to whole milliseconds. With the start cut the same way, a
+                // wait never seems shorter than its whole milliseconds.
+                let statementStart =
+                    statementStart.AddTicks(-(statementStart.Ticks % TimeSpan.TicksPerMillisecond))
+
                 task {
                     let marker = $" [{pid}] ERROR:  canceling statement due to "
                     let timer = Stopwatch.StartNew()
