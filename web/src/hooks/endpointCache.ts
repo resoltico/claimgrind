@@ -83,6 +83,16 @@ const isErasedCaseRead = (result: ApiResult<EndpointOutcome> | null, caseId: str
     document.disclosure === "ERASED"
   );
 };
+/** The answer that brought a change of the attachments already shows it, so it need not be asked again. */
+const showsChange = (
+  result: ApiResult<EndpointOutcome> | null,
+  { caseId, sequence }: AttachmentInvalidation,
+) => {
+  const basis = admittedRead(
+    result?.kind === "outcome" ? result.value : null,
+  )?.attachmentObservation;
+  return sequence !== undefined && basis?.caseId === caseId && basis.sequence >= sequence;
+};
 const canonicalInput = (value: unknown): string => {
   if (Array.isArray(value)) {
     return `[${value.map(canonicalInput).join(",")}]`;
@@ -659,8 +669,9 @@ export class EndpointCache {
     for (const entry of this.entries.values()) {
       if (
         change !== undefined &&
-        this.attachmentsErased(change.caseId) &&
-        isErasedCaseRead(entry.snapshot.result, change.caseId)
+        (showsChange(entry.snapshot.result, change) ||
+          (this.attachmentsErased(change.caseId) &&
+            isErasedCaseRead(entry.snapshot.result, change.caseId)))
       ) {
         continue;
       }

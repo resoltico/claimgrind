@@ -56,6 +56,7 @@ import { ActionMenu } from "../../ui/ActionMenu";
 import { Button } from "../../ui/Button";
 import { ButtonControl } from "../../ui/ButtonControl";
 import { CopyValue } from "../../components/CopyValue";
+import { TransferFailure } from "../../components/TransferFailure";
 import { DocumentPreview } from "./pdf/DocumentPreview";
 import "./attachments.css";
 
@@ -506,7 +507,7 @@ const useAttachmentInteraction = (
   const consume = () => {
     transfers.clear(name);
   };
-  return { view, preview, busy, menus, receive, choose, close, cancel, consume };
+  return { transfers, view, preview, busy, menus, receive, choose, close, cancel, consume };
 };
 type Interaction = ReturnType<typeof useAttachmentInteraction>;
 
@@ -797,9 +798,7 @@ const AttachmentTransferStatus = ({
     <>
       {capturing ? <p role="status">{p.text("ui.attachments.transferStopping")}</p> : null}
       {view.kind === "FAILED" && !view.refused ? (
-        <p role="alert">
-          <NoticeView value={view.notice} />
-        </p>
+        <TransferFailure transfers={interaction.transfers} end={view} />
       ) : null}
     </>
   );

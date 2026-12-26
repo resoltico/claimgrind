@@ -555,12 +555,43 @@ test.each([
     );
     expect(screen.queryByRole("img", { name: filename })).toBeNull();
     expect(revoke).toHaveBeenCalledTimes(1);
-    if (sequence === 3) {
-      // Another sequence reads the whole list again, and its rows are new.
-      expect(rowMenu()).toHaveFocus();
-    }
+    expect(rowMenu()).toHaveFocus();
   },
 );
+
+test("a refresh that brings another sequence keeps the list and the focus in it", async () => {
+  const { cache, list } = await setup();
+  list.mockClear();
+  list.mockResolvedValue(listed(4));
+  const menu = rowMenu();
+  act(() => {
+    menu.focus();
+  });
+  await act(() => cache.revalidate());
+  expect(cache.attachmentDisclosure(selected.caseId)).toBe(4);
+  expect(rowMenu()).toBe(menu);
+  expect(menu).toHaveFocus();
+  expect(list).toHaveBeenCalledTimes(1);
+});
+
+test("why a download failed is announced once, and only shown again after a mask", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("unreachable")));
+  const { cache, list } = await setup();
+  list.mockImplementation(() => Promise.resolve(listed()));
+  await download();
+  const reason = (await screen.findByRole("alert")).textContent;
+  act(() => {
+    cache.maskDisplay();
+  });
+  expect(screen.queryByText(reason)).toBeNull();
+  expect(await screen.findByText(reason)).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+  // Another failure for the same reason is news.
+  await download();
+  await waitFor(() => {
+    expect(screen.getByRole("alert")).toHaveTextContent(reason);
+  });
+});
 
 test("a document returns after a mask on the page that was on show", async () => {
   mockPreview(abcHash, "blob:unexpected", "application/pdf");

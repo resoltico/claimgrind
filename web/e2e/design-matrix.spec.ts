@@ -407,6 +407,21 @@ const registerFieldLayout = (language: "en" | "ar" | "de") => {
     }
   });
 };
+/** What the browser reports when another tab comes to the front or goes away again. */
+const reportVisibility = (page: Page, state: DocumentVisibilityState) =>
+  page.evaluate((reported) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => reported });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, state);
+/** A hidden page takes the cases away, and brings them back once access is confirmed. */
+const maskAndReturn = async (page: Page) => {
+  const references = page.locator(".worklist .identifier-value");
+  await expect(references).not.toHaveCount(0);
+  await reportVisibility(page, "hidden");
+  await expect(references).toHaveCount(0);
+  await reportVisibility(page, "visible");
+  await expect(references).not.toHaveCount(0);
+};
 test.describe("adopted work surface design matrix", () => {
   test.beforeAll(async ({ browser, baseURL }, info) => {
     test.setTimeout(120_000);
@@ -434,16 +449,12 @@ test.describe("adopted work surface design matrix", () => {
       dimension,
     );
     const heading = page.locator("#case-list-title");
-    const previous = await heading.elementHandle();
-    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await expect.poll(() => previous.evaluate((element) => element.isConnected)).toBe(false);
+    await maskAndReturn(page);
     await expect(heading).toBeFocused();
 
     await page.keyboard.press("Tab");
     await expect(heading).not.toBeFocused();
-    const current = await heading.elementHandle();
-    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await expect.poll(() => current.evaluate((element) => element.isConnected)).toBe(false);
+    await maskAndReturn(page);
     await expect(heading).toBeVisible();
     await expect(heading).not.toBeFocused();
   });
@@ -530,15 +541,12 @@ test.describe("adopted work surface design matrix", () => {
       const received = dialog.locator('[data-field-name="receivedDate"]');
       for (const width of [639, 640]) {
         await page.setViewportSize({ width, height: 900 });
-        // The editor closes and reopens while access is rechecked every 15 seconds.
-        await expect(async () => {
-          expect(await workFrame(dialog)).toMatchObject({ centered: true, contained: true });
-          const first = await incident.boundingBox();
-          const second = await received.boundingBox();
-          expect(first).not.toBeNull();
-          expect(second).not.toBeNull();
-          expect(Math.abs(first!.y - second!.y) < 2).toBe(width >= 640);
-        }).toPass({ timeout: 10_000 });
+        expect(await workFrame(dialog)).toMatchObject({ centered: true, contained: true });
+        const first = await incident.boundingBox();
+        const second = await received.boundingBox();
+        expect(first).not.toBeNull();
+        expect(second).not.toBeNull();
+        expect(Math.abs(first!.y - second!.y) < 2).toBe(width >= 640);
       }
     });
   };

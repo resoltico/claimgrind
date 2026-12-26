@@ -11,7 +11,7 @@ import { csvExportNotice, requestCsvExport } from "../api/csvExport";
 import { saveFile } from "../api/saveFile";
 import type { OwnerScope } from "../protocol/ownerScope";
 import { localNotice } from "../protocol/notices";
-import { NoticeView } from "../presentation/Message";
+import { TransferFailure } from "./TransferFailure";
 import { usePresentation } from "../presentation/context";
 
 const exportOwner = (
@@ -27,18 +27,14 @@ const exportOwner = (
       }
     : null;
 
-const ExportFeedback = ({ view }: { view: ReturnType<typeof useTransfer>["view"] }) => {
+const ExportFeedback = ({ transfers, view }: ReturnType<typeof useTransfer>) => {
   const p = usePresentation();
   return (
     <>
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {view.kind === "SAVED" ? p.text("ui.csvDownloadStarted") : ""}
       </p>
-      {view.kind === "FAILED" ? (
-        <p role="alert">
-          <NoticeView value={view.notice} />
-        </p>
-      ) : null}
+      {view.kind === "FAILED" ? <TransferFailure transfers={transfers} end={view} /> : null}
     </>
   );
 };
@@ -110,7 +106,7 @@ export const CsvExportButton = ({
           ]}
         />
       )}
-      <ExportFeedback view={view} />
+      <ExportFeedback transfers={transfers} view={view} />
     </div>
   );
 };

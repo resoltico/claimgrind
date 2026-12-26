@@ -3,10 +3,15 @@ import { localNotice, type OpenNotice } from "../protocol/notices";
 import { sameOwnerScope, type OwnerScope } from "../protocol/ownerScope";
 import type { SealedPreview } from "./sealedPreview";
 
+export type TransferFailed = {
+  readonly kind: "FAILED";
+  readonly notice: OpenNotice;
+  readonly refused: boolean;
+};
 /** How a transfer ended. */
 export type TransferEnd =
   | { readonly kind: "SAVED" }
-  | { readonly kind: "FAILED"; readonly notice: OpenNotice; readonly refused: boolean }
+  | TransferFailed
   | { readonly kind: "PREVIEW"; readonly preview: SealedPreview }
   | { readonly kind: "CAPTURED"; readonly file: CapturedAttachment };
 type TransferView =
@@ -105,6 +110,13 @@ export class Transfers {
       transfer.view = transferFailed(notice);
       this.#publish();
     }
+  };
+
+  /** A failure is announced once. After a mask its reason is only shown again. */
+  readonly #announced = new WeakSet<TransferFailed>();
+  announced = (end: TransferFailed): boolean => this.#announced.has(end);
+  announce = (end: TransferFailed): void => {
+    this.#announced.add(end);
   };
 
   /** Ends a transfer without a trace. */

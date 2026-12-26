@@ -48,13 +48,11 @@ export const ReminderList = ({
   target,
   filter,
   onAct,
-  onDisclosureRefused,
   renderQueue,
 }: {
   target?: CaseSelector;
   filter: Omit<ReminderListRequest, "target" | "traversal" | "cursor" | "limit">;
   onAct?: ReminderActHandler;
-  onDisclosureRefused?: () => void;
   renderQueue?: ReminderQueueLayout;
 }) => {
   const p = usePresentation();
@@ -73,7 +71,6 @@ export const ReminderList = ({
     apiEndpoints.reminderList,
     input,
     select,
-    onDisclosureRefused,
   );
   const content = (
     <section
