@@ -35,6 +35,7 @@ import { oldestReading, readClocks, type RefreshResult } from "../hooks/displayL
 import { useEndpointCache, useHeldFacts } from "../hooks/EndpointProvider";
 import { useRecoveryJournal } from "./JournalContext";
 import { subscribeRecovery } from "./indexedJournal";
+import { createOwnSends } from "./ownSends";
 import {
   sameRecoveryScope,
   type JournalIssue,
@@ -341,6 +342,7 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
       }
     };
   }, []);
+  const ownSends = useMemo(() => createOwnSends(), []);
   const check = useRef<(record: RecoveryRecord) => void>(() => undefined);
   const renew = useRef(renewNothing);
   useEffect(() => {
@@ -410,8 +412,8 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
         }));
       });
     };
-    /** The tab that sent a change shows its result, so no check of it may bring the change back. */
-    const withdrawSettled = (candidates: ReadonlyArray<RecoveryRecord>) => {
+    /** Another tab showed the result, or a page of this one sends the change again. */
+    const withdrawChecks = (candidates: ReadonlyArray<RecoveryRecord>) => {
       const wanted = new Set(candidates.map((record) => record.attemptId));
       for (const [attemptId, { automatic, request }] of scheduled) {
         if (automatic && !wanted.has(attemptId)) {
@@ -423,7 +425,7 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
       operations: ReadonlyArray<RecoveryRecord>,
       handoffs: ReadonlyArray<RecoveryRecord>,
     ) => {
-      withdrawSettled([...operations, ...handoffs]);
+      withdrawChecks([...operations, ...handoffs]);
       const authority = leader?.current() === true ? leader : null;
       const listed = authority === null ? [...operations, ...handoffs] : operations;
       update((previous) => ({
@@ -445,12 +447,14 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
     };
     const schedule = () => {
       const seen = viewRef.current.owner === owner ? viewRef.current.finals : {};
+      const unattended = (record: RecoveryRecord) => !ownSends.withholds(record.attemptId);
+      const operations = pendingRecords.filter(unattended);
       scheduleCandidates(
-        pendingRecords,
+        operations,
         unobservedHandoffs(
           owner.scope,
-          pendingRecords,
-          confirmations,
+          operations,
+          confirmations.filter(unattended),
           observed,
           seen,
           cache.invalidation(),
@@ -535,10 +539,15 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
     run();
     const timer = window.setInterval(run, 1000);
     const unsubscribe = subscribeRecovery(run);
+    const unsubscribeSends = ownSends.subscribe(() => {
+      schedule();
+      run();
+    });
     return () => {
       controller.abort();
       window.clearInterval(timer);
       unsubscribe();
+      unsubscribeSends();
       if (check.current === checkSelected) {
         check.current = () => undefined;
       }
@@ -546,7 +555,7 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
         renew.current = renewNothing;
       }
     };
-  }, [owner, journal, cache]);
+  }, [owner, journal, cache, ownSends]);
   const visible = view.owner === owner && owner !== null ? view : empty;
   // What is wrong with this browser's storage is no private fact, so a mask leaves it in its place.
   const disclosed = verified ? visible : { ...visible, failures: {} };
@@ -573,6 +582,7 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
     renew: (record: RecoveryRecord) => renew.current(record),
     owner,
     subscribe,
+    ownSends,
     check: (record: RecoveryRecord) => {
       check.current(record);
     },
@@ -599,4 +609,5 @@ export const useRecovery = () => {
   return recovery;
 };
 
-export const useRecoverySubscription = () => useContext(RecoveryContext)?.subscribe ?? null;
+/** What an editor shares with the recovery of its workspace. */
+export const useEditorRecovery = () => useContext(RecoveryContext);

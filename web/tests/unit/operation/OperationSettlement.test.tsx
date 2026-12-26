@@ -17,6 +17,7 @@ import { activeRequester } from "../../support/human-requester.fixtures";
 import { absentLookup, pendingLookup } from "../../support/operation-lookup.fixtures";
 import { RequesterContext } from "../../../src/hooks/useRequesterContext";
 import { useOperation, type OperationModel } from "../../../src/operation/useOperation";
+import { createOwnSends } from "../../../src/recovery/ownSends";
 import { runOperationEffect } from "../../../src/operation/operationEffects";
 import type { RecoveryJournal, RecoveryRecord } from "../../../src/protocol/recoveryJournal";
 import { prepareRequest } from "../../../src/protocol/preparedRequest";
@@ -83,6 +84,7 @@ it.each([
         },
         current: () => true,
         handoff: vi.fn(),
+        beginSend: createOwnSends().begin,
         upload: undefined,
         scope,
         attempts,

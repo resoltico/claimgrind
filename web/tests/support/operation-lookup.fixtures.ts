@@ -82,3 +82,41 @@ export const refusedLookup = (operationId: string) =>
       },
     },
   }) as const satisfies ApiResult<ServiceResponse<"operation.get">>;
+
+const receiptOf = (operationId: string) => ({
+  ...pendingLookup(operationId).value.outcome.document,
+  subject: { kind: "RECEIPT", operationId } as const,
+  basis: {
+    kind: "SNAPSHOT",
+    observation: {
+      observedAt: "2026-11-07T10:00:00.000000Z",
+      businessDate: "2026-11-07",
+      timeZone: "Etc/UTC",
+    },
+  } as const,
+  disclosure: "CURRENT" as const,
+});
+
+export const recordedLookup = (
+  operationId: string,
+): ApiResult<ServiceResponse<"operation.get">> => ({
+  kind: "outcome",
+  status: 200,
+  value: {
+    representation: "HUMAN",
+    operationId,
+    outcome: { kind: "ACCEPTED", byRequester: true, document: receiptOf(operationId) },
+  },
+});
+
+export const acceptedReply = (
+  operationId: string,
+): ApiResult<ServiceResponse<"operation.execute">> => ({
+  kind: "outcome",
+  status: 200,
+  value: {
+    representation: "HUMAN",
+    operationId,
+    outcome: { kind: "ACCEPTED", document: receiptOf(operationId) },
+  },
+});

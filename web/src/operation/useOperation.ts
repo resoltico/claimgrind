@@ -10,7 +10,8 @@ import {
   SelectionIssues,
   type TaskSubmission,
 } from "./taskForm";
-import { useRecoverySubscription } from "../recovery/RecoveryContext";
+import { useEditorRecovery } from "../recovery/RecoveryContext";
+import { createOwnSends, type OwnSend } from "../recovery/ownSends";
 import { OperationFeedbackContext } from "../hooks/OperationFeedbackContext";
 import { initialSubmissionBinding, InvalidAmountEntry } from "./submissionAssembly";
 import { apiEndpoints, type CurrentCase, type OperationReceipt } from "../api/service";
@@ -317,6 +318,16 @@ const registerUpload = (
   return () => undefined;
 };
 
+/** Without a recovery to keep changes out of, nothing asks which ones are being sent. */
+const unlistedSends = createOwnSends();
+/** The page leaves, or shows another owner: what it was sending is recovery's from now on. */
+const handOverSends = (sends: Set<OwnSend>) => {
+  for (const sending of sends) {
+    sending.handOver();
+  }
+  sends.clear();
+};
+
 const askingOf = (cache: ReturnType<typeof useEndpointCache>): Asked =>
   cache?.asking() ?? { sent: readClocks(), generation: 0, display: 0 };
 const useEffects = (
@@ -326,7 +337,9 @@ const useEffects = (
   { scopeVerified: ownerVerified, ownerChanged }: ReturnType<typeof operationOwnership>,
   reportRefusal: () => void,
 ) => {
-  const subscribe = useRecoverySubscription();
+  const recovery = useEditorRecovery();
+  const subscribe = recovery?.subscribe ?? null;
+  const ownSends = recovery?.ownSends ?? unlistedSends;
   const cache = useEndpointCache();
   useEffect(() => {
     if (
@@ -380,6 +393,7 @@ const useEffects = (
   });
   const reads = useRef(new Map<string, AbortController>());
   const transfers = useRef(new Map<string, AbortController>());
+  const sends = useRef(new Set<OwnSend>());
   const [cancelledTransfer, setCancelledTransfer] = useState<string | null>(null);
   const transfer = transferIdentity(state.delivery.phase, options.upload);
   useLayoutEffect(() => {
@@ -397,6 +411,12 @@ const useEffects = (
         controller.abort();
       }
     }
+    if (
+      latest.current.generation !== state.disclosed.context.generation ||
+      latest.current.options.credential !== options.credential
+    ) {
+      handOverSends(sends.current);
+    }
     latest.current = {
       options,
       generation: state.disclosed.context.generation,
@@ -408,8 +428,10 @@ const useEffects = (
     alive.current = true;
     const ownedReads = reads.current;
     const ownedTransfers = transfers.current;
+    const ownedSends = sends.current;
     return () => {
       alive.current = false;
+      handOverSends(ownedSends);
       for (const controller of ownedReads.values()) {
         controller.abort();
       }
@@ -464,6 +486,11 @@ const useEffects = (
           handoff: () => {
             dispatch({ type: "HANDOFF", identity: effect.identity });
           },
+          beginSend: (attemptId) => {
+            const sending = ownSends.begin(attemptId);
+            sends.current.add(sending);
+            return sending;
+          },
         }).then(({ answer, credential }) => {
           finishTransfer();
           // The outcome of a command that was sent is recorded whatever happened meanwhile.
@@ -473,7 +500,7 @@ const useEffects = (
         });
       }
     }
-  }, [state, dispatch, options, ownerVerified, cache, reportRefusal]);
+  }, [state, dispatch, options, ownerVerified, cache, reportRefusal, ownSends]);
   return {
     uploadPending: !ownerChanged && transfer !== null,
     uploadCancelling: transfer !== null && transfer === cancelledTransfer,

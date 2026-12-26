@@ -9,7 +9,11 @@ import { recoveryLookup } from "../../../src/recovery/recoveryLookup";
 import { RecoveryProvider, useRecovery } from "../../../src/recovery/RecoveryContext";
 import { EndpointCache } from "../../../src/hooks/endpointCache";
 import { leaseClock } from "../../support/lease-clock";
-import { absentLookup, pendingLookup } from "../../support/operation-lookup.fixtures";
+import {
+  absentLookup,
+  pendingLookup,
+  recordedLookup,
+} from "../../support/operation-lookup.fixtures";
 import { render, testWorkspaceIdentity } from "../../support/presentation-test-support";
 import { recoveryRecord } from "../../support/recovery.fixtures";
 
@@ -117,31 +121,6 @@ it("keeps no failure of a change that has no card, and tells whoever waits for i
 });
 
 const receiptView = pendingLookup("").value.outcome.document.screen;
-const recorded = (operationId: string): Lookup => ({
-  kind: "outcome",
-  status: 200,
-  value: {
-    representation: "HUMAN",
-    operationId,
-    outcome: {
-      kind: "ACCEPTED",
-      byRequester: true,
-      document: {
-        ...pendingLookup(operationId).value.outcome.document,
-        subject: { kind: "RECEIPT", operationId },
-        basis: {
-          kind: "SNAPSHOT",
-          observation: {
-            observedAt: "2026-11-07T10:00:00.000000Z",
-            businessDate: "2026-11-07",
-            timeZone: "Etc/UTC",
-          },
-        },
-        disclosure: "CURRENT",
-      },
-    },
-  },
-});
 const recordedView = (recovery: Recovery, { attemptId }: RecoveryRecord) => {
   const outcome = recovery.finals[attemptId]?.outcome;
   return outcome?.kind === "RECORDED" ? outcome.view : undefined;
@@ -154,7 +133,7 @@ it("shows the facts of a final answer although its check had waited longer than 
     .spyOn(service, "operationGet")
     .mockResolvedValueOnce(pendingLookup(record.operationId))
     .mockResolvedValueOnce(pendingLookup(record.operationId))
-    .mockResolvedValue(recorded(record.operationId));
+    .mockResolvedValue(recordedLookup(record.operationId));
   open({ list: [record], confirmed: [] });
   const queued = (busy: string | null) =>
     waitFor(
@@ -197,7 +176,7 @@ it("shows no facts of a request that a mask overtook, although the check joined 
     expect(latest().busy).toBe(record.attemptId);
   });
   await act(async () => {
-    answer.resolve(recorded(record.operationId));
+    answer.resolve(recordedLookup(record.operationId));
     await answer.promise;
   });
   await waitFor(() => {
@@ -230,18 +209,18 @@ const journalChanged = () =>
     globalThis.dispatchEvent(new Event("claimgrind-recovery-changed"));
     await Promise.resolve();
   });
-/** The tab that sent the change learns that it was recorded, and forgets the attempt. */
-const settledBySender = (records: Record<"list" | "confirmed", RecoveryRecord[]>) => {
+/** Another tab sent the change, learns that it was recorded, and forgets the attempt. */
+const settledByAnotherTab = (records: Record<"list" | "confirmed", RecoveryRecord[]>) => {
   records.list = [];
   return journalChanged();
 };
 
-it("asks no more about a change once the page that sent it knows the result", async () => {
+it("asks no more about a change once the tab that sent it knows the result", async () => {
   const { record, shown, latest, open } = start(vi.fn());
   const get = vi
     .spyOn(service, "operationGet")
     .mockResolvedValueOnce(pendingLookup(record.operationId))
-    .mockResolvedValue(recorded(record.operationId));
+    .mockResolvedValue(recordedLookup(record.operationId));
   const records = { list: [record], confirmed: [] };
   open(records);
   await waitFor(() => {
@@ -253,7 +232,7 @@ it("asks no more about a change once the page that sent it knows the result", as
     expect(latest().busy).toBe(record.attemptId);
   });
   expect(get).toHaveBeenCalledTimes(1);
-  await settledBySender(records);
+  await settledByAnotherTab(records);
   await waitFor(() => {
     expect(latest().operations).toEqual([]);
   });
@@ -268,7 +247,7 @@ it("asks no more about a change once the page that sent it knows the result", as
   expect(shown.filter(({ finals }) => Object.keys(finals).length > 0)).toEqual([]);
 });
 
-it("shows no card for a change that was settled while a check of it was under way", async () => {
+it("shows no card for a change that another tab settled while a check of it was under way", async () => {
   const { record, shown, latest, open } = start(vi.fn());
   const answer = Promise.withResolvers<Lookup>();
   const get = vi.spyOn(service, "operationGet").mockReturnValue(answer.promise);
@@ -277,12 +256,12 @@ it("shows no card for a change that was settled while a check of it was under wa
   await waitFor(() => {
     expect(get).toHaveBeenCalledTimes(1);
   });
-  await settledBySender(records);
+  await settledByAnotherTab(records);
   await waitFor(() => {
     expect(latest().operations).toEqual([]);
   });
   await act(async () => {
-    answer.resolve(recorded(record.operationId));
+    answer.resolve(recordedLookup(record.operationId));
     await answer.promise;
   });
   await waitFor(() => {

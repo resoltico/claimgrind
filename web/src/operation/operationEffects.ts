@@ -11,6 +11,7 @@ import {
 } from "../api/service";
 import { isDisclosureRefused } from "../api/outcomes";
 import type { Asked } from "../hooks/endpointCache";
+import type { OwnSend } from "../recovery/ownSends";
 import type {
   DirectAction,
   OperationAction,
@@ -146,17 +147,18 @@ const settleAttempt = async (
   attempts: Map<string, RecoveryRecord>,
   owned: RecoveryRecord,
   terminalHandoff = false,
-): Promise<void> => {
+): Promise<boolean> => {
   try {
     await (terminalHandoff
       ? (journal.confirm?.(owned) ?? journal.remove(owned))
       : journal.remove(owned));
   } catch {
-    return;
+    return false;
   }
   if (attempts.get(owned.operationId) === owned) {
     attempts.delete(owned.operationId);
   }
+  return true;
 };
 type AnsweredEffect = Pick<Extract<OperationAction, { type: "ANSWERED" }>, "answer" | "credential">;
 const checkOwnedStatus = async (
@@ -308,42 +310,18 @@ type AttemptContext = {
   attempts: Map<string, RecoveryRecord>;
   current: () => boolean;
   handoff: () => void;
+  beginSend: (attemptId: string) => OwnSend;
   upload: File | undefined;
   transfers: Map<string, AbortController>;
 };
-const executeOwnedAttempt = async (
+const sendOwnedAttempt = async (
   effect: ExecuteEffect,
   context: AttemptContext,
+  owned: RecoveryRecord,
+  sending: OwnSend,
 ): Promise<DirectAction> => {
   const { journal, scope, current } = context;
-  const { operationId } = effect.source.prepared.input;
   const executing = effect;
-  if (!current()) {
-    return {
-      type: "REFUSE",
-      identity: effect.identity,
-      notice: {
-        kind: "local",
-        reason: "cancelled",
-      },
-      target: null,
-      uncertain: false,
-      disclosure: false,
-    };
-  }
-  let record = context.attempts.get(operationId);
-  if (record === undefined) {
-    record = {
-      ...scope,
-      format: recoveryRecordFormat,
-      attemptId: effect.identity.id,
-      operationId,
-      subject: operationTask(executing.source.prepared.input.task).subject,
-      act: executing.source.prepared.input.task,
-    };
-    context.attempts.set(operationId, record);
-  }
-  const owned = record;
   const stillCurrent = () => current() && sameRecoveryScope(scope, owned);
   const { upload } = context;
   const signal =
@@ -416,10 +394,48 @@ const executeOwnedAttempt = async (
     prepared.publication === "inserted"
       ? consequence.keepFreshRecovery
       : consequence.keepPriorRecovery;
-  if (!keep) {
-    await settleAttempt(journal, context.attempts, owned);
+  // A page that left shows nothing. The entry that it leaves has recovery report the result.
+  if (!keep && (await settleAttempt(journal, context.attempts, owned, !sending.held()))) {
+    sending.settle();
   }
   return action;
+};
+const executeOwnedAttempt = async (
+  effect: ExecuteEffect,
+  context: AttemptContext,
+): Promise<DirectAction> => {
+  const { operationId, task } = effect.source.prepared.input;
+  if (!context.current()) {
+    return {
+      type: "REFUSE",
+      identity: effect.identity,
+      notice: {
+        kind: "local",
+        reason: "cancelled",
+      },
+      target: null,
+      uncertain: false,
+      disclosure: false,
+    };
+  }
+  let record = context.attempts.get(operationId);
+  if (record === undefined) {
+    record = {
+      ...context.scope,
+      format: recoveryRecordFormat,
+      attemptId: effect.identity.id,
+      operationId,
+      subject: operationTask(task).subject,
+      act: task,
+    };
+    context.attempts.set(operationId, record);
+  }
+  const sending = context.beginSend(record.attemptId);
+  try {
+    return await sendOwnedAttempt(effect, context, record, sending);
+  } finally {
+    sending.handOver();
+  }
 };
 type NetworkEffect = Exclude<OperationEffect, { kind: "RECORDED" | "DISCLOSURE_REFUSED" }>;
 type EffectContext = Omit<AttemptContext, "journal" | "scope"> & {
