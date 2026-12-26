@@ -21,7 +21,7 @@
     <PackageVersion Include="Markdig" Version="1.6.0" />
     <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.3" />
     <PackageVersion Include="Acornima" Version="1.9.4" />
-    <PackageVersion Include="MailKit" Version="5.1.0" />
+    <PackageVersion Include="MailKit" Version="5.1.1" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />
     <PackageVersion Include="Testcontainers" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
