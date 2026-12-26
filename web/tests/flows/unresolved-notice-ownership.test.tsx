@@ -575,6 +575,48 @@ describe("a recorded card on screen", () => {
     expect(generation()).toBe(shown);
   });
 
+  it.each(["succeeds", "fails"] as const)(
+    "keeps the newest receipt when the local cleanup %s after its renewal",
+    async (end) => {
+      const clock = leaseClock();
+      await testJournal.put(recoveryRecord());
+      const cleanup = Promise.withResolvers<void>();
+      const reply = recorded();
+      const get = vi.spyOn(service, "operationGet").mockResolvedValue(reply);
+      const remove = vi.fn(() => cleanup.promise);
+      render(view(requester, "token", 0, { ...testJournal, remove }));
+      await screen.findByText(reference);
+      expect(remove).toHaveBeenCalledTimes(1);
+      const withheld = {
+        ...savedReceipt,
+        disclosure: "WITHHELD" as const,
+        screen: { regions: [] },
+      };
+      get.mockResolvedValue({
+        ...reply,
+        value: { ...reply.value, outcome: { ...reply.value.outcome, document: withheld } },
+      });
+      clock.pass(12_200);
+      await waitFor(
+        () => {
+          expect(screen.queryByText(reference)).toBeNull();
+        },
+        { timeout: 2_500 },
+      );
+      await act(async () => {
+        if (end === "succeeds") {
+          cleanup.resolve();
+        } else {
+          cleanup.reject(new Error("storage unavailable"));
+        }
+        await cleanup.promise.catch(() => null);
+      });
+      expect(screen.queryAllByText(/The outcome is known/u)).toHaveLength(end === "fails" ? 1 : 0);
+      expect(document.querySelector('[data-state="RECORDED"]')).toBeVisible();
+      expect(screen.queryByText(reference)).toBeNull();
+    },
+  );
+
   it("hides its receipt after a refusal and leaves the next question to the person", async () => {
     const { clock, get } = await start();
     get.mockResolvedValue(refusedLookup(recoveryRecord().operationId));
