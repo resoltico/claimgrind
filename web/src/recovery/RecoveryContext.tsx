@@ -2,10 +2,9 @@ import {
   askedAt,
   attemptFeedback,
   disclosedAnswers,
-  finalWithoutFacts,
   renewableAnswers,
   withinLifetime,
-  withoutAttempt,
+  withReply,
   type RecoveryAnswers,
   type RecoveryFinalAnswer,
 } from "./recoveryAnswers";
@@ -93,51 +92,33 @@ const empty: RecoveryView = {
 };
 
 type UpdateRecovery = (change: (previous: RecoveryView) => RecoveryView) => void;
-const settleFinal = async (
-  final: RecoveryFinalAnswer,
-  disclose: boolean,
-  journal: ReturnType<typeof useRecoveryJournal>,
-  update: UpdateRecovery,
-  cache: EndpointCache,
-) => {
-  const { attemptId } = final.record;
-  // An answer that may no longer be shown says all the same what became of the change.
-  const show = (previous: RecoveryView): RecoveryAnswers["finals"][string] =>
-    disclose && final.generation === cache.invalidation()
-      ? final
-      : { ...finalWithoutFacts(final), ...previous.finals[attemptId], cleanup: null };
-  update((previous) => ({
-    ...previous,
-    notice: null,
-    finals: { ...previous.finals, [attemptId]: show(previous) },
-    presentations: withoutAttempt(previous.presentations, attemptId),
-  }));
+/** The attempt has its final answer, so this browser no longer has to remember it. */
+const forgetSettled = async (record: RecoveryRecord, { journal, update }: Workspace) => {
+  const withCleanup = (
+    finals: RecoveryAnswers["finals"],
+    cleanup: Notice | null,
+  ): RecoveryAnswers["finals"] => {
+    const answer = finals[record.attemptId];
+    return answer === undefined
+      ? finals
+      : { ...finals, [record.attemptId]: { ...answer, cleanup } };
+  };
   try {
-    await (journal.confirm?.(final.record) ?? journal.remove(final.record));
+    await (journal.confirm?.(record) ?? journal.remove(record));
     update((previous) => ({
       ...previous,
-      operations: previous.operations.filter((item) => item.attemptId !== attemptId),
+      finals: withCleanup(previous.finals, null),
+      operations: previous.operations.filter((item) => item.attemptId !== record.attemptId),
     }));
   } catch {
     update((previous) => ({
       ...previous,
-      finals: {
-        ...previous.finals,
-        [attemptId]: {
-          ...(previous.finals[attemptId] ?? finalWithoutFacts(final)),
-          cleanup: { kind: "local", reason: "recoveryCleanupUnavailable" },
-        },
-      },
+      finals: withCleanup(previous.finals, {
+        kind: "local",
+        reason: "recoveryCleanupUnavailable",
+      }),
     }));
   }
-};
-
-/** After a refusal, the change stays known as recorded or not, without its facts. */
-const withoutRenewal = (finals: RecoveryAnswers["finals"], attemptId: string) => {
-  const answer = finals[attemptId];
-  return answer === undefined
-    ? finals
-    : { ...finals, [attemptId]: { ...finalWithoutFacts(answer), renews: false } };
 };
 
 const observeReceipt = (result: RecoveryReply, cache: EndpointCache, initial: number) => {
@@ -175,56 +156,40 @@ const asking = (cache: EndpointCache): Asked => ({
   sent: readClocks(),
 });
 
+/** Shows what a reply says about the attempt, and tells whether its facts may still be shown. */
+const showReply = (
+  record: RecoveryRecord,
+  result: RecoveryReply,
+  asked: Asked,
+  { cache, update }: Workspace,
+): boolean => {
+  const { disclose, generation } = observeReceipt(result, cache, asked.generation);
+  const disclosed = disclose && generation === cache.invalidation();
+  update((previous) =>
+    withReply(previous, record, {
+      generation,
+      sent: asked.sent,
+      disclosed,
+      refused: isDisclosureRefused(result),
+      feedback: attemptFeedback(result),
+    }),
+  );
+  return disclosed;
+};
+
 const publishReply = async (
   record: RecoveryRecord,
   result: RecoveryReply,
   asked: Asked,
-  { journal, cache, update, observe, settled }: Workspace,
+  workspace: Workspace,
 ) => {
-  const { sent } = asked;
-  const { disclose, generation } = observeReceipt(result, cache, asked.generation);
-  if (disclose && generation === cache.invalidation()) {
-    observe(record, result);
+  if (showReply(record, result, asked, workspace)) {
+    workspace.observe(record, result);
   }
-  const feedback = attemptFeedback(result);
-  if (feedback.kind === "pending") {
-    update((previous) => ({
-      ...previous,
-      notice: null,
-      finals: withoutAttempt(previous.finals, record.attemptId),
-      presentations: {
-        ...previous.presentations,
-        [record.attemptId]: { generation, sent, renews: true, view: feedback.view },
-      },
-    }));
-    return;
+  if (attemptFeedback(result).kind === "final") {
+    await forgetSettled(record, workspace);
+    workspace.settled(record);
   }
-  if (feedback.kind === "notice") {
-    update((previous) => ({
-      ...previous,
-      notice: feedback.notice,
-      finals: isDisclosureRefused(result)
-        ? withoutRenewal(previous.finals, record.attemptId)
-        : previous.finals,
-      presentations: withoutAttempt(previous.presentations, record.attemptId),
-    }));
-    return;
-  }
-  await settleFinal(
-    {
-      record,
-      generation,
-      sent,
-      renews: feedback.renews,
-      outcome: feedback.outcome,
-      cleanup: null,
-    },
-    disclose,
-    journal,
-    update,
-    cache,
-  );
-  settled(record);
 };
 
 const checkAttempt = async (
@@ -253,7 +218,7 @@ const renewAttempt = async (
   signal: AbortSignal,
   current: () => boolean,
 ): Promise<RefreshResult> => {
-  const { owner, cache, update } = workspace;
+  const { owner, cache } = workspace;
   const asked = asking(cache);
   const result = await service.operationGet(
     record.operationId,
@@ -274,29 +239,7 @@ const renewAttempt = async (
     return { kind: "RENEWED" };
   }
   // The attempt is settled, so only its facts are replaced.
-  const { disclose, generation } = observeReceipt(result, cache, asked.generation);
-  if (!disclose || generation !== cache.invalidation()) {
-    return { kind: "SUPERSEDED" };
-  }
-  update((previous) => {
-    const answer = previous.finals[record.attemptId];
-    return answer === undefined
-      ? previous
-      : {
-          ...previous,
-          finals: {
-            ...previous.finals,
-            [record.attemptId]: {
-              ...answer,
-              generation,
-              sent: asked.sent,
-              renews: feedback.renews,
-              outcome: feedback.outcome,
-            },
-          },
-        };
-  });
-  return { kind: "RENEWED" };
+  return { kind: showReply(record, result, asked, workspace) ? "RENEWED" : "SUPERSEDED" };
 };
 
 /** Repeated identity-only reads become final on the service; recovery never resubmits a change. */

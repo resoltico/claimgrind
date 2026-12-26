@@ -5,7 +5,7 @@ import { casePath } from "../../routing/routes";
 import { followLink } from "../../routing/followLink";
 import { navigate } from "../../routing/navigation";
 import { useRecovery } from "../../recovery/RecoveryContext";
-import type { RecoveryFinalAnswer } from "../../recovery/recoveryAnswers";
+import { isSettled, type RecoveryFinalAnswer } from "../../recovery/recoveryAnswers";
 import { useAnswerRenewal } from "../../recovery/useAnswerRenewal";
 import { useRequesterContext } from "../../hooks/useRequesterContext";
 import { NoticeView } from "../../presentation/Message";
@@ -38,11 +38,6 @@ const RecoveryContent = ({
     </p>
   ) : null;
 };
-/** Nothing is left to ask about. After a refusal, the person may ask again. */
-const isSettled = (answer: RecoveryFinalAnswer | undefined) =>
-  answer !== undefined &&
-  answer.cleanup === null &&
-  (answer.renews || answer.outcome.kind === "NOT_RECORDED");
 const RecoveryControls = ({
   answer,
   record,

@@ -641,3 +641,68 @@ describe("a recorded card on screen", () => {
     expect(await screen.findByText(reference)).toBeVisible();
   });
 });
+
+describe("two questions about one attempt under way at once", () => {
+  type Lookup = Awaited<ReturnType<typeof service.operationGet>>;
+  const unreachable: Lookup = {
+    kind: "deliveryFailure",
+    notice: { kind: "local", reason: "unreachable" },
+  };
+  /** A pending card whose scheduled check and renewal have both been sent, in either order. */
+  const start = async () => {
+    const clock = leaseClock();
+    // The schedule of an operation outlives a test, and this one moves its clock.
+    const operationId = crypto.randomUUID();
+    await testJournal.put({ ...recoveryRecord(), operationId });
+    const first = Promise.withResolvers<Lookup>();
+    const second = Promise.withResolvers<Lookup>();
+    const get = vi
+      .spyOn(service, "operationGet")
+      .mockResolvedValue(pendingLookup(operationId))
+      .mockResolvedValueOnce(pendingLookup(operationId))
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    render(view(requester));
+    await waitFor(() => {
+      expect(document.querySelector('[data-state="CHECKING"]')).toBeVisible();
+    });
+    clock.pass(12_200);
+    await waitFor(
+      () => {
+        expect(get).toHaveBeenCalledTimes(3);
+      },
+      { timeout: 5_000 },
+    );
+    return { first, second, operationId };
+  };
+  const answer = async (question: PromiseWithResolvers<Lookup>, reply: Lookup) => {
+    await act(async () => {
+      question.resolve(reply);
+      await question.promise;
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
+    });
+  };
+
+  it.each([
+    { settles: "first", late: "a pending answer", reply: pendingLookup },
+    { settles: "second", late: "a pending answer", reply: pendingLookup },
+    { settles: "first", late: "a failure", reply: () => unreachable },
+    { settles: "second", late: "a failure", reply: () => unreachable },
+  ] as const)(
+    "the $settles question settles the card, and $late to the other changes nothing",
+    async ({ settles, reply }) => {
+      const { first, second, operationId } = await start();
+      const [settling, late] = settles === "first" ? [first, second] : [second, first];
+      await answer(settling, absentLookup(operationId));
+      await waitFor(async () => {
+        expect(await testJournal.list(recoveryScope)).toEqual([]);
+      });
+      expect(document.querySelector('[data-state="NOT_RECORDED"]')).toBeVisible();
+      await answer(late, reply(operationId));
+      expect(document.querySelector('[data-state="NOT_RECORDED"]')).toBeVisible();
+      expect(document.querySelector(".recovery-feedback")).toBeNull();
+    },
+  );
+});

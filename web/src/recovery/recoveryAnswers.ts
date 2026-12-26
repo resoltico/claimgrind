@@ -127,3 +127,95 @@ export const attemptFeedback = (result: RecoveryReply): AttemptFeedback => {
   }
   return { kind: "notice", notice: resultNotice(result) };
 };
+
+/** Nothing is left to ask about. After a refusal, the person may ask again. */
+export const isSettled = (answer: RecoveryFinalAnswer | undefined): boolean =>
+  answer !== undefined &&
+  answer.cleanup === null &&
+  (answer.renews || answer.outcome.kind === "NOT_RECORDED");
+
+type AttemptReply = {
+  generation: number;
+  sent: ClockReading;
+  /** Whether its facts may still be shown. */
+  disclosed: boolean;
+  refused: boolean;
+  feedback: AttemptFeedback;
+};
+
+type Known = RecoveryAnswers & { notice: Notice | null };
+
+const withRefusal = <Answers extends Known>(
+  known: Answers,
+  attemptId: string,
+  notice: Notice,
+): Answers => {
+  const final = known.finals[attemptId];
+  return {
+    ...known,
+    notice,
+    finals:
+      final === undefined
+        ? known.finals
+        : { ...known.finals, [attemptId]: { ...finalWithoutFacts(final), renews: false } },
+    presentations: withoutAttempt(known.presentations, attemptId),
+  };
+};
+
+const withFinal = <Answers extends Known>(
+  known: Answers,
+  answer: RecoveryFinalAnswer,
+  keepsKnown: boolean,
+): Answers => {
+  const { attemptId } = answer.record;
+  const final = known.finals[attemptId];
+  return {
+    ...known,
+    notice: null,
+    finals: {
+      ...known.finals,
+      [attemptId]:
+        keepsKnown && final !== undefined ? final : { ...answer, cleanup: final?.cleanup ?? null },
+    },
+    presentations: withoutAttempt(known.presentations, attemptId),
+  };
+};
+
+const askedBefore = (sent: ClockReading, known: Disclosed | undefined): boolean => {
+  const latest = known?.sent ?? null;
+  return latest !== null && sent.monotonic < latest.monotonic;
+};
+
+/**
+ * The one rule for which answer about an attempt counts, because two questions about it may be under
+ * way at once and answer in either order. A final answer is never replaced by a pending one or a
+ * failure. Otherwise the answer that was asked for later counts. A refusal always takes the facts.
+ */
+export const withReply = <Answers extends Known>(
+  known: Answers,
+  record: RecoveryRecord,
+  { generation, sent, disclosed, refused, feedback }: AttemptReply,
+): Answers => {
+  const { attemptId } = record;
+  const final = known.finals[attemptId];
+  const superseded = askedBefore(sent, final ?? known.presentations[attemptId]);
+  if (feedback.kind === "final") {
+    const { outcome, renews } = feedback;
+    const answer = { record, generation, sent, renews, outcome, cleanup: null };
+    return disclosed
+      ? withFinal(known, answer, superseded)
+      : withFinal(known, finalWithoutFacts(answer), true);
+  }
+  if (refused && feedback.kind === "notice") {
+    return withRefusal(known, attemptId, feedback.notice);
+  }
+  if (superseded || (feedback.kind === "pending" ? final !== undefined : isSettled(final))) {
+    return known;
+  }
+  const others = withoutAttempt(known.presentations, attemptId);
+  if (feedback.kind === "notice") {
+    return { ...known, notice: feedback.notice, presentations: others };
+  }
+  const answer = { generation, sent, renews: true, view: feedback.view };
+  return { ...known, notice: null, presentations: { ...others, [attemptId]: answer } };
+};
