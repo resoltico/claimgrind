@@ -21,6 +21,7 @@ from ci_policy import (
     check_dotnet_servicing, gate_failures, native_platforms, platform_failures,
     pinned_node_image, qualification, release_targets,
 )
+from rerun_unassigned_jobs import blockers
 from validate_advisories import expected_frameworks, findings
 
 
@@ -222,9 +223,11 @@ class QualificationTests(unittest.TestCase):
                     pinned_node_image(dockerfile)
 
     def test_playwright_updates_require_complete_firefox_qualification(self):
-        firefox = {"engine": "firefox", "shard": "1/1"}
-        self.assertIn(firefox, browser_matrix(False, True))
-        self.assertNotIn(firefox, browser_matrix(False, False))
+        def firefox(playwright_changed):
+            return [row["shard"] for row in browser_matrix(False, playwright_changed) if row["engine"] == "firefox"]
+
+        self.assertEqual(firefox(True), ["1/2", "2/2"])
+        self.assertEqual(firefox(False), [])
 
     def test_browser_stage_bound_covers_every_shard_it_runs(self):
         shards = browser_matrix(True, False)
@@ -286,9 +289,18 @@ class QualificationTests(unittest.TestCase):
         arm64 = {
             "rid": "linux-musl-arm64", "os": "ubuntu-24.04-arm", "container": "alpine", "platform": "linux/arm64",
         }
-        mac = {"rid": "osx-arm64", "os": "macos-15", "container": "", "platform": ""}
-        self.assertEqual(native_platforms(False, targets), [x64, arm64])
-        self.assertEqual(native_platforms(True, targets), [x64, arm64, mac])
+        mac = {
+            "rid": "osx-arm64", "os": "macos-15", "container": "", "platform": "", "stages": "unit distribution",
+        }
+        unit = [x64 | {"stages": "unit disclosure"}, arm64 | {"stages": "unit"}]
+        linux = [x64 | {"stages": "distribution"}, arm64 | {"stages": "distribution"}]
+
+        def matrices(unit_rows, distribution_rows):
+            return {"unit": {"include": unit_rows}, "distribution": {"include": distribution_rows}}
+
+        self.assertEqual(native_platforms(False, targets), matrices(unit, linux))
+        # One macOS job: every further one is another wait for a scarce runner.
+        self.assertEqual(native_platforms(True, targets), matrices(unit, [*linux, mac]))
 
         for invalid in (
             targets + ["linux-x64"], targets + ["linux-arm64"], targets + ["osx-arm64"], [],
@@ -299,19 +311,25 @@ class QualificationTests(unittest.TestCase):
                 else:
                     native_platforms(True, invalid)
 
-        self.assertEqual(platform_failures({"include": [x64, arm64]}, False, targets), [])
-        self.assertEqual(platform_failures({"include": [x64, arm64, mac]}, True, targets), [])
+        self.assertEqual(platform_failures(matrices(unit, linux), False, targets), [])
+        self.assertEqual(platform_failures(matrices(unit, [*linux, mac]), True, targets), [])
         for platforms, full in (
-            ({"include": [x64]}, False),
-            ({"include": [x64, arm64]}, True),
-            ({"include": [x64, arm64 | {"os": "ubuntu-24.04"}]}, False),
-            ({"include": [x64, arm64 | {"platform": "linux/amd64"}]}, False),
-            ({"include": [arm64, x64]}, False),
+            (matrices(unit, linux[:1]), False),
+            (matrices(unit[:1], linux), False),
+            (matrices(unit, linux), True),
+            # A macOS job without its unit tests, or without the release archive.
+            (matrices(unit, [*linux, mac | {"stages": "distribution"}]), True),
+            (matrices(unit, [*linux, mac | {"stages": "unit"}]), True),
+            (matrices([x64 | {"stages": "unit"}, unit[1]], linux), False),
+            (matrices(unit, [linux[0], linux[1] | {"os": "ubuntu-24.04"}]), False),
+            (matrices(unit, [linux[0], linux[1] | {"platform": "linux/amd64"}]), False),
+            (matrices(unit, linux[::-1]), False),
+            ({"unit": {"include": unit}}, False),
         ):
             with self.subTest(platforms=platforms, full=full):
                 self.assertTrue(platform_failures(platforms, full, targets))
         # Removing a target from the CLI project removes its qualification but never passes a stale matrix.
-        self.assertTrue(platform_failures({"include": [x64, arm64]}, False, ["linux-musl-x64"]))
+        self.assertTrue(platform_failures(matrices(unit, linux), False, ["linux-musl-x64"]))
 
     def test_changes_require_only_applicable_pr_checks(self):
         for path in (
@@ -368,6 +386,12 @@ class QualificationTests(unittest.TestCase):
                 gate_failures(skipped_advisories, full),
                 ["advisories must be success, got skipped."],
             )
+            # How a job ends that GitHub never gave a runner.
+            for unfinished in ("cancelled", "skipped", "failure"):
+                self.assertEqual(
+                    gate_failures(success | {"distribution": {"result": unfinished}}, full),
+                    [f"distribution must be success, got {unfinished}."],
+                )
             unrelated_pr = {"docs_only": False, "advisories": False, "compose_restart": False}
             self.assertEqual(
                 gate_failures(skipped_advisories | {"compose_restart": {"result": "skipped"}}, unrelated_pr),
@@ -377,6 +401,32 @@ class QualificationTests(unittest.TestCase):
                 gate_failures(skipped_advisories, unrelated_pr),
                 ["compose_restart must be skipped, got success."],
             )
+
+
+class RerunTests(unittest.TestCase):
+    NOTE = "The job was not acquired by Runner of type hosted even after multiple attempts"
+    PASSED = {"name": "Unit", "conclusion": "success", "runner_id": 7, "steps": [{}]}
+    GATE = {"name": "Gate", "conclusion": "failure", "runner_id": 8, "steps": [{}]}
+    LOST = {"name": "Mac", "conclusion": "cancelled", "runner_id": 0, "steps": []}
+
+    def blocked(self, *jobs, note=NOTE):
+        return blockers([self.PASSED, self.GATE, *jobs], lambda job: [{"message": note}])
+
+    def test_only_a_job_without_a_runner_is_rerun(self):
+        self.assertEqual(self.blocked(self.LOST), [])
+        self.assertEqual(self.blocked(self.LOST, {"name": "After", "conclusion": "skipped"}), [])
+
+    def test_a_failure_or_a_cancellation_stops_the_rerun(self):
+        failed = {"name": "Server", "conclusion": "failure", "runner_id": 9, "steps": [{}]}
+        self.assertEqual(self.blocked(failed), ["Server"])
+        self.assertEqual(self.blocked(self.LOST, failed), ["Server"])
+        for change in ({"runner_id": 9}, {"steps": [{}]}, {"conclusion": "timed_out"}):
+            with self.subTest(change=change):
+                self.assertEqual(self.blocked(self.LOST | change), ["Mac"])
+        # A person or a failed sibling cancelled the job before it had a runner.
+        self.assertEqual(self.blocked(self.LOST, note="The operation was canceled."), ["Mac"])
+        # A failing Gate alone is a failure of its own.
+        self.assertEqual(len(self.blocked()), 1)
 
 
 class AdvisoryTests(unittest.TestCase):

@@ -1,16 +1,20 @@
 name: Release distribution
 
-# CI and the release workflow qualify the exact release files a build job uploaded, on each
-# target's native runner, before anything consumes them.
+# CI qualifies the exact release files a build job uploaded, on each target's native runner, before
+# the release workflow publishes them.
 on:
   workflow_call:
     inputs:
       platforms:
-        description: The native platform matrix from eng/ci_policy.py plan.
+        description: The native platform matrices from eng/ci_policy.py plan.
         required: true
         type: string
       artifact:
         description: Workflow artifact holding SHA256SUMS, SOURCE.tar.gz and the CLI archives.
+        required: true
+        type: string
+      checksums:
+        description: SHA-256 of the SHA256SUMS file the build job made.
         required: true
         type: string
 
@@ -22,7 +26,7 @@ jobs:
     name: Release archive (${{ matrix.rid }})
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(inputs.platforms) }}
+      matrix: ${{ fromJSON(inputs.platforms).distribution }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
@@ -38,29 +42,42 @@ jobs:
         with:
           name: ${{ inputs.artifact }}
           path: ${{ runner.temp }}/claimgrind-release
-      - name: Record the qualified files
+      - name: Require the files the build job made
         env:
           RELEASE_ARTIFACTS: ${{ runner.temp }}/claimgrind-release
-        run: (cd "$RELEASE_ARTIFACTS" && shasum -a 256 -c SHA256SUMS && shasum -a 256 SHA256SUMS)
+          CHECKSUMS: ${{ inputs.checksums }}
+        run: |
+          set -euo pipefail
+          cd "$RELEASE_ARTIFACTS"
+          printf '%s  SHA256SUMS\n' "$CHECKSUMS" | shasum -a 256 -c -
+          shasum -a 256 -c SHA256SUMS
       - if: matrix.container == 'alpine'
         uses: ./.github/actions/alpine # zizmor: ignore[self-repository] -- checkout supplies the pinned Alpine images.
         with:
           rid: ${{ matrix.rid }}
           platform: ${{ matrix.platform }}
-          stages: distribution
+          stages: ${{ matrix.stages }}
           distribution: ${{ runner.temp }}/claimgrind-release
       - if: matrix.container == ''
         uses: ./.github/actions/toolchain # zizmor: ignore[self-repository] -- actionlint 1.7.12 rejects $/ syntax; checkout supplies this action.
         with:
           node: "false"
       - if: matrix.container == ''
-        name: Qualify and run the release archive on the native host
+        name: Run the native stages and the release archive with a separate attachment filesystem
         env:
           CLAIMGRIND_EXPECTED_RID: ${{ matrix.rid }}
+          STAGES: ${{ matrix.stages }}
           CLAIMGRIND_DISTRIBUTION_DIRECTORY: ${{ runner.temp }}/claimgrind-release
         run: |
           set -euo pipefail
-          bash eng/verify.sh distribution
+          bash eng/require-platform.sh --host "$CLAIMGRIND_EXPECTED_RID"
+          # A RAM disk is a different filesystem from the temporary directory where publication stages.
+          device="$(hdiutil attach -nomount ram://131072 | awk 'NR == 1 { print $1 }')"
+          trap 'diskutil eject "$device"' EXIT
+          diskutil erasevolume APFS claimgrind-fixture "$device"
+          read -ra stages <<< "$STAGES"
+          CLAIMGRIND_ATTACHMENT_TEST_CROSS_DEVICE_DIRECTORY=/Volumes/claimgrind-fixture \
+            bash eng/verify.sh "${stages[@]}"
           cli="$(mktemp -d)"
           tar -xzf "$CLAIMGRIND_DISTRIBUTION_DIRECTORY/claimgrind-cli-$CLAIMGRIND_EXPECTED_RID.tar.gz" -C "$cli"
           sh eng/smoke-cli-archive.sh "$cli/claimgrind"
@@ -68,7 +85,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: distribution-verification-${{ inputs.artifact }}-${{ matrix.rid }}
+          name: distribution-verification-${{ inputs.artifact }}-${{ matrix.rid }}-attempt-${{ github.run_attempt }}
           retention-days: 14
           if-no-files-found: warn
           path: artifacts/verification/**

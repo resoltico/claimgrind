@@ -14,6 +14,7 @@ the applicable final stages once, choosing CI or local execution as their owner.
 | [versioning.py](versioning.py) | Evaluated product version, lockfile and toolchain version checks, and release-note extraction |
 | [compose-restart-smoke.sh](compose-restart-smoke.sh) | Builds the evaluation Compose stack and proves `down`/`up` keeps the installation in [CI qualification and scheduled runs](../.github/workflows/compose.yml) |
 | [ci_policy.py](ci_policy.py) | Selects qualification work and checks required GitHub job results and .NET servicing consistency |
+| [rerun_unassigned_jobs.py](rerun_unassigned_jobs.py) | Reruns the jobs of a CI run that GitHub never gave a runner, with the caller's own `gh` sign-in, and stops at a real failure |
 | [action_scripts.py](action_scripts.py) | Writes composite actions' bash steps out for shellcheck in the `workflows` stage, which actionlint does not read; the stage also requires shellcheck to reject [the control](gate-controls/apostrophe-in-quoted-script.yml) |
 | [validate_advisories.py](validate_advisories.py) | Checks native advisory report coverage before interpreting findings |
 | [hooks/pre-push](hooks/pre-push) | Refuses pushes, except to an advisory's private fork, from a clone that holds an [embargo marker](../docs/contributing.md#security-releases) |
@@ -30,16 +31,18 @@ CI success records executed checks, without granting release approval.
 The unit stage builds its Debug dependency closure, runs assembly-scoped ArchUnitNET controls and
 qualifies a real host CLI publication: apphost execution, dependency closure, notices and source archive.
 Each CLI release target runs the unit stage and qualifies its built release archive on its own CPU:
-both Linux musl targets in the pinned Alpine images on x64 and ARM64 runners, and macOS ARM64 natively.
+both Linux musl targets in the pinned Alpine images on x64 and ARM64 runners, and macOS ARM64 natively,
+in one job because macOS runners are scarce. The disclosure stage runs on Linux x64 only.
 Pull requests run the two Linux musl targets and Chromium. Main pushes, merge groups and manual dispatch
 add macOS ARM64, Firefox and WebKit. Dependency advisories run on full events
 and dependency-changing PRs. Compose restart runs on full events and PRs that affect the stack.
 Gate checks that every job in scope succeeded.
 The configuration job keeps the Docker and [Alpine qualification](../.github/actions/alpine/action.yml)
 SDK images aligned with `global.json` and checks that their runtime images and runtime-band NuGet
-packages use the matching .NET patch. Gate also checks the native platform matrix against the CLI
-project's release targets. The [release workflow](../.github/workflows/release.yml) publishes
-the qualified archives and the server image from the successful main-push CI run.
+packages use the matching .NET patch. Gate also checks the native platform matrices, with the stages of
+each target, against the CLI project's release targets, and records the checksums of the release files
+a main push qualified. The [release workflow](../.github/workflows/release.yml) publishes
+the archives that record names and the server image from the successful main-push CI run.
 
 CI selects a [declared native acceptance shard](native-acceptance-shards.json) via
 `CLAIMGRIND_ACCEPTANCE_SHARD`. An unset selector runs every shard. Runner discovery checks
@@ -88,7 +91,7 @@ See the [glossary](../docs/glossary.md) for project terminology.
 ### Image parity evidence
 
 On image-relevant changes and full runs, the non-publishing release-artifacts job saves `amd64-image-evidence` separately from
-`release-candidate` for three days. It uses the engine-backed default Docker builder, so the
+`release-candidate`, for three days. It uses the engine-backed default Docker builder, so the
 reported engine platform identifies the build platform. The evidence records the two image
 identities, the checked server payload, identity assets and disk headroom around the identity build.
 

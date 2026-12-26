@@ -8,8 +8,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+  # Every push to main keeps a run of its own: a release needs the result of its exact commit, and
+  # a run that waits for a macOS runner must not hold up or replace the next one.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -72,41 +74,23 @@ jobs:
     needs: [configuration]
     strategy:
       fail-fast: true
-      matrix: ${{ fromJSON(needs.configuration.outputs.platforms) }}
+      matrix: ${{ fromJSON(needs.configuration.outputs.platforms).unit }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: matrix.container == 'alpine'
-        uses: ./.github/actions/alpine # zizmor: ignore[self-repository] -- checkout supplies the pinned Alpine images.
+      - uses: ./.github/actions/alpine # zizmor: ignore[self-repository] -- checkout supplies the pinned Alpine images.
         with:
           rid: ${{ matrix.rid }}
           platform: ${{ matrix.platform }}
-          stages: unit
-      - if: matrix.container == ''
-        uses: ./.github/actions/toolchain # zizmor: ignore[self-repository] -- actionlint 1.7.12 rejects $/ syntax; checkout supplies this action.
-        with:
-          node: "false"
-      - if: matrix.container == ''
-        name: Run the native stage with a separate attachment filesystem
-        env:
-          CLAIMGRIND_EXPECTED_RID: ${{ matrix.rid }}
-        run: |
-          set -euo pipefail
-          bash eng/require-platform.sh --host "$CLAIMGRIND_EXPECTED_RID"
-          # A RAM disk is a different filesystem from the temporary directory where publication stages.
-          device="$(hdiutil attach -nomount ram://131072 | awk 'NR == 1 { print $1 }')"
-          trap 'diskutil eject "$device"' EXIT
-          diskutil erasevolume APFS claimgrind-fixture "$device"
-          CLAIMGRIND_ATTACHMENT_TEST_CROSS_DEVICE_DIRECTORY=/Volumes/claimgrind-fixture bash eng/verify.sh unit
-
+          stages: ${{ matrix.stages }}
       - name: Retain verification evidence
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: unit-verification-${{ matrix.rid }}
+          name: unit-verification-${{ matrix.rid }}-attempt-${{ github.run_attempt }}
           retention-days: 14
           if-no-files-found: warn
           path: artifacts/verification/**
@@ -133,7 +117,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: integration-verification
+          name: integration-verification-attempt-${{ github.run_attempt }}
           retention-days: 14
           if-no-files-found: warn
           path: artifacts/verification/**
@@ -157,7 +141,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: server-verification
+          name: server-verification-attempt-${{ github.run_attempt }}
           retention-days: 14
           if-no-files-found: warn
           path: artifacts/verification/**
@@ -231,7 +215,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: acceptance-verification-native-${{ matrix.shard }}
+          name: acceptance-verification-native-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           retention-days: 14
           if-no-files-found: warn
           path: artifacts/verification/**
@@ -265,7 +249,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: acceptance-verification-${{ matrix.engine }}-${{ strategy.job-index }}
+          name: acceptance-verification-${{ matrix.engine }}-${{ strategy.job-index }}-attempt-${{ github.run_attempt }}
           retention-days: 3
           if-no-files-found: warn
           path: artifacts/verification/**
@@ -307,6 +291,8 @@ jobs:
     needs: [configuration]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    outputs:
+      checksums: ${{ steps.build.outputs.checksums }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -334,7 +320,8 @@ jobs:
             CLAIMGRIND_IDENTITY_PORT=5444 CLAIMGRIND_OWNER_SUBJECT=synthetic-owner \
             CLAIMGRIND_OWNER_NAME='Synthetic owner' \
             docker compose -f deployment/compose.yaml config --format json | check_postgres
-      - name: Build and verify the distribution
+      - id: build
+        name: Build and verify the distribution
         env:
           RELEASE_ARTIFACTS: ${{ runner.temp }}/claimgrind-release
           DOCKER_CONTEXT: default
@@ -343,25 +330,26 @@ jobs:
           set -euo pipefail
           bash eng/build-release-artifacts.sh "$RELEASE_ARTIFACTS" claimgrind-server:ci
           (cd "$RELEASE_ARTIFACTS" && shasum -a 256 -c SHA256SUMS)
+          echo "checksums=$(shasum -a 256 "$RELEASE_ARTIFACTS/SHA256SUMS" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - name: Hand the release files to native qualification
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-candidate
-          retention-days: 3
+          retention-days: 14
           overwrite: true
           if-no-files-found: error
           path: ${{ runner.temp }}/claimgrind-release/*
       - name: Prepare the server image from the main build for publication
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
-          RELEASE_ARTIFACTS: ${{ runner.temp }}/claimgrind-release
+          CHECKSUMS: ${{ steps.build.outputs.checksums }}
           PUBLICATION: ${{ runner.temp }}/claimgrind-publication
         run: |
           set -euo pipefail
           mkdir "$PUBLICATION"
           docker save claimgrind-server:ci | gzip -c > "$PUBLICATION/server-image.tar.gz"
           jq -n --arg sha "$GITHUB_SHA" \
-            --arg checksums "$(shasum -a 256 "$RELEASE_ARTIFACTS/SHA256SUMS" | cut -d ' ' -f 1)" \
+            --arg checksums "$CHECKSUMS" \
             --arg image_id "$(docker image inspect --format '{{.Id}}' claimgrind-server:ci)" \
             '{$sha, $checksums, $image_id}' > "$PUBLICATION/candidate.json"
       - name: Retain the main server image for publication
@@ -370,7 +358,7 @@ jobs:
         with:
           name: release-publication
           compression-level: 0 # Docker archive is already compressed.
-          retention-days: 3
+          retention-days: 14
           overwrite: true
           if-no-files-found: error
           path: ${{ runner.temp }}/claimgrind-publication/*
@@ -409,16 +397,19 @@ jobs:
         with:
           name: amd64-image-evidence
           retention-days: 3
+          overwrite: true
           if-no-files-found: error
           path: ${{ runner.temp }}/claimgrind-image-evidence/
 
   distribution:
     name: Release distribution
-    needs: [configuration, release_artifacts]
+    # The unit job comes first so that a commit it rejects never asks for the scarce macOS runner.
+    needs: [configuration, unit, release_artifacts]
     uses: ./.github/workflows/distribution.yml # zizmor: ignore[self-repository] -- actionlint 1.7.12 rejects $/ syntax.
     with:
       platforms: ${{ needs.configuration.outputs.platforms }}
       artifact: release-candidate
+      checksums: ${{ needs.release_artifacts.outputs.checksums }}
 
   gate:
     name: Gate
@@ -439,3 +430,23 @@ jobs:
           ADVISORIES: ${{ needs.configuration.outputs.advisories }}
           COMPOSE_RESTART: ${{ needs.configuration.outputs.compose_restart }}
         run: python3 eng/ci_policy.py gate
+      # Publication takes only files that this record names, so files built by a later attempt
+      # cannot be released on the strength of an earlier one's qualification.
+      - name: Record the qualified release files
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          CHECKSUMS: ${{ needs.release_artifacts.outputs.checksums }}
+        run: |
+          set -euo pipefail
+          [[ "$CHECKSUMS" =~ ^[0-9a-f]{64}$ ]]
+          jq -n --arg sha "$GITHUB_SHA" --arg checksums "$CHECKSUMS" \
+            '{$sha, $checksums}' > "$RUNNER_TEMP/qualification.json"
+      - name: Retain the qualification record for publication
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-qualification
+          retention-days: 14
+          overwrite: true
+          if-no-files-found: error
+          path: ${{ runner.temp }}/qualification.json
