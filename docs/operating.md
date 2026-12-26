@@ -1210,6 +1210,13 @@ people who see all cases, if the cost falls in proportion. That has not been mea
 A person who sees few cases still costs a noticeable amount, because some of these reads go through
 the whole register. A hidden page asks for nothing.
 
+Every one of these reads is also recorded in the [disclosure trail](#disclosure-trail). An open case list
+with full pages of 50 cases adds three events every 12 seconds: 900 an hour, or 7,200 in a working day of
+eight hours. They take about 0.8 MB an hour and 6.4 MB a day with their indexes, more than half of it for
+the list itself, because its event names every case shown. Kept for 24 months, a list that is open on 250
+working days a year comes to about 3.2 GB. The size of the events was measured; the totals are calculated
+from it. Shorter lists take less.
+
 ### Process memory, crash dumps and swap
 
 The server processes hold case data in plaintext in memory: full verification decrypts the whole
