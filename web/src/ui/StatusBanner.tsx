@@ -41,7 +41,18 @@ export const StatusBanner = ({
         element?.focus({ preventScroll: true });
       }
     });
+    // Whoever acts before that frame keeps the focus: taking it would close the menu they just opened.
+    // Asking counts as the banner's turn, so it does not come back for the focus later.
+    const yieldFocus = () => {
+      cancelAnimationFrame(focus);
+      shouldFocus?.();
+    };
+    const actions = new AbortController();
+    for (const event of ["pointerdown", "keydown", "click"]) {
+      window.addEventListener(event, yieldFocus, { capture: true, signal: actions.signal });
+    }
     return () => {
+      actions.abort();
       cancelAnimationFrame(focus);
       element?.removeEventListener("keydown", escape);
       window.removeEventListener("resize", reveal);

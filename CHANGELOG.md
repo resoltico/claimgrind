@@ -42,6 +42,7 @@
 - The people search and role filter, and unfolded payments and notes of a case, stay when Web checks your access again.
 - A large file refused because the session ended or the page is outdated now shows that reason instead of an unconfirmed result.
 - `attachment add` in the CLI shows why the server refused a large file instead of an uncertain result.
+- A menu opened just as the notice of a recorded change appears stays open; the notice no longer takes the focus from it.
 
 ### Security
 
