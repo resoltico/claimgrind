@@ -88,7 +88,7 @@ export const PeopleHistory = ({ actorId }: { actorId: string }) => {
         basis={page.page?.basis ?? null}
         continuation={page.cursor}
         loading={page.loading}
-        busy={page.refreshBusy}
+        refreshFailed={page.refreshFailed}
         load={(cursor) => {
           document.getElementById("people-history-title")?.focus({ preventScroll: true });
           void page.load(cursor);

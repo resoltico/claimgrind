@@ -9,6 +9,7 @@
 ### Changes
 
 - The front and the writer limit their log lines per minute and count further ones, naming the busiest people, so a flood cannot push out the rest ([details](docs/operating.md#startup-and-health)).
+- Looking up a change that is still being recorded shows and announces a status instead of an error alert.
 
 ### Fixed
 

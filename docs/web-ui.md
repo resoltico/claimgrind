@@ -120,6 +120,7 @@ the oldest answer on screen was sent, first for the requester and then for the o
 three at a time. New answers replace the old ones without masking. If one view has no fresh answer
 in time, the whole page is masked at the old deadline, because editors combine facts from several
 views. A refusal masks the page at once. An earlier reply cannot restore a masked view.
+If a refresh that the person asked for fails, the list says so and keeps its rows until their deadline.
 
 The reason a command was refused can name facts of the case, such as the state it must have. It is
 shown as long as the case is. A mask hides it, renewed access to the case brings it back, and a

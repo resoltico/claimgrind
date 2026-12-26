@@ -55,7 +55,7 @@ type PageSinks<P> = {
   setMessage: Dispatch<SetStateAction<OpenNotice | null>>;
   setLoading: Dispatch<SetStateAction<boolean>>;
   setPages: Dispatch<SetStateAction<P[]>>;
-  setRefreshBusy: (busy: boolean) => void;
+  setRefreshFailed: (failed: boolean) => void;
 };
 /** How many pages are shown and when the oldest was requested. A shown failure has no pages. */
 type PageAnswer = { current: Readonly<{ sent: ClockReading; pages: number }> | null };
@@ -101,7 +101,7 @@ const fetchPage = async <R extends EndpointOutcome, T, P extends Page<T>>(
     return;
   }
   publish();
-  sinks.setRefreshBusy(false);
+  sinks.setRefreshFailed(false);
   const page = result.kind === "outcome" ? select(result.value, sent) : null;
   if (page === null) {
     if (isDisclosureRefused(result)) {
@@ -170,7 +170,7 @@ const replacePages = <T, P extends Page<T>>(pages: P[], sinks: PageSinks<P>): P 
   sinks.setCursor(last?.nextCursor ?? null);
   sinks.setPages(pages);
   sinks.setMessage(null);
-  sinks.setRefreshBusy(false);
+  sinks.setRefreshFailed(false);
   return last;
 };
 
@@ -194,7 +194,7 @@ const usePageLoader = <R extends EndpointOutcome, T, P extends Page<T>>(
         sinks.setCursor(null);
         sinks.setPages([]);
       }
-      sinks.setRefreshBusy(false);
+      sinks.setRefreshFailed(false);
       sinks.setLoading(true);
       sinks.setMessage(null);
       if (pending.current?.cursor === next) {
@@ -286,7 +286,7 @@ const usePages = <R extends EndpointOutcome, T, P extends Page<T> = Page<T>>(
   const [cursor, setCursor] = useState<string | null>(null);
   const [message, setMessage] = useState<OpenNotice | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshBusy, setRefreshBusy] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [pages, setPages] = useState<P[]>([]);
   const items = useMemo(() => pages.flatMap((page) => page.items), [pages]);
   const views = useMemo<PresentedPage[]>(
@@ -300,7 +300,7 @@ const usePages = <R extends EndpointOutcome, T, P extends Page<T> = Page<T>>(
       setMessage,
       setLoading,
       setPages,
-      setRefreshBusy,
+      setRefreshFailed,
       onDisclosureChanged,
     }),
     [endpoint, setCursor, setMessage, setLoading, setPages, onDisclosureChanged],
@@ -337,14 +337,14 @@ const usePages = <R extends EndpointOutcome, T, P extends Page<T> = Page<T>>(
     items: visible ? items : [],
     cursor: visible ? cursor : null,
     message: visible ? message : null,
-    refreshBusy: visible && refreshBusy,
+    refreshFailed: visible && refreshFailed,
     loading: !visible || loading,
     page: visible ? (pages.at(-1) ?? null) : null,
     pages: visible ? pages : [],
     views: visible ? views : [],
     load,
     view,
-    setRefreshBusy,
+    setRefreshFailed,
   };
 };
 
@@ -443,7 +443,7 @@ export const useEndpointPage = <K extends ReaderEndpoint, T, P extends Page<T>>(
       ),
     [subscribe, fetchEndpoint, credential, owner, endpoint, input, observed, generation],
   );
-  const { view, setRefreshBusy, ...pages } = usePages<ServiceResponse<K>, T, P>(
+  const { view, setRefreshFailed, ...pages } = usePages<ServiceResponse<K>, T, P>(
     endpoint,
     identity,
     request,
@@ -455,8 +455,10 @@ export const useEndpointPage = <K extends ReaderEndpoint, T, P extends Page<T>>(
   return {
     ...pages,
     refresh: () => {
+      const shown = view.answer()?.sent;
       void cache.revalidate().then((result) => {
-        setRefreshBusy(result.kind === "FAILED" && isReadBusy(result.reply));
+        // Another view may have failed while this list was renewed.
+        setRefreshFailed(result.kind === "FAILED" && view.answer()?.sent === shown);
       });
     },
   };

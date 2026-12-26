@@ -3,7 +3,7 @@ import type { RequestByEndpoint } from "@contracts/client";
 import { operationId } from "../src/operation/operationId";
 import { applyPeople } from "./people-setup";
 import { deliveredViewCount, reminderRows } from "./work-workflow";
-import { expect, test, type Page, type Response } from "./fixtures";
+import { expect, test, type Locator, type Page, type Response } from "./fixtures";
 import { openAuthenticated } from "./session-helpers";
 import { openCase } from "./case-workflow";
 import { selectLanguage } from "./localization-support";
@@ -276,17 +276,18 @@ const openRateLimitedQueue = async (page: Page, area: "case" | "reminder", title
   await refresh.focus();
   await page.keyboard.press("Enter");
   expect((await limited).status()).toBe(429);
-  await expect(row).toHaveCount(0);
+  // The earlier answer still stands. It leaves at its own deadline.
+  await expect(footer.getByRole("status")).toHaveText("Couldn’t refresh");
+  // The request went out once more, unchanged, before the refresh was given up.
   expect(refusedBodies).toHaveLength(2);
   expect(refusedBodies[0]).not.toBeNull();
   expect(refusedBodies[1]).toEqual(refusedBodies[0]);
-  await expect(badge).toHaveText("");
-  await expect(footer.locator("time")).toHaveCount(0);
-  await expect(footer.getByRole("status")).toHaveText("Couldn’t refresh");
+  await expect(row).toHaveCount(1);
+  await expect(footer.locator("time")).toHaveCount(1);
   const retry = footer.getByRole("button", { name: "Retry", exact: true });
   await expect(retry).toBeFocused();
 
-  const recovery = async () => {
+  const recovery = async (focused: Locator) => {
     const restarted = response();
     await page.keyboard.press("Enter");
     const fresh = await restarted;
@@ -298,68 +299,44 @@ const openRateLimitedQueue = async (page: Page, area: "case" | "reminder", title
     await expect(badge).toHaveText(await delivered(Promise.resolve(fresh)));
     await expect(footer.getByRole("status")).toHaveCount(0);
     await expect(queue.getByRole("alert")).toHaveCount(0);
-    await expect(anchor).toBeFocused();
+    await expect(focused).toBeFocused();
   };
-  return { anchor, badge, footer, path, queue, recovery, retry, row, selection };
+  return { anchor, badge, footer, path, queue, recovery, refresh, retry, row, selection };
 };
 
 for (const area of ["case", "reminder"] as const) {
-  test(`${area} queue masks old rows after a rate-limited refresh and retries with the real server`, async ({
+  test(`${area} queue keeps its rows after a rate-limited refresh and retries with the real server`, async ({
     page,
   }) => {
-    const { recovery } = await openRateLimitedQueue(page, area, `Refresh retry ${area}`);
-    await recovery();
+    const { recovery, refresh } = await openRateLimitedQueue(page, area, `Refresh retry ${area}`);
+    await recovery(refresh);
   });
 
-  test(`${area} queue signals a pending retry and recovers by keyboard after transport failure`, async ({
+  test(`${area} queue removes its rows at the deadline when retries fail, and recovers by keyboard`, async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     const { anchor, badge, footer, path, queue, recovery, retry, row } = await openRateLimitedQueue(
       page,
       area,
       `Interrupted retry ${area}`,
     );
-    const held = Promise.withResolvers<void>();
-    const interrupt = Promise.withResolvers<void>();
     const route = `**${path}`;
-    let requests = 0;
-    await page.route(route, async (pending) => {
-      requests += 1;
-      held.resolve();
-      await interrupt.promise;
-      await pending.abort("failed");
-    });
+    await page.route(route, (pending) => pending.abort("failed"));
+    const failed = page.waitForRequest(route);
+    await page.keyboard.press("Enter");
+    await failed;
+    await expect(footer.getByRole("status")).toHaveText("Couldn’t refresh");
+    await expect(retry).toBeFocused();
+    await expect(row).toHaveCount(1);
 
-    try {
-      await page.keyboard.press("Enter");
-      await held.promise;
-      const loadingText = area === "case" ? "Loading cases…" : "Loading…";
-      await expect(queue.getByRole("status").filter({ hasText: loadingText })).toBeVisible();
-      await expect(retry).toHaveCount(0);
-      await expect(footer.getByRole("status")).toHaveCount(0);
-      await expect(row).toHaveCount(0);
-      await expect(badge).toHaveText("…");
-      await expect(anchor).toBeFocused();
-
-      await page.keyboard.press("Enter");
-      const retained =
-        area === "case" ? anchor : queue.getByRole("searchbox", { name: "Filter this view" });
-      await retained.focus();
-      interrupt.resolve();
-      const alert = queue.getByRole("alert");
-      const firstPage = alert.getByRole("button", { name: "Try again", exact: true });
-      await expect(firstPage).toBeEnabled();
-      await expect(retained).toBeFocused();
-      await expect(row).toHaveCount(0);
-      await expect(badge).toHaveText("");
-      expect(requests).toBe(1);
-
-      await page.unroute(route);
-      await firstPage.focus();
-      await recovery();
-    } finally {
-      interrupt.resolve();
-    }
+    await expect(row).toHaveCount(0, { timeout: 20_000 });
+    const again = queue.getByRole("alert").getByRole("button", { name: "Try again", exact: true });
+    await expect(again).toBeEnabled();
+    await expect(badge).toHaveText("");
+    await page.unroute(route);
+    await again.focus();
+    await recovery(anchor);
   });
 
   test(`${area} queue drops a delayed old retry when the user switches tabs`, async ({ page }) => {

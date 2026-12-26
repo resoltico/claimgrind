@@ -23,4 +23,6 @@ export type RegionInteraction = {
   renderControls?: (row: RegionRow, showDetails: () => void) => ReactNode;
   renderSupplement?: (row: RegionRow) => ReactNode;
   showTableSections?: boolean;
+  /** The caller's own status region, on the page before the answer, announces the notices. */
+  isAnnounced?: boolean;
 };

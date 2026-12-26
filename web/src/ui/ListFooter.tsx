@@ -10,18 +10,17 @@ export const ListFooter = ({
   basis,
   continuation,
   loading,
-  busy = false,
+  refreshFailed = false,
   load,
   refresh,
-  retry,
 }: {
   basis: WorkDateBasis | null;
   continuation: string | null;
   loading: boolean;
-  busy?: boolean;
+  /** The refresh the person asked for failed. The rows stay as long as access to them does. */
+  refreshFailed?: boolean;
   load: (cursor: string) => void;
   refresh: () => void;
-  retry?: (origin: Element) => void;
 } & (
   { subject: keyof typeof listCountMessages; count: number } | { subject?: never; count?: never }
 )) => {
@@ -53,21 +52,15 @@ export const ListFooter = ({
             {p.text("ui.updatedAt", { time: p.recordedTime(basis.observedAt, basis.timeZone) })}
           </time>
         )}
-        {busy ? <span role="status">{p.text("ui.refreshFailed")}</span> : null}
+        {refreshFailed ? <span role="status">{p.text("ui.refreshFailed")}</span> : null}
         <Button
           variant="quiet"
           compact
           isDisabled={loading}
-          aria-label={p.text(busy ? "ui.retryRefresh" : "ui.refresh")}
-          onPress={(event) => {
-            if (busy && retry !== undefined) {
-              retry(event.target);
-            } else {
-              refresh();
-            }
-          }}
+          aria-label={p.text(refreshFailed ? "ui.retryRefresh" : "ui.refresh")}
+          onPress={refresh}
         >
-          {busy ? p.text("ui.retryRefresh") : <Icon name="refresh" />}
+          {refreshFailed ? p.text("ui.retryRefresh") : <Icon name="refresh" />}
         </Button>
       </span>
     </footer>

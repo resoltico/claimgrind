@@ -178,7 +178,7 @@ export const DisclosureTrail = () => {
         basis={page.page?.basis ?? null}
         continuation={page.cursor}
         loading={page.loading}
-        busy={page.refreshBusy}
+        refreshFailed={page.refreshFailed}
         load={load}
         refresh={
           page.page === null || page.message !== null

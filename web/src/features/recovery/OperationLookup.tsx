@@ -32,7 +32,7 @@ const ObservationFeedback = ({ message }: { message: Notice | null }) =>
 
 export const OperationLookup = ({ definition, initialOperationId }: OperationLookupProps) => {
   const p = usePresentation();
-  const { operationId, setOperationId, receipt, message, loading, observe } =
+  const { operationId, setOperationId, receipt, pending, message, loading, observe } =
     useOperationObservation(initialOperationId);
   const invalid = message?.kind === "diagnostic" && message.diagnostic.code === "INPUT_INVALID";
   const input = useRef<HTMLInputElement>(null);
@@ -69,6 +69,10 @@ export const OperationLookup = ({ definition, initialOperationId }: OperationLoo
         </Button>
       </Form>
       <ObservationFeedback message={message} />
+      {/* Always here: a status region is announced reliably only if it precedes its text. */}
+      <div role="status">
+        {pending === null ? null : <ScreenView view={pending} timeZone="UTC" isAnnounced />}
+      </div>
       {receipt === null ? null : <ReceiptView receipt={receipt} definition={definition} />}
     </section>
   );

@@ -103,7 +103,7 @@ const DirectoryResults = (props: ListingProps & { filter: DirectoryFilter }) => 
           basis={page.page.basis}
           continuation={page.cursor}
           loading={page.loading}
-          busy={page.refreshBusy}
+          refreshFailed={page.refreshFailed}
           load={(cursor) => {
             void page.load(cursor);
           }}

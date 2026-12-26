@@ -55,7 +55,13 @@ const Content = ({
     case "CODES":
       return <ChipList values={chipValues(content)} />;
     case "NOTICE":
-      return <Notice content={content} timeZone={timeZone} />;
+      return (
+        <Notice
+          content={content}
+          timeZone={timeZone}
+          isAnnounced={interaction.isAnnounced ?? false}
+        />
+      );
     case "TIMELINE":
       return <Timeline content={content} timeZone={timeZone} emptyId={emptyId} {...interaction} />;
   }

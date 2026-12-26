@@ -79,7 +79,9 @@ test("keeps absent cases private and unknown operation outcomes pending", async 
   }
   await (await showOperationLookup(page)).fill(mintOperationId());
   await page.getByRole("button", { name: "Look up recorded result" }).click();
-  await expect(page.getByRole("alert").first()).toBeVisible();
+  const lookup = page.locator('section[aria-labelledby="operation-lookup-title"]');
+  await expect(lookup.getByRole("status").locator("time")).toBeVisible();
+  await expect(lookup.getByRole("alert")).toHaveCount(0);
   await expect(page.getByText("Operation was not observed.", { exact: true })).toHaveCount(0);
   await expectAccessible(page);
 });

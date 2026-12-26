@@ -399,7 +399,7 @@ const AvailableRequests = ({
         ),
       )}
       <RequestContinuation page={page} disabled={disabled} />
-      {page.refreshBusy ? (
+      {page.refreshFailed ? (
         <p role="status">
           {p.text("ui.refreshFailed")}{" "}
           <Button variant="quiet" compact onPress={page.refresh}>

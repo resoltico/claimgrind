@@ -118,20 +118,16 @@ export const ReminderList = ({
               },
             })}
       />
-      {result.page === null && !result.refreshBusy ? null : (
+      {result.page === null ? null : (
         <ListFooter
-          {...(result.page === null
-            ? {}
-            : { subject: "reminders" as const, count: result.items.length })}
-          basis={result.page?.basis ?? null}
+          subject="reminders"
+          count={result.items.length}
+          basis={result.page.basis}
           continuation={result.cursor}
           loading={result.loading}
           load={load}
-          busy={result.refreshBusy}
+          refreshFailed={result.refreshFailed}
           refresh={result.refresh}
-          retry={(origin) => {
-            load(null, origin);
-          }}
         />
       )}
     </section>

@@ -214,7 +214,6 @@ const WorklistResults = ({
   reassign: (row: CaseListControl) => void;
   editing: boolean;
 }) => {
-  const restart = useWorklistRestart(page);
   const current = page.page;
   const exact = current?.exactTarget ?? null;
   const exactOrigin = "case-exact-match";
@@ -270,18 +269,18 @@ const WorklistResults = ({
           }}
         />
       )}
-      {page.page === null && !page.refreshBusy ? null : (
+      {current === null ? null : (
         <ListFooter
-          {...(page.page === null ? {} : { subject: "cases" as const, count: page.items.length })}
-          basis={page.page?.basis ?? null}
+          subject="cases"
+          count={page.items.length}
+          basis={current.basis}
           continuation={page.cursor}
           loading={page.loading}
           load={(cursor) => {
             void page.load(cursor);
           }}
-          busy={page.refreshBusy}
+          refreshFailed={page.refreshFailed}
           refresh={page.refresh}
-          retry={restart}
         />
       )}
     </>

@@ -2,7 +2,10 @@ import { busyBeforeDispatch } from "../../support/service-ui.fixtures";
 import { afterEach, expect, it, vi } from "vitest";
 import { useCallback, useEffect } from "react";
 import { act, waitFor } from "@testing-library/react";
-import type { ServiceResponse } from "../../../src/protocol/types";
+import type { ApiResult, EndpointOutcome, ServiceResponse } from "../../../src/protocol/types";
+import { localNotice } from "../../../src/protocol/notices";
+import { readClocks, type PrivateView, type RefreshResult } from "../../../src/hooks/displayLease";
+import { useEndpointCache } from "../../../src/hooks/EndpointProvider";
 import { useEndpointPage } from "../../../src/hooks/useEndpointPage";
 import { render, screen } from "../../support/presentation-test-support";
 
@@ -78,6 +81,21 @@ const select = (value: ServiceResponse<"case.timeline">) => {
 };
 type Page = NonNullable<ReturnType<typeof select>>;
 let current: ReturnType<typeof useEndpointPage<"case.timeline", string, Page>> | undefined;
+/** Another private view of the same page. */
+const Neighbour = ({ refresh }: { refresh: () => Promise<RefreshResult> }) => {
+  const cache = useEndpointCache();
+  useEffect(() => {
+    const sent = readClocks();
+    const neighbour: PrivateView = {
+      key: Symbol("neighbour"),
+      leads: false,
+      answer: () => ({ sent, facts: true }),
+      refresh,
+    };
+    return cache?.registerView(neighbour);
+  }, [cache, refresh]);
+  return null;
+};
 const Harness = ({ actorId }: { actorId: string }) => {
   const input = useCallback(
     (cursor: string | null) => ({
@@ -95,6 +113,7 @@ const Harness = ({ actorId }: { actorId: string }) => {
     <>
       <output data-testid="items">{page.items.join(",")}</output>
       <output data-testid="error">{page.message?.kind ?? ""}</output>
+      <output data-testid="refresh">{page.refreshFailed ? "failed" : ""}</output>
     </>
   );
 };
@@ -205,3 +224,51 @@ it("refreshes every loaded page in one step and keeps them while the server fail
   expect(screen.getByTestId("items")).toHaveTextContent("first again,second again");
   expect(screen.getByTestId("error")).toHaveTextContent("");
 });
+
+it.each([
+  { own: "renewed", failed: "" },
+  { own: "failed", failed: "failed" },
+])(
+  "reports a failed refresh for its own rows only: $own list, failing neighbour",
+  async (sample) => {
+    const lost: ApiResult<EndpointOutcome> = {
+      kind: "deliveryFailure",
+      notice: localNotice("incomplete"),
+    };
+    const refresh = vi.fn(() => Promise.resolve<RefreshResult>({ kind: "FAILED", reply: lost }));
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(response(reply("first")))
+      .mockImplementationOnce(() =>
+        sample.own === "renewed"
+          ? Promise.resolve(response(reply("renewed")))
+          : Promise.reject(new Error("Synthetic loss")),
+      );
+    vi.stubGlobal("fetch", fetch);
+    render(
+      <>
+        <Harness actorId="00000000-0000-4000-8000-000000000001" />
+        <Neighbour refresh={refresh} />
+      </>,
+    );
+    await screen.findByText("first");
+    await act(async () => {
+      current!.refresh();
+      await vi.waitFor(() => {
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(refresh).toHaveBeenCalledOnce();
+      });
+    });
+    await screen.findByText(sample.own === "renewed" ? "renewed" : "first");
+    await waitFor(() => {
+      expect(screen.getByTestId("refresh")).toHaveTextContent(sample.failed);
+    });
+    // Every reply has settled by now, so a later report would show too.
+    await act(async () => {
+      const settled = Promise.withResolvers<void>();
+      setTimeout(settled.resolve, 20);
+      await settled.promise;
+    });
+    expect(screen.getByTestId("refresh").textContent).toBe(sample.failed);
+  },
+);
