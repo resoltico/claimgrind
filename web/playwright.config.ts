@@ -88,7 +88,14 @@ export default defineConfig({
       name: "webkit",
       testIgnore: "**/design-anatomy-classic*.spec.ts",
       grepInvert: /@chromium\b/u,
-      use: { ...devices["Desktop Safari"] },
+      use: {
+        ...devices["Desktop Safari"],
+        // The trace's screenshots slow WebKit down with each test in one browser process. Six turns
+        // of one design-matrix test took 45 s to 146 s with them, and nine took 45 s to 34 s
+        // without them (Playwright 1.66.0, WebKit 2405, macOS). DOM snapshots, network, console and
+        // the screenshot of a failure stay.
+        trace: { mode: "retain-on-failure", screenshots: false },
+      },
     },
   ],
 });
