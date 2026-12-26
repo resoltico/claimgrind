@@ -21,7 +21,14 @@ let private request (backend: string) (context: HttpContext) =
     let value =
         new HttpRequestMessage(
             HttpMethod context.Request.Method,
-            backend + context.Request.Path.Value + context.Request.QueryString.Value
+            backend + context.Request.Path.Value + context.Request.QueryString.Value,
+            // The front receives the protocol the browser chose, as it does without this relay.
+            Version =
+                (if HttpProtocol.IsHttp2 context.Request.Protocol then
+                     HttpVersion.Version20
+                 else
+                     HttpVersion.Version11),
+            VersionPolicy = HttpVersionPolicy.RequestVersionExact
         )
 
     if
