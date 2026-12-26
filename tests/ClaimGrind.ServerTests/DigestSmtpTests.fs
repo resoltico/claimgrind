@@ -193,11 +193,19 @@ let private closesDuringHandshake () =
 
         do! closing
 
-        Expect.equal
-            result
-            (DigestRelayResult.Refused,
-             failed DigestSendStage.Greeting (DigestSendCause.Socket SocketError.ConnectionReset))
+        // macOS names the reset; Linux reports only that the stream ended.
+        Expect.contains
+            [
+                DigestSendCause.Socket SocketError.ConnectionReset
+                DigestSendCause.Disconnected
+            ]
+            (result |> snd |> List.exactlyOne |> _.Cause)
             "The cause is the broken connection"
+
+        Expect.equal
+            (fst result, result |> snd |> List.map _.Stage)
+            (DigestRelayResult.Refused, [ DigestSendStage.Greeting ])
+            "Refused before any mail was offered"
     }
 
 [<Tests>]
