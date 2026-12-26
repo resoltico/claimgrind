@@ -75,7 +75,17 @@ export default defineConfig({
       testMatch: ["**/design-anatomy-classic*.spec.ts", "**/design-worklist-density.spec.ts"],
       use: {
         ...devices["Desktop Chrome"],
-        launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] },
+        // macOS gives scrollbars no width unless a mouse is attached or its settings ask for one, and
+        // then these checks have no gutter to measure. Chromium takes only the last list of disabled
+        // features, so this one replaces Playwright's, which also stops Chromium's own requests to
+        // the internet. The host rules keep the browser on this machine instead.
+        launchOptions: {
+          ignoreDefaultArgs: ["--hide-scrollbars"],
+          args: [
+            "--disable-features=OverlayScrollbar",
+            "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1",
+          ],
+        },
       },
     },
     {
