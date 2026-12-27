@@ -1,3 +1,6 @@
+import { readClocks } from "../hooks/displayLease";
+import { activityHeaders } from "../session/personActivity";
+import { observeSessionEnd } from "../session/sessionEnd";
 import { reportSessionLoss } from "../session/sessionLoss";
 import { deliveryOptions } from "./deliveryOptions";
 /** The only browser network handoff; callers supply immutable serialized bytes. */
@@ -8,12 +11,15 @@ export const sendHttp = async (
   signal: AbortSignal,
   deferSessionLoss = false,
 ): Promise<Response> => {
+  // Each send states the person's activity at that moment, also when it repeats an earlier one.
+  const sent = readClocks();
   const response = await fetch(endpoint.path, {
     method: endpoint.method,
-    headers,
+    headers: { ...headers, ...activityHeaders() },
     body: body ?? null,
     ...deliveryOptions(signal),
   });
+  observeSessionEnd(sent, response.headers);
   const credential = headers["X-ClaimGrind-Antiforgery"];
   if (response.status === 401 && credential !== undefined && !signal.aborted && !deferSessionLoss) {
     reportSessionLoss(credential);

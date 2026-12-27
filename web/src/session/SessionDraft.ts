@@ -38,31 +38,71 @@ const authoredText = (value: FormValue): string[] => {
 
 export class SessionDraft {
   private current: AuthoredDraft | null = null;
-  private endedEpoch: number | null = null;
+  /** What earlier sessions of the same person left, until a form takes it back. */
+  private kept: ReadonlyArray<AuthoredDraft> = [];
+  private readonly listeners = new Set<() => void>();
+
+  private keep(drafts: ReadonlyArray<AuthoredDraft>) {
+    this.kept = drafts;
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
 
   suspend = (epoch: number, refusedOperation?: string) => {
-    this.endedEpoch = epoch;
     const draft = this.current;
-    if (draft?.owner.sessionEpoch !== epoch) {
-      this.current = null;
-    } else if (refusedOperation !== undefined && refusedOperation === draft.operationId) {
-      this.current = { ...draft, restorable: true };
-    }
+    this.current = null;
+    const kept =
+      draft?.owner.sessionEpoch === epoch
+        ? [...this.kept.filter(({ key }) => key !== draft.key), draft]
+        : this.kept;
+    // The server refused this one before it did anything, so its form may take the text back.
+    const unsent = kept.find(
+      ({ operationId }) => operationId !== undefined && operationId === refusedOperation,
+    );
+    this.keep(
+      unsent === undefined
+        ? kept
+        : [...kept.filter((entry) => entry !== unsent), { ...unsent, restorable: true }],
+    );
   };
 
   clear = () => {
     this.current = null;
-    this.endedEpoch = null;
+    this.keep([]);
+  };
+
+  discardKept = () => {
+    this.keep([]);
   };
 
   admit = (owner: PrincipalScope) => {
-    if (this.current !== null && !sameAccount(this.current.owner, owner)) {
+    if (
+      [this.current, ...this.kept].some(
+        (draft) => draft !== null && !sameAccount(draft.owner, owner),
+      )
+    ) {
       this.clear();
     }
   };
 
   record = (draft: AuthoredDraft) => {
     this.admit(draft.owner);
+    // The form that opened again for the same entry has taken the kept text back.
+    const takenBack = this.kept.find(
+      ({ key, restorable, owner }) =>
+        restorable && key === draft.key && owner.sessionEpoch !== draft.owner.sessionEpoch,
+    );
+    if (takenBack !== undefined) {
+      this.keep(this.kept.filter((kept) => kept !== takenBack));
+    }
     if (
       Object.keys(draft.values).length > 0 ||
       draft.omitted.length > 0 ||
@@ -73,26 +113,34 @@ export class SessionDraft {
       this.current?.key === draft.key &&
       this.current.owner.sessionEpoch === draft.owner.sessionEpoch
     ) {
-      this.clear();
+      this.current = null;
     }
   };
 
   resume = (owner: OwnerScope, key: string) => {
     this.admit(owner);
-    const draft = this.current;
-    return draft !== null &&
-      draft.key === key &&
-      draft.restorable &&
-      draft.owner.sessionEpoch === this.endedEpoch &&
-      draft.owner.sessionEpoch !== owner.sessionEpoch
-      ? draft
-      : null;
+    return (
+      this.kept.find(
+        (draft) =>
+          draft.key === key && draft.restorable && draft.owner.sessionEpoch !== owner.sessionEpoch,
+      ) ?? null
+    );
   };
 
-  text = () =>
-    this.current === null || this.current.owner.sessionEpoch !== this.endedEpoch
-      ? []
-      : Object.values(this.current.values).flatMap(authoredText);
+  /** The same list until it changes. It says that there is text, not whose or what it is. */
+  keptDrafts = () => this.kept;
 }
+
+/** The text of kept drafts, for the person who wrote it and for nobody else. */
+export const keptText = (
+  drafts: ReadonlyArray<AuthoredDraft>,
+  owner: PrincipalScope,
+): ReadonlyArray<string> => [
+  ...new Set(
+    drafts
+      .filter((draft) => sameAccount(draft.owner, owner))
+      .flatMap(({ values }) => Object.values(values).flatMap(authoredText)),
+  ),
+];
 
 export const SessionDraftContext = createContext<SessionDraft | null>(null);

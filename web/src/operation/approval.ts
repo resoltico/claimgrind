@@ -1,6 +1,7 @@
 import { replyKinds } from "@contracts/client";
 import type { ApprovalRequest } from "@contracts/client";
 import { apiEndpoints, readerNotice, service } from "../api/service";
+import { recordPersonActivity } from "../session/personActivity";
 import { approvalWindowEnded } from "./approvalWindow";
 import { localNotice, type OpenNotice } from "../protocol/notices";
 
@@ -39,6 +40,8 @@ export const obtainApproval = async (
   approving?.location.replace(location);
   opened(location);
   if (await ended) {
+    // The person was busy in the other window, which this page could not see.
+    recordPersonActivity();
     return null;
   }
   return localNotice(signal.aborted ? "cancelled" : "approvalMissed");

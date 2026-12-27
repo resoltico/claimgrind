@@ -14,6 +14,7 @@
 - Sign in again to read the access and export log, open then for 30 minutes; your own client sends that approval too ([details](docs/integrating.md#read-the-disclosure-trail-with-an-approval)).
 - Give the primary's connection pool one more place, `2 * CORE_PERMITS + 8` or 16 by default; the writer does not start with fewer ([details](docs/operating.md#request-admission)).
 - Remove `consistentSnapshot` and `--consistent-snapshot` from case and reminder list requests, which now refuse them; `traversal` replaces them ([details](docs/integrating.md#read)).
+- If you set `CLAIMGRIND_WEB_SESSION_IDLE_MINUTES` to 1, set 2 or more; the writer refuses to start with less ([details](docs/operating.md#access-review-and-sessions)).
 
 ### Changes
 
@@ -33,6 +34,8 @@
 - In a comparison after a conflict, previous and next buttons replace "Load more", as in every list ([details](docs/web-ui.md#pages-of-a-list)).
 - Export and attachment replies name the authorized account ID in `ClaimGrind-Requester`; a client can compare it before saving ([details](docs/integrating.md#csv-downloads)).
 - Looking up a change that is still being recorded shows and announces a status instead of an error alert.
+- Web tells you before your session ends for inactivity, with a button to stay, or at the 8-hour limit ([details](docs/web-ui.md#when-a-session-ends)).
+- After a session ends, Web hides the text you typed until you sign in again with the same account ([details](docs/web-ui.md#when-a-session-ends)).
 - Over HTTP/1.1, send `Expect: 100-continue` with a large upload; a client still sending when it is refused can lose the reason ([details](docs/integrating.md#http-admission)).
 
 ### Fixed
@@ -66,6 +69,7 @@
 ### Security
 
 - The evaluation stack runs Keycloak 26.8.4, where a password alone no longer passes over a second factor that is still owed (CVE-2026-133221).
+- A page left alone ends its session after 30 minutes; before, its own refreshes kept it for up to 8 hours ([details](docs/operating.md#access-review-and-sessions)).
 - MailKit 5.2.0 and MimeKit.Core 5.2.0 bring the security fixes of their 5.1.1 and 5.2.0 releases to the digest mail that the server sends.
 
 ### Contributors

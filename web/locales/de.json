@@ -1174,6 +1174,41 @@
     "source": "6fb3e676d764",
     "machineMade": true
   },
+  "ui.sessionEnd.idle": {
+    "text": "Sie werden um {time} abgemeldet, weil hier eine Weile niemand etwas getan hat.",
+    "source": "a34ec95ba115",
+    "machineMade": true
+  },
+  "ui.sessionEnd.idleSoon": {
+    "text": "Sie werden in weniger als 30 Sekunden abgemeldet.",
+    "source": "562c9240ccb2",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signIn": {
+    "text": "Ihre Sitzung endet um {time}. Danach müssen Sie sich erneut anmelden. Von Ihnen eingegebener Text bleibt in diesem Tab.",
+    "source": "c2e0b0630ae7",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signInSoon": {
+    "text": "Ihre Sitzung endet in weniger als 30 Sekunden. Danach müssen Sie sich erneut anmelden. Von Ihnen eingegebener Text bleibt in diesem Tab.",
+    "source": "0b4f3d8909a9",
+    "machineMade": true
+  },
+  "ui.sessionEnd.stay": {
+    "text": "Angemeldet bleiben",
+    "source": "b0a1ca803387",
+    "machineMade": true
+  },
+  "ui.retainedDraftHidden": {
+    "text": "Der von Ihnen eingegebene Text bleibt in diesem Tab. Er erscheint wieder, wenn Sie sich mit demselben Konto anmelden.",
+    "source": "847b4820d7f3",
+    "machineMade": true
+  },
+  "ui.discardRetainedDraft": {
+    "text": "Diesen Text verwerfen",
+    "source": "0808beec72e3",
+    "machineMade": true
+  },
   "ui.disclosureCaseSelector": {
     "text": "Aktenzeichen oder Fall-ID",
     "source": "b07e40c617f1",

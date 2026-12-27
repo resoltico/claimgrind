@@ -1174,6 +1174,41 @@
     "source": "6fb3e676d764",
     "machineMade": true
   },
+  "ui.sessionEnd.idle": {
+    "text": "Jūs tiksiet izrakstīts plkst. {time}, jo šeit kādu laiku neviens neko nav darījis.",
+    "source": "a34ec95ba115",
+    "machineMade": true
+  },
+  "ui.sessionEnd.idleSoon": {
+    "text": "Jūs tiksiet izrakstīts pēc mazāk nekā 30 sekundēm.",
+    "source": "562c9240ccb2",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signIn": {
+    "text": "Jūsu sesija beidzas plkst. {time}. Pēc tam jums būs jāpierakstās vēlreiz. Jūsu ievadītais teksts paliek šajā cilnē.",
+    "source": "c2e0b0630ae7",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signInSoon": {
+    "text": "Jūsu sesija beidzas pēc mazāk nekā 30 sekundēm. Pēc tam jums būs jāpierakstās vēlreiz. Jūsu ievadītais teksts paliek šajā cilnē.",
+    "source": "0b4f3d8909a9",
+    "machineMade": true
+  },
+  "ui.sessionEnd.stay": {
+    "text": "Palikt pierakstītam",
+    "source": "b0a1ca803387",
+    "machineMade": true
+  },
+  "ui.retainedDraftHidden": {
+    "text": "Jūsu ievadītais teksts ir saglabāts šajā cilnē. Tas atkal parādīsies, kad pierakstīsieties ar to pašu kontu.",
+    "source": "847b4820d7f3",
+    "machineMade": true
+  },
+  "ui.discardRetainedDraft": {
+    "text": "Atmest šo tekstu",
+    "source": "0808beec72e3",
+    "machineMade": true
+  },
   "ui.disclosureCaseSelector": {
     "text": "Lietas atsauce vai ID",
     "source": "b07e40c617f1",

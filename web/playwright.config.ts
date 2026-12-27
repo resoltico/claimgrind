@@ -45,16 +45,25 @@ if (shardMinutes !== undefined && !/^[1-9][0-9]{0,3}$/u.test(shardMinutes)) {
 }
 const globalTimeout = shardMinutes === undefined ? 0 : Number(shardMinutes) * 60_000;
 
+// These tests wait for real minutes and need a server with short session limits, which the
+// acceptance harness starts for them alone. Each has its own session, so they wait side by side.
+const sessionLimits = process.env["CLAIMGRIND_WEB_E2E_SESSION_LIMITS"] === "short";
+const sessionLimitsSpec = "**/session-limits.spec.ts";
+
+const ordinary = sessionLimits
+  ? { testMatch: sessionLimitsSpec }
+  : { testIgnore: ["**/design-anatomy-classic*.spec.ts", sessionLimitsSpec] };
+
 export default defineConfig({
   testDir: "./e2e",
   globalSetup: "./e2e/auth-setup.ts",
   // Specs mutate shared actor grants and relay state within one isolated fixture.
-  fullyParallel: false,
+  fullyParallel: sessionLimits,
   forbidOnly: true,
   maxFailures: 0,
   // Bound one shard's matrix and workflow inventory, independently of per-test deadlines.
   globalTimeout,
-  workers: 1,
+  workers: sessionLimits ? 6 : 1,
   outputDir: privateOutput,
   reporter: [["list"], ["json", { outputFile: resolve(privateOutput, "playwright.json") }]],
   retries: 0,
@@ -67,7 +76,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: "**/design-anatomy-classic*.spec.ts",
+      ...ordinary,
       use: { ...devices["Desktop Chrome"] },
     },
     {
@@ -90,13 +99,13 @@ export default defineConfig({
     },
     {
       name: "firefox",
-      testIgnore: "**/design-anatomy-classic*.spec.ts",
+      ...ordinary,
       grepInvert: /@chromium\b/u,
       use: { ...devices["Desktop Firefox"] },
     },
     {
       name: "webkit",
-      testIgnore: "**/design-anatomy-classic*.spec.ts",
+      ...ordinary,
       grepInvert: /@chromium\b/u,
       use: {
         ...devices["Desktop Safari"],

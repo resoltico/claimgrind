@@ -861,7 +861,21 @@ Hosts sharing the database, key ring and application identity can share sessions
 across hosts, though previously admitted work may finish. Session deadlines survive restart. Storage
 or key failures close authentication; inspect sanitized diagnostics.
 
-A browser session ends after 30 minutes without a request, and 8 hours after `auth_time` at the latest.
+A browser session ends 30 minutes after the person last did something in it, and 8 hours after `auth_time`
+at the latest. A key, a click, a touch or a turn of the mouse wheel counts, in any tab that uses the session,
+and so does an approval completed in its own window. What the page does by itself does not, nor does moving the
+pointer alone. Each request states in `ClaimGrind-Activity` how many milliseconds ago the person did something, and
+a request that states nothing, or nothing valid, does not extend the session. While a page is in front, the writer
+hears of input within about 12 seconds; input just before a page is hidden can go unreported. Before either end the
+page [says so](web-ui.md#when-a-session-ends).
+
+To change the limits, set `CLAIMGRIND_WEB_SESSION_IDLE_MINUTES` to 2 to 30 minutes and
+`CLAIMGRIND_WEB_SESSION_ABSOLUTE_MINUTES` to at most 480, and no less than the idle limit.
+
+The idle limit protects a screen that its person has left. **It does not stop a client that lies**: the writer
+takes the stated time as it comes, so an altered page, or someone with a stolen session cookie, can keep the
+session until the 8-hour limit.
+
 A [sign-out at the identity provider](#sign-outs-at-the-provider) can end it sooner. Disabling an account
 there does not, so its ClaimGrind browser sessions stay usable until those limits. To cut them off at
 once, use the session-ending actions below.

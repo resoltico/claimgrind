@@ -1174,6 +1174,41 @@
     "source": "6fb3e676d764",
     "machineMade": true
   },
+  "ui.sessionEnd.idle": {
+    "text": "しばらく操作がないため、{time} にサインアウトされます。",
+    "source": "a34ec95ba115",
+    "machineMade": true
+  },
+  "ui.sessionEnd.idleSoon": {
+    "text": "30秒以内にサインアウトされます。",
+    "source": "562c9240ccb2",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signIn": {
+    "text": "セッションは {time} に終了します。その後、もう一度サインインする必要があります。入力したテキストはこのタブに残ります。",
+    "source": "c2e0b0630ae7",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signInSoon": {
+    "text": "セッションは30秒以内に終了します。その後、もう一度サインインする必要があります。入力したテキストはこのタブに残ります。",
+    "source": "0b4f3d8909a9",
+    "machineMade": true
+  },
+  "ui.sessionEnd.stay": {
+    "text": "サインインしたままにする",
+    "source": "b0a1ca803387",
+    "machineMade": true
+  },
+  "ui.retainedDraftHidden": {
+    "text": "入力したテキストはこのタブに保持されています。同じアカウントでサインインすると、再び表示されます。",
+    "source": "847b4820d7f3",
+    "machineMade": true
+  },
+  "ui.discardRetainedDraft": {
+    "text": "このテキストを破棄",
+    "source": "0808beec72e3",
+    "machineMade": true
+  },
   "ui.disclosureCaseSelector": {
     "text": "案件番号またはID",
     "source": "b07e40c617f1",

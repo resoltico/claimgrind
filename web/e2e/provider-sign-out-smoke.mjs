@@ -1,8 +1,8 @@
 // Requires a real provider's sign-outs to end the owner's ClaimGrind sessions, on the evaluation stack
 // as it is delivered. Signing out one browser at the provider ends that browser's session alone, also
 // after an approval; "Sign out all devices" on the provider's account page, which the imported owner
-// must be able to open, ends every one, and an open page then asks for a new sign-in. As a control,
-// ClaimGrind keeps a session when the provider is not told where to report.
+// must be able to open, ends every one, and an open page then hides what was typed and asks for a new
+// sign-in. As a control, ClaimGrind keeps a session when the provider is not told where to report.
 // Usage: provider-sign-out-smoke.mjs CONFIG PROVIDER ORIGIN
 import { randomUUID } from "node:crypto";
 import { chromium, expect } from "@playwright/test";
@@ -128,6 +128,9 @@ try {
   await signIn(first);
   await approve(first);
   const waiting = await signIn(second);
+  await waiting.getByRole("link", { name: "Open a case", exact: true }).click();
+  const typed = "TYPED-BEFORE-THE-SIGN-OUT";
+  await waiting.getByRole("textbox", { name: "Policy number", exact: true }).fill(typed);
   await signOutAtProvider(first);
   await expect.poll(() => signedIn(first), { message: "the browser signed out" }).toBe(false);
   expect(await browserState(second, origin), "the other browser").toBe("ACTIVE");
@@ -140,6 +143,13 @@ try {
   await expect(waiting.getByRole("link", { name: "Sign in", exact: true })).toBeVisible({
     timeout: 30_000,
   });
+  // Nobody may be at that screen, so what was typed there is no longer in the page.
+  await expect(waiting.getByText("The text that you typed is kept in this tab.")).toBeVisible();
+  const left = await waiting.evaluate(() => [
+    document.documentElement.outerHTML,
+    ...Array.from(document.querySelectorAll("input, textarea"), ({ value }) => value),
+  ]);
+  expect(left.join("\n")).not.toContain(typed);
 
   await withoutReporting(async () => {
     await signIn(first);

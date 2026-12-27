@@ -353,7 +353,9 @@ dotnet test --project tests/ClaimGrind.AcceptanceTests --configuration Release -
   -- --settings=eng/expecto.acceptance.runsettings
 ```
 
-The file selector passes directly to Playwright. Retain the acceptance settings' one-worker bound so
+The file selector passes directly to Playwright. `session-limits.spec.ts` gets a server whose sessions
+end after two and five minutes, and its tests wait side by side; a run without a selector does that at the
+end of each engine's first shard. Retain the acceptance settings' one-worker bound so
 fixture setup, authentication and teardown do not overlap. Chromium covers the complete journeys;
 Firefox/WebKit cover CSP, sessions, IndexedDB, keyboard interaction, RTL and forced colours. The design
 matrix uses eight representative Chromium contexts and 1280-pixel and phone frames on the other engines.

@@ -1174,6 +1174,41 @@
     "source": "6fb3e676d764",
     "machineMade": true
   },
+  "ui.sessionEnd.idle": {
+    "text": "由於此處已有一段時間無人操作，您將在 {time} 登出。",
+    "source": "a34ec95ba115",
+    "machineMade": true
+  },
+  "ui.sessionEnd.idleSoon": {
+    "text": "您將在 30 秒內登出。",
+    "source": "562c9240ccb2",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signIn": {
+    "text": "您的工作階段將在 {time} 結束。之後您必須重新登入。您輸入的文字會保留在此分頁中。",
+    "source": "c2e0b0630ae7",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signInSoon": {
+    "text": "您的工作階段將在 30 秒內結束。之後您必須重新登入。您輸入的文字會保留在此分頁中。",
+    "source": "0b4f3d8909a9",
+    "machineMade": true
+  },
+  "ui.sessionEnd.stay": {
+    "text": "保持登入",
+    "source": "b0a1ca803387",
+    "machineMade": true
+  },
+  "ui.retainedDraftHidden": {
+    "text": "您輸入的文字保留在此分頁中。使用同一帳戶登入後會再次顯示。",
+    "source": "847b4820d7f3",
+    "machineMade": true
+  },
+  "ui.discardRetainedDraft": {
+    "text": "捨棄此文字",
+    "source": "0808beec72e3",
+    "machineMade": true
+  },
   "ui.disclosureCaseSelector": {
     "text": "案件參考編號或 ID",
     "source": "b07e40c617f1",

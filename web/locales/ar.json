@@ -1174,6 +1174,41 @@
     "source": "6fb3e676d764",
     "machineMade": true
   },
+  "ui.sessionEnd.idle": {
+    "text": "سيتم تسجيل خروجك في {time} لأن أحدًا لم يفعل شيئًا هنا منذ فترة.",
+    "source": "a34ec95ba115",
+    "machineMade": true
+  },
+  "ui.sessionEnd.idleSoon": {
+    "text": "سيتم تسجيل خروجك خلال أقل من 30 ثانية.",
+    "source": "562c9240ccb2",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signIn": {
+    "text": "تنتهي جلستك في {time}. يجب عليك بعد ذلك تسجيل الدخول مرة أخرى. يبقى النص الذي كتبته في علامة التبويب هذه.",
+    "source": "c2e0b0630ae7",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signInSoon": {
+    "text": "تنتهي جلستك خلال أقل من 30 ثانية. يجب عليك بعد ذلك تسجيل الدخول مرة أخرى. يبقى النص الذي كتبته في علامة التبويب هذه.",
+    "source": "0b4f3d8909a9",
+    "machineMade": true
+  },
+  "ui.sessionEnd.stay": {
+    "text": "البقاء مسجّل الدخول",
+    "source": "b0a1ca803387",
+    "machineMade": true
+  },
+  "ui.retainedDraftHidden": {
+    "text": "النص الذي كتبته محفوظ في علامة التبويب هذه. سيظهر مرة أخرى عند تسجيل الدخول بالحساب نفسه.",
+    "source": "847b4820d7f3",
+    "machineMade": true
+  },
+  "ui.discardRetainedDraft": {
+    "text": "تجاهل هذا النص",
+    "source": "0808beec72e3",
+    "machineMade": true
+  },
   "ui.disclosureCaseSelector": {
     "text": "مرجع الملف أو معرّفه",
     "source": "b07e40c617f1",

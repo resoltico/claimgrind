@@ -1174,6 +1174,41 @@
     "source": "6fb3e676d764",
     "machineMade": true
   },
+  "ui.sessionEnd.idle": {
+    "text": "Se cerrará su sesión a las {time} porque nadie ha hecho nada aquí durante un rato.",
+    "source": "a34ec95ba115",
+    "machineMade": true
+  },
+  "ui.sessionEnd.idleSoon": {
+    "text": "Se cerrará su sesión en menos de 30 segundos.",
+    "source": "562c9240ccb2",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signIn": {
+    "text": "Su sesión termina a las {time}. Después deberá iniciar sesión de nuevo. El texto que haya escrito permanece en esta pestaña.",
+    "source": "c2e0b0630ae7",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signInSoon": {
+    "text": "Su sesión termina en menos de 30 segundos. Después deberá iniciar sesión de nuevo. El texto que haya escrito permanece en esta pestaña.",
+    "source": "0b4f3d8909a9",
+    "machineMade": true
+  },
+  "ui.sessionEnd.stay": {
+    "text": "Mantener la sesión iniciada",
+    "source": "b0a1ca803387",
+    "machineMade": true
+  },
+  "ui.retainedDraftHidden": {
+    "text": "El texto que escribió se conserva en esta pestaña. Volverá a aparecer cuando inicie sesión con la misma cuenta.",
+    "source": "847b4820d7f3",
+    "machineMade": true
+  },
+  "ui.discardRetainedDraft": {
+    "text": "Descartar este texto",
+    "source": "0808beec72e3",
+    "machineMade": true
+  },
   "ui.disclosureCaseSelector": {
     "text": "Referencia o ID del expediente",
     "source": "b07e40c617f1",

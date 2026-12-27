@@ -1,4 +1,5 @@
 import { SessionDraftContext } from "../session/SessionDraft";
+import { KeptDraft } from "./KeptDraft";
 import { useAcceptedOperation } from "../hooks/useAcceptedOperation";
 import { Page } from "../ui/Page";
 import { DocumentTitleScope, PhoneTitleTarget, useDocumentTitle } from "../hooks/useDocumentTitle";
@@ -700,6 +701,7 @@ export const Dashboard = ({ offlineSettings = null }: { offlineSettings?: HTMLEl
                             />
                           </LinkNavigationContext>
                         </div>
+                        <KeptDraft owner={lockOwner} />
                         <RecoveryBanner />
                         {businessDate.changedDate === null ? null : (
                           <BusinessDateNotice

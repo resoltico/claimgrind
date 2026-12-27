@@ -8,6 +8,7 @@ const session = vi.hoisted(() => ({
   state: { kind: "authenticated", token: "csrf", epoch: 1 },
   refresh: vi.fn(),
   logout: vi.fn(),
+  end: { phase: { kind: "OPEN" }, confirm: vi.fn() },
 }));
 vi.mock("../../src/session/useSession", () => ({ useSession: () => session }));
 it.each([

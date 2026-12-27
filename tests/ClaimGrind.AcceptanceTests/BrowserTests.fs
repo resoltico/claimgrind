@@ -237,6 +237,12 @@ let private policy arguments =
 
 let private playwrightMinutes = lazy (policy [ "browser-shard-playwright-minutes" ])
 
+let private sessionLimitsMinutes =
+    lazy (policy [ "browser-session-limits-minutes" ])
+
+/// Its tests wait for real minutes, on a server that ends sessions after a few of them.
+let private sessionLimitsSpec = "session-limits.spec.ts"
+
 /// The runs one engine needs: the selected shard, the whole selected spec, or each declared shard
 /// in turn, as CI runs them.
 let private runsOf engine =
@@ -272,102 +278,126 @@ let private run engine (shard: string option) =
         do! fixture.Start()
         CliCalls.setup fixture
 
-        let output = Path.Combine(fixture.Directory, engine)
-        Directory.CreateDirectory output |> ignore
-        let values = Dictionary<string, string>()
-        values["CLAIMGRIND_WEB_BASE_URL"] <- fixture.Origin
-        values["CLAIMGRIND_WEB_E2E_BACKEND_URL"] <- fixture.Backend
+        let playwright name (minutes: int) selection extra =
+            let output = Path.Combine(fixture.Directory, name)
+            Directory.CreateDirectory output |> ignore
+            let values = Dictionary<string, string>()
+            values["CLAIMGRIND_WEB_BASE_URL"] <- fixture.Origin
+            values["CLAIMGRIND_WEB_E2E_BACKEND_URL"] <- fixture.Backend
 
-        values["CLAIMGRIND_WEB_E2E_BACKEND_CA_FILE"] <-
-            fixture.Environment["CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE"]
+            values["CLAIMGRIND_WEB_E2E_BACKEND_CA_FILE"] <-
+                fixture.Environment["CLAIMGRIND_CLI_SERVICE_TRUST_ROOT_FILE"]
 
-        values["CLAIMGRIND_WEB_E2E_ENGINE"] <- engine
-        values["CLAIMGRIND_WEB_E2E_SHARD_MINUTES"] <- string playwrightMinutes.Value
-        values["CLAIMGRIND_WEB_E2E_REDIRECT_STATE_DIR"] <- fixture.Directory
-        values["CLAIMGRIND_WEB_E2E_PRIVATE_OUTPUT_DIR"] <- output
+            values["CLAIMGRIND_WEB_E2E_ENGINE"] <- engine
+            values["CLAIMGRIND_WEB_E2E_SHARD_MINUTES"] <- string minutes
+            values["CLAIMGRIND_WEB_E2E_REDIRECT_STATE_DIR"] <- fixture.Directory
+            values["CLAIMGRIND_WEB_E2E_PRIVATE_OUTPUT_DIR"] <- output
 
-        values["CLAIMGRIND_TEST_OIDC_CREDENTIALS"] <-
-            Path.Combine(fixture.Directory, "credentials.json")
+            values["CLAIMGRIND_TEST_OIDC_CREDENTIALS"] <-
+                Path.Combine(fixture.Directory, "credentials.json")
 
-        values["CLAIMGRIND_WEB_E2E_PRINCIPALS_FILE"] <-
-            Path.Combine(fixture.Directory, "principals.json")
+            values["CLAIMGRIND_WEB_E2E_PRINCIPALS_FILE"] <-
+                Path.Combine(fixture.Directory, "principals.json")
 
-        if engine = "chromium" then
-            values["CLAIMGRIND_WEB_E2E_CLI_FILE"] <-
-                FixtureFiles.text
-                    fixture.Directory
-                    "financial-cli.json"
-                    (JsonSerializer.Serialize
-                        {|
-                            cli = fixture.Cli
-                            environment = fixture.Environment
-                        |})
+            if engine = "chromium" then
+                values["CLAIMGRIND_WEB_E2E_CLI_FILE"] <-
+                    FixtureFiles.text
+                        fixture.Directory
+                        "financial-cli.json"
+                        (JsonSerializer.Serialize
+                            {|
+                                cli = fixture.Cli
+                                environment = fixture.Environment
+                            |})
 
-        let arguments =
-            [ "exec"; "--"; "playwright"; "test" ]
-            @ (spec |> Option.toList)
-            @ (if engine = "chromium" then
-                   [ "--project"; engine; "--project"; "chromium-classic" ]
-               else
-                   [ "--project"; engine ])
-            @ (shard
-               |> Option.map (fun value -> [ "--shard"; value ])
-               |> Option.defaultValue [])
-            @ (if engine = "chromium" then [] else [ "--grep"; "@engine" ])
+            for key, value in extra do
+                values[key] <- value
 
-        let start = PublishedProcesses.start "npm" arguments values
-        start.WorkingDirectory <- Path.Combine(fixture.Root, "web")
+            let arguments =
+                [ "exec"; "--"; "playwright"; "test" ]
+                @ selection
+                @ (if engine = "chromium" then [] else [ "--grep"; "@engine" ])
 
-        let result =
-            try
-                PublishedProcesses.run ((playwrightMinutes.Value + 1) * 60_000) start None
-            with :? ClaimGrind.TestSupport.BoundedProcessFailure as failure ->
-                FixtureFiles.write output "playwright.stdout" failure.StandardOutput |> ignore
-                FixtureFiles.write output "playwright.stderr" failure.StandardError |> ignore
+            let start = PublishedProcesses.start "npm" arguments values
+            start.WorkingDirectory <- Path.Combine(fixture.Root, "web")
+
+            let result =
+                try
+                    PublishedProcesses.run ((minutes + 1) * 60_000) start None
+                with :? ClaimGrind.TestSupport.BoundedProcessFailure as failure ->
+                    FixtureFiles.write output "playwright.stdout" failure.StandardOutput |> ignore
+                    FixtureFiles.write output "playwright.stderr" failure.StandardError |> ignore
+                    failureReport |> Option.iter (retainFailureFiles output)
+                    reraise ()
+
+            FixtureFiles.write output "playwright.stdout" result.StandardOutput |> ignore
+            FixtureFiles.write output "playwright.stderr" result.StandardError |> ignore
+
+            if result.ExitCode <> 0 then
                 failureReport |> Option.iter (retainFailureFiles output)
-                reraise ()
 
-        FixtureFiles.write output "playwright.stdout" result.StandardOutput |> ignore
-        FixtureFiles.write output "playwright.stderr" result.StandardError |> ignore
+            let sources =
+                if result.ExitCode = 0 then
+                    ""
+                else
+                    "; failed sources: " + failedSources output
 
-        if result.ExitCode <> 0 then
-            failureReport |> Option.iter (retainFailureFiles output)
+            Expect.equal
+                result.ExitCode
+                0
+                ("Playwright " + name + sources + "; private evidence: " + output)
 
-        let sources =
-            if result.ExitCode = 0 then
-                ""
-            else
-                "; failed sources: " + failedSources output
+            use report =
+                JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "playwright.json")))
 
-        Expect.equal
-            result.ExitCode
-            0
-            ("Playwright " + engine + sources + "; private evidence: " + output)
+            let passed =
+                try
+                    requirePassingReport report.RootElement
+                with _ ->
+                    failureReport |> Option.iter (retainFailureFiles output)
+                    reraise ()
 
-        use report =
-            JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "playwright.json")))
+            printfn
+                "Published browser %s%s: %d passed on the first attempt."
+                name
+                (shard |> Option.map (sprintf " shard %s") |> Option.defaultValue "")
+                passed
 
-        let passed =
-            try
-                requirePassingReport report.RootElement
-            with _ ->
-                failureReport |> Option.iter (retainFailureFiles output)
-                reraise ()
+            reportSpecTimings report.RootElement
 
-        printfn
-            "Published browser %s%s: %d passed on the first attempt."
-            engine
-            (shard |> Option.map (sprintf " shard %s") |> Option.defaultValue "")
-            passed
-
-        reportSpecTimings report.RootElement
-
-        if
-            engine = "chromium"
-            && (specification |> Option.forall (fun value -> value.Contains("unicode-parity")))
-        then
-            if includesUnicode report.RootElement then
+            if
+                engine = "chromium"
+                && (spec |> Option.forall (fun value -> value.Contains("unicode-parity")))
+                && includesUnicode report.RootElement
+            then
                 BrowserReadback.qualify fixture output
+
+        if spec <> Some sessionLimitsSpec then
+            let projects =
+                if engine = "chromium" then
+                    [ "--project"; engine; "--project"; "chromium-classic" ]
+                else
+                    [ "--project"; engine ]
+
+            let selection =
+                (spec |> Option.toList)
+                @ projects
+                @ (shard |> Option.toList |> List.collect (fun value -> [ "--shard"; value ]))
+
+            playwright engine playwrightMinutes.Value selection []
+
+        let first = shard |> Option.exists _.StartsWith("1/", StringComparison.Ordinal)
+
+        if spec = Some sessionLimitsSpec || (spec.IsNone && first) then
+            fixture.WebEnvironment["CLAIMGRIND_WEB_SESSION_IDLE_MINUTES"] <- "2"
+            fixture.WebEnvironment["CLAIMGRIND_WEB_SESSION_ABSOLUTE_MINUTES"] <- "5"
+            do! fixture.RestartWeb()
+
+            playwright
+                (engine + "-session-limits")
+                sessionLimitsMinutes.Value
+                [ "--project"; engine ]
+                [ "CLAIMGRIND_WEB_E2E_SESSION_LIMITS", "short" ]
 
         fixture.Complete()
     }

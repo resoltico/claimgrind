@@ -1384,6 +1384,7 @@ export type MessageArgs = {
   "ui.detectedLanguage": Readonly<Record<string, never>>;
   "ui.discardAndChange": Readonly<Record<string, never>>;
   "ui.discardAndLeave": Readonly<Record<string, never>>;
+  "ui.discardRetainedDraft": Readonly<Record<string, never>>;
   "ui.discardUnknownDescription": Readonly<Record<string, never>>;
   "ui.disclosureCaseSelector": Readonly<Record<string, never>>;
   "ui.displayLocale": Readonly<Record<string, never>>;
@@ -1492,6 +1493,7 @@ export type MessageArgs = {
   "ui.resumeTermination": Readonly<Record<string, never>>;
   "ui.resumeTerminationDescription": Readonly<Record<string, never>>;
   "ui.retainedDraft": Readonly<Record<string, never>>;
+  "ui.retainedDraftHidden": Readonly<Record<string, never>>;
   "ui.retryExact": Readonly<Record<string, never>>;
   "ui.retryExactDescription": Readonly<Record<string, never>>;
   "ui.retryLanguage": Readonly<Record<string, never>>;
@@ -1510,6 +1512,11 @@ export type MessageArgs = {
   "ui.scalarCount.other": { readonly "count": string; readonly "maximum": string };
   "ui.scalarCount.two": { readonly "count": string; readonly "maximum": string };
   "ui.scalarCount.zero": { readonly "count": string; readonly "maximum": string };
+  "ui.sessionEnd.idle": { readonly "time": string };
+  "ui.sessionEnd.idleSoon": Readonly<Record<string, never>>;
+  "ui.sessionEnd.signIn": { readonly "time": string };
+  "ui.sessionEnd.signInSoon": Readonly<Record<string, never>>;
+  "ui.sessionEnd.stay": Readonly<Record<string, never>>;
   "ui.sessionEnded": Readonly<Record<string, never>>;
   "ui.sessionTerminationUnconfirmed": Readonly<Record<string, never>>;
   "ui.settings": Readonly<Record<string, never>>;

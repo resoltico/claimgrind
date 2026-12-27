@@ -1,0 +1,33 @@
+@layer components {
+  .session-end-notice {
+    position: fixed;
+    /* A dialog has its buttons at the end, and they must stay in reach. */
+    inset-block-start: var(--space-2);
+    inset-inline: var(--gutter);
+    z-index: var(--layer-notice);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    max-inline-size: var(--width-detail);
+    margin-inline: auto;
+    padding: var(--space-3) var(--space-4);
+    border: var(--border-width) solid var(--warning-text);
+    border-radius: var(--radius-sm);
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    box-shadow: var(--shadow-2);
+  }
+
+  .session-end-notice > p {
+    margin: 0;
+    overflow-wrap: break-word;
+  }
+
+  .session-end-notice:not(:has(p:not(:empty))) {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+}

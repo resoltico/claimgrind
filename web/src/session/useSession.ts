@@ -1,4 +1,6 @@
+import { forgetSessionEnd } from "./sessionEnd";
 import { observeSessionLoss } from "./sessionLoss";
+import { useSessionEnd, type SessionCheck } from "./useSessionEnd";
 import {
   apiEndpoints,
   type ApiResult,
@@ -111,6 +113,7 @@ export const useSession = (
   const logoutPending = useRef(storedLogoutPending());
   const logoutToken = useRef<string | null>(null);
   const ended = useRef(false);
+  const checking = useRef<Promise<SessionCheck> | null>(null);
 
   const refresh = useCallback(async (): Promise<void> => {
     if (signingOut.current) {
@@ -160,21 +163,61 @@ export const useSession = (
     };
   }, [refresh]);
 
+  const endSession = useCallback(
+    (endedEpoch: number, refusedOperation?: string) => {
+      if (signingOut.current || ended.current) {
+        return;
+      }
+      ended.current = true;
+      forgetSessionEnd();
+      suspendDraft?.(endedEpoch, refusedOperation);
+      requestSerial.current += 1;
+      read.current?.abort();
+      setState({ kind: "ended", epoch: nextEpoch(epoch) });
+    },
+    [suspendDraft],
+  );
+
   useEffect(() => {
     if (state.kind !== "authenticated") {
       return;
     }
     return observeSessionLoss((credential, refusedOperation) => {
-      if (credential !== state.token || signingOut.current || ended.current) {
-        return;
+      if (credential === state.token) {
+        endSession(state.epoch, refusedOperation);
       }
-      ended.current = true;
-      suspendDraft?.(state.epoch, refusedOperation);
-      requestSerial.current += 1;
-      read.current?.abort();
-      setState({ kind: "ended", epoch: nextEpoch(epoch) });
     });
-  }, [state, suspendDraft]);
+  }, [state, endSession]);
+
+  const lapse = () => {
+    if (state.kind === "authenticated") {
+      endSession(state.epoch);
+    }
+  };
+  /** Asks whether the session still lives, and leaves the page as it is if so. */
+  const confirm = (): Promise<SessionCheck> => {
+    const askedAt = epoch.current;
+    checking.current ??= service
+      .session()
+      .then((result): SessionCheck => {
+        const value = snapshot(result);
+        if (value === null) {
+          return "UNKNOWN";
+        }
+        if (value.authenticated) {
+          return "OPEN";
+        }
+        if (epoch.current === askedAt) {
+          lapse();
+        }
+        return "ENDED";
+      })
+      .finally(() => {
+        checking.current = null;
+      });
+    return checking.current;
+  };
+  const phase = useSessionEnd(state.kind === "authenticated", confirm, lapse);
 
   useEffect(() => {
     if (state.kind !== "ended") {
@@ -186,9 +229,11 @@ export const useSession = (
       }
     };
     window.addEventListener("focus", check);
+    window.addEventListener("online", check);
     document.addEventListener("visibilitychange", check);
     return () => {
       window.removeEventListener("focus", check);
+      window.removeEventListener("online", check);
       document.removeEventListener("visibilitychange", check);
     };
   }, [state.kind, refresh]);
@@ -250,5 +295,5 @@ export const useSession = (
       void refresh();
     }
   };
-  return { state, logout, refresh, refreshAfterTermination };
+  return { state, logout, refresh, refreshAfterTermination, end: { phase, confirm } };
 };

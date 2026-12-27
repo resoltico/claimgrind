@@ -999,6 +999,34 @@
     "text": "Draft text kept in this tab",
     "terms": []
   },
+  "ui.sessionEnd.idle": {
+    "text": "You will be signed out at {time}, because nobody has done anything here for a while.",
+    "terms": []
+  },
+  "ui.sessionEnd.idleSoon": {
+    "text": "You will be signed out in less than 30 seconds.",
+    "terms": []
+  },
+  "ui.sessionEnd.signIn": {
+    "text": "Your session ends at {time}. You must then sign in again. Text that you typed stays in this tab.",
+    "terms": []
+  },
+  "ui.sessionEnd.signInSoon": {
+    "text": "Your session ends in less than 30 seconds. You must then sign in again. Text that you typed stays in this tab.",
+    "terms": []
+  },
+  "ui.sessionEnd.stay": {
+    "text": "Stay signed in",
+    "terms": []
+  },
+  "ui.retainedDraftHidden": {
+    "text": "The text that you typed is kept in this tab. It appears again when you sign in with the same account.",
+    "terms": ["account"]
+  },
+  "ui.discardRetainedDraft": {
+    "text": "Discard this text",
+    "terms": []
+  },
   "ui.disclosureCaseSelector": {
     "text": "Case reference or ID",
     "terms": ["case"]

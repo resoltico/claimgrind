@@ -17,7 +17,7 @@ from acceptance_shards import BROWSER_CASE, JOB_MINUTES, SESSION_MINUTES, manife
 from scale import check_csv_cases, check_growth, deep_page_rows, growth_failures, main as scale_main, page_scan_rows
 
 from ci_policy import (
-    BROWSER_SHARD_PLAYWRIGHT_MINUTES, BROWSER_SHARD_RUN_MINUTES, browser_matrix, browser_stage_minutes,
+    BROWSER_SESSION_LIMITS_MINUTES, BROWSER_SHARD_PLAYWRIGHT_MINUTES, BROWSER_SHARD_RUN_MINUTES, browser_matrix, browser_stage_minutes,
     check_dotnet_servicing, gate_failures, native_platforms, platform_failures,
     pinned_node_image, qualification, release_targets,
 )
@@ -245,7 +245,9 @@ class QualificationTests(unittest.TestCase):
         self.assertEqual(short(browser_stage_minutes), [])
         # The control: the hand-set bounds the stage had cannot hold an unsharded engine.
         self.assertIn(("chromium", None), short(lambda engine, shard: 45 if engine else 130))
-        self.assertGreater(BROWSER_SHARD_RUN_MINUTES, BROWSER_SHARD_PLAYWRIGHT_MINUTES + 1)
+        # Each Playwright process gets one minute more than its tests.
+        playwright = BROWSER_SHARD_PLAYWRIGHT_MINUTES + 1 + BROWSER_SESSION_LIMITS_MINUTES + 1
+        self.assertGreater(BROWSER_SHARD_RUN_MINUTES, playwright)
         stage = Path("eng/verify.sh").read_text(encoding="utf-8").split("acceptance-browser() {", 1)[1]
         stage = stage.split("\n}\n", 1)[0]
         self.assertIn("ci_policy.py browser-stage-minutes", stage)

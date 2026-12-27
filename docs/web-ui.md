@@ -158,10 +158,8 @@ authorization. A document suspended for history restoration stays masked until i
 page-show event.
 When the browser goes offline, the workspace masks private facts and shows an offline status.
 Draft text stays in the tab. Settings remains available for local preferences until the connection returns.
-A session rejection masks private views and leaves authored draft text readable. **Sign in** opens a new tab.
-Returning to the original tab rechecks the requester and installation before restoring the draft. A different
-account or installation clears it. The draft stays in memory. An operation with an uncertain result keeps its
-existing recovery identity.
+When the session ends, the text goes too, as [described below](#when-a-session-ends). An operation with an
+uncertain result keeps its existing recovery identity.
 
 Private facts stay on screen for at most 15 seconds after the request that authorized them was
 sent. This is their display lease. While the page is in front, the app asks again 12 seconds after
@@ -264,3 +262,24 @@ The [read timing probe](../tests/ClaimGrind.IntegrationTests/Storage/ReadTimingP
 the requester context, work counts and a case page with their audit writes over repeated
 foreground refreshes. The display deadline leaves room for those reads to complete while
 bounding how long an idle visible view keeps its current authorization.
+
+## When a session ends
+
+A session ends at the [idle limit or the 8-hour limit](operating.md#access-review-and-sessions), when
+someone ends it, or when the identity provider reports a sign-out.
+
+Two minutes before either limit, or a third of a shorter idle limit, a notice at the top of the page says
+when the session will end. It speaks once more 30 seconds before, or halfway through a shorter notice.
+Before the idle limit it has the button **Stay signed in**, and any other input keeps the session as well.
+Before the 8-hour limit it has no button, because only a new sign-in helps. The notice is announced to
+assistive technology, takes no focus and stays in reach over an open dialog.
+
+After any end, the page removes everything private, **what the person typed included**, because nobody may
+be at the screen. The text stays in the memory of the tab, and the page says only that it is kept. A lost
+connection alone does not end anything, but if the last limit that the page heard of passes while it is
+offline, it removes the text then.
+
+**Sign in** opens a new tab. Back in the original one, the page checks who signed in. The same account in
+the same installation finds its text in the form again or, if that form did not open, above the page with
+a button to discard it. Any other account or installation never sees the text, and the page forgets it.
+Reloading or closing the tab, and ending your own browser sessions in it, lose the text as well.

@@ -1174,6 +1174,41 @@
     "source": "6fb3e676d764",
     "machineMade": true
   },
+  "ui.sessionEnd.idle": {
+    "text": "한동안 아무 작업이 없어 {time}에 로그아웃됩니다.",
+    "source": "a34ec95ba115",
+    "machineMade": true
+  },
+  "ui.sessionEnd.idleSoon": {
+    "text": "30초 이내에 로그아웃됩니다.",
+    "source": "562c9240ccb2",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signIn": {
+    "text": "세션이 {time}에 종료됩니다. 그 후 다시 로그인해야 합니다. 입력한 텍스트는 이 탭에 남아 있습니다.",
+    "source": "c2e0b0630ae7",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signInSoon": {
+    "text": "세션이 30초 이내에 종료됩니다. 그 후 다시 로그인해야 합니다. 입력한 텍스트는 이 탭에 남아 있습니다.",
+    "source": "0b4f3d8909a9",
+    "machineMade": true
+  },
+  "ui.sessionEnd.stay": {
+    "text": "로그인 유지",
+    "source": "b0a1ca803387",
+    "machineMade": true
+  },
+  "ui.retainedDraftHidden": {
+    "text": "입력한 텍스트는 이 탭에 보관됩니다. 같은 계정으로 로그인하면 다시 표시됩니다.",
+    "source": "847b4820d7f3",
+    "machineMade": true
+  },
+  "ui.discardRetainedDraft": {
+    "text": "이 텍스트 폐기",
+    "source": "0808beec72e3",
+    "machineMade": true
+  },
   "ui.disclosureCaseSelector": {
     "text": "청구 건 참조번호 또는 ID",
     "source": "b07e40c617f1",
