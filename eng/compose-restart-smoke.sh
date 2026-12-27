@@ -911,7 +911,7 @@ session_answer() {
 }
 
 verify_client_share() {
-  local web network summary status statuses=() attack index=0 contract body
+  local web network summary status statuses=() attack index=0 contract body token identity
   contract='{"hostFailure":{"code":"CONTRACT_MISMATCH","phase":"NOT_STARTED"}}'
   status="$(session_answer "${work}/session-baseline.json")"
   body="$(cat "${work}/session-baseline.json")"
@@ -923,7 +923,15 @@ verify_client_share() {
   network="$(networks_of "${web}" | head -n 1)"
   cp "${config}/ca.pem" "${work}/slow-ca.pem"
   chmod 0644 "${work}/slow-ca.pem"
-  docker run --rm --network "${network}" --read-only --user 65534 --cap-drop ALL \
+  # The secret and the token stay out of every argument list.
+  token="$(curl --fail --silent --show-error --max-time 15 --cacert "${config}/ca.pem" \
+    --data-urlencode grant_type=client_credentials --data-urlencode client_id=claimgrind-service \
+    --data-urlencode "client_secret@${config}/service-client.secret" \
+    "https://identity.localhost:${identity_port}/realms/claimgrind/protocol/openid-connect/token" |
+    python3 -I -c 'import json, sys; print(json.load(sys.stdin)["access_token"])')"
+  identity="$(sed -nE 's/^export const consumerContractIdentity = "([0-9a-f]{64})".*$/\1/p' "${root}/contracts/client.ts")"
+  printf '%s\n' "${token}" "${identity}" "${first_installation}" |
+    docker run --rm --interactive --network "${network}" --read-only --user 65534 --cap-drop ALL \
     --mount "type=bind,source=${root}/eng/slow-clients.py,target=/probe/slow-clients.py,readonly" \
     --mount "type=bind,source=${work}/slow-ca.pem,target=/probe/ca.pem,readonly" \
     "${probe_image}" python3 -I /probe/slow-clients.py web 5443 /probe/ca.pem "localhost:${web_port}" 300 30 \
