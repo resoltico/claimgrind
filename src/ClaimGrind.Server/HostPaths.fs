@@ -79,9 +79,11 @@ module internal HostPaths =
     let signInCallback = route authRoutes["signInCallback"] "auth.callback"
     let signOutCallback = route authRoutes["signOutCallback"] "auth.signout"
     let approvalCallback = route authRoutes["approvalCallback"] "auth.approval"
+    /// The provider posts a signed logout token here. It is no part of a browser's sign-in.
+    let providerSignOut = route authRoutes["providerSignOut"] "auth.provider-signout"
     let authentication = [ login; signInCallback; signOutCallback; approvalCallback ]
 
-    let all = (health |> List.map _.Route) @ authentication
+    let all = (health |> List.map _.Route) @ authentication @ [ providerSignOut ]
 
     let logName =
         let paths = all |> List.map (fun route -> route.Path, route.LogName) |> Map.ofList

@@ -97,6 +97,9 @@ and [<RequireQualifiedAccess>] SecurityEventDetail =
     | Person of actorId: Guid
     /// The request an approval came with, its requester, and why the approval was refused if it was.
     | Approval of request: ApprovedRequest * actorId: Guid * problem: ApprovalProblem option
+    /// How many sessions one sign-out at the provider ended, and the accounts they had.
+    | EndedByProvider of sessions: int * actorIds: Guid list
+    | SignOutRefused of SignOutProblem
 
 
 /// A read snapshot, not a history verification or an all-process drain assertion.

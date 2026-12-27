@@ -32,6 +32,9 @@ module internal AdmissionPolicy =
     let queuedProviderSignOuts = 64
     let providerSignOutWait = TimeSpan.FromSeconds 3.
 
+    /// Messages that name a signing key nobody knows and wait for the provider's keys.
+    let unknownSignOutKeys = 8
+    let signOutMessageBytes = 16 * 1024
     let primaryObservation = 1
     let housekeeping = 1
     /// The writer's one ledger-anchor flight reads the primary's head.
@@ -108,6 +111,7 @@ type internal AdmissionGate =
     | AttachmentTransfer
     | SessionStore
     | ProviderSignOut
+    | SignOutKeys
 
 module internal AdmissionLease =
     let once release =
@@ -151,6 +155,7 @@ module internal AdmissionLease =
             AdmissionGate.AttachmentTransfer, "attachment_transfer"
             AdmissionGate.SessionStore, "session_store"
             AdmissionGate.ProviderSignOut, "provider_sign_out"
+            AdmissionGate.SignOutKeys, "sign_out_keys"
         ]
         |> Seq.mapi (fun index (gate, name) ->
             gate, (index, KeyValuePair<string, obj>("gate", name)))

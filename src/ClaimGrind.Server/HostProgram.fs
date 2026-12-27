@@ -346,6 +346,25 @@ let private configureWriterRoutes
     application.Use(Func<HttpContext, RequestDelegate, Task>(ApiRoutes.ingress))
     |> ignore
 
+    // Ahead of authentication, whose places belong to people.
+    configuration.Oidc
+    |> Option.iter (fun oidc ->
+        let endpoint =
+            new ProviderSignOutEndpoint(
+                oidc,
+                issuer,
+                runtime.Sessions,
+                (fun name -> runtime.ProviderSessionTag(oidc.Issuer, name)),
+                TimeProvider.System
+            )
+
+        application.Lifetime.ApplicationStopped.Register(fun () ->
+            (endpoint :> IDisposable).Dispose())
+        |> ignore
+
+        application.Use(Func<HttpContext, RequestDelegate, Task>(endpoint.Handle))
+        |> ignore)
+
     RateLimits.authentication application
     application.UseRateLimiter() |> ignore
     application.UseAuthorization() |> ignore

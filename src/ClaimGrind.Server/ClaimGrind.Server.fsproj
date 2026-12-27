@@ -61,6 +61,7 @@
     <Compile Include="WriterTransport.fs" />
     <Compile Include="RateLimits.fs" />
     <Compile Include="ApiRoutes.fs" />
+    <Compile Include="ProviderSignOut.fs" />
     <Compile Include="CsvExport.fs" />
     <Compile Include="ExportRoutes.fs" />
     <Compile Include="AttachmentRoutes.fs" />

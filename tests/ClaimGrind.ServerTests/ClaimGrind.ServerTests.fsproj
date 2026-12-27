@@ -53,6 +53,7 @@
     <Compile Include="SecurityEventLogTests.fs" />
     <Compile Include="LogoutTokens.fs" />
     <Compile Include="SignOutTokenTests.fs" />
+    <Compile Include="ProviderSignOutHttpTests.fs" />
     <Compile Include="AcceptedMethodsTests.fs" />
     <Compile Include="BoundedLogTests.fs" />
   </ItemGroup>

@@ -187,8 +187,8 @@ module AuthMiddleware =
         (options: OpenIdConnectOptions)
         =
         options.CallbackPath <- PathString callback
-        // The handler answers /signout-oidc by default; ClaimGrind supports no provider-initiated
-        // sign-out, which would end a session on a cross-site request.
+        // The handler answers /signout-oidc by default, where a cross-site request would end the
+        // browser's session. The provider reports a sign-out in a signed message instead.
         options.RemoteSignOutPath <- PathString.Empty
 
         options.Authority <- configuration.Issuer.AbsoluteUri

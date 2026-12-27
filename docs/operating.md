@@ -1951,7 +1951,14 @@ but one that fails its check is, as `UNVERIFIED`. Their `details` give the
 `operation` of a change or the `approval` ID of a read, the `actor` ID, the `command` or read and, when
 refused, the `cause`: `UNVERIFIED`,
 `SECOND_FACTOR_MISSING`, `EXPIRED`, `OTHER_PERSON` or `OTHER_REQUEST`. A held line names at most 100
-refused ones and counts them all. Alert on
+refused ones and counts them all. `PROVIDER_SIGN_OUT` counts the messages about a sign-out at the
+identity provider that ended browser sessions here; its `details` give the number of `sessions` and
+the `actors`, the IDs of their accounts, if they had any. `PROVIDER_SIGN_OUT_REFUSED` counts the
+messages that proved to be no such thing and ended nothing, with each distinct `cause`: `UNREADABLE`,
+`TYPE_REJECTED`, `ALGORITHM_REJECTED`, `KEY_UNKNOWN`, `SIGNATURE_INVALID`, `ISSUER_REJECTED`,
+`AUDIENCE_REJECTED`, `TIME_REJECTED`, `EVENT_MISSING`, `NONCE_PRESENT`, `IDENTIFIER_MISSING` or
+`NOBODY_NAMED`. Anyone can send such a message, so refused ones alone are no alarm; after a change at
+the provider they show what it now does differently. Alert on
 `ACCESS_REQUEST_UNVERIFIED`, `WITNESS_UNAVAILABLE`, `IDENTITY_TRUST_LOST`, `PERSON_DIVERGED` and
 `PEER_SHARES_WRITER_USER`; treat `ISSUER_CHANGED` as a possible compromise or misconfiguration, not an
 outage; confirm each

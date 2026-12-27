@@ -280,6 +280,34 @@ type internal IssuerMetadata
                 return Error OidcDependencyFailure.Unavailable
         }
 
+    let mutable soughtAt: int64 option = None
+
+    /// The trusted keys at hand, without waiting for the provider, even where a sign-in has asked for
+    /// newer ones.
+    member _.Current =
+        lock sync (fun () ->
+            match cached with
+            | Some(Ok metadata) when
+                not disposed && clock.GetElapsedTime checkedAt < TimeSpan.FromMinutes 2.
+                ->
+                Some metadata
+            | _ -> None)
+
+    /// Looks for a key the trusted ones lack. The provider is asked at most every 2 seconds, however
+    /// many ask; in between, the answer is what is already known.
+    member this.Seek(token: CancellationToken) =
+        let asks =
+            lock sync (fun () ->
+                match soughtAt with
+                | Some last when clock.GetElapsedTime last < TimeSpan.FromSeconds 2. ->
+                    // One that asked already may still be waiting for the answer.
+                    active.IsSome
+                | _ ->
+                    soughtAt <- Some(clock.GetTimestamp())
+                    true)
+
+        get asks token
+
     member _.Get(token) = get false token
     member _.GetFresh(token) = get true token
 

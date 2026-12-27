@@ -870,7 +870,9 @@ let private probeGapAndProcessKills
                                | SecurityEventDetail.WitnessOutage _
                                | SecurityEventDetail.IdentityTrust _
                                | SecurityEventDetail.Person _
-                               | SecurityEventDetail.Approval _ -> false)
+                               | SecurityEventDetail.Approval _
+                               | SecurityEventDetail.EndedByProvider _
+                               | SecurityEventDetail.SignOutRefused _ -> false)
                     then
                         observed.Enqueue value)
 
@@ -911,7 +913,9 @@ let private probeGapAndProcessKills
                         | SecurityEventDetail.WitnessOutage _
                         | SecurityEventDetail.IdentityTrust _
                         | SecurityEventDetail.Person _
-                        | SecurityEventDetail.Approval _ ->
+                        | SecurityEventDetail.Approval _
+                        | SecurityEventDetail.EndedByProvider _
+                        | SecurityEventDetail.SignOutRefused _ ->
                             failtest "The event names accepted gaps only"))
 
             let! started = auditor.Startup DateTimeOffset.UtcNow token

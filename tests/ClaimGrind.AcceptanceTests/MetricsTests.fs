@@ -55,6 +55,7 @@ let private allowedValues =
             "attachment_transfer"
             "session_store"
             "provider_sign_out"
+            "sign_out_keys"
         ]
     | "state" -> [ "written"; "interrupted"; "no_response" ]
     | "dependency" -> [ "Register"; "Sessions"; "Witness" ]

@@ -630,6 +630,7 @@ module WriterTransport =
     let private writerPath (path: PathString) =
         path.StartsWithSegments(PathString "/api")
         || AuthMiddleware.interactiveRequest path
+        || path.Value = HostPaths.providerSignOut.Path
         || HostPaths.health
            |> List.exists (fun probe ->
                probe.Public

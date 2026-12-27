@@ -67,6 +67,17 @@ module internal SecurityEventLog =
                     cause = IdentityTrustCause.token cause
                 |}
         | SecurityEventDetail.Person actor -> box {| actor = actor |}
+        | SecurityEventDetail.EndedByProvider(sessions, actors) ->
+            box
+                {|
+                    sessions = sessions
+                    actors = actors
+                |}
+        | SecurityEventDetail.SignOutRefused problem ->
+            box
+                {|
+                    cause = SignOutProblem.token problem
+                |}
         | SecurityEventDetail.Approval(request, actor, problem) ->
             // An operation is a change; an approval names itself where nothing is recorded.
             let operation, approval, command =

@@ -637,6 +637,19 @@ let private writerCutsReply =
                 })
     }
 
+let private providerSignOut =
+    testTask "the front relays the provider's sign-out message to the writer" {
+        do!
+            withPair (self ()) (fun http _ served ->
+                task {
+                    use form = new FormUrlEncodedContent(dict [ "logout_token", "synthetic" ])
+                    use! _response = http.PostAsync("/signout-backchannel", form)
+                    Expect.equal served.Value 1 "The writer decides the message"
+                    use! _other = http.PostAsync("/signout-backchannel/other", form)
+                    Expect.equal served.Value 1 "Only this path is relayed"
+                })
+    }
+
 let private refusedCallback =
     testTask "the front renders its recovery document for the writer's refused callback" {
         do!
@@ -1918,6 +1931,7 @@ let tests =
             classified
             relayed
             refusedCallback
+            providerSignOut
             challenge
             oversizedBody
             emptyBodyEndedLate

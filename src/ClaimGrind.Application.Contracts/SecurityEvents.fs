@@ -39,6 +39,12 @@ type SecurityEvent =
     /// Such a request came with an approval that does not fit it, for the cause its detail names, and
     /// recorded nothing. A request that came with none is not reported.
     | ApprovalRefused
+    /// The identity provider said that a person signed out there, and that ended sessions here.
+    /// Reported once for each message that ended any.
+    | ProviderSignOut
+    /// A message about a sign-out at the provider did not prove to be one, for the cause its detail
+    /// names, and ended nothing.
+    | ProviderSignOutRefused
 
 /// Why a message that claims a sign-out at the identity provider was refused.
 [<RequireQualifiedAccess>]
