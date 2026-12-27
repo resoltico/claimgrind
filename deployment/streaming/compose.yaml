@@ -1,6 +1,8 @@
 # Merge after evaluation or production Compose. Use the same public origin as the server.
 services:
-  # The front verifies the edge credential; only the edge reaches it.
+  # Clients reach the front only through the edge. The evaluation's identity provider reports sign-outs
+  # to it directly. The edge credential proves the edge's request identifier and admits nobody: the
+  # front serves a request without it and logs no such identifier.
   web:
     ports: !reset []
     environment:

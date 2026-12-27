@@ -1680,6 +1680,11 @@ and `headers.conf` to UID 101, and neither can read the credential otherwise. Se
 both correlation headers. The front checks the shared credential before logging the edge-generated
 identifier. Match `edgeRequestId` in front and edge logs, including gateway failures that already
 reached the front, then the front's `correlation` to the writer's `frontCorrelation`. A connection failure before the host receives the request has only an edge record.
+The credential is no access control: the front serves a request without a valid one in the same way and
+logs its `edgeRequestId` as `null`. Two kinds of requests come without: the front's own health checks
+and, in the evaluation stack, the identity provider's [sign-out messages](#sign-outs-at-the-provider),
+which reach the front on their own network, past the edge. The front's limits apply to both. In production
+the provider uses the public origin, and so the edge.
 Rotate by generating a new directory and restarting both services with the same credential.
 
 The edge streams request and response bodies with buffering, compression, redirects and automatic
