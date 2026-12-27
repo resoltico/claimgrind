@@ -1755,7 +1755,8 @@ behind one proxy, NAT or Docker Desktop's port publishing share one budget.
 
 The Web workspace and CLI retry work requests once on `RATE_LIMITED` with phase `NOT_STARTED`.
 They wait for `Retry-After` when it is at most five seconds; a longer or unreadable delay leaves
-the refusal standing without a retry. The host normally sends `Retry-After: 1`; an exhausted
+the refusal standing without a retry. The Web workspace adds up to half a second at random, so that
+several windows of one person that were refused together do not come back together. The host normally sends `Retry-After: 1`; an exhausted
 [change budget](#change-budgets) or [upload budget](#attachment-transfer-budgets) names the delay it
 needs, which for a change is at most four seconds.
 If the retry is refused before execution, the CLI reports that the request was not sent and exits 3.

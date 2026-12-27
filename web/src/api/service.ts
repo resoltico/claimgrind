@@ -164,6 +164,11 @@ const result = async <K extends EndpointId, R extends Representation>(
   }
   return { kind: "deliveryFailure", notice: { kind: "invalidHttp", status: response.status } };
 };
+/**
+ * Wide enough for what one person's queue of reads refuses at once to be read in turn, and short
+ * enough that a renewal can be refused twice and still arrive before the facts leave the screen.
+ */
+const resendSpreadMs = 500;
 const retryRateLimited = async <T>(
   request: () => Promise<{ response: Response; reply: ApiResult<T> }>,
   signal: AbortSignal,
@@ -183,7 +188,8 @@ const retryRateLimited = async <T>(
   if (advised === null || advised > 5000) {
     return first;
   }
-  await waitUntil(Date.now() + advised, signal);
+  // Views that renew together are refused together. Coming back at one moment, they would be again.
+  await waitUntil(Date.now() + advised + Math.random() * resendSpreadMs, signal);
   return signal.aborted ? first : request();
 };
 

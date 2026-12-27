@@ -297,44 +297,51 @@ it("dispatches independent reads immediately and cancels an obsolete fetch", asy
   third.abort();
   await Promise.all([summary, views]);
 });
-it("retries a busy read once when the host advises five seconds", async () => {
-  vi.useFakeTimers();
-  const busy = () =>
-    new Response(
-      JSON.stringify({
-        hostFailure: {
-          code: "RATE_LIMITED",
-          phase: "NOT_STARTED",
+it.each([
+  { random: 0, resent: 5000 },
+  { random: 0.9, resent: 5450 },
+])(
+  "retries a busy read once, $resent ms after a refusal advising five seconds",
+  async ({ random, resent }) => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(random);
+    const busy = () =>
+      new Response(
+        JSON.stringify({
+          hostFailure: {
+            code: "RATE_LIMITED",
+            phase: "NOT_STARTED",
+          },
+        }),
+        {
+          status: 429,
+          headers: {
+            "content-type": "application/json",
+            "Retry-After": "5",
+          },
         },
-      }),
-      {
-        status: 429,
-        headers: {
-          "content-type": "application/json",
-          "Retry-After": "5",
-        },
-      },
+      );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(busy()).mockResolvedValueOnce(busy()),
     );
-  vi.stubGlobal(
-    "fetch",
-    vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(busy()).mockResolvedValueOnce(busy()),
-  );
-  const pending = requestEndpoint("case.list", "csrf", {
-    limit: 50,
-  });
-  await vi.advanceTimersByTimeAsync(4999);
-  expect(fetch).toHaveBeenCalledTimes(1);
-  await vi.advanceTimersByTimeAsync(1);
-  const result = await pending;
-  expect(result).toMatchObject({
-    kind: "hostFailure",
-    status: 429,
-    failure: {
-      code: "RATE_LIMITED",
-    },
-  });
-  expect(fetch).toHaveBeenCalledTimes(2);
-});
+    const pending = requestEndpoint("case.list", "csrf", {
+      limit: 50,
+    });
+    await vi.advanceTimersByTimeAsync(resent - 1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    const result = await pending;
+    expect(result).toMatchObject({
+      kind: "hostFailure",
+      status: 429,
+      failure: {
+        code: "RATE_LIMITED",
+      },
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  },
+);
 
 it.each(["6", "3600", "soon"])(
   "leaves a busy refusal standing when the host advises %s",
