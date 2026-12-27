@@ -670,7 +670,6 @@ let private oversizedBody =
                             let excesses = [ 1; 1_048_576 ]
 
                             for excess in excesses do
-                                // The client sends its body without asking first.
                                 use request =
                                     new HttpRequestMessage(
                                         HttpMethod.Post,
@@ -684,6 +683,12 @@ let private oversizedBody =
                                                 )
                                             )
                                     )
+
+                                // Over HTTP/1.1 a client that is still sending when the front closes can
+                                // lose the reply. One that does not ask first is therefore promised it
+                                // only for a body that the connection's buffers take in whole.
+                                if version = HttpVersion.Version11 && excess > 1 then
+                                    request.Headers.ExpectContinue <- Nullable true
 
                                 (nonNull request.Content).Headers.ContentType <-
                                     Headers.MediaTypeHeaderValue "application/json"
