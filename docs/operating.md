@@ -1871,10 +1871,39 @@ principal can cause all three at once:
 | Together | 4.2 | 8.3 | |
 
 The figures for changes multiply the largest growth measured for one change, on cases filled with
-random text, by the budget. Those for uploads do the same with 25 MiB files. Every read records a
-disclosure event, kept for 24 months. The reads were measured at about 310 a second: one principal
-repeating the smallest request, `context`, without pause, against the in-process test server on a
-development host, without the front or TLS. Your host may serve more or fewer.
+random text, by the budget. Those for uploads do the same with 25 MiB files.
+
+Every read that is answered adds one event to the [disclosure trail](#disclosure-trail), kept for 24
+months. The figures for reads are an upper bound: they take about 310 reads a second, the fastest
+measured. That was one principal repeating the smallest request, `context`, against the in-process test
+server. Through the evaluation stack with the streaming edge, the same principal got at most 152 a
+second, or 88 pages of 50 cases a second; on a busier host with more cases it was about 90 and 35. Your
+host may serve more or fewer.
+
+There is no budget for reads, because it would hardly slow a disk filling up. To recognise an account
+that reads far more than people do, compare its events in the trail with these:
+
+| Who reads | Events an hour | |
+| --- | --- | --- |
+| Settings page, open and untouched | 600 | Measured |
+| List of cases or reminders, open and untouched | 900 | Measured |
+| Accounts and access, open and untouched | 1,200 | Measured |
+| Case page, open and untouched | 1,500 | Measured |
+| Person who does something every 15 seconds | about 1,600 | Measured |
+| Person who does something every 5 seconds | about 2,500 | Measured |
+| One principal reading without pause | up to 547,000 | Measured |
+
+| `claimgrind case list --all` | Events | Time | |
+| --- | --- | --- | --- |
+| 2,000 cases | 40 | 2 to 3 seconds | Measured |
+| 8,179 cases | 164 | 4 to 7 seconds | Measured |
+| 200,000 cases | 4,000 | about half an hour | Calculated |
+
+They were measured on 27 December 2026 on an Apple M4 Mac with Docker Desktop, over 15 seconds to two
+minutes, and scaled to an hour. The time for 200,000 cases adds up the times of single statements. An
+event takes about 560 bytes with its indexes for the smallest read and 1,400 for a page of 50 cases.
+With `--format csv` one event more is recorded. Each change in a CLI batch adds one for the check of the
+account.
 
 The budgets slow a disk filling up; they do not prevent it. Several principals add up, and nothing
 expires soon enough to help. PostgreSQL reuses old write-ahead log files, but where archiving is on
