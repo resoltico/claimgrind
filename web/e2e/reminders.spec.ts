@@ -263,6 +263,8 @@ test("a lost compound acknowledgement retries the identical pair without another
   await fillBusinessField(page, "reminderAction", "Replacement after uncertainty");
   await fillBusinessField(page, "reminderDueDate", "9999-12-31");
   const reviewed = await reviewDraft(page);
+  // The page also asks for the outcome by itself, which would settle the change before the replay.
+  await page.route("**/api/operation.get", (route) => route.abort("connectionfailed"));
   const captured: string[] = [];
   let interrupted = false;
   await page.route("**/api/operation.execute", async (route) => {
