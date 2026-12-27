@@ -180,6 +180,7 @@ let private services (builder: WebApplicationBuilder) sessions =
                                 TimeSpan.FromMinutes 30.,
                                 TimeSpan.FromHours 8.,
                                 storage,
+                                SessionResults.providerSessionTag,
                                 protection,
                                 ignore
                             )

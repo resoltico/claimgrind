@@ -228,6 +228,11 @@ let private reopened openedWith list prepare =
                 member _.Renew(_, _, _, _, _) =
                     Task.FromResult(SessionChanges.unchanged ())
 
+                member _.EndFromProvider(_, _) =
+
+                    Task.FromResult(SessionChanges.unchanged [])
+
+
                 member _.Remove(_, reason, _) =
                     ended.Add reason
                     Task.FromResult(SessionChanges.unchanged ())
@@ -240,6 +245,7 @@ let private reopened openedWith list prepare =
                 TimeSpan.FromMinutes 30.,
                 TimeSpan.FromHours 8.,
                 storage,
+                SessionResults.providerSessionTag,
                 protection,
                 diagnostics.Add
             )

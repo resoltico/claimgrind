@@ -84,6 +84,7 @@ let private configure
                         TimeSpan.FromMinutes 30.,
                         TimeSpan.FromHours 8.,
                         storage,
+                        SessionResults.providerSessionTag,
                         protection,
                         ignore
                     ))

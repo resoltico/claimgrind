@@ -54,6 +54,7 @@ let private allowedValues =
             "csv_delivery"
             "attachment_transfer"
             "session_store"
+            "provider_sign_out"
         ]
     | "state" -> [ "written"; "interrupted"; "no_response" ]
     | "dependency" -> [ "Register"; "Sessions"; "Witness" ]

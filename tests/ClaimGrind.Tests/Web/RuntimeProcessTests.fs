@@ -117,7 +117,7 @@ let private connectionAndPermitProblems () =
                     "broken connection settings", [ invalidConnection ], [ invalidConnection ]
                     "Host=localhost;Pooling=false", [ insufficient ], [ insufficient ]
                     "Host=localhost;Maximum Pool Size=1", [ insufficient ], []
-                    "Host=localhost;Maximum Pool Size=15", [], []
+                    "Host=localhost;Maximum Pool Size=16", [], []
                 ] do
                 File.WriteAllText(connection, contents)
                 File.SetUnixFileMode(connection, UnixFileMode.UserRead ||| UnixFileMode.UserWrite)

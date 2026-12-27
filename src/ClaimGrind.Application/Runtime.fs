@@ -39,6 +39,8 @@ type IRuntime =
     abstract Mode: CancellationToken -> System.Threading.Tasks.Task<ReadinessReason option>
     /// The installation's keyed tag for a principal, for attributing requests in logs.
     abstract PrincipalTag: PrincipalKey -> string
+    /// The keyed tag under which sessions keep the provider's name for its own session.
+    abstract ProviderSessionTag: issuer: Uri * name: string -> string
     /// Encrypts and opens the web key ring at rest under the installation data key.
     abstract SealKeyRing: byte array -> byte array
     abstract OpenKeyRing: byte array -> byte array
@@ -148,6 +150,7 @@ type private RuntimeResource
         member _.Sessions = SessionStore(source, installation) :> ISessionStore
         member _.Installation = installation
         member _.PrincipalTag principal = cipher.PrincipalTag principal
+        member _.ProviderSessionTag(issuer, name) = cipher.ProviderSessionTag(issuer, name)
         member _.SealKeyRing plain = cipher.SealKeyRing plain
         member _.OpenKeyRing envelope = cipher.OpenKeyRing envelope
 

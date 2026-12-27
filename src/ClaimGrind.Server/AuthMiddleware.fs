@@ -55,9 +55,6 @@ module AuthMiddleware =
         context.Response.ContentLength <- Nullable(int64 document.Length)
         context.Response.Body.WriteAsync(document, context.RequestAborted).AsTask()
 
-    let private acceptedAlgorithms =
-        [| SecurityAlgorithms.RsaSha256; SecurityAlgorithms.RsaSsaPssSha256 |]
-
     let internal syntheticTrustHandler (root: X509Certificate2) =
         let handler = new HttpClientHandler(AllowAutoRedirect = false)
 
@@ -122,6 +119,11 @@ module AuthMiddleware =
 
                         if not (isNull cookies.SessionStore) then
                             BrowserTicket.recordSignIn properties signIn
+
+                            BrowserTicket.recordProviderSession
+                                properties
+                                (PrincipalIdentity.providerSession principal)
+
                             properties.Items[idTokenProperty] <- token
                     | _ -> refuse AuthenticationFailure.PrincipalInvalid
                 | _ -> refuse AuthenticationFailure.PrincipalInvalid
@@ -213,7 +215,7 @@ module AuthMiddleware =
         options.TokenValidationParameters.ValidAudience <- clientId
         options.TokenValidationParameters.ValidateIssuerSigningKey <- true
         options.TokenValidationParameters.ValidateLifetime <- true
-        options.TokenValidationParameters.ValidAlgorithms <- acceptedAlgorithms
+        options.TokenValidationParameters.ValidAlgorithms <- OidcAuthority.acceptedAlgorithms
         options.TokenValidationParameters.ValidTypes <- [| "JWT" |]
         options.TokenValidationParameters.ClockSkew <- TimeSpan.FromMinutes(1.)
 
@@ -420,7 +422,7 @@ module AuthMiddleware =
         options.TokenValidationParameters.ValidAudience <- audience
         options.TokenValidationParameters.ValidateIssuerSigningKey <- true
         options.TokenValidationParameters.ValidateLifetime <- true
-        options.TokenValidationParameters.ValidAlgorithms <- acceptedAlgorithms
+        options.TokenValidationParameters.ValidAlgorithms <- OidcAuthority.acceptedAlgorithms
         options.TokenValidationParameters.ValidTypes <- types
 
         options.TokenValidationParameters.ClockSkew <-

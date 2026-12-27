@@ -1523,6 +1523,8 @@ CREATE TABLE claimgrind.sessions (
     credential_actor uuid,
     credential_generation bigint CHECK (credential_generation BETWEEN 1 AND 9007199254740991),
     CHECK ((credential_actor IS NULL)=(credential_generation IS NULL)),
+    -- A keyed tag of the identity provider's name for its own session, if it stated one.
+    provider_session text COLLATE "C" CHECK (provider_session ~ '^[0-9a-f]{64}$'),
     created_at timestamptz NOT NULL CHECK (isfinite(created_at)),
     absolute_expiry timestamptz NOT NULL CHECK (isfinite(absolute_expiry)),
     last_activity timestamptz NOT NULL CHECK (isfinite(last_activity)),
@@ -1531,6 +1533,7 @@ CREATE TABLE claimgrind.sessions (
 );
 CREATE INDEX sessions_expiry ON claimgrind.sessions (absolute_expiry);
 CREATE INDEX sessions_principal ON claimgrind.sessions (principal_key,key_digest);
+CREATE INDEX sessions_provider ON claimgrind.sessions (provider_session) WHERE provider_session IS NOT NULL;
 
 -- An ended session's digest is kept until its sealed deadline, so its row can never be recreated.
 CREATE TABLE claimgrind.ended_sessions (
@@ -1541,7 +1544,7 @@ CREATE INDEX ended_sessions_retention ON claimgrind.ended_sessions (retained_unt
 
 CREATE FUNCTION claimgrind.create_session(
     p_digest text, p_principal text, p_ticket bytea, p_recovery uuid, p_actor uuid, p_generation bigint,
-    p_created timestamptz, p_expiry timestamptz, p_idle double precision)
+    p_provider_session text, p_created timestamptz, p_expiry timestamptz, p_idle double precision)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     IF p_created IS NULL OR p_created < clock_timestamp() - interval '5 minutes'
@@ -1552,18 +1555,20 @@ BEGIN
         RAISE EXCEPTION 'an ended session cannot be recreated' USING ERRCODE='CC004';
     END IF;
     INSERT INTO claimgrind.sessions(key_digest,protected_ticket,payload_version,created_at,absolute_expiry,
-        last_activity,idle_seconds,principal_key,recovery_generation,credential_actor,credential_generation)
-    VALUES (p_digest,p_ticket,2,p_created,p_expiry,p_created,p_idle,p_principal,p_recovery,p_actor,p_generation);
+        last_activity,idle_seconds,principal_key,recovery_generation,credential_actor,credential_generation,
+        provider_session)
+    VALUES (p_digest,p_ticket,2,p_created,p_expiry,p_created,p_idle,p_principal,p_recovery,p_actor,p_generation,
+        p_provider_session);
 END $$;
 
 -- Locks the row for the caller's transaction; definer rights do not widen what the caller may write.
 CREATE FUNCTION claimgrind.claim_session(p_digest text)
 RETURNS TABLE(protected_ticket bytea, payload_version integer, absolute_expiry timestamptz,
     last_activity timestamptz, idle_seconds double precision, principal_key text, recovery_generation uuid,
-    credential_actor uuid, credential_generation bigint)
+    credential_actor uuid, credential_generation bigint, provider_session text)
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
     SELECT s.protected_ticket,s.payload_version,s.absolute_expiry,s.last_activity,s.idle_seconds,
-           s.principal_key,s.recovery_generation,s.credential_actor,s.credential_generation
+           s.principal_key,s.recovery_generation,s.credential_actor,s.credential_generation,s.provider_session
     FROM claimgrind.sessions s WHERE s.key_digest=p_digest FOR UPDATE
 $$;
 
@@ -1827,7 +1832,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON claimgrind.browser_session_cuts TO claim
 GRANT SELECT, INSERT, DELETE ON claimgrind.session_termination_results TO claimgrind_runtime;
 -- Runtime writers reach session rows only through the session definers.
 GRANT SELECT ON claimgrind.sessions TO claimgrind_runtime;
-GRANT EXECUTE ON FUNCTION claimgrind.create_session(text,text,bytea,uuid,uuid,bigint,timestamptz,timestamptz,double precision),
+GRANT EXECUTE ON FUNCTION claimgrind.create_session(text,text,bytea,uuid,uuid,bigint,text,timestamptz,timestamptz,double precision),
     claimgrind.claim_session(text), claimgrind.touch_session(text,timestamptz), claimgrind.renew_session(text,bytea),
     claimgrind.end_sessions(text[]), claimgrind.end_principal_sessions(text[]),
     claimgrind.end_expired_sessions(timestamptz,integer) TO claimgrind_runtime;

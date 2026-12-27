@@ -98,6 +98,11 @@ type private RecordingStore(inner: ISessionStore) =
         member _.Renew(key, principal, protect, validate, token) =
             inner.Renew(key, principal, protect, validate, token)
 
+        member _.EndFromProvider(signOut, token) =
+
+            inner.EndFromProvider(signOut, token)
+
+
         member _.Remove(key, reason, token) = inner.Remove(key, reason, token)
 
 let host directory (database: PostgresFixture.Database) extraRoutes =
@@ -113,6 +118,7 @@ let host directory (database: PostgresFixture.Database) extraRoutes =
             ClaimGrind.TestSupport.SyntheticMethod.accepted
             (TimeSpan.FromMinutes 30.)
             (RecordingStore(SessionStore(database.RuntimeSource, database.Installation)))
+            SessionResults.providerSessionTag
             builder.Services
 
         AuthMiddleware.configure

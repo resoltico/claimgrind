@@ -108,12 +108,14 @@ let private browserSession (database: PostgresFixture.Database) principal =
             store.Create(
                 principal,
                 Some(
-                    flow,
-                    PersonSignIn.Proven
-                        {
-                            IssuedAt = now
-                            AuthenticatedAt = now
-                        }
+                    SessionResults.completed (
+                        flow,
+                        PersonSignIn.Proven
+                            {
+                                IssuedAt = now
+                                AuthenticatedAt = now
+                            }
+                    )
                 ),
                 (fun _ admission ->
                     match admission with

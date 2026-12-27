@@ -130,6 +130,8 @@ type SessionEndReason =
     | AcceptedMethodsChanged
     /// The person signed in once more than the number of sessions one person may have.
     | PersonLimit
+    /// The identity provider said that the person signed out there.
+    | ProviderSignOut
 
 /// Committed operational changes are returned to the host that owns session telemetry.
 type SessionChanges<'value> =
@@ -288,6 +290,8 @@ type SessionBinding =
         RecoveryGeneration: Guid
         CredentialActor: Guid option
         CredentialGeneration: int64 option
+        /// The keyed tag of the provider's session the sign-in belongs to, if the provider named one.
+        ProviderSession: string option
         AbsoluteExpiry: DateTimeOffset
         IdleSeconds: double
     }
@@ -307,6 +311,7 @@ module SessionBinding =
             optional
                 (fun (value: int64) -> value.ToString(Globalization.CultureInfo.InvariantCulture))
                 binding.CredentialGeneration
+            optional id binding.ProviderSession
             binding.AbsoluteExpiry
                 .ToUnixTimeMilliseconds()
                 .ToString(Globalization.CultureInfo.InvariantCulture)
@@ -322,13 +327,31 @@ type StoredSessionTicket =
         Payload: byte array
     }
 
+/// A sign-in the provider answered, which completes the flow that the browser started.
+type CompletedSignIn =
+    {
+        Flow: Guid
+        Person: PersonSignIn
+        /// The keyed tag of the provider's name for its session. Without one, only a message about the
+        /// person can end the ClaimGrind session.
+        ProviderSession: string option
+    }
+
+/// Whom the identity provider signed out, in a message that proved to be its own.
+[<RequireQualifiedAccess>]
+type ProviderSignOut =
+    /// Everywhere: every session of the person, and every sign-in already under way.
+    | Person of PrincipalKey
+    /// From one of the provider's sessions, by its keyed tag, and the person if the message names one.
+    | Session of tag: string * person: PrincipalKey option
+
 /// Operational browser flows and tickets use locally committed ordering evidence.
 type ISessionStore =
     abstract StartFlow: CancellationToken -> Task<Guid>
 
     abstract Create:
         PrincipalKey *
-        (Guid * PersonSignIn) option *
+        CompletedSignIn option *
         (SessionBinding -> BrowserAdmission -> byte array) *
         DateTimeOffset option *
         TimeSpan *
@@ -349,6 +372,9 @@ type ISessionStore =
             Task<SessionChanges<unit>>
 
     abstract Remove: string * SessionEndReason * CancellationToken -> Task<SessionChanges<unit>>
+
+    /// Ends the sessions a sign-out at the provider names, and answers with the accounts they had.
+    abstract EndFromProvider: ProviderSignOut * CancellationToken -> Task<SessionChanges<Guid list>>
 
 type InitialOwner =
     {

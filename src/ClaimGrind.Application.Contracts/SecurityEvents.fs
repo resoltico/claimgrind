@@ -40,6 +40,31 @@ type SecurityEvent =
     /// recorded nothing. A request that came with none is not reported.
     | ApprovalRefused
 
+/// Why a message that claims a sign-out at the identity provider was refused.
+[<RequireQualifiedAccess>]
+type SignOutProblem =
+    /// It is not a form with one well-formed signed token.
+    | Unreadable
+    /// The token does not say that it is a logout token.
+    | TypeRejected
+    | AlgorithmRejected
+    /// The provider publishes no key of the name the token gives.
+    | KeyUnknown
+    | SignatureInvalid
+    | IssuerRejected
+    /// It is not for the Web client, or not for it alone.
+    | AudienceRejected
+    /// It has expired, or was issued too long ago or in the future.
+    | TimeRejected
+    /// It does not state the sign-out event.
+    | EventMissing
+    /// It has a nonce, which only an ID token may have.
+    | NoncePresent
+    /// It has no identifier of its own.
+    | IdentifierMissing
+    /// It names neither a person nor a session, or one of them unusably.
+    | NobodyNamed
+
 /// Why an approval that came with a request was refused.
 [<RequireQualifiedAccess>]
 type ApprovalProblem =
@@ -89,5 +114,12 @@ module IdentityTrustCause =
 module ApprovalProblem =
     let vocabulary =
         Vocabulary.ofUnion<ApprovalProblem> "approvalProblem" TokenCasing.ScreamingSnake None
+
+    let token = Vocabulary.token vocabulary
+
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module SignOutProblem =
+    let vocabulary =
+        Vocabulary.ofUnion<SignOutProblem> "signOutProblem" TokenCasing.ScreamingSnake None
 
     let token = Vocabulary.token vocabulary

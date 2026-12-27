@@ -32,6 +32,7 @@ let private adapter storage provider =
         TimeSpan.FromMinutes 30.,
         TimeSpan.FromHours 8.,
         storage,
+        SessionResults.providerSessionTag,
         provider,
         ignore
     )
@@ -55,6 +56,11 @@ let private awaited () =
 
                 member _.Renew(_, _, _, _, _) =
                     Task.FromResult(SessionChanges.unchanged ())
+
+                member _.EndFromProvider(_, _) =
+
+                    Task.FromResult(SessionChanges.unchanged [])
+
 
                 member _.Remove(_, _, _) =
                     Task.FromResult(SessionChanges.unchanged ())
@@ -88,6 +94,11 @@ let private protectionFailures () =
                 member _.Renew(_, _, _, _, _) =
                     Task.FromResult(SessionChanges.unchanged ())
 
+                member _.EndFromProvider(_, _) =
+
+                    Task.FromResult(SessionChanges.unchanged [])
+
+
                 member _.Remove(_, _, _) =
                     removed <- true
                     Task.FromResult(SessionChanges.unchanged ())
@@ -102,6 +113,7 @@ let private protectionFailures () =
                 TimeSpan.FromMinutes 30.,
                 TimeSpan.FromHours 8.,
                 storage,
+                SessionResults.providerSessionTag,
                 EphemeralDataProtectionProvider(),
                 diagnostics.Add
             )
@@ -118,6 +130,7 @@ let private protectionFailures () =
                 TimeSpan.FromMinutes 30.,
                 TimeSpan.FromHours 8.,
                 storage,
+                SessionResults.providerSessionTag,
                 EphemeralDataProtectionProvider(),
                 diagnostics.Add
             )
@@ -156,6 +169,11 @@ let private keyContinuity () =
                     member _.Renew(_, _, _, _, _) =
                         Task.FromResult(SessionChanges.unchanged ())
 
+                    member _.EndFromProvider(_, _) =
+
+                        Task.FromResult(SessionChanges.unchanged [])
+
+
                     member _.Remove(_, _, _) =
                         Task.FromResult(SessionChanges.unchanged ())
                 }
@@ -190,6 +208,11 @@ let private storageFailure () =
                         IOException "Synthetic database failure"
                     )
 
+                member _.EndFromProvider(_, _) =
+
+                    Task.FromResult(SessionChanges.unchanged [])
+
+
                 member _.Remove(_, _, _) =
                     Task.FromException<SessionChanges<unit>>(
                         IOException "Synthetic database failure"
@@ -205,6 +228,7 @@ let private storageFailure () =
                 TimeSpan.FromMinutes 30.,
                 TimeSpan.FromHours 8.,
                 storage,
+                SessionResults.providerSessionTag,
                 EphemeralDataProtectionProvider(),
                 diagnostics.Add
             )
@@ -255,6 +279,11 @@ let private requestAbort () =
 
                 member _.Renew(_, _, _, _, _) =
                     Task.FromResult(SessionChanges.unchanged ())
+
+                member _.EndFromProvider(_, _) =
+
+                    Task.FromResult(SessionChanges.unchanged [])
+
 
                 member _.Remove(_, _, _) =
                     Task.FromResult(SessionChanges.unchanged ())
@@ -348,6 +377,11 @@ let private provider path keyRing =
             member _.Renew(_, _, _, _, _) =
                 Task.FromResult(SessionChanges.unchanged ())
 
+            member _.EndFromProvider(_, _) =
+
+                Task.FromResult(SessionChanges.unchanged [])
+
+
             member _.Remove(_, _, _) =
                 Task.FromResult(SessionChanges.unchanged ())
         }
@@ -359,6 +393,7 @@ let private provider path keyRing =
         ClaimGrind.TestSupport.SyntheticMethod.accepted
         (TimeSpan.FromMinutes 30.)
         storage
+        SessionResults.providerSessionTag
         services
 
     Microsoft.Extensions.DependencyInjection

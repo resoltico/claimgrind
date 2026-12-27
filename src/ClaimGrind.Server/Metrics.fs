@@ -119,6 +119,7 @@ module internal WebMetrics =
             | SessionEndReason.Invalid -> "invalid"
             | SessionEndReason.AcceptedMethodsChanged -> "accepted-methods-changed"
             | SessionEndReason.PersonLimit -> "person-limit"
+            | SessionEndReason.ProviderSignOut -> "provider-sign-out"
 
         if count > 0L then
             safe (fun () -> ends.Add(count, KeyValuePair<string, obj>("reason", reason)))

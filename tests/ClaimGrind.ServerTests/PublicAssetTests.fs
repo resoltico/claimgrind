@@ -190,6 +190,11 @@ let private cookieStorageIsolation () =
                 member _.Renew(_, _, _, _, _) =
                     Task.FromResult(SessionChanges.unchanged ())
 
+                member _.EndFromProvider(_, _) =
+
+                    Task.FromResult(SessionChanges.unchanged [])
+
+
                 member _.Remove(_, _, _) =
                     Task.FromResult(SessionChanges.unchanged ())
             }

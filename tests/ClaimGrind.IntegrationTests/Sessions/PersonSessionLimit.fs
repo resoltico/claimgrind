@@ -214,7 +214,7 @@ let private kindsCountApart () =
                     let! changes =
                         store.Create(
                             owner,
-                            Some(flow, person),
+                            Some(SessionResults.completed (flow, person)),
                             (fun binding _ ->
                                 credential <- binding.CredentialActor.IsSome
                                 [| 1uy |]),

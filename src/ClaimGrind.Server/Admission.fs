@@ -26,6 +26,12 @@ module internal AdmissionPolicy =
     let bearerAuthentication = 2
     let interactiveAuthentication = 2
     let sessions = 4
+    /// Sign-outs that the provider reports take turns, because each orders itself against sign-ins.
+    /// Only a proven message waits, for less than the 5 seconds that Keycloak waits for its answer.
+    let providerSignOuts = 1
+    let queuedProviderSignOuts = 64
+    let providerSignOutWait = TimeSpan.FromSeconds 3.
+
     let primaryObservation = 1
     let housekeeping = 1
     /// The writer's one ledger-anchor flight reads the primary's head.
@@ -65,7 +71,12 @@ module internal AdmissionPolicy =
 
     // The witness observes its own pool. This count covers primary work only.
     let minimumPoolCapacity permits =
-        2 * permits + sessions + primaryObservation + housekeeping + ledgerAnchor
+        2 * permits
+        + sessions
+        + providerSignOuts
+        + primaryObservation
+        + housekeeping
+        + ledgerAnchor
 
 /// Capacity rejection before an action must not be mistaken for an invalid or expired ticket.
 type internal AdmissionRejectedException() =
@@ -96,6 +107,7 @@ type internal AdmissionGate =
     | CsvDelivery
     | AttachmentTransfer
     | SessionStore
+    | ProviderSignOut
 
 module internal AdmissionLease =
     let once release =
@@ -138,6 +150,7 @@ module internal AdmissionLease =
             AdmissionGate.CsvDelivery, "csv_delivery"
             AdmissionGate.AttachmentTransfer, "attachment_transfer"
             AdmissionGate.SessionStore, "session_store"
+            AdmissionGate.ProviderSignOut, "provider_sign_out"
         ]
         |> Seq.mapi (fun index (gate, name) ->
             gate, (index, KeyValuePair<string, obj>("gate", name)))

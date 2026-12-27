@@ -11,6 +11,13 @@ open System.Globalization
 open ClaimGrind.Application
 
 module OidcAuthority =
+    /// How the provider may sign what it states: ID tokens, access tokens and logout tokens alike.
+    let internal acceptedAlgorithms =
+        [|
+            Microsoft.IdentityModel.Tokens.SecurityAlgorithms.RsaSha256
+            Microsoft.IdentityModel.Tokens.SecurityAlgorithms.RsaSsaPssSha256
+        |]
+
     let private httpsUri allowQuery (value: string) =
         try
             let uri = Uri(value, UriKind.Absolute)
@@ -197,6 +204,12 @@ module PrincipalIdentity =
                 personSignIn accepted identity
             else
                 None)
+
+    /// The provider's name for the session that the sign-in belongs to, if it states one.
+    let providerSession principal =
+        authenticatedIdentity principal
+        |> Option.bind (singleClaim "sid")
+        |> Option.filter nonBlank
 
     /// What the ID token of an approving sign-in proves. Its nonce is the fingerprint of the approved
     /// request; whether that is the request at hand is the writer's to decide.

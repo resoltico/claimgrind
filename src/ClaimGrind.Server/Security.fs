@@ -29,6 +29,7 @@ type internal BrowserSignInRejectedException() =
 module internal BrowserTicket =
     let flowProperty = "ClaimGrind.BrowserFlow"
     let idTokenProperty = "ClaimGrind.IdToken"
+    let private providerSessionProperty = "ClaimGrind.ProviderSession"
     let private issueProperty = "ClaimGrind.BrowserIssued"
     let private authenticationProperty = "ClaimGrind.BrowserAuthenticated"
     let private provenProperty = "ClaimGrind.BrowserProven"
@@ -96,6 +97,18 @@ module internal BrowserTicket =
                         AuthenticatedAt = authenticated
                     }
             )
+        | _ -> None
+
+    /// The provider's name for its session, until the sign-in is stored under its tag.
+    let recordProviderSession (properties: AuthenticationProperties) name =
+        name
+        |> Option.iter (fun name -> properties.Items[providerSessionProperty] <- name)
+
+    let takeProviderSession (properties: AuthenticationProperties) =
+        match properties.Items.TryGetValue providerSessionProperty with
+        | true, NonNull name ->
+            properties.Items.Remove providerSessionProperty |> ignore
+            Some name
         | _ -> None
 
     /// The accepted methods a session was opened under, inside the sealed ticket.
@@ -177,6 +190,7 @@ type internal OidcTicketStore
         idle: TimeSpan,
         absolute: TimeSpan,
         storage: ISessionStore,
+        providerSessionTag: string -> string,
         protection: IDataProtectionProvider,
         diagnose: string -> unit
     ) =
@@ -268,7 +282,15 @@ type internal OidcTicketStore
                     match
                         Guid.TryParseExact(raw, "D"), BrowserTicket.takeSignIn ticket.Properties
                     with
-                    | (true, flow), Some signIn -> Some(flow, signIn)
+                    | (true, flow), Some signIn ->
+                        Some
+                            {
+                                Flow = flow
+                                Person = signIn
+                                ProviderSession =
+                                    BrowserTicket.takeProviderSession ticket.Properties
+                                    |> Option.map providerSessionTag
+                            }
                     | _ -> raise (BrowserSignInRejectedException())
                 | _ when ticket.Properties.Items.ContainsKey BrowserTicket.idTokenProperty ->
                     raise (BrowserSignInRejectedException())

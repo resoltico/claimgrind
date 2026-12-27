@@ -42,6 +42,7 @@
     <Compile Include="DigestSmtp.fs" />
     <Compile Include="Configuration.fs" />
     <Compile Include="IssuerMetadata.fs" />
+    <Compile Include="SignOutToken.fs" />
     <Compile Include="HttpBody.fs" />
     <Compile Include="Headers.fs" />
     <Compile Include="PublicAssets.fs" />

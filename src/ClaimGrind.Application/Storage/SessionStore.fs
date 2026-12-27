@@ -81,8 +81,14 @@ module internal SessionRows =
                 |> Option.map DateTimeOffset
         }
 
-    let remove connection key token =
-        count connection "SELECT claimgrind.end_sessions(ARRAY[$1])" [| box (digest key) |] token
+    let endRows connection (digests: string list) token =
+        count
+            connection
+            "SELECT claimgrind.end_sessions($1::text[])"
+            [| box (Array.ofList digests) |]
+            token
+
+    let remove connection key token = endRows connection [ digest key ] token
 
     /// Leaves room for one more live session of this person, of the kind that has a credential or of
     /// the kind that has none, so signing in without a second factor cannot end a proven session.
@@ -173,7 +179,7 @@ module internal SessionRows =
     let lockRow connection key token =
         DatabaseSession.rows
             connection
-            "SELECT protected_ticket,payload_version,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation,credential_actor,credential_generation FROM claimgrind.claim_session($1)"
+            "SELECT protected_ticket,payload_version,absolute_expiry,last_activity,idle_seconds,principal_key,recovery_generation,credential_actor,credential_generation,provider_session FROM claimgrind.claim_session($1)"
             [| box (digest key) |]
             token
 
@@ -186,6 +192,7 @@ module internal SessionRows =
             RecoveryGeneration = DatabaseSession.value<Guid> 6 row
             CredentialActor = DatabaseSession.optional<Guid> 7 row
             CredentialGeneration = DatabaseSession.optional<int64> 8 row
+            ProviderSession = DatabaseSession.optional<string> 9 row
             AbsoluteExpiry = DatabaseSession.instant 2 row
             IdleSeconds = DatabaseSession.value<double> 4 row
         }
@@ -353,7 +360,7 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                             task {
                                 match login with
                                 | None -> return None
-                                | Some(flow, signIn) ->
+                                | Some completed ->
                                     let! rows =
                                         DatabaseSession.rows
                                             connection
@@ -364,7 +371,7 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                                                             WHERE principal_key=$3),0)
                                                        RETURNING position"""
                                             [|
-                                                box flow
+                                                box completed.Flow
                                                 box instant
                                                 box (PrincipalKey.naturalKey principal)
                                             |]
@@ -376,7 +383,7 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                                                 "The browser sign-in flow is unavailable."
                                         )
 
-                                    return Some signIn
+                                    return Some completed.Person
                             }
 
                         // Whoever signed in without an accepted method gets one fixed answer, so
@@ -464,6 +471,7 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                                 RecoveryGeneration = recovery
                                 CredentialActor = actor
                                 CredentialGeneration = generation
+                                ProviderSession = login |> Option.bind _.ProviderSession
                                 AbsoluteExpiry = deadline
                                 IdleSeconds = idle.TotalSeconds
                             }
@@ -474,7 +482,7 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                         let! _ =
                             DatabaseSession.execute
                                 connection
-                                "SELECT claimgrind.create_session($1,$2,$3,$4,$5,$6,$7,$8,$9)"
+                                "SELECT claimgrind.create_session($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)"
                                 [|
                                     box binding.KeyDigest
                                     box binding.PrincipalKey
@@ -482,6 +490,7 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                                     box recovery
                                     DatabaseSession.parameter actor
                                     DatabaseSession.parameter generation
+                                    DatabaseSession.parameter binding.ProviderSession
                                     box instant
                                     box deadline
                                     box idle.TotalSeconds
@@ -579,5 +588,81 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                             {
                                 Value = ()
                                 Ended = List.replicate removed reason
+                            }
+                    })
+
+        member _.EndFromProvider(signOut, token) =
+            DatabaseSession.transaction
+                source
+                Data.IsolationLevel.ReadCommitted
+                token
+                (fun connection transaction ->
+                    task {
+                        let! _ = Transactions.configure connection Transactions.timeouts token
+                        do! Baseline.requireExpected installation connection token
+                        FailureDiagnostics.phase FailurePhase.Session
+                        // The order row keeps this wholly before or after a sign-in that completes now.
+                        let! _ = SessionRows.lockOrder connection token
+
+                        let find condition parameters =
+                            DatabaseSession.rows
+                                connection
+                                ("SELECT key_digest,credential_actor FROM claimgrind.sessions WHERE "
+                                 + condition)
+                                parameters
+                                token
+
+                        let endFound rows =
+                            SessionRows.endRows
+                                connection
+                                (rows |> List.map (DatabaseSession.value<string> 0))
+                                token
+
+                        let! rows, ended =
+                            match signOut with
+                            | ProviderSignOut.Person person ->
+                                task {
+                                    let key = PrincipalKey.naturalKey person
+                                    let! position = SessionRows.advanceOrder connection token
+                                    let! instant = SessionRows.now connection token
+                                    let! rows = find "principal_key=$1" [| box key |]
+
+                                    let! ended =
+                                        SessionRows.terminate
+                                            connection
+                                            position
+                                            instant
+                                            [| key |]
+                                            token
+
+                                    return rows, ended
+                                }
+                            | ProviderSignOut.Session(tag, None) ->
+                                task {
+                                    let! rows = find "provider_session=$1" [| box tag |]
+                                    let! ended = endFound rows
+                                    return rows, ended
+                                }
+                            | ProviderSignOut.Session(tag, Some person) ->
+                                task {
+                                    let! rows =
+                                        find
+                                            "provider_session=$1 AND principal_key=$2"
+                                            [| box tag; box (PrincipalKey.naturalKey person) |]
+
+                                    let! ended = endFound rows
+                                    return rows, ended
+                                }
+
+                        FailureDiagnostics.phase FailurePhase.Commit
+                        do! transaction.CommitAsync token
+
+                        return
+                            {
+                                Value =
+                                    rows
+                                    |> List.choose (DatabaseSession.optional<Guid> 1)
+                                    |> List.distinct
+                                Ended = List.replicate ended SessionEndReason.ProviderSignOut
                             }
                     })

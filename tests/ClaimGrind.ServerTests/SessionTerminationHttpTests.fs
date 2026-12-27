@@ -39,6 +39,11 @@ let tests =
                     member _.Renew(key, principal, payload, validate, token) =
                         storage.Renew(key, principal, payload, validate, token)
 
+                    member _.EndFromProvider(signOut, token) =
+
+                        storage.EndFromProvider(signOut, token)
+
+
                     member _.Remove(key, reason, token) =
                         removals <- removals + 1
                         storage.Remove(key, reason, token)

@@ -32,6 +32,7 @@ let private adapter (database: PostgresFixture.Database) provider =
         TimeSpan.FromMinutes 30.,
         TimeSpan.FromHours 8.,
         SessionStore(database.RuntimeSource, database.Installation),
+        SessionResults.providerSessionTag,
         provider,
         ignore
     )
@@ -162,6 +163,27 @@ let private run (source: NpgsqlDataSource) (statement: string) =
         ()
     }
 
+let private boundToProviderSession (database: PostgresFixture.Database) provider =
+    task {
+        let store = adapter database provider
+        let! key = store.StoreAsync(ticket "named-person")
+        let! before = store.RetrieveAsync key
+        Expect.equal (subject before) (Some "named-person") "The positive control reads it"
+
+        do!
+            run
+                database.SuperuserSource
+                ("UPDATE claimgrind.sessions SET provider_session=repeat('a',64) WHERE principal_key='"
+                 + principalKey "named-person"
+                 + "'")
+
+        let! after = store.RetrieveAsync key
+
+        Expect.isNone
+            (subject after)
+            "A ticket is refused once its row names another of the provider's sessions"
+    }
+
 let private endedStaysEnded (database: PostgresFixture.Database) provider =
     task {
         let store = adapter database provider
@@ -224,7 +246,7 @@ let private recreationRefused (database: PostgresFixture.Database) provider =
                         run
                             database.RuntimeSource
                             """SELECT claimgrind.create_session(key_digest,principal_key,protected_ticket,recovery_generation,
-                                   credential_actor,credential_generation,clock_timestamp(),absolute_expiry,idle_seconds)
+                                   credential_actor,credential_generation,provider_session,clock_timestamp(),absolute_expiry,idle_seconds)
                                FROM claimgrind.saved_session"""
 
                     return true
@@ -262,6 +284,9 @@ let tests =
                 "the runtime login cannot transplant a session ticket"
                 (within refusedByPrivileges)
             testCaseAsync "a ticket moved to another cookie key is refused" (within boundToKey)
+            testCaseAsync
+                "a ticket under another provider session is refused"
+                (within boundToProviderSession)
             testCaseAsync "reinserting an ended session does not revive it" (within endedStaysEnded)
             testCaseAsync
                 "an ended session cannot be recreated through the session functions"

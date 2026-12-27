@@ -208,6 +208,7 @@ module SessionKeys =
         methods
         idle
         (sessions: ISessionStore)
+        (providerSessionTag: string -> string)
         (services: IServiceCollection)
         =
         protection directory keyRing services
@@ -233,6 +234,7 @@ module SessionKeys =
                             idle,
                             options.ExpireTimeSpan,
                             sessions,
+                            providerSessionTag,
                             protection,
                             diagnose
                         )

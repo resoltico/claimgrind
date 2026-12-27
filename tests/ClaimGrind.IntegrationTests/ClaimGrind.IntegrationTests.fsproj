@@ -164,6 +164,7 @@
     <Compile Include="Sessions/SessionTerminationTests.fs" />
     <Compile Include="Sessions/SessionTicketBindingTests.fs" />
     <Compile Include="Sessions/UnprovenSignInTests.fs" />
+    <Compile Include="Sessions/ProviderSignOutTests.fs" />
     <Compile Include="Administration/OperatorFaultProcessTests.fs" />
     <Compile Include="Administration/AdministrationSignalTests.fs" />
     <Compile Include="Verification/ProjectionRebuildTests.fs" />

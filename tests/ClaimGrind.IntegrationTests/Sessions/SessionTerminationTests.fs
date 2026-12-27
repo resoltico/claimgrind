@@ -343,7 +343,7 @@ let private creationCut (database: PostgresFixture.Database) =
         let complete (store: ISessionStore) id =
             store.Create(
                 actor,
-                Some(id, proof),
+                Some(SessionResults.completed (id, proof)),
                 (fun _ _ -> [| 1uy |]),
                 None,
                 TimeSpan.FromMinutes 30.,
@@ -400,12 +400,14 @@ let private heldLedgerHead (database: PostgresFixture.Database) =
             store.Create(
                 actor,
                 Some(
-                    flow,
-                    PersonSignIn.Proven
-                        {
-                            IssuedAt = now
-                            AuthenticatedAt = now
-                        }
+                    SessionResults.completed (
+                        flow,
+                        PersonSignIn.Proven
+                            {
+                                IssuedAt = now
+                                AuthenticatedAt = now
+                            }
+                    )
                 ),
                 (fun _ _ -> [| 1uy |]),
                 None,
@@ -438,12 +440,14 @@ let private lifetimeFromAuthentication (database: PostgresFixture.Database) =
             store.Create(
                 principal "slow-callback",
                 Some(
-                    flow,
-                    PersonSignIn.Proven
-                        {
-                            IssuedAt = DateTimeOffset.UtcNow
-                            AuthenticatedAt = authenticated
-                        }
+                    SessionResults.completed (
+                        flow,
+                        PersonSignIn.Proven
+                            {
+                                IssuedAt = DateTimeOffset.UtcNow
+                                AuthenticatedAt = authenticated
+                            }
+                    )
                 ),
                 (fun _ _ -> [| 1uy |]),
                 None,
@@ -481,12 +485,14 @@ let private staleStatusOnly (database: PostgresFixture.Database) =
             store.Create(
                 human,
                 Some(
-                    flow,
-                    PersonSignIn.Proven
-                        {
-                            IssuedAt = now
-                            AuthenticatedAt = now
-                        }
+                    SessionResults.completed (
+                        flow,
+                        PersonSignIn.Proven
+                            {
+                                IssuedAt = now
+                                AuthenticatedAt = now
+                            }
+                    )
                 ),
                 (fun _ admission ->
                     match admission with

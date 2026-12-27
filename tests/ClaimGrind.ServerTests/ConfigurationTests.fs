@@ -28,7 +28,7 @@ let private configured action =
             Environment.SetEnvironmentVariable(name, null)
 
         let connection = Path.Combine(directory, "connection")
-        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=15")
+        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=16")
         let certificate = Path.Combine(directory, "server.pfx")
         use key = RSA.Create 2048
 
@@ -246,11 +246,11 @@ let private poolCapacity () =
 
         rejects
             connection
-            "Host=localhost;Maximum Pool Size=14"
+            "Host=localhost;Maximum Pool Size=15"
             "Fifteen primary slots are required"
 
         rejects connection "Host=localhost;Pooling=false" "The primary must pool"
-        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=15")
+        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=16")
 
         rejects
             witness
@@ -336,7 +336,7 @@ let private expectDigestFault code setting =
 
 let private digestAvailability () =
     configured (fun _ connection ->
-        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=16")
+        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=17")
         let withoutSettings = load ()
         use _withoutCertificates = Configuration.ownResources withoutSettings
         Expect.isNone withoutSettings.Digest "Absent settings disable digest"
@@ -387,7 +387,7 @@ let private digestAvailability () =
 
 let private digestPrivateFiles () =
     configured (fun directory connection ->
-        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=16")
+        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=17")
 
         for setting, value in digestSettings do
             Environment.SetEnvironmentVariable(setting, value)

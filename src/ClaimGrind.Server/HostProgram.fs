@@ -92,9 +92,10 @@ let private configureAntiforgery
     methods
     idle
     sessions
+    providerSessionTag
     (services: IServiceCollection)
     =
-    SessionKeys.configure directory keyRing issuer methods idle sessions services
+    SessionKeys.configure directory keyRing issuer methods idle sessions providerSessionTag services
 
     services.AddAntiforgery(fun options ->
         options.HeaderName <- RequestGate.antiforgeryHeader
@@ -164,6 +165,7 @@ let internal configuredBuilder
         oidc.AcceptedMethods
         configuration.SessionIdle
         runtime.Sessions
+        (fun name -> runtime.ProviderSessionTag(oidc.Issuer, name))
         builder.Services
 
     AuthMiddleware.configure oidc configuration.SessionAbsolute builder.Services

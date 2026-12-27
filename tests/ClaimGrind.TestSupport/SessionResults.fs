@@ -19,6 +19,12 @@ let principal =
     |> Result.toOption
     |> Option.get
 
+/// A tag of the stored form for the provider's name of a session.
+let providerSessionTag (name: string) =
+    System.Text.Encoding.UTF8.GetBytes name
+    |> System.Security.Cryptography.SHA256.HashData
+    |> System.Convert.ToHexStringLower
+
 /// Synthetic row facts for storage fakes; real rows supply their own.
 let binding (principal: ClaimGrind.Domain.PrincipalKey) =
     {
@@ -28,6 +34,7 @@ let binding (principal: ClaimGrind.Domain.PrincipalKey) =
         RecoveryGeneration = System.Guid.Empty
         CredentialActor = None
         CredentialGeneration = None
+        ProviderSession = None
         AbsoluteExpiry = System.DateTimeOffset.UnixEpoch.AddYears 100
         IdleSeconds = 1800.
     }
@@ -49,4 +56,12 @@ let payload (pending: Task<SessionChanges<StoredSessionTicket option>>) =
     task {
         let! changes = pending
         return changes.Value |> Option.map _.Payload
+    }
+
+/// A completed sign-in at a provider that names no session of its own.
+let completed (flow: System.Guid, person: PersonSignIn) =
+    {
+        Flow = flow
+        Person = person
+        ProviderSession = None
     }

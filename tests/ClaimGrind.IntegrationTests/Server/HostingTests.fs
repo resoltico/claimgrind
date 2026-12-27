@@ -364,6 +364,27 @@ let tests =
 
                         Expect.isFalse (tag.Contains subject) "The tag does not carry the subject"
 
+                        let named address name =
+                            runtime.ProviderSessionTag(Uri address, name)
+
+                        let session = named "https://issuer.example/" "session"
+
+                        Expect.isTrue
+                            (session.Length = 64 && session |> Seq.forall Char.IsAsciiHexDigitLower)
+                            "A provider session's tag has the form the store keeps"
+
+                        Expect.equal
+                            (List.distinct
+                                [
+                                    session
+                                    named "https://issuer.example/" "session"
+                                    named "https://issuer.example/" "other"
+                                    named "https://other.example/" "session"
+                                ])
+                                .Length
+                            3
+                            "Only the same name at the same provider has the same tag"
+
                         let viaWrite = Collections.Concurrent.ConcurrentQueue<ActorId>()
 
                         let! result =
