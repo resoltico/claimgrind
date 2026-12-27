@@ -869,7 +869,10 @@ a request that states nothing, or nothing valid, does not extend the session. Wh
 hears of input within about 12 seconds; input just before a page is hidden can go unreported. Before either end the
 page [says so](web-ui.md#when-a-session-ends).
 
-To change the limits, set `CLAIMGRIND_WEB_SESSION_IDLE_MINUTES` to 2 to 30 minutes and
+A proxy of your own in front must pass `ClaimGrind-Activity`, and `ClaimGrind-Session-End` in the answer. Without the
+first, every session ends 30 minutes after its sign-in; without the second, no page can say so before.
+
+To change the limits, set `CLAIMGRIND_WEB_SESSION_IDLE_MINUTES` for the writer to 2 to 30 minutes and
 `CLAIMGRIND_WEB_SESSION_ABSOLUTE_MINUTES` to at most 480, and no less than the idle limit.
 
 The idle limit protects a screen that its person has left. **It does not stop a client that lies**: the writer
