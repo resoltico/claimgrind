@@ -1539,6 +1539,27 @@ test("same-requester access loss keeps only the operation identity for authorize
           },
     });
   });
+  // Registering an Owner needs an approval. The window for it comes back at once, as after a sign-in.
+  const approvals: string[] = [];
+  await page.route("**/api/approval.start", (route) => {
+    const { request } = route.request().postDataJSON() as RequestByEndpoint["approval.start"];
+    if (request.kind !== "CHANGE") {
+      throw new Error("Expected an approval of the reviewed change.");
+    }
+    const { operationId } = request.submission;
+    approvals.push(operationId);
+    return route.fulfill({
+      json: {
+        outcome: {
+          kind: "SUCCEEDED",
+          data: {
+            location: new URL(`/approval-ended.html#${operationId}`, page.url()).href,
+          },
+          view: { regions: [] },
+        },
+      },
+    });
+  });
   await page.route("**/api/operation.execute", (route) => {
     const input: unknown = route.request().postDataJSON();
     const body = route.request().postData();
@@ -1590,6 +1611,7 @@ test("same-requester access loss keeps only the operation identity for authorize
   ).toBeVisible();
   expect(bytes).toHaveLength(1);
   const original = JSON.parse(bytes[0]!) as RequestByEndpoint["operation.execute"];
+  expect(approvals).toEqual([original.operationId]);
   hasAccess = false;
   await page.evaluate(() => {
     window.dispatchEvent(new Event("focus"));

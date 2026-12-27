@@ -362,9 +362,11 @@ for (const initial of ["hidden", "offline"] as const) {
     await expect(page.locator(".workspace-shell")).toBeAttached();
     if (initial === "offline") {
       await expect(page.locator(".workspace-shell")).toBeHidden();
-      await expect(page.getByRole("status")).toHaveText(
+      // The second one stands ready to announce the end of the session, and is empty until then.
+      await expect(page.getByRole("status")).toHaveText([
         "The browser is offline. Draft text stays in this tab.",
-      );
+        "",
+      ]);
     }
     expect(requests).toBe(0);
     await expect(page.locator("body")).not.toContainText(fact);
