@@ -322,6 +322,9 @@ admitted automation profile with permission to open and read cases at installati
 `CLAIMGRIND_SCALE_CONFIG` at that installation’s configuration and `CLAIMGRIND_SCALE_CLI` at the
 matching CLI apphost. Run `bash eng/verify.sh scale` before qualifying a release for larger
 installations. It measures the fixed workload at 2,000, 12,000 and 20,200 synthetic cases.
+It restarts the evaluation writer before each group of up to 1,000 cases, and so does `--seed-only`.
+One account's changes have a [budget](operating.md#change-budgets) that would otherwise pace the seeding, so the
+write times show the speed of the register and not what one account may do.
 Set `CLAIMGRIND_SCALE_BROWSER=1` to time the first worklist navigation after sign-in in a fresh
 Firefox profile. Browser sign-in is timed separately.
 The stage inspects indexed first pages and deep continuations through tied and missing dates.
