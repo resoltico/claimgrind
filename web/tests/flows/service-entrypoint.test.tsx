@@ -16,7 +16,7 @@ it("mounts the Web service browser root", async () => {
           outcome: {
             view: { regions: [] },
             kind: "SUCCEEDED",
-            data: { authenticated: false, antiforgeryToken: "token" },
+            data: { authenticated: false, antiforgeryToken: "token", sessionName: null },
           },
         }),
         { headers: { "content-type": "application/json" } },

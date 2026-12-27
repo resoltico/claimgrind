@@ -42,6 +42,8 @@ type Session =
         Authenticated: bool
         ContractIdentity: string
         AntiforgeryToken: string option
+        /// Tells one browser session from the next in the same browser. It opens nothing.
+        SessionName: string option
     }
 
 [<RequireQualifiedAccess>]

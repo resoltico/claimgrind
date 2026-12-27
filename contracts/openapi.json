@@ -44770,12 +44770,26 @@
                 "type": "null"
               }
             ]
+          },
+          "sessionName": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^(?:[0-9a-f]{64})(?![\\s\\S])",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "authenticated",
           "contractIdentity",
-          "antiforgeryToken"
+          "antiforgeryToken",
+          "sessionName"
         ]
       },
       "SessionReply": {

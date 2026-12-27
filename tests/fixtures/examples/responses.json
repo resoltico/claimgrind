@@ -1878,7 +1878,8 @@
           "data": {
             "authenticated": false,
             "contractIdentity": "0000000000000000000000000000000000000000000000000000000000000000",
-            "antiforgeryToken": "x"
+            "antiforgeryToken": "x",
+            "sessionName": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
           },
           "view": {
             "regions": []
@@ -2740,6 +2741,7 @@
             "authenticated": false,
             "contractIdentity": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "antiforgeryToken": null,
+            "sessionName": null,
             "extra": true
           },
           "view": {

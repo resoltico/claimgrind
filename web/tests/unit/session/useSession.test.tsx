@@ -2,15 +2,20 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { endpointResponse } from "../../support/transport-response.fixtures";
 import { consumerContractIdentity } from "@contracts/client";
-import { reportSessionLoss } from "../../../src/session/sessionLoss";
+import { reportSessionDoubt, reportSessionLoss } from "../../../src/session/sessionLoss";
 import { useSession } from "../../../src/session/useSession";
 
-const session = (data: Record<string, unknown>) =>
+const session = ({ authenticated, ...data }: Record<string, unknown>) =>
   endpointResponse("session", {
     outcome: {
       kind: "SUCCEEDED",
       view: { regions: [] },
-      data: { contractIdentity: consumerContractIdentity, ...data },
+      data: {
+        contractIdentity: consumerContractIdentity,
+        authenticated,
+        sessionName: authenticated === true ? "a".repeat(64) : null,
+        ...data,
+      },
     },
   });
 
@@ -269,4 +274,90 @@ it("publishes authentication and session termination even when the storage gette
   } finally {
     storage.mockRestore();
   }
+});
+
+const openPage = async () => {
+  const clearDraft = vi.fn();
+  const suspendDraft = vi.fn();
+  const fetch = vi.mocked(globalThis.fetch);
+  fetch.mockResolvedValueOnce(session({ authenticated: true, antiforgeryToken: "first" }));
+  const { result } = renderHook(() => useSession(clearDraft, suspendDraft));
+  await waitFor(() => {
+    expect(result.current.state).toEqual({ kind: "authenticated", token: "first", epoch: 1 });
+  });
+  return { clearDraft, suspendDraft, fetch, result };
+};
+const replacement = { authenticated: true, sessionName: "b".repeat(64) };
+
+it("tells its own session from another one that lives in the browser", async () => {
+  const { fetch, suspendDraft, clearDraft, result } = await openPage();
+  // Each answer brings another token, so only the name can tell.
+  fetch.mockResolvedValueOnce(session({ authenticated: true, antiforgeryToken: "later" }));
+  await expect(act(() => result.current.end.confirm())).resolves.toBe("OPEN");
+  expect(result.current.state).toEqual({ kind: "authenticated", token: "first", epoch: 1 });
+  expect(suspendDraft).not.toHaveBeenCalled();
+
+  const next = Promise.withResolvers<Response>();
+  fetch
+    .mockResolvedValueOnce(session({ ...replacement, antiforgeryToken: "asked" }))
+    .mockReturnValueOnce(next.promise);
+  await expect(act(() => result.current.end.confirm())).resolves.toBe("ENDED");
+  expect(result.current.state).toEqual({ kind: "ended", epoch: 2 });
+  expect(suspendDraft).toHaveBeenCalledExactlyOnceWith(1, undefined);
+  await act(async () => {
+    next.resolve(session({ ...replacement, antiforgeryToken: "second" }));
+    await next.promise;
+  });
+  await waitFor(() => {
+    expect(result.current.state).toMatchObject({ kind: "authenticated", token: "second" });
+  });
+  expect(suspendDraft).toHaveBeenCalledOnce();
+  expect(clearDraft).not.toHaveBeenCalled();
+});
+
+it("asks about a refused credential and keeps the page when its session lives", async () => {
+  const { fetch, suspendDraft, result } = await openPage();
+  fetch.mockResolvedValueOnce(session({ authenticated: true, antiforgeryToken: "later" }));
+  await act(async () => {
+    reportSessionDoubt("first");
+    reportSessionDoubt("another page's");
+    await Promise.resolve();
+  });
+  await waitFor(() => {
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+  expect(result.current.state).toEqual({ kind: "authenticated", token: "first", epoch: 1 });
+  expect(suspendDraft).not.toHaveBeenCalled();
+});
+
+it("keeps a page whose doubt cannot be settled, and asks again at the next refusal", async () => {
+  const { fetch, suspendDraft, result } = await openPage();
+  fetch.mockRejectedValueOnce(new TypeError("offline"));
+  await act(async () => {
+    reportSessionDoubt("first");
+    await Promise.resolve();
+  });
+  await waitFor(() => {
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+  expect(result.current.state.kind).toBe("authenticated");
+  fetch.mockImplementation(() =>
+    Promise.resolve(session({ ...replacement, antiforgeryToken: "second" })),
+  );
+  await waitFor(() => {
+    reportSessionDoubt("first", "refused-change");
+    expect(suspendDraft).toHaveBeenCalledWith(1, "refused-change");
+  });
+  await waitFor(() => {
+    expect(result.current.state).toMatchObject({ kind: "authenticated", token: "second" });
+  });
+  expect(suspendDraft).toHaveBeenCalledOnce();
+});
+
+it("puts the text of the earlier session away when a refresh finds another session", async () => {
+  const { fetch, suspendDraft, result } = await openPage();
+  fetch.mockResolvedValueOnce(session({ ...replacement, antiforgeryToken: "second" }));
+  await act(() => result.current.refresh());
+  expect(result.current.state).toMatchObject({ kind: "authenticated", token: "second" });
+  expect(suspendDraft).toHaveBeenCalledExactlyOnceWith(1);
 });

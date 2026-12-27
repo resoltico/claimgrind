@@ -134,6 +134,7 @@ const replies: Replies = {
       authenticated: true,
       contractIdentity: consumerContractIdentity,
       antiforgeryToken: "csrf",
+      sessionName: "a".repeat(64),
     }),
   "session.terminateOwn": () => ({
     representation: "HUMAN",

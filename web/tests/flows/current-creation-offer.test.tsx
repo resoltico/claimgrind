@@ -65,6 +65,7 @@ beforeEach(() => {
           authenticated: true,
           contractIdentity: consumerContractIdentity,
           antiforgeryToken: "current-offer-token",
+          sessionName: "a".repeat(64),
         },
       },
     },

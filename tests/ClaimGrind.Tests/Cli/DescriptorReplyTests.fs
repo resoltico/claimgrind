@@ -293,6 +293,7 @@ let hostReplyPresentation =
                         Session.Authenticated = true
                         ContractIdentity = String.replicate 64 "0"
                         AntiforgeryToken = Some "SECRET-ANTIFORGERY-VALUE"
+                        SessionName = None
                     }
 
                 let rendered =

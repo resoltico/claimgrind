@@ -1,7 +1,7 @@
 import { readClocks } from "../hooks/displayLease";
 import { activityHeaders } from "../session/personActivity";
 import { observeSessionEnd } from "../session/sessionEnd";
-import { reportSessionLoss } from "../session/sessionLoss";
+import { reportSessionDoubt, reportSessionLoss } from "../session/sessionLoss";
 import { deliveryOptions } from "./deliveryOptions";
 /** The only browser network handoff; callers supply immutable serialized bytes. */
 export const sendHttp = async (
@@ -21,8 +21,12 @@ export const sendHttp = async (
   });
   observeSessionEnd(sent, response.headers);
   const credential = headers["X-ClaimGrind-Antiforgery"];
-  if (response.status === 401 && credential !== undefined && !signal.aborted && !deferSessionLoss) {
-    reportSessionLoss(credential);
+  if (credential !== undefined && !signal.aborted && !deferSessionLoss) {
+    if (response.status === 401) {
+      reportSessionLoss(credential);
+    } else if (response.status === 403) {
+      reportSessionDoubt(credential);
+    }
   }
   return response;
 };

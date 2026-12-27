@@ -657,7 +657,12 @@ it.each([
           endpointResponse("session", {
             outcome: {
               ...session.outcome,
-              data: { ...data, authenticated, antiforgeryToken: "lost" },
+              data: {
+                ...data,
+                authenticated,
+                antiforgeryToken: "lost",
+                sessionName: authenticated ? "a".repeat(64) : null,
+              },
             } as typeof session.outcome,
           }),
         )

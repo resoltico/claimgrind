@@ -1,5 +1,5 @@
 import { forgetSessionEnd } from "./sessionEnd";
-import { observeSessionLoss } from "./sessionLoss";
+import { observeSessionDoubt, observeSessionLoss } from "./sessionLoss";
 import { useSessionEnd, type SessionCheck } from "./useSessionEnd";
 import {
   apiEndpoints,
@@ -13,7 +13,7 @@ import { consumerContractIdentity } from "@contracts/client";
 import { localNotice, type OpenNotice } from "../protocol/notices";
 import { markSignedOut, resetSignIn } from "../routing/signInAttempt";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
 export type SessionState =
   | { kind: "loading"; epoch: number }
@@ -60,7 +60,7 @@ const stateFor = (
   if (!value.authenticated) {
     return { kind: "anonymous", token: value.antiforgeryToken, message: null, epoch };
   }
-  return value.antiforgeryToken === null
+  return value.antiforgeryToken === null || value.sessionName === null
     ? {
         kind: "failure",
         message: localNotice("missingCsrf"),
@@ -114,6 +114,24 @@ export const useSession = (
   const logoutToken = useRef<string | null>(null);
   const ended = useRef(false);
   const checking = useRef<Promise<SessionCheck> | null>(null);
+  /** The session this page works in. The browser may meanwhile hold another. */
+  const named = useRef<string | null>(null);
+  const doubtedOperation = useRef<string | undefined>(undefined);
+
+  /** Text belongs to the session it was typed in, so another one first puts it away. */
+  const adopt = useCallback(
+    (value: SessionSnapshot | null) => {
+      const name = value?.sessionName ?? null;
+      if (name === null) {
+        return;
+      }
+      if (named.current !== null && named.current !== name && !ended.current) {
+        suspendDraft?.(epoch.current);
+      }
+      named.current = name;
+    },
+    [suspendDraft],
+  );
 
   const refresh = useCallback(async (): Promise<void> => {
     if (signingOut.current) {
@@ -128,6 +146,7 @@ export const useSession = (
       return;
     }
     const value = snapshot(result);
+    adopt(value);
     const next = stateFor(
       value,
       value === null ? readerNotice(apiEndpoints.session, result) : null,
@@ -153,7 +172,7 @@ export const useSession = (
         resetSignIn();
       }
     }
-  }, []);
+  }, [adopt]);
 
   useEffect(() => {
     void refresh();
@@ -194,7 +213,10 @@ export const useSession = (
       endSession(state.epoch);
     }
   };
-  /** Asks whether the session still lives, and leaves the page as it is if so. */
+  /**
+   * Asks whether this page's session still lives, and leaves the page as it is if so. A session
+   * that another tab replaced has ended here like any other. The page then goes on in the new one.
+   */
   const confirm = (): Promise<SessionCheck> => {
     const askedAt = epoch.current;
     checking.current ??= service
@@ -204,19 +226,36 @@ export const useSession = (
         if (value === null) {
           return "UNKNOWN";
         }
-        if (value.authenticated) {
+        if (value.authenticated && value.sessionName === named.current) {
           return "OPEN";
         }
         if (epoch.current === askedAt) {
-          lapse();
+          endSession(askedAt, doubtedOperation.current);
+          if (value.authenticated) {
+            void refresh();
+          }
         }
         return "ENDED";
       })
       .finally(() => {
         checking.current = null;
+        doubtedOperation.current = undefined;
       });
     return checking.current;
   };
+  const doubt = useEffectEvent((credential: string, operation?: string) => {
+    if (state.kind === "authenticated" && credential === state.token) {
+      doubtedOperation.current ??= operation;
+      void confirm();
+    }
+  });
+  useEffect(
+    () =>
+      observeSessionDoubt((credential, operation) => {
+        doubt(credential, operation);
+      }),
+    [],
+  );
   const phase = useSessionEnd(state.kind === "authenticated", confirm, lapse);
 
   useEffect(() => {

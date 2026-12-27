@@ -96,7 +96,15 @@ const snapshot = (authenticated: boolean, antiforgeryToken: string) => {
     throw new Error("Session fixture required");
   }
   return endpointResponse("session", {
-    outcome: { ...value.outcome, data: { ...value.outcome.data, authenticated, antiforgeryToken } },
+    outcome: {
+      ...value.outcome,
+      data: {
+        ...value.outcome.data,
+        authenticated,
+        antiforgeryToken,
+        sessionName: authenticated ? "a".repeat(64) : null,
+      },
+    },
   });
 };
 

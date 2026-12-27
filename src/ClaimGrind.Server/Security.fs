@@ -135,6 +135,16 @@ module internal BrowserTicket =
         | true, (:? string as value) -> value
         | _ -> ""
 
+    /// The name a page may know its session by. The key, and the digest that finds it in storage,
+    /// cannot be told from it.
+    let name (context: HttpContext) =
+        match scope context with
+        | "" -> None
+        | digest ->
+            SHA256.HashData(System.Text.Encoding.UTF8.GetBytes $"ClaimGrind.SessionName/{digest}")
+            |> Convert.ToHexStringLower
+            |> Some
+
     let bind (properties: AuthenticationProperties) admission =
         properties.Items[credentialProperty] <-
             match admission with

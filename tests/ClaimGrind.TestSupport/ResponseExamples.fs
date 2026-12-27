@@ -249,6 +249,7 @@ let internal replies () : IEndpointOutput list =
                         Session.Authenticated = true
                         ContractIdentity = ContractIdentity.value
                         AntiforgeryToken = Some "csrf"
+                        SessionName = Some(String.replicate 64 "a")
                     })
         yield!
             hostRead

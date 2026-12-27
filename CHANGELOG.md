@@ -61,6 +61,7 @@
 - When a person's own roles change, an open form keeps what was typed or closes with a reason; before, most forms closed without a word ([details](docs/web-ui.md#lifetime-of-private-views)).
 - "Continue current request" on the accounts list opens the unfinished form on its account's page, with the name, the entries and a working review.
 - The people search and role filter, and unfolded payments and notes of a case, stay when Web checks your access again.
+- After a new sign-in in another tab, an older tab goes on in the new session instead of asking for a reload, and keeps what you typed.
 - A large file refused because the session ended or the page is outdated now shows that reason instead of an unconfirmed result.
 - `attachment add` in the CLI shows why the server refused a large file instead of an uncertain result.
 - A menu opened just as the notice of a recorded change appears stays open; the notice no longer takes the focus from it.

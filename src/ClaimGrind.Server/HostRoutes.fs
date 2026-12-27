@@ -61,6 +61,10 @@ module HostRoutes =
                                         Authenticated = Result.isOk authenticated
                                         ContractIdentity = ContractIdentity.value
                                         AntiforgeryToken = token
+                                        SessionName =
+                                            authenticated
+                                            |> Result.toOption
+                                            |> Option.bind (fun _ -> BrowserTicket.name context)
                                     }
                             ))
                         |> fun reply -> RouteSupport.reply reply context

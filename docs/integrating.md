@@ -35,6 +35,8 @@ Actor endpoints can return `REQUESTER_NOT_ACTIVE` with the requester state. Area
 use `NOT_AUTHORIZED`, as does `case.open` for an active requester who lacks installation registration
 permission. A missing item and an item outside the caller’s access return the same
 `RESOURCE_UNAVAILABLE` reply. An ended browser session returns HTTP 401 before antiforgery validation.
+An antiforgery token of an earlier session in the same browser returns HTTP 403 `ANTIFORGERY_REJECTED`. `sessionName`
+in the `/api/session` reply stays the same for one browser session and differs for the next; it grants nothing.
 
 A HUMAN requester document can carry `viewRefusals` on its subject. Each entry supplies the Core’s
 advice for an unavailable read view, keyed by its endpoint. The browser uses that advice without

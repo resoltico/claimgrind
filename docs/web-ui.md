@@ -282,4 +282,9 @@ offline, it removes the text then.
 **Sign in** opens a new tab. Back in the original one, the page checks who signed in. The same account in
 the same installation finds its text in the form again or, if that form did not open, above the page with
 a button to discard it. Any other account or installation never sees the text, and the page forgets it.
-Reloading or closing the tab, and ending your own browser sessions in it, lose the text as well.
+Reloading or closing the tab, **Sign out** in it, and ending your own browser sessions in it lose the text
+as well.
+
+A tab works in the session it was opened in. If someone signs in again from another tab, the older tab's next
+request is refused. It then asks the server which session the browser holds, puts its text away as after any
+other end, and goes on in the new session. A refusal alone ends nothing.

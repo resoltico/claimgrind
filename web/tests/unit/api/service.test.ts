@@ -1,6 +1,7 @@
 import { changeConsequence } from "../../../src/protocol/delivery";
 import { isHostFailure } from "../../../src/protocol/client";
 import { afterEach, it, expect, vi } from "vitest";
+import { observeSessionDoubt, observeSessionLoss } from "../../../src/session/sessionLoss";
 import {
   type ApiResult,
   type EndpointOutcome,
@@ -555,3 +556,43 @@ it("admits complete dismissal controls but rejects impossible task associations 
   }
   expect(fetch).toHaveBeenCalledTimes(4);
 });
+
+it.each([
+  [401, "SESSION_REJECTED", "LOST"],
+  [403, "ANTIFORGERY_REJECTED", "DOUBTED"],
+] as const)(
+  "tells the page of a %i %s, with the change that it kept from being recorded",
+  async (status, code, expected) => {
+    const told: unknown[] = [];
+    const stop = [
+      observeSessionLoss((credential, change) => told.push(["LOST", credential, change])),
+      observeSessionDoubt((credential, change) => told.push(["DOUBTED", credential, change])),
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ hostFailure: { code, phase: "NOT_STARTED" } }), {
+            status,
+            headers: { "content-type": "application/json" },
+          }),
+        ),
+      ),
+    );
+    const change = prepared();
+    try {
+      await readCase("CLM-1");
+      await service.execute(change, "csrf", installation, true);
+      await service.execute(change, "csrf", installation);
+    } finally {
+      for (const end of stop) {
+        end();
+      }
+    }
+    expect(told).toEqual([
+      [expected, "csrf", undefined],
+      [expected, "csrf", operation],
+      [expected, "csrf", undefined],
+    ]);
+  },
+);

@@ -150,6 +150,13 @@ let private services (builder: WebApplicationBuilder) sessions =
         options.Cookie.SecurePolicy <- CookieSecurePolicy.Always)
     |> ignore
 
+    // As in the product, a credential belongs to the browser session it was issued in.
+    builder.Services.AddSingleton<
+        Microsoft.AspNetCore.Antiforgery.IAntiforgeryAdditionalDataProvider,
+        BrowserAntiforgeryScope
+     >()
+    |> ignore
+
     builder.Services
         .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
         .AddCookie(fun options ->

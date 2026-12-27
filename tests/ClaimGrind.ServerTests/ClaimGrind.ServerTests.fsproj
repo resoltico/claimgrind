@@ -39,6 +39,7 @@
     <Compile Include="TransportGuards.fs" />
     <Compile Include="HostTransportTests.fs" />
     <Compile Include="SessionTerminationHttpTests.fs" />
+    <Compile Include="SessionNameHttpTests.fs" />
     <Compile Include="RuntimeCatalogTests.fs" />
     <Compile Include="SpaRouteTests.fs" />
     <Compile Include="PublicAssetTests.fs" />

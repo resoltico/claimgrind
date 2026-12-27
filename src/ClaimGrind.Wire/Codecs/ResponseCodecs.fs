@@ -862,16 +862,18 @@ module ResponseCodecs =
             ]
 
     let session =
-        (record (fun v0 v1 v2 ->
+        (record (fun v0 v1 v2 v3 ->
             {
                 Session.Authenticated = v0
                 ContractIdentity = v1
                 AntiforgeryToken = v2
+                SessionName = v3
             })
         : Fields<Session, _>)
         |> field "authenticated" _.Authenticated (boolean)
         |> field "contractIdentity" _.ContractIdentity digest
         |> field "antiforgeryToken" _.AntiforgeryToken (nullable nonempty)
+        |> field "sessionName" _.SessionName (nullable digest)
         |> build
         |> named "Session"
 

@@ -3,7 +3,7 @@ import { waitUntil } from "../utils/waitUntil";
 import { captureBusinessDateObserver, type BusinessDateScope } from "./businessDateObservation";
 import type { PreparedRequest } from "../protocol/preparedRequest";
 import { sendHttp } from "./transport";
-import { reportSessionLoss } from "../session/sessionLoss";
+import { reportSessionDoubt, reportSessionLoss } from "../session/sessionLoss";
 import { responseBytes } from "./responseBytes";
 import type { ApiResult, EndpointOutcome, ServiceResponse } from "../protocol/types";
 import { withinResponseDeadline } from "./responseDeadline";
@@ -200,15 +200,14 @@ const reportOwnedSessionLoss = (
   credential: string | undefined,
   preparationId: string | undefined,
 ) => {
-  if (
-    response.status === 401 &&
-    !signal.aborted &&
-    credential !== undefined &&
-    preparationId !== undefined
-  ) {
-    const rejectedBeforeDispatch =
-      reply.kind === "hostFailure" && reply.failure.code === "SESSION_REJECTED";
-    reportSessionLoss(credential, rejectedBeforeDispatch ? preparationId : undefined);
+  if (signal.aborted || credential === undefined || preparationId === undefined) {
+    return;
+  }
+  const refusal = reply.kind === "hostFailure" ? reply.failure.code : null;
+  if (response.status === 401) {
+    reportSessionLoss(credential, refusal === "SESSION_REJECTED" ? preparationId : undefined);
+  } else if (response.status === 403) {
+    reportSessionDoubt(credential, refusal === "ANTIFORGERY_REJECTED" ? preparationId : undefined);
   }
 };
 
