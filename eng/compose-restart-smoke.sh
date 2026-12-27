@@ -897,8 +897,8 @@ verify_front_tls() {
   echo 'The front served TLS 1.3 and AEAD TLS 1.2, refused CBC, TLS 1.1, renegotiation and other server names, and sent COEP and no HSTS.'
 }
 
-# One host holding hundreds of slow requests takes only its own share of the front, which drops
-# them for their data rate, while another client keeps being answered.
+# While one host holds slow requests and sends hundreds more, the front refuses the surplus and drops
+# the held ones for their data rate, and another client keeps being answered.
 # GET /api/session without a contract header: the route's own answer, after the client share.
 session_answer() {
   curl --silent --output "$1" --write-out '%{http_code}' --max-time 5 \
@@ -949,9 +949,10 @@ verify_client_share() {
       return 1
     fi
   done
-  # mostUnanswered counts requests the front admitted and held; its share per client is 32.
+  # mostUnanswered counts requests admitted and held. The writer's limit per account applies before the
+  # front's share per client, which ClientAdmissionTests covers.
   if ! python3 -I -c 'import json,sys; c=json.loads(sys.argv[1]); sys.exit(0 if c["refused"] > 0 and c["closed"] > 0 and c["other"] == 0 and 0 < c["mostUnanswered"] <= 32 else 1)' "${summary}"; then
-    printf 'The front must hold at most 32 of the slow host, refuse and drop the rest, and answer it nothing else: %s\n' "${summary}" >&2
+    printf 'The front must hold few requests of the slow host, refuse and drop others, and answer it nothing else: %s\n' "${summary}" >&2
     return 1
   fi
   echo "Another client was answered (${statuses[*]}) while one host held slow requests: ${summary}"
