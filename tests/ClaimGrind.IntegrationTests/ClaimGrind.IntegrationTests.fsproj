@@ -81,6 +81,7 @@
     <Compile Include="Operations/OperationLookupDisclosureTests.fs" />
     <Compile Include="Sessions/SessionDrain.fs" />
     <Compile Include="Sessions/SessionCapRace.fs" />
+    <Compile Include="Sessions/PersonSessionLimit.fs" />
     <Compile Include="Sessions/SessionHosts.fs" />
     <Compile Include="Sessions/SessionTests.fs" />
     <Compile Include="Storage/ProjectionSchemaTests.fs" />

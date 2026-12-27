@@ -128,6 +128,8 @@ type SessionEndReason =
     | Invalid
     /// The session was opened under another list of accepted sign-in methods, or before there was one.
     | AcceptedMethodsChanged
+    /// The person signed in once more than the number of sessions one person may have.
+    | PersonLimit
 
 /// Committed operational changes are returned to the host that owns session telemetry.
 type SessionChanges<'value> =

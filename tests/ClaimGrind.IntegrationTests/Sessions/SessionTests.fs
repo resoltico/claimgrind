@@ -439,6 +439,7 @@ let private suite () =
             do! storeFailure database
             do! SessionDrain.run database
             do! SessionCapRace.run database
+            do! PersonSessionLimit.run database
         finally
             database.Fixture.Dispose()
     }

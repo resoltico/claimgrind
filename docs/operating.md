@@ -797,6 +797,11 @@ The identity provider does not tell ClaimGrind when it ends a session or disable
 ClaimGrind browser sessions stay usable until those limits. To cut them off at once, use the
 session-ending actions below.
 
+One person can have 20 browser sessions at a time. The next sign-in ends the one that was used
+longest ago; other people's sessions are not affected. Sessions that can do nothing yet, because the
+person has no role or signed in without an accepted second factor, count separately: there can be 20 of
+those too, and one kind never ends the other.
+
 The database keeps only a SHA-256 digest of each browser's session key, and each stored ticket is
 sealed to its own row: its key digest, person, credential and deadlines. A ticket copied to another
 row does not open. The runtime login creates, extends and ends sessions only through database

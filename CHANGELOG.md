@@ -20,6 +20,7 @@
 - The evaluation stack's provider keeps sign-ins, factor changes, lockouts and operator changes for 90 days; a new command lists them ([details](docs/operating.md#what-the-provider-records)).
 - The evaluation stack signs people in with a passkey, or a password and an authenticator code, never a password alone ([details](docs/operating.md#second-factors)).
 - Web opens a second window when a change needs your approval and keeps the reviewed form behind it ([details](docs/web-ui.md#approvals)).
+- One person can have 20 browser sessions; the next sign-in ends the one used longest ago, not other people's ([details](docs/operating.md#access-review-and-sessions)).
 - A script gives someone new, or someone who lost every factor, a first sign-in to the evaluation stack ([details](docs/operating.md#reset-a-persons-sign-in)).
 - A new host command, `end-access`, ends a person's sessions and tokens without changing their roles ([details](docs/operating.md#end-a-persons-access-from-the-host)).
 - The server logs the stage and cause of a digest mail that the relay did not accept, as `digest_send_failure` ([details](docs/operating.md#daily-reminder-digest)).

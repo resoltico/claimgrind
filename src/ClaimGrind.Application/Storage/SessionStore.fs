@@ -38,6 +38,10 @@ module internal SessionRows =
     let flowLifetime = TimeSpan.FromMinutes 15.
 
     let maximumPayload = 1048576
+
+    /// More live sessions than this for one person end those with the oldest activity.
+    let personLimit = 20
+
     // Status counts use the same database-instant deadline predicate as end_expired_sessions.
     let expiredPredicate =
         "(absolute_expiry <= $1 OR last_activity + idle_seconds * interval '1 second' <= $1)"
@@ -79,6 +83,27 @@ module internal SessionRows =
 
     let remove connection key token =
         count connection "SELECT claimgrind.end_sessions(ARRAY[$1])" [| box (digest key) |] token
+
+    /// Leaves room for one more live session of this person, of the kind that has a credential or of
+    /// the kind that has none, so signing in without a second factor cannot end a proven session.
+    /// Callers hold the order row.
+    let makeRoom
+        connection
+        (principalKey: string)
+        (credential: bool)
+        (instant: DateTimeOffset)
+        token
+        =
+        count
+            connection
+            """SELECT claimgrind.end_sessions(coalesce(array_agg(key_digest),'{}')) FROM (
+                   SELECT key_digest FROM claimgrind.sessions
+                   WHERE principal_key=$1 AND (credential_actor IS NOT NULL)=$4
+                       AND absolute_expiry > $2
+                       AND last_activity + idle_seconds * interval '1 second' > $2
+                   ORDER BY last_activity DESC,created_at DESC,key_digest OFFSET $3) surplus"""
+            [| box principalKey; box instant; box (personLimit - 1); box credential |]
+            token
 
     let pruneFlows connection (instant: DateTimeOffset) token =
         task {
@@ -411,6 +436,14 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
 
                         let! expired = SessionRows.cleanup connection instant token
 
+                        let! surplus =
+                            SessionRows.makeRoom
+                                connection
+                                (PrincipalKey.naturalKey principal)
+                                actor.IsSome
+                                instant
+                                token
+
                         let! counts =
                             DatabaseSession.rows
                                 connection
@@ -462,7 +495,9 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                         return
                             {
                                 Value = key
-                                Ended = List.replicate expired SessionEndReason.Expired
+                                Ended =
+                                    List.replicate expired SessionEndReason.Expired
+                                    @ List.replicate surplus SessionEndReason.PersonLimit
                             }
                     })
 
