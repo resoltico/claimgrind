@@ -52,7 +52,7 @@ let private live (store: ISessionStore) keys =
         let found = ResizeArray<string>()
 
         for key in keys do
-            let! payload = store.Retrieve(key, token) |> SessionResults.payload
+            let! payload = store.Retrieve(key, None, token) |> SessionResults.payload
 
             if payload.IsSome then
                 found.Add key

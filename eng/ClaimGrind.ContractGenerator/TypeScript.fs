@@ -255,6 +255,16 @@ module TypeScript =
             "export const representationHeader = " + quote Representation.HeaderName + ";"
             "export const approvalIdHeader = " + quote Approval.IdHeaderName + ";"
             "export const approvalProofHeader = " + quote Approval.ProofHeaderName + ";"
+            "export const sessionActivityHeader = " + quote SessionActivity.HeaderName + ";"
+            "export const sessionEndHeader = " + quote SessionActivity.EndHeaderName + ";"
+            "export const maximumActivityAgeMs = "
+            + string (int64 SessionActivity.maximumAge.TotalMilliseconds)
+            + ";"
+            "export type SessionLimit = "
+            + (Vocabulary.all SessionActivity.limits
+               |> List.map (Vocabulary.token SessionActivity.limits >> quote)
+               |> String.concat " | ")
+            + ";"
             "export type Representation = "
             + (Vocabulary.all Representation.vocabulary
                |> List.map (Representation.token >> quote)

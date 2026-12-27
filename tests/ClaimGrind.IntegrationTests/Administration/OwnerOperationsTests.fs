@@ -274,10 +274,10 @@ let private actionState (database: PostgresFixture.Database) =
                 token
             )
 
-        let! ticket = sessions.Retrieve(session.Value, token)
+        let! ticket = sessions.Retrieve(session.Value, None, token)
 
         Expect.equal
-            (ticket.Value |> Option.map _.Payload)
+            (ticket.Value |> Option.map _.Ticket.Payload)
             (Some [| 1uy |])
             "Operational authentication storage remains available"
 
@@ -391,10 +391,10 @@ let private pruning (database: PostgresFixture.Database) =
         Expect.equal report.SessionsDeleted 2L "Housekeeping deletes only the bounded locked batch"
         Expect.equal report.AccessRequestsDeleted 0L "No access hints were expired"
 
-        let! returned = sessions.Retrieve(live.Value, token)
+        let! returned = sessions.Retrieve(live.Value, None, token)
 
         Expect.equal
-            (returned.Value |> Option.map _.Payload)
+            (returned.Value |> Option.map _.Ticket.Payload)
             (Some [| 1uy |])
             "Live ticket remains available"
 
@@ -584,7 +584,7 @@ let private pruneConcurrency (database: PostgresFixture.Database) =
             8L
             "Concurrent owner batches delete disjoint expired rows"
 
-        let! ticket = sessions.Retrieve(live.Value, token)
+        let! ticket = sessions.Retrieve(live.Value, None, token)
         Expect.isNone ticket.Value "Concurrent renewal cannot resurrect a logged-out ticket"
         let! status = inspectSchemaStatus database
 

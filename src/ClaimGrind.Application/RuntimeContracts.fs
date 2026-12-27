@@ -330,6 +330,13 @@ type StoredSessionTicket =
         Payload: byte array
     }
 
+/// A live session as a request found it.
+type RetrievedSession =
+    {
+        Ticket: StoredSessionTicket
+        End: SessionEnd
+    }
+
 /// A sign-in the provider answered, which completes the flow that the browser started.
 type CompletedSignIn =
     {
@@ -362,8 +369,11 @@ type ISessionStore =
         CancellationToken ->
             Task<SessionChanges<string>>
 
+    /// The time since the person last did something, if the request states it, moves the session's
+    /// activity to that moment. Without it the session is read and its idle time goes on.
     abstract Retrieve:
-        string * CancellationToken -> Task<SessionChanges<StoredSessionTicket option>>
+        string * TimeSpan option * CancellationToken ->
+            Task<SessionChanges<RetrievedSession option>>
 
     /// Replaces the ticket after checking the stored one; both are sealed to the row's binding.
     abstract Renew:

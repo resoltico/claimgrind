@@ -301,6 +301,24 @@ let private keyRing () =
         Environment.SetEnvironmentVariable("CLAIMGRIND_WEB_KEY_RING_DIRECTORY", null)
         Expect.throws (fun () -> load () |> ignore) "Required setting")
 
+let private idleLimit () =
+    configured (fun _ _ ->
+        let limit (value: string | null) =
+            Environment.SetEnvironmentVariable("CLAIMGRIND_WEB_SESSION_IDLE_MINUTES", value)
+            let configuration = load ()
+            use _certificates = Configuration.ownResources configuration
+            configuration.SessionIdle
+
+        Expect.equal (limit null) (TimeSpan.FromMinutes 30.) "The default"
+
+        Expect.equal
+            (limit "2")
+            (TimeSpan.FromMinutes 2.)
+            "The smallest that leaves time to answer"
+
+        for value in [ "0"; "1"; "31"; "2.5" ] do
+            Expect.throws (fun () -> limit value |> ignore) $"{value} minutes refused")
+
 let private digestSettings =
     [
         "CLAIMGRIND_DIGEST_SMTP_HOST", "mail.example.test"
@@ -597,6 +615,7 @@ let tests =
                 "the writer admits one exact unprivileged peer and an absolute socket"
                 writerPeer
             testCase "key ring requires an existing protected directory" keyRing
+            testCase "the idle limit leaves time to answer its notice" idleLimit
             testCase "the ledger key file admits a private P-256 private key only" ledgerKeyFile
             testCase "the service setting registry matches the configuration contract" catalogue
             testCase "defaults are bounded and out-of-range settings are refused" limits

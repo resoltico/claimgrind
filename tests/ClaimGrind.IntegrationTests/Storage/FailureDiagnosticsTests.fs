@@ -304,6 +304,7 @@ let tests =
                                         let! _ =
                                             runtime.Sessions.Retrieve(
                                                 String.replicate 64 "a",
+                                                None,
                                                 CancellationToken.None
                                             ) in
 

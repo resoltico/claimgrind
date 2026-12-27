@@ -177,15 +177,19 @@ let private cookieStorageIsolation () =
 
                     Task.FromResult(SessionChanges.unchanged (String.replicate 64 "a"))
 
-                member _.Retrieve(_, _) =
+                member _.Retrieve(_, _, _) =
                     reads <- reads + 1
 
                     if refuse then
-                        Task.FromException<SessionChanges<StoredSessionTicket option>>(
+                        Task.FromException<SessionChanges<RetrievedSession option>>(
                             AdmissionRejectedException()
                         )
                     else
-                        Task.FromResult(SessionChanges.unchanged (Some payload))
+                        Task.FromResult(
+                            SessionChanges.unchanged (
+                                Some(ClaimGrind.TestSupport.SessionResults.retrieved payload)
+                            )
+                        )
 
                 member _.Renew(_, _, _, _, _) =
                     Task.FromResult(SessionChanges.unchanged ())

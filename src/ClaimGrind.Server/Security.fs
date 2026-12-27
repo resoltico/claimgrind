@@ -7,7 +7,9 @@ open System.Security.Cryptography
 open System.Threading
 open System.Threading.Tasks
 open ClaimGrind.Application
+open ClaimGrind.Application.Contracts
 open ClaimGrind.Domain
+open ClaimGrind.Wire
 open Microsoft.AspNetCore.Authentication
 open Microsoft.AspNetCore.Antiforgery
 open Microsoft.AspNetCore.Authentication.Cookies
@@ -340,15 +342,19 @@ type internal OidcTicketStore
                 return raise (whenUnavailable SessionInterruption.Unavailable)
         }
 
-    let retrieve key token : Task<AuthenticationTicket | null> =
+    let retrieve
+        key
+        idleFor
+        (observe: SessionEnd -> unit)
+        token
+        : Task<AuthenticationTicket | null> =
         task {
             try
-                let! changes = storage.Retrieve(key, token)
-                let stored = WebMetrics.sessionChanges changes
+                let! changes = storage.Retrieve(key, idleFor, token)
 
-                match stored with
+                match WebMetrics.sessionChanges changes with
                 | None -> return null
-                | Some stored ->
+                | Some { Ticket = stored; End = ends } ->
                     try
                         match decode stored.Binding stored.Payload with
                         | Some ticket when
@@ -356,6 +362,7 @@ type internal OidcTicketStore
                             && describes stored.Binding (BrowserTicket.admission ticket.Properties)
                             ->
                             if BrowserTicket.openedUnder methods ticket.Properties then
+                                observe ends
                                 return (ticket: AuthenticationTicket | null)
                             else
                                 let! changes =
@@ -423,12 +430,24 @@ type internal OidcTicketStore
                 return key
             }
 
-        member _.RetrieveAsync(key) = retrieve key CancellationToken.None
-        member _.RetrieveAsync(key, token) = retrieve key token
+        member _.RetrieveAsync(key) =
+            retrieve key None ignore CancellationToken.None
+
+        member _.RetrieveAsync(key, token) = retrieve key None ignore token
 
         member _.RetrieveAsync(key, context, token) =
             task {
-                let! ticket = withContext context token (retrieve key)
+                let idleFor =
+                    context.Request.Headers[SessionActivity.HeaderName]
+                    |> Seq.map string
+                    |> Seq.toList
+                    |> SessionActivity.tryAge
+
+                let observe ends =
+                    context.Response.Headers[SessionActivity.EndHeaderName] <-
+                        SessionActivity.formatEnd ends
+
+                let! ticket = withContext context token (retrieve key idleFor observe)
 
                 if not (isNull ticket) then
                     BrowserTicket.markRequest key context

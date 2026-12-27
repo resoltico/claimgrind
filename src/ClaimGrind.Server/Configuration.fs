@@ -89,15 +89,18 @@ module Configuration =
         |> Option.defaultWith (fun () ->
             WebStartupDiagnostics.refuse (WebStartupProblem.MissingSetting setting))
 
-    let private boundedInt setting maximum (raw: string) =
+    let private boundedInt setting minimum maximum (raw: string) =
         match Int32.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture) with
-        | true, value when value >= 1 && value <= maximum -> value
+        | true, value when value >= minimum && value <= maximum -> value
         | _ -> invalid setting
 
-    let private number read setting fallback maximum =
+    let private numberFrom minimum read setting fallback maximum =
         read setting
-        |> Option.map (boundedInt setting maximum)
+        |> Option.map (boundedInt setting minimum maximum)
         |> Option.defaultValue fallback
+
+    let private number read setting fallback maximum =
+        numberFrom 1 read setting fallback maximum
 
     let private trustPath (validation: StartupValidation) read setting origin =
         match read setting with
@@ -128,7 +131,7 @@ module Configuration =
         let port =
             optionalText read WebSetting.ListenPort
             |> Option.bind (fun value ->
-                validation.Check(fun () -> boundedInt WebSetting.ListenPort 65535 value))
+                validation.Check(fun () -> boundedInt WebSetting.ListenPort 1 65535 value))
 
         let binding =
             match origin, address with
@@ -460,7 +463,10 @@ module Configuration =
                     AdmissionPolicy.maximumQueuedWriters)
 
         let login = validation.Check(fun () -> number normal WebSetting.LoginPermits 60 600)
-        let idle = validation.Check(fun () -> number normal WebSetting.SessionIdle 30 30)
+        // A page learns of the end with its next answer, up to 12 seconds later. A shorter limit
+        // would leave too little of the notice before it.
+        let idle =
+            validation.Check(fun () -> numberFrom 2 normal WebSetting.SessionIdle 30 30)
 
         let signIn = int SignInLifetime.maximum.TotalMinutes
 

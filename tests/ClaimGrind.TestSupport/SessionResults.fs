@@ -45,6 +45,18 @@ let stored payload =
         Payload = payload
     }
 
+/// What a storage fake answers for a stored ticket, with an end far away.
+let retrieved ticket =
+    {
+        Ticket = ticket
+        End =
+            {
+                Limit = ClaimGrind.Application.Contracts.SessionLimit.Idle
+                Remaining = System.TimeSpan.FromMinutes 30.
+                Notice = ClaimGrind.Application.Contracts.SessionEnd.longestNotice
+            }
+    }
+
 /// What a storage fake keeps when the adapter seals a status-only ticket for a principal.
 let statusTicket principal (protect: SessionBinding -> BrowserAdmission -> byte array) =
     {
@@ -52,10 +64,10 @@ let statusTicket principal (protect: SessionBinding -> BrowserAdmission -> byte 
         Payload = protect (binding principal) (BrowserAdmission.Proven BrowserCredential.StatusOnly)
     }
 
-let payload (pending: Task<SessionChanges<StoredSessionTicket option>>) =
+let payload (pending: Task<SessionChanges<RetrievedSession option>>) =
     task {
         let! changes = pending
-        return changes.Value |> Option.map _.Payload
+        return changes.Value |> Option.map _.Ticket.Payload
     }
 
 /// A completed sign-in at a provider that names no session of its own.

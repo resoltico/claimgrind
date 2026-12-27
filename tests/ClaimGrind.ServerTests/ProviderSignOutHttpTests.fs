@@ -64,7 +64,7 @@ type private Store() =
     interface ISessionStore with
         member _.StartFlow _ = raise (NotSupportedException())
         member _.Create(_, _, _, _, _, _, _) = raise (NotSupportedException())
-        member _.Retrieve(_, _) = raise (NotSupportedException())
+        member _.Retrieve(_, _, _) = raise (NotSupportedException())
         member _.Renew(_, _, _, _, _) = raise (NotSupportedException())
         member _.Remove(_, _, _) = raise (NotSupportedException())
 

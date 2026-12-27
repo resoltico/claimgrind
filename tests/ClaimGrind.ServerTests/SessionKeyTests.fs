@@ -41,7 +41,7 @@ let private adapter storage provider =
 let private awaited () =
     task {
         let pending =
-            TaskCompletionSource<SessionChanges<StoredSessionTicket option>>(
+            TaskCompletionSource<SessionChanges<RetrievedSession option>>(
                 TaskCreationOptions.RunContinuationsAsynchronously
             )
 
@@ -52,7 +52,7 @@ let private awaited () =
                 member _.Create(_, _, _, _, _, _, _) =
                     Task.FromResult(SessionChanges.unchanged "synthetic-key")
 
-                member _.Retrieve(_, _) = pending.Task
+                member _.Retrieve(_, _, _) = pending.Task
 
                 member _.Renew(_, _, _, _, _) =
                     Task.FromResult(SessionChanges.unchanged ())
@@ -88,8 +88,10 @@ let private protectionFailures () =
 
                     Task.FromResult(SessionChanges.unchanged "synthetic-key")
 
-                member _.Retrieve(_, _) =
-                    Task.FromResult(SessionChanges.unchanged (Some payload))
+                member _.Retrieve(_, _, _) =
+                    Task.FromResult(
+                        SessionChanges.unchanged (Some(SessionResults.retrieved payload))
+                    )
 
                 member _.Renew(_, _, _, _, _) =
                     Task.FromResult(SessionChanges.unchanged ())
@@ -163,8 +165,10 @@ let private keyContinuity () =
 
                         Task.FromResult(SessionChanges.unchanged "synthetic-key")
 
-                    member _.Retrieve(_, _) =
-                        Task.FromResult(SessionChanges.unchanged (Some payload))
+                    member _.Retrieve(_, _, _) =
+                        Task.FromResult(
+                            SessionChanges.unchanged (Some(SessionResults.retrieved payload))
+                        )
 
                     member _.Renew(_, _, _, _, _) =
                         Task.FromResult(SessionChanges.unchanged ())
@@ -198,8 +202,8 @@ let private storageFailure () =
                         IOException "Synthetic database failure"
                     )
 
-                member _.Retrieve(_, _) =
-                    Task.FromException<SessionChanges<StoredSessionTicket option>>(
+                member _.Retrieve(_, _, _) =
+                    Task.FromException<SessionChanges<RetrievedSession option>>(
                         IOException "Synthetic database failure"
                     )
 
@@ -270,7 +274,7 @@ let private requestAbort () =
                 member _.Create(_, _, _, _, _, _, _) =
                     Task.FromResult(SessionChanges.unchanged "synthetic")
 
-                member _.Retrieve(_, token) =
+                member _.Retrieve(_, _, token) =
                     task {
                         observed <- token
                         do! Task.Delay(Timeout.Infinite, token)
@@ -306,6 +310,75 @@ let private requestAbort () =
         Expect.isTrue
             observed.IsCancellationRequested
             "The session port receives the context's cancellation"
+    }
+
+/// What a request says about the person reaches the store, and the page learns the session's end.
+let private statedActivity () =
+    task {
+        let mutable stored = SessionResults.stored [||]
+        let stated = ResizeArray<TimeSpan option>()
+
+        let storage =
+            { new ISessionStore with
+                member _.StartFlow _ = Task.FromResult(Guid.NewGuid())
+
+                member _.Create(principal, _, protect, _, _, _, _) =
+                    stored <- SessionResults.statusTicket principal protect
+                    Task.FromResult(SessionChanges.unchanged "synthetic")
+
+                member _.Retrieve(key, idleFor, _) =
+                    stated.Add idleFor
+
+                    (if key = "synthetic" then
+                         Some(SessionResults.retrieved stored)
+                     else
+                         None)
+                    |> SessionChanges.unchanged
+                    |> Task.FromResult
+
+                member _.Renew(_, _, _, _, _) =
+                    Task.FromResult(SessionChanges.unchanged ())
+
+                member _.EndFromProvider(_, _) =
+                    Task.FromResult(SessionChanges.unchanged [])
+
+                member _.Remove(_, _, _) =
+                    Task.FromResult(SessionChanges.unchanged ())
+            }
+
+        let store = adapter storage (EphemeralDataProtectionProvider())
+        let! key = store.StoreAsync(ticket ())
+
+        let request (key: string) (sent: string array) =
+            task {
+                let context = DefaultHttpContext()
+
+                context.Request.Headers["ClaimGrind-Activity"] <-
+                    Microsoft.Extensions.Primitives.StringValues sent
+
+                let! found = store.RetrieveAsync(key, context, CancellationToken.None)
+                return not (isNull found), string context.Response.Headers["ClaimGrind-Session-End"]
+            }
+
+        for sent, expected in
+            [
+                [||], None
+                [| "4200" |], Some(TimeSpan.FromSeconds 4.2)
+                [| "soon" |], None
+                [| "4200"; "4200" |], None
+            ] do
+            stated.Clear()
+            let! found = request key sent
+
+            Expect.equal
+                found
+                (true, "IDLE;remaining=1800000;notice=120000")
+                "No statement refuses a request, and each learns the end"
+
+            Expect.sequenceEqual stated [ expected ] $"{List.ofArray sent}"
+
+        let! missing = request "another" [| "0" |]
+        Expect.equal missing (false, "") "Without a session there is no end to state"
     }
 
 let private keyDirectory () =
@@ -371,7 +444,7 @@ let private provider path keyRing =
             member _.Create(_, _, _, _, _, _, _) =
                 Task.FromResult(SessionChanges.unchanged "unused")
 
-            member _.Retrieve(_, _) =
+            member _.Retrieve(_, _, _) =
                 Task.FromResult(SessionChanges.unchanged None)
 
             member _.Renew(_, _, _, _, _) =
@@ -529,6 +602,9 @@ let tests =
             testCaseAsync
                 "request abort reaches session storage"
                 (async { do! requestAbort () |> Async.AwaitTask })
+            testCaseAsync
+                "a request states the person's last input and learns the session's end"
+                (async { do! statedActivity () |> Async.AwaitTask })
             testCase "key directory is owner-only" keyDirectory
             testCase "the key ring is encrypted with the installation key at rest" keyRingAtRest
             testCase "a plaintext key ring is refused at startup" plaintextKeyRefused

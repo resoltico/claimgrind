@@ -161,11 +161,11 @@ let private scopeAndPermission (database: PostgresFixture.Database) =
             Service.terminateOwnSessions (core database.Fixture human) (ownRequest ()) token
 
         completed 1L true own
-        let! removed = store.Retrieve(humanTicket, token) |> SessionResults.payload
+        let! removed = store.Retrieve(humanTicket, None, token) |> SessionResults.payload
         Expect.isNone removed "Self deletion removes this principal"
-        let! untouched = store.Retrieve(serviceTicket, token) |> SessionResults.payload
+        let! untouched = store.Retrieve(serviceTicket, None, token) |> SessionResults.payload
         Expect.isSome untouched "HUMAN and SERVICE with equal issuer/subject remain distinct"
-        let! untouched = store.Retrieve(otherTicket, token) |> SessionResults.payload
+        let! untouched = store.Retrieve(otherTicket, None, token) |> SessionResults.payload
         Expect.isSome untouched "Another principal remains authenticated"
         let! replacementTicket = create store human
         let deputy = principal "deputy-owner"
@@ -255,7 +255,7 @@ let private scopeAndPermission (database: PostgresFixture.Database) =
             acceptedPeople reply
 
         let! stillDeleted =
-            store.Retrieve(replacementTicket, token) |> SessionResults.payload
+            store.Retrieve(replacementTicket, None, token) |> SessionResults.payload
 
         Expect.isNone
             stillDeleted
@@ -285,13 +285,18 @@ let private scopeAndPermission (database: PostgresFixture.Database) =
                 token
 
         completed 1L true selfFromPerson
-        let! ownerRemoved = store.Retrieve(ownerTicket, token) |> SessionResults.payload
+
+        let! ownerRemoved =
+            store.Retrieve(ownerTicket, None, token) |> SessionResults.payload
+
         Expect.isNone ownerRemoved "Owner termination targeting the caller reports self scope"
 
         let! _ =
             store.Renew(humanTicket, human, (fun _ -> [| 2uy |]), (fun _ _ -> true), token)
 
-        let! stillRemoved = store.Retrieve(humanTicket, token) |> SessionResults.payload
+        let! stillRemoved =
+            store.Retrieve(humanTicket, None, token) |> SessionResults.payload
+
         Expect.isNone stillRemoved "Renewal cannot recreate a deleted ticket"
     }
 
@@ -328,7 +333,7 @@ let private creationCut (database: PostgresFixture.Database) =
         let! revoked = revocation
         completed 1L true revoked
         let! afterCutFlow = racingFlow
-        let! oldTicket = second.Retrieve(before, token) |> SessionResults.payload
+        let! oldTicket = second.Retrieve(before, None, token) |> SessionResults.payload
         Expect.isNone oldTicket "The cut is already effective on the other host"
 
         let now = DateTimeOffset.UtcNow
@@ -362,7 +367,7 @@ let private creationCut (database: PostgresFixture.Database) =
 
         do! refused oldFlow
         let! newer = complete second afterCutFlow
-        let! current = first.Retrieve(newer.Value, token) |> SessionResults.payload
+        let! current = first.Retrieve(newer.Value, None, token) |> SessionResults.payload
         Expect.isSome current "A flow queued on the other side of the committed cut is admitted"
         do! refused afterCutFlow
 
@@ -379,7 +384,7 @@ let private creationCut (database: PostgresFixture.Database) =
         let! issued = callback
         let! cut = laterCut
         completed 2L true cut
-        let! ended = second.Retrieve(issued.Value, token) |> SessionResults.payload
+        let! ended = second.Retrieve(issued.Value, None, token) |> SessionResults.payload
         Expect.isNone ended "A callback committed before the cut is counted and retired"
     }
 
@@ -417,7 +422,7 @@ let private heldLedgerHead (database: PostgresFixture.Database) =
             )
 
         let! ticket = create.WaitAsync(TimeSpan.FromSeconds 3.)
-        let! found = store.Retrieve(ticket.Value, token) |> SessionResults.payload
+        let! found = store.Retrieve(ticket.Value, None, token) |> SessionResults.payload
         Expect.isSome found "Both real storage phases finish while the unrelated head is held"
         do! held.RollbackAsync token
     }
@@ -457,11 +462,11 @@ let private lifetimeFromAuthentication (database: PostgresFixture.Database) =
             )
             |> SessionResults.value
 
-        let! found = store.Retrieve(ticket, token) |> SessionResults.value
+        let! found = store.Retrieve(ticket, None, token) |> SessionResults.value
         let stored = Expect.wantSome found "The session is open"
 
         Expect.equal
-            stored.Binding.AbsoluteExpiry
+            stored.Ticket.Binding.AbsoluteExpiry
             (authenticated + lifetime)
             "The session ends a lifetime after the authentication, not after its completion"
     }
@@ -528,8 +533,11 @@ let private staleStatusOnly (database: PostgresFixture.Database) =
                 (SessionTerminationResult.Rejected(Refusal.Access AccessRefusal.ResourceUnavailable))
                 "A bound account needs current proof and cannot fall back to its principal"
 
-        let! retained = store.Retrieve(fresh, token) |> SessionResults.payload
-        let! retainedStatus = store.Retrieve(statusTicket, token) |> SessionResults.payload
+        let! retained = store.Retrieve(fresh, None, token) |> SessionResults.payload
+
+        let! retainedStatus =
+            store.Retrieve(statusTicket, None, token) |> SessionResults.payload
+
         Expect.isSome retained "The fresh protected ticket survives"
         Expect.isSome retainedStatus "Refused termination has no effect on any ticket"
 
@@ -539,7 +547,7 @@ let private staleStatusOnly (database: PostgresFixture.Database) =
 
         let! accepted = Service.terminateOwnSessions qualified command token
         completed 2L true accepted
-        let! ended = store.Retrieve(fresh, token) |> SessionResults.payload
+        let! ended = store.Retrieve(fresh, None, token) |> SessionResults.payload
 
         Expect.isNone
             ended
@@ -861,7 +869,7 @@ let private rollbackAndUnknown (database: PostgresFixture.Database) =
             (SessionTerminationResult.Failed CoreFault.StoreUnavailable)
             "Late failure does not claim completion"
 
-        let! retained = store.Retrieve(key, token) |> SessionResults.payload
+        let! retained = store.Retrieve(key, None, token) |> SessionResults.payload
         Expect.isSome retained "Late failure rolls deletion back"
 
         do!
@@ -911,7 +919,7 @@ let private rollbackAndUnknown (database: PostgresFixture.Database) =
             SessionTerminationResult.OutcomeUnknown
             "Lost commit acknowledgement has no count or ledger proof"
 
-        let! old = store.Retrieve(key, token) |> SessionResults.payload
+        let! old = store.Retrieve(key, None, token) |> SessionResults.payload
         Expect.isNone old "The synthetic after-commit cut actually landed"
         let! newer = create store actor
 
@@ -928,7 +936,7 @@ let private rollbackAndUnknown (database: PostgresFixture.Database) =
             SessionTerminationResult.OutcomeUnknown
             "Settlement without a saved result does not start a cut"
 
-        let! untouched = store.Retrieve(newer, token) |> SessionResults.payload
+        let! untouched = store.Retrieve(newer, None, token) |> SessionResults.payload
         Expect.isSome untouched "Settlement without a saved result preserves newer tickets"
 
         let! retried =
@@ -964,7 +972,7 @@ let private rollbackAndUnknown (database: PostgresFixture.Database) =
             ()
         | other -> failtestf "Expired request cannot start another cut: %A" other
 
-        let! retained = store.Retrieve(newer, token) |> SessionResults.payload
+        let! retained = store.Retrieve(newer, None, token) |> SessionResults.payload
 
         Expect.isSome
             retained
@@ -1096,7 +1104,7 @@ let private retirementCutoff (database: PostgresFixture.Database) =
             (Some issued)
             "Confirmation at the rolled-back instant cannot lower the frontier"
 
-        let! retained = store.Retrieve(laterTicket, token) |> SessionResults.payload
+        let! retained = store.Retrieve(laterTicket, None, token) |> SessionResults.payload
         Expect.isSome retained "Retirement preserves later browser tickets"
     }
 

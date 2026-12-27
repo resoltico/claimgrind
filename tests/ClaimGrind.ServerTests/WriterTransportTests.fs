@@ -243,6 +243,7 @@ let private startWriter
                         "__Host-ClaimGrindSession=synthetic; Secure"
 
                     context.Response.Headers["ClaimGrind-Installation"] <- "synthetic-installation"
+                    context.Response.Headers[SessionActivity.EndHeaderName] <- "synthetic-end"
                     context.Response.Headers["X-Writer-Internal"] <- "withheld"
                     context.Response.Headers.CacheControl <- "no-store, no-transform, max-age=0"
                     context.Response.ContentType <- "application/json"
@@ -1378,6 +1379,7 @@ let private fieldLinesAsSent =
                             "00000000-0000-4000-8000-000000000001",
                             "00000000-0000-4000-8000-000000000002"
                             "ClaimGrind-Contract", "a", "b"
+                            SessionActivity.HeaderName, "4200", "0"
                             "Authorization", "Bearer a", "Bearer b"
                             "Cookie", "a=1", "b=2"
                             "Accept", "application/json", "text/html"
@@ -1781,6 +1783,11 @@ let private relayed =
                     Expect.isTrue
                         (response.Headers.Contains "ClaimGrind-Installation")
                         "Product reply headers reach the client"
+
+                    Expect.sequenceEqual
+                        (response.Headers.GetValues SessionActivity.EndHeaderName)
+                        [ "synthetic-end" ]
+                        "The page learns when its session ends"
 
                     // The CLI refuses CSV and attachment replies that may be transformed.
                     Expect.equal

@@ -4,6 +4,7 @@ namespace ClaimGrind.Application.Storage
 
 
 open ClaimGrind.Application
+open ClaimGrind.Application.Contracts
 
 open System
 open System.Security.Cryptography
@@ -510,22 +511,43 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                             }
                     })
 
-        member _.Retrieve(key, token) =
+        member _.Retrieve(key, idleFor, token) =
             SessionRows.withRow source installation key token (fun connection instant row ->
                 task {
-                    let! _ =
-                        DatabaseSession.execute
-                            connection
-                            "SELECT claimgrind.touch_session($1,$2)"
-                            [| box (SessionRows.digest key); box instant |]
-                            token
+                    let recorded = DatabaseSession.instant 3 row
+
+                    let! activity =
+                        match idleFor |> Option.map (fun age -> instant - age) with
+                        | Some stated when stated > recorded ->
+                            task {
+                                let! _ =
+                                    DatabaseSession.execute
+                                        connection
+                                        "SELECT claimgrind.touch_session($1,$2)"
+                                        [| box (SessionRows.digest key); box stated |]
+                                        token
+
+                                return stated
+                            }
+                        | _ -> Task.FromResult recorded
+
+                    let binding = SessionRows.binding installation key row
 
                     return
                         SessionChanges.unchanged (
                             Some
                                 {
-                                    Binding = SessionRows.binding installation key row
-                                    Payload = DatabaseSession.value<byte array> 0 row
+                                    Ticket =
+                                        {
+                                            Binding = binding
+                                            Payload = DatabaseSession.value<byte array> 0 row
+                                        }
+                                    End =
+                                        SessionEnd.from
+                                            instant
+                                            activity
+                                            (TimeSpan.FromSeconds binding.IdleSeconds)
+                                            binding.AbsoluteExpiry
                                 }
                         )
                 })

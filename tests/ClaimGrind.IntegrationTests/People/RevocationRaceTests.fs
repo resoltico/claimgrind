@@ -307,11 +307,11 @@ let private endedSessionStaysEnded (database: PostgresFixture.Database) =
             do! Task.WhenAll(first, second)
 
             for attempt in [ "read"; "renewal" ] do
-                let! found = store.Retrieve(key, token)
+                let! found = store.Retrieve(key, None, token)
                 Expect.isNone found.Value $"The ended session is gone before the {attempt}"
                 do! renew ()
 
-            let! revived = store.Retrieve(key, token)
+            let! revived = store.Retrieve(key, None, token)
             Expect.isNone revived.Value "No later renewal brings the session back"
     }
 

@@ -93,7 +93,7 @@ type private RecordingStore(inner: ISessionStore) =
                 return changes
             }
 
-        member _.Retrieve(key, token) = inner.Retrieve(key, token)
+        member _.Retrieve(key, idleFor, token) = inner.Retrieve(key, idleFor, token)
 
         member _.Renew(key, principal, protect, validate, token) =
             inner.Renew(key, principal, protect, validate, token)

@@ -68,7 +68,7 @@ let private live (store: ISessionStore) opened =
         let found = ResizeArray<string>()
 
         for name, key in opened do
-            let! payload = store.Retrieve(key, token) |> SessionResults.payload
+            let! payload = store.Retrieve(key, None, token) |> SessionResults.payload
 
             if payload.IsSome then
                 found.Add name
@@ -235,7 +235,9 @@ let private takesTurns (database: PostgresFixture.Database) (store: ISessionStor
         let watch = Diagnostics.Stopwatch.StartNew()
         let second = runtime.Sessions.EndFromProvider(signOut, token)
 
-        let! retrieved = runtime.Sessions.Retrieve(key, token) |> SessionResults.payload
+        let! retrieved =
+            runtime.Sessions.Retrieve(key, None, token) |> SessionResults.payload
+
         Expect.isSome retrieved "A session is still usable while sign-outs wait"
 
         let! refused =

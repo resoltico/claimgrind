@@ -222,8 +222,10 @@ let private reopened openedWith list prepare =
                     stored <- SessionResults.statusTicket principal protect
                     Task.FromResult(SessionChanges.unchanged "synthetic-key")
 
-                member _.Retrieve(_, _) =
-                    Task.FromResult(SessionChanges.unchanged (Some stored))
+                member _.Retrieve(_, _, _) =
+                    Task.FromResult(
+                        SessionChanges.unchanged (Some(SessionResults.retrieved stored))
+                    )
 
                 member _.Renew(_, _, _, _, _) =
                     Task.FromResult(SessionChanges.unchanged ())

@@ -9,6 +9,7 @@
     <Compile Include="BuildIdentity.fsi" />
     <Compile Include="BuildIdentity.fs" />
     <Compile Include="Api/Representation.fs" />
+    <Compile Include="Api/SessionActivity.fs" />
     <Compile Include="Catalog/EndpointInputs.fs" />
     <Compile Include="Vocabulary/TaskVocabulary.fs" />
     <Compile Include="Api/Operations.fs" />

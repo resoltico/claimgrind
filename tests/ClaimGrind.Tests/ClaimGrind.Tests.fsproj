@@ -212,6 +212,7 @@
     <Compile Include="Contract/OutcomeContractScenarios.fs" />
     <Compile Include="Contract/InputContractScenarios.fs" />
     <Compile Include="Contract/ContractTests.fs" />
+    <Compile Include="Contract/SessionActivityTests.fs" />
     <Compile Include="Contract/ResponseLimitTests.fs" />
     <Compile Include="Contract/WorkDescriptorTests.fs" />
     <Compile Include="Contract/PresentedViewTests.fs" />

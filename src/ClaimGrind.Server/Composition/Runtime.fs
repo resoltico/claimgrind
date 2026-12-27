@@ -143,8 +143,8 @@ type private RuntimeResource(storage: ClaimGrind.Application.IRuntime) =
                 sessionAction (fun store ->
                     store.Create(principal, login, protect, expiry, idle, absolute, token))
 
-            member _.Retrieve(key, token) =
-                sessionAction (fun store -> store.Retrieve(key, token))
+            member _.Retrieve(key, idleFor, token) =
+                sessionAction (fun store -> store.Retrieve(key, idleFor, token))
 
             member _.Renew(key, principal, payload, validateExisting, token) =
                 sessionAction (fun store ->
