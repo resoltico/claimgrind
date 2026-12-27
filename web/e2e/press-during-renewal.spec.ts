@@ -1,3 +1,4 @@
+import { openCase } from "./case-workflow";
 import { expect, test } from "./fixtures";
 import { openAuthenticated } from "./session-helpers";
 import { workRequest } from "./work-workflow";
@@ -54,4 +55,36 @@ test("a click on a list's button counts although the list renews itself during t
   expect(await next.boundingBox()).toEqual(before);
   await page.mouse.up();
   await expect(page.getByText("Page 2", { exact: true })).toBeVisible();
+});
+
+test("an open list of people stays open while it is renewed and closes when it is not @engine", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await openAuthenticated(page);
+  await openCase(page, "OPEN-LIST");
+  await page.goto("/cases?view=ALL");
+  const row = page.locator("main tbody tr").first();
+  await row.getByRole("button", { name: /^Actions for/u }).click();
+  await page.getByRole("menuitem", { name: "Reassign", exact: true }).click();
+  let renewals = 0;
+  page.on("response", (response) => {
+    if (response.ok() && new URL(response.url()).pathname === "/api/case.assignees") {
+      renewals += 1;
+    }
+  });
+  const picker = page.locator(".lookup-input").getByRole("combobox");
+  await picker.click();
+  await picker.press("ArrowDown");
+  const people = page.getByRole("listbox");
+  await expect(people).toBeVisible();
+  const opened = await people.elementHandle();
+  const before = renewals;
+  await expect.poll(() => renewals, { timeout: 40_000 }).toBeGreaterThanOrEqual(before + 2);
+  // The same list, not one that closed and opened again.
+  expect(await opened?.evaluate((node) => node.isConnected)).toBe(true);
+  await expect(people).toBeVisible();
+
+  await page.route("**/api/**", (route) => route.abort());
+  await expect(people).toBeHidden({ timeout: 20_000 });
 });
