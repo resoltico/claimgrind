@@ -7,7 +7,7 @@ import net from "node:net";
 import path from "node:path";
 import process from "node:process";
 import { chromium, expect } from "@playwright/test";
-import { signInOwner } from "./identity-sign-in.mjs";
+import { enrolOwner, signInOwner } from "./identity-sign-in.mjs";
 import { passkeyContext } from "./virtual-passkey.mjs";
 
 const [root, owned] = process.argv.slice(2);
@@ -391,7 +391,6 @@ const login = async (context, origin, provider) => {
   }
   process.stdout.write("The provider refused the wrong synthetic credentials.\n");
   try {
-    // The first sign-in replaces the temporary password and enrols TOTP; later ones use both.
     await signInOwner(
       page,
       configuration,
@@ -599,7 +598,22 @@ const verifyProviderBrand = async (page, language) => {
   }
 };
 
+// The passkey step must be one press away from the first page, by keyboard too, and under a name.
+const verifyPasskeyButton = async (page) => {
+  const languageNames = await page.locator("#login-select-toggle option").allInnerTexts();
+  expect(languageNames.filter((name) => /^[a-z]{2}(-|$)/u.test(name.trim()))).toEqual([]);
+  const button = page.locator("#claimgrind-passkey-button");
+  const label = (await button.innerText()).trim();
+  expect(label).not.toMatch(/^$|doAuthenticate/u);
+  await page.locator("#username").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(button).toBeFocused();
+  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Enter")]);
+  await expect(page.locator("#authenticateWebAuthnButton")).toBeVisible();
+  return label;
+};
 const verifyProviderTheme = async (browser, origin, provider, languages) => {
+  const passkeyLabels = new Set();
   for (const [index, language] of languages.entries()) {
     // Do not overrun the real five-per-minute app challenge window in a clean installation.
     if (index === 5) {
@@ -642,6 +656,7 @@ const verifyProviderTheme = async (browser, origin, provider, languages) => {
       await verifyProviderAppearance(page, language === "ar");
       await verifyMarkResponse(await brandedMark);
       await verifyProviderBrand(page, language);
+      passkeyLabels.add(await verifyPasskeyButton(page));
       process.stdout.write(
         `Rendered provider locale ${language} (form, direction, inherited and branded styles).\n`,
       );
@@ -653,6 +668,9 @@ const verifyProviderTheme = async (browser, origin, provider, languages) => {
     } finally {
       await context.close();
     }
+  }
+  if (passkeyLabels.size !== languages.length) {
+    throw new Error("The passkey button must be named in every language of its own.");
   }
   process.stdout.write(`Rendered identity provider locales: ${languages.join(", ")}.\n`);
 };
@@ -697,7 +715,8 @@ const verifyCliTheme = async (browser, provider) => {
     await page.goto(endpoint.href);
     await expect(page.locator("#kc-page-title")).toHaveText("Sign in to ClaimGrind");
     await expect(page.locator('link[href$="/css/claimgrind.css"]')).toHaveCount(1);
-    await signInOwner(page, configuration, (url) => url.href.startsWith(`${redirect}/?`));
+    // The owner's first sign-in, which replaces the password and enrols TOTP; later ones use both.
+    await enrolOwner(page, configuration, (url) => url.href.startsWith(`${redirect}/?`));
     if (!page.url().startsWith(`${redirect}/?`)) {
       throw new Error("The CLI client did not return to its own loopback receiver.");
     }

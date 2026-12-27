@@ -1133,6 +1133,12 @@ node "${build_source}/web/e2e/production-image-smoke.mjs" \
   "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${config}/owner-login.password"
 echo "Production template boot, session handshake, lazy entry and viewer checks passed."
 
+# Someone new gets a password and a one-time code from the operator, and registers a passkey.
+node "${build_source}/deployment/reset-sign-in.mjs" "${config}" newcomer --create
+node "${build_source}/web/e2e/second-factor-smoke.mjs" "https://identity.localhost:${identity_port}" \
+  "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${config}"/sign-in-*.txt
+echo "ClaimGrind opens for a passkey and for an authenticator code, in the browser and with a CLI token, and never for a password or a one-time code alone."
+
 # Runs one statement in the identity database as its administrator.
 identity_database() {
   "${compose[@]}" exec -T identity-db psql -XqwAt -v ON_ERROR_STOP=1 -h /var/run/postgresql \
@@ -1159,6 +1165,13 @@ verify_identity_events() {
       return 1
     }
   done
+  # The reset above was an operator's change.
+  "${identity_events[@]}" --limit 10000 >"${events}"
+  if ! grep -Eq ' OPERATOR_[A-Z_]+ .*operatorClient="[^"]+".* changed="[^"]+"' "${events}"; then
+    printf 'The event list shows no change by an operator.\n' >&2
+    cut -d ' ' -f 1,2 "${events}" >&2
+    return 1
+  fi
   # Failed sign-ins need no account, so they must leave nothing that could fill the database.
   before="$(identity_event_rows)"
   node "${build_source}/web/e2e/failed-sign-ins-smoke.mjs" \
@@ -1231,6 +1244,44 @@ if [[ "${session_maximum}" != 28800 ]]; then
   printf 'A new realm has a session maximum of %s seconds, not 28800.\n' "${session_maximum}" >&2
   exit 1
 fi
+
+node "${build_source}/web/e2e/changed-realm-smoke.mjs" "${config}" \
+  "https://identity.localhost:${identity_port}" "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}"
+echo 'A reset refuses a realm that an operator weakened and changes nothing; the checks above see a realm that lets a password alone in, and ClaimGrind refuses that password.'
+
+setup_clients() {
+  identity_database "SELECT count(*) FROM client WHERE client_id LIKE 'claimgrind-setup-%'"
+}
+
+# A killed reset leaves its administration client in the provider. The next one removes it and finishes.
+verify_killed_reset_finished() {
+  local reset=(node "${build_source}/deployment/reset-sign-in.mjs" "${config}" password-only)
+  local log="${work}/killed-reset.log" killed left=0 status=0
+  "${reset[@]}" >"${log}" 2>&1 &
+  killed=$!
+  for _ in $(seq 1 300); do
+    left="$(setup_clients)"
+    [[ "${left}" == 0 ]] || break
+    sleep 0.1
+  done
+  kill -KILL "${killed}"
+  wait "${killed}" || status=$?
+  left="$(setup_clients)"
+  if [[ "${status}" == 0 || "${left}" != 1 ]]; then
+    printf 'The killed reset exited %s and left %s administration clients, not one.\n' "${status}" "${left}" >&2
+    return 1
+  fi
+  "${reset[@]}" >"${log}" 2>&1 || { cat "${log}" >&2; return 1; }
+  left="$(setup_clients)"
+  if [[ "${left}" != 0 ]] || ! grep -Fq ', which an interrupted run left.' "${log}"; then
+    printf 'The next reset left %s administration clients.\n' "${left}" >&2
+    cat "${log}" >&2
+    return 1
+  fi
+  echo 'The reset after a killed one finishes and removes its administration client.'
+}
+
+verify_killed_reset_finished
 
 # Last, because it discards the identity database: the realm file was consumed by the first
 # import, so an identity database lost under a kept configuration must keep the identity service,

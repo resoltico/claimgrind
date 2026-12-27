@@ -3,7 +3,11 @@ import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
-import { signInOwner } from "../web/e2e/identity-sign-in.mjs";
+import {
+  enrolOwner,
+  ownerEnrolled,
+  signInOwner,
+} from "../web/e2e/identity-sign-in.mjs";
 
 const require = createRequire(new URL("../web/package.json", import.meta.url));
 const { firefox } = require("playwright");
@@ -31,6 +35,12 @@ try {
     // A passkey page may ask only this virtual device; see web/e2e/virtual-passkey.mjs.
     await context.credentials.install();
     const page = await context.newPage();
+    // The owner's first sign-in opens nothing in ClaimGrind, so it stays out of the measurement.
+    if (!ownerEnrolled(config)) {
+      await page.goto(origin + "/people");
+      await enrolOwner(page, config, (url) => url.origin === origin);
+      await context.clearCookies();
+    }
     const destination = origin + "/cases?view=NEEDS_ATTENTION";
     const worklist = page.locator('.worklist[aria-busy="false"] .data-table');
     const signInStart = performance.now();

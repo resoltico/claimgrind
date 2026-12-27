@@ -4,9 +4,12 @@ import { chromium, expect } from "@playwright/test";
 import {
   clientsOfferingOfflineTokens,
   clientsReusingSession,
+  cliTokens,
+  enrolOwner,
   signInOwner,
   verifyReplacedPassword,
 } from "./identity-sign-in.mjs";
+import { bearerState, browserState } from "./requester-state.mjs";
 import { passkeyContext } from "./virtual-passkey.mjs";
 import { consumerContractIdentity } from "../../contracts/client.ts";
 
@@ -24,10 +27,24 @@ try {
   await page.waitForURL((url) => url.origin !== origin);
   const provider = new URL(page.url()).origin;
   const generated = readFileSync(passwordFile, "utf8").trim();
-  await signInOwner(page, path.dirname(passwordFile), (url) => url.origin === origin);
+  const configuration = path.dirname(passwordFile);
+  await enrolOwner(page, configuration, (url) => url.origin === origin);
+  // The operator's one-time code opens the provider, not ClaimGrind, although the owner is registered.
+  await expect(
+    page.getByRole("heading", { name: "Second factor required", exact: true }),
+  ).toBeVisible();
+  expect(await browserState(context, origin)).toBe("SECOND_FACTOR_REQUIRED");
+  await context.clearCookies();
+  await page.goto(origin);
+  await page.waitForURL((url) => url.origin === provider);
+  await signInOwner(page, configuration, (url) => url.origin === origin);
   expect(await clientsReusingSession(context, provider, origin)).toEqual([]);
   expect(await clientsOfferingOfflineTokens(context, provider, origin)).toEqual([]);
   await verifyReplacedPassword(browser, provider, generated);
+  const tokens = await cliTokens(context, provider, (cliPage, done) =>
+    signInOwner(cliPage, configuration, done),
+  );
+  expect(await bearerState(origin, tokens)).toBe("ACTIVE");
   await expect(page.getByRole("heading", { name: "Cases", exact: true })).toBeVisible();
 
   const session = await context.request.get(`${origin}/api/session`, {
