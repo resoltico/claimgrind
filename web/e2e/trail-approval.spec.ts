@@ -46,7 +46,6 @@ const openTrail = async (page: Page) => {
     show,
     rows: page.locator(".disclosure-trail tbody tr"),
     heading: page.getByRole("heading", { level: 1 }),
-    // By keyboard: a page that renews itself may move the button away under a pointer.
     next: page.getByRole("button", { name: "Next page", exact: true }),
     waiting: page.getByText("The entries are shown after that", { exact: false }),
     again: page.getByRole("link", { name: "Open the sign-in window", exact: true }),
@@ -77,7 +76,7 @@ test("one approval shows the log's pages for longer than one answer lasts @engin
     await approve(page, trail);
     await expect(trail.rows).toHaveCount(1);
     await expect(trail.heading).toBeFocused();
-    await trail.next.press("Enter");
+    await trail.next.click();
     await expect(page.getByText("Page 2", { exact: true })).toBeVisible();
     // The page renews itself meanwhile, under the same proof.
     await page.waitForTimeout(20_000);
@@ -181,7 +180,7 @@ test("the log leaves the page when its approval ends, and a new one goes on at t
           : reply,
       });
     });
-    await trail.next.press("Enter");
+    await trail.next.click();
     await expect(page.getByText("Page 2", { exact: true })).toBeVisible();
     await expect(trail.rows).toHaveCount(1);
     late = false;

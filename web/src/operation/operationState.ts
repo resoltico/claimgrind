@@ -1207,7 +1207,7 @@ const answered = (
     },
   };
 };
-const refusesDisclosure = (answer: Renewed["answer"]): boolean =>
+export const refusesDisclosure = (answer: Renewed["answer"]): boolean =>
   (answer.type === "REFUSE" && answer.disclosure) ||
   (answer.type === "CONFLICT_READ_FAILED" && answer.refused);
 const renewed = (state: OperationState, action: Renewed): OperationState => {

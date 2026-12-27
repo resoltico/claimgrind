@@ -40,7 +40,7 @@ it("requests one unfiltered timeline, shows names and core differences, and rese
     limit: 50,
     filter: "FACTS",
   });
-  await user.click(screen.getByRole("tab", { name: "Work and reminders" }));
+  await user.click(await screen.findByRole("tab", { name: "Work and reminders" }));
   await waitFor(() => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
@@ -49,7 +49,7 @@ it("requests one unfiltered timeline, shows names and core differences, and rese
     limit: 50,
     filter: "WORK",
   });
-  await user.click(screen.getByRole("tab", { name: "Notes" }));
+  await user.click(await screen.findByRole("tab", { name: "Notes" }));
   await waitFor(() => {
     expect(fetch).toHaveBeenCalledTimes(4);
   });

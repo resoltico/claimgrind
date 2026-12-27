@@ -7,6 +7,7 @@ import {
   privateDisplayLifetimeMs,
   type RefreshResult,
 } from "../../../src/hooks/displayLease";
+import { longestClickMs } from "../../../src/hooks/pointerPress";
 import { humanReadReply } from "../../support/human-read-reply.fixtures";
 import { activeRequester } from "../../support/human-requester.fixtures";
 
@@ -522,4 +523,114 @@ it("neither stops nor waits after a refresh that a retry replaced", async () => 
   expect(other.request).toHaveBeenCalledTimes(2);
   await cache.refreshOnReturn();
   expect(other.request).toHaveBeenCalledTimes(3);
+});
+
+describe("an answer that arrives while someone presses on the page", () => {
+  const erased = (): Reply => {
+    const reply = humanReadReply("context", activeRequester);
+    const { outcome } = reply;
+    if (outcome.kind !== "SUCCEEDED") {
+      throw new Error("Expected a document.");
+    }
+    const document = { ...outcome.document, disclosure: "ERASED" as const };
+    return { kind: "outcome", status: 200, value: { ...reply, outcome: { ...outcome, document } } };
+  };
+  /** A view that is being renewed, and what it shows. */
+  const pressed = async (reply: Reply) => {
+    const cache = new EndpointCache();
+    await show(cache, "context");
+    const view = await show(cache, "list", [answered(), reply]);
+    const before = cache.snapshot("list").result;
+    cache.press.begin(1);
+    pass(5_000);
+    const round = cache.revalidate();
+    await settle();
+    expect(view.request).toHaveBeenCalledTimes(2);
+    return { cache, view, round, replaced: () => cache.snapshot("list").result !== before };
+  };
+
+  it("replaces nothing until the click that follows the release", async () => {
+    const { cache, view, round, replaced } = await pressed(answered());
+    expect(replaced()).toBe(false);
+    expect(view.shown()).toBe(true);
+    cache.press.end(1);
+    await settle();
+    expect(replaced()).toBe(false);
+    expect(await round).toEqual({ kind: "RENEWED" });
+    expect(replaced()).toBe(true);
+  });
+
+  it("waits for the last of several fingers, and for a second click", async () => {
+    const { cache, round, replaced } = await pressed(answered());
+    cache.press.begin(2);
+    cache.press.end(1);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 80);
+    });
+    expect(replaced()).toBe(false);
+    cache.press.end(2);
+    cache.press.begin(2);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 80);
+    });
+    expect(replaced()).toBe(false);
+    cache.press.end(2);
+    await round;
+    expect(replaced()).toBe(true);
+  });
+
+  it("waits no longer than a click takes", async () => {
+    const { round, replaced } = await pressed(answered());
+    await new Promise((resolve) => {
+      setTimeout(resolve, longestClickMs - 200);
+    });
+    expect(replaced()).toBe(false);
+    await round;
+    expect(replaced()).toBe(true);
+  });
+
+  it("extends neither the time of what is on screen nor its own", async () => {
+    const { cache, view } = await pressed(answered());
+    pass(privateDisplayLifetimeMs - 5_000 - 1);
+    expect(view.shown()).toBe(true);
+    pass(1);
+    expect(view.shown()).toBe(false);
+    pass(5_000);
+    cache.press.end(1);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 80);
+    });
+    expect(view.shown()).toBe(false);
+  });
+
+  it.each([
+    ["a refusal", refused],
+    ["an erasure", erased()],
+    [
+      "changed authority",
+      answered({
+        ...activeRequester,
+        subject: { ...activeRequester.subject, authorityVersion: 999 },
+      }),
+    ],
+  ])("does not wait if it is %s", async (_name, reply) => {
+    const { replaced } = await pressed(reply);
+    expect(replaced()).toBe(true);
+  });
+
+  it("no longer waits once a mask took what was pressed", async () => {
+    const { cache } = await pressed(answered());
+    expect(cache.press.over(0)).not.toBeNull();
+    cache.changeDisplay(false);
+    expect(cache.press.over(0)).toBeNull();
+  });
+
+  it("does not wait if the click asked for it", async () => {
+    const cache = new EndpointCache();
+    cache.press.begin(1);
+    cache.press.end(1);
+    const { shown } = await show(cache, "next page");
+    expect(shown()).toBe(true);
+    expect(cache.press.over(0)).not.toBeNull();
+  });
 });

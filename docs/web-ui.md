@@ -170,6 +170,9 @@ three at a time. It starts no such round within a second of the last one, whatev
 New answers replace the old ones without masking. If one view has no fresh answer
 in time, the whole page is masked at the old deadline, because editors combine facts from several
 views. A refusal masks the page at once. An earlier reply cannot restore a masked view.
+While someone presses a button of the page, new answers wait for the release and the click, so that a list that
+renews itself does not move the button away. They wait for at most 1.5 seconds, and their time goes on meanwhile.
+A refusal, an erasure, changed access, a hidden page and the deadline still take facts away at once.
 If a refresh that the person asked for fails, the list says so and keeps its rows until their deadline.
 
 The reason a command was refused can name facts of the case, such as the state it must have. It is

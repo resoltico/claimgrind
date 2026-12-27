@@ -116,6 +116,21 @@ export const EndpointProvider = ({
     if (active) {
       watchLease();
     }
+    const pressed = ({ button, pointerId }: PointerEvent) => {
+      // Only the main button clicks.
+      if (button === 0) {
+        cache.press.begin(pointerId);
+      }
+    };
+    const released = ({ pointerId }: PointerEvent) => {
+      cache.press.end(pointerId);
+    };
+    // Listens before the page does, which may stop these events.
+    const listening = { capture: true, passive: true };
+    window.addEventListener("pointerdown", pressed, listening);
+    window.addEventListener("pointerup", released, listening);
+    window.addEventListener("pointercancel", released, listening);
+    window.addEventListener("blur", cache.press.forget);
     window.addEventListener("focus", returned);
     window.addEventListener("pageshow", resume);
     window.addEventListener("pagehide", suspend);
@@ -124,6 +139,11 @@ export const EndpointProvider = ({
     document.addEventListener("visibilitychange", observe);
     return () => {
       stopWatching();
+      cache.press.forget();
+      window.removeEventListener("pointerdown", pressed, listening);
+      window.removeEventListener("pointerup", released, listening);
+      window.removeEventListener("pointercancel", released, listening);
+      window.removeEventListener("blur", cache.press.forget);
       window.removeEventListener("focus", returned);
       window.removeEventListener("pageshow", resume);
       window.removeEventListener("pagehide", suspend);

@@ -62,6 +62,7 @@ import { operationEntry } from "../protocol/operationCatalog";
 import {
   operationReducer,
   operationView,
+  refusesDisclosure,
   type OperationState,
   type OperationAction,
   type EffectIdentity,
@@ -1232,7 +1233,11 @@ const useRefresh = (
     asking.current = controller;
     const credential = askingOf(cache);
     const request = identity(options, state.disclosed.context.generation);
+    const releases = cache?.press.releases() ?? 0;
     const { answer, failure } = await reply.ask(request, controller.signal);
+    if (!refusesDisclosure(answer)) {
+      await cache?.press.over(releases);
+    }
     if (controller.signal.aborted) {
       return { kind: "SUPERSEDED" };
     }

@@ -27,7 +27,11 @@ const Fixture = () => {
   useEffect(() => {
     void cache.fetch(key, read);
   }, [cache, key]);
-  return <div>{snapshot.result?.kind === "outcome" ? "PRIVATE_RESULT" : "masked"}</div>;
+  return (
+    <div data-version={snapshot.version}>
+      {snapshot.result?.kind === "outcome" ? "PRIVATE_RESULT" : "masked"}
+    </div>
+  );
 };
 
 afterEach(() => {
@@ -188,3 +192,34 @@ it("masks when focus returns after the lease ended", async () => {
   expect(screen.getByText("masked")).toBeInTheDocument();
   expect(await screen.findByText("PRIVATE_RESULT")).toBeInTheDocument();
 });
+
+it.each(["pointerup", "pointercancel", "blur"])(
+  "shows a renewed answer only after the press that it met ended with %s",
+  async (ending) => {
+    await showLeased();
+    const shown = () => screen.getByText("PRIVATE_RESULT").dataset["version"];
+    const before = shown();
+    // A click into a window without the focus first gives it the focus.
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+      window.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1 }));
+    });
+    await vi.waitFor(() => {
+      expect(read).toHaveBeenCalledTimes(2);
+    });
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 80);
+      });
+    });
+    expect(shown()).toBe(before);
+    act(() => {
+      window.dispatchEvent(
+        ending === "blur" ? new Event(ending) : new PointerEvent(ending, { pointerId: 1 }),
+      );
+    });
+    await vi.waitFor(() => {
+      expect(shown()).not.toBe(before);
+    });
+  },
+);

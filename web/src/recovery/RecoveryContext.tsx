@@ -216,12 +216,16 @@ const checkAttempt = async (
   } = workspace;
   // A check that fails before it was sent asked nothing. Counting from here, it hides no answer.
   let asked = asking();
+  const releases = workspace.cache.press.releases();
   try {
     const result = await recoveryLookup(record, owner.credential, owner.sessionEpoch, signal, {
       asking,
       admitted: current,
       automatic,
     });
+    if (automatic) {
+      await workspace.cache.pressBefore(result.reply, releases);
+    }
     if (current() && result.asked !== null) {
       ({ asked } = result);
       await publishReply(record, result, workspace);
@@ -241,12 +245,14 @@ const renewAttempt = async (
 ): Promise<RefreshResult> => {
   const { owner, cache } = workspace;
   const asked = cache.asking();
+  const releases = cache.press.releases();
   const result = await service.operationGet(
     record.operationId,
     owner.credential,
     record.installationId,
     signal,
   );
+  await cache.pressBefore(result, releases);
   if (!current()) {
     return { kind: "SUPERSEDED" };
   }

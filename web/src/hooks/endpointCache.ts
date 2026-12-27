@@ -1,4 +1,5 @@
 import { HeldPlaces } from "./listPlace";
+import { PointerPress } from "./pointerPress";
 import { Transfers } from "./transfers";
 import { Openings } from "../operation/opening";
 import { isDisclosureRefused } from "../api/outcomes";
@@ -151,6 +152,17 @@ const requesterAuthority = (reply: EndpointOutcome | null): string | null => {
       ])
     : null;
 };
+/** Refusals and erasures. Without an answer, nothing on screen changes. */
+const takesFactsAway = (result: ApiResult<EndpointOutcome>): boolean => {
+  if (result.kind !== "outcome") {
+    return true;
+  }
+  const { outcome } = result.value;
+  return (
+    outcome.kind === "REJECTED" ||
+    ("document" in outcome && outcome.document.disclosure === "ERASED")
+  );
+};
 /** Classifies a refresh of facts on screen. Only a server that did not answer lets them stand. */
 export const refreshResult = (result: ApiResult<EndpointOutcome>): RefreshResult => {
   if (previousOutcome(result) !== null) {
@@ -196,6 +208,7 @@ export class EndpointCache {
   private generation = 0;
   readonly places = new HeldPlaces();
   readonly transfers = new Transfers();
+  readonly press = new PointerPress();
   private readonly views = new Set<PrivateView>();
   private round: Promise<RefreshResult> | null = null;
   private nextRound: Promise<RefreshResult> | null = null;
@@ -260,6 +273,7 @@ export class EndpointCache {
   };
 
   maskDisplay = (): void => {
+    this.press.forget();
     this.displayGeneration += 1;
     for (const view of this.views) {
       const answer = view.answer();
@@ -486,6 +500,21 @@ export class EndpointCache {
   /** What the page's editors were opened with. */
   readonly openings = new Openings();
   private authority: string | null = null;
+  private changesAccess(result: ApiResult<EndpointOutcome>): boolean {
+    const authority = requesterAuthority(previousOutcome(result));
+    return this.authority !== null && authority !== null && authority !== this.authority;
+  }
+  /**
+   * What an answer waits for before it may replace something on screen, or null. One that takes facts
+   * away never waits. The time in which an answer may be shown goes on meanwhile.
+   */
+  pressBefore = (
+    result: ApiResult<EndpointOutcome>,
+    releasesAtSending: number,
+  ): Promise<void> | null =>
+    takesFactsAway(result) || this.changesAccess(result)
+      ? null
+      : this.press.over(releasesAtSending);
   /**
    * Whether an answer about the requester shows another person or changed access. Everything else
    * was then read under access that no longer holds, so it goes. Only this answer is current.
@@ -495,13 +524,13 @@ export class EndpointCache {
     if (authority === null || authority === this.authority) {
       return false;
     }
-    const known = this.authority !== null;
+    const changed = this.changesAccess(result);
     this.authority = authority;
-    if (known) {
+    if (changed) {
       this.reportRefusal();
       this.maskDisplay();
     }
-    return known;
+    return changed;
   }
   /** A refused operation takes the same away as a refused read, and every view is asked again. */
   observeOperationRefusal = (): void => {
@@ -621,7 +650,7 @@ export class EndpointCache {
     const controller = new AbortController();
     entry.controller = controller;
     const sent = readClocks();
-    const pending = request(controller.signal).then((result) => {
+    const receive = (result: ApiResult<EndpointOutcome>): ApiResult<EndpointOutcome> => {
       if (entry.controller !== controller || controller.signal.aborted) {
         return superseded;
       }
@@ -644,7 +673,12 @@ export class EndpointCache {
         });
       }
       return admitted;
-    });
+    };
+    const releases = this.press.releases();
+    const pending = request(controller.signal).then(
+      (result) =>
+        this.pressBefore(result, releases)?.then(() => receive(result)) ?? receive(result),
+    );
     entry.pending = pending;
     return pending;
   }
