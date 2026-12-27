@@ -122,10 +122,12 @@ and contract checks remain server-owned. Hosting and credential admission are de
 
 For a direct HTTPS client:
 
-1. Use the endpoint's declared method and representation header.
-2. Send the current contract identity and installation binding where the endpoint requires them.
-3. Complete the declared authentication and antiforgery requirements before dispatch.
-4. Keep credentials out of URLs, entered business facts, logs and exported files.
+1. For a person's token, sign in with a [second factor](operating.md#second-factors). Without one, every
+   request is answered `SECOND_FACTOR_REQUIRED`.
+2. Use the endpoint's declared method and representation header.
+3. Send the current contract identity and installation binding where the endpoint requires them.
+4. Complete the declared authentication and antiforgery requirements before dispatch.
+5. Keep credentials out of URLs, entered business facts, logs and exported files.
 
 Host failures are separate from Core outcomes. Their HTTP status and execution phase determine whether
 an operation could have started. Do not infer delivery from a generic HTTP error or an interrupted

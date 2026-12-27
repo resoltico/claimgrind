@@ -95,6 +95,8 @@ browser client's redirect URI at the web origin plus the sign-in callback in the
 URI at the web origin plus `/`. The issuer must advertise an HTTPS `end_session_endpoint` in
 discovery metadata. Keep logout query parameters out of identity-provider and proxy logs because
 the request carries an ID token hint. Configure the native client and API audience for CLI access. See [CLI use](integrating.md#cli-use).
+Set `CLAIMGRIND_OIDC_ACCEPTED_AMR` to the methods that prove a second factor at your provider; the
+writer does not start without it. See [Second factors](#second-factors).
 
 Prepare these paths under the absolute `CLAIMGRIND_CONFIG_DIR`.
 
@@ -569,6 +571,93 @@ session, and ClaimGrind refuses it 8 hours after the last sign-in in that sessio
 maximum at 8 hours, those hours run from the first sign-in in that browser, so a CLI sign-in made
 late in them ends sooner.
 
+### Second factors
+
+ClaimGrind opens only for a person whose sign-in proved a passkey or a second factor. It asks the
+provider for that proof in the `amr` claim of the ID token (Web) and of the access token (CLI).
+`CLAIMGRIND_OIDC_ACCEPTED_AMR` lists the values that count, separated by commas:
+
+- One value that the token states and the list contains is enough. Upper and lower case differ.
+  ClaimGrind does not read `acr`. It takes a claim that is one text instead of a list as a list of one.
+- The writer refuses to start without the setting, or with an empty or repeated value. It also
+  refuses values that by [RFC 8176](https://www.rfc-editor.org/rfc/rfc8176) prove no second factor:
+  `pwd`, `pin`, `kba`, `user`, `geo`, `rba`, `wia`, `face`, `fpt`, `iris`, `retina` and `vbm`. The
+  startup code is then `OIDC_METHOD_INSUFFICIENT`. Have the provider state the factor itself, such as
+  `hwk` or `swk` for a passkey, `sc` for a smart card or `otp` for an authenticator code.
+- `sms` and `tel` are allowed, but whoever takes over a telephone number gets those codes. Avoid them.
+- Changing the list ends every browser session that was opened under another one, at its next
+  request. The order of the values does not matter.
+- Service accounts have no second factor and are not affected.
+
+Anyone else who signs in is told only that a second factor is required, and can sign out. The answer
+is the same whether the person is registered, disabled or unknown, and nobody can request access with
+such a sign-in. Whoever has just set up a passkey or an authenticator app signs in once more with it.
+
+With your own provider, have it state the methods in both tokens, and keep them in refreshed access
+tokens. In Keycloak, give each step of the sign-in flow an **Authenticator Reference** and a
+**Authenticator Reference Max Age** of 28800 seconds, and add the **Authentication Method Reference
+(AMR)** mapper to both clients. Keycloak drops a method once its age passes that maximum, and the
+default is no time at all.
+
+In the evaluation realm, and as a recommendation for your own:
+
+- **Everyone signs in with a passkey, or with a password and an authenticator code.** Someone who has
+  only a password is refused, not asked to set up a factor, because a stolen password would then be
+  enough. The provider's own account page asks for the same.
+- **Prefer passkeys.** An authenticator code can be typed into a false page that passes it on at once.
+  A passkey works only at the provider's address, so decide on that address before people register
+  passkeys: they are lost when it changes.
+- **Have two factors on different devices**, best two passkeys, under **Signing in** at
+  `/realms/REALM/account`, and have a second Owner. Then one lost device locks nobody out and does not
+  need the operator.
+- **The account page can remove a factor.** Someone at a signed-in, unattended browser can open that
+  page while the provider's session lasts, up to 8 hours. The provider
+  [records it](#what-the-provider-records). Have people sign out of the provider when they finish.
+- **Wrong passwords or codes lock an account for a while.** A stranger who knows a user name can so
+  keep out someone who has only a password and an authenticator app. A passkey still works during a
+  lockout. The sign-in page does not say that an account is locked, because that would tell a stranger
+  that it exists; the provider's events do. [Resetting the sign-in](#reset-a-persons-sign-in) ends a
+  lockout, and so does **Unlock** on the user's page in Keycloak's administration console.
+
+### Reset a person's sign-in
+
+On an evaluation stack, use this for someone new, for someone who lost every passkey and
+authenticator, and when a sign-in is in the wrong hands. It also brings back the only Owner. Run it
+from the source checkout with the stack running:
+
+```bash
+node deployment/reset-sign-in.mjs CONFIG USERNAME
+```
+
+- It disables the account at the provider, removes its password and every factor, ends its sessions
+  there and then its [access to ClaimGrind](#end-a-persons-access-from-the-host). It then enables the
+  account with a temporary password and a one-time code. If it is interrupted, the account stays
+  disabled; run it again.
+- It first checks that the realm still asks everyone for what the [evaluation
+  realm](../deployment/identity-realm.mjs) declares. If someone changed that, it names the difference
+  and changes nothing.
+- It works through a temporary administration client in Keycloak's `master` realm, `claimgrind-setup-`
+  and eight characters. It prints that name first and its removal at the end. The next run removes a
+  client that an interrupted one left, so run it once at a time.
+- It prints the name of a private file that holds the password and the code. Hand that file over
+  protected, and delete it. **Neither expires until it is used.** To cancel them, run the command with
+  `--withdraw`, which also disables the account.
+- The person signs in with both, sets a new password and registers a passkey, or an authenticator app
+  if you add `--authenticator-app`. ClaimGrind does not accept the one-time code as a second factor:
+  it opens when they sign in again with what they set up.
+- **Set up the factor in one go.** The one-time code is used up as soon as it is entered. Whoever
+  closes the page after that and before the passkey or authenticator app is set up cannot sign in any
+  more: the provider answers the password with "Cannot login, credential setup required". Run the
+  command again and hand over the new file.
+- `--create` adds the account if the provider has none of that name. The provider asks the person for
+  their email address and name at the first sign-in. Then
+  [add the person](people-and-access.md#add-a-person) in ClaimGrind.
+- It changes no role and enables nobody in ClaimGrind.
+
+Make sure that you hand it to the right person: whoever holds the file becomes them. With your own
+provider, follow the same order: close the account, remove its factors, end its sessions, run
+`end-access`, and only then let the person enrol again.
+
 ### Ending a person's access
 
 Do these in this order, at the provider first. A session that is still open there can make old tokens
@@ -639,8 +728,7 @@ on each allowed machine client. Use a provider-owned constant mapper. Access tok
 The human CLI token additionally carries integer `auth_time` and immutable `sub`. The Web ID token
 carries `typ=ID`, `sub`, `iat` and `auth_time`. Enable failed-login throttling or temporary lockout
 at the identity provider. Restrict client scope and role mappings to those ClaimGrind needs; do not
-allow full scope. Prefer MFA for accounts holding Owner or Data steward. See the
-[evaluation realm example](../deployment/configure-local.sh).
+allow full scope. See the [evaluation realm](../deployment/identity-realm.mjs).
 
 Synchronize the issuer, ClaimGrind hosts, register database and witness before serving protected
 traffic or admitting a restore. The [freshness comparison](../src/ClaimGrind.Application/RuntimeContracts.fs)
@@ -1073,7 +1161,8 @@ The host validates its declared configuration before opening the databases or st
 On a configuration failure, it exits 78 and writes one `STARTUP_FAILURE` JSON record to stderr.
 Each element of `problems` contains a `code` and a `setting`, which is null when no setting applies.
 For example, `SETTING_REQUIRED` names a missing setting, `OIDC_IDENTIFIERS_OVERLAP` names an OIDC
-setting that shares an identifier, `ASSETS_MISSING` calls for installing the complete published
+setting that shares an identifier, `OIDC_METHOD_INSUFFICIENT` names an accepted sign-in method that
+proves no [second factor](#second-factors), `ASSETS_MISSING` calls for installing the complete published
 distribution, `PRIVILEGED_PROCESS` means `serve` or `serve-writer` was started as root, and
 `SOCKET_DIRECTORY_UNSAFE` means the writer socket's directory is not a directory owned by the writer
 that no one else can write, or a directory sits at the socket path, and `HEALTH_DIRECTORY_UNSAFE`
@@ -1793,7 +1882,10 @@ discovery or signing keys the writer had trusted are refused; its `details` give
 `METADATA_INVALID`, `KEYS_REFUSED`, `KEYS_INVALID` or `TLS_REFUSED`; trust established again resets
 it. `PERSON_DIVERGED` is written once per person while the writer runs when a request finds that
 person's stored sign-in, enabled state, credential boundary or roles differ from accepted history;
-its `details` give the `actor` ID, and that person's requests are refused. Alert on
+its `details` give the `actor` ID, and that person's requests are refused. `SECOND_FACTOR_MISSING`
+counts browser sign-ins and CLI requests that proved no
+[second factor](#second-factors); it names nobody. A few are normal while people set one up. Many after
+a change at the provider mean that it no longer states the methods. Alert on
 `ACCESS_REQUEST_UNVERIFIED`, `WITNESS_UNAVAILABLE`, `IDENTITY_TRUST_LOST`, `PERSON_DIVERGED` and
 `PEER_SHARES_WRITER_USER`; treat `ISSUER_CHANGED` as a possible compromise or misconfiguration, not an
 outage; confirm each

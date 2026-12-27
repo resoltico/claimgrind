@@ -25,6 +25,9 @@ Choose **Add account**, enter their sign-in identity, and give them a name. Cont
 Choose the roles they need and where each role applies. Review the complete plan before recording it.
 The account, profile and selected roles are recorded together: a refused change adds none of them.
 
+The person needs a passkey or a second factor at the provider before ClaimGrind opens for them. On an
+evaluation stack, [give them a first sign-in](operating.md#reset-a-persons-sign-in).
+
 Use the person's exact issuer and subject from the sign-in provider. A service account also needs its
 explicit service identity. Service accounts cannot manage case work, steward case data, or
 manage access because unattended credentials must never reassign work or change evidence.

@@ -138,13 +138,28 @@ openssl x509 -in "$claimgrind_config/ca.pem" -noout -fingerprint -sha256
 ## Sign in and open Cases
 
 Open Cases at `https://localhost:7443/cases` in the trusted browser chosen above. A fresh visit opens
-the identity provider directly. Sign in as `owner`. Read its generated password locally from `owner-login.password` in the configuration directory. Keep credentials out of
+the identity provider directly. Sign in as `owner`. Read its generated password and one-time code
+locally from `owner-login.password` and `owner-login.code` in the configuration directory. Keep credentials out of
 commands, logs and public reports. The identity provider is
 `https://identity.localhost:7444/realms/claimgrind` for these example ports.
 
-That password is temporary. At the first sign-in the identity provider asks for a new password of
-at least 15 characters and has you enrol an authenticator app; every later sign-in asks for its
-six-digit code. Keep the new password in a password manager.
+Both serve the first sign-in only. The identity provider asks for a new password of at least
+15 characters and has you enrol an authenticator app. ClaimGrind then says that a second factor is
+required, because the one-time code is none: sign out and sign in again with the new password and the
+app's six-digit code. Keep the new password in a password manager.
+
+Have the authenticator app at hand before you enter the one-time code, which works once. If you close
+the page before the app is set up, the provider refuses the password with "Cannot login, credential
+setup required". Then [reset the sign-in](operating.md#reset-a-persons-sign-in) of `owner`:
+
+```sh
+node deployment/reset-sign-in.mjs "$claimgrind_config" owner --authenticator-app
+```
+
+Register a passkey right after, under **Signing in** at `/realms/claimgrind/account` on the identity
+address, and use **Sign in with Passkey** from then on. Keep the authenticator app, or add a passkey on
+another device: then a lost phone does not lock you out. See
+[Second factors](operating.md#second-factors).
 
 At the first start the one-shot `identity-import` service loads the realm into the identity
 provider's own PostgreSQL database and deletes `identity-import/claimgrind.json`, which holds the
