@@ -169,19 +169,20 @@ const awaitIdentity = async () => {
   }
   throw new Error("Owned deployment identity readiness deadline.");
 };
-const priorRealmFile = "prior-claimgrind-realm.json";
-const priorRealmName = "Prior ClaimGrind Realm";
-const writePriorRealm = (origin, displayName) => {
+// A realm that an operator added: the import must neither replace it nor give it our theme.
+const otherRealmFile = "another-realm.json";
+const otherRealmName = "Another Realm";
+const writeOtherRealm = (origin, displayName) => {
   writeFileSync(
-    path.join(owned, priorRealmFile),
+    path.join(owned, otherRealmFile),
     JSON.stringify({
-      realm: "prior-claimgrind",
+      realm: "another-realm",
       displayName,
       enabled: true,
       sslRequired: "all",
       clients: [
         {
-          clientId: "prior-web",
+          clientId: "other-web",
           enabled: true,
           publicClient: true,
           standardFlowEnabled: true,
@@ -208,8 +209,8 @@ const writePriorRealm = (origin, displayName) => {
       cleanupImage,
       "-ec",
       'install -m 0644 "/work/$1" "/work/$2/identity-import/$1"',
-      "write-prior-realm",
-      priorRealmFile,
+      "write-other-realm",
+      otherRealmFile,
       path.basename(configuration),
     ],
     60_000,
@@ -240,12 +241,12 @@ const expectImportConsumed = () => {
     60_000,
   );
 };
-const verifyPriorRealm = async (browser, origin, provider) => {
+const verifyOtherRealm = async (browser, origin, provider) => {
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   try {
-    const login = new URL("/realms/prior-claimgrind/protocol/openid-connect/auth", provider);
+    const login = new URL("/realms/another-realm/protocol/openid-connect/auth", provider);
     login.search = new URLSearchParams({
-      client_id: "prior-web",
+      client_id: "other-web",
       redirect_uri: `${origin}/signin-oidc`,
       response_type: "code",
       scope: "openid",
@@ -253,7 +254,7 @@ const verifyPriorRealm = async (browser, origin, provider) => {
     const page = await context.newPage();
     const response = await page.goto(login.href);
     expect(response?.status()).toBe(200);
-    await expect(page.locator("#kc-header-wrapper")).toHaveText(priorRealmName);
+    await expect(page.locator("#kc-header-wrapper")).toHaveText(otherRealmName);
     await expect(page.locator("#username")).toBeVisible();
     await expect(page.locator('link[href$="/css/claimgrind.css"]')).toHaveCount(0);
   } finally {
@@ -736,7 +737,7 @@ const qualify = async (origin, provider, ca) => {
     );
     await verifyProviderTheme(browser, origin, provider, languages);
     await verifyCliTheme(browser, provider);
-    await verifyPriorRealm(browser, origin, provider);
+    await verifyOtherRealm(browser, origin, provider);
     const context = await browser.newContext({ ignoreHTTPSErrors: true });
     await login(context, origin, provider);
     await verifyWebMark(context, origin);
@@ -807,7 +808,7 @@ const qualify = async (origin, provider, ca) => {
       /^CC-[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}-[0-9]{2}$/u,
     );
     progress("restart");
-    writePriorRealm(origin, "Replacement realm import must be skipped");
+    writeOtherRealm(origin, "Replacement realm import must be skipped");
     // The one-shot import runs again before Keycloak: it must skip the existing realm.
     compose("run", "--rm", "--no-deps", "-T", "identity-import");
     compose("restart", "identity", "writer", "web");
@@ -819,7 +820,7 @@ const qualify = async (origin, provider, ca) => {
     await awaitIdentity();
     progress("restart-login");
     await verifyProviderTheme(browser, origin, provider, languages);
-    await verifyPriorRealm(browser, origin, provider);
+    await verifyOtherRealm(browser, origin, provider);
     process.stdout.write(
       "The imported stock-theme realm retained its existing display name despite a conflicting import file.\n",
     );
@@ -908,7 +909,7 @@ try {
   );
   project = settings().CLAIMGRIND_COMPOSE_PROJECT;
   const origin = `https://localhost:${webPort}`;
-  writePriorRealm(origin, priorRealmName);
+  writeOtherRealm(origin, otherRealmName);
   progress("build-and-start");
   command(
     "bash",

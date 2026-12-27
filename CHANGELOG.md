@@ -6,7 +6,6 @@
 
 - Upgrade your own Keycloak to 26.8.4 or later: before it, a password alone can pass over an owed second factor ([details](docs/operating.md#access-review-and-sessions), CVE-2026-133221).
 - Remove `consistentSnapshot` and `--consistent-snapshot` from case and reminder list requests, which now refuse them; `traversal` replaces them ([details](docs/integrating.md#read)).
-- Run `node deployment/update-identity-realm.mjs CONFIG` on an evaluation stack from an earlier release; it signs everyone out ([details](docs/operating.md#existing-evaluation-stacks)).
 
 ### Changes
 
@@ -61,7 +60,7 @@
 
 - Sign in to the CLI again at least every 8 hours; refreshing a token alone no longer extends a sign-in beyond that ([details](docs/operating.md#access-review-and-sessions)).
 - Have your provider ask for credentials at every Web and CLI sign-in, end sessions within 8 hours and deny offline tokens ([details](docs/operating.md#access-review-and-sessions), GHSA-4c6c-p584-69cf).
-- Run `deployment/require-fresh-sign-in.sh` on an evaluation stack from 0.3.0 to apply those settings; it signs everyone out ([details](docs/operating.md#existing-evaluation-stacks)).
+- Run `deployment/require-fresh-sign-in.sh` on an evaluation stack from 0.3.0 to apply those settings; it signs everyone out ([details](docs/operating.md#access-review-and-sessions)).
 - End a person's sessions at the identity provider before you disable and re-enable their account, or old tokens can work again ([details](docs/operating.md#ending-a-persons-access)).
 - Replace the evaluation owner's generated password if you never have; only new evaluation stacks ask for that at the first sign-in (GHSA-372h-7mw3-jfgm).
 - Let batches of small JSON changes slow to about 2.3 a second per principal after the first 1,024, and wait as `Retry-After` says ([details](docs/operating.md#change-budgets)).

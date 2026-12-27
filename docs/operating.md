@@ -559,11 +559,6 @@ valid again at the person's next sign-in, even after their ClaimGrind account wa
 An access token already issued stays usable until it expires, five minutes by Keycloak's default,
 unless the account was disabled in step 2.
 
-After an upgrade from 0.3.0, do not wait for access obtained before it to run out. End it for everyone:
-on an evaluation stack with the script below, elsewhere with steps 4 and 5 above and then by signing
-out all sessions of the realm. Browser sessions opened before the upgrade end within 8 hours of their
-sign-in.
-
 ### What the provider records
 
 ClaimGrind records no sign-in: who signed in, from where and with which factor is known only to the
@@ -611,34 +606,7 @@ operator (admin) events are switched on separately under **Realm settings**, **E
 has an expiry of its own. Leave `LOGIN_ERROR` out of the saved types unless you limit who can reach
 the provider.
 
-### Existing evaluation stacks
-
-A realm written by the current `configure-local.sh` already has these provider settings and has the
-owner replace the generated password at the first sign-in. The provider imports a realm only once, so
-update the realm of an evaluation stack that an earlier release set up:
-
-1. With the stack running, from the current source checkout, with your configuration directory for
-   `CONFIG`: `node deployment/update-identity-realm.mjs CONFIG`.
-   - It replaces the Web and CLI clients' sign-in flow if it differs, also where you changed it, and
-     withholds offline access from both clients. It limits the session maximum to 8 hours, keeping a
-     shorter one. Your other settings and all accounts stay as they are.
-   - It has the provider [record sign-ins and changes](#what-the-provider-records) for 90 days. Event
-     types and an expiry that you set stay. If events are already stored and never expire, it sets no
-     expiry, because that would delete the older ones, and says so.
-   - It reads the result back and then ends every session in the realm: people sign in again, and no
-     refresh or offline token from before works.
-   - It works through a temporary administration client, `claimgrind-setup-` and eight characters, and
-     prints that name first and its removal at the end. If it says that the update is not finished, or
-     the removal is missing because the run was stopped, earlier sign-ins still work: run it again once
-     the service is healthy. That finishes the update and removes every client in the `master` realm
-     with that prefix. Run it once at a time, because that includes the client of another run still in
-     progress.
-   - It stops before it changes the sign-in flow if a flow of your own has the name of one that it
-     needs, and names it. Rename yours first.
-2. Only for a stack set up by 0.3.0, which called the owner's generated password temporary but did not
-   have it replaced: sign in at `/realms/claimgrind/account` on the identity address and set a new
-   password under **Signing in**.
-   Treat the old one as exposed only if someone else could have read `owner-login.password`.
+### Token profile and clock
 
 This build admits the Keycloak token profile. Set the API audience on CLI and service access tokens.
 Set the signed access-token claim `claimgrind_principal` to `human` on the CLI client and to `service`

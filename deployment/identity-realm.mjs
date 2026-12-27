@@ -1,5 +1,4 @@
-// The evaluation identity realm, declared once. configure-local.sh writes it for the first import, and
-// update-identity-realm.mjs brings a realm from an earlier release to it.
+// The evaluation identity realm, declared once. configure-local.sh writes it for the first import.
 // Run directly, it reads the installation's values as JSON on standard input, so that no secret is an
 // argument, and prints the realm that Keycloak imports.
 import { readFileSync, realpathSync } from "node:fs";
@@ -9,80 +8,22 @@ export const realmName = "claimgrind";
 
 // As long as ClaimGrind honours one sign-in, in seconds. Until a session at the provider ends, a new
 // sign-in in the same browser also renews the sign-in time that its older tokens report.
-export const sessionMaximumSeconds = 28_800;
+const sessionMaximumSeconds = 28_800;
 
 // What the provider records about sign-ins: successful ones, their ends, changed and removed factors,
 // lockouts, and every change an operator makes, without its values. A failed sign-in needs no account,
 // so recording those would let anyone fill the database; Keycloak logs them instead.
-export const recordedEvents = [
+const recordedEvents = [
   "LOGIN",
   "LOGOUT",
   "UPDATE_CREDENTIAL",
   "REMOVE_CREDENTIAL",
   "USER_DISABLED_BY_TEMPORARY_LOCKOUT",
 ];
-export const eventRetentionSeconds = 90 * 86_400;
-
-// Keycloak keeps the two kinds of event apart, each with an expiry of its own.
-const eventKinds = {
-  "sign-in": {
-    enabled: "eventsEnabled",
-    expiry: (realm) => Number(realm.eventsExpiration ?? 0),
-    whole: {
-      eventsEnabled: true,
-      enabledEventTypes: recordedEvents,
-    },
-    expiring: { eventsExpiration: eventRetentionSeconds },
-  },
-  operator: {
-    enabled: "adminEventsEnabled",
-    expiry: (realm) => Number(realm.attributes?.adminEventsExpiration ?? 0),
-    whole: { adminEventsEnabled: true, adminEventsDetailsEnabled: false },
-    expiring: { attributes: { adminEventsExpiration: String(eventRetentionSeconds) } },
-  },
-};
-
-const recordedEventSettings = Object.values(eventKinds).reduce(
-  (settings, { whole, expiring }) => ({ ...settings, ...whole, ...expiring }),
-  {},
-);
-
-// What a live realm lacks of those settings, and what its operator should know. It adds and never takes
-// away: an operator's own event types and expiry stay, and no expiry is set that would delete events
-// already stored. `stored` says for each kind whether there are any.
-export const missingEventSettings = (realm, stored) => {
-  const change = {};
-  const warnings = [];
-  for (const [kind, { enabled, expiry, whole, expiring }] of Object.entries(eventKinds)) {
-    if (!realm[enabled]) Object.assign(change, whole);
-    if (expiry(realm) <= 0) {
-      if (realm[enabled] || stored[kind]) {
-        warnings.push(
-          `The realm keeps its ${kind} events for ever. Setting an expiry would delete the older ones, so this is left to you.`,
-        );
-      } else {
-        Object.assign(change, expiring);
-      }
-    }
-  }
-  // Keycloak reads an empty list as every type.
-  const types = realm.enabledEventTypes ?? [];
-  const every = realm.eventsEnabled && types.length === 0;
-  const lacking = recordedEvents.filter((type) => !types.includes(type));
-  if (!every && lacking.length > 0) change.enabledEventTypes = [...types, ...lacking];
-  else delete change.enabledEventTypes;
-  if (every || types.includes("LOGIN_ERROR")) {
-    warnings.push(
-      "The realm records failed sign-ins, which need no account, so anyone can fill the identity database. Remove LOGIN_ERROR from its event types unless you rely on it.",
-    );
-  }
-  // Keycloak replaces a realm's attributes as a whole.
-  if (change.attributes) change.attributes = { ...realm.attributes, ...change.attributes };
-  return { change, warnings };
-};
+const eventRetentionSeconds = 90 * 86_400;
 
 // The sign-in flow of both clients. A step names either Keycloak's authenticator or a nested flow.
-export const signInFlow = {
+const signInFlow = {
   alias: "claimgrind sign-in",
   description: "Password and second factor at every sign-in; never an existing session",
   steps: [
@@ -100,14 +41,6 @@ export const signInFlow = {
     },
   ],
 };
-
-export const signInClients = ["claimgrind-web", "claimgrind-cli"];
-
-// Its refresh tokens outlive the person's session at the provider. Keycloak offers it to every client
-// that does not list its scopes.
-export const refusedScope = "offline_access";
-
-export const stepPriority = (index) => (index + 1) * 10;
 
 const signInFlowId = "5f0f1d9e-6d0c-4c52-9a53-0e4c4a1d7f01";
 const signInScopes = {
@@ -128,7 +61,7 @@ const importedFlows = (flow, topLevel) => [
       ...(step.flow ? { flowAlias: step.flow.alias } : { authenticator: step.authenticator }),
       authenticatorFlow: step.flow !== undefined,
       requirement: step.requirement,
-      priority: stepPriority(index),
+      priority: (index + 1) * 10,
       userSetupAllowed: false,
     })),
   },
@@ -172,7 +105,12 @@ export const importedRealm = ({
   enabled: true,
   sslRequired: "all",
   ssoSessionMaxLifespan: sessionMaximumSeconds,
-  ...recordedEventSettings,
+  eventsEnabled: true,
+  eventsExpiration: eventRetentionSeconds,
+  enabledEventTypes: recordedEvents,
+  adminEventsEnabled: true,
+  adminEventsDetailsEnabled: false,
+  attributes: { adminEventsExpiration: String(eventRetentionSeconds) },
   loginWithEmailAllowed: false,
   displayName: "ClaimGrind",
   loginTheme: "claimgrind",

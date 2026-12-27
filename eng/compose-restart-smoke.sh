@@ -795,11 +795,6 @@ chmod 0644 "${build_source}/deployment/postgres-hba.conf" \
 chmod 0755 "${build_source}/deployment/postgres-roles.sh" "${build_source}/deployment/witness-roles.sh" \
   "${build_source}/deployment/identity-db-roles.sh"
 bash "${build_source}/deployment/configure-local.sh" "${config}" "Smoke owner" Etc/UTC "${web_port}" "${identity_port}"
-# The first import deletes the realm file; verify_prior_realm_updated needs it once more.
-(umask 077; docker run --rm --network none --user 0 --entrypoint cat \
-  --mount "type=bind,source=${config}/identity-import,target=/import,readonly" \
-  "${postgres_image}" /import/claimgrind.json >"${work}/realm.json")
-
 evaluation_project="$(sed -n 's/^CLAIMGRIND_COMPOSE_PROJECT=//p' "${config}/compose.env")"
 [[ "${evaluation_project}" =~ ^claimgrind-[a-f0-9]{16}$ ]]
 # Only remove tags that this invocation starts with unassigned.
@@ -1147,41 +1142,6 @@ identity_event_rows() {
   identity_database 'SELECT count(*) FROM event_entity'
 }
 
-# The live realm's session maximum in seconds, and how many sessions it holds, offline ones included.
-session_maximum() {
-  "${compose[@]}" exec -T identity-db psql -XwAt -h /var/run/postgresql -U postgres -d keycloak \
-    -c "SELECT sso_max_lifespan FROM realm WHERE name='claimgrind'"
-}
-
-realm_sessions() {
-  "${compose[@]}" exec -T identity-db psql -XwAt -h /var/run/postgresql -U postgres -d keycloak \
-    -c "SELECT count(*) FROM offline_user_session s JOIN realm r ON r.id=s.realm_id WHERE r.name='claimgrind'"
-}
-
-require_session_maximum() {
-  local actual
-  actual="$(session_maximum)"
-  if [[ "${actual}" != "$1" ]]; then
-    printf '%s has a session maximum of %s seconds, not %s.\n' "$2" "${actual}" "$1" >&2
-    return 1
-  fi
-}
-
-# Writes the live realm, without its people, to a private file. A second Keycloak process reads the
-# database; it needs a management port of its own.
-export_realm() {
-  # shellcheck disable=SC2016 # Expanded by the shell in the container.
-  (umask 077; "${compose[@]}" exec -T identity bash -c 'set -euo pipefail; umask 077
-    directory="$(mktemp -d /tmp/realm-export.XXXXXXXX)"; trap '"'"'rm -rf -- "${directory}"'"'"' EXIT
-    /opt/keycloak/bin/kc.sh --config-file=/etc/claimgrind-identity/keycloak.conf export --optimized \
-      --http-management-host=127.0.0.1 --http-management-port=9001 \
-      --realm claimgrind --users skip --dir "${directory}" >&2
-    cat "${directory}/claimgrind-realm.json"' >"$1" 2>"${work}/realm-export.log") || {
-    cat "${work}/realm-export.log" >&2
-    return 1
-  }
-}
-
 identity_events=(node "${build_source}/deployment/list-identity-events.mjs" "${config}")
 
 # The provider's record of the sign-ins above, read by the command that operators use. It must fail
@@ -1263,10 +1223,13 @@ verify_identity_events() {
   echo 'The provider records sign-ins and changed factors, no failed sign-in of an unknown name, and lists them escaped, bounded and by person.'
 }
 
-# Before the checks below remove the realm that the first import wrote.
-require_session_maximum 28800 "A new realm"
-export_realm "${work}/fresh-realm.json"
 verify_identity_events
+
+session_maximum="$(set -e; identity_database "SELECT sso_max_lifespan FROM realm WHERE name='claimgrind'")"
+if [[ "${session_maximum}" != 28800 ]]; then
+  printf 'A new realm has a session maximum of %s seconds, not 28800.\n' "${session_maximum}" >&2
+  exit 1
+fi
 
 # Last, because it discards the identity database: the realm file was consumed by the first
 # import, so an identity database lost under a kept configuration must keep the identity service,
@@ -1317,179 +1280,3 @@ verify_lost_realm_refused() {
 }
 
 verify_lost_realm_refused
-
-setup_clients() {
-  "${compose[@]}" exec -T identity-db psql -XwAt -h /var/run/postgresql -U postgres -d keycloak \
-    -c "SELECT count(*) FROM client WHERE client_id LIKE 'claimgrind-setup-%'"
-}
-
-# Only the run on a realm that records failed sign-ins warns, and of nothing else.
-require_update_warning() {
-  local expected=0 warned lines
-  if [[ "$1" == 3600 ]]; then expected=1; fi
-  warned="$(grep -c '^The realm records failed sign-ins' "$2" || true)"
-  lines="$(grep -c '' "$2" || true)"
-  if [[ "${warned}" != "${expected}" || "${lines}" != "${expected}" ]]; then
-    printf 'The realm update did not warn as expected:\n' >&2
-    cat "$2" >&2
-    return 1
-  fi
-}
-
-# update-identity-realm.mjs brings a live provider's realm to the one a first import writes. Start from
-# the realm as releases up to 0.3.0 wrote it, stop one run where it does most harm, with its
-# administration client created, and require the next run to finish the change and leave no such client.
-verify_prior_realm_updated() {
-  local prior="${work}/prior-owner" update="${build_source}/deployment/update-identity-realm.mjs"
-  local provider="https://identity.localhost:${identity_port}" interrupted status=0 left=0 run rows
-  mkdir -m 700 "${prior}"
-  python3 - "${work}/realm.json" "${prior}" <<'PYTHON'
-import json
-from pathlib import Path
-import sys
-
-realm = json.loads(Path(sys.argv[1]).read_bytes())
-prior = Path(sys.argv[2])
-del realm["ssoSessionMaxLifespan"]
-for key in ("eventsEnabled", "eventsExpiration", "enabledEventTypes", "adminEventsEnabled",
-            "adminEventsDetailsEnabled"):
-    del realm[key]
-# Setting the expiry of operator events must keep an attribute that an operator added.
-realm["attributes"] = {"operatorNote": "synthetic"}
-# An operator's own flow that has the name of a nested one of ours.
-realm["authenticationFlows"] = [{
-    "alias": "claimgrind second factor", "providerId": "basic-flow", "topLevel": True,
-    "builtIn": False, "authenticationExecutions": [],
-}]
-for client in realm["clients"]:
-    for key in ("authenticationFlowBindingOverrides", "defaultClientScopes", "optionalClientScopes"):
-        client.pop(key, None)
-(prior / "claimgrind.json").write_text(json.dumps(realm))
-login = prior / "owner-login.password"
-login.touch(mode=0o600)
-login.write_text(realm["users"][0]["credentials"][0]["value"] + "\n")
-PYTHON
-  "${compose[@]}" rm --stop --force identity identity-import identity-db >/dev/null
-  docker volume rm "${evaluation_project}_identity-data" >/dev/null
-  docker run --rm --network none --user 0 --entrypoint install \
-    --mount "type=bind,source=${prior},target=/prior,readonly" \
-    --mount "type=bind,source=${config}/identity-import,target=/import" \
-    "${postgres_image}" -o 1000 -g 1000 -m 600 /prior/claimgrind.json /import/claimgrind.json
-  "${compose[@]}" up --detach --wait --wait-timeout 300 identity >/dev/null
-  node "${build_source}/web/e2e/prior-realm-smoke.mjs" "${provider}" \
-    "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${prior}" reused
-  require_session_maximum 36000 "A realm from an earlier release"
-  left="$(realm_sessions)"
-  if [[ "${left}" == 0 ]]; then
-    printf 'The sign-in at the earlier realm left no session for the script to end.\n' >&2
-    return 1
-  fi
-
-  export_realm "${work}/prior-realm.json"
-  if python3 "${build_source}/eng/identity-realm-difference.py" "${work}/fresh-realm.json" \
-      "${work}/prior-realm.json" >"${work}/realm-difference.log"; then
-    printf 'The comparison found no difference between a new realm and one from an earlier release.\n' >&2
-    return 1
-  fi
-
-  if node "${update}" "${config}" >"${work}/refused.log" 2>&1 ||
-      ! grep -Fq 'already named: claimgrind second factor.' "${work}/refused.log" ||
-      ! grep -Fq 'The update is not finished, and earlier sign-ins still work.' "${work}/refused.log"; then
-    printf 'The realm update did not refuse a flow name that another flow has.\n' >&2
-    cat "${work}/refused.log" >&2
-    return 1
-  fi
-  "${compose[@]}" exec -T identity-db psql -XqwAt -h /var/run/postgresql -U postgres -d keycloak \
-    -c "DELETE FROM authentication_flow WHERE alias='claimgrind second factor'"
-  "${compose[@]}" restart identity >/dev/null
-  "${compose[@]}" up --detach --wait --wait-timeout 300 identity >/dev/null
-
-  node "${update}" "${config}" >"${work}/interrupted.log" 2>&1 &
-  interrupted=$!
-  for _ in $(seq 1 300); do
-    left="$(setup_clients)"
-    [[ "${left}" == 0 ]] || break
-    sleep 0.1
-  done
-  kill -KILL "${interrupted}"
-  wait "${interrupted}" || status=$?
-  left="$(setup_clients)"
-  if [[ "${status}" == 0 || "${left}" != 1 ]]; then
-    printf 'The interrupted run exited %s and left %s administration clients, not one.\n' "${status}" "${left}" >&2
-    return 1
-  fi
-
-  # The first run finishes the interrupted change. The second keeps a maximum the operator lowered, and
-  # events and an expiry they chose, and replaces a sign-in flow whose second factor is switched off
-  # (requirement 3).
-  for run in 28800 3600; do
-    if [[ "${run}" == 3600 ]]; then
-      "${compose[@]}" exec -T identity-db psql -XqwAt -h /var/run/postgresql -U postgres -d keycloak \
-        -c "UPDATE realm SET sso_max_lifespan=3600 WHERE name='claimgrind'" \
-        -c "UPDATE authentication_execution SET requirement=3 WHERE authenticator='auth-otp-form'
-            AND flow_id IN (SELECT id FROM authentication_flow WHERE alias='claimgrind second factor')" \
-        -c "UPDATE realm SET events_expiration=2592000 WHERE name='claimgrind'" \
-        -c "DELETE FROM realm_enabled_event_types WHERE value='LOGOUT'
-            AND realm_id=(SELECT id FROM realm WHERE name='claimgrind')" \
-        -c "INSERT INTO realm_enabled_event_types (realm_id, value)
-            SELECT id, 'LOGIN_ERROR' FROM realm WHERE name='claimgrind'"
-      "${compose[@]}" restart identity >/dev/null
-      "${compose[@]}" up --detach --wait --wait-timeout 300 identity >/dev/null
-    fi
-    node "${update}" "${config}" 2>"${work}/update-warnings.log"
-    require_update_warning "${run}" "${work}/update-warnings.log"
-    require_session_maximum "${run}" "The updated realm"
-    left="$(realm_sessions)"
-    if [[ "${left}" != 0 ]]; then
-      printf 'The realm update left %s sessions in the realm.\n' "${left}" >&2
-      return 1
-    fi
-    left="$(setup_clients)"
-    if [[ "${left}" != 0 ]]; then
-      printf 'The realm update left %s administration clients.\n' "${left}" >&2
-      return 1
-    fi
-    node "${build_source}/web/e2e/prior-realm-smoke.mjs" "${provider}" \
-      "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${prior}" fresh
-    export_realm "${work}/updated-realm.json"
-    python3 - "${work}/updated-realm.json" "${run}" <<'PYTHON'
-import json
-from pathlib import Path
-import sys
-
-path = Path(sys.argv[1])
-realm = json.loads(path.read_bytes())
-assert realm["attributes"].pop("operatorNote") == "synthetic", "The operator's attribute is gone."
-if sys.argv[2] == "3600":
-    # What the operator chose stays, and is not a difference.
-    assert realm["eventsExpiration"] == 2_592_000, "The operator's expiry is gone."
-    realm["enabledEventTypes"].remove("LOGIN_ERROR")
-    realm["ssoSessionMaxLifespan"] = 28_800
-    realm["eventsExpiration"] = 7_776_000
-path.write_text(json.dumps(realm))
-PYTHON
-    python3 "${build_source}/eng/identity-realm-difference.py" "${work}/fresh-realm.json" \
-      "${work}/updated-realm.json" || {
-      printf 'The updated realm differs from a new one.\n' >&2
-      return 1
-    }
-  done
-  # The updates changed the realm after they had switched the recording on, as an operator would.
-  "${identity_events[@]}" --limit 10000 >"${work}/operator-events.log"
-  if ! grep -Eq ' OPERATOR_[A-Z_]+ .*operatorClient="[^"]+".* changed="[^"]+"' "${work}/operator-events.log"; then
-    printf 'The event list shows no change by an operator.\n' >&2
-    cut -d ' ' -f 1,2 "${work}/operator-events.log" >&2
-    return 1
-  fi
-  # The control for the failed sign-ins above: this realm keeps them, as its operator chose.
-  left="$(identity_event_rows)"
-  node "${build_source}/web/e2e/failed-sign-ins-smoke.mjs" "${provider}" 3
-  rows="$(identity_event_rows)"
-  if (( rows != left + 3 )); then
-    printf 'A realm that records failed sign-ins did not record three of them.\n' >&2
-    return 1
-  fi
-  echo 'Once updated, a realm from an earlier release equals a new one: it asks for credentials at every sign-in, ends sessions within 8 hours, gives no offline tokens and holds no earlier session.'
-}
-
-verify_prior_realm_updated
