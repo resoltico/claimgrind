@@ -110,6 +110,7 @@ let host directory (database: PostgresFixture.Database) extraRoutes =
             (SessionKeys.admit directory)
             (KeyRingSeal(database.Cipher.SealKeyRing, database.Cipher.OpenKeyRing))
             (Uri "https://issuer.example/")
+            ClaimGrind.TestSupport.SyntheticMethod.accepted
             (TimeSpan.FromMinutes 30.)
             (RecordingStore(SessionStore(database.RuntimeSource, database.Installation)))
             builder.Services
@@ -122,6 +123,7 @@ let host directory (database: PostgresFixture.Database) extraRoutes =
                 ClientSecret = "synthetic-secret"
                 ApiAudience = "synthetic-api"
                 CliClientId = "synthetic-cli"
+                AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
                 ServiceClientIds = Set.singleton "service"
             }
             (TimeSpan.FromHours 8.)

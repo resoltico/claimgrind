@@ -88,6 +88,7 @@ module ContextScreen =
                     value "self" "label.accountName" Prominence.Primary (PresentedValue.Actor item)
                 ]
             | RequesterState.SignInRequired -> RequesterKind.SignInRequired, []
+            | RequesterState.SecondFactorRequired -> RequesterKind.SecondFactorRequired, []
             | RequesterState.FormerIdentity -> RequesterKind.FormerIdentity, []
             | (RequesterState.NotRegistered item | RequesterState.AccessPending item) as state ->
                 unregisteredKind state,
@@ -125,6 +126,7 @@ module ContextScreen =
            | RequesterState.Disabled _
            | RequesterState.AccessPending _
            | RequesterState.SignInRequired
+           | RequesterState.SecondFactorRequired
            | RequesterState.FormerIdentity
            | RequesterState.NotRegistered _ -> [])
 
@@ -246,6 +248,7 @@ module ContextScreen =
                 [],
                 []
             | RequesterState.SignInRequired -> RequesterKind.SignInRequired, [], [], []
+            | RequesterState.SecondFactorRequired -> RequesterKind.SecondFactorRequired, [], [], []
             | RequesterState.FormerIdentity -> RequesterKind.FormerIdentity, [], [], []
             | (RequesterState.NotRegistered item | RequesterState.AccessPending item) as state ->
                 unregisteredKind state,
@@ -281,6 +284,8 @@ module ContextScreen =
             | RequesterKind.Active -> None
             | RequesterKind.Disabled -> Some "label.accessDisabled"
             | RequesterKind.SignInRequired -> None
+            | RequesterKind.SecondFactorRequired ->
+                Some "requesterState.SECOND_FACTOR_REQUIRED.label"
             | RequesterKind.FormerIdentity -> Some "requesterState.FORMER_IDENTITY.label"
             | RequesterKind.NotRegistered -> None
             | _ -> Some "label.accessPending"
@@ -508,13 +513,14 @@ module ContextScreen =
                 ObservationBasis.Unavailable,
                 [],
                 []
-            | (RequesterState.NotRegistered _ | RequesterState.AccessPending _ | RequesterState.FormerIdentity | RequesterState.SignInRequired) as state ->
+            | (RequesterState.NotRegistered _ | RequesterState.AccessPending _ | RequesterState.FormerIdentity | RequesterState.SignInRequired | RequesterState.SecondFactorRequired) as state ->
                 {
                     TerminationScope = value.TerminationScope
                     AuthorityVersion = None
                     State =
                         match state with
                         | RequesterState.SignInRequired -> RequesterKind.SignInRequired
+                        | RequesterState.SecondFactorRequired -> RequesterKind.SecondFactorRequired
                         | RequesterState.FormerIdentity -> RequesterKind.FormerIdentity
                         | _ -> unregisteredKind state
                     InstallationId = None

@@ -29,6 +29,10 @@ type SecurityEvent =
     /// from the person accepted history records; requests by that person are refused. Reported once
     /// per person while the writer runs.
     | PersonDiverged
+    /// A person's sign-in stated no method the installation accepts and was refused before anyone
+    /// was looked up, so the event names nobody. Counted once for each browser sign-in and for each
+    /// request that carried such an access token.
+    | SecondFactorMissing
 
 /// Why the writer stopped trusting the identity provider's discovery or signing keys.
 [<RequireQualifiedAccess>]

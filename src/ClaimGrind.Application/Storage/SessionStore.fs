@@ -324,13 +324,11 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
 
                         let! instant = SessionRows.now connection token
 
-                        let! state = Credentials.current connection principal token
-
-                        let! proof =
+                        let! signIn =
                             task {
                                 match login with
                                 | None -> return None
-                                | Some(flow, proof) ->
+                                | Some(flow, signIn) ->
                                     let! rows =
                                         DatabaseSession.rows
                                             connection
@@ -353,22 +351,48 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                                                 "The browser sign-in flow is unavailable."
                                         )
 
-                                    return Some proof
+                                    return Some signIn
                             }
 
-                        let credential =
-                            Credentials.browser installation.InstallationId instant state proof
+                        // Whoever signed in without an accepted method gets one fixed answer, so
+                        // nothing about them is read.
+                        let! recovery, admission =
+                            task {
+                                match signIn with
+                                | Some(PersonSignIn.Unproven _) ->
+                                    let! recovery = Credentials.recoveryGeneration connection token
+
+                                    return recovery, BrowserAdmission.Unproven
+                                | Some(PersonSignIn.Proven _)
+                                | None ->
+                                    let! state = Credentials.current connection principal token
+
+                                    return
+                                        state.RecoveryGeneration,
+                                        signIn
+                                        |> Option.map PersonSignIn.authentication
+                                        |> Credentials.browser
+                                            installation.InstallationId
+                                            instant
+                                            state
+                                        |> BrowserAdmission.Proven
+                            }
 
                         let actor, generation =
-                            match credential with
-                            | BrowserCredential.StatusOnly -> None, None
-                            | BrowserCredential.Protected(_, _, actor, generation) ->
+                            match admission with
+                            | BrowserAdmission.Unproven
+                            | BrowserAdmission.Proven BrowserCredential.StatusOnly -> None, None
+                            | BrowserAdmission.Proven(BrowserCredential.Protected(_,
+                                                                                  _,
+                                                                                  actor,
+                                                                                  generation)) ->
                                 Some(ActorId.value actor), Some(Sequence.value generation)
 
                         // Completing the sign-in may take minutes; its lifetime runs from the
                         // authentication.
                         let authenticated =
-                            proof
+                            signIn
+                            |> Option.map PersonSignIn.authentication
                             |> Option.fold
                                 (fun earliest value -> min earliest value.AuthenticatedAt)
                                 instant
@@ -404,14 +428,14 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                                 KeyDigest = SessionRows.digest key
                                 PrincipalKey = PrincipalKey.naturalKey principal
                                 Installation = installation.InstallationId
-                                RecoveryGeneration = state.RecoveryGeneration
+                                RecoveryGeneration = recovery
                                 CredentialActor = actor
                                 CredentialGeneration = generation
                                 AbsoluteExpiry = deadline
                                 IdleSeconds = idle.TotalSeconds
                             }
 
-                        let payload = protect binding credential
+                        let payload = protect binding admission
                         SessionRows.admitPayload payload
 
                         let! _ =
@@ -422,7 +446,7 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                                     box binding.KeyDigest
                                     box binding.PrincipalKey
                                     box payload
-                                    box state.RecoveryGeneration
+                                    box recovery
                                     DatabaseSession.parameter actor
                                     DatabaseSession.parameter generation
                                     box instant

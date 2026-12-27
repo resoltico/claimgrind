@@ -295,7 +295,7 @@ module RemoteServiceCall =
 
     let private signInCause =
         function
-        | PreparationCause.Requester RequesterKind.SignInRequired
+        | PreparationCause.Requester(RequesterKind.SignInRequired | RequesterKind.SecondFactorRequired)
         | PreparationCause.LocalFailure CliFailure.AuthenticationFailed -> true
         | PreparationCause.HostFailure failure -> failure.Code = HostFailureCode.SessionRejected
         | _ -> false
@@ -308,13 +308,15 @@ module RemoteServiceCall =
         | FrameResult.Reply value ->
             match ServiceReply.value Api.context value with
             | Some(RepresentationReply.Data(Outcome.Succeeded {
-                                                                  Requester = RequesterState.SignInRequired
+                                                                  Requester = RequesterState.SignInRequired | RequesterState.SecondFactorRequired
                                                               })) -> true
             | Some(RepresentationReply.Human {
                                                  Outcome = HumanReadOutcome.Succeeded document
                                              }) ->
                 match document.Subject with
-                | DocumentSubject.Requester subject -> subject.State = RequesterKind.SignInRequired
+                | DocumentSubject.Requester subject ->
+                    subject.State = RequesterKind.SignInRequired
+                    || subject.State = RequesterKind.SecondFactorRequired
                 | _ -> false
             | _ -> false
         | _ -> false

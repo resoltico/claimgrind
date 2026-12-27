@@ -5834,6 +5834,16 @@
     "source": "6eaa28ff9e2f",
     "machineMade": true
   },
+  "requesterState.SECOND_FACTOR_REQUIRED.label": {
+    "text": "العامل الثاني مطلوب",
+    "source": "fac9928873cc",
+    "machineMade": true
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.meaning": {
+    "text": "سجّل الخروج، ثم ادخل باستخدام مفتاح مرور أو تطبيق مصادقة أو عامل ثانٍ آخر يقبله ClaimGrind. إذا كنت قد أعددت أحدها للتو، فسجّل الدخول مجددًا باستخدامه. وإذا لم يكن لديك أي منها، فاسأل أحد المسؤولين.",
+    "source": "c7f6ceb321c8",
+    "machineMade": true
+  },
   "requesterState.ACCESS_PENDING.label": {
     "text": "تم طلب الوصول",
     "source": "119387f35ffc",

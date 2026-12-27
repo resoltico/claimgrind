@@ -1971,6 +1971,14 @@
       "account"
     ]
   },
+  "requesterState.SECOND_FACTOR_REQUIRED.label": {
+    "text": "Second factor required",
+    "terms": []
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.meaning": {
+    "text": "Sign out, then sign in with a passkey, an authenticator app or another second factor that ClaimGrind accepts. If you have just set one up, sign in again with it. If you have none, ask an administrator.",
+    "terms": []
+  },
   "requesterState.FORMER_IDENTITY.label": {
     "text": "Sign-in identity replaced",
     "terms": [

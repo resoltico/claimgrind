@@ -5699,6 +5699,16 @@
     "source": "6eaa28ff9e2f",
     "machineMade": true
   },
+  "requesterState.SECOND_FACTOR_REQUIRED.label": {
+    "text": "需要第二重驗證",
+    "source": "fac9928873cc",
+    "machineMade": true
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.meaning": {
+    "text": "請登出，然後使用通行金鑰、驗證器應用程式或 ClaimGrind 接受的其他第二重驗證方式登入。如果您剛剛設定了其中一種，請用它重新登入。如果您沒有，請聯絡管理員。",
+    "source": "c7f6ceb321c8",
+    "machineMade": true
+  },
   "requesterState.ACCESS_PENDING.label": {
     "text": "已申請存取權限",
     "source": "119387f35ffc",

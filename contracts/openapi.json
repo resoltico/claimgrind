@@ -28353,7 +28353,8 @@
               "NOT_REGISTERED",
               "ACCESS_PENDING",
               "FORMER_IDENTITY",
-              "SIGN_IN_REQUIRED"
+              "SIGN_IN_REQUIRED",
+              "SECOND_FACTOR_REQUIRED"
             ]
           }
         },
@@ -29183,7 +29184,8 @@
               "NOT_REGISTERED",
               "ACCESS_PENDING",
               "FORMER_IDENTITY",
-              "SIGN_IN_REQUIRED"
+              "SIGN_IN_REQUIRED",
+              "SECOND_FACTOR_REQUIRED"
             ]
           },
           "installationId": {
@@ -37663,7 +37665,8 @@
               "NOT_REGISTERED",
               "ACCESS_PENDING",
               "FORMER_IDENTITY",
-              "SIGN_IN_REQUIRED"
+              "SIGN_IN_REQUIRED",
+              "SECOND_FACTOR_REQUIRED"
             ]
           }
         },
@@ -38686,7 +38689,8 @@
                 "NOT_REGISTERED",
                 "ACCESS_PENDING",
                 "FORMER_IDENTITY",
-                "SIGN_IN_REQUIRED"
+                "SIGN_IN_REQUIRED",
+                "SECOND_FACTOR_REQUIRED"
               ]
             },
             "minItems": 0,
@@ -42415,6 +42419,9 @@
           },
           {
             "$ref": "#/components/schemas/RequesterState.SIGN_IN_REQUIRED"
+          },
+          {
+            "$ref": "#/components/schemas/RequesterState.SECOND_FACTOR_REQUIRED"
           }
         ],
         "discriminator": {
@@ -42426,7 +42433,8 @@
             "NOT_REGISTERED": "#/components/schemas/RequesterState.NOT_REGISTERED",
             "ACCESS_PENDING": "#/components/schemas/RequesterState.ACCESS_PENDING",
             "FORMER_IDENTITY": "#/components/schemas/RequesterState.FORMER_IDENTITY",
-            "SIGN_IN_REQUIRED": "#/components/schemas/RequesterState.SIGN_IN_REQUIRED"
+            "SIGN_IN_REQUIRED": "#/components/schemas/RequesterState.SIGN_IN_REQUIRED",
+            "SECOND_FACTOR_REQUIRED": "#/components/schemas/RequesterState.SECOND_FACTOR_REQUIRED"
           }
         }
       },
@@ -42670,6 +42678,18 @@
           "installationId",
           "businessDate",
           "timeZone"
+        ]
+      },
+      "RequesterState.SECOND_FACTOR_REQUIRED": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "SECOND_FACTOR_REQUIRED"
+          }
+        },
+        "required": [
+          "kind"
         ]
       },
       "RequesterState.SIGN_IN_REQUIRED": {
@@ -43576,7 +43596,8 @@
               "NOT_REGISTERED",
               "ACCESS_PENDING",
               "FORMER_IDENTITY",
-              "SIGN_IN_REQUIRED"
+              "SIGN_IN_REQUIRED",
+              "SECOND_FACTOR_REQUIRED"
             ]
           }
         },

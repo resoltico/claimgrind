@@ -179,6 +179,7 @@ CLAIMGRIND_OIDC_CLIENT_SECRET_FILE=/etc/claimgrind/runtime/client.secret
 CLAIMGRIND_OIDC_API_AUDIENCE=claimgrind-api
 CLAIMGRIND_OIDC_CLI_CLIENT_ID=claimgrind-cli
 CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS=claimgrind-service
+CLAIMGRIND_OIDC_ACCEPTED_AMR=passkey,otp
 CLAIMGRIND_OIDC_CA_CERT_FILE=/etc/claimgrind/runtime/ca.pem
 ENV
 # Escape dotenv syntax and interpolation while retaining the exact host path.

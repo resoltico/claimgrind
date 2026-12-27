@@ -31,6 +31,8 @@ module internal BrowserTicket =
     let idTokenProperty = "ClaimGrind.IdToken"
     let private issueProperty = "ClaimGrind.BrowserIssued"
     let private authenticationProperty = "ClaimGrind.BrowserAuthenticated"
+    let private provenProperty = "ClaimGrind.BrowserProven"
+    let private methodsProperty = "ClaimGrind.AcceptedMethods"
 
     let private startProperty = "ClaimGrind.BrowserSignInStarted"
 
@@ -51,14 +53,29 @@ module internal BrowserTicket =
             | _ -> None
         | _ -> None
 
-    let recordProof (properties: AuthenticationProperties) (proof: HumanAuthentication) =
+    let recordSignIn (properties: AuthenticationProperties) signIn =
+        let proof = PersonSignIn.authentication signIn
+
         let seconds (instant: DateTimeOffset) =
             instant.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)
 
         properties.Items[issueProperty] <- seconds proof.IssuedAt
         properties.Items[authenticationProperty] <- seconds proof.AuthenticatedAt
 
-    let takeProof (properties: AuthenticationProperties) =
+        properties.Items[provenProperty] <-
+            match signIn with
+            | PersonSignIn.Proven _ -> "proven"
+            | PersonSignIn.Unproven _ -> "unproven"
+
+    let takeSignIn (properties: AuthenticationProperties) =
+        let judged =
+            match properties.Items.TryGetValue provenProperty with
+            | true, "proven" -> Some PersonSignIn.Proven
+            | true, "unproven" -> Some PersonSignIn.Unproven
+            | _ -> None
+
+        properties.Items.Remove provenProperty |> ignore
+
         let take key =
             match properties.Items.TryGetValue key with
             | true, NonNull value ->
@@ -70,14 +87,26 @@ module internal BrowserTicket =
                 | _ -> None
             | _ -> None
 
-        match take issueProperty, take authenticationProperty with
-        | Some issued, Some authenticated ->
-            Some
-                {
-                    IssuedAt = issued
-                    AuthenticatedAt = authenticated
-                }
+        match judged, take issueProperty, take authenticationProperty with
+        | Some judged, Some issued, Some authenticated ->
+            Some(
+                judged
+                    {
+                        IssuedAt = issued
+                        AuthenticatedAt = authenticated
+                    }
+            )
         | _ -> None
+
+    /// The accepted methods a session was opened under, inside the sealed ticket.
+    let recordMethods (properties: AuthenticationProperties) methods =
+        properties.Items[methodsProperty] <- AcceptedMethods.canonical methods
+
+    let openedUnder methods (properties: AuthenticationProperties) =
+        match properties.Items.TryGetValue methodsProperty with
+        | true, NonNull value ->
+            String.Equals(value, AcceptedMethods.canonical methods, StringComparison.Ordinal)
+        | _ -> false
 
     let private credentialProperty = "ClaimGrind.BrowserCredential"
     let private requestScope = obj ()
@@ -91,11 +120,15 @@ module internal BrowserTicket =
         | true, (:? string as value) -> value
         | _ -> ""
 
-    let bind (properties: AuthenticationProperties) credential =
+    let bind (properties: AuthenticationProperties) admission =
         properties.Items[credentialProperty] <-
-            match credential with
-            | BrowserCredential.StatusOnly -> "status"
-            | BrowserCredential.Protected(installation, recovery, actor, generation) ->
+            match admission with
+            | BrowserAdmission.Unproven -> "unproven"
+            | BrowserAdmission.Proven BrowserCredential.StatusOnly -> "status"
+            | BrowserAdmission.Proven(BrowserCredential.Protected(installation,
+                                                                  recovery,
+                                                                  actor,
+                                                                  generation)) ->
                 String.Join(
                     "/",
                     installation.ToString("D"),
@@ -104,9 +137,10 @@ module internal BrowserTicket =
                     (Sequence.value generation).ToString(CultureInfo.InvariantCulture)
                 )
 
-    let credential (properties: AuthenticationProperties) =
+    let admission (properties: AuthenticationProperties) =
         match properties.Items.TryGetValue credentialProperty with
-        | true, "status" -> Some BrowserCredential.StatusOnly
+        | true, "unproven" -> Some BrowserAdmission.Unproven
+        | true, "status" -> Some(BrowserAdmission.Proven BrowserCredential.StatusOnly)
         | true, NonNull value ->
             match value.Split '/' with
             | [| installation; recovery; actor; generation |] ->
@@ -119,7 +153,9 @@ module internal BrowserTicket =
                 | (true, installation), (true, recovery), (true, actor), (true, generation) ->
                     match ActorId.create actor, Sequence.create generation with
                     | Some actor, Some generation ->
-                        Some(BrowserCredential.Protected(installation, recovery, actor, generation))
+                        BrowserCredential.Protected(installation, recovery, actor, generation)
+                        |> BrowserAdmission.Proven
+                        |> Some
                     | _ -> None
                 | _ -> None
             | _ -> None
@@ -137,6 +173,7 @@ type internal BrowserAntiforgeryScope() =
 type internal OidcTicketStore
     (
         issuer: Uri,
+        methods: AcceptedMethods,
         idle: TimeSpan,
         absolute: TimeSpan,
         storage: ISessionStore,
@@ -193,25 +230,28 @@ type internal OidcTicketStore
         |> Result.map AuthenticatedPrincipals.key
         |> Result.defaultWith (fun _ -> raise (InvalidDataException "Invalid session principal."))
 
-    /// The ticket's own credential must state the facts its row carries.
-    let describes (binding: SessionBinding) credential =
-        match credential with
-        | Some BrowserCredential.StatusOnly ->
+    /// The ticket's own admission must state the facts its row carries.
+    let describes (binding: SessionBinding) admission =
+        match admission with
+        | Some(BrowserAdmission.Unproven | BrowserAdmission.Proven BrowserCredential.StatusOnly) ->
             binding.CredentialActor.IsNone && binding.CredentialGeneration.IsNone
-        | Some(BrowserCredential.Protected(installation, recovery, actor, generation)) ->
+        | Some(BrowserAdmission.Proven(BrowserCredential.Protected(installation,
+                                                                   recovery,
+                                                                   actor,
+                                                                   generation))) ->
             installation = binding.Installation
             && recovery = binding.RecoveryGeneration
             && Some(ActorId.value actor) = binding.CredentialActor
             && Some(Sequence.value generation) = binding.CredentialGeneration
         | None -> false
 
-    let associated expected credential binding bytes =
+    let associated expected admission binding bytes =
         try
             decode binding bytes
             |> Option.exists (fun ticket ->
                 PrincipalKey.naturalKey (principal ticket) = expected
-                && (BrowserTicket.credential ticket.Properties) = credential
-                && describes binding credential)
+                && (BrowserTicket.admission ticket.Properties) = admission
+                && describes binding admission)
         with
         | :? CryptographicException
         | :? InvalidDataException
@@ -226,17 +266,18 @@ type internal OidcTicketStore
                 match ticket.Properties.Items.TryGetValue BrowserTicket.flowProperty with
                 | true, NonNull raw ->
                     match
-                        Guid.TryParseExact(raw, "D"), BrowserTicket.takeProof ticket.Properties
+                        Guid.TryParseExact(raw, "D"), BrowserTicket.takeSignIn ticket.Properties
                     with
-                    | (true, flow), Some proof -> Some(flow, proof)
+                    | (true, flow), Some signIn -> Some(flow, signIn)
                     | _ -> raise (BrowserSignInRejectedException())
                 | _ when ticket.Properties.Items.ContainsKey BrowserTicket.idTokenProperty ->
                     raise (BrowserSignInRejectedException())
                 | _ -> None
 
-            let seal binding credential =
+            let seal binding admission =
                 ticket.Properties.Items.Remove BrowserTicket.flowProperty |> ignore
-                BrowserTicket.bind ticket.Properties credential
+                BrowserTicket.bind ticket.Properties admission
+                BrowserTicket.recordMethods ticket.Properties methods
                 protect binding ticket
 
             let expiry = ticket.Properties.ExpiresUtc |> Option.ofNullable
@@ -268,7 +309,7 @@ type internal OidcTicketStore
                         (fun binding -> protect binding ticket),
                         associated
                             (PrincipalKey.naturalKey (principal ticket))
-                            (BrowserTicket.credential ticket.Properties),
+                            (BrowserTicket.admission ticket.Properties),
                         token
                     )
 
@@ -290,9 +331,20 @@ type internal OidcTicketStore
                         match decode stored.Binding stored.Payload with
                         | Some ticket when
                             PrincipalKey.naturalKey (principal ticket) = stored.Binding.PrincipalKey
-                            && describes stored.Binding (BrowserTicket.credential ticket.Properties)
+                            && describes stored.Binding (BrowserTicket.admission ticket.Properties)
                             ->
-                            return (ticket: AuthenticationTicket | null)
+                            if BrowserTicket.openedUnder methods ticket.Properties then
+                                return (ticket: AuthenticationTicket | null)
+                            else
+                                let! changes =
+                                    storage.Remove(
+                                        key,
+                                        SessionEndReason.AcceptedMethodsChanged,
+                                        token
+                                    )
+
+                                WebMetrics.sessionChanges changes
+                                return null
                         | _ ->
                             let! changes = storage.Remove(key, SessionEndReason.Invalid, token)
                             WebMetrics.sessionChanges changes

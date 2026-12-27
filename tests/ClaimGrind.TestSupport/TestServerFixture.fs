@@ -43,6 +43,7 @@ let oidc =
         ClientSecret = "synthetic"
         ApiAudience = "api"
         CliClientId = "cli"
+        AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
         ServiceClientIds = Set.singleton "service"
     }
 
@@ -172,6 +173,7 @@ let private services (builder: WebApplicationBuilder) sessions =
                         options.SessionStore <-
                             OidcTicketStore(
                                 oidc.Issuer,
+                                ClaimGrind.TestSupport.SyntheticMethod.accepted,
                                 TimeSpan.FromMinutes 30.,
                                 TimeSpan.FromHours 8.,
                                 storage,
@@ -258,6 +260,7 @@ let private login
                 identity.AddClaim(Claim(name, context.Request.Query[name].ToString()))
 
         let properties = AuthenticationProperties()
+        let unproven = context.Request.Query.ContainsKey "unproven"
 
         let cookies =
             context.RequestServices
@@ -270,13 +273,17 @@ let private login
             // Framework-only test cookies carry an explicit fixture-selected proof.
             BrowserTicket.bind
                 properties
-                (credentialFor
-                 |> Option.map (fun select -> select subject)
-                 |> Option.defaultValue BrowserCredential.StatusOnly)
+                (if unproven then
+                     BrowserAdmission.Unproven
+                 else
+                     credentialFor
+                     |> Option.map (fun select -> select subject)
+                     |> Option.defaultValue BrowserCredential.StatusOnly
+                     |> BrowserAdmission.Proven)
 
             properties.Items[AuthMiddleware.idTokenProperty] <- "synthetic-logout-hint"
 
-        if context.Request.Query.ContainsKey "protected" then
+        if storage.IsSome && (unproven || context.Request.Query.ContainsKey "protected") then
             let store =
                 storage
                 |> Option.defaultWith (fun () ->
@@ -286,12 +293,15 @@ let private login
             let now = DateTimeOffset.UtcNow
             properties.Items[BrowserTicket.flowProperty] <- flow.ToString("D")
 
-            BrowserTicket.recordProof
-                properties
-                {
-                    IssuedAt = now
-                    AuthenticatedAt = now
-                }
+            {
+                IssuedAt = now
+                AuthenticatedAt = now
+            }
+            |> (if unproven then
+                    PersonSignIn.Unproven
+                else
+                    PersonSignIn.Proven)
+            |> BrowserTicket.recordSignIn properties
 
         do!
             context.SignInAsync(
@@ -459,6 +469,9 @@ type Host
     do client.BaseAddress <- origin
     member _.Client = client
     member _.AssetsDirectory = assets
+
+    /// The cookies a browser would send, for a request a test builds itself.
+    member _.Cookies = cookies |> Map.toList |> List.map snd |> String.concat "; "
     member _.Services = application.Services
     member _.HandlerStub = facade
     member _.Log = sink.ToString()
@@ -466,7 +479,7 @@ type Host
     member _.ClearLog() =
         sink.GetStringBuilder().Clear() |> ignore
 
-    member _.SendResponse
+    member this.SendResponse
         (
             method: HttpMethod,
             path: string,
@@ -478,11 +491,7 @@ type Host
             use request = new HttpRequestMessage(method, path)
             request.Headers.Host <- origin.Authority
 
-            request.Headers.TryAddWithoutValidation(
-                "Cookie",
-                cookies |> Map.toList |> List.map snd |> String.concat "; "
-            )
-            |> ignore
+            request.Headers.TryAddWithoutValidation("Cookie", this.Cookies) |> ignore
 
             for name, value in headers do
                 request.Headers.TryAddWithoutValidation(name, value) |> ignore

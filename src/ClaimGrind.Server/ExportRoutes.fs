@@ -96,14 +96,24 @@ module internal ExportRoutes =
             else
                 match! ApiRoutes.admit configuration context with
                 | Error reason -> return RouteSupport.gateFailure context reason
-                | Ok principal ->
+                | Ok signedIn ->
                     match! selection context with
                     | Error result -> return result
                     | Ok selection ->
-                        match ApiRoutes.installationBinding context with
-                        | None ->
+                        match ApiRoutes.installationBinding context, signedIn with
+                        | None, _ ->
                             return RouteSupport.hostFailure context HostFailureReason.InputInvalid
-                        | Some installation ->
+                        | Some _, SignedIn.Unproven _ ->
+                            return
+                                RouteSupport.actorReply
+                                    (failureReply (
+                                        ExportFailure.Rejected(
+                                            HumanReplies.transferRejection
+                                                Service.Disclosure.unprovenRefusal
+                                        )
+                                    ))
+                                    context
+                        | Some installation, SignedIn.Proven principal ->
                             let window = window |> Result.defaultValue None
                             let principalKey = AuthenticatedPrincipals.key principal
 

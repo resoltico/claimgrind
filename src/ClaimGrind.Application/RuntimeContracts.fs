@@ -118,6 +118,8 @@ type SessionEndReason =
     | Logout
     | Expired
     | Invalid
+    /// The session was opened under another list of accepted sign-in methods, or before there was one.
+    | AcceptedMethodsChanged
 
 /// Committed operational changes are returned to the host that owns session telemetry.
 type SessionChanges<'value> =
@@ -135,6 +137,18 @@ type HumanAuthentication =
         AuthenticatedAt: DateTimeOffset
     }
 
+/// A person's validated sign-in, and whether it stated a method the installation accepts.
+[<RequireQualifiedAccess>]
+type PersonSignIn =
+    | Proven of HumanAuthentication
+    | Unproven of HumanAuthentication
+
+module PersonSignIn =
+    let authentication =
+        function
+        | PersonSignIn.Proven value
+        | PersonSignIn.Unproven value -> value
+
 [<RequireQualifiedAccess>]
 type BrowserCredential =
     | StatusOnly
@@ -143,6 +157,13 @@ type BrowserCredential =
         recoveryGeneration: Guid *
         actor: ActorId *
         generation: Sequence
+
+/// What a browser session was opened with. An unproven sign-in is no credential, so no
+/// application service can be made from it.
+[<RequireQualifiedAccess>]
+type BrowserAdmission =
+    | Proven of BrowserCredential
+    | Unproven
 
 /// The transport supplies these facts only after validating its own credential.
 [<RequireQualifiedAccess>]
@@ -243,8 +264,8 @@ type ISessionStore =
 
     abstract Create:
         PrincipalKey *
-        (Guid * HumanAuthentication) option *
-        (SessionBinding -> BrowserCredential -> byte array) *
+        (Guid * PersonSignIn) option *
+        (SessionBinding -> BrowserAdmission -> byte array) *
         DateTimeOffset option *
         TimeSpan *
         TimeSpan *

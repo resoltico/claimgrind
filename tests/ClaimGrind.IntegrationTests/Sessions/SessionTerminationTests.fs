@@ -334,10 +334,11 @@ let private creationCut (database: PostgresFixture.Database) =
         let now = DateTimeOffset.UtcNow
 
         let proof =
-            {
-                IssuedAt = now
-                AuthenticatedAt = now
-            }
+            PersonSignIn.Proven
+                {
+                    IssuedAt = now
+                    AuthenticatedAt = now
+                }
 
         let complete (store: ISessionStore) id =
             store.Create(
@@ -400,10 +401,11 @@ let private heldLedgerHead (database: PostgresFixture.Database) =
                 actor,
                 Some(
                     flow,
-                    {
-                        IssuedAt = now
-                        AuthenticatedAt = now
-                    }
+                    PersonSignIn.Proven
+                        {
+                            IssuedAt = now
+                            AuthenticatedAt = now
+                        }
                 ),
                 (fun _ _ -> [| 1uy |]),
                 None,
@@ -437,10 +439,11 @@ let private lifetimeFromAuthentication (database: PostgresFixture.Database) =
                 principal "slow-callback",
                 Some(
                     flow,
-                    {
-                        IssuedAt = DateTimeOffset.UtcNow
-                        AuthenticatedAt = authenticated
-                    }
+                    PersonSignIn.Proven
+                        {
+                            IssuedAt = DateTimeOffset.UtcNow
+                            AuthenticatedAt = authenticated
+                        }
                 ),
                 (fun _ _ -> [| 1uy |]),
                 None,
@@ -479,14 +482,15 @@ let private staleStatusOnly (database: PostgresFixture.Database) =
                 human,
                 Some(
                     flow,
-                    {
-                        IssuedAt = now
-                        AuthenticatedAt = now
-                    }
+                    PersonSignIn.Proven
+                        {
+                            IssuedAt = now
+                            AuthenticatedAt = now
+                        }
                 ),
-                (fun _ credential ->
-                    match credential with
-                    | BrowserCredential.Protected _ ->
+                (fun _ admission ->
+                    match admission with
+                    | BrowserAdmission.Proven(BrowserCredential.Protected _ as credential) ->
                         evidence <- Some credential
                         [| 1uy |]
                     | _ -> failtest "The positive control requires an actual protected ticket"),

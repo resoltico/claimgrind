@@ -49,7 +49,11 @@ module internal ApiRoutes =
                  | Representation.Human -> Service.Disclosure.activity
                  | Representation.Data -> Service.Disclosure.timeline)
         | ActorEndpoint.Query QueryTaskId.Context ->
-            Route.protectedRead Api.context ContextScreen.document Service.Disclosure.context
+            Route.protectedReply
+                Api.context
+                (fun _ -> Service.Disclosure.unprovenContext ())
+                (fun _ -> HumanReplies.read ContextScreen.document)
+                Service.Disclosure.context
         | ActorEndpoint.Query QueryTaskId.CaseGet ->
             Route.protectedRead Api.caseGet HumanCaseDocument.ofCore Service.Disclosure.get
         | ActorEndpoint.Query QueryTaskId.CaseParties ->
@@ -77,7 +81,7 @@ module internal ApiRoutes =
         | ActorEndpoint.Query QueryTaskId.OperationGet ->
             Route.protectedReply
                 Api.operationGet
-                Service.Disclosure.unavailableLookup
+                Service.Disclosure.unprovenLookup
                 (fun _ reply -> HumanReplies.lookup reply)
                 Service.Disclosure.operationGet
         | ActorEndpoint.Query QueryTaskId.PeopleList ->
@@ -112,25 +116,25 @@ module internal ApiRoutes =
         | ActorEndpoint.Command CommandTaskId.TerminateOwnSessions ->
             Route.protectedReply
                 Api.terminateOwnSessions
-                (fun _ -> Service.Disclosure.unavailableTermination ())
+                (fun _ -> Service.Disclosure.unprovenTermination ())
                 (fun _ -> HumanReplies.sessionTermination)
                 Service.Disclosure.terminateOwnSessions
         | ActorEndpoint.Command CommandTaskId.TerminatePersonSessions ->
             Route.protectedReply
                 Api.terminatePersonSessions
-                (fun _ -> Service.Disclosure.unavailableTermination ())
+                (fun _ -> Service.Disclosure.unprovenTermination ())
                 (fun _ -> HumanReplies.sessionTermination)
                 Service.Disclosure.terminatePersonSessions
         | ActorEndpoint.Operation OperationEndpoint.Preview ->
             Route.protectedReply
                 Api.operationPreview
-                Service.Disclosure.unavailablePreview
+                Service.Disclosure.unprovenPreview
                 HumanReplies.previewSubmission
                 Service.Disclosure.previewSubmission
         | ActorEndpoint.Operation OperationEndpoint.Execute ->
             Route.protectedReply
                 Api.operationExecute
-                Service.Disclosure.unavailableExecute
+                Service.Disclosure.unprovenExecute
                 (fun _ reply -> HumanReplies.execute reply)
                 Service.Disclosure.executeSubmission
 
@@ -191,10 +195,10 @@ module internal ApiRoutes =
 
     let internal admitPrincipal (context: HttpContext) principal =
         let tags = context.RequestServices.GetRequiredService<PrincipalTagger>()
-        RequestLog.principal (tags.Tag(AuthenticatedPrincipals.key principal)) context
+        RequestLog.principal (tags.Tag(SignedIn.key principal)) context
         let requests = context.RequestServices.GetRequiredService<InFlightRequests>()
 
-        match requests.TryAcquire(AuthenticatedPrincipals.key principal) with
+        match requests.TryAcquire(SignedIn.key principal) with
         | Some lease ->
             context.Response.RegisterForDispose lease
             Ok principal
@@ -301,13 +305,27 @@ module internal ApiRoutes =
             | Ok representation ->
                 match! admit configuration context with
                 | Error reason -> return RouteSupport.gateFailure context reason
-                | Ok principal ->
-                    match! input handler context with
-                    | Error result -> return result
-                    | Ok(prepared, requestBytes) ->
-                        prepared.OperationId
-                        |> Option.iter (fun id -> RequestLog.operation id context)
+                | Ok signedIn ->
+                    let! received = input handler context
 
+                    received
+                    |> Result.iter (fun (prepared, _) ->
+                        prepared.OperationId
+                        |> Option.iter (fun id -> RequestLog.operation id context))
+
+                    match received, signedIn with
+                    | Error result, _ -> return result
+                    // Answered before anything about the person, or the installation, is read.
+                    | Ok(prepared, _), SignedIn.Unproven _ ->
+                        let! reply =
+                            prepared.Invoke
+                                representation
+                                RouteRequester.Unproven
+                                context.RequestAborted
+                                ignore
+
+                        return RouteSupport.actorReply reply context
+                    | Ok(prepared, requestBytes), SignedIn.Proven principal ->
                         let admission =
                             context.RequestServices.GetRequiredService<PrincipalAdmission>()
 
@@ -410,7 +428,7 @@ module internal ApiRoutes =
                                                     let! reply =
                                                         prepared.Invoke
                                                             representation
-                                                            (Some core)
+                                                            (RouteRequester.Proven core)
                                                             cancellation
                                                             (fun () ->
                                                                 RouteSupport.markCompleted context)

@@ -67,6 +67,7 @@ let private qualify
                 ClientSecret = text "webClientSecret"
                 ApiAudience = text "apiAudience"
                 CliClientId = text "publicClientId"
+                AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
                 ServiceClientIds = set [ text "serviceClientId"; text "secondServiceClientId" ]
             }
 

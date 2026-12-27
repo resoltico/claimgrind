@@ -5699,6 +5699,16 @@
     "source": "6eaa28ff9e2f",
     "machineMade": true
   },
+  "requesterState.SECOND_FACTOR_REQUIRED.label": {
+    "text": "需要第二重验证",
+    "source": "fac9928873cc",
+    "machineMade": true
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.meaning": {
+    "text": "请退出登录，然后使用通行密钥、身份验证器应用或 ClaimGrind 接受的其他第二重验证方式登录。如果您刚刚设置了其中一种，请用它重新登录。如果您没有，请联系管理员。",
+    "source": "c7f6ceb321c8",
+    "machineMade": true
+  },
   "requesterState.ACCESS_PENDING.label": {
     "text": "已申请访问权限",
     "source": "119387f35ffc",

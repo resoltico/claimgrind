@@ -224,6 +224,7 @@ let private csrf () =
                 ClientSecret = "synthetic-client-secret"
                 ApiAudience = "claimgrind-api"
                 CliClientId = "claimgrind-cli"
+                AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
                 ServiceClientIds = Set.singleton "service"
             }
 
@@ -245,7 +246,11 @@ let private csrf () =
                     let scheme = "Cookies"
                     let identity = ClaimsIdentity([ Claim("sub", "synthetic-upload") ], scheme)
                     let properties = AuthenticationProperties()
-                    BrowserTicket.bind properties BrowserCredential.StatusOnly
+
+                    BrowserTicket.bind
+                        properties
+                        (BrowserAdmission.Proven BrowserCredential.StatusOnly)
+
                     let ticket = AuthenticationTicket(ClaimsPrincipal identity, properties, scheme)
                     Task.FromResult(AuthenticateResult.Success ticket)
 
@@ -993,6 +998,7 @@ let private maximumKestrelFrame () =
                                     Claim("claimgrind_principal", "human")
                                     Claim("iat", "1800000000", ClaimValueTypes.Integer64)
                                     Claim("auth_time", "1800000000", ClaimValueTypes.Integer64)
+                                    ClaimGrind.TestSupport.SyntheticMethod.claim ()
                                 ],
                                 scheme
                             )

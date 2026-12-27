@@ -109,7 +109,11 @@ let private mappedExamples () =
             let prepared = (ApiRoutes.route actorEndpoint).Prepare input |> admitted
 
             let! reply =
-                prepared.Invoke Representation.Data (Some actor) CancellationToken.None ignore
+                prepared.Invoke
+                    Representation.Data
+                    (ClaimGrind.Server.RouteRequester.Proven actor)
+                    CancellationToken.None
+                    ignore
                 |> Async.AwaitTask
 
             Api.admitOutput endpoint reply.Wire |> admitted |> ignore

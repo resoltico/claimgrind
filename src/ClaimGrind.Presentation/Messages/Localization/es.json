@@ -5699,6 +5699,16 @@
     "source": "6eaa28ff9e2f",
     "machineMade": true
   },
+  "requesterState.SECOND_FACTOR_REQUIRED.label": {
+    "text": "Se requiere un segundo factor",
+    "source": "fac9928873cc",
+    "machineMade": true
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.meaning": {
+    "text": "Cierra la sesión y vuelve a iniciarla con una llave de acceso, una aplicación de autenticación u otro segundo factor que ClaimGrind acepte. Si acabas de configurar uno, inicia sesión de nuevo con él. Si no tienes ninguno, consulta a un administrador.",
+    "source": "c7f6ceb321c8",
+    "machineMade": true
+  },
   "requesterState.ACCESS_PENDING.label": {
     "text": "Acceso solicitado",
     "source": "119387f35ffc",

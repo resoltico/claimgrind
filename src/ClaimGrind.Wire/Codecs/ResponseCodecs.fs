@@ -507,6 +507,9 @@ module ResponseCodecs =
                 unitVariant
                     (RequesterKind.token RequesterKind.SignInRequired)
                     RequesterState.SignInRequired
+                unitVariant
+                    (RequesterKind.token RequesterKind.SecondFactorRequired)
+                    RequesterState.SecondFactorRequired
             ]
 
     let terminationScope =

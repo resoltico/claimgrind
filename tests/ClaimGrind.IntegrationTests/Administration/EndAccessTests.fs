@@ -109,13 +109,17 @@ let private browserSession (database: PostgresFixture.Database) principal =
                 principal,
                 Some(
                     flow,
-                    {
-                        IssuedAt = now
-                        AuthenticatedAt = now
-                    }
+                    PersonSignIn.Proven
+                        {
+                            IssuedAt = now
+                            AuthenticatedAt = now
+                        }
                 ),
-                (fun _ credential ->
-                    evidence <- Some credential
+                (fun _ admission ->
+                    match admission with
+                    | BrowserAdmission.Proven credential -> evidence <- Some credential
+                    | BrowserAdmission.Unproven -> failtest "The sign-in is proven"
+
                     [| 1uy |]),
                 None,
                 TimeSpan.FromMinutes 30.,

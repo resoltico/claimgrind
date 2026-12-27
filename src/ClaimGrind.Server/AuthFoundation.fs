@@ -164,25 +164,41 @@ module PrincipalIdentity =
                 Some(DateTimeOffset.FromUnixTimeSeconds seconds)
             | _ -> None)
 
-    let private humanProof identity =
+    /// The methods the provider states. A validated token presents each text element of the claim as
+    /// a claim of its own, and a lone text like a list of one; anything else is not text.
+    let private statedMethods (identity: ClaimsIdentity) =
+        identity.Claims
+        |> Seq.filter (fun claim ->
+            String.Equals(claim.Type, "amr", StringComparison.Ordinal)
+            && claim.ValueType = ClaimValueTypes.String)
+        |> Seq.map _.Value
+
+    /// The one place that decides whether a person's sign-in is proven, for the browser's ID token
+    /// and the command line's access token alike.
+    let private personSignIn accepted identity =
         match instant "iat" identity, instant "auth_time" identity with
         | Some issued, Some authenticated when authenticated <= issued ->
-            Some
+            let authentication =
                 {
                     IssuedAt = issued
                     AuthenticatedAt = authenticated
                 }
+
+            if AcceptedMethods.provenBy (statedMethods identity) accepted then
+                Some(PersonSignIn.Proven authentication)
+            else
+                Some(PersonSignIn.Unproven authentication)
         | _ -> None
 
-    let browserAuthentication principal =
+    let browserSignIn accepted principal =
         authenticatedIdentity principal
         |> Option.bind (fun identity ->
             if singleClaim "typ" identity = Some "ID" then
-                humanProof identity
+                personSignIn accepted identity
             else
                 None)
 
-    let fromAccessToken issuer cliClient serviceClients principal =
+    let fromAccessToken issuer cliClient serviceClients accepted principal =
         match authenticatedIdentity principal with
         | None -> Error AuthenticationFailure.PrincipalUnauthenticated
         | Some identity ->
@@ -191,6 +207,7 @@ module PrincipalIdentity =
                 |> Result.map (
                     AuthenticatedPrincipals.withClaims (claims identity)
                     >> AuthenticatedPrincipals.withCredential proof
+                    >> SignedIn.Proven
                 )
 
             match
@@ -199,9 +216,12 @@ module PrincipalIdentity =
                 singleClaim "claimgrind_principal" identity
             with
             | Some "Bearer", Some client, Some "human" when client = cliClient ->
-                match singleClaim "sub" identity, humanProof identity with
-                | Some subject, Some proof ->
+                match singleClaim "sub" identity, personSignIn accepted identity with
+                | Some subject, Some(PersonSignIn.Proven proof) ->
                     admit (human issuer subject) (VerifiedCredential.HumanBearer proof)
+                | Some subject, Some(PersonSignIn.Unproven _) ->
+                    human issuer subject
+                    |> Result.map (AuthenticatedPrincipals.key >> SignedIn.Unproven)
                 | _ -> Error AuthenticationFailure.PrincipalInvalid
             | Some "Bearer", Some client, Some "service" when Set.contains client serviceClients ->
                 match instant "iat" identity with

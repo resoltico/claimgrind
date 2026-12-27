@@ -28,6 +28,7 @@ let private ticket subject =
 let private adapter (database: PostgresFixture.Database) provider =
     OidcTicketStore(
         issuer,
+        ClaimGrind.TestSupport.SyntheticMethod.accepted,
         TimeSpan.FromMinutes 30.,
         TimeSpan.FromHours 8.,
         SessionStore(database.RuntimeSource, database.Installation),

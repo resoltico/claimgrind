@@ -205,6 +205,7 @@ module SessionKeys =
         (directory: DirectoryInfo)
         (keyRing: KeyRingSeal)
         issuer
+        methods
         idle
         (sessions: ISessionStore)
         (services: IServiceCollection)
@@ -228,6 +229,7 @@ module SessionKeys =
                     options.SessionStore <-
                         OidcTicketStore(
                             issuer,
+                            methods,
                             idle,
                             options.ExpireTimeSpan,
                             sessions,

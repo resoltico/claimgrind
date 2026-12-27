@@ -89,11 +89,12 @@ let private configureAntiforgery
     directory
     keyRing
     issuer
+    methods
     idle
     sessions
     (services: IServiceCollection)
     =
-    SessionKeys.configure directory keyRing issuer idle sessions services
+    SessionKeys.configure directory keyRing issuer methods idle sessions services
 
     services.AddAntiforgery(fun options ->
         options.HeaderName <- RequestGate.antiforgeryHeader
@@ -160,6 +161,7 @@ let internal configuredBuilder
         configuration.KeyRingDirectory
         (KeyRingSeal(runtime.SealKeyRing, runtime.OpenKeyRing))
         oidc.Issuer
+        oidc.AcceptedMethods
         configuration.SessionIdle
         runtime.Sessions
         builder.Services

@@ -121,6 +121,7 @@ let private webEnvironment
             "CLAIMGRIND_OIDC_API_AUDIENCE", "api"
             "CLAIMGRIND_OIDC_CLI_CLIENT_ID", "cli"
             "CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS", "service,second-service"
+            "CLAIMGRIND_OIDC_ACCEPTED_AMR", SyntheticMethod.Name
             "CLAIMGRIND_OIDC_CA_CERT_FILE",
             FixtureFiles.text directory "identity.pem" (identity.Root.ExportCertificatePem())
         ] do

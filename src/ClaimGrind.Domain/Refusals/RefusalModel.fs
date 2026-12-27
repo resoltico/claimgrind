@@ -121,6 +121,8 @@ type RequesterKind =
     | AccessPending
     | FormerIdentity
     | SignInRequired
+    /// The sign-in stated no method this installation accepts, so nobody was looked up.
+    | SecondFactorRequired
 
 module RequesterKind =
     let vocabulary =

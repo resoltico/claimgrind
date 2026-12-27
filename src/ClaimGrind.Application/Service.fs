@@ -505,23 +505,36 @@ module Service =
 
     /// This transport port only binds inputs. Query producers must supply release evidence.
     module Disclosure =
-        let unavailableRead () =
-            DisclosureReads.safeOutcome (Outcome.Failed CoreFault.StoreUnavailable)
+        /// The one answer to a sign-in that stated no accepted method. It is made without a
+        /// service, so it can depend on nothing about the person.
+        let unprovenRefusal =
+            Refusal.Access(AccessRefusal.RequesterNotActive RequesterKind.SecondFactorRequired)
 
-        let unavailableLookup (input: OperationLookup) =
-            DisclosureReads.lookup input.OperationId (unavailableRead ())
+        let unprovenRead () =
+            DisclosureReads.safeOutcome (Outcome.Rejected unprovenRefusal)
 
-        let unavailablePreview (input: OperationSubmission) =
-            DisclosureReads.preview input.OperationId (unavailableRead ())
+        let unprovenContext () =
+            DisclosureReads.safeContext (
+                Outcome.Succeeded
+                    {
+                        ContextReply.Requester = RequesterState.SecondFactorRequired
+                        TerminationScope = None
+                        SignInRetryAt = None
+                    }
+            )
 
-        let unavailableExecute (input: OperationSubmission) =
-            DisclosureReads.safeExecute (ExecuteResult.Failed CoreFault.StoreUnavailable)
+        let unprovenLookup (input: OperationLookup) =
+            DisclosureReads.lookup input.OperationId (unprovenRead ())
+
+        let unprovenPreview (input: OperationSubmission) =
+            DisclosureReads.preview input.OperationId (unprovenRead ())
+
+        let unprovenExecute (input: OperationSubmission) =
+            DisclosureReads.safeExecute (ExecuteResult.Rejected unprovenRefusal)
             |> DisclosureReads.execute input.OperationId
 
-        let unavailableTermination () =
-            DisclosureReads.safeTermination (
-                SessionTerminationResult.Failed CoreFault.StoreUnavailable
-            )
+        let unprovenTermination () =
+            DisclosureReads.safeTermination (SessionTerminationResult.Rejected unprovenRefusal)
 
         let context services () token =
             RequesterContextQueries.context services token

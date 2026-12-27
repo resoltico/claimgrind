@@ -32,6 +32,7 @@ module RequesterAction =
     let forState =
         function
         | RequesterKind.SignInRequired
+        | RequesterKind.SecondFactorRequired
         | RequesterKind.FormerIdentity -> RequesterAction.SignIn
         | RequesterKind.NotRegistered -> RequesterAction.RequestAccess
         | RequesterKind.AccessPending -> RequesterAction.WaitForAccess

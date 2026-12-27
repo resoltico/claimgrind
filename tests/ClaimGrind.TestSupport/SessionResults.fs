@@ -39,10 +39,10 @@ let stored payload =
     }
 
 /// What a storage fake keeps when the adapter seals a status-only ticket for a principal.
-let statusTicket principal (protect: SessionBinding -> BrowserCredential -> byte array) =
+let statusTicket principal (protect: SessionBinding -> BrowserAdmission -> byte array) =
     {
         StoredSessionTicket.Binding = binding principal
-        Payload = protect (binding principal) BrowserCredential.StatusOnly
+        Payload = protect (binding principal) (BrowserAdmission.Proven BrowserCredential.StatusOnly)
     }
 
 let payload (pending: Task<SessionChanges<StoredSessionTicket option>>) =

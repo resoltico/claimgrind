@@ -90,6 +90,7 @@ let private configured action =
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_API_AUDIENCE", "api")
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_CLI_CLIENT_ID", "cli")
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS", "automation")
+        Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_ACCEPTED_AMR", "passkey,otp")
 
         Environment.SetEnvironmentVariable(
             "CLAIMGRIND_WRITER_SOCKET",
@@ -137,6 +138,7 @@ let private catalogue () =
                 "CLAIMGRIND_OIDC_API_AUDIENCE"
                 "CLAIMGRIND_OIDC_CLI_CLIENT_ID"
                 "CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS"
+                "CLAIMGRIND_OIDC_ACCEPTED_AMR"
                 "CLAIMGRIND_OIDC_CA_CERT_FILE"
                 "CLAIMGRIND_WEB_PROBE_CA_CERT_FILE"
                 "CLAIMGRIND_METRICS_STATSD_HOST"
@@ -456,6 +458,32 @@ let private individualOidcSetting () =
         with WebConfigurationException [ WebStartupProblem.MissingSetting WebSetting.OidcApiAudience ] ->
             ())
 
+let private acceptedMethodsSetting () =
+    configured (fun _ _ ->
+        let problems (value: string | null) =
+            Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_ACCEPTED_AMR", value)
+
+            try
+                let configuration = load ()
+                use _resources = Configuration.ownResources configuration
+                []
+            with WebConfigurationException problems ->
+                problems
+
+        Expect.isEmpty (problems "otp,passkey") "The control starts"
+
+        match problems null with
+        | [ WebStartupProblem.MissingSetting WebSetting.OidcAcceptedAmr ] -> ()
+        | other -> failtestf "The writer does not start without the setting, got %A" other
+
+        for value in [ " "; "passkey,"; "otp,otp" ] do
+            Expect.isNonEmpty (problems value) $"The writer does not start with '{value}'"
+
+        match problems "passkey,PWD" with
+        | [ WebStartupProblem.OidcMethodInsufficient("pwd", MethodShortcoming.KnowledgeOnly) ] ->
+            ()
+        | other -> failtestf "The refused value and its reason are named, got %A" other)
+
 /// The front's settings name no storage login, key, key ring or identity secret, so the
 /// internet-facing process cannot be configured with one.
 let private frontHoldsNoSecret () =
@@ -549,6 +577,9 @@ let tests =
         "host configuration"
         [
             testCase "one invalid OIDC setting names only that setting" individualOidcSetting
+            testCase
+                "the writer starts only with methods that prove a second factor"
+                acceptedMethodsSetting
             testCase "the front reads no storage, key or identity secret" frontHoldsNoSecret
             testCase
                 "the writer admits one exact unprivileged peer and an absolute socket"

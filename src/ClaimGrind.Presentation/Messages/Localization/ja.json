@@ -5699,6 +5699,16 @@
     "source": "6eaa28ff9e2f",
     "machineMade": true
   },
+  "requesterState.SECOND_FACTOR_REQUIRED.label": {
+    "text": "第 2 要素が必要です",
+    "source": "fac9928873cc",
+    "machineMade": true
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.meaning": {
+    "text": "サインアウトしてから、パスキー、認証アプリ、または ClaimGrind が受け付ける別の第 2 要素でサインインしてください。設定したばかりの場合は、それを使ってもう一度サインインしてください。お持ちでない場合は、管理者に問い合わせてください。",
+    "source": "c7f6ceb321c8",
+    "machineMade": true
+  },
   "requesterState.ACCESS_PENDING.label": {
     "text": "アクセス申請済み",
     "source": "119387f35ffc",

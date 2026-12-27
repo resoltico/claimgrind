@@ -78,7 +78,13 @@ let private everyReview () =
 
                 let ask () =
                     task {
-                        let! reply = prepared.Invoke Representation.Human (Some owner) token ignore
+                        let! reply =
+                            prepared.Invoke
+                                Representation.Human
+                                (ClaimGrind.Server.RouteRequester.Proven owner)
+                                token
+                                ignore
+
                         return reply.Wire
                     }
 

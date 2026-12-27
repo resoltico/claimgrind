@@ -81,6 +81,17 @@ module internal AttachmentRoutes =
                         |> Result.mapError (fun _ -> HostFailureReason.InputInvalid)
         }
 
+    /// The answer to a sign-in that stated no accepted method, in the shape the transfer expects.
+    let private unprovenReply representation context input =
+        match input with
+        | Upload(submission, _) ->
+            RequestLog.operation submission.OperationId context
+            uploadReply representation (Service.Disclosure.unprovenExecute submission)
+        | Read _ ->
+            HumanReplies.transferRejection Service.Disclosure.unprovenRefusal
+            |> AttachmentTransferFailure.Rejected
+            |> failure
+
     let private invoke
         transfer
         representation
@@ -185,8 +196,8 @@ module internal AttachmentRoutes =
                         send (
                             RouteSupport.hostFailure context HostFailureReason.InstallationMismatch
                         )
-                | Ok principal ->
-                    let identity = AuthenticatedPrincipals.key principal
+                | Ok signedIn ->
+                    let identity = SignedIn.key signedIn
 
                     let transferAdmission =
                         context.RequestServices.GetRequiredService<AttachmentTransferAdmission>()
@@ -279,48 +290,64 @@ module internal AttachmentRoutes =
 
                                     let! outcome =
                                         task {
-                                            match!
+                                            let acquire () =
                                                 admission.Acquire(
                                                     identity,
                                                     workload,
                                                     deadline.Token
                                                 )
-                                            with
-                                            | None ->
+
+                                            match signedIn with
+                                            | SignedIn.Unproven _ ->
                                                 return
-                                                    Ok(
-                                                        Error(
-                                                            RouteSupport.hostFailure
-                                                                context
-                                                                HostFailureReason.RateLimited
-                                                        )
+                                                    charge input
+                                                    |> Result.map (fun () ->
+                                                        unprovenReply representation context input)
+                                                    |> Result.mapError (
+                                                        RouteSupport.rateLimitedFor context
                                                     )
-                                            | Some provider ->
-                                                use _provider = provider
+                                                    |> Ok
+                                            | SignedIn.Proven principal ->
+                                                match! acquire () with
+                                                | None ->
+                                                    return
+                                                        Ok(
+                                                            Error(
+                                                                RouteSupport.hostFailure
+                                                                    context
+                                                                    HostFailureReason.RateLimited
+                                                            )
+                                                        )
+                                                | Some provider ->
+                                                    use _provider = provider
 
-                                                return!
-                                                    withActor identity deadline.Token (fun core ->
-                                                        let core =
-                                                            AuthenticatedPrincipals.serviceContext
-                                                                principal
-                                                                core
+                                                    return!
+                                                        withActor
+                                                            identity
+                                                            deadline.Token
+                                                            (fun core ->
+                                                                let core =
+                                                                    AuthenticatedPrincipals
+                                                                        .serviceContext
+                                                                        principal
+                                                                        core
 
-                                                        match charge input with
-                                                        | Error seconds ->
-                                                            RouteSupport.rateLimitedFor
-                                                                context
-                                                                seconds
-                                                            |> Error
-                                                            |> Task.FromResult
-                                                        | Ok() ->
-                                                            invoke
-                                                                transfer
-                                                                representation
-                                                                installation
-                                                                input
-                                                                core
-                                                                context
-                                                                deadline.Token)
+                                                                match charge input with
+                                                                | Error seconds ->
+                                                                    RouteSupport.rateLimitedFor
+                                                                        context
+                                                                        seconds
+                                                                    |> Error
+                                                                    |> Task.FromResult
+                                                                | Ok() ->
+                                                                    invoke
+                                                                        transfer
+                                                                        representation
+                                                                        installation
+                                                                        input
+                                                                        core
+                                                                        context
+                                                                        deadline.Token)
                                         }
 
                                     match outcome with

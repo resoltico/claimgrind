@@ -93,6 +93,7 @@ let private accessTokenIdentity () =
                     )
                     Claim("iat", "1800000000", ClaimValueTypes.Integer64)
                     Claim("auth_time", "1800000000", ClaimValueTypes.Integer64)
+                    ClaimGrind.TestSupport.SyntheticMethod.claim ()
                 ],
                 "verified-bearer"
             )
@@ -103,8 +104,9 @@ let private accessTokenIdentity () =
             issuer
             "claimgrind-cli"
             (Set.singleton "claimgrind-service")
+            ClaimGrind.TestSupport.SyntheticMethod.accepted
             (principal client subject)
-        |> Result.map AuthenticatedPrincipals.key
+        |> Result.map SignedIn.key
 
     Expect.equal
         (classify "claimgrind-cli" "person-1")
@@ -121,6 +123,11 @@ let private accessTokenIdentity () =
     Expect.isError
         (classify "another-service" "service-subject")
         "An unlisted client cannot use the service profile"
+
+let private proven =
+    function
+    | SignedIn.Proven principal -> principal
+    | SignedIn.Unproven _ -> failtest "The synthetic method is accepted"
 
 let private emailHintVerification () =
     let issuer = Uri("https://issuer.example.test/realms/claimgrind")
@@ -142,6 +149,7 @@ let private emailHintVerification () =
                 Claim("claimgrind_principal", "human")
                 Claim("iat", "1800000000", ClaimValueTypes.Integer64)
                 Claim("auth_time", "1800000000", ClaimValueTypes.Integer64)
+                ClaimGrind.TestSupport.SyntheticMethod.claim ()
                 Claim("email", "requester@example.test")
             ]
             @ verified
@@ -155,6 +163,8 @@ let private emailHintVerification () =
                     issuer
                     "claimgrind-cli"
                     (Set.singleton "claimgrind-service")
+                    ClaimGrind.TestSupport.SyntheticMethod.accepted
+                >> Result.map proven
             ] do
             let result =
                 authenticate principal
@@ -172,6 +182,7 @@ let private middlewareConfiguration () =
         ClientSecret = "synthetic-secret"
         ApiAudience = "claimgrind-api"
         CliClientId = "claimgrind-cli"
+        AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
         ServiceClientIds = Set.singleton "service"
     }
 

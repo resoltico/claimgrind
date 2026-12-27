@@ -215,7 +215,8 @@ module internal DisclosureReads =
             | RequesterState.NotRegistered _
             | RequesterState.AccessPending _
             | RequesterState.FormerIdentity
-            | RequesterState.SignInRequired -> Released outcome
+            | RequesterState.SignInRequired
+            | RequesterState.SecondFactorRequired -> Released outcome
             | RequesterState.Active _
             | RequesterState.NoRoles _
             | RequesterState.Disabled _ -> safeOutcome outcome

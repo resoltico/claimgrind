@@ -29,12 +29,14 @@ let private bearer claims =
             Claim("claimgrind_principal", profile)
             Claim("iat", "1800000000", ClaimValueTypes.Integer64)
             Claim("auth_time", "1800000000", ClaimValueTypes.Integer64)
+            ClaimGrind.TestSupport.SyntheticMethod.claim ()
         ]
 
     PrincipalIdentity.fromAccessToken
         issuer
         "cli"
         (set [ "service-a"; "service-b" ])
+        ClaimGrind.TestSupport.SyntheticMethod.accepted
         (principal (claims @ evidence))
 
 let private ambiguousClaims () =
@@ -73,7 +75,7 @@ let private exactClaimNames () =
         ]
 
     Expect.equal
-        (bearer exact |> Result.map AuthenticatedPrincipals.key)
+        (bearer exact |> Result.map SignedIn.key)
         (PrincipalKey.human issuer.AbsoluteUri "human"
          |> Result.mapError (fun _ -> AuthenticationFailure.PrincipalInvalid))
         "Distinct extensions cannot replace exact identity claims"
@@ -81,7 +83,7 @@ let private exactClaimNames () =
 let private clientClaims () =
     for claims in [ [ Claim("azp", "cli"); Claim("client_id", "cli"); Claim("sub", "human") ] ] do
         Expect.equal
-            (bearer claims |> Result.map AuthenticatedPrincipals.key)
+            (bearer claims |> Result.map SignedIn.key)
             (PrincipalIdentity.human issuer "human" |> Result.map AuthenticatedPrincipals.key)
             "Matching client claims select the CLI human"
 
@@ -96,7 +98,7 @@ let private clientClaims () =
         Expect.isError (bearer claims) "Conflicting duplicate blank and absent clients refuse"
 
     Expect.equal
-        (bearer [ Claim("azp", "service-a") ] |> Result.map AuthenticatedPrincipals.key)
+        (bearer [ Claim("azp", "service-a") ] |> Result.map SignedIn.key)
         (PrincipalIdentity.service issuer "service-a"
          |> Result.map AuthenticatedPrincipals.key)
         "Client credentials need no human subject"
@@ -120,7 +122,12 @@ let private multipleIdentities () =
     let combined = ClaimsPrincipal(identities)
 
     Expect.isError
-        (PrincipalIdentity.fromAccessToken issuer "cli" (Set.singleton "service-a") combined)
+        (PrincipalIdentity.fromAccessToken
+            issuer
+            "cli"
+            (Set.singleton "service-a")
+            ClaimGrind.TestSupport.SyntheticMethod.accepted
+            combined)
         "A composite principal has no single actor identity"
 
     Expect.isError
@@ -182,6 +189,9 @@ let private boundedHints () =
         bearer ([ Claim("azp", "cli"); Claim("sub", "human") ] @ extra)
         |> Result.defaultWith (fun error ->
             failtestf "Identity remains valid independently of optional hints: %A" error)
+        |> function
+            | SignedIn.Proven principal -> principal
+            | SignedIn.Unproven _ -> failtest "The synthetic method is accepted"
 
     let text = String.replicate 200 "😀"
 
@@ -246,10 +256,15 @@ let private providerProof () =
                 Claim("sub", "human")
                 Claim("iat", "1800000020", issuedType)
                 Claim("auth_time", "1800000010", ClaimValueTypes.Integer64)
+                ClaimGrind.TestSupport.SyntheticMethod.claim ()
             ]
 
     let classify =
-        PrincipalIdentity.fromAccessToken issuer "cli" (Set.singleton "service-a")
+        PrincipalIdentity.fromAccessToken
+            issuer
+            "cli"
+            (Set.singleton "service-a")
+            ClaimGrind.TestSupport.SyntheticMethod.accepted
 
     Expect.isOk
         (classify (signed "Bearer" "human" "cli" ClaimValueTypes.Integer64))

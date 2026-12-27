@@ -90,8 +90,11 @@ let private dispatch () =
             let before = reads
 
             let reply =
-                prepared.Invoke representation (Some service) token (fun () ->
-                    completed <- completed + 1)
+                prepared.Invoke
+                    representation
+                    (ClaimGrind.Server.RouteRequester.Proven service)
+                    token
+                    (fun () -> completed <- completed + 1)
                 |> sync
 
             Expect.equal reads (before + 1) "One authorized read transaction per representation"
@@ -133,7 +136,12 @@ let private dispatch () =
             let before = reads
 
             let reply =
-                preparedPreview.Invoke representation (Some service) token ignore |> sync
+                preparedPreview.Invoke
+                    representation
+                    (ClaimGrind.Server.RouteRequester.Proven service)
+                    token
+                    ignore
+                |> sync
 
             Expect.equal reads (before + 1) "Preview selects representation after one current read"
             Expect.equal writes beforeWrites "Preview appends nothing"
@@ -153,7 +161,15 @@ let private dispatch () =
             LedgerAdministration.head database.AdminSource database.MasterKey token |> sync
 
         let before = head ()
-        let human = prepared.Invoke Representation.Human (Some service) token ignore |> sync
+
+        let human =
+            prepared.Invoke
+                Representation.Human
+                (ClaimGrind.Server.RouteRequester.Proven service)
+                token
+                ignore
+            |> sync
+
         Expect.equal writes (beforeWrites + 1) "Exactly one write dispatch for HUMAN"
         Expect.equal (outcome human.Wire) (JsonValue.String "ACCEPTED") "First dispatch accepts"
         let acceptedHead = head ()
@@ -163,7 +179,14 @@ let private dispatch () =
             (Sequence.successor before.Position.Sequence)
             "Acceptance advances one operation root"
 
-        let data = prepared.Invoke Representation.Data (Some service) token ignore |> sync
+        let data =
+            prepared.Invoke
+                Representation.Data
+                (ClaimGrind.Server.RouteRequester.Proven service)
+                token
+                ignore
+            |> sync
+
         Expect.equal writes (beforeWrites + 2) "DATA exact retry is one replay dispatch"
 
         Expect.equal
@@ -188,7 +211,12 @@ let private dispatch () =
             |> Result.defaultWith (fun error -> failtestf "%A" error)
 
         let conflict =
-            changed.Invoke Representation.Data (Some service) token ignore |> sync
+            changed.Invoke
+                Representation.Data
+                (ClaimGrind.Server.RouteRequester.Proven service)
+                token
+                ignore
+            |> sync
 
         Expect.equal
             (outcome conflict.Wire)
@@ -204,17 +232,24 @@ let private dispatch () =
             "Conflict is semantic, not duplicate append refusal"
 
         Expect.equal (head ()).Position acceptedHead.Position "Conflict appends nothing"
-        let unavailable = prepared.Invoke Representation.Human None token ignore |> sync
+
+        let unproven =
+            prepared.Invoke
+                Representation.Human
+                ClaimGrind.Server.RouteRequester.Unproven
+                token
+                ignore
+            |> sync
 
         Expect.equal
-            (memberValue "representation" unavailable.Wire)
+            (memberValue "representation" unproven.Wire)
             (JsonValue.String "HUMAN")
-            "Closed runtime keeps channel"
+            "An unproven sign-in keeps the channel"
 
         Expect.equal
-            (outcome unavailable.Wire)
-            (JsonValue.String "FAILED")
-            "No canned success when runtime is absent"
+            (outcome unproven.Wire)
+            (JsonValue.String "REJECTED")
+            "An unproven sign-in learns nothing of the accepted change"
 
         let lookup = ApiRoutes.route (ActorEndpoint.Query QueryTaskId.OperationGet)
 
@@ -228,7 +263,13 @@ let private dispatch () =
             |> Result.defaultWith (fun error -> failtestf "%A" error)
 
         for representation in [ Representation.Human; Representation.Data ] do
-            let reply = lookup.Invoke representation (Some service) token ignore |> sync
+            let reply =
+                lookup.Invoke
+                    representation
+                    (ClaimGrind.Server.RouteRequester.Proven service)
+                    token
+                    ignore
+                |> sync
 
             Expect.equal
                 (outcome reply.Wire)

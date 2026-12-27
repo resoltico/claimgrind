@@ -27,6 +27,7 @@ let private configuration =
         ClientSecret = "synthetic-client-secret"
         ApiAudience = "claimgrind-api"
         CliClientId = "claimgrind-cli"
+        AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
         ServiceClientIds = Set.singleton "claimgrind-service"
     }
 
@@ -58,7 +59,7 @@ let private authenticated claims =
 let private authenticatedBrowser claims =
     let principal = ClaimsPrincipal(ClaimsIdentity(claims, "synthetic-authentication"))
     let properties = AuthenticationProperties()
-    BrowserTicket.bind properties BrowserCredential.StatusOnly
+    BrowserTicket.bind properties (BrowserAdmission.Proven BrowserCredential.StatusOnly)
 
     AuthenticateResult.Success(
         AuthenticationTicket(principal, properties, "synthetic-authentication")
@@ -73,6 +74,7 @@ let private servicePrincipal client subject =
             Claim("claimgrind_principal", if client = "claimgrind-cli" then "human" else "service")
             Claim("iat", "1800000000", ClaimValueTypes.Integer64)
             Claim("auth_time", "1800000000", ClaimValueTypes.Integer64)
+            ClaimGrind.TestSupport.SyntheticMethod.claim ()
         ]
 
 let private withAuthentication result action =
@@ -138,7 +140,7 @@ let private bearerIdentity () =
             with
             | Ok actual, Ok expected ->
                 Expect.equal
-                    (AuthenticatedPrincipals.key actual)
+                    (SignedIn.key actual)
                     (AuthenticatedPrincipals.key expected)
                     "A verified service bearer binds its client identity"
             | _ -> failtest "A verified service bearer must select its client identity"
@@ -152,7 +154,7 @@ let private bearerIdentity () =
         match actorPost request, PrincipalIdentity.human configuration.Issuer "person-1" with
         | Ok actual, Ok expected ->
             Expect.equal
-                (AuthenticatedPrincipals.key actual)
+                (SignedIn.key actual)
                 (AuthenticatedPrincipals.key expected)
                 "A verified interactive bearer binds its human subject"
         | _ -> failtest "A verified interactive bearer must select its human subject"
@@ -214,9 +216,11 @@ let private browserIdentity () =
         | Ok actual, Ok expected ->
             Expect.equal
                 actual
-                (AuthenticatedPrincipals.withCredential
-                    (VerifiedCredential.Browser BrowserCredential.StatusOnly)
-                    expected)
+                (expected
+                 |> AuthenticatedPrincipals.withCredential (
+                     VerifiedCredential.Browser BrowserCredential.StatusOnly
+                 )
+                 |> SignedIn.Proven)
                 "A browser cookie binds its human subject and status-only proof"
         | _ -> failtest "A valid browser cookie must select its human subject"
 

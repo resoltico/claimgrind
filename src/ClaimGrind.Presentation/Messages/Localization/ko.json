@@ -5699,6 +5699,16 @@
     "source": "6eaa28ff9e2f",
     "machineMade": true
   },
+  "requesterState.SECOND_FACTOR_REQUIRED.label": {
+    "text": "두 번째 인증 요소 필요",
+    "source": "fac9928873cc",
+    "machineMade": true
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.meaning": {
+    "text": "로그아웃한 다음 패스키, 인증 앱 또는 ClaimGrind가 허용하는 다른 두 번째 인증 요소로 로그인하세요. 방금 설정했다면 그것으로 다시 로그인하세요. 없는 경우 관리자에게 문의하세요.",
+    "source": "c7f6ceb321c8",
+    "machineMade": true
+  },
   "requesterState.ACCESS_PENDING.label": {
     "text": "접근 요청됨",
     "source": "119387f35ffc",

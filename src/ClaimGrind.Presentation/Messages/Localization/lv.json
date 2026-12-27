@@ -5834,6 +5834,16 @@
     "source": "6eaa28ff9e2f",
     "machineMade": true
   },
+  "requesterState.SECOND_FACTOR_REQUIRED.label": {
+    "text": "Nepieciešams otrais faktors",
+    "source": "fac9928873cc",
+    "machineMade": true
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.meaning": {
+    "text": "Izrakstieties un pēc tam pierakstieties ar piekļuves atslēgu, autentifikācijas lietotni vai citu otro faktoru, ko ClaimGrind pieņem. Ja tikko tādu iestatījāt, pierakstieties vēlreiz ar to. Ja jums tāda nav, vaicājiet administratoram.",
+    "source": "c7f6ceb321c8",
+    "machineMade": true
+  },
   "requesterState.ACCESS_PENDING.label": {
     "text": "Piekļuve pieprasīta",
     "source": "119387f35ffc",

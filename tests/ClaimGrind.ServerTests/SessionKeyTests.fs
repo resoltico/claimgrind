@@ -28,6 +28,7 @@ let private ticket () =
 let private adapter storage provider =
     OidcTicketStore(
         System.Uri "https://issuer.example/",
+        ClaimGrind.TestSupport.SyntheticMethod.accepted,
         TimeSpan.FromMinutes 30.,
         TimeSpan.FromHours 8.,
         storage,
@@ -97,6 +98,7 @@ let private protectionFailures () =
         let first =
             OidcTicketStore(
                 System.Uri "https://issuer.example/",
+                ClaimGrind.TestSupport.SyntheticMethod.accepted,
                 TimeSpan.FromMinutes 30.,
                 TimeSpan.FromHours 8.,
                 storage,
@@ -112,6 +114,7 @@ let private protectionFailures () =
         let second =
             OidcTicketStore(
                 System.Uri "https://issuer.example/",
+                ClaimGrind.TestSupport.SyntheticMethod.accepted,
                 TimeSpan.FromMinutes 30.,
                 TimeSpan.FromHours 8.,
                 storage,
@@ -198,6 +201,7 @@ let private storageFailure () =
         let store =
             OidcTicketStore(
                 System.Uri "https://issuer.example/",
+                ClaimGrind.TestSupport.SyntheticMethod.accepted,
                 TimeSpan.FromMinutes 30.,
                 TimeSpan.FromHours 8.,
                 storage,
@@ -352,6 +356,7 @@ let private provider path keyRing =
         (SessionKeys.admit path)
         keyRing
         (Uri "https://issuer.example/")
+        ClaimGrind.TestSupport.SyntheticMethod.accepted
         (TimeSpan.FromMinutes 30.)
         storage
         services

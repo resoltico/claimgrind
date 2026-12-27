@@ -126,7 +126,16 @@ let private client (definition: ClientDefinition) =
         let mappers =
             """[{"name":"api-audience","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper","config":{"included.custom.audience":"api","id.token.claim":"false","access.token.claim":"true"}},{"name":"claimgrind-principal","protocol":"openid-connect","protocolMapper":"oidc-hardcoded-claim-mapper","config":{"claim.name":"claimgrind_principal","claim.value":"PROFILE","jsonType.label":"String","id.token.claim":"false","access.token.claim":"true"}}]"""
 
-        node["protocolMappers"] <- parse (mappers.Replace("PROFILE", profile))
+        let mappers = parse (mappers.Replace("PROFILE", profile))
+
+        // These people have a password alone; the realm states a method of its own for them.
+        if interactive then
+            """{"name":"synthetic-method","protocol":"openid-connect","protocolMapper":"oidc-hardcoded-claim-mapper","config":{"claim.name":"amr","claim.value":"[\"METHOD\"]","jsonType.label":"JSON","id.token.claim":"true","access.token.claim":"true"}}"""
+                .Replace("METHOD", SyntheticMethod.Name)
+            |> parse
+            |> mappers.AsArray().Add
+
+        node["protocolMappers"] <- mappers
 
     node
 

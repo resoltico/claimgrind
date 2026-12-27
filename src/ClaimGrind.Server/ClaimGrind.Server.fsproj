@@ -23,6 +23,7 @@
     <Compile Include="Composition/RuntimeLeases.fs" />
     <Compile Include="Composition/Runtime.fs" />
     <Compile Include="MasterKeyFile.fs" />
+    <Compile Include="AcceptedMethods.fs" />
     <Compile Include="StartupDiagnostics.fs" />
     <Compile Include="BoundedLog.fs" />
     <Compile Include="StorageFailureLog.fs" />

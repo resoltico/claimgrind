@@ -22,6 +22,7 @@
     <Compile Include="FixtureDisposal.fs" />
     <Compile Include="PostgresBaseline.fs" />
     <Compile Include="PostgresReadiness.fs" />
+    <Compile Include="SyntheticMethod.fs" />
     <Compile Include="SessionResults.fs" />
     <Compile Include="OperationIds.fs" />
     <Compile Include="Submissions.fs" />

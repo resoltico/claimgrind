@@ -32,6 +32,7 @@ type OidcConfiguration =
         ApiAudience: string
         CliClientId: string
         ServiceClientIds: Set<string>
+        AcceptedMethods: AcceptedMethods
     }
 
 /// The writer: storage, keys, sessions and identity. Its binding names the public origin; the
@@ -188,6 +189,23 @@ module Configuration =
 
                     names))
 
+        let acceptedMethods =
+            validation.Check(fun () -> required read WebSetting.OidcAcceptedAmr)
+            |> Option.bind (fun value ->
+                match AcceptedMethods.parse value with
+                | Ok methods -> Some methods
+                | Error problems ->
+                    for problem in problems do
+                        validation.Add(
+                            match problem with
+                            | MethodListProblem.Malformed ->
+                                WebStartupProblem.InvalidSetting WebSetting.OidcAcceptedAmr
+                            | MethodListProblem.Insufficient(value, shows) ->
+                                WebStartupProblem.OidcMethodInsufficient(value, shows)
+                        )
+
+                    None)
+
         let secret =
             check WebSetting.OidcClientSecretFile (fun path ->
                 match PrivateInputs.text 8192 path with
@@ -210,12 +228,13 @@ module Configuration =
 
         let root = trustPath validation read WebSetting.OidcCaCertFile issuer
 
-        match issuer, clientId, audience, cliClient, serviceClients, secret with
+        match issuer, clientId, audience, cliClient, serviceClients, acceptedMethods, secret with
         | Some issuer,
           Some clientId,
           Some audience,
           Some cliClient,
           Some serviceClients,
+          Some acceptedMethods,
           Some secret ->
             Some
                 {
@@ -226,6 +245,7 @@ module Configuration =
                     ApiAudience = audience
                     CliClientId = cliClient
                     ServiceClientIds = Set.ofList serviceClients
+                    AcceptedMethods = acceptedMethods
                 },
             root
         | _ -> None, root

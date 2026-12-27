@@ -85,24 +85,34 @@ module AuthMiddleware =
                 match
                     context.Properties,
                     context.TokenEndpointResponse,
-                    PrincipalIdentity.browserAuthentication principal
+                    PrincipalIdentity.browserSignIn configuration.AcceptedMethods principal
                 with
-                | NonNull properties, NonNull response, Some proof ->
+                | NonNull properties, NonNull response, Some signIn ->
                     match BrowserTicket.takeStart properties, response.IdToken with
                     // The request asks for a new authentication, but it reaches the provider through
                     // the browser, and a provider may answer from a session it already holds.
                     | Some started, _ when
-                        not (ClaimGrind.Application.HumanAuthentication.during started proof)
+                        not (
+                            ClaimGrind.Application.HumanAuthentication.during
+                                started
+                                (ClaimGrind.Application.PersonSignIn.authentication signIn)
+                        )
                         ->
                         refuse AuthenticationFailure.AuthenticationStale
                     | Some _, NonNull token when not (String.IsNullOrWhiteSpace token) ->
+                        match signIn with
+                        | ClaimGrind.Application.PersonSignIn.Proven _ -> ()
+                        | ClaimGrind.Application.PersonSignIn.Unproven _ ->
+                            ClaimGrind.Application.Runtime.reportSecurityEvent
+                                ClaimGrind.Application.Contracts.SecurityEvent.SecondFactorMissing
+
                         let cookies =
                             context.HttpContext.RequestServices
                                 .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
                                 .Get(CookieAuthenticationDefaults.AuthenticationScheme)
 
                         if not (isNull cookies.SessionStore) then
-                            BrowserTicket.recordProof properties proof
+                            BrowserTicket.recordSignIn properties signIn
                             properties.Items[idTokenProperty] <- token
                     | _ -> refuse AuthenticationFailure.PrincipalInvalid
                 | _ -> refuse AuthenticationFailure.PrincipalInvalid

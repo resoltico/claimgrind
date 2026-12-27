@@ -36,15 +36,18 @@ module RequestGate =
                         match
                             authentication.Properties
                             |> Option.ofObj
-                            |> Option.bind BrowserTicket.credential
+                            |> Option.bind BrowserTicket.admission
                         with
-                        | Some proof ->
+                        | Some(ClaimGrind.Application.BrowserAdmission.Proven proof) ->
                             return
                                 actor
                                 |> AuthenticatedPrincipals.withCredential (
                                     ClaimGrind.Application.VerifiedCredential.Browser proof
                                 )
+                                |> SignedIn.Proven
                                 |> Ok
+                        | Some ClaimGrind.Application.BrowserAdmission.Unproven ->
+                            return Ok(SignedIn.Unproven(AuthenticatedPrincipals.key actor))
                         | None -> return Error GateFailure.SessionInvalid
                     | Error _ -> return Error GateFailure.SessionInvalid
         }
@@ -70,8 +73,14 @@ module RequestGate =
                             configuration.Issuer
                             configuration.CliClientId
                             configuration.ServiceClientIds
+                            configuration.AcceptedMethods
                             principal
                     with
+                    | Ok(SignedIn.Unproven _ as actor) ->
+                        ClaimGrind.Application.Runtime.reportSecurityEvent
+                            ClaimGrind.Application.Contracts.SecurityEvent.SecondFactorMissing
+
+                        return Ok actor
                     | Ok actor -> return Ok actor
                     | Error _ -> return Error GateFailure.BearerInvalid
         }
