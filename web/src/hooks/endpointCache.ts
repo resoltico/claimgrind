@@ -171,6 +171,11 @@ const neverSent: ClockReading = {
   wall: Number.NEGATIVE_INFINITY,
 };
 const firstRetryMs = 1_000;
+/**
+ * No refresh starts by itself sooner after another, whatever came of that one. A view whose answer did
+ * not get younger is still due, and would otherwise be asked again before every paint.
+ */
+const refreshPauseMs = 1_000;
 /** The requester is read first, then this many views at once. */
 const concurrentRefreshes = 3;
 
@@ -193,6 +198,7 @@ export class EndpointCache {
   private readonly views = new Set<PrivateView>();
   private round: Promise<RefreshResult> | null = null;
   private nextRound: Promise<RefreshResult> | null = null;
+  private roundEnded: ClockReading | null = null;
   private failures = 0;
   private heldBack: {
     from: ClockReading;
@@ -288,10 +294,14 @@ export class EndpointCache {
     this.heldBack = { from: readClocks(), delayMs: Math.max(advised, growing), reply };
   }
 
+  private readonly pausing = (): boolean =>
+    this.roundEnded !== null && elapsedSince(this.roundEnded, readClocks()) < refreshPauseMs;
+
   /** Starts a refresh before the lease ends, unless the server asked to wait. */
   refreshWhenDue = (): void => {
     if (
       this.round === null &&
+      !this.pausing() &&
       this.waitingReply() === null &&
       refreshDue(this.shownViews(), readClocks())
     ) {
@@ -325,6 +335,7 @@ export class EndpointCache {
   private startRound(minimumAgeMs: number): Promise<RefreshResult> {
     const round = this.refreshViews(minimumAgeMs).finally(() => {
       this.round = null;
+      this.roundEnded = readClocks();
     });
     this.round = round;
     return round;

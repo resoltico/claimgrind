@@ -146,7 +146,8 @@ existing recovery identity.
 Private facts stay on screen for at most 15 seconds after the request that authorized them was
 sent. This is their display lease. While the page is in front, the app asks again 12 seconds after
 the oldest answer on screen was sent, first for the requester and then for the other views, at most
-three at a time. New answers replace the old ones without masking. If one view has no fresh answer
+three at a time. It starts no such round within a second of the last one, whatever came of that.
+New answers replace the old ones without masking. If one view has no fresh answer
 in time, the whole page is masked at the old deadline, because editors combine facts from several
 views. A refusal masks the page at once. An earlier reply cannot restore a masked view.
 If a refresh that the person asked for fails, the list says so and keeps its rows until their deadline.
