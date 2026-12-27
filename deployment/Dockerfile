@@ -35,6 +35,12 @@ FROM quay.io/keycloak/keycloak:26.8.4-2@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3
 FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk@sha256:a23dfdaf46f0fed2a5332565fe504fc02cfe0149ca68f6a58722ab96020cf68d AS identity-locale
 COPY --from=keycloak /opt/keycloak/lib/lib/main /keycloak-lib
 COPY --from=source /source/deployment/identity-locale/ /locale/
+COPY --from=source /source/deployment/identity-theme/keycloak-login.sha256 /keycloak-login.sha256
+# Our login page is a copy of Keycloak's with one button added, so a changed original must be taken over.
+RUN mkdir /original && cd /original \
+    && jar --extract --file /keycloak-lib/org.keycloak.keycloak-themes-[0-9]*.jar theme/keycloak.v2/login/login.ftl \
+    && { sha256sum --check /keycloak-login.sha256 \
+      || { echo 'Keycloak changed its login page: see deployment/identity-theme/login.ftl.' >&2; exit 1; }; }
 RUN mkdir /classes \
     && javac --release 21 -cp '/keycloak-lib/*' -d /classes /locale/ScriptLocaleFactory.java \
     && jar --create --file /claimgrind-script-locale.jar -C /classes . -C /locale META-INF \

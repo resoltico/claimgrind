@@ -1,9 +1,10 @@
-// That the declared realm states how people signed in, for a session's whole life.
+// That the declared realm lets nobody in with a password alone and states how people signed in.
 // compose-restart-smoke.sh checks the live realm.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   importedRealm,
+  newOneTimeCode,
   sessionMaximumSeconds,
   signInClients,
 } from "../deployment/identity-realm.mjs";
@@ -15,28 +16,78 @@ const newRealm = importedRealm({
   serviceSecret: "synthetic",
   ownerSubject: "synthetic",
   ownerPassword: "synthetic",
+  ownerCode: "SYNTHETICCODE",
 });
 
 test("every step that takes a credential names its method for a session's whole life", () => {
   const configurations = new Map(
     newRealm.authenticatorConfig.map(({ alias, config }) => [alias, config]),
   );
-  const steps = newRealm.authenticationFlows
-    .flatMap(({ authenticationExecutions }) => authenticationExecutions)
-    .filter(({ authenticator }) => authenticator?.endsWith("-form"));
-  const named = steps.map(({ authenticator, authenticatorConfig }) => {
-    const config = configurations.get(authenticatorConfig);
-    assert.equal(
-      config?.["default.reference.maxAge"],
-      String(sessionMaximumSeconds),
-      authenticator,
-    );
-    return [authenticator, config["default.reference.value"]];
-  });
+  const steps = newRealm.authenticationFlows.flatMap(
+    ({ authenticationExecutions }) => authenticationExecutions,
+  );
+  const named = steps
+    .filter(({ authenticator }) => /^(auth|webauthn)-/u.test(authenticator ?? ""))
+    .map(({ authenticator, authenticatorConfig }) => {
+      const config = configurations.get(authenticatorConfig);
+      assert.equal(
+        config?.["default.reference.maxAge"],
+        String(sessionMaximumSeconds),
+        authenticator,
+      );
+      return [authenticator, config["default.reference.value"]];
+    });
   assert.deepEqual(named, [
+    ["webauthn-authenticator-passwordless", "passkey"],
     ["auth-username-password-form", "pwd"],
     ["auth-otp-form", "otp"],
+    ["auth-recovery-authn-code-form", "recovery"],
   ]);
+});
+
+// Every set of steps that completes a flow: each required one, and one of its alternatives.
+const waysThrough = (flows, alias) => {
+  const steps = flows.find((flow) => flow.alias === alias).authenticationExecutions;
+  const ways = (step) =>
+    step.authenticatorFlow ? waysThrough(flows, step.flowAlias) : [[step.authenticator]];
+  const required = steps.filter(({ requirement }) => requirement === "REQUIRED");
+  if (required.length === 0) return steps.flatMap(ways);
+  assert.equal(required.length, steps.length, `${alias} mixes requirements`);
+  return required.reduce(
+    (all, step) => all.flatMap((way) => ways(step).map((next) => [...way, ...next])),
+    [[]],
+  );
+};
+
+test("the realm lets nobody in with a password alone, or with an existing session", () => {
+  assert.deepEqual(waysThrough(newRealm.authenticationFlows, newRealm.browserFlow), [
+    ["webauthn-authenticator-passwordless"],
+    ["auth-username-password-form", "auth-otp-form"],
+    ["auth-username-password-form", "auth-recovery-authn-code-form"],
+  ]);
+  assert.deepEqual(waysThrough(newRealm.authenticationFlows, newRealm.directGrantFlow), [
+    ["deny-access-authenticator"],
+  ]);
+  for (const { clientId, authenticationFlowBindingOverrides } of newRealm.clients) {
+    assert.equal(authenticationFlowBindingOverrides, undefined, clientId);
+  }
+});
+
+test("a passkey verifies the person, and nobody is handed recovery codes", () => {
+  assert.equal(newRealm.webAuthnPolicyPasswordlessUserVerificationRequirement, "required");
+  const enabled = Object.fromEntries(
+    newRealm.requiredActions.map(({ alias, enabled: on }) => [alias, on]),
+  );
+  assert.equal(enabled.CONFIGURE_RECOVERY_AUTHN_CODES, false);
+  // An import that names any action creates no other, so the owner's must be named.
+  for (const action of newRealm.users[0].requiredActions) assert.equal(enabled[action], true);
+});
+
+test("the owner's code is kept as a digest, and every new code differs", () => {
+  assert.ok(!JSON.stringify(newRealm).includes("SYNTHETICCODE"));
+  const codes = Array.from({ length: 100 }, newOneTimeCode);
+  assert.equal(new Set(codes).size, codes.length);
+  for (const code of codes) assert.match(code, /^[A-HJ-NP-Z2-9]{20}$/u);
 });
 
 test("both clients that people use state the methods in both tokens", () => {

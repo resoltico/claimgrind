@@ -1,6 +1,7 @@
 // The evaluation identity realm, declared once. configure-local.sh writes it for the first import.
 // Run directly, it reads the installation's values as JSON on standard input, so that no secret is an
-// argument, and prints the realm that Keycloak imports.
+// argument, and prints the realm that Keycloak imports. With --one-time-code it prints a new code.
+import { createHash, randomBytes } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -22,30 +23,135 @@ const recordedEvents = [
 ];
 const eventRetentionSeconds = 90 * 86_400;
 
-// The sign-in flow of both clients. A step names either Keycloak's authenticator or a nested flow, and
-// the method that its success adds to the token's `amr` claim.
+// How everyone in the realm signs in, at the provider's own account page too: with a passkey, or with a
+// password and then an authenticator code or a one-time code from the operator (reset-sign-in.mjs).
+// Someone who has only a password is refused, not invited to enrol, because a stolen password would
+// then be enough. A step names either Keycloak's authenticator or a nested flow, and the method that
+// its success adds to the token's `amr` claim.
 const signInFlow = {
   alias: "claimgrind sign-in",
-  description: "Password and second factor at every sign-in; never an existing session",
+  description: "A passkey, or a password and a second factor, at every sign-in",
   steps: [
-    { requirement: "REQUIRED", authenticator: "auth-username-password-form", method: "pwd" },
     {
-      requirement: "CONDITIONAL",
+      requirement: "ALTERNATIVE",
+      authenticator: "webauthn-authenticator-passwordless",
+      method: "passkey",
+    },
+    {
+      requirement: "ALTERNATIVE",
       flow: {
-        alias: "claimgrind second factor",
-        description: "Asked of every account that has enrolled one",
+        alias: "claimgrind password and factor",
+        description: "For everyone without a passkey at hand",
         steps: [
-          { requirement: "REQUIRED", authenticator: "conditional-user-configured" },
-          { requirement: "REQUIRED", authenticator: "auth-otp-form", method: "otp" },
+          { requirement: "REQUIRED", authenticator: "auth-username-password-form", method: "pwd" },
+          {
+            requirement: "REQUIRED",
+            flow: {
+              alias: "claimgrind second factor",
+              description: "An authenticator code, or the operator's one-time code",
+              steps: [
+                { requirement: "ALTERNATIVE", authenticator: "auth-otp-form", method: "otp" },
+                {
+                  requirement: "ALTERNATIVE",
+                  authenticator: "auth-recovery-authn-code-form",
+                  method: "recovery",
+                },
+              ],
+            },
+          },
         ],
       },
     },
   ],
 };
 
+// Keycloak also gives a token for a name and a password alone, without a page: its built-in client
+// admin-cli may ask, and such a token opens the account interface, which can remove a factor.
+const passwordGrantFlow = {
+  alias: "claimgrind no password grant",
+  description: "Refuses every request for a token with a password alone",
+  steps: [{ requirement: "REQUIRED", authenticator: "deny-access-authenticator" }],
+};
+
+// Which of the realm's settings names each flow.
+export const realmFlows = { browserFlow: signInFlow, directGrantFlow: passwordGrantFlow };
+
+// The kinds of credential that sign a person in without the operator's help.
+export const factorTypes = ["webauthn-passwordless", "otp"];
+
+// A passkey counts as both factors only because the device must verify the person, by a PIN,
+// fingerprint or face. Without that, a security key that someone finds would be enough.
+export const passkeyPolicy = {
+  webAuthnPolicyPasswordlessRpEntityName: "ClaimGrind",
+  webAuthnPolicyPasswordlessUserVerificationRequirement: "required",
+  webAuthnPolicyPasswordlessResidentKey: "required",
+};
+
+// What the provider can ask of a person, and so what people can set up. Keycloak would hand out a set of
+// recovery codes to whoever uses the operator's code, and its security key for a second step would
+// never be asked for.
+export const requiredActions = [
+  { alias: "CONFIGURE_TOTP", name: "Configure OTP", enabled: true, priority: 54 },
+  { alias: "UPDATE_PASSWORD", name: "Update Password", enabled: true, priority: 57 },
+  { alias: "webauthn-register", name: "Webauthn Register", enabled: false, priority: 80 },
+  {
+    alias: "webauthn-register-passwordless",
+    name: "Webauthn Register Passwordless",
+    enabled: true,
+    priority: 90,
+  },
+  {
+    alias: "CONFIGURE_RECOVERY_AUTHN_CODES",
+    name: "Recovery Authentication Codes",
+    enabled: false,
+    priority: 130,
+  },
+];
+
+// Keycloak's own settings for the rest, because an import that names any action creates no other.
+const otherActions = [
+  {
+    alias: "TERMS_AND_CONDITIONS",
+    name: "Terms and Conditions",
+    enabled: false,
+    priority: 20,
+  },
+  { alias: "UPDATE_PROFILE", name: "Update Profile", enabled: true, priority: 40 },
+  { alias: "VERIFY_EMAIL", name: "Verify Email", enabled: true, priority: 50 },
+  { alias: "delete_account", name: "Delete Account", enabled: false, priority: 60 },
+  { alias: "UPDATE_EMAIL", name: "Update Email", enabled: false, priority: 70 },
+  { alias: "VERIFY_PROFILE", name: "Verify Profile", enabled: true, priority: 100 },
+  { alias: "delete_credential", name: "Delete Credential", enabled: true, priority: 110 },
+  { alias: "idp_link", name: "Linking Identity Provider", enabled: true, priority: 120 },
+  { alias: "update_user_locale", name: "Update User Locale", enabled: true, priority: 1000 },
+];
+
+// A code that the operator hands to someone who has no factor. It works once and does not expire.
+export const newOneTimeCode = () => {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from(randomBytes(20), (byte) => alphabet[byte % alphabet.length]).join("");
+};
+
+// Keycloak holds such a code as a set of recovery codes with one left. It keeps only the digest, and
+// the code's 100 random bits are why one round is enough.
+export const oneTimeCredentialType = "recovery-authn-codes";
+export const oneTimeCredential = (code) => ({
+  type: oneTimeCredentialType,
+  userLabel: "One-time code from the operator",
+  secretData: JSON.stringify({
+    codes: [{ number: 1, encodedHashedValue: createHash("sha512").update(code).digest("base64") }],
+  }),
+  credentialData: JSON.stringify({
+    hashIterations: 1,
+    algorithm: "SHA-512",
+    totalCodes: 1,
+    remainingCodes: 1,
+  }),
+});
+
 // Keycloak states a method only until its maximum age has passed since its use. The default is none at
 // all, so that even the first token can lack it; a session's whole life is the longest that is needed.
-const stepConfiguration = ({ method }) =>
+export const stepConfiguration = ({ method }) =>
   method === undefined
     ? undefined
     : {
@@ -60,7 +166,7 @@ const stepsWithin = (flow) =>
   flow.steps.flatMap((step) => (step.flow ? stepsWithin(step.flow) : [step]));
 
 // Names the methods of the sign-in in the ID token and the access token.
-const methodsMapper = {
+export const methodsMapper = {
   name: "claimgrind-methods",
   protocol: "openid-connect",
   protocolMapper: "oidc-amr-mapper",
@@ -73,16 +179,17 @@ const methodsMapper = {
 
 export const signInClients = ["claimgrind-web", "claimgrind-cli"];
 
-const signInFlowId = "5f0f1d9e-6d0c-4c52-9a53-0e4c4a1d7f01";
+// Its refresh tokens outlive the person's session at the provider. Keycloak offers it to every client
+// that does not list its scopes.
+export const refusedScope = "offline_access";
+
 const signInScopes = {
   defaultClientScopes: ["web-origins", "acr", "profile", "roles", "basic", "email"],
   optionalClientScopes: [],
-  authenticationFlowBindingOverrides: { browser: signInFlowId },
 };
 
 const importedFlows = (flow, topLevel) => [
   {
-    ...(topLevel ? { id: signInFlowId } : {}),
     alias: flow.alias,
     description: flow.description,
     providerId: "basic-flow",
@@ -136,6 +243,7 @@ export const importedRealm = ({
   serviceSecret,
   ownerSubject,
   ownerPassword,
+  ownerCode,
 }) => ({
   realm: realmName,
   enabled: true,
@@ -169,7 +277,14 @@ export const importedRealm = ({
   otpPolicyDigits: 6,
   otpPolicyPeriod: 30,
   otpPolicyCodeReusable: false,
-  authenticationFlows: importedFlows(signInFlow, true),
+  ...passkeyPolicy,
+  requiredActions: [...requiredActions, ...otherActions].map((action) => ({
+    ...action,
+    providerId: action.alias,
+    defaultAction: false,
+  })),
+  ...Object.fromEntries(Object.entries(realmFlows).map(([use, { alias }]) => [use, alias])),
+  authenticationFlows: Object.values(realmFlows).flatMap((flow) => importedFlows(flow, true)),
   authenticatorConfig: stepsWithin(signInFlow).flatMap((step) => stepConfiguration(step) ?? []),
   clients: [
     {
@@ -222,13 +337,15 @@ export const importedRealm = ({
       firstName: "Local",
       lastName: "Owner",
       requiredActions: ["UPDATE_PASSWORD", "CONFIGURE_TOTP"],
-      credentials: [{ type: "password", value: ownerPassword, temporary: true }],
+      credentials: [
+        { type: "password", value: ownerPassword, temporary: true },
+        oneTimeCredential(ownerCode),
+      ],
     },
   ],
 });
 
-// Resolved, because the checkout may be reached through a symbolic link.
-if (realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+const printRealm = () => {
   const values = JSON.parse(readFileSync(0, "utf8"));
   for (const name of [
     "webOrigin",
@@ -237,10 +354,17 @@ if (realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url
     "serviceSecret",
     "ownerSubject",
     "ownerPassword",
+    "ownerCode",
   ]) {
     if (typeof values[name] !== "string" || values[name] === "") {
       throw new Error(`The realm needs a value for ${name}.`);
     }
   }
   process.stdout.write(`${JSON.stringify(importedRealm(values))}\n`);
+};
+
+// Resolved, because the checkout may be reached through a symbolic link.
+if (realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  if (process.argv[2] === "--one-time-code") process.stdout.write(newOneTimeCode());
+  else printRealm();
 }

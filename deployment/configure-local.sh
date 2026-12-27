@@ -120,6 +120,7 @@ identity_database="$(openssl rand -hex 32)"
 web_secret="$(openssl rand -hex 32)"
 service_secret="$(openssl rand -hex 32)"
 owner_login="$(openssl rand -hex 32)"
+owner_code="$(set -e; node "${root}/deployment/identity-realm.mjs" --one-time-code)"
 printf '%s' "${superuser_password}" >"${configuration}/postgres/superuser.password"
 printf '%s' "${admin_password}" >"${configuration}/postgres/admin.password"
 printf '%s' "${runtime_password}" >"${configuration}/postgres/runtime.password"
@@ -127,6 +128,7 @@ printf '%s' "${auditor_password}" >"${configuration}/postgres/auditor.password"
 printf '%s' "${web_secret}" >"${configuration}/writer/client.secret"
 printf '%s' "${service_secret}" >"${configuration}/service-client.secret"
 printf '%s\n' "${owner_login}" >"${configuration}/owner-login.password"
+printf '%s\n' "${owner_code}" >"${configuration}/owner-login.code"
 printf '%s\n' "Host=postgres;Database=claimgrind;Username=claimgrind_admin;Password=${admin_password};SSL Mode=VerifyFull;Channel Binding=Require;Root Certificate=/etc/claimgrind/ca.pem;SSL Certificate=/etc/claimgrind/admin.pem;SSL Key=/etc/claimgrind/admin.key" >"${configuration}/administration/admin.connection"
 printf '%s\n' "Host=postgres;Database=claimgrind;Username=claimgrind_runtime;Password=${runtime_password};SSL Mode=VerifyFull;Channel Binding=Require;Root Certificate=/etc/claimgrind/runtime/ca.pem" >"${configuration}/writer/runtime.connection"
 # Continuous verification reads the whole register; its command timeout bounds one batch, not the run.
@@ -151,7 +153,7 @@ CONF
 # The realm, with its client secrets, is read once: the identity-import service imports it into
 # the identity database and deletes it. Keycloak itself never mounts this directory.
 node "${root}/deployment/identity-realm.mjs" >"${configuration}/identity-import/claimgrind.json" <<JSON
-{"webOrigin":"https://localhost:${web_port}","signInCallback":"${sign_in_callback}","webSecret":"${web_secret}","serviceSecret":"${service_secret}","ownerSubject":"${owner_subject}","ownerPassword":"${owner_login}"}
+{"webOrigin":"https://localhost:${web_port}","signInCallback":"${sign_in_callback}","webSecret":"${web_secret}","serviceSecret":"${service_secret}","ownerSubject":"${owner_subject}","ownerPassword":"${owner_login}","ownerCode":"${owner_code}"}
 JSON
 # The front's settings name no database login, key or identity secret; the writer's name no listener.
 cat >"${configuration}/front.env" <<ENV
@@ -232,9 +234,9 @@ docker run --rm --name "${project}-permissions" --label claimgrind.configuration
   --network none --read-only --mount "type=bind,\"source=${mount_configuration}\",target=/config" \
   --user 0 --entrypoint /bin/sh "${postgres_image}" \
   -c "set -eu; chown -R 999:999 /config/postgres /config/witness /config/identity-db; chown -R 1000:1000 /config/identity /config/identity-import; chown -R ${front_uid}:${claimgrind_gid} /config/front"
-unset superuser_password admin_password runtime_password auditor_password witness_superuser witness_admin witness_runtime identity_superuser identity_database web_secret service_secret owner_login
-printf 'Created fresh local configuration. Username: owner. Password file: %s/owner-login.password\n' "${configuration}"
-printf 'The password is temporary: the first sign-in replaces it and enrols an authenticator app.\n'
+unset superuser_password admin_password runtime_password auditor_password witness_superuser witness_admin witness_runtime identity_superuser identity_database web_secret service_secret owner_login owner_code
+printf 'Created fresh local configuration. Username: owner. Password file: %s/owner-login.password. One-time code file: %s/owner-login.code\n' "${configuration}" "${configuration}"
+printf 'Both serve the first sign-in only: it replaces the password and enrols an authenticator app. Sign in again with that, then add passkeys.\n'
 printf 'Use the isolated browser profile and public CA. Leaf certificates expire after 30 days.\n'
 printf 'CLI setup in Bash\nclaimgrind() { XDG_CONFIG_HOME=%q XDG_STATE_HOME=%q command claimgrind "$@"; }\nclaimgrind configure --show\n' \
   "${configuration}/cli" "${configuration}/cli-state"
