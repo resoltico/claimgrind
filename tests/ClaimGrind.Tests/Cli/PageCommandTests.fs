@@ -346,6 +346,10 @@ let accessRequestRestart =
                 "Stopped at cursor pending-inbox-page."
                 "Stable continuation diagnostic"
 
+            let status, _, stderr = run [ Outcome.Rejected Refusal.TraversalChanged ]
+            Expect.notEqual status 0 "A refused first page exits nonzero"
+            Expect.isFalse (stderr.Contains "Stopped at cursor") "No page was reached"
+
             let status, requests, _ = run [ Outcome.Succeeded { first with NextCursor = None } ]
             Expect.equal status 0 "A fresh command succeeds"
             Expect.equal requests [ None ] "The fresh command requests page one")

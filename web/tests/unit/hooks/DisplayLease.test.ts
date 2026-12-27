@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiResult, EndpointOutcome } from "../../../src/protocol/types";
 import { localNotice } from "../../../src/protocol/notices";
 import { EndpointCache } from "../../../src/hooks/endpointCache";
-import { displayRefreshMs, privateDisplayLifetimeMs } from "../../../src/hooks/displayLease";
+import {
+  displayRefreshMs,
+  privateDisplayLifetimeMs,
+  type RefreshResult,
+} from "../../../src/hooks/displayLease";
 import { humanReadReply } from "../../support/human-read-reply.fixtures";
 import { activeRequester } from "../../support/human-requester.fixtures";
 
@@ -306,6 +310,33 @@ describe("an answer already under way when a refresh starts", () => {
     expect(await round).toEqual({ kind: "RENEWED" });
     expect(view.request).toHaveBeenCalledTimes(2);
     expect(other.shown()).toBe(true);
+  });
+});
+
+describe("a view that stays due", () => {
+  /** Reads before every paint, as the page does, for as long as an answer may be shown. */
+  const paintFor = async (cache: EndpointCache, milliseconds: number) => {
+    for (let passed = 0; passed < milliseconds; passed += 16) {
+      pass(16);
+      cache.refreshWhenDue();
+      await settle();
+    }
+  };
+  const old = () => ({ sent: { monotonic, wall }, facts: true });
+  it.each<RefreshResult>([
+    { kind: "RENEWED" },
+    { kind: "SUPERSEDED" },
+    { kind: "FAILED", reply: unreachable },
+    { kind: "WITHDRAWN" },
+  ])("is asked a few times, not before every paint: $kind", async (result) => {
+    const cache = new EndpointCache();
+    const answer = old();
+    const refresh = vi.fn(() => Promise.resolve(result));
+    cache.registerView({ key: "stale", leads: false, answer: () => answer, refresh });
+    pass(displayRefreshMs);
+    await paintFor(cache, 3_200);
+    expect(refresh.mock.calls.length).toBeGreaterThan(0);
+    expect(refresh.mock.calls.length).toBeLessThan(5);
   });
 });
 

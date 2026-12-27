@@ -30,6 +30,7 @@
 
 - Closing a dialog opened from another within half a second returns keyboard focus to its button; opening a dialog now focuses its title, and opening a calendar the chosen day or today.
 - The CLI and the server accept a CA certificate file that others may read, such as the one the evaluation setup creates; a file that others may change is still refused.
+- A CLI query with `--all` whose first page is refused no longer says that it stopped at a cursor.
 - The CLI explains a refusal caused by a wrong device clock or an expired operation instead of failing while it prints the text.
 - The filter panel of the case and reminder lists stays open, with its choices, when it is opened before the list has finished loading.
 - A page whose loading ends late, such as with a slow image, keeps its facts instead of blanking and reading them all a second time.
