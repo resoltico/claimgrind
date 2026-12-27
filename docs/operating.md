@@ -609,6 +609,11 @@ In the evaluation realm, and as a recommendation for your own:
 - **Prefer passkeys.** An authenticator code can be typed into a false page that passes it on at once.
   A passkey works only at the provider's address, so decide on that address before people register
   passkeys: they are lost when it changes.
+- **A synced passkey is as safe as the account that syncs it.** Whoever takes over a person's Apple or
+  Google account or password manager may get the passkey and so sign in as that person. The evaluation
+  realm accepts synced passkeys. A security key keeps its passkey on the device.
+- **A passkey does not protect someone who also keeps an authenticator code.** The attacker chooses which
+  one to ask for on a false page.
 - **Have two factors on different devices**, best two passkeys, under **Signing in** at
   `/realms/REALM/account`, and have a second Owner. Then one lost device locks nobody out and does not
   need the operator.
