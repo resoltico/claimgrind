@@ -213,6 +213,7 @@ module TypeScript =
                        preconditionMoved = properties.PreconditionMoved
                        correctsInput = properties.CorrectsInput
                        requestsAccess = properties.RequestsAccess
+                       requestsApproval = properties.RequestsApproval
                        guidanceKey = RecommendedAction.guidanceKey action
                    |})
                |> Map.ofList
@@ -252,6 +253,8 @@ module TypeScript =
             "export type DataResponseByEndpoint = {readonly [E in EndpointId]:ResponseFor<E,\"DATA\">};"
             "export type OutcomeByEndpoint = { readonly [E in keyof ResponseByEndpoint]: ResponseByEndpoint[E][\"outcome\"] };"
             "export const representationHeader = " + quote Representation.HeaderName + ";"
+            "export const approvalIdHeader = " + quote Approval.IdHeaderName + ";"
+            "export const approvalProofHeader = " + quote Approval.ProofHeaderName + ";"
             "export type Representation = "
             + (Vocabulary.all Representation.vocabulary
                |> List.map (Representation.token >> quote)

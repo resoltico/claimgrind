@@ -14,6 +14,21 @@
     "source": "dfb0a6878428",
     "machineMade": true
   },
+  "cli.approvalSignIn": {
+    "text": "此更改需要您批准。请在浏览器中重新登录，仅批准此请求：{request}",
+    "source": "0dacd8bb4874",
+    "machineMade": true
+  },
+  "cli.readApprovalSignIn": {
+    "text": "读取此内容需要您的批准。请在浏览器中重新登录，以批准这一确切的请求：{request}",
+    "source": "c0e4c3ea0983",
+    "machineMade": true
+  },
+  "cli.approvalOutsideBatch": {
+    "text": "此请求需要您批准，而批处理无法请求批准。请单独发送：{command}",
+    "source": "5ae2c82ecf00",
+    "machineMade": true
+  },
   "cli.callbackAccepted": {
     "text": "已登录。您可以关闭此标签页并返回终端。",
     "source": "1fccb6eb38a8",

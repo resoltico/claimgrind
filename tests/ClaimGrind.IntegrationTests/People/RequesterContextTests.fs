@@ -161,7 +161,7 @@ let private lifecycle (database: PostgresFixture.Database) =
                         "people.register"
                         (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.ownerProfile))
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         match registered.Outcome with
@@ -320,7 +320,11 @@ let private lockRace (database: PostgresFixture.Database) =
                         "people.register"
                         (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.ownerProfile))
 
-                return! Service.executeSubmission ((core fixture fixture.Owner)) submission (token)
+                return!
+                    ApprovedService.executeSubmission
+                        ((core fixture fixture.Owner))
+                        submission
+                        (token)
             })
 
         do! entered.Task.WaitAsync(TimeSpan.FromSeconds 10.)
@@ -392,7 +396,7 @@ let private administration (database: PostgresFixture.Database) =
                         "people.register"
                         (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.ownerProfile))
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople registered

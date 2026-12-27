@@ -232,7 +232,7 @@ let private slots (database: PostgresFixture.Database) =
             accepted added |> ignore
 
         let! withdrawn =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (Attachments.withdraw fixture 600 (Attachments.attachmentGuid fixture 500))
                 token
@@ -263,7 +263,7 @@ let private bytes (database: PostgresFixture.Database) =
         accepted added |> ignore
 
         let! withdrawn =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (Attachments.withdraw fixture 612 (Attachments.attachmentGuid fixture 600))
                 token
@@ -353,7 +353,10 @@ let private malformedErasedDigest (database: PostgresFixture.Database) =
             Attachments.upload actor (Attachments.add fixture 700 "evidence.bin") Attachments.bytes
 
         let added = accepted added
-        let! erased = Service.executeSubmission actor (Attachments.erase fixture 701) token
+
+        let! erased =
+            ApprovedService.executeSubmission actor (Attachments.erase fixture 701) token
+
         accepted erased |> ignore
         let! trusted, restoredCipher = qualifiedAtBoundary database
         use _cipher = restoredCipher
@@ -625,7 +628,7 @@ let private metadataQueries (database: PostgresFixture.Database) =
 
         for offset, number in List.indexed deactivated do
             let! withdrawn =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     actor
                     (Attachments.withdraw
                         fixture
@@ -920,7 +923,9 @@ let private repairPayload (database: PostgresFixture.Database) =
                 (MaintenanceChange.Resume handle)
                 token
 
-        let! erased = Service.executeSubmission owner (Attachments.erase fixture 721) token
+        let! erased =
+            ApprovedService.executeSubmission owner (Attachments.erase fixture 721) token
+
         accepted erased |> ignore
         let! erasedCheckpoint = checkpoint database
         let! erasedHandle = joinMaintenance database 2L
@@ -972,7 +977,7 @@ let private addVerificationCases fixture actor =
                             SubmissionValue.Text $"VERIFY-{number}"
                         ])
 
-            let! reply = Service.executeSubmission actor submission token
+            let! reply = ApprovedService.executeSubmission actor submission token
             accepted reply |> ignore
 
     }

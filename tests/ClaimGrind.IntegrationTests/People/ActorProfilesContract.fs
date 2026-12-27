@@ -42,7 +42,7 @@ let private operation fixture id =
 let private execute (owner: ServiceContext) operation target taskName values =
     task {
         let! input = personSubmission owner.Store operation target (None) taskName values
-        return! Service.executeSubmission owner input token
+        return! ApprovedService.executeSubmission owner input token
     }
 
 let private self owner =
@@ -495,7 +495,7 @@ let internal signInIdentityChange fixture =
         acceptedPeople granted
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request
                     fixture
@@ -512,7 +512,7 @@ let internal signInIdentityChange fixture =
         let target = CaseSelector.Id case.CaseId
 
         let! assigned =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (ClaimGrind.TestSupport.Submissions.create
                     "work.update"

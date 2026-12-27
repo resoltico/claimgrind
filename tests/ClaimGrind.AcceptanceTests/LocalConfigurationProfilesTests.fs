@@ -322,8 +322,9 @@ let private generated repository configuration (result: BoundedProcessResult) =
                 "authMode"
                 "serviceTrustRootFile"
                 "oidcTrustRootFile"
+                "approvalClientId"
             ])
-        "Only the six public connection members are generated"
+        "Only the seven public connection members are generated"
 
     let value (name: string) =
         root.GetProperty(name).GetString() |> nonNull

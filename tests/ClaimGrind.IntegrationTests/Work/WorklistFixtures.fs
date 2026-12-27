@@ -187,7 +187,7 @@ type WorklistFixture =
 
 let private execute fixture request =
     task {
-        let! reply = Service.executeSubmission fixture.Service ((request)) token
+        let! reply = ApprovedService.executeSubmission fixture.Service ((request)) token
         accepted reply |> ignore
     }
 

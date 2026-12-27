@@ -157,7 +157,7 @@ let private unwitnessedThenConfirmed =
 
             try
                 let! first =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         { worker with
                             Store = stallingAfterWork store witnessed.WitnessInspector held
                         }
@@ -173,7 +173,7 @@ let private unwitnessedThenConfirmed =
                 let! anchored = witnessAnchor witnessed
                 Expect.isLessThan anchored committed "The witness did not anchor the change"
                 Expect.isFalse (anchor.Covers committed) "The writer does not treat it as anchored"
-                let! resent = Service.executeSubmission worker submission token
+                let! resent = ApprovedService.executeSubmission worker submission token
 
                 Expect.equal
                     resent.Outcome
@@ -183,7 +183,7 @@ let private unwitnessedThenConfirmed =
                 (release held).GetAwaiter().GetResult()
 
             let! committed = mainHead witnessed
-            let! again = Service.executeSubmission worker submission token
+            let! again = ApprovedService.executeSubmission worker submission token
 
             match again.Outcome with
             | ExecuteResult.AlreadyAccepted receipt ->
@@ -229,7 +229,7 @@ let private failedAnswerAfterCommitIsReplayed =
                 task {
                     try
                         let! _ =
-                            Service.executeSubmission
+                            ApprovedService.executeSubmission
                                 { worker with Store = failing }
                                 submission
                                 token
@@ -242,7 +242,7 @@ let private failedAnswerAfterCommitIsReplayed =
             Expect.isSome answered "The first answer is a failure"
             let! committed = mainHead witnessed
             Expect.equal committed (before + 1L) "The change committed before the failed answer"
-            let! again = Service.executeSubmission worker submission token
+            let! again = ApprovedService.executeSubmission worker submission token
 
             match again.Outcome with
             | ExecuteResult.AlreadyAccepted receipt ->
@@ -269,7 +269,10 @@ let private readsRequireAnchoredHistory =
 
             // A writer without the anchor commits past what the witness anchored.
             let! opened =
-                Service.executeSubmission worker (opening witnessed.Register.Fixture 41) token
+                ApprovedService.executeSubmission
+                    worker
+                    (opening witnessed.Register.Fixture 41)
+                    token
 
             accepted opened |> ignore
 
@@ -336,7 +339,7 @@ let private concurrentWriters writers =
                 |> List.map (fun n ->
                     task {
                         let! reply =
-                            Service.executeSubmission
+                            ApprovedService.executeSubmission
                                 admitted
                                 (opening witnessed.Register.Fixture (1000 + n))
                                 token
@@ -413,7 +416,7 @@ let private ensureOutlastsEarlierFlight =
 
                 for n in 42..44 do
                     let! opened =
-                        Service.executeSubmission
+                        ApprovedService.executeSubmission
                             worker
                             (opening witnessed.Register.Fixture n)
                             token
@@ -456,7 +459,10 @@ let private ensureJoinsCoveringFlight =
             let! worker = caseWorkerOf witnessed (unwitnessedStoreOf witnessed)
 
             let! opened =
-                Service.executeSubmission worker (opening witnessed.Register.Fixture 45) token
+                ApprovedService.executeSubmission
+                    worker
+                    (opening witnessed.Register.Fixture 45)
+                    token
 
             let committed = Sequence.value (accepted opened).Position.Sequence
 
@@ -529,7 +535,10 @@ let private ensureNeverRejoinsFinishedFlight =
                 do! reads[1].Task.WaitAsync(TimeSpan.FromSeconds 30.)
 
                 let! opened =
-                    Service.executeSubmission worker (opening witnessed.Register.Fixture 46) token
+                    ApprovedService.executeSubmission
+                        worker
+                        (opening witnessed.Register.Fixture 46)
+                        token
 
                 let committed = Sequence.value (accepted opened).Position.Sequence
                 let ensured = anchor.Ensure(committed, token)

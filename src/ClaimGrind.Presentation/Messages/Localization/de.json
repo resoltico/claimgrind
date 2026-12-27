@@ -74,6 +74,16 @@
     "source": "819e0906065e",
     "machineMade": true
   },
+  "notice.approvalNeeded": {
+    "text": "Diese Änderung braucht Ihre Freigabe: Sie melden sich erneut an, um genau diese Anfrage freizugeben.",
+    "source": "15ff84d34f97",
+    "machineMade": true
+  },
+  "notice.readApprovalNeeded": {
+    "text": "Zum Lesen ist Ihre Freigabe nötig: Sie melden sich erneut an, um es freizugeben, und können dann für begrenzte Zeit weiterlesen.",
+    "source": "8841bac35cba",
+    "machineMade": true
+  },
   "notice.changesOwnSignInIdentity": {
     "text": "Mit Ihrer bisherigen Anmeldeidentität können Sie dieses Konto künftig nicht mehr öffnen.",
     "source": "cb71619ca387",
@@ -617,6 +627,11 @@
   "diagnostic.REGISTER_MAINTENANCE": {
     "text": "Änderungen sind wegen Wartung pausiert. Sie können weiterhin Fälle ansehen und frühere Änderungen prüfen.",
     "source": "432576d29a33",
+    "machineMade": true
+  },
+  "diagnostic.APPROVAL_REQUIRED": {
+    "text": "Melden Sie sich erneut an, um diese Anfrage freizugeben. Eine Freigabe gilt nur für genau die Anfrage, für die sie erteilt wurde, und nur wenige Minuten.",
+    "source": "e676bac9bf59",
     "machineMade": true
   },
   "diagnostic.REMINDER_ID_REQUIRED": {

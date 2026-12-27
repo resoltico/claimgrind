@@ -30,6 +30,10 @@ type OperationReview =
         PeopleAccess: ReviewedPeopleAccess option
     }
 
+    member this.RequiresApproval =
+        ClaimGrind.Domain.Tasks.Registry.findDeclaration this.Task
+        |> Option.exists _.RequiresApproval
+
 [<RequireQualifiedAccess>]
 type Previewed =
     | Reviewed of OperationReview

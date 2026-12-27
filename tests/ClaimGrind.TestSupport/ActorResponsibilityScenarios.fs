@@ -27,7 +27,9 @@ let private principal name create =
 
 let private execute services input =
     task {
-        let! reply = Service.executeSubmission services input token
+        let! reply =
+            ClaimGrind.TestSupport.ApprovedService.executeSubmission services input token
+
         accepted reply |> ignore
     }
 

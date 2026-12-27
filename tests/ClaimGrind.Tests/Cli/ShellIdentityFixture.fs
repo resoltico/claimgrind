@@ -36,6 +36,16 @@ let private challenge (verifier: string) =
     |> _.Replace('+', '-')
     |> _.Replace('/', '_')
 
+/// An ID token as the provider states it. The CLI reads the subject; only the writer verifies one.
+let idToken (claims: (string * string) list) =
+    let encode (value: string) =
+        value |> Encoding.UTF8.GetBytes |> Buffers.Text.Base64Url.EncodeToString
+
+    let payload = claims |> Map.ofList |> JsonSerializer.Serialize |> encode
+    encode "{\"alg\":\"RS256\",\"typ\":\"JWT\"}" + "." + payload + ".c2lnbmF0dXJl"
+
+let private ordinaryClient = "synthetic-cli"
+
 /// Exercises real maintained discovery/code/PKCE processing; only HTTPS transport and browser UI are injected.
 type Provider(clock: Clock) =
     inherit HttpMessageHandler()
@@ -48,12 +58,30 @@ type Provider(clock: Clock) =
     let mutable expectedRefresh = ""
     let mutable failRefresh = false
     let mutable rotateRefresh = true
+    let mutable subject: string option = None
+    let mutable client = ""
+    let mutable nonce: string option = None
+
+    let identity () =
+        subject
+        |> Option.map (fun subject ->
+            idToken
+                [
+                    "iss", issuer
+                    "aud", client
+                    "sub", subject
+                    match nonce with
+                    | Some value -> "nonce", value
+                    | None -> ()
+                ])
+        |> Option.toObj
 
     let tokens rotate =
         let access = "synthetic-access-" + string signIns + "-" + string refreshes
         let refresh = "synthetic-refresh-" + string signIns + "-" + string refreshes
 
-        if rotate then
+        // Each client has refresh tokens of its own; only the ordinary sign-in's are used.
+        if rotate && client = ordinaryClient then
             expectedRefresh <- refresh
 
         if rotate then
@@ -63,6 +91,7 @@ type Provider(clock: Clock) =
                     token_type = "Bearer"
                     expires_in = 60
                     refresh_token = refresh
+                    id_token = identity ()
                 |}
         else
             JsonSerializer.Serialize
@@ -76,11 +105,11 @@ type Provider(clock: Clock) =
         task {
             let! source = (request.Content |> nonNull).ReadAsStringAsync cancelled
             let form = pairs source
-            Expect.equal form["client_id"] "synthetic-cli" "Public client binding"
             Expect.isFalse (Map.containsKey "client_secret" form) "No public-client secret"
 
             match form["grant_type"] with
             | "authorization_code" ->
+                Expect.equal form["client_id"] client "Public client binding"
                 Expect.equal form["code"] expectedCode "Only the issued authorization code"
 
                 Expect.equal
@@ -91,6 +120,8 @@ type Provider(clock: Clock) =
                 return response HttpStatusCode.OK (tokens true)
             | "refresh_token" ->
                 refreshes <- refreshes + 1
+                Expect.equal form["client_id"] ordinaryClient "The ordinary sign-in is renewed"
+                client <- ordinaryClient
                 Expect.equal form["refresh_token"] expectedRefresh "Latest refresh token is used"
 
                 if failRefresh then
@@ -102,6 +133,12 @@ type Provider(clock: Clock) =
         }
 
     member _.Clock = clock
+
+    member _.Subject
+        with set value = subject <- value
+
+    /// The nonce of the last sign-in, when it asked for one.
+    member _.Nonce = nonce
     member _.Issuer = Uri issuer
     member _.SignIns = signIns
     member _.Refreshes = refreshes
@@ -111,6 +148,10 @@ type Provider(clock: Clock) =
     member _.Launch(address: string) =
         let query = pairs (Uri address).Query
         signIns <- signIns + 1
+        client <- query["client_id"]
+        nonce <- Map.tryFind "nonce" query
+        Expect.equal query["prompt"] "login" "The provider asks for the credentials again"
+        Expect.equal query["max_age"] "0" "An earlier sign-in does not count"
         Expect.equal query["code_challenge_method"] "S256" "Actual authorization uses PKCE"
         expectedChallenge <- query["code_challenge"]
         expectedCode <- "synthetic-code-" + string signIns
@@ -163,19 +204,22 @@ type Provider(clock: Clock) =
 
             Task.FromResult(response HttpStatusCode.OK source)
 
+let internal interaction (provider: Provider) : InteractiveAuthorization.Interaction =
+    {
+        Clock = provider.Clock
+        Launch = fun address _ -> Task.FromResult(provider.Launch address)
+        ShowAddress = fun _ -> failtest "Unexpected manual sign-in"
+        Language = "en"
+    }
+
 let internal session (provider: Provider) =
     new MemoryTokenSession(
         InteractiveAuthorization.obtainWith
-            {
-                Clock = provider.Clock
-                Launch = fun address _ -> Task.FromResult(provider.Launch address)
-                ShowAddress = fun _ -> failtest "Unexpected manual sign-in"
-                Language = "en"
-            }
+            (interaction provider)
             provider
             provider.Issuer
-            "synthetic-cli",
-        OAuthRefresh.run provider.Clock provider "synthetic-cli"
+            ordinaryClient,
+        OAuthRefresh.run provider.Clock provider ordinaryClient
     )
 
 let internal token (session: MemoryTokenSession) =

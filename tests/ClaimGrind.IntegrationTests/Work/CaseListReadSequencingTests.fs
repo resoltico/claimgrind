@@ -102,7 +102,7 @@ let private withCases check =
                 :> IStore)
 
         let reply =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 opener
                 (Submissions.createRaw
                     "case.open"
@@ -132,7 +132,7 @@ let private withCases check =
                     "people.register"
                     (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.actorProfile))
 
-            return! Service.executeSubmission (admin) submission (CancellationToken.None)
+            return! ApprovedService.executeSubmission (admin) submission (CancellationToken.None)
         })
         |> fun pending -> pending.GetAwaiter().GetResult()
 
@@ -340,7 +340,7 @@ let tests =
                                 None
 
                         let reply =
-                            Service.executeSubmission
+                            ApprovedService.executeSubmission
                                 core
                                 (Submissions.createRaw
                                     taskName

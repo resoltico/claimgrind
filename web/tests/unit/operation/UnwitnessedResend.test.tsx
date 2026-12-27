@@ -71,6 +71,7 @@ it.each([
         attempts,
         reads: new Map(),
         asking: () => new EndpointCache().asking(),
+        approving: () => undefined,
         transfers: new Map([[attemptId, new AbortController()]]),
         current: () => true,
         handoff: vi.fn(),

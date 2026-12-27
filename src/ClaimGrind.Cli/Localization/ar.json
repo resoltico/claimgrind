@@ -44,6 +44,21 @@
     "source": "dfb0a6878428",
     "machineMade": true
   },
+  "cli.approvalSignIn": {
+    "text": "يحتاج هذا التغيير إلى موافقتك. سجّل الدخول مرة أخرى في المتصفح للموافقة على هذا الطلب تحديدًا: {request}",
+    "source": "0dacd8bb4874",
+    "machineMade": true
+  },
+  "cli.readApprovalSignIn": {
+    "text": "تتطلب قراءة هذا موافقتك. سجّل الدخول مرة أخرى في المتصفح للموافقة على هذا الطلب تحديدًا: {request}",
+    "source": "c0e4c3ea0983",
+    "machineMade": true
+  },
+  "cli.approvalOutsideBatch": {
+    "text": "يحتاج هذا الطلب إلى موافقتك، ولا يمكن طلبها ضمن دفعة. أرسله وحده: {command}",
+    "source": "5ae2c82ecf00",
+    "machineMade": true
+  },
   "cli.callbackAccepted": {
     "text": "تم تسجيل الدخول. يمكنك إغلاق علامة التبويب هذه والعودة إلى الطرفية.",
     "source": "1fccb6eb38a8",

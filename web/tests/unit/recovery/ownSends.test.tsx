@@ -294,6 +294,7 @@ it.each([
       handoff: vi.fn(),
       beginSend: latest().ownSends.begin,
       asking: () => new EndpointCache().asking(),
+      approving: () => undefined,
       upload,
     },
   );

@@ -31,6 +31,9 @@ type OidcConfiguration =
         ClientSecret: string
         ApiAudience: string
         CliClientId: string
+        CliApprovalClientId: string
+        WebApprovalClientId: string
+        WebApprovalClientSecret: string
         ServiceClientIds: Set<string>
         AcceptedMethods: AcceptedMethods
     }
@@ -177,6 +180,8 @@ module Configuration =
         let clientId = identifier WebSetting.OidcClientId
         let audience = identifier WebSetting.OidcApiAudience
         let cliClient = identifier WebSetting.OidcCliClientId
+        let cliApprovalClient = identifier WebSetting.OidcCliApprovalClientId
+        let webApprovalClient = identifier WebSetting.OidcWebApprovalClientId
 
         let serviceClients =
             identifier WebSetting.OidcServiceClientIds
@@ -206,17 +211,25 @@ module Configuration =
 
                     None)
 
-        let secret =
-            check WebSetting.OidcClientSecretFile (fun path ->
+        let secretFrom setting =
+            check setting (fun path ->
                 match PrivateInputs.text 8192 path with
                 | Ok value when not (String.IsNullOrWhiteSpace value) -> value.Trim()
-                | _ -> WebStartupDiagnostics.refuse WebStartupProblem.OidcPrivateInputRefused)
+                | _ ->
+                    WebStartupDiagnostics.refuse (
+                        WebStartupProblem.OidcPrivateInputRefused setting
+                    ))
+
+        let secret = secretFrom WebSetting.OidcClientSecretFile
+        let webApprovalSecret = secretFrom WebSetting.OidcWebApprovalClientSecretFile
 
         let namedIdentifiers =
             [
                 WebSetting.OidcClientId, clientId |> Option.toList
                 WebSetting.OidcApiAudience, audience |> Option.toList
                 WebSetting.OidcCliClientId, cliClient |> Option.toList
+                WebSetting.OidcCliApprovalClientId, cliApprovalClient |> Option.toList
+                WebSetting.OidcWebApprovalClientId, webApprovalClient |> Option.toList
                 WebSetting.OidcServiceClientIds, defaultArg serviceClients []
             ]
 
@@ -228,14 +241,28 @@ module Configuration =
 
         let root = trustPath validation read WebSetting.OidcCaCertFile issuer
 
-        match issuer, clientId, audience, cliClient, serviceClients, acceptedMethods, secret with
+        match
+            issuer,
+            clientId,
+            audience,
+            cliClient,
+            cliApprovalClient,
+            webApprovalClient,
+            serviceClients,
+            acceptedMethods,
+            secret,
+            webApprovalSecret
+        with
         | Some issuer,
           Some clientId,
           Some audience,
           Some cliClient,
+          Some cliApprovalClient,
+          Some webApprovalClient,
           Some serviceClients,
           Some acceptedMethods,
-          Some secret ->
+          Some secret,
+          Some webApprovalSecret ->
             Some
                 {
                     Issuer = issuer
@@ -244,6 +271,9 @@ module Configuration =
                     ClientSecret = secret
                     ApiAudience = audience
                     CliClientId = cliClient
+                    CliApprovalClientId = cliApprovalClient
+                    WebApprovalClientId = webApprovalClient
+                    WebApprovalClientSecret = webApprovalSecret
                     ServiceClientIds = Set.ofList serviceClients
                     AcceptedMethods = acceptedMethods
                 },

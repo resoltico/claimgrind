@@ -224,6 +224,9 @@ let private csrf () =
                 ClientSecret = "synthetic-client-secret"
                 ApiAudience = "claimgrind-api"
                 CliClientId = "claimgrind-cli"
+                CliApprovalClientId = "claimgrind-cli-approval"
+                WebApprovalClientId = "claimgrind-web-approval"
+                WebApprovalClientSecret = "synthetic"
                 AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
                 ServiceClientIds = Set.singleton "service"
             }

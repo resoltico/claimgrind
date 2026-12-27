@@ -57,7 +57,7 @@ let private runtimeCursors (database: PostgresFixture.Database) =
 
         for n, reference in [ 10, "CURSOR-A"; 11, "CURSOR-B" ] do
             let! result =
-                (Service.executeSubmission
+                (ApprovedService.executeSubmission
                     owner
                     (((request
                         (database.Fixture)
@@ -372,7 +372,7 @@ let tests =
                                 viaWrite.Enqueue,
                                 token,
                                 fun actor ->
-                                    (Service.executeSubmission
+                                    (ApprovedService.executeSubmission
                                         actor
                                         (((request
                                             (database.Fixture)
@@ -527,7 +527,7 @@ let tests =
 
                         let running =
                             call runtime database.Fixture.Owner (fun actor ->
-                                (Service.executeSubmission
+                                (ApprovedService.executeSubmission
                                     actor
                                     (((request
                                         (database.Fixture)

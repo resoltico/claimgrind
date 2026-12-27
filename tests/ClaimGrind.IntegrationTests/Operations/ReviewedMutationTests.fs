@@ -19,7 +19,7 @@ open ClaimGrind.IntegrationTests.VerificationSupport
 
 let private acceptedChange service input =
     task {
-        let! reply = Service.executeSubmission service input token
+        let! reply = ApprovedService.executeSubmission service input token
 
         match reply.Outcome with
         | ExecuteResult.Accepted receipt -> return receipt
@@ -126,7 +126,7 @@ let private peopleRevisions (database: PostgresFixture.Database) =
                 people (13) (1L) "people.eraseProfile" (Map.empty)
                 people (14) (1L) "people.disable" (Map.empty)
             ] do
-            let! reply = Service.executeSubmission owner stale token
+            let! reply = ApprovedService.executeSubmission owner stale token
 
             Expect.equal
                 reply.Outcome
@@ -144,7 +144,10 @@ let private peopleRevisions (database: PostgresFixture.Database) =
         let! _ = acceptedChange owner (people (15) (2L) "people.disable" (Map.empty))
 
         let! staleEnable =
-            Service.executeSubmission owner (people (16) (2L) "people.enable" (Map.empty)) token
+            ApprovedService.executeSubmission
+                owner
+                (people (16) (2L) "people.enable" (Map.empty))
+                token
 
         Expect.equal
             staleEnable.Outcome
@@ -154,7 +157,7 @@ let private peopleRevisions (database: PostgresFixture.Database) =
         let! _ = acceptedChange owner (people (17) (3L) "people.enable" (Map.empty))
 
         let! repeated =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (people (18) (4L) "people.grant" (ClaimGrind.TestSupport.Submissions.grant grant))
                 token
@@ -171,7 +174,7 @@ let private peopleRevisions (database: PostgresFixture.Database) =
             4L
             "A repeated grant leaves the revision unchanged"
 
-        let! replay = Service.executeSubmission owner first token
+        let! replay = ApprovedService.executeSubmission owner first token
 
         match replay.Outcome with
         | ExecuteResult.AlreadyAccepted _ -> ()
@@ -191,7 +194,7 @@ let private peopleRevisions (database: PostgresFixture.Database) =
                 "people.setProfile"
                 (ClaimGrind.TestSupport.Submissions.profile ((profile "First owner")))
 
-        let! conflict = Service.executeSubmission owner changed token
+        let! conflict = ApprovedService.executeSubmission owner changed token
 
         Expect.equal
             conflict.Outcome
@@ -204,7 +207,7 @@ let private peopleRevisions (database: PostgresFixture.Database) =
                 (people (20) (4L) "people.revoke" (ClaimGrind.TestSupport.Submissions.grant (grant)))
 
         let! staleGrant =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (people (21) (4L) "people.grant" (ClaimGrind.TestSupport.Submissions.grant (grant)))
                 token
@@ -343,7 +346,7 @@ let private familyReview (database: PostgresFixture.Database) =
             task {
                 let! erase = review number
                 let! _ = acceptedChange owner change
-                let! stale = Service.executeSubmission owner erase token
+                let! stale = ApprovedService.executeSubmission owner erase token
 
                 Expect.equal
                     stale.Outcome
@@ -478,14 +481,14 @@ let private familyReview (database: PostgresFixture.Database) =
                 }
                 true
 
-        let! accepted = Service.executeSubmission owner erase token
+        let! accepted = ApprovedService.executeSubmission owner erase token
 
         let erased =
             match accepted.Outcome with
             | ExecuteResult.Accepted receipt -> receipt
             | other -> failtestf "Unrelated People activity must not invalidate erasure: %A" other
 
-        let! replayed = Service.executeSubmission owner erase token
+        let! replayed = ApprovedService.executeSubmission owner erase token
 
         match replayed.Outcome with
         | ExecuteResult.AlreadyAccepted _ -> ()
@@ -504,7 +507,7 @@ let private familyReview (database: PostgresFixture.Database) =
                 changedBinding
                 erase.Envelope.Inputs
 
-        let! changed = Service.executeSubmission owner changedBasis token
+        let! changed = ApprovedService.executeSubmission owner changedBasis token
 
         Expect.equal
             changed.Outcome

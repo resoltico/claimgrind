@@ -177,7 +177,12 @@ export const methodsMapper = {
   },
 };
 
-export const signInClients = ["claimgrind-web", "claimgrind-cli"];
+export const signInClients = [
+  "claimgrind-web",
+  "claimgrind-web-approval",
+  "claimgrind-cli",
+  "claimgrind-cli-approval",
+];
 
 // Its refresh tokens outlive the person's session at the provider. Keycloak offers it to every client
 // that does not list its scopes.
@@ -236,10 +241,27 @@ const apiMappers = (principal) => [
   },
 ];
 
+// For the sign-in that approves one change. Its tokens name no API, so they open nothing, and it gets
+// none that could be renewed. The provider's page says what such a sign-in is for (login.ftl).
+const approvalClient = (clientId, redirectUri, authentication) => ({
+  clientId,
+  ...signInScopes,
+  ...authentication,
+  enabled: true,
+  fullScopeAllowed: false,
+  standardFlowEnabled: true,
+  directAccessGrantsEnabled: false,
+  redirectUris: [redirectUri],
+  attributes: { "pkce.code.challenge.method": "S256", "use.refresh.tokens": "false" },
+  protocolMappers: [methodsMapper],
+});
+
 export const importedRealm = ({
   webOrigin,
   signInCallback,
+  approvalCallback,
   webSecret,
+  webApprovalSecret,
   serviceSecret,
   ownerSubject,
   ownerPassword,
@@ -315,6 +337,11 @@ export const importedRealm = ({
       attributes: { "pkce.code.challenge.method": "S256" },
       protocolMappers: [...apiMappers("human"), methodsMapper],
     },
+    approvalClient("claimgrind-cli-approval", "http://127.0.0.1", { publicClient: true }),
+    approvalClient("claimgrind-web-approval", `${webOrigin}${approvalCallback}`, {
+      publicClient: false,
+      secret: webApprovalSecret,
+    }),
     {
       clientId: "claimgrind-service",
       enabled: true,
@@ -350,7 +377,9 @@ const printRealm = () => {
   for (const name of [
     "webOrigin",
     "signInCallback",
+    "approvalCallback",
     "webSecret",
+    "webApprovalSecret",
     "serviceSecret",
     "ownerSubject",
     "ownerPassword",

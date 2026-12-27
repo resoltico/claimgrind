@@ -15,6 +15,7 @@ export type LocalNoticeReason =
   | "invalidInput"
   | "invalidAmountFormat"
   | "cancelled"
+  | "approvalMissed"
   | "definitionMismatch"
   | "invalidSession"
   | "missingCsrf"

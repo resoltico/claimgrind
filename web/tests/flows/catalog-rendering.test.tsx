@@ -1,3 +1,4 @@
+import { expectReviewedRequest } from "../support/approved-request";
 import { withReviewContext } from "../support/review-context.fixtures";
 import { allActions } from "../../src/operation/affordances";
 import { prefixedInputs } from "../support/submission-inputs";
@@ -455,7 +456,7 @@ it.each(examples)(
       "/api/operation.preview",
       "/api/operation.execute",
     ]);
-    expect(calls[1]!.bytes).toBe(calls[0]!.bytes);
+    expectReviewedRequest(calls[1]!.bytes, calls[0]!.bytes);
     expect(calls[1]!.input.task).toBe(act.kind);
     const { binding } = calls[1]!.input;
     if (binding.kind === "PAYMENT") {

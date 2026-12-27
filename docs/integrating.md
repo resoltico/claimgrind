@@ -126,7 +126,11 @@ For a direct HTTPS client:
    request is answered `SECOND_FACTOR_REQUIRED`.
 2. Use the endpoint's declared method and representation header.
 3. Send the current contract identity and installation binding where the endpoint requires them.
-4. Complete the declared authentication and antiforgery requirements before dispatch.
+4. Complete the declared authentication and antiforgery requirements before dispatch. A change that
+   needs an [approval](operating.md) carries it as `ClaimGrind-Approval`, one ID token
+   beside the bearer token; without a valid one it is answered `APPROVAL_REQUIRED` and records nothing.
+   See [Approve a change](#approve-a-change). A person who reads the disclosure trail
+   [needs one too](#read-the-disclosure-trail-with-an-approval).
 5. Keep credentials out of URLs, entered business facts, logs and exported files.
 
 Host failures are separate from Core outcomes. Their HTTP status and execution phase determine whether
@@ -136,6 +140,239 @@ connection; use the recovery procedure below.
 A 429 reply with `RATE_LIMITED` and phase `NOT_STARTED` recorded nothing. Wait as long as `Retry-After`
 says, then send the same request again. Each principal has a [change budget](operating.md#change-budgets)
 and an [upload budget](operating.md#attachment-transfer-budgets).
+
+### Approve a change
+
+`requiresApproval` says whether a command needs an approval: in the generated client's
+`taskDefinitions` for every command, and in a DATA review, where it is present and `true`. The
+service checks everything else first, so a request that it would refuse anyway, and one that already
+has its receipt, needs none.
+
+1. Choose the operation ID and fix the whole request. Preview it.
+2. Compute the request's fingerprint, as below.
+3. Have the person sign in with the [approvals client](operating.md): the authorization code
+   flow with S256 PKCE, `scope=openid`, `prompt=login`, `max_age=0` and the fingerprint as `nonce`.
+4. Send the request unchanged, with the person's own bearer token and the ID token of that sign-in in
+   `ClaimGrind-Approval`. The approval counts for five minutes and for that person only.
+
+Never write an approval to a log or a URL. A batch of requests needs one approval for each.
+
+**The operation ID must be random.** The fingerprint passes through the identity provider and the
+browser's history. Whoever sees it can test guesses, such as every role for a known person, unless the
+request also holds something that cannot be guessed. Use a UUID version 7 whose 74 free bits come from
+a cryptographic random source, not from a counter.
+
+The fingerprint is the SHA-256 digest of the bytes below, as base64url without padding.
+[`ApprovalFingerprint`](../src/ClaimGrind.Application.Contracts/ApprovalFingerprint.fs) owns the form.
+A *length* or *count* is an unsigned 32-bit big-endian integer, and *framed* means the length in
+bytes followed by the UTF-8 text.
+
+1. The framed label `claimgrind/step-up/1`.
+2. The count of fields.
+3. For each field: its framed name, one byte for its kind, and its framed value.
+
+| Kind | Value |
+|---|---|
+| 0 | Missing; empty |
+| 1 | Text, exactly as sent; a UUID in lowercase with hyphens |
+| 2 | Integer, in decimal digits |
+| 3 | Boolean: `true` or `false` |
+| 4 | An input sent as `null`; empty |
+| 5 | Case reference: as sent in the target; in an input, in its issued form |
+| 6 | Case ID: a UUID in lowercase with hyphens |
+| 7 | The whole installation, as a role's scope; empty |
+
+The fields are, in this order:
+
+| Name | Value |
+|---|---|
+| `installation` | Installation ID, as text |
+| `person.kind`, `person.issuer`, `person.subject` | `HUMAN`, and the person's `iss` and `sub`, as text |
+| `operation` | Operation ID, as text |
+| `command` | Task ID, such as `people.grant` |
+| `target.kind` | `case`, `payment`, `work`, `note`, `attachment`, `party`, `link`, `reminder` or `person` |
+| `target.case` | The case, as reference or ID; missing for a person and for a new case |
+| `target.id` | ID of the person, payment, note, attachment, party, link or reminder, as text; missing for a new one and for a case |
+| `target.revision` | The expected revision; missing where the request has none |
+| `target.review` | The erasure review token, as text; missing where the request has none |
+| `inputs.count` | The number of inputs that are not rows |
+| `inputs.` and the input's ID | One field for each input, sorted by the bytes of the name. The IDs are those in `taskDefinitions`, such as `input:role` |
+| The collection's ID and `.rows` | For each collection sent, sorted likewise: its number of rows |
+| The collection's ID, `[0].count` and `[0].` with each input's ID | For each row, counted from 0: the number of its inputs, then each input, sorted likewise |
+
+Check your implementation against these examples. In all of them the installation ID is
+`5f0c2a52-1f0b-4a55-9d0a-6a1f3f8a0001`, and the person's issuer and subject are
+`https://identity.test/realms/claimgrind` and `owner-1`.
+
+<!-- approval-fingerprint-examples -->
+```json
+[
+  {
+    "input": {
+      "task": "people.grant",
+      "operationId": "019aa6a0-0000-7000-8000-000000000001",
+      "binding": {
+        "kind": "PEOPLE",
+        "actorId": "019aa6a0-0000-7000-8000-0000000000a1",
+        "expectedRevision": 3
+      },
+      "inputs": {
+        "input:role": "AUDITOR",
+        "input:scope": {
+          "kind": "INSTALLATION"
+        }
+      }
+    },
+    "fingerprint": "1GqY5m0idxtz9Phn0Wu_gfyas85RyFKBx2nDSXHDAO0"
+  },
+  {
+    "input": {
+      "task": "people.setProfile",
+      "operationId": "019aa6a0-0000-7000-8000-000000000001",
+      "binding": {
+        "kind": "PEOPLE",
+        "actorId": "019aa6a0-0000-7000-8000-0000000000a1",
+        "expectedRevision": 3
+      },
+      "inputs": {
+        "input:profile.displayName": "Anna",
+        "input:profile.contact": null
+      }
+    },
+    "fingerprint": "9QLUh1rmt8a2xju8Fv4z0uEAlVRL-EeOdlocnoWHa-Q"
+  },
+  {
+    "input": {
+      "task": "people.admit",
+      "operationId": "019aa6a0-0000-7000-8000-000000000001",
+      "binding": {
+        "kind": "PEOPLE",
+        "expectedRevision": 0
+      },
+      "inputs": {
+        "input:principal.kind": "HUMAN",
+        "input:principal.issuer": "https://identity.test/realms/claimgrind",
+        "input:principal.subject": "anna",
+        "input:profile.displayName": "Anna Bērziņa",
+        "input:grants": [
+          {
+            "input:role": "AUDITOR",
+            "input:scope": {
+              "kind": "INSTALLATION"
+            }
+          },
+          {
+            "input:role": "CASE_READER",
+            "input:scope": {
+              "kind": "CASE",
+              "target": {
+                "kind": "ID",
+                "caseId": "019aa6a0-0000-7000-8000-0000000000c1"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "fingerprint": "mZK3IqDkXnGkUSdiL3xKPXySHXc6wiO-OAvwuR5_edA"
+  },
+  {
+    "input": {
+      "task": "case.erase",
+      "operationId": "019aa6a0-0000-7000-8000-000000000001",
+      "binding": {
+        "kind": "CASE",
+        "target": {
+          "kind": "ID",
+          "caseId": "019aa6a0-0000-7000-8000-0000000000c1"
+        },
+        "expectedRevision": 7,
+        "erasureReviewToken": "review-token"
+      },
+      "inputs": {}
+    },
+    "fingerprint": "nGbWCssTNlPYEHEE9_BJErl1OsfDYgPfC-K8vZ_8kHc"
+  }
+]
+```
+
+The first one has 14 fields. The last three are `inputs.count` with the integer `2`, `inputs.input:role`
+with the text `AUDITOR` and `inputs.input:scope` with kind 7.
+
+### Read the disclosure trail with an approval
+
+`disclosure.trail` is the only read that needs an approval, and only of a person. A service account with
+the Auditor role reads it with its own token alone; an approval or a proof that it sends changes
+nothing. A person without an approval is answered `APPROVAL_REQUIRED`, after every other check, so a
+client can send the read once without one to learn whether anything else is wrong.
+
+1. Choose the filters, and draw a new ID for the approval: a random UUID. The
+   [rule for operation IDs](#approve-a-change) holds here too. The filters are easy to guess, and this ID
+   is all that hides them from someone who sees the fingerprint.
+2. Have the person sign in as for a change, with the fingerprint of the read, below, as `nonce`.
+3. Send the read with the person's bearer token, the ID token in `ClaimGrind-Approval` and the ID in
+   `ClaimGrind-Approval-Id`, within five minutes.
+4. The reply carries a proof in the header `ClaimGrind-Approval-Proof`. Send it back in the same header,
+   without the approval, for every further page and every later read with the same filters.
+
+The proof ends 30 minutes after the sign-in that approved the read. Using it does not extend it, and
+every proof from one approval ends at the same moment. Its first part, up to the full stop, is that
+moment in seconds since 1970; the rest is for the service alone. Without a proof, with an ended one, or
+with one for another person or other filters, the answer is `APPROVAL_REQUIRED`. A new approval then
+continues at the same cursor.
+
+A proof does not name the session: the same person may use it after signing in again, until it ends. It
+never replaces a valid session or the Auditor role, which the service checks for each page. Keep it in
+memory only, never in a URL, a file or a log.
+
+The fingerprint has the form above. After `installation` and the three `person` fields come:
+
+| Name | Value |
+|---|---|
+| `approval` | The approval's ID, as text |
+| `read` | `disclosure.trail`, as text |
+| `filters.actorId` | Account ID, as text |
+| `filters.caseId` | Case ID |
+| `filters.caseReference` | Case reference, as sent |
+| `filters.kind` | Event kind, as text |
+| `filters.from`, `filters.until` | The instants, as sent |
+| `filters.fromDate`, `filters.throughDate` | The dates, as sent |
+
+All of them are always there; a filter that the read does not use has kind 0. The cursor and the limit
+are not covered. In these examples the approval's ID is `8c1d5f6e-2b7a-4c39-9e41-7d0a5b6c8f12`; the
+installation and the person are those above.
+
+<!-- trail-fingerprint-examples -->
+```json
+[
+  {
+    "input": {
+      "limit": 50
+    },
+    "fingerprint": "K2P9IF7sCfghThsvGsiSTs-NOuHkwoW-aMPQvsUkHBU"
+  },
+  {
+    "input": {
+      "actorId": "019aa6a0-0000-7000-8000-0000000000a1",
+      "caseId": "019aa6a0-0000-7000-8000-0000000000c1",
+      "kind": "CASE_READ",
+      "from": "2026-11-04T06:00:00.000000Z",
+      "until": "2026-11-05T06:00:00.000000Z",
+      "limit": 50
+    },
+    "fingerprint": "E_NmXNqf_4Hq5HtdpF5jlLTZ0RbsPpt4qlsBqsRQzxc"
+  },
+  {
+    "input": {
+      "caseReference": "CC-XE9K-MAK4-MB6P-FXMR-33",
+      "fromDate": "2026-11-04",
+      "throughDate": "2026-11-05",
+      "limit": 50
+    },
+    "fingerprint": "hNE8lqiy3miVv4rGa1eUb07RzHln6yt__6dDP-WPMoc"
+  }
+]
+```
 
 ## Read
 
@@ -860,6 +1097,16 @@ Scalar usage errors name the rejected option or operand, its supplied value and 
 line. The next line gives the relevant help command. Malformed collection diagnostics identify
 the structural problem without repeating private record contents.
 
+A command that needs an [approval](operating.md) is reviewed first. If the service would
+record it, the CLI writes the command and the exact IDs it will send to stderr and opens the browser for
+the approval. Compare those IDs with ones you know from elsewhere, because names come from the service.
+An approval that fails emits a `NOT_SENT` frame with step `APPROVAL`. `batch` never asks: such a line
+is refused with `APPROVAL_REQUIRED`, and stderr says to send it on its own with `claimgrind call`.
+
+`disclosure trail` asks in the same way, once for each invocation, and writes the filters that the
+approval covers to stderr. With `--all` the further pages need no other sign-in. If the approval's 30
+minutes end part-way, the CLI writes the cursor it reached and stops.
+
 An attempted command that cannot obtain a required scope emits `NOT_SENT` with the attempted
 endpoint, any known operation ID and `result.preparationFailure`. Its step and cause distinguish an
 observed requester state and action, Core refusal, Core fault, host failure with its phase, and
@@ -958,7 +1205,9 @@ arguments and `claimgrind help configuration` for the profile location and envir
 Supply an HTTPS service origin, with an optional trailing slash. ClaimGrind uses and stores the
 canonical origin. Copy the OIDC issuer identifier exactly as published by discovery, including
 case and any trailing slash. ClaimGrind uses a parsed HTTPS URL for transport and compares the
-configured identifier verbatim with discovery. Keep client secrets outside the profile in a private file and set
+configured identifier verbatim with discovery. For [approvals](operating.md), name the
+provider's client for them with `--approval-client-id`. Without it, the CLI asks for no approval and does
+not send a command that needs one. Keep client secrets outside the profile in a private file and set
 `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` to its absolute path for automation.
 
 Remove a bad environment override to use the profile setting again. If ClaimGrind refuses the

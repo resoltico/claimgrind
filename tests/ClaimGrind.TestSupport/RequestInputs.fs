@@ -5,6 +5,22 @@ open ClaimGrind.Domain
 open ClaimGrind.Application.Contracts
 open ClaimGrind.Wire
 
+/// A change that needs an approval, as a browser asks for one.
+let approvalStart () =
+    {
+        ApprovalStart.Request =
+            ApprovalRequest.Change
+            <| Submissions.create
+                "people.disable"
+                (Guid.Parse "10000000-0000-7000-8000-000000000002")
+                (Binding.People(
+                    ActorId.create (Guid.Parse "10000000-0000-7000-8000-000000000003") |> Option.get,
+                    Revision.first
+                ))
+                Map.empty
+        ApprovalStart.Language = Some "en"
+    }
+
 let all () : IEndpointInput list =
     let targetId = Guid.Parse "10000000-0000-7000-8000-000000000001"
     let target = CaseSelector.Reference "CASE-1"
@@ -13,6 +29,7 @@ let all () : IEndpointInput list =
     [
         yield EndpointValues.input Api.session ()
         yield EndpointValues.input Api.logout ()
+        yield EndpointValues.input Api.startApproval (approvalStart ())
         yield EndpointValues.input Api.context ()
         yield EndpointValues.input Api.caseGet { Target = target }
         yield EndpointValues.input Api.caseAttachments { Target = target }

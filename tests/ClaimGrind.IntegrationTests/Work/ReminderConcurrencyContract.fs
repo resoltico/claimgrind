@@ -23,13 +23,13 @@ let private read =
     | other -> failtestf "Expected current read: %A" other
 
 let private caseAct fixture actor number reference revision taskName values =
-    Service.executeSubmission
+    ApprovedService.executeSubmission
         actor
         (request fixture number reference revision taskName values)
         token
 
 let private reminder fixture actor number target taskName selected values =
-    Service.executeSubmission
+    ApprovedService.executeSubmission
         actor
         (Submissions.createRaw
             taskName
@@ -170,7 +170,7 @@ let internal independentRevisions fixture =
             0L
             "No work root revision from reminders"
 
-        let! financialResult = Service.executeSubmission actor financial token
+        let! financialResult = ApprovedService.executeSubmission actor financial token
         accepted financialResult |> ignore
 
         let! raced =
@@ -235,7 +235,7 @@ let internal independentRevisions fixture =
         let! assigned =
             Task.WhenAll(
                 [|
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         actor
                         ((ClaimGrind.TestSupport.Submissions.createRaw)
                             "work.update"
@@ -391,7 +391,7 @@ let internal erasureRaces fixture =
             let! replies =
                 Task.WhenAll(
                     [|
-                        Service.executeSubmission actor ((reviewed)) token
+                        ApprovedService.executeSubmission actor ((reviewed)) token
                         reminder fixture actor (number + 2) target taskName selected values
                     |]
                 )
@@ -429,7 +429,7 @@ let internal erasureRaces fixture =
                     reviewed.Envelope.Binding
                     "Fresh erasure observes the accepted child"
 
-                let! erased = Service.executeSubmission actor ((fresh)) token
+                let! erased = ApprovedService.executeSubmission actor ((fresh)) token
                 accepted erased |> ignore
             | other -> failtestf "Invalid erase/reminder ordering: %A" other
 
@@ -489,7 +489,7 @@ let internal revocationAndCompound fixture =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (actor) submission (token)
+                return! ApprovedService.executeSubmission (actor) submission (token)
             })
 
         acceptedPeople registered
@@ -544,7 +544,7 @@ let internal revocationAndCompound fixture =
                             Scope = GrantTarget.caseId parent
                         }
                         false
-                    Service.executeSubmission handler ((request)) token
+                    ApprovedService.executeSubmission handler ((request)) token
                 |]
             )
 
@@ -573,7 +573,7 @@ let internal revocationAndCompound fixture =
         | other -> failtestf "Invalid revoke/compound outcome: %A" other
 
         let! after =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 handler
                 ((ClaimGrind.TestSupport.Submissions.withOperationId (id fixture 104) (request)))
                 token

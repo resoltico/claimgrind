@@ -394,6 +394,41 @@
     "source": "58c173e2e27e",
     "machineMade": true
   },
+  "ui.approval.waiting": {
+    "text": "開いたウィンドウで、ここで使用しているアカウントでもう一度サインインしてください。その後、変更が記録されます。",
+    "source": "353c582aca94",
+    "machineMade": true
+  },
+  "ui.approval.waitingToRead": {
+    "text": "開いたウィンドウで、ここで使用しているアカウントを使って再度サインインしてください。その後、項目が表示されます。",
+    "source": "5f9d508da12e",
+    "machineMade": true
+  },
+  "ui.approval.open": {
+    "text": "サインイン ウィンドウを開く",
+    "source": "090a43ed06ff",
+    "machineMade": true
+  },
+  "ui.approval.show": {
+    "text": "承認して表示",
+    "source": "c58e7c92e728",
+    "machineMade": true
+  },
+  "ui.approval.missed": {
+    "text": "5 分以内に承認が届かなかったため、このリクエストは送信されませんでした。",
+    "source": "8ffef5506cd6",
+    "machineMade": true
+  },
+  "ui.approval.ended": {
+    "text": "このウィンドウを閉じて ClaimGrind に戻ってください。",
+    "source": "68aafc7ccf94",
+    "machineMade": true
+  },
+  "ui.approval.unmatched": {
+    "text": "このサインインに対応する待機中の要求はありません。ClaimGrind に戻ってやり直してください。",
+    "source": "b124d2f9593d",
+    "machineMade": true
+  },
   "ui.lookingUp": {
     "text": "照会中…",
     "source": "a84f1079ee0e",

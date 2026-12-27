@@ -49,7 +49,7 @@ let private writeSnapshot (database: PostgresFixture.Database) =
         use! observer = database.RuntimeSource.OpenConnectionAsync()
 
         let pending =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 caller
                 (RequesterAdmissionContract.malformedWrites database.Fixture).Head
                 token

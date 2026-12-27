@@ -155,6 +155,7 @@ type Identity
     let key, certificate = serverCertificate root
 
     let webSecret = secret ()
+    let webApprovalSecret = secret ()
     let serviceSecret = secret ()
     let unscopedSecret = secret ()
     let password = secret ()
@@ -196,6 +197,7 @@ type Identity
                     realm
                     {
                         Web = webSecret
+                        WebApproval = webApprovalSecret
                         Service = serviceSecret
                         Unscoped = unscopedSecret
                     }
@@ -212,6 +214,7 @@ type Identity
                     }
                     {
                         Web = webSecret
+                        WebApproval = webApprovalSecret
                         Service = foreignSecret
                         Unscoped = unscopedSecret
                     }
@@ -238,6 +241,7 @@ type Identity
 
     member _.Root = root
     member _.WebSecret = webSecret
+    member _.WebApprovalSecret = webApprovalSecret
     member _.ServiceSecret = serviceSecret
 
     member _.Issuer =
@@ -256,6 +260,9 @@ type Identity
                 serviceClientSecret = serviceSecret
                 secondServiceClientId = "second-service"
                 publicClientId = "cli"
+                approvalClientId = "cli-approval"
+                webApprovalClientId = "web-approval"
+                webApprovalClientSecret = webApprovalSecret
                 unscopedClientId = "unscoped"
                 unscopedClientSecret = unscopedSecret
                 adminUsername = "synthetic-admin"

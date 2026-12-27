@@ -50,7 +50,9 @@ let tests =
                         "case.open"
                         (Submissions.fields (RegistrationInput.values registration))
 
-                let! first = Service.executeSubmission worker opening token |> Async.AwaitTask
+                let! first =
+                    ApprovedService.executeSubmission worker opening token |> Async.AwaitTask
+
                 let receipt = accepted first
                 let parent = CaseId.ofOperationId receipt.OperationId
                 let readers = ResizeArray<ServiceContext * bool * bool>()
@@ -94,7 +96,7 @@ let tests =
                                      ]))
 
                     let! admitted =
-                        Service.executeSubmission worker submission token |> Async.AwaitTask
+                        ApprovedService.executeSubmission worker submission token |> Async.AwaitTask
 
                     acceptedPeople admitted
                     readers.Add(core fixture principal, readable, full)
@@ -148,7 +150,9 @@ let tests =
                                 BusinessField.PayableCurrency, "EUR"
                             ])
 
-                let! decided = Service.executeSubmission worker decision token |> Async.AwaitTask
+                let! decided =
+                    ApprovedService.executeSubmission worker decision token |> Async.AwaitTask
+
                 accepted decided |> ignore
                 do! check true false
 
@@ -166,7 +170,8 @@ let tests =
                             ])
 
                 let! voided =
-                    Service.executeSubmission stewardService voiding token |> Async.AwaitTask
+                    ApprovedService.executeSubmission stewardService voiding token
+                    |> Async.AwaitTask
 
                 let firstVoid = accepted voided
 
@@ -182,12 +187,14 @@ let tests =
                             ])
 
                 let! restored =
-                    Service.executeSubmission stewardService restoring token |> Async.AwaitTask
+                    ApprovedService.executeSubmission stewardService restoring token
+                    |> Async.AwaitTask
 
                 accepted restored |> ignore
 
                 let! repeated =
-                    Service.executeSubmission stewardService voiding token |> Async.AwaitTask
+                    ApprovedService.executeSubmission stewardService voiding token
+                    |> Async.AwaitTask
 
                 let repeated = replayReceipt repeated
 
@@ -232,7 +239,9 @@ let tests =
                         ))
                         Map.empty
 
-                let! erased = Service.executeSubmission worker erase token |> Async.AwaitTask
+                let! erased =
+                    ApprovedService.executeSubmission worker erase token |> Async.AwaitTask
+
                 accepted erased |> ignore
                 do! check true true
             finally
@@ -261,8 +270,13 @@ let foreignScope =
 
                 let originalA = opening 10 "SCOPE-A"
                 let originalB = opening 11 "SCOPE-B"
-                let! acceptedA = Service.executeSubmission worker originalA token |> Async.AwaitTask
-                let! acceptedB = Service.executeSubmission worker originalB token |> Async.AwaitTask
+
+                let! acceptedA =
+                    ApprovedService.executeSubmission worker originalA token |> Async.AwaitTask
+
+                let! acceptedB =
+                    ApprovedService.executeSubmission worker originalB token |> Async.AwaitTask
+
                 let caseA = accepted acceptedA |> _.OperationId |> CaseId.ofOperationId
                 let caseB = accepted acceptedB |> _.OperationId |> CaseId.ofOperationId
 
@@ -287,7 +301,7 @@ let foreignScope =
                                  }))
 
                 let! registered =
-                    Service.executeSubmission worker registered token |> Async.AwaitTask
+                    ApprovedService.executeSubmission worker registered token |> Async.AwaitTask
 
                 acceptedPeople registered
 
@@ -316,7 +330,8 @@ let foreignScope =
                         (Binding.Case(CaseSelector.Id caseA, Revision.first))
                         CaseTransitionInputs.closed
 
-                let! visible = Service.executeSubmission scoped reused token |> Async.AwaitTask
+                let! visible =
+                    ApprovedService.executeSubmission scoped reused token |> Async.AwaitTask
 
                 Expect.equal
                     visible.Outcome
@@ -336,7 +351,9 @@ let foreignScope =
                     |> Async.AwaitTask
 
                 acceptedPeople revoked
-                let! privateReply = Service.executeSubmission scoped reused token |> Async.AwaitTask
+
+                let! privateReply =
+                    ApprovedService.executeSubmission scoped reused token |> Async.AwaitTask
 
                 Expect.equal
                     privateReply.Outcome
@@ -353,9 +370,13 @@ let foreignScope =
                         ))
                         Map.empty
 
-                let! disabled = Service.executeSubmission worker disabled token |> Async.AwaitTask
+                let! disabled =
+                    ApprovedService.executeSubmission worker disabled token |> Async.AwaitTask
+
                 acceptedPeople disabled
-                let! inactive = Service.executeSubmission scoped reused token |> Async.AwaitTask
+
+                let! inactive =
+                    ApprovedService.executeSubmission scoped reused token |> Async.AwaitTask
 
                 Expect.equal
                     inactive.Outcome

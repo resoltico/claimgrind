@@ -40,6 +40,8 @@ type EndpointDeclaration =
         Inputs: TaskInputDeclaration list
         Page: EndpointPage option
         Csv: bool
+        /// Whether a person must approve it by signing in again. A change says so by its command.
+        RequiresApproval: bool
     }
 
     member this.Paged = this.Page.IsSome
@@ -112,6 +114,7 @@ module EndpointDeclarations =
                     })
             Page = page
             Csv = csv
+            RequiresApproval = QueryTaskId.requiresApproval id
         }
 
     let queries =
@@ -263,6 +266,7 @@ module EndpointDeclarations =
                         })
                 Page = None
                 Csv = false
+                RequiresApproval = false
             })
 
     let attachmentRead transfer =
@@ -277,6 +281,7 @@ module EndpointDeclarations =
             Inputs = [ caseTarget; required (target InputTarget.AttachmentId) ]
             Page = None
             Csv = false
+            RequiresApproval = false
         }
 
     let all = queries @ commands @ List.map attachmentRead AttachmentRead.all

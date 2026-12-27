@@ -36,15 +36,19 @@ if (typeof image !== "string" || !/^postgres:[1-9][0-9]*\.[0-9]+@sha256:[0-9a-f]
 process.stdout.write(image);
 JAVASCRIPT
 )"
-sign_in_callback="$(node --input-type=module - "${root}/deployment/host-auth-routes.json" <<'JAVASCRIPT'
+web_callback() {
+  node --input-type=module - "${root}/deployment/host-auth-routes.json" "$1" <<'JAVASCRIPT'
 import { readFileSync } from "node:fs";
-const { signInCallback } = JSON.parse(readFileSync(process.argv[2], "utf8"));
-if (typeof signInCallback !== "string" || !/^\/[a-z0-9/-]+$/u.test(signInCallback)) {
-  throw new Error("The host authentication contract must declare a sign-in callback path.");
+const [routes, name] = process.argv.slice(2);
+const callback = JSON.parse(readFileSync(routes, "utf8"))[name];
+if (typeof callback !== "string" || !/^\/[a-z0-9/-]+$/u.test(callback)) {
+  throw new Error("Invalid host authentication routes");
 }
-process.stdout.write(signInCallback);
+process.stdout.write(callback);
 JAVASCRIPT
-)"
+}
+sign_in_callback="$(web_callback signInCallback)"
+approval_callback="$(web_callback approvalCallback)"
 uuid() {
   local hex
   hex="$(openssl rand -hex 16)"
@@ -118,6 +122,7 @@ witness_runtime="$(openssl rand -hex 32)"
 identity_superuser="$(openssl rand -hex 32)"
 identity_database="$(openssl rand -hex 32)"
 web_secret="$(openssl rand -hex 32)"
+web_approval_secret="$(openssl rand -hex 32)"
 service_secret="$(openssl rand -hex 32)"
 owner_login="$(openssl rand -hex 32)"
 owner_code="$(set -e; node "${root}/deployment/identity-realm.mjs" --one-time-code)"
@@ -126,6 +131,7 @@ printf '%s' "${admin_password}" >"${configuration}/postgres/admin.password"
 printf '%s' "${runtime_password}" >"${configuration}/postgres/runtime.password"
 printf '%s' "${auditor_password}" >"${configuration}/postgres/auditor.password"
 printf '%s' "${web_secret}" >"${configuration}/writer/client.secret"
+printf '%s' "${web_approval_secret}" >"${configuration}/writer/approval-client.secret"
 printf '%s' "${service_secret}" >"${configuration}/service-client.secret"
 printf '%s\n' "${owner_login}" >"${configuration}/owner-login.password"
 printf '%s\n' "${owner_code}" >"${configuration}/owner-login.code"
@@ -153,7 +159,7 @@ CONF
 # The realm, with its client secrets, is read once: the identity-import service imports it into
 # the identity database and deletes it. Keycloak itself never mounts this directory.
 node "${root}/deployment/identity-realm.mjs" >"${configuration}/identity-import/claimgrind.json" <<JSON
-{"webOrigin":"https://localhost:${web_port}","signInCallback":"${sign_in_callback}","webSecret":"${web_secret}","serviceSecret":"${service_secret}","ownerSubject":"${owner_subject}","ownerPassword":"${owner_login}","ownerCode":"${owner_code}"}
+{"webOrigin":"https://localhost:${web_port}","signInCallback":"${sign_in_callback}","approvalCallback":"${approval_callback}","webSecret":"${web_secret}","webApprovalSecret":"${web_approval_secret}","serviceSecret":"${service_secret}","ownerSubject":"${owner_subject}","ownerPassword":"${owner_login}","ownerCode":"${owner_code}"}
 JSON
 # The front's settings name no database login, key or identity secret; the writer's name no listener.
 cat >"${configuration}/front.env" <<ENV
@@ -178,6 +184,9 @@ CLAIMGRIND_OIDC_CLIENT_ID=claimgrind-web
 CLAIMGRIND_OIDC_CLIENT_SECRET_FILE=/etc/claimgrind/runtime/client.secret
 CLAIMGRIND_OIDC_API_AUDIENCE=claimgrind-api
 CLAIMGRIND_OIDC_CLI_CLIENT_ID=claimgrind-cli
+CLAIMGRIND_OIDC_CLI_APPROVAL_CLIENT_ID=claimgrind-cli-approval
+CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_ID=claimgrind-web-approval
+CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_SECRET_FILE=/etc/claimgrind/runtime/approval-client.secret
 CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS=claimgrind-service
 CLAIMGRIND_OIDC_ACCEPTED_AMR=passkey,otp
 CLAIMGRIND_OIDC_CA_CERT_FILE=/etc/claimgrind/runtime/ca.pem
@@ -204,6 +213,7 @@ writeFileSync(path.join(profileDirectory, "profile.json"), JSON.stringify({
   serviceUrl: `https://localhost:${webPort}/`,
   issuer: `https://identity.localhost:${identityPort}/realms/claimgrind`,
   clientId: "claimgrind-cli",
+  approvalClientId: "claimgrind-cli-approval",
   authMode: "interactive",
   serviceTrustRootFile: path.join(configuration, "ca.pem"),
   oidcTrustRootFile: path.join(configuration, "ca.pem"),
@@ -235,7 +245,7 @@ docker run --rm --name "${project}-permissions" --label claimgrind.configuration
   --network none --read-only --mount "type=bind,\"source=${mount_configuration}\",target=/config" \
   --user 0 --entrypoint /bin/sh "${postgres_image}" \
   -c "set -eu; chown -R 999:999 /config/postgres /config/witness /config/identity-db; chown -R 1000:1000 /config/identity /config/identity-import; chown -R ${front_uid}:${claimgrind_gid} /config/front"
-unset superuser_password admin_password runtime_password auditor_password witness_superuser witness_admin witness_runtime identity_superuser identity_database web_secret service_secret owner_login owner_code
+unset superuser_password admin_password runtime_password auditor_password witness_superuser witness_admin witness_runtime identity_superuser identity_database web_secret web_approval_secret service_secret owner_login owner_code
 printf 'Created fresh local configuration. Username: owner. Password file: %s/owner-login.password. One-time code file: %s/owner-login.code\n' "${configuration}" "${configuration}"
 printf 'Both serve the first sign-in only: it replaces the password and enrols an authenticator app. Sign in again with that, then add passkeys.\n'
 printf 'Use the isolated browser profile and public CA. Leaf certificates expire after 30 days.\n'

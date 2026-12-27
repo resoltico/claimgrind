@@ -128,7 +128,7 @@ let private duplicateHistory (database: PostgresFixture.Database) =
                                  |> List.map ClaimGrind.TestSupport.Submissions.grant
                              )))
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         let receipt = accepted admitted

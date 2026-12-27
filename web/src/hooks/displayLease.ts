@@ -43,34 +43,39 @@ export type RefreshResult =
 export const refreshOutcome = (failure: ApiResult<EndpointOutcome> | null): RefreshResult =>
   failure === null ? { kind: "RENEWED" } : { kind: "FAILED", reply: failure };
 
+/** `lifetimeMs` ends the facts earlier than others, because what permitted them ends then. */
+export type PrivateAnswer = Readonly<{ sent: ClockReading; facts: boolean; lifetimeMs?: number }>;
+export const answerExpired = ({ sent, lifetimeMs }: PrivateAnswer, now: ClockReading): boolean =>
+  elapsedSince(sent, now) >=
+  Math.min(privateDisplayLifetimeMs, lifetimeMs ?? privateDisplayLifetimeMs);
+
 export type PrivateView = Readonly<{
   /** Two views of one answer share its key, so one refresh serves both. */
   key: string | symbol;
   /** The verified requester decides whether the other views may be read at all. */
   leads: boolean;
-  answer: () => Readonly<{ sent: ClockReading; facts: boolean }> | null;
+  answer: () => PrivateAnswer | null;
   /** Null when nothing can renew these facts. */
   refresh: (() => Promise<RefreshResult>) | null;
   /** Removes these facts alone at their deadline, so that they do not end the lease. */
   expire?: () => void;
 }>;
 
-const ages = (views: Iterable<PrivateView>, now: ClockReading, facts: boolean) =>
+const ages = (views: Iterable<PrivateView>, now: ClockReading) =>
   [...views].flatMap((view) => {
     const answer = view.answer();
-    return answer === null || (facts && !answer.facts)
-      ? []
-      : [{ view, age: elapsedSince(answer.sent, now) }];
+    return answer === null ? [] : [{ view, age: elapsedSince(answer.sent, now) }];
   });
 
 export const leaseExpired = (views: Iterable<PrivateView>, now: ClockReading): boolean =>
-  ages(views, now, true).some(
-    ({ view, age }) => view.expire === undefined && age >= privateDisplayLifetimeMs,
-  );
+  [...views].some((view) => {
+    const answer = view.answer();
+    return view.expire === undefined && answer?.facts === true && answerExpired(answer, now);
+  });
 
 /** A refresh is pointless when facts that nothing can renew end the lease first. */
 export const refreshDue = (views: Iterable<PrivateView>, now: ClockReading): boolean => {
-  const answered = ages(views, now, false);
+  const answered = ages(views, now);
   const oldest = (counts: (view: PrivateView) => boolean) =>
     Math.max(
       Number.NEGATIVE_INFINITY,

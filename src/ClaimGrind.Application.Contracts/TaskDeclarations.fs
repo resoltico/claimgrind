@@ -177,6 +177,11 @@ type ClientTaskDeclaration =
 
     member this.Review = this.LedgerValue |> Option.map _.Review
 
+    /// A person signs in again for each such request; the domain declaration decides.
+    member this.RequiresApproval =
+        this.LedgerValue |> Option.exists _.RequiresApproval
+        || this.EndpointValue |> Option.exists _.RequiresApproval
+
     member this.Creates = this.LedgerValue |> Option.exists _.Creates
 
     member this.Consequence =

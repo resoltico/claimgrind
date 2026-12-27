@@ -168,44 +168,6 @@ export const signInOwner = async (page, configuration, done) => {
   );
 };
 
-/**
- * The first sign-in of someone whom reset-sign-in.mjs --create gave `password` and `code`: it
- * registers a passkey on the page's virtual device. Returns the password it set.
- */
-export const enrolPasskey = async (page, { username, password, code }, done) => {
-  let current;
-  const steps = [
-    passwordStep(page, username, password),
-    codeStep(page, code),
-    newPasswordStep(page, (replacement) => {
-      current = replacement;
-    }),
-    {
-      name: "a new passkey",
-      field: "#registerWebAuthn",
-      answer: async () => {
-        // The page asks for the passkey's label.
-        page.once("dialog", (dialog) => void dialog.accept("Synthetic passkey"));
-        await submit(page, "#registerWebAuthn");
-      },
-    },
-    {
-      // The script creates an account without these.
-      name: "an email address and a name",
-      field: "#email",
-      answer: async () => {
-        await page.locator("#email").fill(`${username}@example.test`);
-        await page.locator("#firstName").fill("Synthetic");
-        await page.locator("#lastName").fill("Person");
-        await submit(page, "#kc-submit");
-      },
-    },
-  ];
-  const shown = await answerPages(page, steps, done);
-  requireSteps(shown.toSorted(), steps.map(({ name }) => name).toSorted());
-  return current;
-};
-
 /** Signs in with the passkey on the page's virtual device, until `done(url)`. */
 export const signInWithPasskey = async (page, done) => {
   const steps = ["#claimgrind-passkey-button", "#authenticateWebAuthnButton"].map((button) => ({
@@ -255,16 +217,26 @@ export const cliRedirect = "http://127.0.0.1:9";
 export const cliAuthorization = (provider, parameters = {}) =>
   authorization(provider, "claimgrind-cli", cliRedirect, parameters);
 
-const cliExchange = async (context, provider, form) => {
+/** The client whose sign-in approves one command. */
+export const approvalClient = "claimgrind-cli-approval";
+
+const cliExchange = async (context, provider, client, form) => {
   const answer = await context.request.post(
     new URL("/realms/claimgrind/protocol/openid-connect/token", provider).href,
-    { form: { client_id: "claimgrind-cli", ...form } },
+    { form: { client_id: client, ...form } },
   );
   return { status: answer.status(), ...(await answer.json()) };
 };
 
-/** The CLI client's tokens from one sign-in, which `signIn(page, done)` completes. */
-export const cliTokens = async (context, provider, signIn) => {
+/**
+ * The tokens of a client of the command line from one sign-in, which `signIn(page, done)` completes.
+ */
+export const cliTokens = async (
+  context,
+  provider,
+  signIn,
+  { client = "claimgrind-cli", ...parameters } = {},
+) => {
   const verifier = randomBytes(32).toString("base64url");
   const page = await context.newPage();
   try {
@@ -275,9 +247,11 @@ export const cliTokens = async (context, provider, signIn) => {
       }
     });
     const code_challenge = createHash("sha256").update(verifier).digest("base64url");
-    await page.goto(cliAuthorization(provider, { code_challenge }));
+    await page.goto(
+      authorization(provider, client, cliRedirect, { ...parameters, code_challenge }),
+    );
     await signIn(page, () => landed !== undefined);
-    return await cliExchange(context, provider, {
+    return await cliExchange(context, provider, client, {
       grant_type: "authorization_code",
       code: landed.searchParams.get("code"),
       code_verifier: verifier,
@@ -289,11 +263,16 @@ export const cliTokens = async (context, provider, signIn) => {
 };
 
 export const refreshedCliTokens = (context, provider, { refresh_token }) =>
-  cliExchange(context, provider, { grant_type: "refresh_token", refresh_token });
+  cliExchange(context, provider, "claimgrind-cli", {
+    grant_type: "refresh_token",
+    refresh_token,
+  });
 
 const clients = (origin) => [
   ["claimgrind-cli", cliRedirect],
+  [approvalClient, cliRedirect],
   ["claimgrind-web", `${origin}/signin-oidc`],
+  ["claimgrind-web-approval", `${origin}/signin-approval`],
 ];
 
 /**

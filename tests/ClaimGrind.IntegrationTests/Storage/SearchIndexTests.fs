@@ -348,7 +348,7 @@ let private literalLifecycle (database: PostgresFixture.Database) =
                     registration
 
             let! opened =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     actor
                     (((request
                         (database.Fixture)
@@ -364,7 +364,7 @@ let private literalLifecycle (database: PostgresFixture.Database) =
             accepted opened |> ignore
 
         let! handled =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "work.update"
@@ -584,7 +584,7 @@ let private literalLifecycle (database: PostgresFixture.Database) =
                                     "Positive old-snapshot control"
 
                                 let! erased =
-                                    Service.executeSubmission
+                                    ApprovedService.executeSubmission
                                         actor
                                         (((request
                                             (database.Fixture)
@@ -655,7 +655,7 @@ let private registrationIdentifiers (database: PostgresFixture.Database) =
         let reference = "POLICY-SEARCH"
 
         let write number revision taskName values =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request database.Fixture number reference revision taskName values)))
                 token

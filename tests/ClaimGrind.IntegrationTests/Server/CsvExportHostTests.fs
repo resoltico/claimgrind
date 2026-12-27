@@ -94,7 +94,7 @@ let private qualify () =
                 let reference = sprintf "CSV-%03d" index
 
                 let! opened =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         service
                         (request
                             fixture
@@ -130,11 +130,11 @@ let private qualify () =
                             ((today.AddDays 1)
                                 .ToString("yyyy-MM-dd", Globalization.CultureInfo.InvariantCulture)))
 
-                let! reply = Service.executeSubmission service input token
+                let! reply = ApprovedService.executeSubmission service input token
                 accepted reply |> ignore
 
             let! note =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     service
                     (Submissions.create
                         "note.add"
@@ -168,7 +168,7 @@ let private qualify () =
                             })
 
                 let! reply =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         service
                         (Submissions.create
                             "people.register"
@@ -681,7 +681,7 @@ let private qualify () =
                 fun () ->
                     task {
                         let! erased =
-                            Service.executeSubmission
+                            ApprovedService.executeSubmission
                                 service
                                 (request fixture 60006 "CSV-002" 1L "case.erase" Map.empty)
                                 token
@@ -723,7 +723,7 @@ let private qualify () =
                     61002, "MEMBER-B", "synthetic-unselected-member"
                 ] do
                 let! opened =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         service
                         (request
                             fixture
@@ -779,7 +779,7 @@ let private qualify () =
                                 61004, "MEMBER-B", "synthetic-equal-membership"
                             ] do
                             let! changed =
-                                Service.executeSubmission
+                                ApprovedService.executeSubmission
                                     service
                                     (request
                                         fixture
@@ -832,7 +832,7 @@ let private qualify () =
                                         SubmissionValue.Text "EUR"
                                     ])
 
-                        let! changed = Service.executeSubmission service command token
+                        let! changed = ApprovedService.executeSubmission service command token
                         accepted changed |> ignore
                     }
 
@@ -1017,7 +1017,7 @@ let private changingPagedExports () =
                     ]
                     |> Map.ofList
 
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (request fixture number alias 0L "case.open" fields)
                     token
@@ -1038,7 +1038,7 @@ let private changingPagedExports () =
             let addReminder number alias due =
                 task {
                     let! created =
-                        Service.executeSubmission
+                        ApprovedService.executeSubmission
                             owner
                             (Submissions.create
                                 "reminder.create"
@@ -1262,7 +1262,7 @@ let private changingPagedExports () =
             let! movingCursor = firstCursor cases
 
             let changeCase number alias revision field value =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (request
                         fixture
@@ -1288,7 +1288,7 @@ let private changingPagedExports () =
             let! contributingCursor = firstCursor months
 
             let! updated =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (request
                         fixture
@@ -1319,7 +1319,7 @@ let private changingPagedExports () =
 
             for number, alias in [ 71040, "A"; 71041, "B"; 71042, "E" ] do
                 let! assigned =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         owner
                         (Submissions.createRaw
                             "work.update"
@@ -1349,7 +1349,7 @@ let private changingPagedExports () =
                             DisplayName = "Matrix renamed account"
                         })
 
-            let! renamed = Service.executeSubmission owner rename token
+            let! renamed = ApprovedService.executeSubmission owner rename token
             acceptedPeople renamed
             use! changedCaption = send responsible (Some captionCursor)
             do! expectChanged changedCaption
@@ -1401,7 +1401,7 @@ let private changingPagedExports () =
                         (Submissions.principal reader)
                         (Submissions.profile DomainInputs.actorProfile))
 
-            let! registered = Service.executeSubmission owner register token
+            let! registered = ApprovedService.executeSubmission owner register token
             acceptedPeople registered
 
             let changeGrant operation alias active =
@@ -1495,7 +1495,7 @@ let private changingPagedExports () =
             let! retainedCursor = firstCursor allCases
 
             let! erased =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (request fixture 71055 "A" 1L "case.erase" Map.empty)
                     token
@@ -1528,7 +1528,7 @@ let private caseExportWitnessCounts () =
             let openCase (number: int) (policy: string) : Task<unit> =
                 task {
                     let! reply =
-                        Service.executeSubmission
+                        ApprovedService.executeSubmission
                             owner
                             (request
                                 fixture
@@ -1712,7 +1712,7 @@ let private caseExportWitnessCounts () =
                         |> List.find (fun policy -> stable[1].Contains policy)
 
                     let! reply =
-                        Service.executeSubmission
+                        ApprovedService.executeSubmission
                             owner
                             (request
                                 fixture

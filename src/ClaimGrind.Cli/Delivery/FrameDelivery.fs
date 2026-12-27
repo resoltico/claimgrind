@@ -167,6 +167,32 @@ type FrameDelivery(output: Stream, errors: Stream, language: string, render: Cli
             dispatched <- true
             pending <- Some frame)
 
+    /// Nothing of this request was sent yet, so an interruption has nothing to recover.
+    member _.AwaitApproval frame =
+        advance (fun () ->
+            let message =
+                MessageCatalogs.renderCli
+                    currentLanguage
+                    (Frames.requestIdentity frame
+                     |> TerminalText.data
+                     |> if Frames.readRequiresApproval frame then
+                            CliMessage.ReadApprovalSignIn
+                        else
+                            CliMessage.ApprovalSignIn)
+
+            errors.Write(System.Text.Encoding.UTF8.GetBytes(message + "\n"))
+            errors.Flush())
+
+    member _.ApprovalOutsideBatch() =
+        advance (fun () ->
+            let message =
+                MessageCatalogs.renderCli
+                    currentLanguage
+                    (CliMessage.ApprovalOutsideBatch(CliIdentity.programName + " call"))
+
+            errors.Write(System.Text.Encoding.UTF8.GetBytes(message + "\n"))
+            errors.Flush())
+
     member internal _.ConfirmWith
         (readLine: Task<string option> -> string option, ask: (unit -> string option) -> bool)
         =

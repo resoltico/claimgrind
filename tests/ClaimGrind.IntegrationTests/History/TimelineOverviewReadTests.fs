@@ -56,7 +56,7 @@ let private service (database: PostgresFixture.Database) (person: Actor) =
         person.Principal
 
 let private execute core input =
-    match (Service.executeSubmission core input token |> get).Outcome with
+    match (ApprovedService.executeSubmission core input token |> get).Outcome with
     | ExecuteResult.Accepted receipt -> receipt
     | other -> failtestf "Expected accepted fixture: %A" other
 
@@ -405,7 +405,9 @@ let tests =
                     | Outcome.Rejected refusal -> check refusal
                     | other -> failtestf "Expected clean preview refusal: %A" other
 
-                    match (Service.executeSubmission core malformed token |> get).Outcome with
+                    match
+                        (ApprovedService.executeSubmission core malformed token |> get).Outcome
+                    with
                     | ExecuteResult.Rejected refusal -> check refusal
                     | other -> failtestf "Expected clean execute refusal: %A" other
 

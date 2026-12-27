@@ -247,10 +247,10 @@ let private disclosureReads (database: PostgresFixture.Database) =
                 ))
                 "Only installation auditors may read the disclosure trail"
 
-        let! denied = Service.disclosureTrail owner selection token
+        let! denied = ApprovedService.disclosureTrail owner selection token
         expectNoTrail denied
         do! grantAuditor fixture owner 73 (GrantTarget.caseId caseId)
-        let! scoped = Service.disclosureTrail owner selection token
+        let! scoped = ApprovedService.disclosureTrail owner selection token
         expectNoTrail scoped
         do! grantAuditor fixture owner 74 GrantTarget.Installation
 
@@ -267,13 +267,13 @@ let private disclosureReads (database: PostgresFixture.Database) =
                 Limit = 1
             }
 
-        let! first = Service.disclosureTrail owner filtered token
+        let! first = ApprovedService.disclosureTrail owner filtered token
         let first = success first
         Expect.equal first.Items.Length 1 "Apply the requested page size"
         Expect.isSome first.NextCursor "A remaining event has a continuation"
 
         let! second =
-            Service.disclosureTrail
+            ApprovedService.disclosureTrail
                 owner
                 { filtered with
                     AfterCursor = first.NextCursor
@@ -289,7 +289,7 @@ let private disclosureReads (database: PostgresFixture.Database) =
             "Actor, case, kind and time filters keep precisely the selected events through paging"
 
         let! timelineOnly =
-            Service.disclosureTrail
+            ApprovedService.disclosureTrail
                 owner
                 { filtered with
                     Kind = Some DisclosureKind.CaseTimeline
@@ -309,7 +309,7 @@ let private disclosureReads (database: PostgresFixture.Database) =
         Expect.isNone timelineOnly.NextCursor "Detail observations do not extend timeline traversal"
 
         let! wrongFilter =
-            Service.disclosureTrail
+            ApprovedService.disclosureTrail
                 owner
                 { filtered with
                     Kind = None
@@ -358,7 +358,7 @@ let private disclosureReads (database: PostgresFixture.Database) =
 
         // Opening another case makes a one-row traversal exercise the store's lookahead.
         let! following =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request fixture 189 "LOOKAHEAD-PRIVATE" 0L "case.open" Map.empty)
                 token
@@ -414,7 +414,7 @@ let private disclosureReads (database: PostgresFixture.Database) =
         let reference = (success dossier).Snapshot.Reference
 
         let! filteredByDateAndReference =
-            Service.disclosureTrail
+            ApprovedService.disclosureTrail
                 owner
                 { selection with
                     CaseReference = Some reference
@@ -496,7 +496,7 @@ let private failClosed (database: PostgresFixture.Database) =
             Service.previewAttachment failing (attachmentRequest fixture attachment) token
 
         expectStoreFailure previewed
-        let! trail = Service.disclosureTrail failing selection token
+        let! trail = ApprovedService.disclosureTrail failing selection token
         expectStoreFailure trail
         Expect.equal attempts 6 "Each read attempts the separate audit write before its result"
         let! actual = allEvents fixture
@@ -534,7 +534,9 @@ let private withdrawalBeforeAttachmentRelease (database: PostgresFixture.Databas
                                         ))
                                         Map.empty
 
-                                let! withdrawn = Service.executeSubmission owner withdrawal token
+                                let! withdrawn =
+                                    ApprovedService.executeSubmission owner withdrawal token
+
                                 accepted withdrawn |> ignore
 
                             return result
@@ -577,7 +579,7 @@ let private ordinaryCutBeforeAcknowledgement (database: PostgresFixture.Database
                         SubmissionValue.Text "ordinary-cut-synthetic-note"
                     ])
 
-        let! result = Service.executeSubmission owner note token
+        let! result = ApprovedService.executeSubmission owner note token
         accepted result |> ignore
 
         let recorded =
@@ -786,7 +788,7 @@ let private erasureAtCut cut (database: PostgresFixture.Database) =
         let erase () =
             task {
                 let command = request fixture 88 "synthetic-a" 1L "case.erase" Map.empty
-                let! erased = Service.executeSubmission owner command token
+                let! erased = ApprovedService.executeSubmission owner command token
                 accepted erased |> ignore
             }
 
@@ -837,7 +839,7 @@ let private peopleAtCut cut disable (database: PostgresFixture.Database) =
                         taskName
                         values
 
-                let! result = Service.executeSubmission owner command token
+                let! result = ApprovedService.executeSubmission owner command token
                 acceptedPeople result
             }
 
@@ -1242,7 +1244,7 @@ let private retainedReplies (database: PostgresFixture.Database) =
                 ))
 
         let! revised =
-            Service.executeSubmission owner (amend 71 "Retained synthetic value") token
+            ApprovedService.executeSubmission owner (amend 71 "Retained synthetic value") token
 
         let caseId = (accepted revised |> caseReceipt).CaseId
         let stale = amend 72 "Stale synthetic value"
@@ -1263,7 +1265,7 @@ let private retainedReplies (database: PostgresFixture.Database) =
         | Outcome.Succeeded(Previewed.AlreadyAccepted _) -> ()
         | _ -> failtest "The preview must return the previously accepted case receipt."
 
-        let! replay = Service.executeSubmission owner original token
+        let! replay = ApprovedService.executeSubmission owner original token
         replayReceipt replay |> ignore
         let! preview = Service.previewSubmission owner stale token
 
@@ -1271,7 +1273,7 @@ let private retainedReplies (database: PostgresFixture.Database) =
         | Outcome.Rejected refusal -> history refusal
         | _ -> failtest "Expected a stale preview with conflict history."
 
-        let! revisionConflict = Service.executeSubmission owner stale token
+        let! revisionConflict = ApprovedService.executeSubmission owner stale token
 
         match revisionConflict.Outcome with
         | ExecuteResult.Rejected refusal -> history refusal
@@ -1309,7 +1311,7 @@ let private retainedReplies (database: PostgresFixture.Database) =
                         SubmissionValue.Text "synthetic receipt failure"
                     ])
 
-        let! first = Service.executeSubmission failing newNote token
+        let! first = ApprovedService.executeSubmission failing newNote token
 
         Expect.equal
             first.Outcome
@@ -1322,14 +1324,14 @@ let private retainedReplies (database: PostgresFixture.Database) =
         | OperationLookupResult.Accepted(_, true) -> ()
         | _ -> failtest "The original identity recovers the settled operation"
 
-        let! replayed = Service.executeSubmission owner newNote token
+        let! replayed = ApprovedService.executeSubmission owner newNote token
         replayReceipt replayed |> ignore
 
 
         for operation, alreadyAccepted in [ original, true; stale, false ] do
             let! preview = Service.previewSubmission failing operation token
             expectStoreFailure preview.Outcome
-            let! execution = Service.executeSubmission failing operation token
+            let! execution = ApprovedService.executeSubmission failing operation token
 
             match execution.Outcome, alreadyAccepted with
             | ExecuteResult.ReceiptUnavailable, true

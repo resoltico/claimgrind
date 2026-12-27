@@ -56,6 +56,7 @@ export default {
       input: {
         workspace: fileURLToPath(new URL("./index.html", import.meta.url)),
         recovery: fileURLToPath(new URL("./auth-recovery.html", import.meta.url)),
+        approval: fileURLToPath(new URL("./approval-ended.html", import.meta.url)),
       },
       output: {
         postBanner: (chunk) =>

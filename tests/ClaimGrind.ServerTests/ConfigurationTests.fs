@@ -89,6 +89,14 @@ let private configured action =
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_CLIENT_SECRET_FILE", secret)
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_API_AUDIENCE", "api")
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_CLI_CLIENT_ID", "cli")
+        Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_CLI_APPROVAL_CLIENT_ID", "cli-approval")
+        Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_ID", "web-approval")
+
+        Environment.SetEnvironmentVariable(
+            "CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_SECRET_FILE",
+            secret
+        )
+
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS", "automation")
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_ACCEPTED_AMR", "passkey,otp")
 
@@ -137,6 +145,9 @@ let private catalogue () =
                 "CLAIMGRIND_OIDC_CLIENT_SECRET_FILE"
                 "CLAIMGRIND_OIDC_API_AUDIENCE"
                 "CLAIMGRIND_OIDC_CLI_CLIENT_ID"
+                "CLAIMGRIND_OIDC_CLI_APPROVAL_CLIENT_ID"
+                "CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_ID"
+                "CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_SECRET_FILE"
                 "CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS"
                 "CLAIMGRIND_OIDC_ACCEPTED_AMR"
                 "CLAIMGRIND_OIDC_CA_CERT_FILE"
@@ -497,6 +508,7 @@ let private frontHoldsNoSecret () =
                 WebSetting.LedgerKeyFile
                 WebSetting.KeyRingDirectory
                 WebSetting.OidcClientSecretFile
+                WebSetting.OidcWebApprovalClientSecretFile
                 WebSetting.DigestSmtpCredentialsFile
             ]
 

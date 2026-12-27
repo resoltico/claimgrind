@@ -79,6 +79,7 @@ it("rebinds the declared revision without putting executable identity or authori
 it("does not rebase an uncertain request when its exact retry returns a revision conflict", () => {
   let state = operationReducer(reviewed(), {
     type: "EXECUTE",
+    operationId: "20000000-0000-7000-8000-000000000002",
     painted: true,
     identity: effect("send"),
   });
@@ -98,7 +99,12 @@ it("does not rebase an uncertain request when its exact retry returns a revision
     disclosure: false,
   });
   const { bytes } = operationView(state).prepared!;
-  state = operationReducer(state, { type: "EXECUTE", painted: true, identity: effect("retry") });
+  state = operationReducer(state, {
+    type: "EXECUTE",
+    operationId: "20000000-0000-7000-8000-000000000002",
+    painted: true,
+    identity: effect("retry"),
+  });
   state = operationReducer(state, {
     type: "REFUSE",
     identity: effect("retry"),

@@ -16,6 +16,8 @@ type CliReply =
         ExitCode: int
         HostContractIdentity: string option
         AfterPublication: (unit -> unit) option
+        /// Kept beside the reply, never in it, so no output can carry it.
+        ApprovalProof: string option
     }
 
 module CliReply =
@@ -26,6 +28,7 @@ module CliReply =
             ExitCode = Frames.exitCode frame
             HostContractIdentity = None
             AfterPublication = None
+            ApprovalProof = None
         }
 
     let private decode (reply: CliReply) = reply.Frame
@@ -41,6 +44,7 @@ module CliReply =
             ExitCode = Frames.exitCode frame
             HostContractIdentity = None
             AfterPublication = None
+            ApprovalProof = None
         }
 
     let private initial result =
@@ -106,6 +110,8 @@ module CliReply =
             HostContractIdentity = identity
         }
 
+    let withApprovalProof proof (reply: CliReply) = { reply with ApprovalProof = proof }
+
     let forAttempt invocation delivery reply =
         let decoded = decode reply
 
@@ -120,6 +126,7 @@ module CliReply =
         { encoded (frame invocation delivery decoded.Result) with
             HostContractIdentity = reply.HostContractIdentity
             AfterPublication = reply.AfterPublication
+            ApprovalProof = reply.ApprovalProof
         }
 
     let transportFailure invocation dispatched reply =

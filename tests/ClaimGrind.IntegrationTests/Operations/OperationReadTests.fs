@@ -43,7 +43,7 @@ let private runtime () =
         | other -> failtestf "Bootstrap required: %A" other
 
         let opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 service
                 (((request
                     (fixture)
@@ -130,7 +130,7 @@ let private runtime () =
         let target = CaseSelector.Id caseId
 
         let execute input =
-            Service.executeSubmission service input token |> sync |> accepted
+            ApprovedService.executeSubmission service input token |> sync |> accepted
 
         execute (
             (ClaimGrind.TestSupport.Submissions.createRaw)
@@ -476,7 +476,7 @@ let private profileReplayBeforeAdmission () =
                         "people.setProfile"
                         (ClaimGrind.TestSupport.Submissions.profile (input))
 
-                return! Service.executeSubmission (service) submission (token)
+                return! ApprovedService.executeSubmission (service) submission (token)
             })
             |> sync
 
@@ -537,7 +537,7 @@ let private openingAdmission () =
                         BusinessField.ClaimedAmount, "100"
                     ])
 
-        let reply = Service.executeSubmission service submission token |> sync
+        let reply = ApprovedService.executeSubmission service submission token |> sync
 
         match reply.Outcome with
         | ExecuteResult.Rejected(Refusal.InvalidInput issues) ->

@@ -298,6 +298,7 @@ module internal VerbRunner =
             ExitCode = Frames.exitCode frame
             HostContractIdentity = None
             AfterPublication = None
+            ApprovalProof = None
         }
 
     let private previewFailure invocation step (response: CliReply) =

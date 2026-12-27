@@ -69,7 +69,7 @@ let internal malformedOptionalDate (database: PostgresFixture.Database) =
                 ])
 
         let! decided =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -144,7 +144,7 @@ let internal duplicateIdentity earlierFailure occurrences (database: PostgresFix
         let! actor = populated database
 
         let! closed =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -158,7 +158,7 @@ let internal duplicateIdentity earlierFailure occurrences (database: PostgresFix
         accepted closed |> ignore
 
         let! reopened =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)

@@ -44,6 +44,21 @@
     "source": "dfb0a6878428",
     "machineMade": true
   },
+  "cli.approvalSignIn": {
+    "text": "Šīm izmaiņām ir vajadzīgs jūsu apstiprinājums. Pierakstieties pārlūkprogrammā vēlreiz, lai apstiprinātu tieši šo pieprasījumu: {request}",
+    "source": "0dacd8bb4874",
+    "machineMade": true
+  },
+  "cli.readApprovalSignIn": {
+    "text": "Lai to lasītu, ir vajadzīgs jūsu apstiprinājums. Pierakstieties pārlūkprogrammā vēlreiz, lai apstiprinātu tieši šo pieprasījumu: {request}",
+    "source": "c0e4c3ea0983",
+    "machineMade": true
+  },
+  "cli.approvalOutsideBatch": {
+    "text": "Šim pieprasījumam ir vajadzīgs jūsu apstiprinājums, ko pakete nevar lūgt. Nosūtiet to atsevišķi: {command}",
+    "source": "5ae2c82ecf00",
+    "machineMade": true
+  },
   "cli.callbackAccepted": {
     "text": "Pierakstīšanās pabeigta. Varat aizvērt šo cilni un atgriezties terminālī.",
     "source": "1fccb6eb38a8",

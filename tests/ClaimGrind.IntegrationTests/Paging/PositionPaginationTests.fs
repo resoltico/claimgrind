@@ -364,7 +364,7 @@ let private fullHistoryLimit (_: PostgresFixture.Database) (fixture: Fixture) =
         let! actor = caseWorker fixture
 
         let! opened =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((openRequest fixture 10 "LONG-HISTORY")))
                 (CancellationToken.None))

@@ -103,7 +103,7 @@ let private register fixture owner number key =
                     })
 
         let! reply =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (Submissions.create
                     "people.register"
@@ -243,7 +243,7 @@ let private scopeAndPermission (database: PostgresFixture.Database) =
 
         for taskName, number, revision in [ "people.disable", 25, 1L; "people.enable", 26, 2L ] do
             let! reply =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (Submissions.create
                         taskName
@@ -546,7 +546,7 @@ let private serviceAdmissionRetry (database: PostgresFixture.Database) =
         let! owner = caseWorker fixture
 
         let openCase number name =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request
                     fixture

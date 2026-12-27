@@ -42,6 +42,25 @@
     "text": "Unexpected failure before dispatch.",
     "terms": []
   },
+  "cli.approvalSignIn": {
+    "text": "This change needs your approval. Sign in again in the browser to approve exactly this request: {request}",
+    "terms": [
+      "approval",
+      "change"
+    ]
+  },
+  "cli.readApprovalSignIn": {
+    "text": "Reading this needs your approval. Sign in again in the browser to approve exactly this request: {request}",
+    "terms": [
+      "approval"
+    ]
+  },
+  "cli.approvalOutsideBatch": {
+    "text": "This request needs your approval, which a batch cannot ask for. Send it on its own: {command}",
+    "terms": [
+      "approval"
+    ]
+  },
   "cli.callbackAccepted": {
     "text": "Signed in. You can close this tab and return to the terminal.",
     "terms": []

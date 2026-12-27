@@ -74,6 +74,16 @@
     "source": "819e0906065e",
     "machineMade": true
   },
+  "notice.approvalNeeded": {
+    "text": "此更改需要您批准：您将重新登录，仅批准此请求。",
+    "source": "15ff84d34f97",
+    "machineMade": true
+  },
+  "notice.readApprovalNeeded": {
+    "text": "读取此内容需要您的批准：您重新登录以批准，然后可以在有限的时间内继续读取。",
+    "source": "8841bac35cba",
+    "machineMade": true
+  },
   "notice.changesOwnSignInIdentity": {
     "text": "以后使用当前身份登录时，将无法打开此账户。",
     "source": "cb71619ca387",
@@ -617,6 +627,11 @@
   "diagnostic.REGISTER_MAINTENANCE": {
     "text": "因维护暂停更改。您仍可查看案件并检查此前的更改。",
     "source": "432576d29a33",
+    "machineMade": true
+  },
+  "diagnostic.APPROVAL_REQUIRED": {
+    "text": "请重新登录以批准此请求。批准仅对其所针对的那一个请求有效，且仅在几分钟内有效。",
+    "source": "e676bac9bf59",
     "machineMade": true
   },
   "diagnostic.REMINDER_ID_REQUIRED": {

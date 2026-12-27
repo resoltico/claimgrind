@@ -2,6 +2,7 @@ namespace ClaimGrind.Cli
 
 open System
 open ClaimGrind.Domain
+open ClaimGrind.Application.Contracts
 open ClaimGrind.Wire
 open ClaimGrind.Presentation
 open System.Net.Http
@@ -44,9 +45,45 @@ module private RemoteTokenRequest =
                                 return
                                     result
                                     |> Result.map (fun access ->
-                                        AuthorizationGrant(access, None, endpoint))
+                                        AuthorizationGrant(access, None, endpoint, None))
                             }
             | _ -> return Error AccessFailure.OidcGrantInvalid
+        }
+
+module internal RequestApproval =
+    /// Asks the signed-in person to approve one request, and returns the credential to send it with:
+    /// the one it was asked for with may have ended meanwhile.
+    let ask
+        (configuration: RemoteConfiguration)
+        (credentials: MemoryTokenSession)
+        signIn
+        client
+        token
+        (request: PrincipalKey -> ApprovalFingerprint option)
+        (cancelled: CancellationToken)
+        =
+        task {
+            let subject = credentials.Subject token
+
+            let fingerprint =
+                subject
+                |> Option.bind (
+                    PrincipalKey.human configuration.Issuer.AbsoluteUri >> Result.toOption
+                )
+                |> Option.bind request
+
+            match fingerprint with
+            | None -> return Error CliFailure.AuthenticationFailed
+            | Some fingerprint ->
+                match! signIn client fingerprint cancelled with
+                | Error failure -> return Error(AccessFailure.reported failure)
+                | Ok(approval: ApprovalToken) ->
+                    match! credentials.Token cancelled with
+                    | Error failure -> return Error(AccessFailure.reported failure)
+                    // Another person's credential would send a request that nobody approved.
+                    | Ok current when credentials.Subject current <> subject ->
+                        return Error CliFailure.AuthenticationFailed
+                    | Ok current -> return Ok(current, approval)
         }
 
 /// Access and refresh tokens remain process-local and are discarded by the shell idle lock.
@@ -64,6 +101,20 @@ type RemoteAccessSession
     do
         serviceClient.Timeout <- TimeSpan.FromSeconds 20.
         transferClient.Timeout <- AttachmentTransport.transferDeadline
+
+    member internal _.Approve
+        client
+        (token: AccessToken, request: PrincipalKey -> ApprovalFingerprint option)
+        (cancelled: CancellationToken)
+        =
+        RequestApproval.ask
+            configuration
+            credentials
+            (InteractiveAuthorization.approve oidcTrust.Handler configuration.Issuer)
+            client
+            token
+            request
+            cancelled
 
     member _.Configuration = configuration
     member _.Client = serviceClient

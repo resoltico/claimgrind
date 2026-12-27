@@ -3,11 +3,18 @@ import { isCanonicalUuid } from "../../protocol/uuid";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { Page } from "../../ui/Page";
 import { TextInput } from "../../ui/TextField";
-import { useCallback, useState } from "react";
-import type { RegionRow, RequestByEndpoint } from "@contracts/client";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { recommendedActions, type RegionRow, type RequestByEndpoint } from "@contracts/client";
 import { termKeys } from "@contracts/messages";
 import { apiEndpoints, type ServiceResponse } from "../../api/service";
 import { useEndpointPage } from "../../hooks/useEndpointPage";
+import { ReadApproval } from "../../hooks/readApproval";
+import { obtainApproval } from "../../operation/approval";
+import { operationId } from "../../operation/operationId";
+import type { OpenNotice } from "../../protocol/notices";
+import { useCredential } from "../../session/SessionContext";
+import { Button } from "../../ui/Button";
+import { ApprovalWait } from "../operation/ApprovalWait";
 import { usePresentation } from "../../presentation/context";
 import { NoticeView } from "../../presentation/Message";
 import { isTerm } from "../../presentation/terms";
@@ -17,6 +24,7 @@ import { ResultPage } from "../../ui/ResultPage";
 import { Select } from "../../ui/Select";
 
 const endpoint = apiEndpoints.disclosureTrail;
+const limit = 50;
 type TrailSelection = Omit<RequestByEndpoint[typeof endpoint], "cursor" | "limit">;
 
 const select = (reply: ServiceResponse<typeof endpoint>) => {
@@ -142,38 +150,166 @@ const TrailFilters = ({ apply }: { apply: (selection: TrailSelection) => void })
   );
 };
 
+/** One approval covers every page read with the same filters. */
+type ApprovedSelection = Readonly<{ selection: TrailSelection; approval: ReadApproval }>;
+const newSelection = (selection: TrailSelection): ApprovedSelection => ({
+  selection,
+  approval: new ReadApproval(),
+});
+const sameSelection = (left: TrailSelection, right: TrailSelection) =>
+  JSON.stringify(left) === JSON.stringify(right);
+
+/** Has the person approve the read in a second window, and then reads the same place again. */
+const useTrailApproval = ({ selection, approval }: ApprovedSelection, read: () => void) => {
+  const credential = useCredential();
+  const attempt = useRef<AbortController | null>(null);
+  const [location, setLocation] = useState<string | null>(null);
+  const [missed, setMissed] = useState<OpenNotice | null>(null);
+  const [given, setGiven] = useState<string | null>(null);
+  // The page may have been hidden meanwhile, so the read is the one of the latest render.
+  const readLatest = useEffectEvent(read);
+  useEffect(() => {
+    if (given !== null) {
+      readLatest();
+    }
+  }, [given]);
+  useEffect(
+    () => () => {
+      attempt.current?.abort();
+    },
+    [],
+  );
+  const ask = async () => {
+    const asking = new AbortController();
+    attempt.current?.abort();
+    attempt.current = asking;
+    setMissed(null);
+    const approvalId = operationId();
+    const failure = await obtainApproval(
+      { kind: "DISCLOSURE_TRAIL", approvalId, request: { ...selection, limit } },
+      credential,
+      asking.signal,
+      setLocation,
+    );
+    if (attempt.current !== asking) {
+      return;
+    }
+    attempt.current = null;
+    setLocation(null);
+    setMissed(failure);
+    if (failure === null) {
+      approval.returned(approvalId);
+      setGiven(approvalId);
+    }
+  };
+  return {
+    location,
+    missed,
+    ask: () => {
+      void ask();
+    },
+    cancel: () => attempt.current?.abort(),
+    /** Other filters need an approval of their own. */
+    leave: () => {
+      attempt.current?.abort();
+      attempt.current = null;
+      setLocation(null);
+      setMissed(null);
+    },
+  };
+};
+
+const TrailApproval = ({
+  location,
+  missed,
+  ask,
+  cancel,
+}: Pick<ReturnType<typeof useTrailApproval>, "location" | "missed" | "ask" | "cancel">) => {
+  const p = usePresentation();
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (missed !== null) {
+      button.current?.focus();
+    }
+  }, [missed]);
+  if (location !== null) {
+    return <ApprovalWait message="ui.approval.waitingToRead" location={location} cancel={cancel} />;
+  }
+  return (
+    <>
+      {missed === null ? null : (
+        <div role="alert">
+          <NoticeView value={missed} />
+        </div>
+      )}
+      <p role="status">{p.text("notice.readApprovalNeeded")}</p>
+      <Button ref={button} onPress={ask}>
+        {p.text("ui.approval.show")}
+      </Button>
+    </>
+  );
+};
+
 type TrailPage = NonNullable<ReturnType<typeof select>>;
+const headingId = "disclosure-trail-title";
 export const DisclosureTrail = () => {
   const p = usePresentation();
   useDocumentTitle(p.text("endpoint.disclosure.trail.label"));
-  const [selection, setSelection] = useState<TrailSelection>({});
+  const [approved, setApproved] = useState(() => newSelection({}));
+  const { selection } = approved;
   const input = useCallback(
     (cursor: string | null) => ({
       ...selection,
-      limit: 50,
+      limit,
       ...(cursor === null ? {} : { cursor }),
     }),
     [selection],
   );
-  const page = useEndpointPage<typeof endpoint, RegionRow, TrailPage>(endpoint, input, select);
+  const page = useEndpointPage<typeof endpoint, RegionRow, TrailPage>(
+    endpoint,
+    input,
+    select,
+    undefined,
+    undefined,
+    undefined,
+    0,
+    approved.approval,
+  );
+  const approving = useTrailApproval(approved, () => {
+    document.getElementById(headingId)?.focus();
+    page.retry();
+  });
+  const { message } = page;
+  const needsApproval =
+    message?.kind === "human" && recommendedActions[message.advice.action].requestsApproval;
   return (
     <Page
-      id="disclosure-trail-title"
+      id={headingId}
       title={p.text("endpoint.disclosure.trail.label")}
       className="disclosure-trail"
     >
-      <TrailFilters apply={setSelection} />
+      <TrailFilters
+        apply={(next) => {
+          approving.leave();
+          setApproved((current) =>
+            sameSelection(current.selection, next)
+              ? { ...current, selection: next }
+              : newSelection(next),
+          );
+        }}
+      />
       {page.loading ? <p role="status">{p.text("ui.loading")}</p> : null}
-      {page.message === null ? null : (
+      {message === null || needsApproval ? null : (
         <div role="alert">
-          <NoticeView value={page.message} />
+          <NoticeView value={message} />
         </div>
       )}
+      {needsApproval || approving.location !== null ? <TrailApproval {...approving} /> : null}
       <ResultPage page={page.view} />
       <ListFooter
         basis={page.page?.basis ?? null}
         moves={page.moves}
-        top="disclosure-trail-title"
+        top={headingId}
         refreshFailed={page.refreshFailed}
         refresh={page.page === null ? page.retry : page.refresh}
       />

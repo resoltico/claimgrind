@@ -49,6 +49,7 @@
     <Compile Include="GateFailure.fs" />
     <Compile Include="RequestTarget.fs" />
     <Compile Include="RequestLog.fs" />
+    <Compile Include="BrowserApproval.fs" />
     <Compile Include="AuthMiddleware.fs" />
     <Compile Include="NativeCatalog.fs" />
     <Compile Include="RequestGate.fs" />

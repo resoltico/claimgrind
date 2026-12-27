@@ -256,6 +256,14 @@ let internal replies () : IEndpointOutput list =
                 (fun _ -> ContextScreen.logoutView ())
                 (Outcome.Succeeded(LogoutHandoff.Provider "https://issuer.example.test/logout"))
         yield!
+            hostRead
+                Api.startApproval
+                (fun _ -> ContextScreen.approvalView ())
+                (Outcome.Succeeded
+                    {
+                        ApprovalHandoff.Location = "https://issuer.example.test/authorize"
+                    })
+        yield!
             actorRead
                 Api.context
                 ContextScreen.document

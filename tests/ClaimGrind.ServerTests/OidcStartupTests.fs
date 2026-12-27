@@ -110,6 +110,9 @@ let private configuration issuer =
         ClientSecret = "synthetic"
         ApiAudience = "api"
         CliClientId = "cli"
+        CliApprovalClientId = "cli-approval"
+        WebApprovalClientId = "web-approval"
+        WebApprovalClientSecret = "synthetic"
         AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
         ServiceClientIds = Set.singleton "service"
     }

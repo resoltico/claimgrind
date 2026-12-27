@@ -394,6 +394,41 @@
     "source": "58c173e2e27e",
     "machineMade": true
   },
+  "ui.approval.waiting": {
+    "text": "Melden Sie sich im geöffneten Fenster erneut mit dem Konto an, das Sie hier verwenden. Danach wird die Änderung erfasst.",
+    "source": "353c582aca94",
+    "machineMade": true
+  },
+  "ui.approval.waitingToRead": {
+    "text": "Melden Sie sich im geöffneten Fenster erneut mit dem Konto an, das Sie hier verwenden. Danach werden die Einträge angezeigt.",
+    "source": "5f9d508da12e",
+    "machineMade": true
+  },
+  "ui.approval.open": {
+    "text": "Anmeldefenster öffnen",
+    "source": "090a43ed06ff",
+    "machineMade": true
+  },
+  "ui.approval.show": {
+    "text": "Freigeben und anzeigen",
+    "source": "c58e7c92e728",
+    "machineMade": true
+  },
+  "ui.approval.missed": {
+    "text": "Innerhalb von 5 Minuten ist keine Freigabe eingegangen. Diese Anfrage wurde daher nicht gesendet.",
+    "source": "8ffef5506cd6",
+    "machineMade": true
+  },
+  "ui.approval.ended": {
+    "text": "Schließen Sie dieses Fenster und kehren Sie zu ClaimGrind zurück.",
+    "source": "68aafc7ccf94",
+    "machineMade": true
+  },
+  "ui.approval.unmatched": {
+    "text": "Diese Anmeldung gehört zu keiner wartenden Anfrage. Kehren Sie zu ClaimGrind zurück und versuchen Sie es erneut.",
+    "source": "b124d2f9593d",
+    "machineMade": true
+  },
   "ui.lookingUp": {
     "text": "Wird gesucht…",
     "source": "a84f1079ee0e",

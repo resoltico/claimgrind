@@ -96,6 +96,19 @@
       }
     ]
   },
+  "notice.approvalNeeded": {
+    "text": "This change needs your approval: you sign in again to approve exactly this request.",
+    "terms": [
+      "approval",
+      "change"
+    ]
+  },
+  "notice.readApprovalNeeded": {
+    "text": "Reading this needs your approval: you sign in again to approve it, and can then read on for a limited time.",
+    "terms": [
+      "approval"
+    ]
+  },
   "notice.changesOwnSignInIdentity": {
     "text": "Signing in with your current identity will no longer open this account.",
     "terms": [
@@ -757,6 +770,12 @@
     "terms": [
       "case",
       "change"
+    ]
+  },
+  "diagnostic.APPROVAL_REQUIRED": {
+    "text": "Sign in again to approve this request. An approval counts only for the exact request it was given for, and only for a few minutes.",
+    "terms": [
+      "approval"
     ]
   },
   "diagnostic.REMINDER_ID_REQUIRED": {

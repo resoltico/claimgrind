@@ -16,6 +16,7 @@ let declaration =
           false
           ActFamily.Business
           Consequence.Routine
+          AccessEffect.Access
           []
           [ operation ]
           [] with

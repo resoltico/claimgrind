@@ -1,3 +1,4 @@
+import { expectReviewedRequest } from "../support/approved-request";
 import { openPersonEditor } from "../support/people-dialog.fixtures";
 import { expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
@@ -64,7 +65,7 @@ it("registers an account through People without granting a role and renders Core
   await waitFor(() => {
     expect(execute).toHaveBeenCalledOnce();
   });
-  expect(execute.mock.calls[0]![0]).toBe(prepared);
+  expectReviewedRequest(execute.mock.calls[0]![0].bytes, prepared.bytes);
   expect(await screen.findByText("This account is already registered.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Send again" })).toBeNull();
 });

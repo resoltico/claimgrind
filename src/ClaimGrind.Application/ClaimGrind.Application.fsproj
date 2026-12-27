@@ -83,6 +83,7 @@
     <Compile Include="ServiceContext.fs" />
     <Compile Include="Work/CaseWorkReadModels.fs" />
     <Compile Include="Reads/QueryResults.fs" />
+    <Compile Include="Reads/ReadApprovals.fs" />
     <Compile Include="Reads/DisclosureReads.fs" />
     <Compile Include="Reads/CaseRecords.fs" />
     <Compile Include="Reads/RequestRefusals.fs" />

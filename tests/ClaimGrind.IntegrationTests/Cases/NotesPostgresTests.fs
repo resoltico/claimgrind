@@ -40,7 +40,7 @@ let private notes service cursor limit =
         token
 
 let private executeCase (database: PostgresFixture.Database) service number revision task values =
-    Service.executeSubmission
+    ApprovedService.executeSubmission
         service
         (((request database.Fixture number "synthetic-a" revision task values)))
         token
@@ -64,7 +64,7 @@ let private lifecycle database =
                         "people.register"
                         (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.actorProfile))
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople registered
@@ -111,7 +111,7 @@ let private lifecycle database =
 
         for number in [ 110..113 ] do
             let! acceptedNote =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (note
                         (database.Fixture)
@@ -166,7 +166,7 @@ let private lifecycle database =
             "Maximum 20"
 
         let! removed =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (note
                     (database.Fixture)
@@ -241,7 +241,7 @@ let private lifecycle database =
             "FULL history discloses the removed accepted text"
 
         let! unavailable =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (note
                     (database.Fixture)
@@ -325,7 +325,7 @@ let private lifecycle database =
         Expect.isOk repaired "Shared replay rebuilds current and removed notes"
 
         let! paused =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (note
                     (database.Fixture)
@@ -365,7 +365,7 @@ let private lifecycle database =
         accepted closed |> ignore
 
         let! closedNote =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (note
                     (database.Fixture)
@@ -439,7 +439,7 @@ let private missingPayload database =
         let! owner = populated database
 
         let! added =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (note
                     (database.Fixture)
@@ -472,7 +472,7 @@ let private causalText database =
         let! owner = populated database
 
         let! added =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (note
                     (database.Fixture)
@@ -540,7 +540,7 @@ let private targetedLoading database =
 
         for number in [ 180..182 ] do
             let! added =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (note
                         database.Fixture
@@ -558,7 +558,7 @@ let private targetedLoading database =
 
         for number in [ 183; 184 ] do
             let! planned =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (Submissions.createRaw
                         "reminder.create"
@@ -653,7 +653,7 @@ let private targetedLoading database =
             | other -> failtestf "Expected selected note description: %A" other
         | other -> failtestf "Expected note removal review: %A" other
 
-        let! removed = Service.executeSubmission owner removal token
+        let! removed = ApprovedService.executeSubmission owner removal token
         accepted removed |> ignore
 
         let! history =

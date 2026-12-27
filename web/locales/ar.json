@@ -439,6 +439,41 @@
     "source": "58c173e2e27e",
     "machineMade": true
   },
+  "ui.approval.waiting": {
+    "text": "سجّل الدخول مرة أخرى في النافذة التي فُتحت، بالحساب الذي تستخدمه هنا. بعد ذلك يُسجَّل التغيير.",
+    "source": "353c582aca94",
+    "machineMade": true
+  },
+  "ui.approval.waitingToRead": {
+    "text": "سجّل الدخول مرة أخرى في النافذة التي فُتحت، بالحساب الذي تستخدمه هنا. بعد ذلك تُعرض الإدخالات.",
+    "source": "5f9d508da12e",
+    "machineMade": true
+  },
+  "ui.approval.open": {
+    "text": "فتح نافذة تسجيل الدخول",
+    "source": "090a43ed06ff",
+    "machineMade": true
+  },
+  "ui.approval.show": {
+    "text": "الموافقة والعرض",
+    "source": "c58e7c92e728",
+    "machineMade": true
+  },
+  "ui.approval.missed": {
+    "text": "لم تصل أي موافقة خلال 5 دقائق، لذلك لم يُرسَل هذا الطلب.",
+    "source": "8ffef5506cd6",
+    "machineMade": true
+  },
+  "ui.approval.ended": {
+    "text": "أغلق هذه النافذة وارجع إلى ClaimGrind.",
+    "source": "68aafc7ccf94",
+    "machineMade": true
+  },
+  "ui.approval.unmatched": {
+    "text": "لا ينتمي تسجيل الدخول هذا إلى أي طلب قيد الانتظار. ارجع إلى ClaimGrind وحاول مرة أخرى.",
+    "source": "b124d2f9593d",
+    "machineMade": true
+  },
   "ui.lookingUp": {
     "text": "جارٍ البحث…",
     "source": "a84f1079ee0e",

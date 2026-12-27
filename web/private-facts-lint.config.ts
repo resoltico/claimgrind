@@ -18,6 +18,8 @@ const privateFactOwners = [
   "src/operation/operationEffects.ts",
   "src/operation/readConflict.ts",
   "src/operation/useOperation.ts",
+  // Starting an approval discloses only an address at the identity provider.
+  "src/operation/approval.ts",
   // Recovery registers the answers it shows.
   "src/recovery/RecoveryContext.tsx",
   "src/recovery/recoveryLookup.ts",

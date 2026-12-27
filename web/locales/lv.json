@@ -439,6 +439,41 @@
     "source": "58c173e2e27e",
     "machineMade": true
   },
+  "ui.approval.waiting": {
+    "text": "Atvērtajā logā pierakstieties vēlreiz ar kontu, ko izmantojat šeit. Pēc tam izmaiņas tiks reģistrētas.",
+    "source": "353c582aca94",
+    "machineMade": true
+  },
+  "ui.approval.waitingToRead": {
+    "text": "Atvērtajā logā pierakstieties vēlreiz ar kontu, ko izmantojat šeit. Pēc tam ieraksti tiks parādīti.",
+    "source": "5f9d508da12e",
+    "machineMade": true
+  },
+  "ui.approval.open": {
+    "text": "Atvērt pierakstīšanās logu",
+    "source": "090a43ed06ff",
+    "machineMade": true
+  },
+  "ui.approval.show": {
+    "text": "Apstiprināt un parādīt",
+    "source": "c58e7c92e728",
+    "machineMade": true
+  },
+  "ui.approval.missed": {
+    "text": "5 minūšu laikā apstiprinājums netika saņemts, tāpēc šis pieprasījums netika nosūtīts.",
+    "source": "8ffef5506cd6",
+    "machineMade": true
+  },
+  "ui.approval.ended": {
+    "text": "Aizveriet šo logu un atgriezieties ClaimGrind.",
+    "source": "68aafc7ccf94",
+    "machineMade": true
+  },
+  "ui.approval.unmatched": {
+    "text": "Šī pierakstīšanās neatbilst nevienam gaidošam pieprasījumam. Atgriezieties ClaimGrind un mēģiniet vēlreiz.",
+    "source": "b124d2f9593d",
+    "machineMade": true
+  },
   "ui.lookingUp": {
     "text": "Meklē…",
     "source": "a84f1079ee0e",

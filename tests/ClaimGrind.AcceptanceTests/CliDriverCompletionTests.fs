@@ -98,6 +98,22 @@ let private incompleteCompletion () =
                 |> ignore)
             "Interactive success requires evidence that the driver actually started")
 
+/// The browser of the approval outlives the closed one of the sign-in before it.
+let private approvalCompletion () =
+    withProgress (fun progress ->
+        for path in [ progress; progress + ".approval" ] do
+            File.WriteAllText(path, "callback-observed")
+
+        File.WriteAllText(progress + ".closed", "closed\n")
+
+        let complete () =
+            CliDriverCompletion.run 20 TextWriter.Null (Some progress) 0 (fun () -> result 0)
+            |> ignore
+
+        Expect.throws complete "The browser of the approval is still open"
+        File.WriteAllText(progress + ".approval.closed", "closed\n")
+        complete ())
+
 let private noLaunchRefusal () =
     withProgress (fun progress ->
         let refused = result 3
@@ -181,6 +197,7 @@ let tests =
             testCase
                 "successful authentication requires bounded closed cleanup evidence"
                 incompleteCompletion
+            testCase "the browser of an approval is awaited too" approvalCompletion
             testCase "pre-launch refusal does not wait for a nonexistent driver" noLaunchRefusal
             testCase "cleanup failure preserves the original result and exception" retainedFailures
         ]

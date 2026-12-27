@@ -375,6 +375,34 @@
     "text": "Restart sign-in",
     "terms": []
   },
+  "ui.approval.waiting": {
+    "text": "Sign in again in the window that opened, with the account you use here. The change is recorded after that.",
+    "terms": ["account", "change"]
+  },
+  "ui.approval.waitingToRead": {
+    "text": "Sign in again in the window that opened, with the account you use here. The entries are shown after that.",
+    "terms": ["account"]
+  },
+  "ui.approval.open": {
+    "text": "Open the sign-in window",
+    "terms": []
+  },
+  "ui.approval.show": {
+    "text": "Approve and show",
+    "terms": ["approval"]
+  },
+  "ui.approval.missed": {
+    "text": "No approval arrived within 5 minutes, so this request was not sent.",
+    "terms": ["approval"]
+  },
+  "ui.approval.ended": {
+    "text": "Close this window and return to ClaimGrind.",
+    "terms": []
+  },
+  "ui.approval.unmatched": {
+    "text": "This sign-in belongs to no waiting request. Return to ClaimGrind and try again.",
+    "terms": []
+  },
   "ui.lookingUp": {
     "text": "Looking up…",
     "terms": []

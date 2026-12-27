@@ -119,15 +119,19 @@ module internal CliConfigure =
                 match setting with
                 | CliSetting.Language
                 | CliSetting.DisplayLocale
+                | CliSetting.ApprovalClientId
                 | CliSetting.OidcTrustRoot
                 | CliSetting.ServiceTrustRoot -> command + " " + settingName setting + " VALUE"
                 | _ -> connection
 
             settingName setting, fix
+        // The connection works without it, so its repair leaves the other settings alone.
+        | CliSetting.ApprovalClientId, ConfigurationIssue.Missing ->
+            name, command + " " + settingName setting + " ID"
         | _, ConfigurationIssue.Missing ->
             (if updates.IsSome then settingName setting else name), connection
         | _, _ when updates.IsNone && (read name |> Option.isSome) -> name, "unset " + name
-        | (CliSetting.Language | CliSetting.DisplayLocale | CliSetting.OidcTrustRoot | CliSetting.ServiceTrustRoot),
+        | (CliSetting.Language | CliSetting.DisplayLocale | CliSetting.ApprovalClientId | CliSetting.OidcTrustRoot | CliSetting.ServiceTrustRoot),
           _ -> profileName, command + " " + settingName setting + " VALUE"
         | _ -> profileName, connection
 

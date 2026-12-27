@@ -70,10 +70,14 @@ let private completeVocabulary () =
                         @ (DiagnosticCodecs.violationDefinitions |> List.map _.Id)
                     ))))
 
+        // No command and no read declares that it needs an approval yet, so nothing can be refused for one.
+        let unreachable = "APPROVAL_REQUIRED"
         let produced = Set.ofList evidence
 
         Expect.isEmpty
-            (Set.difference (baseline.Value.Keys |> Set.ofSeq) produced |> Set.toList)
+            (Set.difference (baseline.Value.Keys |> Set.ofSeq) produced
+             |> Set.filter (fun (code, _) -> code <> unreachable)
+             |> Set.toList)
             (sprintf
                 "Captured code/target witnesses missing: %A"
                 (Set.difference (baseline.Value.Keys |> Set.ofSeq) produced))
@@ -82,6 +86,7 @@ let private completeVocabulary () =
             DiagnosticCodecs.codes
             @ (DiagnosticCodecs.violationDefinitions |> List.map _.Id)
             |> Set.ofList
+            |> Set.remove unreachable
 
         Expect.isEmpty
             (Set.difference expected identifiers |> Set.toList)

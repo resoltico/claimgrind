@@ -25,6 +25,7 @@ type Definition =
 type ClientSecrets =
     {
         Web: string
+        WebApproval: string
         Service: string
         Unscoped: string
     }
@@ -120,6 +121,15 @@ let private client (definition: ClientDefinition) =
 
     node["attributes"] <- attributes
 
+    // These people have a password alone; the realm states a method of its own for them.
+    let statesMethod () =
+        """{"name":"synthetic-method","protocol":"openid-connect","protocolMapper":"oidc-hardcoded-claim-mapper","config":{"claim.name":"amr","claim.value":"[\"METHOD\"]","jsonType.label":"JSON","id.token.claim":"true","access.token.claim":"true"}}"""
+            .Replace("METHOD", SyntheticMethod.Name)
+        |> parse
+
+    if interactive && not scoped then
+        node["protocolMappers"] <- JsonArray(statesMethod ())
+
     if scoped then
         let profile = if interactive then "human" else "service"
 
@@ -128,12 +138,8 @@ let private client (definition: ClientDefinition) =
 
         let mappers = parse (mappers.Replace("PROFILE", profile))
 
-        // These people have a password alone; the realm states a method of its own for them.
         if interactive then
-            """{"name":"synthetic-method","protocol":"openid-connect","protocolMapper":"oidc-hardcoded-claim-mapper","config":{"claim.name":"amr","claim.value":"[\"METHOD\"]","jsonType.label":"JSON","id.token.claim":"true","access.token.claim":"true"}}"""
-                .Replace("METHOD", SyntheticMethod.Name)
-            |> parse
-            |> mappers.AsArray().Add
+            mappers.AsArray().Add(statesMethod ())
 
         node["protocolMappers"] <- mappers
 
@@ -167,6 +173,33 @@ let bytes (definition: Definition) (secrets: ClientSecrets) password =
                 Interactive = true
                 Scoped = true
                 Redirects = """["http://127.0.0.1"]"""
+                PostLogoutRedirect = None
+            }
+    )
+
+    // Its tokens name no API: they approve a change and open nothing.
+    clients.Add(
+        client
+            {
+                Id = "cli-approval"
+                Secret = ""
+                Public = true
+                Interactive = true
+                Scoped = false
+                Redirects = """["http://127.0.0.1"]"""
+                PostLogoutRedirect = None
+            }
+    )
+
+    clients.Add(
+        client
+            {
+                Id = "web-approval"
+                Secret = secrets.WebApproval
+                Public = false
+                Interactive = true
+                Scoped = false
+                Redirects = JsonSerializer.Serialize [| definition.Origin + "/signin-approval" |]
                 PostLogoutRedirect = None
             }
     )

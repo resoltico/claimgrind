@@ -15,6 +15,7 @@ import { renderCatalogKey } from "../../presentation/messages";
 import { ConflictChanges } from "./ConflictChanges";
 import { IdentifierValue } from "../../components/IdentifierValue";
 import { useCallback, useEffect, useRef, useId, useState, type ReactNode } from "react";
+import { ApprovalWait } from "./ApprovalWait";
 import { usePresentation } from "../../presentation/context";
 import { NoticeView } from "../../presentation/Message";
 import { CopyValue } from "../../components/CopyValue";
@@ -262,15 +263,18 @@ const requestClose = (model: OperationModel, onClose: Props["onClose"]) => {
 };
 const usePreviewReturnFocus = (model: OperationModel) => {
   const preview = useRef<HTMLButtonElement>(null);
-  const { phase, uploadPending, notice } = model;
+  const { phase, notice } = model;
+  const { uploadPending } = model;
   const previous = useRef({ phase, uploadPending });
   useEffect(() => {
     const returned = previous.current.phase === "REVIEWING" && notice === null;
+    // Among them a request that nobody approved.
+    const unsent = previous.current.phase === "PREPARING";
     const cancelled =
       previous.current.uploadPending && notice?.kind === "local" && notice.reason === "cancelled";
     if (
       phase === "EDITING" &&
-      (returned || cancelled) &&
+      (returned || unsent || cancelled) &&
       preview.current?.isConnected === true &&
       !preview.current.disabled
     ) {
@@ -528,6 +532,9 @@ const OperationFooter = ({
         </Button>
       </>
     );
+  }
+  if (model.approval !== null) {
+    return <ApprovalWait {...model.approval} message="ui.approval.waiting" />;
   }
   if (review !== null) {
     return review.actions;

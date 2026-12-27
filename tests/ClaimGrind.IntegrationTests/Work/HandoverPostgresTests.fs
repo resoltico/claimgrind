@@ -52,7 +52,7 @@ let private handover (database: PostgresFixture.Database) =
                         "people.register"
                         (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.actorProfile))
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople registered
@@ -73,7 +73,7 @@ let private handover (database: PostgresFixture.Database) =
         acceptedPeople granted
 
         let! second =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (fixture)
@@ -90,7 +90,7 @@ let private handover (database: PostgresFixture.Database) =
 
         for number, reference in [ 110, "synthetic-a"; 111, "synthetic-b" ] do
             let! updated =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (work
                         fixture
@@ -104,7 +104,7 @@ let private handover (database: PostgresFixture.Database) =
             accepted updated |> ignore
 
         let! closedCase =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (fixture)
@@ -120,7 +120,7 @@ let private handover (database: PostgresFixture.Database) =
         accepted closedCase |> ignore
 
         let! closedAssigned =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (work
                     fixture
@@ -134,7 +134,7 @@ let private handover (database: PostgresFixture.Database) =
         accepted closedAssigned |> ignore
 
         let! closed =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (fixture)
@@ -189,7 +189,7 @@ let private handover (database: PostgresFixture.Database) =
             "Work did not change fact revisions"
 
         let! changed =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (work
                     fixture
@@ -220,7 +220,7 @@ let private handover (database: PostgresFixture.Database) =
              | _ -> false)
             "Review conflicts on the selected row revision"
 
-        let! staleWrite = Service.executeSubmission owner stale token
+        let! staleWrite = ApprovedService.executeSubmission owner stale token
 
         Expect.isTrue
             (match staleWrite.Outcome with
@@ -253,7 +253,7 @@ let private handover (database: PostgresFixture.Database) =
                  | _ -> false)
                 "One case is reviewed for reassignment"
 
-            let! written = Service.executeSubmission owner input token
+            let! written = ApprovedService.executeSubmission owner input token
             accepted written |> ignore
 
         let! remaining = list ()

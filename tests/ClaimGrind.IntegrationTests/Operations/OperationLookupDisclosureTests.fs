@@ -60,7 +60,7 @@ let private receipts (database: PostgresFixture.Database) =
         let! actor = caseWorker database.Fixture
 
         let! created =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -107,7 +107,7 @@ let private receipts (database: PostgresFixture.Database) =
         acceptedPeople steward
 
         let! erased =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)

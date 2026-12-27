@@ -84,7 +84,7 @@ let createFor issuer subject =
                          (Submissions.profile DomainInputs.actorProfile))
 
             let! registered =
-                Service.executeSubmission owner registrationInput CancellationToken.None
+                ApprovedService.executeSubmission owner registrationInput CancellationToken.None
 
             acceptedPeople registered
 
@@ -101,6 +101,19 @@ let createFor issuer subject =
 
             acceptedPeople granted
 
+            let! auditing =
+                grant
+                    owner
+                    (id fixture 22)
+                    principal
+                    {
+                        Role = Role.Auditor
+                        Scope = GrantTarget.Installation
+                    }
+                    true
+
+            acceptedPeople auditing
+
             let opening =
                 request
                     fixture
@@ -110,7 +123,7 @@ let createFor issuer subject =
                     "case.open"
                     (Submissions.fields (RegistrationInput.values registration))
 
-            let! opened = Service.executeSubmission owner opening CancellationToken.None
+            let! opened = ApprovedService.executeSubmission owner opening CancellationToken.None
 
             let case = accepted opened |> caseReceipt
             return new Fixture(database, case.CaseId, principal)

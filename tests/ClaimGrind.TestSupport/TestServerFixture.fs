@@ -43,6 +43,9 @@ let oidc =
         ClientSecret = "synthetic"
         ApiAudience = "api"
         CliClientId = "cli"
+        CliApprovalClientId = "cli-approval"
+        WebApprovalClientId = "web-approval"
+        WebApprovalClientSecret = "synthetic"
         AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
         ServiceClientIds = Set.singleton "service"
     }
@@ -334,6 +337,8 @@ let publishedInventory directory (buildAssets: (string * byte array) list) =
             "auth-recovery.html",
             entry
                 "<!doctype html><main><h1 id=\"sign-in-incomplete\">Synthetic recovery</h1></main>"
+            "approval-ended.html",
+            entry "<!doctype html><main><h1 id=\"approval-ended\">Synthetic end</h1></main>"
             scripts, $"globalThis.fixtureContract = \"{ContractIdentity.value}\";"
             "LICENSE.txt", "Synthetic license"
             "PROJECT-NOTICE.md", "# Synthetic project notice"

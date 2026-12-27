@@ -94,6 +94,7 @@ ${variables("dark")}
   --pf-v5-c-button--m-primary--focus--Color: var(--cc-on-accent-solid);
   --pf-v5-c-button--m-primary--active--Color: var(--cc-on-accent-solid);
 }
+#claimgrind-approval { margin-block-end: ${space}; }
 #claimgrind-passkey { margin-block-end: ${space}; }
 .pf-v5-c-login .pf-v5-c-button.pf-m-secondary { --pf-v5-c-button--m-secondary--Color: var(--cc-accent-text); }
 .pf-v5-c-login a { color: var(--cc-accent-text); }

@@ -33,7 +33,7 @@ let private setup (database: PostgresFixture.Database) =
 
         for n, reference in [ 10, "CASE-A"; 11, "CASE-B"; 12, "CASE-C" ] do
             let! result =
-                (Service.executeSubmission
+                (ApprovedService.executeSubmission
                     admin
                     (((request
                         (database.Fixture)
@@ -65,7 +65,7 @@ let private setup (database: PostgresFixture.Database) =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (admin) submission ((token))
+                return! ApprovedService.executeSubmission (admin) submission ((token))
             }))
 
         acceptedPeople registered
@@ -266,7 +266,7 @@ let private snapshot (database: PostgresFixture.Database) =
             acceptedPeople revoked
 
             let! later =
-                (Service.executeSubmission
+                (ApprovedService.executeSubmission
                     admin
                     (((request
                         (database.Fixture)

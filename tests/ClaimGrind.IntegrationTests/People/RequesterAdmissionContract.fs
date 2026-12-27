@@ -291,7 +291,7 @@ let internal malformedWrites fixture =
 
 let private mutationCode core input =
     task {
-        let! reply = Service.executeSubmission core input token
+        let! reply = ApprovedService.executeSubmission core input token
 
         return
             match reply.Outcome with
@@ -326,7 +326,7 @@ let internal lifecycle fixture =
                             "people.register"
                             (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.actorProfile))
 
-                    return! Service.executeSubmission (owner) submission (token)
+                    return! ApprovedService.executeSubmission (owner) submission (token)
                 })
 
             acceptedPeople registered
@@ -342,7 +342,7 @@ let internal lifecycle fixture =
                         "people.disable"
                         (Map.empty)
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople turnedOff
@@ -421,13 +421,13 @@ let internal targetPrivacy fixture =
                         "people.register"
                         (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.actorProfile))
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople registered
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (fixture)
@@ -443,7 +443,7 @@ let internal targetPrivacy fixture =
         let parent = accepted opened |> caseReceipt
 
         let! other =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (fixture)

@@ -72,7 +72,7 @@ let tests =
                                         DomainInputs.actorProfile
                                     ))
 
-                            return! Service.executeSubmission (admin) submission (token)
+                            return! ApprovedService.executeSubmission (admin) submission (token)
                         })
                         |> Async.AwaitTask
 
@@ -104,7 +104,7 @@ let tests =
                                 "people.disable"
                                 (Map.empty)
 
-                        return! Service.executeSubmission (admin) submission (token)
+                        return! ApprovedService.executeSubmission (admin) submission (token)
                     })
                     |> Async.AwaitTask
 

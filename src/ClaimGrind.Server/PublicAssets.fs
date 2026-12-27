@@ -70,6 +70,10 @@ module internal PublicAssets =
 
     let private indexPath = "/index.html"
     let private recoveryPath = "/auth-recovery.html"
+
+    /// Where the window that approved a request ends. The window that waits for it is told there.
+    let internal approvalPath = "/approval-ended.html"
+
     let private sourcePath = "/" + LegalNotice.sourceFile
 
     let private requiredPaths =
@@ -77,6 +81,7 @@ module internal PublicAssets =
             [
                 indexPath
                 recoveryPath
+                approvalPath
                 "/catalog-manifest.json"
                 "/" + LegalNotice.licenseFile + ".txt"
                 "/" + LegalNotice.projectNotice
@@ -217,11 +222,12 @@ module internal PublicAssets =
 
         let workspace = htmlReferences indexPath
         let recovery = htmlReferences recoveryPath
+        let approval = htmlReferences approvalPath
 
-        if List.isEmpty workspace || List.isEmpty recovery then
+        if [ workspace; recovery; approval ] |> List.exists List.isEmpty then
             invalidOp "A packaged browser document is missing its script roots."
 
-        for script in workspace @ recovery do
+        for script in workspace @ recovery @ approval do
             if not (Map.containsKey script graphMap) then
                 invalidOp "A packaged HTML script is absent from the dependency graph."
 

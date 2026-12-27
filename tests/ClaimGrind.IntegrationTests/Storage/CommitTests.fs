@@ -40,7 +40,7 @@ let private replay
     landed
     =
     task {
-        let! replay = (Service.executeSubmission actor ((operation)) (token))
+        let! replay = (ApprovedService.executeSubmission actor ((operation)) (token))
 
         if landed then
             Expect.isTrue
@@ -234,7 +234,7 @@ let private lostLookup drop (database: PostgresFixture.Database) =
                         RegistrationInput.values (registration)
                     )))
 
-        let! delayed = Service.executeSubmission actor ((input)) token
+        let! delayed = ApprovedService.executeSubmission actor ((input)) token
 
         match delayed.Outcome with
         | ExecuteResult.Rejected(Refusal.OperationClockUnavailable _) -> ()
@@ -303,11 +303,11 @@ let private lostPeople drop landed (database: PostgresFixture.Database) =
                 (Submissions.profile DomainInputs.actorProfile)
 
         let! unknown =
-            (Service.executeSubmission (proxyCore database source) ((request)) (token))
+            (ApprovedService.executeSubmission (proxyCore database source) ((request)) (token))
 
         Expect.equal unknown.Outcome ExecuteResult.OutcomeUnknown "People commit loss is unknown"
 
-        let! repeated = (Service.executeSubmission actor ((request)) (token))
+        let! repeated = (ApprovedService.executeSubmission actor ((request)) (token))
 
         Expect.isTrue
             (match repeated.Outcome, landed with
@@ -452,7 +452,10 @@ let tests =
                                     (Submissions.fields (RegistrationInput.values registration))
 
                             let! result =
-                                (Service.executeSubmission throughProxy ((operation)) (token))
+                                (ApprovedService.executeSubmission
+                                    throughProxy
+                                    ((operation))
+                                    (token))
 
                             do! commitEvidence drop operation proxy result
 

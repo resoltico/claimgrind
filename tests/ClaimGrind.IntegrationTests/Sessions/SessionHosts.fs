@@ -123,6 +123,9 @@ let host directory (database: PostgresFixture.Database) extraRoutes =
                 ClientSecret = "synthetic-secret"
                 ApiAudience = "synthetic-api"
                 CliClientId = "synthetic-cli"
+                CliApprovalClientId = "synthetic-cli-approval"
+                WebApprovalClientId = "synthetic-web-approval"
+                WebApprovalClientSecret = "synthetic"
                 AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
                 ServiceClientIds = Set.singleton "service"
             }

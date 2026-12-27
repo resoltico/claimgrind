@@ -1,3 +1,4 @@
+import { expectReviewedRequest } from "../../../support/approved-request";
 import { withReviewContext } from "../../../support/review-context.fixtures";
 import { fireEvent } from "@testing-library/react";
 import { selectRowAction } from "../../../support/workspace-actions";
@@ -303,7 +304,8 @@ it("uses a bound person task and renders the current Core people outcome after a
   await userEvent.click(await screen.findByRole("button", { name: "View receipt" }));
   await screen.findByText("Core accepted people outcome Ψ");
   expect(previews).toHaveLength(1);
-  expect(executions).toEqual(previews);
+  expect(executions).toHaveLength(1);
+  expectReviewedRequest(executions[0]!, previews[0]!);
   expect(JSON.parse(executions[0]!)).toMatchObject({
     task: "people.enable",
     binding: { kind: "PEOPLE", expectedRevision: 1 },

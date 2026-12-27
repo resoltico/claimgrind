@@ -98,7 +98,7 @@ let internal scalarEvidence () =
         accepted workOpening |> ignore
 
         for request in workScalarRequests fixture () do
-            let! outcome = Service.executeSubmission actor request ct
+            let! outcome = ApprovedService.executeSubmission actor request ct
             results.Add(refused outcome)
 
         let target = caseTarget fixture "REACH-WORK"
@@ -130,7 +130,7 @@ let internal scalarEvidence () =
                     (WorkValue.Set(ActorId.format (CaseFixtures.actorId (id fixture 999))))
                     WorkValue.Keep
             ] do
-            let! outcome = Service.executeSubmission actor request ct
+            let! outcome = ApprovedService.executeSubmission actor request ct
             results.Add(refused outcome)
 
         let service =
@@ -146,7 +146,7 @@ let internal scalarEvidence () =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! registered = Service.executeSubmission actor registration ct
+        let! registered = ApprovedService.executeSubmission actor registration ct
         acceptedPeople registered
 
         let! assigned =
@@ -163,7 +163,7 @@ let internal scalarEvidence () =
         acceptedPeople assigned
 
         let! humanWork =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 (core fixture service)
                 (work 513 WorkValue.Keep (WorkValue.Set "Synthetic review"))
                 ct
@@ -173,7 +173,10 @@ let internal scalarEvidence () =
         let plan = Submissions.reminderPlan "Request report" "2027-01-01"
 
         let! planned =
-            Service.executeSubmission actor (reminder (520) "reminder.create" (None) plan) ct
+            ApprovedService.executeSubmission
+                actor
+                (reminder (520) "reminder.create" (None) plan)
+                ct
 
         accepted planned |> ignore
 
@@ -190,11 +193,11 @@ let internal scalarEvidence () =
                         ])
                 reminder (522) "reminder.update" (Some((id fixture 520), (1L))) plan
             ] do
-            let! outcome = Service.executeSubmission actor request ct
+            let! outcome = ApprovedService.executeSubmission actor request ct
             results.Add(refused outcome)
 
         let! completed =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (reminder (523) "reminder.complete" (Some((id fixture 520), (1L))) (Map.empty))
                 ct
@@ -202,7 +205,7 @@ let internal scalarEvidence () =
         accepted completed |> ignore
 
         let! repeated =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (reminder (524) "reminder.complete" (Some((id fixture 520), (2L))) (Map.empty))
                 ct
@@ -223,7 +226,10 @@ let internal scalarEvidence () =
         accepted closed |> ignore
 
         let! inactive =
-            Service.executeSubmission actor (reminder (526) "reminder.create" (None) plan) ct
+            ApprovedService.executeSubmission
+                actor
+                (reminder (526) "reminder.create" (None) plan)
+                ct
 
         results.Add(refused inactive)
 
@@ -247,7 +253,10 @@ let internal scalarEvidence () =
         accepted voided |> ignore
 
         let! blocked =
-            Service.executeSubmission actor (reminder (529) "reminder.create" (None) plan) ct
+            ApprovedService.executeSubmission
+                actor
+                (reminder (529) "reminder.create" (None) plan)
+                ct
 
         results.Add(refused blocked)
         return List.ofSeq results
@@ -489,7 +498,7 @@ let internal queryEvidence fixture actor =
         acceptedPeople auditor
 
         let! reversedDisclosure =
-            Service.disclosureTrail
+            ApprovedService.disclosureTrail
                 actor
                 {
                     ActorId = None
@@ -547,7 +556,7 @@ let internal peopleEvidence fixture actor =
                 let! submission =
                     personSubmission fixture.Store (id fixture n) target None taskName values
 
-                return! Service.executeSubmission (actor: ServiceContext) submission ct
+                return! ApprovedService.executeSubmission (actor: ServiceContext) submission ct
             }
 
         let! registered =
@@ -644,7 +653,7 @@ let internal identityEvidence fixture actor =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (actor) submission ((ct))
+                return! ApprovedService.executeSubmission (actor) submission ((ct))
             }))
 
         acceptedPeople registered
@@ -680,12 +689,12 @@ let internal identityEvidence fixture actor =
                             }
                         ))
 
-                return! Service.executeSubmission (actor) submission (ct)
+                return! ApprovedService.executeSubmission (actor) submission (ct)
             })
 
         acceptedPeople changedProfile
 
-        let! actorChanged = Service.executeSubmission actor ((stalePerson)) ct
+        let! actorChanged = ApprovedService.executeSubmission actor ((stalePerson)) ct
 
         let! steward =
             grant
@@ -702,7 +711,7 @@ let internal identityEvidence fixture actor =
         let erase = request (fixture) (900104) ("REACH-1") (1L) "case.erase" (Map.empty)
 
         let! child =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "note.add"
@@ -761,7 +770,7 @@ let internal principalEvidence fixture (actor: ServiceContext) =
                          (Submissions.input InputTarget.PrincipalSubject)
                          (SubmissionValue.Text subject))
 
-            let! outcome = (Service.executeSubmission actor ((request)) (ct))
+            let! outcome = (ApprovedService.executeSubmission actor ((request)) (ct))
 
             evidence.Add(refused outcome)
 
@@ -813,7 +822,7 @@ let private profileAndDirectoryEvidence fixture actor =
                                 "people.register"
                                 (ClaimGrind.TestSupport.Submissions.profile (profile))
 
-                        return! Service.executeSubmission (actor) submission (ct)
+                        return! ApprovedService.executeSubmission (actor) submission (ct)
                     })
 
                 results.Add(refused reply)
@@ -855,7 +864,7 @@ let private profileAndDirectoryEvidence fixture actor =
                                      (grants) |> List.map ClaimGrind.TestSupport.Submissions.grant
                                  )))
 
-                    return! Service.executeSubmission (actor) submission (ct)
+                    return! ApprovedService.executeSubmission (actor) submission (ct)
                 })
 
             results.Add(refused reply)

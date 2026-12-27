@@ -340,6 +340,7 @@ let private assertFront (services: JsonElement) =
             "CLAIMGRIND_LEDGER_KEY_FILE"
             "CLAIMGRIND_WEB_KEY_RING_DIRECTORY"
             "CLAIMGRIND_OIDC_CLIENT_SECRET_FILE"
+            "CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_SECRET_FILE"
         ] do
         Expect.isFalse (names.Contains secret) $"The front is not given {secret}"
 

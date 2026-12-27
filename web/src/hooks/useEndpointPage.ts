@@ -25,7 +25,8 @@ import {
 } from "./endpointCache";
 import { useCredential, useSessionContext } from "../session/SessionContext";
 import type { OpenNotice } from "../protocol/notices";
-import { type ClockReading, type RefreshResult } from "./displayLease";
+import type { ClockReading, PrivateAnswer, RefreshResult } from "./displayLease";
+import type { ReadApproval } from "./readApproval";
 import {
   useCallback,
   useEffect,
@@ -96,6 +97,7 @@ type PageReader<R, P> = Readonly<{
   repeatsRefusal: EndpointCache["repeatsRefusal"];
   onDisclosureChanged: DisclosureChanged | undefined;
   continuationKey: ((page: P) => string) | undefined;
+  approval: ReadApproval | undefined;
 }>;
 /** Where the person stands in which list, and the read that last showed it. */
 type StandingHere = Standing & Readonly<{ scope: string; shownBy: string | null }>;
@@ -127,6 +129,7 @@ const usePage = <R extends EndpointOutcome, T, P extends Page<T>>({
   repeatsRefusal,
   onDisclosureChanged,
   continuationKey,
+  approval,
 }: PageReader<R, P>) => {
   /** Whose reads still count; null once the view is gone. */
   const activeOwner = useRef<string | null>(owner);
@@ -151,7 +154,7 @@ const usePage = <R extends EndpointOutcome, T, P extends Page<T>>({
   const controller = useRef<AbortController | null>(null);
   const pending = useRef<{ cursor: string | null; task: Promise<void> } | null>(null);
   /** When the page on screen was requested. A shown failure has no facts. */
-  const answer = useRef<Readonly<{ sent: ClockReading; facts: boolean }> | null>(null);
+  const answer = useRef<PrivateAnswer | null>(null);
 
   const show = useCallback(
     (read: PlaceRead<R>, page: P | null) => {
@@ -162,7 +165,13 @@ const usePage = <R extends EndpointOutcome, T, P extends Page<T>>({
         restarts: (before?.restarts ?? 0) + Number(read.restarted),
       };
       standing.current = { scope, shownBy: owner, ...stands };
-      answer.current = { sent: read.sent, facts: page !== null };
+      const lifetimeMs =
+        page === null ? null : (approval?.lifetimeMs(page.basis.observedAt, read.sent) ?? null);
+      answer.current = {
+        sent: read.sent,
+        facts: page !== null,
+        ...(lifetimeMs === null ? {} : { lifetimeMs }),
+      };
       previousPage.current = page;
       setRefreshFailed(false);
       setShown({
@@ -172,7 +181,7 @@ const usePage = <R extends EndpointOutcome, T, P extends Page<T>>({
         ...stands,
       });
     },
-    [endpoint, owner, scope],
+    [approval, endpoint, owner, scope],
   );
   /** Tells the page's owner about a refusal, or that access differs from the page before. */
   const report = useCallback(
@@ -373,6 +382,7 @@ type PageSource<K extends EndpointId> = {
   generation: number;
   endpoint: K;
   input: RequestByEndpoint[K];
+  approval: ReadApproval | undefined;
   onResult: ((result: ApiResult<ServiceResponse<K>>) => void) | undefined;
 };
 const endpointPage = async <K extends EndpointId>(
@@ -391,7 +401,16 @@ const endpointPage = async <K extends EndpointId>(
   try {
     const raw = await source.fetch(
       key,
-      (owned) => requestEndpoint(source.endpoint, source.credential, source.input, owned),
+      (owned) =>
+        requestEndpoint(
+          source.endpoint,
+          source.credential,
+          source.input,
+          owned,
+          undefined,
+          "HUMAN",
+          source.approval?.present(),
+        ),
       refresh,
       endpointCacheKey(source.owner, source.endpoint, source.input, "HUMAN"),
     );
@@ -418,6 +437,8 @@ export const useEndpointPage = <K extends ReaderEndpoint, T, P extends Page<T>>(
   continuationKey?: (page: P) => string,
   /** Tells one unfolding of a list from the next, which starts at the first page. */
   opening = 0,
+  /** Of the person for this read, where one is needed. */
+  approval?: ReadApproval,
 ) => {
   const cache = useEndpointCache();
   const credential = useCredential();
@@ -461,13 +482,14 @@ export const useEndpointPage = <K extends ReaderEndpoint, T, P extends Page<T>>(
           owner,
           endpoint,
           input: input(cursor),
+          approval,
           onResult: observed,
           generation,
         },
         signal,
         refresh,
       ),
-    [subscribe, fetchEndpoint, credential, owner, endpoint, input, observed, generation],
+    [subscribe, fetchEndpoint, credential, owner, endpoint, input, approval, observed, generation],
   );
   const { shown, loading, refreshFailed, load, move, view, setRefreshFailed } = usePage<
     ServiceResponse<K>,
@@ -484,6 +506,7 @@ export const useEndpointPage = <K extends ReaderEndpoint, T, P extends Page<T>>(
     repeatsRefusal: cache.repeatsRefusal,
     onDisclosureChanged,
     continuationKey,
+    approval,
   });
   useLayoutEffect(() => cache.registerView(view), [cache, view]);
   const presented = useMemo(() => presentShown(shown), [shown]);

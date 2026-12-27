@@ -29,7 +29,7 @@ let private openCases (database: PostgresFixture.Database) =
                     (SubmissionValue.Text(sprintf "PAR-%05d" index))
 
             let! reply =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     actor
                     (Submissions.createRaw
                         "case.open"

@@ -156,7 +156,8 @@ let internal assignedReader fixture (actor: ServiceContext) =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (actor) submission ((CancellationToken.None))
+                return!
+                    ApprovedService.executeSubmission (actor) submission ((CancellationToken.None))
             }))
 
         acceptedPeople registered
@@ -192,7 +193,8 @@ let internal registerReader fixture (owner: ServiceContext) target =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (owner) submission ((CancellationToken.None))
+                return!
+                    ApprovedService.executeSubmission (owner) submission ((CancellationToken.None))
             }))
 
         acceptedPeople registered

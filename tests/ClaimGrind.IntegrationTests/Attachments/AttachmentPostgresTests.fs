@@ -193,7 +193,7 @@ let private lifecycle (database: PostgresFixture.Database) =
         let first = add fixture 21 firstName
         let second = add fixture 22 "duplicate-name.txt"
 
-        let! bypass = Service.executeSubmission owner first token
+        let! bypass = ApprovedService.executeSubmission owner first token
 
         match bypass.Outcome with
         | ExecuteResult.Rejected(Refusal.InvalidInput _) -> ()
@@ -289,7 +289,7 @@ let private lifecycle (database: PostgresFixture.Database) =
         let secondTarget = caseTarget fixture "synthetic-b"
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request
                     fixture
@@ -326,7 +326,7 @@ let private lifecycle (database: PostgresFixture.Database) =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! registered = Service.executeSubmission owner registration token
+        let! registered = ApprovedService.executeSubmission owner registration token
         acceptedPeople registered
 
         let! granted =
@@ -376,7 +376,7 @@ let private lifecycle (database: PostgresFixture.Database) =
             ))
             "A roleless caller receives only their own status"
 
-        let! stale = Service.executeSubmission owner staleErase token
+        let! stale = ApprovedService.executeSubmission owner staleErase token
 
         Expect.equal
             stale.Outcome
@@ -395,7 +395,7 @@ let private lifecycle (database: PostgresFixture.Database) =
             |> Option.defaultWith (fun () -> failtest "Expected continuation")
 
         let withdrawal = withdraw fixture 24 current
-        let! withdrawn = Service.executeSubmission owner withdrawal token
+        let! withdrawn = ApprovedService.executeSubmission owner withdrawal token
 
         Expect.equal
             ((accepted withdrawn |> attachmentReceipt).Snapshot)
@@ -407,7 +407,8 @@ let private lifecycle (database: PostgresFixture.Database) =
         let! withdrawnPreview = preview owner current
         assertUnavailable withdrawnPreview
 
-        let! repeated = Service.executeSubmission owner (withdraw fixture 27 current) token
+        let! repeated =
+            ApprovedService.executeSubmission owner (withdraw fixture 27 current) token
 
         Expect.equal
             repeated.Outcome
@@ -547,7 +548,7 @@ let private lifecycle (database: PostgresFixture.Database) =
                 (MaintenanceChange.Resume handle)
                 token
 
-        let! erasedReply = Service.executeSubmission owner eraseCommand token
+        let! erasedReply = ApprovedService.executeSubmission owner eraseCommand token
         accepted erasedReply |> ignore
 
         let! erased = download owner reattached.AttachmentId
@@ -629,7 +630,10 @@ let private corruptWithdrawn (database: PostgresFixture.Database) =
         let attachment = accepted added |> attachmentReceipt
 
         let! withdrawn =
-            Service.executeSubmission owner (withdraw fixture 22 attachment.AttachmentId) token
+            ApprovedService.executeSubmission
+                owner
+                (withdraw fixture 22 attachment.AttachmentId)
+                token
 
         accepted withdrawn |> ignore
         let! _ = verified database
@@ -813,7 +817,10 @@ let private previewEligibility (database: PostgresFixture.Database) =
             assertDownload payload downloaded
 
         let neutral = attachmentGuid fixture 77
-        let! withdrawn = Service.executeSubmission owner (withdraw fixture 78 neutral) token
+
+        let! withdrawn =
+            ApprovedService.executeSubmission owner (withdraw fixture 78 neutral) token
+
         accepted withdrawn |> ignore
 
         let data = Encoding.ASCII.GetBytes "%PDF-2.0\n"
@@ -903,7 +910,7 @@ let private previewEndsWithItsOffer (database: PostgresFixture.Database) =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! registered = Service.executeSubmission owner registration token
+        let! registered = ApprovedService.executeSubmission owner registration token
         acceptedPeople registered
         let! listed = list owner
 
@@ -951,7 +958,10 @@ let private previewEndsWithItsOffer (database: PostgresFixture.Database) =
                     do! agree owner withdrawnLater true barrier
 
                     let! withdrawn =
-                        Service.executeSubmission owner (withdraw fixture 126 withdrawnLater) token
+                        ApprovedService.executeSubmission
+                            owner
+                            (withdraw fixture 126 withdrawnLater)
+                            token
 
                     accepted withdrawn |> ignore
                     do! agree owner withdrawnLater false barrier
@@ -962,7 +972,7 @@ let private previewEndsWithItsOffer (database: PostgresFixture.Database) =
                     do! agree reader held false barrier
                 | AttachmentBarrier.CaseErased ->
                     do! agree owner held true barrier
-                    let! erased = Service.executeSubmission owner (erase fixture 128) token
+                    let! erased = ApprovedService.executeSubmission owner (erase fixture 128) token
                     accepted erased |> ignore
                     do! agree owner held false barrier
             }
@@ -1015,7 +1025,7 @@ let private slotCapacity (database: PostgresFixture.Database) =
             expectCapacity rejected
 
         let! withdrawn =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (withdraw fixture 201 (attachmentGuid fixture 100))
                 token
@@ -1096,7 +1106,7 @@ let private byteCapacity (database: PostgresFixture.Database) =
         expectCapacity tooMuch
 
         let! withdrawn =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (withdraw fixture 113 (attachmentGuid fixture 111))
                 token
@@ -1223,7 +1233,7 @@ let private caseHandler fixture owner =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! reply = Service.executeSubmission owner registration token
+        let! reply = ApprovedService.executeSubmission owner registration token
         acceptedPeople reply
 
         for number, role in [ 82, Role.CaseReader; 83, Role.CaseHandler ] do
@@ -1273,7 +1283,7 @@ let private voidCase (database: PostgresFixture.Database) owner _ =
                 ]
 
         let! reply =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request database.Fixture 84 "synthetic-a" 1L "case.void" reason)
                 token
@@ -1283,7 +1293,9 @@ let private voidCase (database: PostgresFixture.Database) owner _ =
 
 let private eraseCase (database: PostgresFixture.Database) owner _ =
     task {
-        let! reply = Service.executeSubmission owner (erase database.Fixture 84) token
+        let! reply =
+            ApprovedService.executeSubmission owner (erase database.Fixture 84) token
+
         accepted reply |> ignore
     }
 
@@ -1384,7 +1396,10 @@ let private readAcrossWithdrawal (database: PostgresFixture.Database) =
             do! pinned.Task.WaitAsync(TimeSpan.FromSeconds 15.)
 
             let! withdrawn =
-                Service.executeSubmission owner (withdraw database.Fixture 81 attachment) token
+                ApprovedService.executeSubmission
+                    owner
+                    (withdraw database.Fixture 81 attachment)
+                    token
 
             accepted withdrawn |> ignore
             let! fresh = download owner attachment
@@ -1420,7 +1435,7 @@ let private encryptedRows (database: PostgresFixture.Database) =
             upload owner command bytes
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request
                     fixture

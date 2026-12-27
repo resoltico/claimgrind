@@ -98,7 +98,7 @@ module OpenApi =
         let alternatives = [ object interactive ]
 
         let alternatives =
-            if id = "session.logout" then
+            if id = "session.logout" || id = "approval.start" then
                 alternatives
             else
                 alternatives @ [ object [ "bearerAuth", array [] ] ]
@@ -274,11 +274,28 @@ module OpenApi =
 
     let private withHostResponses output success = withHostResponsesAnd [] output success
 
-    let private responses effect output =
+    let private responses (endpoint: Route) =
+        let output = endpoint.OutputSchema
+
         withHostResponsesAnd
-            (ledgerExecutionResponses effect output)
+            (ledgerExecutionResponses endpoint.Effect output)
             output
-            (object [ "description", text "HTTP 200"; "content", applicationContent output ])
+            (object
+                [
+                    "description", text "HTTP 200"
+                    if Api.readRequiresApproval endpoint then
+                        "headers",
+                        object
+                            [
+                                Approval.ProofHeaderName,
+                                object
+                                    [
+                                        "required", JsonValue.Boolean false
+                                        "schema", schema ResponseScalars.nonempty.Schema
+                                    ]
+                            ]
+                    "content", applicationContent output
+                ])
 
     let private operation (endpoint: Route) =
         let parameters = [ header "ClaimGrind-Contract" true ResponseScalars.digest.Schema ]
@@ -308,13 +325,27 @@ module OpenApi =
             else
                 parameters
 
+        let parameters =
+            if endpoint.Effect = EndpointEffect.LedgerExecution then
+                parameters
+                @ [ header Approval.HeaderName false ResponseScalars.nonempty.Schema ]
+            elif Api.readRequiresApproval endpoint then
+                parameters
+                @ [
+                    header Approval.HeaderName false ResponseScalars.nonempty.Schema
+                    header Approval.IdHeaderName false Codec.uuid.Schema
+                    header Approval.ProofHeaderName false ResponseScalars.nonempty.Schema
+                ]
+            else
+                parameters
+
         let fields =
             [
                 "operationId", text endpoint.Token
                 "x-claimgrind-effect", text (EndpointEffect.token endpoint.Effect)
                 "parameters", array parameters
                 "security", security endpoint.Token
-                "responses", responses endpoint.Effect endpoint.OutputSchema
+                "responses", responses endpoint
             ]
 
         object (

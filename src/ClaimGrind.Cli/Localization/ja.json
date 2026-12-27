@@ -14,6 +14,21 @@
     "source": "dfb0a6878428",
     "machineMade": true
   },
+  "cli.approvalSignIn": {
+    "text": "この変更には承認が必要です。この要求だけを承認するには、ブラウザーでもう一度サインインしてください：{request}",
+    "source": "0dacd8bb4874",
+    "machineMade": true
+  },
+  "cli.readApprovalSignIn": {
+    "text": "これを読むにはあなたの承認が必要です。ブラウザーで再度サインインし、この要求だけを承認してください: {request}",
+    "source": "c0e4c3ea0983",
+    "machineMade": true
+  },
+  "cli.approvalOutsideBatch": {
+    "text": "この要求には承認が必要ですが、バッチでは承認を求められません。個別に送信してください：{command}",
+    "source": "5ae2c82ecf00",
+    "machineMade": true
+  },
   "cli.callbackAccepted": {
     "text": "サインインしました。このタブを閉じて端末に戻れます。",
     "source": "1fccb6eb38a8",

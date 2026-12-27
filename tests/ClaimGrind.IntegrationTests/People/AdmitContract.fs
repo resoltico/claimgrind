@@ -43,7 +43,7 @@ let private execute (owner: ServiceContext) operation target taskName values =
                 taskName
                 values
 
-        return! Service.executeSubmission owner input token
+        return! ApprovedService.executeSubmission owner input token
     }
 
 let private profile =
@@ -81,7 +81,7 @@ let internal lifecycle fixture =
         let uuidReference = "a0000000000040008000000000000777"
 
         let! a =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (fixture)
@@ -97,7 +97,7 @@ let internal lifecycle fixture =
         let a = accepted a |> caseReceipt
 
         let! b =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (fixture)
@@ -211,7 +211,7 @@ let internal lifecycle fixture =
             | _ -> failtest "Person description required"
         | other -> failtestf "Admission review failed: %A" other
 
-        let! acceptedReply = Service.executeSubmission owner operation token
+        let! acceptedReply = ApprovedService.executeSubmission owner operation token
         let receipt = accepted acceptedReply
         let metadata, kinds = effectKinds receipt
 
@@ -351,7 +351,7 @@ let internal lifecycle fixture =
             execute (owner) ((id fixture 741)) (target) "people.eraseProfile" (Map.empty)
 
         acceptedPeople erased
-        let! hidden = Service.executeSubmission owner operation token
+        let! hidden = ApprovedService.executeSubmission owner operation token
 
         Expect.equal
             hidden.Outcome
@@ -370,7 +370,7 @@ let internal boundary fixture =
         let! owner = caseWorker fixture
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (fixture)
@@ -550,7 +550,7 @@ let internal maximum fixture =
             let reference = $"ADMIT-MAX-{index:D2}"
 
             let! opened =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (((request
                         (fixture)

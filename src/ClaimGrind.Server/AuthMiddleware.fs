@@ -26,6 +26,15 @@ module AuthMiddleware =
     [<Literal>]
     let BearerScheme = "ClaimGrind.Bearer"
 
+    /// The ID token of a sign-in that approves one change, presented beside the person's credential.
+    let internal ApprovalScheme = "ClaimGrind.Approval"
+
+    /// The sign-in that approves one change in the browser.
+    let internal BrowserApprovalScheme = "ClaimGrind.BrowserApproval"
+
+    /// The language a sign-in starts in, for the provider's page.
+    let internal LanguageProperty = "ui_locales"
+
     let internal loginRequest (path: PathString) =
         path.Equals(PathString HostPaths.login.Path)
 
@@ -156,35 +165,34 @@ module AuthMiddleware =
                 context.Response.StatusCode <- 401
                 Task.CompletedTask)
 
-    let private oidc
+    let private stateCookie name (cookie: CookieBuilder) =
+        // Host-only: no subdomain can set or read the sign-in state.
+        cookie.Name <- name
+        cookie.Path <- "/"
+        cookie.Domain <- null
+        cookie.SecurePolicy <- CookieSecurePolicy.Always
+        cookie.HttpOnly <- true
+
+    /// What every sign-in through the browser shares: one of our confidential clients, its callback and
+    /// how its ID token is validated.
+    let private codeFlow
         (syntheticRoot: X509Certificate2 option)
-        idTokenSink
         (metadata: IssuerMetadata)
         (configuration: OidcConfiguration)
+        clientId
+        secret
+        (callback: string)
         (options: OpenIdConnectOptions)
         =
-        options.CallbackPath <- PathString HostPaths.signInCallback.Path
-        options.SignedOutCallbackPath <- PathString HostPaths.signOutCallback.Path
+        options.CallbackPath <- PathString callback
         // The handler answers /signout-oidc by default; ClaimGrind supports no provider-initiated
         // sign-out, which would end a session on a cross-site request.
         options.RemoteSignOutPath <- PathString.Empty
 
-        // Host-only cookies: no subdomain can set or read the sign-in state.
-        for cookie, name in
-            [
-                options.CorrelationCookie, "__Host-ClaimGrindCorrelation."
-                options.NonceCookie, "__Host-ClaimGrindNonce."
-            ] do
-            cookie.Name <- name
-            cookie.Path <- "/"
-            cookie.Domain <- null
-            cookie.SecurePolicy <- CookieSecurePolicy.Always
-            cookie.HttpOnly <- true
-
         options.Authority <- configuration.Issuer.AbsoluteUri
         options.RequireHttpsMetadata <- true
-        options.ClientId <- configuration.ClientId
-        options.ClientSecret <- configuration.ClientSecret
+        options.ClientId <- clientId
+        options.ClientSecret <- secret
         options.ResponseType <- "code"
         options.UsePkce <- true
 
@@ -202,12 +210,40 @@ module AuthMiddleware =
         options.TokenValidationParameters.ValidateIssuer <- true
         options.TokenValidationParameters.ValidIssuer <- configuration.Issuer.AbsoluteUri
         options.TokenValidationParameters.ValidateAudience <- true
-        options.TokenValidationParameters.ValidAudience <- configuration.ClientId
+        options.TokenValidationParameters.ValidAudience <- clientId
         options.TokenValidationParameters.ValidateIssuerSigningKey <- true
         options.TokenValidationParameters.ValidateLifetime <- true
         options.TokenValidationParameters.ValidAlgorithms <- acceptedAlgorithms
         options.TokenValidationParameters.ValidTypes <- [| "JWT" |]
         options.TokenValidationParameters.ClockSkew <- TimeSpan.FromMinutes(1.)
+
+    let private askForCredentials (context: RedirectContext) =
+        match context.Properties.Items.TryGetValue LanguageProperty with
+        | true, language -> context.ProtocolMessage.UiLocales <- language
+        | _ -> ()
+
+        context.ProtocolMessage.Prompt <- "login"
+        context.ProtocolMessage.MaxAge <- "0"
+
+    let private oidc
+        (syntheticRoot: X509Certificate2 option)
+        idTokenSink
+        (metadata: IssuerMetadata)
+        (configuration: OidcConfiguration)
+        (options: OpenIdConnectOptions)
+        =
+        codeFlow
+            syntheticRoot
+            metadata
+            configuration
+            configuration.ClientId
+            configuration.ClientSecret
+            HostPaths.signInCallback.Path
+            options
+
+        options.SignedOutCallbackPath <- PathString HostPaths.signOutCallback.Path
+        stateCookie "__Host-ClaimGrindCorrelation." options.CorrelationCookie
+        stateCookie "__Host-ClaimGrindNonce." options.NonceCookie
 
         options.Events.OnTokenValidated <-
             Func<TokenValidatedContext, Task>(requireHuman configuration)
@@ -223,12 +259,7 @@ module AuthMiddleware =
         options.Events.OnRedirectToIdentityProvider <-
             Func<RedirectContext, Task>(fun context ->
                 task {
-                    match context.Properties.Items.TryGetValue "ui_locales" with
-                    | true, language -> context.ProtocolMessage.UiLocales <- language
-                    | _ -> ()
-
-                    context.ProtocolMessage.Prompt <- "login"
-                    context.ProtocolMessage.MaxAge <- "0"
+                    askForCredentials context
 
                     // The options' clock is set for every handler before it runs.
                     BrowserTicket.recordStart
@@ -269,7 +300,106 @@ module AuthMiddleware =
                 response.ContentLength <- Nullable 0L
                 Task.CompletedTask)
 
-    let private bearer
+    /// The sign-in that approves one request. It creates no session and leaves the one there is alone.
+    let private browserApproval
+        (syntheticRoot: X509Certificate2 option)
+        (metadata: IssuerMetadata)
+        (configuration: OidcConfiguration)
+        (options: OpenIdConnectOptions)
+        =
+        codeFlow
+            syntheticRoot
+            metadata
+            configuration
+            configuration.WebApprovalClientId
+            configuration.WebApprovalClientSecret
+            HostPaths.approvalCallback.Path
+            options
+
+        options.SignedOutCallbackPath <- PathString.Empty
+        stateCookie "__Host-ClaimGrindApprovalStart." options.CorrelationCookie
+        // The page that waits for the approval gives up after the same time.
+        options.RemoteAuthenticationTimeout <- ClaimGrind.Application.Approvals.lifetime
+        // Every approval ends in the events below. This scheme signs nobody in, so one that did not
+        // would fail instead of starting a session.
+        options.SignInScheme <- ApprovalScheme
+        // The token keeps the claims that prove the approval; no session holds them.
+        options.ClaimActions.Clear()
+        // The nonce is the fingerprint, which the protected state keeps, not a random value in a cookie.
+        options.ProtocolValidator.RequireNonce <- false
+        options.ProtocolValidator.RequireTimeStampInNonce <- false
+
+        let ended (operation: Guid option) (response: HttpResponse) =
+            let fragment =
+                operation
+                |> Option.map (fun id -> "#" + id.ToString "D")
+                |> Option.defaultValue ""
+
+            response.Headers["Referrer-Policy"] <- "no-referrer"
+            HttpHeaders.noStore response.HttpContext
+            response.Redirect(PublicAssets.approvalPath + fragment)
+
+        options.Events.OnRedirectToIdentityProvider <-
+            Func<RedirectContext, Task>(fun context ->
+                askForCredentials context
+
+                context.ProtocolMessage.Nonce <-
+                    BrowserApproval.fingerprint context.Properties |> Option.toObj
+
+                Task.CompletedTask)
+
+        options.Events.OnTokenValidated <-
+            Func<TokenValidatedContext, Task>(fun context ->
+                // The library then refuses a token that carries another one.
+                match
+                    context.Properties |> Option.ofObj |> Option.bind BrowserApproval.fingerprint
+                with
+                | Some fingerprint -> context.Nonce <- fingerprint
+                | None ->
+                    context.Fail(
+                        AuthenticationFailure.token AuthenticationFailure.PrincipalInvalid
+                    )
+
+                Task.CompletedTask)
+
+        options.Events.OnTicketReceived <-
+            Func<TicketReceivedContext, Task>(fun context ->
+                let operation = BrowserApproval.operation context.Properties
+
+                match operation, context.Principal with
+                | Some id, NonNull principal ->
+                    match
+                        PrincipalIdentity.fromApproval
+                            configuration.Issuer
+                            configuration.WebApprovalClientId
+                            configuration.AcceptedMethods
+                            principal
+                    with
+                    | ClaimGrind.Application.PresentedApproval.Verified _
+                    | ClaimGrind.Application.PresentedApproval.Unusable ClaimGrind.Application.Contracts.ApprovalProblem.SecondFactorMissing as approval ->
+                        BrowserApproval.keep context.HttpContext id approval
+                    | _ -> ()
+                | _ -> ()
+
+                ended operation context.Response
+                context.HandleResponse()
+                Task.CompletedTask)
+
+        // The waiting page then sends its request as it is, and the writer says what is missing.
+        options.Events.OnRemoteFailure <-
+            Func<RemoteFailureContext, Task>(fun context ->
+                context.HandleResponse()
+                context.HttpContext.RequestAborted.ThrowIfCancellationRequested()
+
+                AuthDependencyFailure.tryFind context.Failure
+                |> Option.iter (fun reason -> RequestLog.hostReason reason context.HttpContext)
+
+                ended (BrowserApproval.operation context.Properties) context.Response
+                Task.CompletedTask)
+
+    let private issuedToken
+        audience
+        types
         (syntheticRoot: X509Certificate2 option)
         (metadata: IssuerMetadata)
         (configuration: OidcConfiguration)
@@ -281,17 +411,17 @@ module AuthMiddleware =
         options.Backchannel <- metadata.Client
         options.ConfigurationManager <- metadata
 
-        options.Audience <- configuration.ApiAudience
+        options.Audience <- audience
         options.MapInboundClaims <- false
         options.SaveToken <- false
         options.TokenValidationParameters.ValidateIssuer <- true
         options.TokenValidationParameters.ValidIssuer <- configuration.Issuer.AbsoluteUri
         options.TokenValidationParameters.ValidateAudience <- true
-        options.TokenValidationParameters.ValidAudience <- configuration.ApiAudience
+        options.TokenValidationParameters.ValidAudience <- audience
         options.TokenValidationParameters.ValidateIssuerSigningKey <- true
         options.TokenValidationParameters.ValidateLifetime <- true
         options.TokenValidationParameters.ValidAlgorithms <- acceptedAlgorithms
-        options.TokenValidationParameters.ValidTypes <- [| "JWT"; "at+jwt" |]
+        options.TokenValidationParameters.ValidTypes <- types
 
         options.TokenValidationParameters.ClockSkew <-
             if syntheticRoot.IsNone then
@@ -308,6 +438,35 @@ module AuthMiddleware =
                     Task.CompletedTask)
 
         options.RefreshOnIssuerKeyNotFound <- true
+
+    let private bearer syntheticRoot metadata configuration options =
+        issuedToken
+            configuration.ApiAudience
+            [| "JWT"; "at+jwt" |]
+            syntheticRoot
+            metadata
+            configuration
+            options
+
+    let private approval syntheticRoot metadata configuration (options: JwtBearerOptions) =
+        issuedToken
+            configuration.CliApprovalClientId
+            [| "JWT" |]
+            syntheticRoot
+            metadata
+            configuration
+            options
+
+        options.Events.OnMessageReceived <-
+            Func<Microsoft.AspNetCore.Authentication.JwtBearer.MessageReceivedContext, Task>
+                (fun context ->
+                    match context.Request.Headers.TryGetValue Approval.HeaderName with
+                    | true, values when values.Count = 1 && not (String.IsNullOrEmpty values[0]) ->
+                        context.Token <- values[0]
+                    // Without a token here the handler would read the Authorization header instead.
+                    | _ -> context.NoResult()
+
+                    Task.CompletedTask)
 
     [<RequireQualifiedAccess>]
     type private BackchannelOperation =
@@ -578,7 +737,9 @@ module AuthMiddleware =
                 options.DefaultChallengeScheme <- OpenIdConnectDefaults.AuthenticationScheme)
             .AddCookie(cookie absolute)
             .AddOpenIdConnect()
+            .AddOpenIdConnect(BrowserApprovalScheme, ignore)
             .AddJwtBearer(BearerScheme)
+            .AddJwtBearer(ApprovalScheme)
         |> ignore
 
         services
@@ -588,9 +749,21 @@ module AuthMiddleware =
         |> ignore
 
         services
+            .AddOptions<OpenIdConnectOptions>(BrowserApprovalScheme)
+            .Configure<IssuerMetadata>(fun options metadata ->
+                browserApproval syntheticRoot metadata configuration options)
+        |> ignore
+
+        services
             .AddOptions<JwtBearerOptions>(BearerScheme)
             .Configure<IssuerMetadata>(fun options metadata ->
                 bearer syntheticRoot metadata configuration options)
+        |> ignore
+
+        services
+            .AddOptions<JwtBearerOptions>(ApprovalScheme)
+            .Configure<IssuerMetadata>(fun options metadata ->
+                approval syntheticRoot metadata configuration options)
         |> ignore
 
     let configure (configuration: OidcConfiguration) absolute (services: IServiceCollection) =

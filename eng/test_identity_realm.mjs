@@ -12,7 +12,9 @@ import {
 const newRealm = importedRealm({
   webOrigin: "https://claimgrind.test",
   signInCallback: "/signin-oidc",
+  approvalCallback: "/signin-approval",
   webSecret: "synthetic",
+  webApprovalSecret: "synthetic-approval",
   serviceSecret: "synthetic",
   ownerSubject: "synthetic",
   ownerPassword: "synthetic",
@@ -90,7 +92,36 @@ test("the owner's code is kept as a digest, and every new code differs", () => {
   for (const code of codes) assert.match(code, /^[A-HJ-NP-Z2-9]{20}$/u);
 });
 
-test("both clients that people use state the methods in both tokens", () => {
+test("an approval opens nothing and cannot be renewed", () => {
+  const approvals = newRealm.clients.filter(({ clientId }) => clientId.endsWith("-approval"));
+  assert.deepEqual(
+    approvals.map(({ clientId, publicClient, secret, redirectUris }) => [
+      clientId,
+      publicClient,
+      secret,
+      redirectUris,
+    ]),
+    [
+      ["claimgrind-cli-approval", true, undefined, ["http://127.0.0.1"]],
+      [
+        "claimgrind-web-approval",
+        false,
+        "synthetic-approval",
+        ["https://claimgrind.test/signin-approval"],
+      ],
+    ],
+  );
+  for (const { clientId, protocolMappers, attributes } of approvals) {
+    assert.deepEqual(
+      protocolMappers.map(({ protocolMapper }) => protocolMapper),
+      ["oidc-amr-mapper"],
+      clientId,
+    );
+    assert.equal(attributes["use.refresh.tokens"], "false", clientId);
+  }
+});
+
+test("every client that people use states the methods in both tokens", () => {
   for (const name of signInClients) {
     const { protocolMappers } = newRealm.clients.find(({ clientId }) => clientId === name);
     const [mapper, ...others] = protocolMappers.filter(

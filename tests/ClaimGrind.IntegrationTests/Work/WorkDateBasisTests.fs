@@ -57,7 +57,7 @@ let private qualify () =
                 let! actor = caseWorker database.Fixture
 
                 let! opened =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         actor
                         (((request
                             (database.Fixture)
@@ -89,7 +89,7 @@ let private qualify () =
                 crossedUtcDay <- crossedUtcDay || expected <> utc
 
                 let! changed =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         actor
                         ((ClaimGrind.TestSupport.Submissions.createRaw)
                             "reminder.create"

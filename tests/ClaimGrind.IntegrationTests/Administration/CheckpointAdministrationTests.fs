@@ -41,7 +41,7 @@ let private checkpoints () =
         let older = administration.Head token |> sync
 
         let opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 service
                 (((request
                     (fixture)

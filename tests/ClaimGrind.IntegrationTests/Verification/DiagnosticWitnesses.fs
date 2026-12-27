@@ -176,7 +176,7 @@ let internal queryRefused =
     | _ -> failtest "The query must produce a public refusal."
 
 let internal execute actor pending =
-    (Service.executeSubmission (actor: ServiceContext) ((pending)) (ct))
+    (ApprovedService.executeSubmission (actor: ServiceContext) ((pending)) (ct))
 
 let internal opening fixture values =
     request

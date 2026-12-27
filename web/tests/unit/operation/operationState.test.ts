@@ -21,7 +21,12 @@ import { preparedFor } from "../../support/operation-form.fixtures";
 import { closeReview, closeReceipt } from "../../support/operation-documents.fixtures";
 const submitted = (state = reviewed(), id = "execute") =>
   operationReducer(
-    operationReducer(state, { type: "EXECUTE", painted: true, identity: effect(id) }),
+    operationReducer(state, {
+      type: "EXECUTE",
+      operationId: "20000000-0000-7000-8000-000000000002",
+      painted: true,
+      identity: effect(id),
+    }),
     {
       type: "HANDOFF",
       identity: effect(id),
@@ -128,13 +133,23 @@ it("uncertainty survives later definite failures and blocks edits while allowing
   ).toBe(rejected);
   expect(
     operationView(
-      operationReducer(rejected, { type: "EXECUTE", painted: true, identity: effect("execute") }),
+      operationReducer(rejected, {
+        type: "EXECUTE",
+        operationId: "20000000-0000-7000-8000-000000000002",
+        painted: true,
+        identity: effect("execute"),
+      }),
     ).phase,
   ).toBe("UNRESOLVED");
 });
 it("requires an exact review and consent and blocks edits while an attempt is pending", () => {
   expect(
-    operationReducer(initial(), { type: "EXECUTE", painted: true, identity: effect("execute") }),
+    operationReducer(initial(), {
+      type: "EXECUTE",
+      operationId: "20000000-0000-7000-8000-000000000002",
+      painted: true,
+      identity: effect("execute"),
+    }),
   ).toEqual(initial());
   expect(
     operationView(
@@ -148,6 +163,7 @@ it("requires an exact review and consent and blocks edits while an attempt is pe
   const original = reviewed();
   const pending = operationReducer(original, {
     type: "EXECUTE",
+    operationId: "20000000-0000-7000-8000-000000000002",
     painted: true,
     identity: effect("execute"),
   });
@@ -302,11 +318,13 @@ it("200 deterministic event sequences preserve prior uncertainty and cannot sche
 it("duplicate execute events emit one ledger effect and mismatched effect IDs cannot complete it", () => {
   const first = operationReducer(reviewed(), {
     type: "EXECUTE",
+    operationId: "20000000-0000-7000-8000-000000000002",
     painted: true,
     identity: effect("first"),
   });
   const duplicate = operationReducer(first, {
     type: "EXECUTE",
+    operationId: "20000000-0000-7000-8000-000000000002",
     painted: true,
     identity: effect("second"),
   });
@@ -893,6 +911,36 @@ describe("what a command was refused for", () => {
     expectReleased(denied);
   });
 
+  it("asks no more for a review that differs after the person confirmed it", () => {
+    const credential = { sent: { monotonic: 0, wall: 0 }, display: 0 };
+    const act = (state: OperationState, action: OperationAction) => operationReducer(state, action);
+    const review = (text: string) => ({ text }) as never;
+    const answered = act(editing(), {
+      type: "ANSWERED",
+      credential,
+      answer: { type: "REVIEW", identity: effect(), review: review("confirmed") },
+    });
+    const confirmed = act(answered, { type: "CONFIRM", value: true, painted: true });
+    const waiting = act(confirmed, {
+      type: "EXECUTE",
+      identity: effect("execute"),
+      painted: true,
+      operationId: "10000000-0000-7000-8000-000000000009",
+    });
+    expect(waiting.delivery.phase.kind).toBe("PREPARING");
+    const renewal = (text: string) =>
+      act(waiting, {
+        type: "RENEWED",
+        shown: effect(),
+        credential,
+        answer: { type: "REVIEW", identity: effect("again"), review: review(text) },
+      });
+    expect(renewal("confirmed").disclosed.review?.final).toBe(false);
+    const differs = renewal("changed");
+    expect(differs.disclosed.review).toMatchObject({ value: review("confirmed"), final: true });
+    expect(differs.delivery).toBe(waiting.delivery);
+  });
+
   it("gives a comparison no more time when its renewal fails", () => {
     const base = conflicted();
     const state = { ...base, outbox: [], disclosed: { ...base.disclosed, read: null } };
@@ -1073,7 +1121,12 @@ describe("while the page hides its private facts", () => {
     {
       name: "an execution",
       state: reviewed,
-      action: { type: "EXECUTE", painted: false, identity: effect("hidden") },
+      action: {
+        type: "EXECUTE",
+        operationId: "20000000-0000-7000-8000-000000000002",
+        painted: false,
+        identity: effect("hidden"),
+      },
     },
     {
       name: "a confirmation",

@@ -23,6 +23,7 @@ let declaration =
         false
         ActFamily.Business
         Consequence.Routine
+        AccessEffect.Identity
         [ Capability.ManageAccess ]
         (operation :: (required TaskInputId.ActorId |> bound) :: revision :: profile)
         []

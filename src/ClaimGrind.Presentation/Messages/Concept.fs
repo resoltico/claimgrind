@@ -49,6 +49,7 @@ type Concept =
     | Summary
     | Copy
     | FollowUp
+    | Approval
 
 module Concept =
     let private vocabulary =

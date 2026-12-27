@@ -205,7 +205,7 @@ let private integration
                                 "people.register"
                                 (Submissions.profile DomainInputs.actorProfile)
 
-                        let! result = Service.executeSubmission owner submission token
+                        let! result = ApprovedService.executeSubmission owner submission token
                         acceptedPeople result
                         return principal, id fixture operation
                     }
@@ -227,7 +227,7 @@ let private integration
                                 "people.setProfile"
                                 values
 
-                        let! result = Service.executeSubmission owner submission token
+                        let! result = ApprovedService.executeSubmission owner submission token
                         acceptedPeople result
                     }
 
@@ -247,7 +247,7 @@ let private integration
                         "people.disable"
                         Map.empty
 
-                let! result = Service.executeSubmission owner disable token
+                let! result = ApprovedService.executeSubmission owner disable token
                 acceptedPeople result
 
                 let opening =
@@ -259,7 +259,7 @@ let private integration
                         "case.open"
                         (Submissions.fields (RegistrationInput.values registration))
 
-                let! opened = Service.executeSubmission owner opening token
+                let! opened = ApprovedService.executeSubmission owner opening token
                 let hiddenId = accepted opened |> caseReceipt |> _.CaseId
 
                 let! existing =
@@ -304,7 +304,7 @@ let private integration
                                     Summary = WorkValue.Keep
                                 })
 
-                    let! assigned = Service.executeSubmission owner assign token
+                    let! assigned = ApprovedService.executeSubmission owner assign token
                     accepted assigned |> ignore
 
                     let values =
@@ -320,7 +320,7 @@ let private integration
                             (OperationBinding.Reminder(selected, None))
                             values
 
-                    let! added = Service.executeSubmission owner reminder token
+                    let! added = ApprovedService.executeSubmission owner reminder token
                     accepted added |> ignore
 
                 let reader =
@@ -647,7 +647,7 @@ let private integration
                         "people.eraseProfile"
                         Map.empty
 
-                let! erased = Service.executeSubmission owner erase token
+                let! erased = ApprovedService.executeSubmission owner erase token
                 acceptedPeople erased
                 do! poll runFirst 21 5 0
                 let! rows = recorded database
@@ -897,7 +897,7 @@ let private integration
                                 Summary = WorkValue.Keep
                             })
 
-                let! moved = Service.executeSubmission owner handover token
+                let! moved = ApprovedService.executeSubmission owner handover token
                 accepted moved |> ignore
                 do! runFirst token
 
@@ -1192,7 +1192,7 @@ let private integration
                             |> Async.AwaitTask
 
                         let! enabled =
-                            Service.executeSubmission owner enable token |> Async.AwaitTask
+                            ApprovedService.executeSubmission owner enable token |> Async.AwaitTask
 
                         acceptedPeople enabled
 
@@ -1214,7 +1214,7 @@ let private integration
                                     })
 
                         let! rerouted =
-                            Service.executeSubmission owner reroute token |> Async.AwaitTask
+                            ApprovedService.executeSubmission owner reroute token |> Async.AwaitTask
 
                         accepted rerouted |> ignore
 

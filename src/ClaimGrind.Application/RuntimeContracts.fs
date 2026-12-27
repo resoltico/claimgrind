@@ -68,6 +68,12 @@ type FailureDiagnostic =
         Methods: string array
     }
 
+/// What an approval came with: a change, or a read under the ID its client chose for the approval.
+[<RequireQualifiedAccess>]
+type ApprovedRequest =
+    | Change of operationId: Guid * command: ClaimGrind.Domain.TaskId
+    | Read of approvalId: Guid option * query: QueryTaskId
+
 /// One security event and how many occurrences one operation observed, with the request that
 /// observed it when there was one.
 type SecurityObservation =
@@ -89,6 +95,8 @@ and [<RequireQualifiedAccess>] SecurityEventDetail =
     | IdentityTrust of IdentityTrustCause
     /// The person whose stored authority differs from accepted history.
     | Person of actorId: Guid
+    /// The request an approval came with, its requester, and why the approval was refused if it was.
+    | Approval of request: ApprovedRequest * actorId: Guid * problem: ApprovalProblem option
 
 
 /// A read snapshot, not a history verification or an all-process drain assertion.
@@ -211,6 +219,60 @@ module HumanAuthentication =
     let during (started: DateTimeOffset) (proof: HumanAuthentication) =
         proof.AuthenticatedAt.ToUnixTimeSeconds()
         >= started.ToUnixTimeSeconds() - int64 CredentialFreshness.maximumLead.TotalSeconds
+
+/// A sign-in at the identity provider that approves one request. The transport supplies it only after
+/// checking the provider's signature, the client it was issued to and the methods it states.
+type VerifiedApproval =
+    {
+        Person: ClaimGrind.Domain.PrincipalKey
+        Fingerprint: string
+        SignIn: HumanAuthentication
+    }
+
+/// What came with a request in place of an approval, or as one.
+[<RequireQualifiedAccess>]
+type PresentedApproval =
+    | Missing
+    | Unusable of ApprovalProblem
+    | Verified of VerifiedApproval
+
+/// What came with a read in place of an approval of its own, and where a proof for the next page goes.
+[<NoEquality; NoComparison>]
+type PresentedReadApproval =
+    {
+        /// The ID that the client chose for the approval, which the approval covers.
+        Id: Guid option
+        Proof: string option
+        Proved: string -> unit
+    }
+
+module PresentedReadApproval =
+    let missing =
+        {
+            Id = None
+            Proof = None
+            Proved = ignore
+        }
+
+module Approvals =
+    /// How long after the sign-in an approval may be used.
+    let lifetime = TimeSpan.FromMinutes 5.
+
+    let internal problem person observed fingerprint (approval: VerifiedApproval) =
+        let authenticated = approval.SignIn.AuthenticatedAt
+
+        if approval.Person <> person then
+            Some ApprovalProblem.OtherPerson
+        elif not (ApprovalFingerprint.matches approval.Fingerprint fingerprint) then
+            Some ApprovalProblem.OtherRequest
+        elif
+            authenticated > approval.SignIn.IssuedAt
+            || authenticated - observed > CredentialFreshness.maximumLead
+            || observed - authenticated > lifetime
+        then
+            Some ApprovalProblem.Expired
+        else
+            None
 
 /// The stored facts a protected session ticket is sealed to. A ticket opens only under the row that
 /// carries the same facts, so no writer can move a ticket to another cookie key, principal,

@@ -33,6 +33,24 @@ type SecurityEvent =
     /// was looked up, so the event names nobody. Counted once for each browser sign-in and for each
     /// request that carried such an access token.
     | SecondFactorMissing
+    /// A change to access or identity, or a deletion, was recorded with the approval that its
+    /// requester gave for it. Reported once for each, not for a repeated request.
+    | ApprovalUsed
+    /// Such a request came with an approval that does not fit it, for the cause its detail names, and
+    /// recorded nothing. A request that came with none is not reported.
+    | ApprovalRefused
+
+/// Why an approval that came with a request was refused.
+[<RequireQualifiedAccess>]
+type ApprovalProblem =
+    /// It is no approval that the identity provider signed for this installation.
+    | Unverified
+    /// The sign-in that gave it stated no method the installation accepts.
+    | SecondFactorMissing
+    | OtherPerson
+    /// It was given for another request, or this one was altered since.
+    | OtherRequest
+    | Expired
 
 /// Why the writer stopped trusting the identity provider's discovery or signing keys.
 [<RequireQualifiedAccess>]
@@ -64,5 +82,12 @@ module SecurityEvent =
 module IdentityTrustCause =
     let vocabulary =
         Vocabulary.ofUnion<IdentityTrustCause> "identityTrustCause" TokenCasing.ScreamingSnake None
+
+    let token = Vocabulary.token vocabulary
+
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module ApprovalProblem =
+    let vocabulary =
+        Vocabulary.ofUnion<ApprovalProblem> "approvalProblem" TokenCasing.ScreamingSnake None
 
     let token = Vocabulary.token vocabulary

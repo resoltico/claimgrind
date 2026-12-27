@@ -267,7 +267,7 @@ let private qualify database =
         accepted added |> ignore
 
         let! withdrawn =
-            Service.executeSubmission actor (Attachments.withdraw fixture 22 original) token
+            ApprovedService.executeSubmission actor (Attachments.withdraw fixture 22 original) token
 
         accepted withdrawn |> ignore
 
@@ -279,7 +279,9 @@ let private qualify database =
         let! before = checkpoint database
         do! archivePoint database "attachment_before_erasure"
 
-        let! erased = Service.executeSubmission actor (Attachments.erase fixture 24) token
+        let! erased =
+            ApprovedService.executeSubmission actor (Attachments.erase fixture 24) token
+
         accepted erased |> ignore
 
         let! after = checkpoint database
@@ -867,7 +869,8 @@ let private probeGapAndProcessKills
                                | SecurityEventDetail.AnchorCorrection _
                                | SecurityEventDetail.WitnessOutage _
                                | SecurityEventDetail.IdentityTrust _
-                               | SecurityEventDetail.Person _ -> false)
+                               | SecurityEventDetail.Person _
+                               | SecurityEventDetail.Approval _ -> false)
                     then
                         observed.Enqueue value)
 
@@ -907,7 +910,8 @@ let private probeGapAndProcessKills
                         | SecurityEventDetail.AnchorCorrection _
                         | SecurityEventDetail.WitnessOutage _
                         | SecurityEventDetail.IdentityTrust _
-                        | SecurityEventDetail.Person _ ->
+                        | SecurityEventDetail.Person _
+                        | SecurityEventDetail.Approval _ ->
                             failtest "The event names accepted gaps only"))
 
             let! started = auditor.Startup DateTimeOffset.UtcNow token
@@ -1278,7 +1282,7 @@ let private qualifyWitnessedRestore
                 "people.setProfile"
                 values
 
-        let! profiled = Service.executeSubmission actor profile token
+        let! profiled = ApprovedService.executeSubmission actor profile token
         acceptedPeople profiled
 
         let target = CaseSelector.Reference populatedReference
@@ -1294,7 +1298,7 @@ let private qualifyWitnessedRestore
                         Summary = WorkValue.Keep
                     })
 
-        let! work = Service.executeSubmission actor assigned token
+        let! work = ApprovedService.executeSubmission actor assigned token
         accepted work |> ignore
 
         let dispatchDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays 2.)
@@ -1314,7 +1318,7 @@ let private qualifyWitnessedRestore
                 (OperationBinding.Reminder(target, None))
                 reminderValues
 
-        let! reminded = Service.executeSubmission actor reminder token
+        let! reminded = ApprovedService.executeSubmission actor reminder token
         accepted reminded |> ignore
 
         use mailpit =
@@ -2301,7 +2305,7 @@ let private qualifyWitnessedRestore
                 fixture.Owner,
                 ignore,
                 token,
-                fun services -> Service.executeSubmission services extensionDraft token
+                fun services -> ApprovedService.executeSubmission services extensionDraft token
             )
 
         extension

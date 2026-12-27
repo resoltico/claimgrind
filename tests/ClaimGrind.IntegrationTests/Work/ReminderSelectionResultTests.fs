@@ -79,7 +79,7 @@ let private run action =
             let execute number taskName binding values =
                 task {
                     let! result =
-                        Service.executeSubmission
+                        ApprovedService.executeSubmission
                             service
                             (Submissions.create taskName (id fixture number) binding values)
                             token
@@ -89,7 +89,7 @@ let private run action =
 
             for number, reference in [ 10, "STATE-OPEN"; 11, "STATE-CLOSED"; 12, "STATE-VOID" ] do
                 let! reply =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         service
                         (request
                             fixture
@@ -278,7 +278,7 @@ let private pagingAndRights (database: PostgresFixture.Database) service =
                     })
 
         let! registered =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 service
                 (Submissions.create
                     "people.register"
@@ -519,7 +519,7 @@ let private queueSnapshots (database: PostgresFixture.Database) service =
             "Reminder tab count covers its targeted selection beyond the first page"
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 service
                 (Submissions.create
                     "case.reopen"

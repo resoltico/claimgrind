@@ -24,7 +24,12 @@ if (origin === undefined) {
   throw new Error("Supply the configuration directory, the provider and the origin.");
 }
 const person = { username: "password-only", password: randomBytes(24).toString("hex") };
-const bothClients = ["claimgrind-cli", "claimgrind-web"];
+const peopleClients = [
+  "claimgrind-cli",
+  "claimgrind-cli-approval",
+  "claimgrind-web",
+  "claimgrind-web-approval",
+];
 
 const administer = async (work) => {
   let answer;
@@ -81,7 +86,7 @@ const offlineTokens = async (admin) => {
     ({ name }) => name === "offline_access",
   );
   const targets = [];
-  for (const name of bothClients) {
+  for (const name of peopleClients) {
     const [client] = await admin("GET", `/clients?clientId=${name}`);
     targets.push(`/clients/${client.id}/optional-client-scopes/${scope.id}`);
   }
@@ -176,7 +181,7 @@ const declaredRealm = async (admin) => {
   }
   const actions = await admin("GET", "/authentication/required-actions");
   const clients = [];
-  for (const name of bothClients) {
+  for (const name of peopleClients) {
     clients.push(...(await admin("GET", `/clients?clientId=${name}`)));
   }
   return inOrder({ realm, steps, actions, clients });
@@ -190,8 +195,8 @@ const asKeycloakDoesByDefault = async () => {
       signInWithPasswordAlone(page, person, done),
     );
     expect(await bearerState(origin, tokens), "a password alone").toBe("SECOND_FACTOR_REQUIRED");
-    expect(await clientsReusingSession(context, provider, origin)).toEqual(bothClients);
-    expect(await clientsOfferingOfflineTokens(context, provider, origin)).toEqual(bothClients);
+    expect(await clientsReusingSession(context, provider, origin)).toEqual(peopleClients);
+    expect(await clientsOfferingOfflineTokens(context, provider, origin)).toEqual(peopleClients);
   } finally {
     await browser.close();
   }

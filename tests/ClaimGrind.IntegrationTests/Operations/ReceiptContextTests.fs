@@ -38,7 +38,8 @@ let private commitSnapshot (_: ClaimGrind.TestSupport.PostgresFixture.Database) 
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (admin) submission ((CancellationToken.None))
+                return!
+                    ApprovedService.executeSubmission (admin) submission ((CancellationToken.None))
             }))
 
         acceptedPeople registered
@@ -76,7 +77,7 @@ let private commitSnapshot (_: ClaimGrind.TestSupport.PostgresFixture.Database) 
                         ))
 
                 let! amended =
-                    (Service.executeSubmission admin ((amendment)) (CancellationToken.None))
+                    (ApprovedService.executeSubmission admin ((amendment)) (CancellationToken.None))
 
                 accepted amended |> ignore
 
@@ -106,7 +107,7 @@ let private commitSnapshot (_: ClaimGrind.TestSupport.PostgresFixture.Database) 
                 principal
 
         let! result =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((openRequest fixture 10 "PROBE-1")))
                 (CancellationToken.None))

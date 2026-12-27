@@ -28,6 +28,7 @@ type TaskDeclaration =
         Selection: TaskSelection option
         Family: ActFamily
         Consequence: Consequence
+        AccessEffect: AccessEffect
         Review: TaskReview
         RequiresErasureReview: bool
         Execution: TaskExecution
@@ -41,6 +42,10 @@ type TaskDeclaration =
     member this.RequiresHumanRequester =
         not this.Capabilities.IsEmpty
         && List.forall Access.humanOnlyCapability this.Capabilities
+
+    /// Whoever requests such a command signs in again for that one command. Operator commands run on
+    /// the host, where no sign-in exists.
+    member _.RequiresApproval = false
 
     member this.ActivityHeadline = "task." + TaskId.token this.Id + ".activity"
 

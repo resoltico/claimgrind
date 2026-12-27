@@ -13,6 +13,8 @@ type internal ExecutionStop =
     | Refused of Refusal
     | Failed of CoreFault
     | AlreadyAccepted of RetainedOperation
+    /// Everything else admits the request, which lacks an approval of its own.
+    | Unapproved of requester: System.Guid * ApprovalProblem option
 
 [<NoEquality; NoComparison>]
 type internal DecisionFrame =

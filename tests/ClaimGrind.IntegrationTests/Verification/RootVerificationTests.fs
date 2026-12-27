@@ -29,7 +29,7 @@ let private rehashedCase (database: PostgresFixture.Database) =
         let! actor = populated database
 
         let! closed =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -100,7 +100,7 @@ let private actors (database: PostgresFixture.Database) =
                         "people.register"
                         (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.actorProfile))
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople registered
@@ -116,13 +116,13 @@ let private actors (database: PostgresFixture.Database) =
                         "people.disable"
                         (Map.empty)
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople disabled
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (database.Fixture)

@@ -193,7 +193,7 @@ let private acceptedBoundary (database: PostgresFixture.Database) =
                 (registration))
 
         let! reaffirm =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -209,7 +209,7 @@ let private acceptedBoundary (database: PostgresFixture.Database) =
         accepted reaffirm |> ignore
 
         let! changed =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -252,7 +252,7 @@ let private appendTransitions fixture (actor: ServiceContext) =
                     "case.reopen", CaseTransitionInputs.reopened
 
             let! result =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     actor
                     (request fixture (100 + int revision) "HISTORICAL-1" revision taskName inputs)
                     token

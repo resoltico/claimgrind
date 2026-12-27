@@ -166,6 +166,8 @@ export type DisclosedReview = {
   identity: EffectIdentity;
   value: HumanReview;
   credential: AnswerCredential;
+  /** Asked for no more: a later answer differed after the person had confirmed this one. */
+  final: boolean;
 };
 /**
  * Private facts of this operation. A mask changes only what is painted. They leave this state with
@@ -322,6 +324,8 @@ export type DirectAction =
       type: "EXECUTE";
       identity: EffectIdentity;
       painted: boolean;
+      /** The ID for a request that someone must approve before it is sent. */
+      operationId: string;
     }
   | {
       type: "CHECK_OPERATION";

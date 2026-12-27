@@ -357,6 +357,23 @@ module ContextScreen =
     let logoutView () =
         Screen.create [ entryRegion RegionRole.Notice None (logout () |> List.collect _.Entries) ]
 
+    let approvalView () =
+        Screen.create
+            [
+                region
+                    RegionRole.Notice
+                    None
+                    (RegionContent.Notice
+                        [
+                            {
+                                MessageId = "notice.approvalNeeded"
+                                Reason = None
+                                Arguments = Map.empty
+                                Tone = NoticeTone.Info
+                            }
+                        ])
+            ]
+
     let document (value: ContextReply) =
         let identity, basis, actions, links =
             match value.Requester with

@@ -3899,6 +3899,90 @@
         "rejected": [],
         "machineMade": true
       }
+    },
+    {
+      "id": "approval",
+      "definition": "A person's fresh sign-in, with a second factor, for one exact request. Distinct from confirming a dialog.",
+      "technicalNames": [
+        "ApprovalFingerprint"
+      ],
+      "en": {
+        "term": "approval",
+        "stem": "approv",
+        "forms": [
+          "approve",
+          "approves",
+          "approved",
+          "approving"
+        ],
+        "rejected": []
+      },
+      "lv": {
+        "term": "apstiprinājums",
+        "stem": "apstiprin",
+        "forms": [
+          "apstiprināt"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ar": {
+        "term": "موافقة",
+        "stem": "موافق",
+        "forms": [
+          "الموافقة",
+          "للموافقة",
+          "موافقتك"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ko": {
+        "term": "승인",
+        "stem": "승인",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "ja": {
+        "term": "承認",
+        "stem": "承認",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hans": {
+        "term": "批准",
+        "stem": "批准",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "zh-Hant": {
+        "term": "核准",
+        "stem": "核准",
+        "forms": [],
+        "rejected": [],
+        "machineMade": true
+      },
+      "es": {
+        "term": "aprobación",
+        "stem": "aproba",
+        "forms": [
+          "aprobar"
+        ],
+        "rejected": [],
+        "machineMade": true
+      },
+      "de": {
+        "term": "Freigabe",
+        "stem": "freig",
+        "forms": [
+          "freigeben"
+        ],
+        "rejected": [],
+        "machineMade": true
+      }
     }
   ]
 }

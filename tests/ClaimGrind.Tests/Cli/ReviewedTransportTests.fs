@@ -194,6 +194,7 @@ let tests =
                                     IsCurrent = (fun _ -> true)
                                     Discard = (fun _ -> Task.FromResult())
                                     Clock = clock
+                                    Approve = None
                                     JournalDirectory = (fun () -> failtest "No journal allocation")
                                 },
                                 token clock
@@ -301,6 +302,7 @@ let tests =
                                     IsCurrent = (fun _ -> true)
                                     Discard = (fun _ -> Task.FromResult())
                                     Clock = clock
+                                    Approve = None
                                     JournalDirectory = (fun () -> failtest "No journal allocation")
                                 },
                                 token clock
@@ -638,6 +640,7 @@ let tests =
                                 IsCurrent = (fun _ -> true)
                                 Discard = (fun _ -> Task.FromResult())
                                 Clock = clock
+                                Approve = None
                                 JournalDirectory = (fun () -> failtest "No journal allocation")
                             },
                             token clock
@@ -713,6 +716,7 @@ let tests =
                                 IsCurrent = (fun _ -> true)
                                 Discard = (fun _ -> Task.FromResult())
                                 Clock = clock
+                                Approve = None
                                 JournalDirectory =
                                     fun () ->
                                         journals <- journals + 1
@@ -821,6 +825,7 @@ let tests =
                                 IsCurrent = (fun _ -> true)
                                 Discard = (fun _ -> Task.FromResult())
                                 Clock = clock
+                                Approve = None
                                 JournalDirectory = fun () -> Ok directory.FullName
                             }
 
@@ -930,6 +935,7 @@ let tests =
                                 IsCurrent = (fun _ -> true)
                                 Discard = (fun _ -> Task.FromResult())
                                 Clock = clock
+                                Approve = None
                                 JournalDirectory = fun () -> Ok directory.FullName
                             }
 
@@ -1124,6 +1130,7 @@ let tests =
                             IsCurrent = (fun _ -> true)
                             Discard = (fun _ -> Task.FromResult())
                             Clock = clock
+                            Approve = None
                             JournalDirectory =
                                 fun () -> failtest "Mismatched installation must not journal"
                         }
@@ -1350,6 +1357,7 @@ let tests =
                                     IsCurrent = (fun _ -> true)
                                     Discard = (fun _ -> Task.FromResult())
                                     Clock = clock
+                                    Approve = None
                                     JournalDirectory = (fun () -> Ok directory.FullName)
                                 }
 
@@ -1616,6 +1624,7 @@ let tests =
                             IsCurrent = (fun _ -> true)
                             Discard = (fun _ -> Task.FromResult())
                             Clock = clock
+                            Approve = None
                             JournalDirectory =
                                 fun () ->
                                     journals <- journals + 1

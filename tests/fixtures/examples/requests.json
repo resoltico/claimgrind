@@ -332,6 +332,82 @@
       "value": {}
     },
     {
+      "id": "approval.start-request-0",
+      "endpoint": "approval.start",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "request": {
+          "kind": "CHANGE",
+          "submission": {
+            "operationId": "10000000-0000-7000-8000-000000000002",
+            "task": "people.disable",
+            "binding": {
+              "kind": "PEOPLE",
+              "actorId": "10000000-0000-7000-8000-000000000003",
+              "expectedRevision": 1
+            },
+            "inputs": {}
+          }
+        },
+        "language": "en"
+      }
+    },
+    {
+      "id": "approval.start-request-1",
+      "endpoint": "approval.start",
+      "direction": "request",
+      "valid": true,
+      "value": {
+        "request": {
+          "kind": "DISCLOSURE_TRAIL",
+          "approvalId": "30000000-0000-4000-8000-000000000001",
+          "request": {
+            "kind": "CASE_READ",
+            "limit": 50
+          }
+        },
+        "language": "lv"
+      }
+    },
+    {
+      "id": "approval.start-unknown-kind",
+      "endpoint": "approval.start",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "request": {
+          "kind": "CASE_LIST",
+          "approvalId": "30000000-0000-4000-8000-000000000001",
+          "request": {
+            "limit": 50
+          }
+        }
+      }
+    },
+    {
+      "id": "approval.start-unknown-member",
+      "endpoint": "approval.start",
+      "direction": "request",
+      "valid": false,
+      "value": {
+        "request": {
+          "kind": "CHANGE",
+          "submission": {
+            "operationId": "10000000-0000-7000-8000-000000000002",
+            "task": "people.disable",
+            "binding": {
+              "kind": "PEOPLE",
+              "actorId": "10000000-0000-7000-8000-000000000003",
+              "expectedRevision": 1
+            },
+            "inputs": {}
+          }
+        },
+        "fingerprint": "x"
+      }
+    },
+    {
       "id": "session.logout-request-0",
       "endpoint": "session.logout",
       "direction": "request",
@@ -454,11 +530,19 @@
           "input:grants": [
             {
               "input:role": "CASE_READER",
-              "input:scope": { "kind": "INSTALLATION" }
+              "input:scope": {
+                "kind": "INSTALLATION"
+              }
             },
             {
               "input:role": "CASE_HANDLER",
-              "input:scope": { "kind": "CASE", "target": { "kind": "REFERENCE", "caseReference": "00000000-0000-7000-8000-000000000001" } }
+              "input:scope": {
+                "kind": "CASE",
+                "target": {
+                  "kind": "REFERENCE",
+                  "caseReference": "00000000-0000-7000-8000-000000000001"
+                }
+              }
             }
           ],
           "input:principal.kind": "HUMAN",
@@ -675,7 +759,9 @@
       "endpoint": "session.terminateOwn",
       "direction": "request",
       "valid": true,
-      "value": { "input:operationId": "00000000-0000-7000-8000-000000000001" }
+      "value": {
+        "input:operationId": "00000000-0000-7000-8000-000000000001"
+      }
     },
     {
       "id": "session.terminateOwn-old-contract",

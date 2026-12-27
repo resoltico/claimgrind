@@ -76,7 +76,10 @@ let private catalogueRoutes () =
 
             let endpoints =
                 Api.all
-                |> List.filter (fun e -> (Api.id e) <> "session" && (Api.id e) <> "session.logout")
+                |> List.filter (fun endpoint ->
+                    match endpoint.Id with
+                    | EndpointId.Host _ -> false
+                    | EndpointId.Actor _ -> true)
 
             for endpoint in endpoints do
                 let! status, response = host.Call((Api.id endpoint), body (Api.id endpoint), token)

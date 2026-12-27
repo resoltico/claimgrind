@@ -26,6 +26,7 @@
     <Compile Include="SessionResults.fs" />
     <Compile Include="OperationIds.fs" />
     <Compile Include="Submissions.fs" />
+    <Compile Include="ApprovedService.fs" />
     <Compile Include="DomainInputs.fs" />
     <Compile Include="Inputs.fs" />
     <Compile Include="DecodingExamples.fs" />

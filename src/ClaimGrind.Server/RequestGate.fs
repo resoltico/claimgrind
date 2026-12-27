@@ -3,6 +3,8 @@ namespace ClaimGrind.Server
 open ClaimGrind.Wire
 open ClaimGrind.Presentation
 open ClaimGrind.Domain
+open ClaimGrind.Application
+open ClaimGrind.Application.Contracts
 
 open System
 open System.Net
@@ -38,15 +40,15 @@ module RequestGate =
                             |> Option.ofObj
                             |> Option.bind BrowserTicket.admission
                         with
-                        | Some(ClaimGrind.Application.BrowserAdmission.Proven proof) ->
+                        | Some(BrowserAdmission.Proven proof) ->
                             return
                                 actor
                                 |> AuthenticatedPrincipals.withCredential (
-                                    ClaimGrind.Application.VerifiedCredential.Browser proof
+                                    VerifiedCredential.Browser proof
                                 )
                                 |> SignedIn.Proven
                                 |> Ok
-                        | Some ClaimGrind.Application.BrowserAdmission.Unproven ->
+                        | Some BrowserAdmission.Unproven ->
                             return Ok(SignedIn.Unproven(AuthenticatedPrincipals.key actor))
                         | None -> return Error GateFailure.SessionInvalid
                     | Error _ -> return Error GateFailure.SessionInvalid
@@ -77,8 +79,7 @@ module RequestGate =
                             principal
                     with
                     | Ok(SignedIn.Unproven _ as actor) ->
-                        ClaimGrind.Application.Runtime.reportSecurityEvent
-                            ClaimGrind.Application.Contracts.SecurityEvent.SecondFactorMissing
+                        Runtime.reportSecurityEvent SecurityEvent.SecondFactorMissing
 
                         return Ok actor
                     | Ok actor -> return Ok actor
@@ -95,6 +96,55 @@ module RequestGate =
         | true, false -> CredentialMode.Bearer
         | false, true -> CredentialMode.BrowserCookie
         | false, false -> CredentialMode.Missing
+
+    /// The approval beside a credential. The command line brings its own as a token in a header, and a
+    /// browser the one sealed in its cookie for this operation. Neither proves anything beside the
+    /// other's credential.
+    let internal presentedApproval
+        (configuration: OidcConfiguration)
+        operation
+        (context: HttpContext)
+        =
+        task {
+            let bearer = credentialMode context = CredentialMode.Bearer
+
+            if not (context.Request.Headers.ContainsKey Approval.HeaderName) then
+                return
+                    operation
+                    |> Option.filter (fun _ -> not bearer)
+                    |> Option.map (BrowserApproval.presented context)
+                    |> Option.defaultValue PresentedApproval.Missing
+                    |> Ok
+            elif not bearer then
+                return Ok(PresentedApproval.Unusable ApprovalProblem.Unverified)
+            else
+                let! authentication = context.AuthenticateAsync AuthMiddleware.ApprovalScheme
+
+                match
+                    OidcDependencyException.tryFind authentication.Failure,
+                    Option.ofObj authentication.Principal
+                with
+                | Some OidcDependencyFailure.Unavailable, _ ->
+                    return Error GateFailure.IdentityProviderUnavailable
+                | Some OidcDependencyFailure.Untrusted, _ ->
+                    return Error GateFailure.IdentityProviderUntrusted
+                | None, Some principal when authentication.Succeeded ->
+                    return
+                        PrincipalIdentity.fromApproval
+                            configuration.Issuer
+                            configuration.CliApprovalClientId
+                            configuration.AcceptedMethods
+                            principal
+                        |> Ok
+                | None, _ ->
+                    return
+                        match authentication.Failure with
+                        | :? Microsoft.IdentityModel.Tokens.SecurityTokenExpiredException ->
+                            ApprovalProblem.Expired
+                        | _ -> ApprovalProblem.Unverified
+                        |> PresentedApproval.Unusable
+                        |> Ok
+        }
 
     /// The refusal for a credential mode the route does not authenticate.
     let internal unsupportedCredential =

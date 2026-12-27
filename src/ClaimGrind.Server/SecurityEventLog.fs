@@ -67,16 +67,46 @@ module internal SecurityEventLog =
                     cause = IdentityTrustCause.token cause
                 |}
         | SecurityEventDetail.Person actor -> box {| actor = actor |}
+        | SecurityEventDetail.Approval(request, actor, problem) ->
+            // An operation is a change; an approval names itself where nothing is recorded.
+            let operation, approval, command =
+                match request with
+                | ApprovedRequest.Change(operation, command) ->
+                    Some operation, None, ClaimGrind.Domain.TaskId.token command
+                | ApprovedRequest.Read(approval, query) -> None, approval, QueryTaskId.key query
+
+            box
+                {|
+                    operation = Option.toNullable operation
+                    approval = Option.toNullable approval
+                    actor = actor
+                    command = command
+                    cause = problem |> Option.map ApprovalProblem.token |> Option.toObj
+                |}
+
+    /// How many refused approvals a held line names. Someone with a session can cause any number of
+    /// them, and the line counts them all; a used one needs a sign-in, so all are named.
+    let private maximumRefusedApprovals = 100
+
+    let private refusedApproval =
+        function
+        | SecurityEventDetail.Approval(_, _, Some _) -> true
+        | _ -> false
 
     /// Each outage is reported once, so held ones add up. Every other detail names something a
     /// check or an observation found, so a held line keeps each distinct one, by its whole record,
     /// in the order first seen: what a later report no longer lists, such as an accepted gap
     /// removed between two checks or an earlier cause of lost identity trust, stays visible. The
     /// union never exceeds what the reports in one interval listed, which without this log's rate
-    /// limit would each have been written in full.
+    /// limit would each have been written in full. Refused approvals alone have a limit of their own.
     let private combine held reported =
         match held, reported with
         | held, [] -> held
+        | held, [ detail ] when
+            refusedApproval detail
+            && (held |> List.filter refusedApproval |> List.length) >= maximumRefusedApprovals
+            ->
+            held
         | [ SecurityEventDetail.WitnessOutage(earlier, refused) ],
           [ SecurityEventDetail.WitnessOutage(later, more) ] ->
             [ SecurityEventDetail.WitnessOutage(earlier + later, refused + more) ]

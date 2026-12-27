@@ -183,7 +183,7 @@ let private people (database: PostgresFixture.Database) =
                         taskName
                         values
 
-                let! reply = Service.executeSubmission owner submission token
+                let! reply = ApprovedService.executeSubmission owner submission token
                 acceptedPeople reply
             }
 

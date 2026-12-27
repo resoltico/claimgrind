@@ -37,7 +37,7 @@ let private dispatch () =
         let owner = caseWorker fixture |> sync
 
         let opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (fixture)
@@ -302,7 +302,7 @@ let private dispatch () =
                             }
                         ))
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
             |> sync
             |> accepted

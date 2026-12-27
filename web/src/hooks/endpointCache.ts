@@ -11,6 +11,7 @@ import {
 } from "../protocol/types";
 import { localNotice } from "../protocol/notices";
 import {
+  answerExpired,
   elapsedSince,
   leaseExpired,
   displayRefreshMs,
@@ -241,12 +242,8 @@ export class EndpointCache {
   expiredAnswers = (): (() => void)[] => {
     const now = readClocks();
     return [...this.views].flatMap(({ answer, expire }) => {
-      const sent = answer()?.sent;
-      return expire !== undefined &&
-        sent !== undefined &&
-        elapsedSince(sent, now) >= privateDisplayLifetimeMs
-        ? [expire]
-        : [];
+      const shown = answer();
+      return expire !== undefined && shown !== null && answerExpired(shown, now) ? [expire] : [];
     });
   };
 

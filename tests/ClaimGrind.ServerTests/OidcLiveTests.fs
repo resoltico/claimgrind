@@ -67,6 +67,9 @@ let private qualify
                 ClientSecret = text "webClientSecret"
                 ApiAudience = text "apiAudience"
                 CliClientId = text "publicClientId"
+                CliApprovalClientId = text "approvalClientId"
+                WebApprovalClientId = text "webApprovalClientId"
+                WebApprovalClientSecret = text "webApprovalClientSecret"
                 AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
                 ServiceClientIds = set [ text "serviceClientId"; text "secondServiceClientId" ]
             }
@@ -77,9 +80,22 @@ let private qualify
         handler.UseCookies <- true
         use identity = new HttpClient(handler, Timeout = TimeSpan.FromSeconds 30.)
         stage "create Application fixture"
-        use! core = OidcCoreFixture.create configuration.Issuer.AbsoluteUri
+
+        use! core =
+            OidcCoreFixture.createFor configuration.Issuer.AbsoluteUri IdentityRealm.ownerSubject
+
         stage "construct authenticated host"
-        use host = new OidcHostFixture.Host(configuration, server.Root, core.Actor, stage)
+
+        use host =
+            new OidcHostFixture.Host(
+                configuration,
+                server.Root,
+                core.Actor,
+                stage,
+                installation = core.InstallationId,
+                sessions = core.Sessions
+            )
+
         stage "PKCE browser"
 
         let! cookies = login host.Client identity credentials.RootElement stage
@@ -162,7 +178,11 @@ let private liveIdentity () =
                 new IdentityServer.Identity(
                     "https://localhost:5443",
                     15,
-                    IdentityRealm.browserAccounts
+                    (IdentityRealm.browserAccounts
+                     |> List.map (fun account ->
+                         { account with
+                             Subject = Some IdentityRealm.ownerSubject
+                         }))
                     @ [ IdentityRealm.enrollingAccount; IdentityRealm.renewingAccount ]
                 )
             )

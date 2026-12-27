@@ -74,6 +74,16 @@
     "source": "819e0906065e",
     "machineMade": true
   },
+  "notice.approvalNeeded": {
+    "text": "Šīm izmaiņām ir vajadzīgs jūsu apstiprinājums: jūs pierakstāties vēlreiz, lai apstiprinātu tieši šo pieprasījumu.",
+    "source": "15ff84d34f97",
+    "machineMade": true
+  },
+  "notice.readApprovalNeeded": {
+    "text": "Lai to lasītu, ir vajadzīgs jūsu apstiprinājums: jūs pierakstāties vēlreiz, lai to apstiprinātu, un pēc tam kādu laiku varat turpināt lasīt.",
+    "source": "8841bac35cba",
+    "machineMade": true
+  },
   "notice.changesOwnSignInIdentity": {
     "text": "Pierakstoties ar pašreizējo identitāti, šo kontu vairs nevarēs atvērt.",
     "source": "cb71619ca387",
@@ -617,6 +627,11 @@
   "diagnostic.REGISTER_MAINTENANCE": {
     "text": "Izmaiņas ir apturētas apkopes dēļ. Joprojām varat skatīt lietas un pārbaudīt iepriekšējās izmaiņas.",
     "source": "432576d29a33",
+    "machineMade": true
+  },
+  "diagnostic.APPROVAL_REQUIRED": {
+    "text": "Pierakstieties vēlreiz, lai apstiprinātu šo pieprasījumu. Apstiprinājums attiecas tikai uz tieši to pieprasījumu, kuram tas dots, un ir derīgs tikai dažas minūtes.",
+    "source": "e676bac9bf59",
     "machineMade": true
   },
   "diagnostic.REMINDER_ID_REQUIRED": {

@@ -4,15 +4,21 @@
 <#import "social-providers.ftl" as identityProviders>
 <#import "passkeys.ftl" as passkeys>
 <@layout.registrationLayout displayMessage=!messagesPerField.existsError('username','password') displayInfo=realm.password && realm.registrationAllowed && !registrationDisabled??; section>
-<#-- Keycloak's own page with one addition: the button that opens the passkey step, which Keycloak
-     otherwise offers only behind "Try Another Way". An image build fails when Keycloak changes its
-     page; then take over the new one, add the button again and update keycloak-login.sha256. -->
+<#-- Keycloak's own page with two additions. The button that opens the passkey step, which Keycloak
+     otherwise offers only behind "Try Another Way". And, for the clients whose sign-in approves a
+     command, what it is for: the page comes from here so that ClaimGrind's web server, were it
+     compromised, could not pass an approval off as an ordinary sign-in. An image build fails when Keycloak changes its
+     page; then take over the new one, make the additions again and update keycloak-login.sha256. -->
 
+    <#assign approving = client?? && (client.clientId!"")?ends_with("-approval")>
     <#if section = "header">
-        ${msg("loginAccountTitle")}
+        <#if approving>${msg("claimgrindApprovalTitle")}<#else>${msg("loginAccountTitle")}</#if>
     <#elseif section = "form">
         <div id="kc-form">
           <div id="kc-form-wrapper">
+            <#if approving>
+              <p id="claimgrind-approval">${msg("claimgrindApprovalNotice")}</p>
+            </#if>
             <#list (auth.authenticationSelections)![] as selection>
               <#if selection.displayName == "webauthn-passwordless-display-name">
                 <form id="claimgrind-passkey" class="${properties.kcFormClass!}" action="${url.loginAction}" method="post">

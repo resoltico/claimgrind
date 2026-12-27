@@ -29,8 +29,9 @@ let private admitted result =
 let private applicationExamples () =
     RequestInputs.values ()
     |> List.filter (fun (endpoint, _) ->
-        endpoint.Id <> EndpointId.Host HostEndpoint.Session
-        && endpoint.Id <> EndpointId.Host HostEndpoint.Logout)
+        match endpoint.Id with
+        | EndpointId.Host _ -> false
+        | EndpointId.Actor _ -> true)
 
 // This is a server invariant, asserted independently from any client admission helper.
 let private assertServerIdentity endpoint input reply =
@@ -157,7 +158,7 @@ let private cancellationPolicy () =
             "Preview observes caller cancellation."
 
         let! execute =
-            (Service.executeSubmission actor (input) (CancellationToken.None))
+            (ApprovedService.executeSubmission actor (input) (CancellationToken.None))
             |> Async.AwaitTask
 
         match execute.Outcome with

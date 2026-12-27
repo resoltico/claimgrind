@@ -63,7 +63,7 @@ let private openCaseInCurrency fixture owner number received currency claimed =
         ]
         |> Map.ofList
 
-    Service.executeSubmission
+    ApprovedService.executeSubmission
         owner
         (request fixture number ($"REPORT-{number}") 0L "case.open" values)
         token
@@ -113,7 +113,7 @@ let private monthReporting (database: PostgresFixture.Database) =
             |> Map.ofList
 
         let! recorded =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request fixture 23 "REPORT-10" 1L "case.recordPayment" values)
                 token
@@ -251,7 +251,7 @@ let private monthReporting (database: PostgresFixture.Database) =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! registered = Service.executeSubmission owner registration token
+        let! registered = ApprovedService.executeSubmission owner registration token
         acceptedPeople registered
 
         for ix, target in [ 21, 10; 22, 16 ] do
@@ -372,7 +372,7 @@ let private outcomes (database: PostgresFixture.Database) =
 
         for ix, target, outcome in [ 20, 10, "SETTLED"; 21, 11, "SETTLED"; 22, 12, "DECLINED" ] do
             let! closed =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (request
                         fixture
@@ -623,7 +623,7 @@ let private currencyBoundary (database: PostgresFixture.Database) =
 
         for number in 10..11 do
             let! updated =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (Submissions.createRaw
                         "work.update"
@@ -669,7 +669,7 @@ let private currencyBoundary (database: PostgresFixture.Database) =
                         DisplayName = "Renamed report owner"
                     })
 
-        let! changed = Service.executeSubmission owner rename token
+        let! changed = ApprovedService.executeSubmission owner rename token
         acceptedPeople changed
 
         let! continued =
@@ -1067,7 +1067,7 @@ let private contributionReconciliation (database: PostgresFixture.Database) =
         let execute number target revision act fields =
             task {
                 let! result =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         observation
                         (request fixture number target revision act fields)
                         token
@@ -1109,7 +1109,7 @@ let private contributionReconciliation (database: PostgresFixture.Database) =
         let who = CaseFixtures.actorId (id fixture 1)
 
         let! assigned =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 (on "2026-04-01")
                 (Submissions.createRaw
                     "work.update"
@@ -1125,7 +1125,7 @@ let private contributionReconciliation (database: PostgresFixture.Database) =
         accepted assigned |> ignore
 
         let! closed =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 (on "2026-04-01")
                 (request
                     fixture

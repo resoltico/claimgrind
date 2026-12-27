@@ -27,13 +27,18 @@ module EndpointEffect =
 type HostEndpoint =
     | Session
     | Logout
+    | StartApproval
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module HostEndpoint =
     let vocabulary =
-        Vocabulary.define "endpoint" [ HostEndpoint.Session; HostEndpoint.Logout ] (function
-            | HostEndpoint.Session -> "session"
-            | HostEndpoint.Logout -> "session.logout")
+        Vocabulary.define
+            "endpoint"
+            [ HostEndpoint.Session; HostEndpoint.Logout; HostEndpoint.StartApproval ]
+            (function
+             | HostEndpoint.Session -> "session"
+             | HostEndpoint.Logout -> "session.logout"
+             | HostEndpoint.StartApproval -> "approval.start")
 
     let all = Vocabulary.all vocabulary
 
@@ -263,6 +268,15 @@ module Api =
               (ReplyCodecs.readReply "LogoutReply" ResponseCodecs.logoutHandoff) with
             Effect = EndpointEffect.OperationalWrite
         }
+
+    /// Answers a browser with the address where the person signs in to approve one request. The command
+    /// line goes to the provider itself.
+    let startApproval =
+        read
+            (EndpointId.Host HostEndpoint.StartApproval)
+            HttpMethod.Post
+            ApprovalCodecs.start
+            (ReplyCodecs.readReply "ApprovalStartReply" ApprovalCodecs.handoff)
 
     let private actorEndpoint endpoint input name data =
         let task =
@@ -617,6 +631,7 @@ module Api =
         function
         | HostEndpoint.Session -> EndpointDefinition.create session
         | HostEndpoint.Logout -> EndpointDefinition.create logout
+        | HostEndpoint.StartApproval -> EndpointDefinition.create startApproval
 
     // This total endpoint-definition table preserves every typed registry witness; splitting it would hide missing endpoint coverage.
     let private defineActor =
@@ -696,6 +711,12 @@ module Api =
         | EndpointId.Actor(ActorEndpoint.Operation OperationEndpoint.Execute)
         | EndpointId.Actor(ActorEndpoint.Query QueryTaskId.OperationGet) -> true
         | _ -> terminatesSessions endpoint
+
+    /// Whether a person must approve the read. A change says so itself, by its command.
+    let readRequiresApproval (endpoint: Route) =
+        match endpoint.Id with
+        | EndpointId.Actor(ActorEndpoint.Query query) -> QueryTaskId.requiresApproval query
+        | _ -> false
 
     let executesLedger endpoint =
         effect endpoint = EndpointEffect.LedgerExecution

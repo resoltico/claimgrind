@@ -22,6 +22,8 @@ type ServiceContext =
             ProductVersion: string
             Claims: RequesterClaims
             Principal: PrincipalKey
+            Approval: PresentedApproval
+            ReadApproval: PresentedReadApproval
             RequesterResolved: ActorId -> unit
         }
 

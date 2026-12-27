@@ -34,7 +34,8 @@ let internal rolelessAuthorship fixture =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (owner) submission (CancellationToken.None)
+                return!
+                    ApprovedService.executeSubmission (owner) submission (CancellationToken.None)
             })
 
         acceptedPeople registered
@@ -54,7 +55,7 @@ let internal rolelessAuthorship fixture =
         let author = core fixture target
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 author
                 (((request
                     (fixture)
@@ -176,7 +177,8 @@ let internal rolelessAuthorship fixture =
                         "people.disable"
                         (Map.empty)
 
-                return! Service.executeSubmission (owner) submission (CancellationToken.None)
+                return!
+                    ApprovedService.executeSubmission (owner) submission (CancellationToken.None)
             })
 
         acceptedPeople disabled

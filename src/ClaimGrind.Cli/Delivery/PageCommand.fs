@@ -116,6 +116,7 @@ module internal PageCommand =
 
                         frame <-
                             Frames.withCursor next frame
+                            |> Result.map (Frames.withApprovalProof response.ApprovalProof)
                             |> Result.defaultWith (fun _ ->
                                 invalidOp "A continuation must preserve request admission.")
                     else

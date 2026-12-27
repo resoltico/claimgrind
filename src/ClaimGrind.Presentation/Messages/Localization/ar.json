@@ -74,6 +74,16 @@
     "source": "819e0906065e",
     "machineMade": true
   },
+  "notice.approvalNeeded": {
+    "text": "يحتاج هذا التغيير إلى موافقتك: تسجّل الدخول مرة أخرى للموافقة على هذا الطلب تحديدًا.",
+    "source": "15ff84d34f97",
+    "machineMade": true
+  },
+  "notice.readApprovalNeeded": {
+    "text": "تتطلب قراءة هذا موافقتك: تسجّل الدخول مرة أخرى للموافقة عليها، ثم يمكنك مواصلة القراءة لفترة محدودة.",
+    "source": "8841bac35cba",
+    "machineMade": true
+  },
   "notice.changesOwnSignInIdentity": {
     "text": "لن تتمكّن من فتح هذا الحساب بتسجيل الدخول باستخدام هويتك الحالية.",
     "source": "cb71619ca387",
@@ -617,6 +627,11 @@
   "diagnostic.REGISTER_MAINTENANCE": {
     "text": "التغييرات موقوفة للصيانة. لا يزال بإمكانك عرض الملفات والتحقق من التغييرات السابقة.",
     "source": "432576d29a33",
+    "machineMade": true
+  },
+  "diagnostic.APPROVAL_REQUIRED": {
+    "text": "سجّل الدخول مرة أخرى للموافقة على هذا الطلب. لا تسري الموافقة إلا على الطلب نفسه الذي أُعطيت له، ولبضع دقائق فقط.",
+    "source": "e676bac9bf59",
     "machineMade": true
   },
   "diagnostic.REMINDER_ID_REQUIRED": {

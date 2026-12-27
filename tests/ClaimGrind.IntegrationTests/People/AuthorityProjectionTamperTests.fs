@@ -50,7 +50,7 @@ let private setup (database: PostgresFixture.Database) =
         let opened number name =
             task {
                 let! outcome =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         owner
                         (request
                             fixture
@@ -76,7 +76,7 @@ let private setup (database: PostgresFixture.Database) =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! registered = Service.executeSubmission owner submission token
+        let! registered = ApprovedService.executeSubmission owner submission token
         acceptedPeople registered
 
         let! granted =
@@ -96,7 +96,7 @@ let private setup (database: PostgresFixture.Database) =
             let! submission =
                 personSubmission fixture.Store (id fixture number) principal None taskName Map.empty
 
-            let! changed = Service.executeSubmission owner submission token
+            let! changed = ApprovedService.executeSubmission owner submission token
             acceptedPeople changed
 
         let! personId =
@@ -118,7 +118,7 @@ let private setup (database: PostgresFixture.Database) =
     }
 
 let private addNote (database: PostgresFixture.Database) actor number caseId =
-    Service.executeSubmission
+    ApprovedService.executeSubmission
         actor
         (Submissions.createRaw
             "note.add"
@@ -166,7 +166,7 @@ let private injectedInstallationGrant database =
                 [| box setup.PersonId |]
 
         let! reply =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 setup.Person
                 (Submissions.create
                     "people.grant"

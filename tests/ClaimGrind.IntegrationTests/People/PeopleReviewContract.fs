@@ -94,7 +94,8 @@ let internal peopleReviewRefusals fixture =
                 (Outcome.Rejected expected)
                 "Fresh people preview enforces the execution refusal."
 
-            let! execution = (Service.executeSubmission actor ((input)) (CancellationToken.None))
+            let! execution =
+                (ApprovedService.executeSubmission actor ((input)) (CancellationToken.None))
 
             Expect.equal
                 execution.Outcome
@@ -126,7 +127,8 @@ let internal peopleReadIsNotManage fixture =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (actor) submission ((CancellationToken.None))
+                return!
+                    ApprovedService.executeSubmission (actor) submission ((CancellationToken.None))
             }))
 
         acceptedPeople registered
@@ -165,7 +167,10 @@ let internal peopleReadIsNotManage fixture =
             "Read people cannot authorize mutation preview."
 
         let! execution =
-            (Service.executeSubmission (core fixture auditor) ((input)) (CancellationToken.None))
+            (ApprovedService.executeSubmission
+                (core fixture auditor)
+                ((input))
+                (CancellationToken.None))
 
         Expect.equal
             execution.Outcome
@@ -218,7 +223,8 @@ let internal peopleReviewReplay fixture =
         let! after = ledgerHead fixture
         Expect.equal after before "A successful preview appends no entry."
 
-        let! execution = (Service.executeSubmission actor ((input)) (CancellationToken.None))
+        let! execution =
+            (ApprovedService.executeSubmission actor ((input)) (CancellationToken.None))
 
         let receipt = accepted execution
 
@@ -250,7 +256,7 @@ let internal grantReviewTarget fixture =
         let! actor = caseWorker fixture
 
         let! opened =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (fixture)
@@ -282,7 +288,8 @@ let internal grantReviewTarget fixture =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (actor) submission ((CancellationToken.None))
+                return!
+                    ApprovedService.executeSubmission (actor) submission ((CancellationToken.None))
             }))
 
         acceptedPeople registered
@@ -426,7 +433,7 @@ let internal peopleGrantReview fixture =
             "Preview changes neither the touched nor inherited grants"
 
         let owner = core fixture fixture.Owner
-        let! revoked = Service.executeSubmission owner input CancellationToken.None
+        let! revoked = ApprovedService.executeSubmission owner input CancellationToken.None
         acceptedPeople revoked
 
         let! access = inspectPeople fixture target CancellationToken.None
@@ -459,7 +466,8 @@ let internal peopleGrantReview fixture =
             (Outcome.Rejected Refusal.NoChanges)
             "A repeated revocation has no prospective effect"
 
-        let! rejected = Service.executeSubmission owner repeated CancellationToken.None
+        let! rejected =
+            ApprovedService.executeSubmission owner repeated CancellationToken.None
 
         Expect.equal
             rejected.Outcome
@@ -495,7 +503,8 @@ let internal peopleReviewRechecks fixture =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (actor) submission ((CancellationToken.None))
+                return!
+                    ApprovedService.executeSubmission (actor) submission ((CancellationToken.None))
             }))
 
         acceptedPeople registered
@@ -546,7 +555,8 @@ let internal peopleReviewRechecks fixture =
         acceptedPeople revoked
         let! before = ledgerHead fixture
 
-        let! execution = (Service.executeSubmission actor ((input)) (CancellationToken.None))
+        let! execution =
+            (ApprovedService.executeSubmission actor ((input)) (CancellationToken.None))
 
         Expect.equal
             execution.Outcome
@@ -562,7 +572,7 @@ let internal meaningfulScopeAdmission fixture =
         let! actor = caseWorker fixture
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request
                     (fixture)
@@ -594,7 +604,8 @@ let internal meaningfulScopeAdmission fixture =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (actor) submission (CancellationToken.None)
+                return!
+                    ApprovedService.executeSubmission (actor) submission (CancellationToken.None)
             })
 
         acceptedPeople registered
@@ -643,7 +654,8 @@ let internal meaningfulScopeAdmission fixture =
                         "people.disable"
                         (Map.empty)
 
-                return! Service.executeSubmission (actor) submission (CancellationToken.None)
+                return!
+                    ApprovedService.executeSubmission (actor) submission (CancellationToken.None)
             })
 
         acceptedPeople disabled

@@ -18,6 +18,7 @@ let declaration =
           true
           ActFamily.Business
           Consequence.Routine
+          AccessEffect.Access
           []
           (operation :: principal @ profile)
           [

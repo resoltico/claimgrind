@@ -245,6 +245,7 @@ let private serveDocuments () =
             [
                 "/index.html", "text/html; charset=utf-8"
                 "/auth-recovery.html", "text/html; charset=utf-8"
+                "/approval-ended.html", "text/html; charset=utf-8"
                 "/LICENSE.txt", "text/plain; charset=utf-8"
                 "/PROJECT-NOTICE.md", "text/markdown; charset=utf-8"
                 "/LICENSE-COMMERCIAL.md", "text/markdown; charset=utf-8"

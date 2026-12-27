@@ -59,6 +59,24 @@ type LogoutHandoff =
     | Provider of location: string
     | LocalOnly of reason: LocalSignOutReason
 
+/// What a browser asks the person to approve, exactly as it will be sent.
+[<RequireQualifiedAccess>]
+type ApprovalRequest =
+    | Change of OperationSubmission
+    | DisclosureTrail of approvalId: System.Guid * DisclosureTrailRequest
+
+[<RequireQualifiedAccess>]
+type ApprovalStart =
+    {
+        Request: ApprovalRequest
+        /// The language of the page, for the provider's sign-in.
+        Language: string option
+    }
+
+/// Where the person signs in to approve.
+[<RequireQualifiedAccess>]
+type ApprovalHandoff = { Location: string }
+
 [<RequireQualifiedAccess>]
 type HostInputHeader =
     | Installation

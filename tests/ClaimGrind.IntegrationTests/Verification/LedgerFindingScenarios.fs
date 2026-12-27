@@ -77,7 +77,7 @@ let internal format (database: PostgresFixture.Database) =
 let private close (database: PostgresFixture.Database) actor =
     task {
         let! reply =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -202,7 +202,7 @@ let internal erasure (database: PostgresFixture.Database) =
         acceptedPeople granted
 
         let! erased =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request (database.Fixture) (31) ("synthetic-a") (1L) "case.erase" (Map.empty))))
                 token
@@ -296,7 +296,7 @@ let internal human (database: PostgresFixture.Database) =
         acceptedPeople grant
 
         let! voided =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -339,7 +339,7 @@ let internal owner (database: PostgresFixture.Database) =
                         "people.disable"
                         (Map.empty)
 
-                return! Service.executeSubmission (actor) submission (token)
+                return! ApprovedService.executeSubmission (actor) submission (token)
             })
 
         do!
@@ -433,7 +433,7 @@ let private payableIndexFinding expected statement database =
         let! actor = populated database
 
         let! decided =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)

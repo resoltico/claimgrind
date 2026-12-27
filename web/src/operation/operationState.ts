@@ -42,12 +42,13 @@ import {
   sameCaseAction,
 } from "./operationConflict";
 import { operationEntry } from "../protocol/operationCatalog";
-import { taskForAct } from "../protocol/taskCatalog";
+import { operationTask, taskForAct } from "../protocol/taskCatalog";
+import { prepareRequest } from "../protocol/preparedRequest";
 import { inputErrors } from "./inputErrors";
 import { allActions, type OperationAffordance } from "./affordances";
 import type { CurrentCase } from "../protocol/types";
 import { oldestReading } from "../hooks/displayLease";
-import { sameObservation, sameReview } from "./reviewComparison";
+import { reviewUnderId, sameObservation, sameReview } from "./reviewComparison";
 import {
   operationSource,
   type EffectIdentity,
@@ -172,22 +173,48 @@ const reviewedForExecution = (state: OperationState): boolean => {
     !state.disclosed.refused
   );
 };
-const execute = (
-  state: OperationState,
-  { identity, painted }: Extract<OperationAction, { type: "EXECUTE" }>,
-): OperationState => {
+/**
+ * An approval may take most of an ID's life, and the review may have used some. Nothing was sent under
+ * the reviewed ID, so a new one leaves all of its life for the approval.
+ */
+const underNewId = (state: OperationState, operationId: string): OperationState => {
   const { phase } = state.delivery;
-  if (!current(state, identity)) {
+  const { review } = state.disclosed;
+  if (phase.kind !== "REVIEWING" || review === null) {
     return state;
+  }
+  const { source } = phase;
+  const { endpoint, input } = source.prepared;
+  if (!operationTask(input.task).requiresApproval) {
+    return state;
+  }
+  const prepared = prepareRequest(endpoint, { ...input, operationId });
+  // The review names the request, and its renewal while the person approves names the new one.
+  const value = reviewUnderId(review.value, input.operationId, operationId);
+  return {
+    ...state,
+    delivery: { ...state.delivery, phase: { ...phase, source: { ...source, prepared } } },
+    disclosed: { ...state.disclosed, review: { ...review, value } },
+  };
+};
+const execute = (
+  shown: OperationState,
+  { identity, painted, operationId }: Extract<OperationAction, { type: "EXECUTE" }>,
+): OperationState => {
+  if (!current(shown, identity)) {
+    return shown;
   }
   // Trying an unresolved command again confirms nothing new and shows no fact.
-  const reviewed = painted && reviewedForExecution(state);
-  if (operationBusy(state) || (phase.kind === "UNRESOLVED" ? phase.recoveryOnly : !reviewed)) {
-    return state;
+  const reviewed = painted && reviewedForExecution(shown);
+  const before = shown.delivery.phase;
+  if (operationBusy(shown) || (before.kind === "UNRESOLVED" ? before.recoveryOnly : !reviewed)) {
+    return shown;
   }
+  const state = underNewId(shown, operationId);
+  const { phase } = state.delivery;
   const source = operationSource(phase);
   if (source === null) {
-    return state;
+    return shown;
   }
   return append(
     {
@@ -618,7 +645,7 @@ const reviewed = (
     },
     disclosed: {
       ...state.disclosed,
-      review: { identity: action.identity, value: action.review, credential },
+      review: { identity: action.identity, value: action.review, credential, final: false },
       refused: false,
     },
   };
@@ -640,10 +667,14 @@ const reviewRenewed = (
   const answered =
     answer.type === "REVIEW" ||
     (answer.type === "REFUSE" && (answer.rejection !== undefined || answer.disclosure));
-  // What the person confirmed is already on its way, so only its own reply counts. Without an
-  // answer about the review, this one stands until its deadline.
-  if (phase.kind !== "REVIEWING" || !answered) {
+  // Without an answer about the review, this one stands until its deadline.
+  if (!answered) {
     return state;
+  }
+  // What the person confirmed is already on its way, so only its own reply counts. The review stands
+  // until its deadline as well, and asking for it again would only bring the same difference.
+  if (phase.kind !== "REVIEWING") {
+    return { ...state, disclosed: { ...state.disclosed, review: { ...review, final: true } } };
   }
   const editing: OperationState = {
     ...state,

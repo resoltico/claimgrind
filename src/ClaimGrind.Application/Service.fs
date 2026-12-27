@@ -84,6 +84,8 @@ module Service =
             Store = store
             Calendar = calendar
             Claims = RequesterClaims.empty
+            Approval = PresentedApproval.Missing
+            ReadApproval = PresentedReadApproval.missing
             Principal = principal
             RequesterResolved = requesterResolved
         }
@@ -456,6 +458,15 @@ module Service =
         }
 
     let withClaims claims (services: ServiceContext) = { services with Claims = claims }
+
+    /// What came with this one request as its approval.
+    let withApproval approval (services: ServiceContext) = { services with Approval = approval }
+
+    /// What came with this one read to show that it was approved.
+    let withReadApproval approval (services: ServiceContext) =
+        { services with
+            ReadApproval = approval
+        }
 
     let withCredential proof (services: ServiceContext) =
         let evidence = Some(services.Principal, proof)

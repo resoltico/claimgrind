@@ -90,6 +90,7 @@ it.each([
         attempts,
         reads: new Map(),
         asking: () => cache.asking(),
+        approving: () => undefined,
         transfers: new Map(),
       },
     );

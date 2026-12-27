@@ -13,7 +13,7 @@ let private value (root: JsonElement) (name: string) =
     |> Option.ofObj
     |> Option.defaultWith (fun () -> invalidOp "Synthetic OIDC credential field is missing.")
 
-let private cookies (response: HttpResponseMessage) =
+let cookies (response: HttpResponseMessage) =
     match response.Headers.TryGetValues("Set-Cookie") with
     | true, entries ->
         entries
@@ -27,7 +27,7 @@ let requireStatus expected (response: HttpResponseMessage) =
         invalidOp
             $"Synthetic OIDC HTTP step returned {int response.StatusCode}, expected {expected}."
 
-let private location (response: HttpResponseMessage) =
+let location (response: HttpResponseMessage) =
     response.Headers.Location
     |> Option.ofObj
     |> Option.defaultWith (fun () -> invalidOp "Synthetic OIDC redirect is missing.")
@@ -124,6 +124,15 @@ let private callbackFrom (response: HttpResponseMessage) =
             let! html = response.Content.ReadAsStringAsync()
             let uri, fields = formPost html
             return uri, Some fields
+    }
+
+/// Signs in at an address of the provider and returns the form that would bring the browser back.
+let signInAt (identity: HttpClient) (address: Uri) (user: JsonElement) =
+    task {
+        let! action, providerCookies = loginPage identity address
+        use! accepted = postCredentials identity action providerCookies user
+        let! callback, fields = callbackFrom accepted
+        return callback, fields |> Option.defaultWith (fun () -> invalidOp "No form came back.")
     }
 
 let private completeCallback
@@ -300,4 +309,64 @@ let passOverOwedAction (local: HttpClient) (browser: HttpClient) (user: JsonElem
         use fields = new FormUrlEncodedContent([ KeyValuePair("accept", "Yes") ])
         use! answer = browser.PostAsync(consent, fields)
         return! settle browser consent answer 4
+    }
+
+/// The tokens of one sign-in through a public client, as the CLI gets them. `browser` keeps the
+/// provider's cookies, as the person's own browser would.
+let publicSignIn (browser: HttpClient) issuer client nonce (user: JsonElement) =
+    task {
+        let endpoint = issuer + "/protocol/openid-connect/"
+        let redirect = "http://127.0.0.1:9"
+
+        let encode (bytes: byte array) =
+            Buffers.Text.Base64Url.EncodeToString bytes
+
+        let verifier = Security.Cryptography.RandomNumberGenerator.GetBytes 32 |> encode
+
+        let challenge =
+            Text.Encoding.ASCII.GetBytes verifier
+            |> Security.Cryptography.SHA256.HashData
+            |> encode
+
+        let query =
+            [
+                "client_id", client
+                "redirect_uri", redirect
+                "response_type", "code"
+                "scope", "openid"
+                "prompt", "login"
+                "nonce", nonce
+                "code_challenge", challenge
+                "code_challenge_method", "S256"
+            ]
+            |> List.map (fun (name, value) -> name + "=" + Uri.EscapeDataString value)
+            |> String.concat "&"
+
+        let! action, sessionCookies = loginPage browser (Uri(endpoint + "auth?" + query))
+        use! accepted = postCredentials browser action sessionCookies user
+        requireStatus 302 accepted
+
+        let code =
+            Regex.Match((location accepted).Query, "[?&]code=(?<code>[^&]+)").Groups["code"].Value
+
+        use form =
+            new FormUrlEncodedContent(
+                [
+                    KeyValuePair("grant_type", "authorization_code")
+                    KeyValuePair("client_id", client)
+                    KeyValuePair("redirect_uri", redirect)
+                    KeyValuePair("code", Uri.UnescapeDataString code)
+                    KeyValuePair("code_verifier", verifier)
+                ]
+            )
+
+        use! response = browser.PostAsync(endpoint + "token", form)
+        requireStatus 200 response
+        use! body = JsonDocument.ParseAsync(response.Content.ReadAsStreamAsync().Result)
+
+        return
+            {|
+                Id = value body.RootElement "id_token"
+                Access = value body.RootElement "access_token"
+            |}
     }

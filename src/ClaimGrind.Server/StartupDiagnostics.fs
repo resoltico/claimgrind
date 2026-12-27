@@ -26,6 +26,9 @@ type WebSetting =
     | OidcClientSecretFile
     | OidcApiAudience
     | OidcCliClientId
+    | OidcCliApprovalClientId
+    | OidcWebApprovalClientId
+    | OidcWebApprovalClientSecretFile
     | OidcServiceClientIds
     | OidcAcceptedAmr
     | CorePermits
@@ -83,6 +86,10 @@ module WebSettings =
             WebSetting.OidcApiAudience, "CLAIMGRIND_OIDC_API_AUDIENCE"
             WebSetting.OidcServiceClientIds, "CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS"
             WebSetting.OidcCliClientId, "CLAIMGRIND_OIDC_CLI_CLIENT_ID"
+            WebSetting.OidcCliApprovalClientId, "CLAIMGRIND_OIDC_CLI_APPROVAL_CLIENT_ID"
+            WebSetting.OidcWebApprovalClientId, "CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_ID"
+            WebSetting.OidcWebApprovalClientSecretFile,
+            "CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_SECRET_FILE"
             WebSetting.OidcAcceptedAmr, "CLAIMGRIND_OIDC_ACCEPTED_AMR"
             WebSetting.CorePermits, "CLAIMGRIND_WEB_CORE_PERMITS"
             WebSetting.CoreQueue, "CLAIMGRIND_WEB_CORE_QUEUE"
@@ -130,6 +137,9 @@ module WebSettings =
             WebSetting.OidcClientSecretFile
             WebSetting.OidcApiAudience
             WebSetting.OidcCliClientId
+            WebSetting.OidcCliApprovalClientId
+            WebSetting.OidcWebApprovalClientId
+            WebSetting.OidcWebApprovalClientSecretFile
             WebSetting.OidcServiceClientIds
             WebSetting.OidcAcceptedAmr
             WebSetting.WriterSocket
@@ -190,6 +200,12 @@ module WebSettings =
         | WebSetting.OidcApiAudience -> "Supply the registered API audience."
         | WebSetting.OidcCliClientId ->
             "Supply the identity provider's registered client ID for interactive CLI login."
+        | WebSetting.OidcCliApprovalClientId ->
+            "Supply the ID of the identity provider's client that the CLI uses only to approve a change."
+        | WebSetting.OidcWebApprovalClientId ->
+            "Supply the ID of the identity provider's client that the Web app uses only to approve a change."
+        | WebSetting.OidcWebApprovalClientSecretFile ->
+            "Supply an absolute private file containing the secret of the Web app's approvals client."
         | WebSetting.OidcServiceClientIds ->
             "Supply a comma-separated list of distinct registered service client IDs."
         | WebSetting.OidcAcceptedAmr ->
@@ -242,7 +258,7 @@ type WebStartupProblem =
     | LedgerKeyFileInvalid
     | PoolCapacityInsufficient of WebSetting
     | SessionLifetimeInvalid
-    | OidcPrivateInputRefused
+    | OidcPrivateInputRefused of WebSetting
     | OidcIdentifiersOverlap of WebSetting
     | OidcMethodInsufficient of value: string * MethodShortcoming
     | LocalEndpointRequired of WebSetting
@@ -298,7 +314,7 @@ module WebStartupDiagnostics =
         | WebStartupProblem.LedgerKeyFileInvalid
         | WebStartupProblem.PoolCapacityInsufficient _
         | WebStartupProblem.SessionLifetimeInvalid
-        | WebStartupProblem.OidcPrivateInputRefused
+        | WebStartupProblem.OidcPrivateInputRefused _
         | WebStartupProblem.OidcIdentifiersOverlap _
         | WebStartupProblem.OidcMethodInsufficient _
         | WebStartupProblem.LocalEndpointRequired _
@@ -333,8 +349,7 @@ module WebStartupDiagnostics =
             setting "POOL_CAPACITY_INSUFFICIENT" name
         | WebStartupProblem.SessionLifetimeInvalid ->
             setting "SESSION_LIFETIME_INVALID" WebSetting.SessionAbsolute
-        | WebStartupProblem.OidcPrivateInputRefused ->
-            setting "PRIVATE_INPUT_REFUSED" WebSetting.OidcClientSecretFile
+        | WebStartupProblem.OidcPrivateInputRefused name -> setting "PRIVATE_INPUT_REFUSED" name
         | WebStartupProblem.OidcIdentifiersOverlap name -> setting "OIDC_IDENTIFIERS_OVERLAP" name
         | WebStartupProblem.OidcMethodInsufficient _ ->
             setting "OIDC_METHOD_INSUFFICIENT" WebSetting.OidcAcceptedAmr
@@ -411,7 +426,7 @@ module WebStartupDiagnostics =
         | WebStartupProblem.ConnectionFileInvalid _
         | WebStartupProblem.DataKeyFileInvalid
         | WebStartupProblem.LedgerKeyFileInvalid
-        | WebStartupProblem.OidcPrivateInputRefused ->
+        | WebStartupProblem.OidcPrivateInputRefused _ ->
             $"Point {name} to a readable private file containing the required value."
         | WebStartupProblem.PoolCapacityInsufficient _ ->
             $"Increase the connection pool capacity in the file named by {name}."

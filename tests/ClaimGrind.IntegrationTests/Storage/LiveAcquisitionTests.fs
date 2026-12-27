@@ -88,7 +88,7 @@ let private bounded (database: PostgresFixture.Database) =
         let execute number taskName binding inputs =
             task {
                 let submission = Submissions.create taskName (id fixture number) binding inputs
-                let! reply = Service.executeSubmission service submission token
+                let! reply = ApprovedService.executeSubmission service submission token
 
                 match reply.Outcome with
                 | ExecuteResult.Accepted receipt -> return receipt
@@ -237,7 +237,7 @@ let private bounded (database: PostgresFixture.Database) =
 
         let first = correction 5000 "2"
         let second = correction 5001 "3"
-        let! failed = Service.executeSubmission service first token
+        let! failed = ApprovedService.executeSubmission service first token
 
         match failed.Outcome with
         | ExecuteResult.Failed _ -> ()
@@ -261,8 +261,8 @@ let private bounded (database: PostgresFixture.Database) =
         let! outcomes =
             Task.WhenAll
                 [|
-                    Service.executeSubmission service first token
-                    Service.executeSubmission service second token
+                    ApprovedService.executeSubmission service first token
+                    ApprovedService.executeSubmission service second token
                 |]
 
         let winners =
@@ -328,7 +328,7 @@ let private bounded (database: PostgresFixture.Database) =
             (31M + expectedReplacement)
             "Only selected money changed"
 
-        let! repeated = Service.executeSubmission service winningInput token
+        let! repeated = ApprovedService.executeSubmission service winningInput token
 
         match repeated.Outcome with
         | ExecuteResult.AlreadyAccepted prior ->
@@ -469,7 +469,7 @@ let private bounded (database: PostgresFixture.Database) =
         let! _ = addNote 7000
 
         let! refused =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 service
                 (Submissions.create "case.erase" (id fixture 7001) stale Map.empty)
                 token
@@ -527,7 +527,7 @@ let private selectedCorruption (database: PostgresFixture.Database) =
                         SubmissionValue.Text "Selected protected note"
                     ])
 
-        let! reply = Service.executeSubmission service submission token
+        let! reply = ApprovedService.executeSubmission service submission token
         accepted reply |> ignore
         let note = NoteId.ofOperationId (operation fixture 20)
         let! before = acquire database caseId (Binding.Note(target, note))
@@ -540,7 +540,7 @@ let private selectedCorruption (database: PostgresFixture.Database) =
                 [| box (NoteId.value note) |]
 
         let! result =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 service
                 (Submissions.create
                     "note.remove"

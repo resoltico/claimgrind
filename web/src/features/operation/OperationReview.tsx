@@ -62,8 +62,10 @@ const useReviewChallenge = (model: ReviewModel) => {
     review: number | null;
     text: string;
   }>({ operationId, review, text: "" });
+  // What was typed stands while it is acted on, under the ID that an approval gave the request.
   const changed =
-    challenge.operationId !== operationId || (review !== null && challenge.review !== review);
+    !model.busy &&
+    (challenge.operationId !== operationId || (review !== null && challenge.review !== review));
   if (changed) {
     setChallenge({ operationId, review, text: "" });
     setChecked(false);

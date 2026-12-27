@@ -74,6 +74,16 @@
     "source": "819e0906065e",
     "machineMade": true
   },
+  "notice.approvalNeeded": {
+    "text": "Este cambio necesita tu aprobación: vuelves a iniciar sesión para aprobar exactamente esta solicitud.",
+    "source": "15ff84d34f97",
+    "machineMade": true
+  },
+  "notice.readApprovalNeeded": {
+    "text": "Leer esto necesita su aprobación: vuelve a iniciar sesión para aprobarlo y después puede seguir leyendo durante un tiempo limitado.",
+    "source": "8841bac35cba",
+    "machineMade": true
+  },
   "notice.changesOwnSignInIdentity": {
     "text": "Si inicias sesión con tu identidad actual, ya no podrás abrir esta cuenta.",
     "source": "cb71619ca387",
@@ -617,6 +627,11 @@
   "diagnostic.REGISTER_MAINTENANCE": {
     "text": "Los cambios están pausados por mantenimiento. Puedes seguir viendo expedientes y comprobando cambios anteriores.",
     "source": "432576d29a33",
+    "machineMade": true
+  },
+  "diagnostic.APPROVAL_REQUIRED": {
+    "text": "Vuelve a iniciar sesión para aprobar esta solicitud. Una aprobación solo vale para la solicitud exacta para la que se dio y solo durante unos minutos.",
+    "source": "e676bac9bf59",
     "machineMade": true
   },
   "diagnostic.REMINDER_ID_REQUIRED": {

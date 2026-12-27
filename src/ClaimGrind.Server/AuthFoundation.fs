@@ -198,6 +198,32 @@ module PrincipalIdentity =
             else
                 None)
 
+    /// What the ID token of an approving sign-in proves. Its nonce is the fingerprint of the approved
+    /// request; whether that is the request at hand is the writer's to decide.
+    let fromApproval issuer client accepted principal =
+        let unusable = PresentedApproval.Unusable
+
+        match authenticatedIdentity principal with
+        | Some identity when
+            singleClaim "typ" identity = Some "ID" && clientIdentity identity = Some client
+            ->
+            match
+                singleClaim "sub" identity |> Option.map (human issuer),
+                singleClaim "nonce" identity,
+                personSignIn accepted identity
+            with
+            | Some(Ok _), Some _, Some(PersonSignIn.Unproven _) ->
+                unusable ClaimGrind.Application.Contracts.ApprovalProblem.SecondFactorMissing
+            | Some(Ok person), Some fingerprint, Some(PersonSignIn.Proven signIn) ->
+                PresentedApproval.Verified
+                    {
+                        Person = AuthenticatedPrincipals.key person
+                        Fingerprint = fingerprint
+                        SignIn = signIn
+                    }
+            | _ -> unusable ClaimGrind.Application.Contracts.ApprovalProblem.Unverified
+        | _ -> unusable ClaimGrind.Application.Contracts.ApprovalProblem.Unverified
+
     let fromAccessToken issuer cliClient serviceClients accepted principal =
         match authenticatedIdentity principal with
         | None -> Error AuthenticationFailure.PrincipalUnauthenticated

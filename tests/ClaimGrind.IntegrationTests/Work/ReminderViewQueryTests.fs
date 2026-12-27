@@ -19,7 +19,7 @@ let private read =
 
 let private execute fixture input =
     task {
-        let! pg = Service.executeSubmission fixture.Service input token
+        let! pg = ApprovedService.executeSubmission fixture.Service input token
         accepted pg |> ignore
     }
 

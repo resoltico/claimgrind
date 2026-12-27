@@ -280,7 +280,7 @@ let tests =
                                 DateTimeOffset.UtcNow.AddMinutes(3.)
                             ] do
                             let! (refused: ExecuteReply) =
-                                Service.executeSubmission
+                                ApprovedService.executeSubmission
                                     service
                                     (request (OperationIds.at stamp))
                                     CancellationToken.None
@@ -293,7 +293,7 @@ let tests =
                         let input = request operation
 
                         let! (accepted: ExecuteReply) =
-                            Service.executeSubmission service input CancellationToken.None
+                            ApprovedService.executeSubmission service input CancellationToken.None
 
                         match accepted.Outcome with
                         | ExecuteResult.Accepted _ -> ()
@@ -340,7 +340,7 @@ let tests =
                             )
 
                         let! (replay: ExecuteReply) =
-                            Service.executeSubmission
+                            ApprovedService.executeSubmission
                                 { service with Store = late }
                                 input
                                 CancellationToken.None
@@ -389,7 +389,7 @@ let tests =
                             )
 
                         let executing =
-                            Service.executeSubmission
+                            ApprovedService.executeSubmission
                                 { service with Store = writer }
                                 (request operation)
                                 CancellationToken.None
@@ -538,7 +538,7 @@ let tests =
                             "Forward cutoff is durable"
 
                         let! rollback =
-                            Service.executeSubmission
+                            ApprovedService.executeSubmission
                                 rolledBack
                                 (request operation)
                                 CancellationToken.None
@@ -605,7 +605,7 @@ let tests =
                         do! prepared.Task.WaitAsync(TimeSpan.FromSeconds 10.)
 
                         let executing =
-                            Service.executeSubmission
+                            ApprovedService.executeSubmission
                                 service
                                 (request operation)
                                 CancellationToken.None
@@ -679,7 +679,7 @@ let tests =
                                         ))
 
                                 return!
-                                    Service.executeSubmission
+                                    ApprovedService.executeSubmission
                                         (service)
                                         submission
                                         (CancellationToken.None)
@@ -702,7 +702,7 @@ let tests =
                         let operation = OperationIds.fresh ()
 
                         let! opened =
-                            Service.executeSubmission
+                            ApprovedService.executeSubmission
                                 service
                                 ((ClaimGrind.TestSupport.Submissions.createRaw
                                     "case.open"

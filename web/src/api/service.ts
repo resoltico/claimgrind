@@ -10,6 +10,7 @@ import { withinResponseDeadline } from "./responseDeadline";
 import { localNotice, type OpenNotice } from "../protocol/notices";
 import { openNotice, resultNotice } from "./outcomes";
 import {
+  type ApprovalRequest,
   type EndpointId,
   type Link,
   type Representation,
@@ -22,6 +23,7 @@ import {
   correlationOf,
   isEndpointResponse,
   matchesApplicationReplyStatus,
+  replyKinds,
 } from "@contracts/client";
 import { operationTask } from "../protocol/taskCatalog";
 import { acceptsJsonMedia, admitBytes } from "../protocol/schema";
@@ -33,6 +35,7 @@ export { resultNotice } from "./outcomes";
 export const apiEndpoints = {
   session: "session",
   sessionLogout: "session.logout",
+  approvalStart: "approval.start",
   operationPreview: "operation.preview",
   operationExecute: "operation.execute",
   caseGet: "case.get",
@@ -61,13 +64,15 @@ export const apiEndpoints = {
 /**
  * Requests that the server refuses only for the reader's access or question. The reads are those a
  * document may link to. They end in Refusal.Access, InvalidCursor,
- * TraversalChanged, InvalidInput, CaseDateRange or DisclosureDateRange (Application/Reads,
+ * TraversalChanged, InvalidInput, CaseDateRange, DisclosureDateRange or ApprovalRequired (Application/Reads,
  * PeopleQueries.fs, OperationService.fs for a lookup). A request for access is about the person who
  * sends it (AccessRequestQueries.fs). A refused command also says something about the case or
- * account it was for, even without arguments, so no other command belongs here.
+ * account it was for, even without arguments, so no other command belongs here. Starting an
+ * approval looks at the person's sign-in only, not at what they ask to have approved.
  */
 export type ReaderEndpoint =
-  Link["endpoint"] | (typeof apiEndpoints)["peopleRequestsSubmit" | "session" | "sessionLogout"];
+  | Link["endpoint"]
+  | (typeof apiEndpoints)["peopleRequestsSubmit" | "session" | "sessionLogout" | "approvalStart"];
 export const readerNotice = (
   _endpoint: ReaderEndpoint,
   result: ApiResult<EndpointOutcome>,
@@ -201,6 +206,43 @@ const reportOwnedSessionLoss = (
   }
 };
 
+/** What a request for a read that needs an approval shows, and who learns what came of it. */
+export type PresentedApproval = Readonly<{
+  headers: Readonly<Record<string, string>>;
+  answered: (headers: Headers, refused: boolean) => void;
+}>;
+const requestHeaders = (
+  credential: string | undefined,
+  {
+    representation,
+    installationId,
+    hasBody,
+    approval,
+  }: Readonly<{
+    representation: Representation | undefined;
+    installationId: string | undefined;
+    hasBody: boolean;
+    approval: PresentedApproval | undefined;
+  }>,
+): Record<string, string> => ({
+  Accept: "application/json",
+  "ClaimGrind-Contract": consumerContractIdentity,
+  ...(representation === undefined ? {} : { [representationHeader]: representation }),
+  ...(installationId === undefined ? {} : { "ClaimGrind-Installation": installationId }),
+  ...(credential === undefined ? {} : { "X-ClaimGrind-Antiforgery": credential }),
+  ...(hasBody ? { "Content-Type": "application/json" } : {}),
+  ...approval?.headers,
+});
+const reportToApproval = (
+  approval: PresentedApproval | undefined,
+  response: Response,
+  reply: ApiResult<EndpointOutcome>,
+) => {
+  if (reply.kind === "outcome") {
+    approval?.answered(response.headers, reply.value.outcome.kind === replyKinds.REJECTED);
+  }
+};
+
 function send<K extends EndpointId>(
   id: K,
   credential: string | undefined,
@@ -218,6 +260,7 @@ function send<K extends EndpointId, R extends Representation>(
   installationId: string | undefined,
   representation: R,
   preparationId?: string,
+  approval?: PresentedApproval,
 ): Promise<ApiResult<ServiceResponse<K, R>>>;
 function send<K extends EndpointId>(
   id: K,
@@ -228,6 +271,7 @@ function send<K extends EndpointId>(
   installationId?: string,
   representation: Representation = "HUMAN",
   preparationId?: string,
+  approval?: PresentedApproval,
 ): Promise<ApiResult<ServiceResponse<K, Representation>>> {
   if (signal.aborted) {
     return Promise.resolve({
@@ -257,22 +301,12 @@ function send<K extends EndpointId>(
       dispatched: false,
     });
   }
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-    "ClaimGrind-Contract": consumerContractIdentity,
-  };
-  if (endpoint.requiresRepresentation) {
-    headers[representationHeader] = representation;
-  }
-  if (installationId !== undefined) {
-    headers["ClaimGrind-Installation"] = installationId;
-  }
-  if (credential !== undefined) {
-    headers["X-ClaimGrind-Antiforgery"] = credential;
-  }
-  if (body !== undefined) {
-    headers["Content-Type"] = "application/json";
-  }
+  const headers = requestHeaders(credential, {
+    representation: endpoint.requiresRepresentation ? representation : undefined,
+    installationId,
+    hasBody: body !== undefined,
+    approval,
+  });
   const observeDate = captureBusinessDateObserver(businessDateScope(id), credential);
   const network = async (
     deliveredSignal: AbortSignal,
@@ -296,6 +330,7 @@ function send<K extends EndpointId>(
       if (!signal.aborted && !deliveredSignal.aborted && reply.kind === "outcome") {
         observeDate(reply.value);
       }
+      reportToApproval(approval, response, reply);
       return reply;
     } catch {
       return {
@@ -320,6 +355,7 @@ function request<K extends EndpointId, R extends Representation>(
   signal: AbortSignal | undefined,
   installationId: string | undefined,
   representation: R,
+  approval?: PresentedApproval,
 ): Promise<ApiResult<ServiceResponse<K, R>>>;
 function request<K extends EndpointId>(
   id: K,
@@ -328,6 +364,7 @@ function request<K extends EndpointId>(
   signal?: AbortSignal,
   installationId?: string,
   representation: Representation = "HUMAN",
+  approval?: PresentedApproval,
 ): Promise<ApiResult<ServiceResponse<K, Representation>>> {
   return withinResponseDeadline(
     (owned) =>
@@ -339,6 +376,8 @@ function request<K extends EndpointId>(
         body,
         installationId,
         representation,
+        undefined,
+        approval,
       ),
     signal,
   );
@@ -357,6 +396,7 @@ export function requestEndpoint<K extends EndpointId, R extends Representation>(
   signal: AbortSignal | undefined,
   installationId: string | undefined,
   representation: R,
+  approval?: PresentedApproval,
 ): Promise<ApiResult<ServiceResponse<K, R>>>;
 export function requestEndpoint<K extends EndpointId>(
   id: K,
@@ -365,8 +405,9 @@ export function requestEndpoint<K extends EndpointId>(
   signal?: AbortSignal,
   installationId?: string,
   representation: Representation = "HUMAN",
+  approval?: PresentedApproval,
 ): Promise<ApiResult<ServiceResponse<K, Representation>>> {
-  return request(id, credential, input, signal, installationId, representation);
+  return request(id, credential, input, signal, installationId, representation, approval);
 }
 const uploadAttachment = (
   prepared: PreparedRequest<"operation.execute">,
@@ -457,6 +498,12 @@ export const service = {
   uploadAttachment,
   session: (signal?: AbortSignal) => request("session", undefined, undefined, signal),
   logout: (credential: string) => request("session.logout", credential, {}),
+  startApproval: (
+    approved: ApprovalRequest,
+    language: string,
+    credential: string,
+    signal: AbortSignal,
+  ) => request(apiEndpoints.approvalStart, credential, { request: approved, language }, signal),
   context: (credential: string, signal?: AbortSignal) => request("context", credential, {}, signal),
   list: (cursor: string | null, limit: number, credential: string, signal?: AbortSignal) =>
     request("case.list", credential, { ...(cursor === null ? {} : { cursor }), limit }, signal),

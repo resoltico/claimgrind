@@ -189,6 +189,13 @@ module ReplyCodecs =
         |> field "stored" _.Stored AttachmentCodecs.name
         |> build
 
+    /// The declaration decides; a reply that says otherwise comes from another contract.
+    let private stated requiresApproval (review: OperationReview) =
+        if review.RequiresApproval = defaultArg requiresApproval false then
+            Ok review
+        else
+            Error "The review contradicts its task's declaration."
+
     let review =
         (record
             (fun
@@ -204,7 +211,8 @@ module ReplyCodecs =
                 payees
                 paymentCurrency
                 nameChange
-                access ->
+                access
+                requiresApproval ->
                 {
                     OperationReview.Task = task
                     Target = target
@@ -219,7 +227,8 @@ module ReplyCodecs =
                     PaymentCurrencyMismatch = paymentCurrency
                     AttachmentNameChange = nameChange
                     PeopleAccess = access
-                })
+                }
+                |> stated requiresApproval)
         : Fields<OperationReview, _>)
         |> field "task" _.Task TaskVocabulary.codec
         |> field "target" _.Target target
@@ -253,7 +262,11 @@ module ReplyCodecs =
         |> optionalField "paymentCurrencyMismatch" _.PaymentCurrencyMismatch paymentCurrencyMismatch
         |> optionalField "attachmentNameChange" _.AttachmentNameChange attachmentNameChange
         |> optionalField "peopleAccess" _.PeopleAccess reviewedAccess
-        |> build
+        |> optionalField
+            "requiresApproval"
+            (fun review -> if review.RequiresApproval then Some true else None)
+            boolean
+        |> buildResult (fun path reason -> { Path = path; Reason = reason })
         |> named "OperationReview"
 
     let private reviewed = record id |> field "review" id review |> build

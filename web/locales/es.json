@@ -394,6 +394,41 @@
     "source": "58c173e2e27e",
     "machineMade": true
   },
+  "ui.approval.waiting": {
+    "text": "Vuelve a iniciar sesión en la ventana que se abrió, con la cuenta que usas aquí. Después se registrará el cambio.",
+    "source": "353c582aca94",
+    "machineMade": true
+  },
+  "ui.approval.waitingToRead": {
+    "text": "Vuelve a iniciar sesión en la ventana que se abrió, con la cuenta que usas aquí. Después se mostrarán las entradas.",
+    "source": "5f9d508da12e",
+    "machineMade": true
+  },
+  "ui.approval.open": {
+    "text": "Abrir la ventana de inicio de sesión",
+    "source": "090a43ed06ff",
+    "machineMade": true
+  },
+  "ui.approval.show": {
+    "text": "Aprobar y mostrar",
+    "source": "c58e7c92e728",
+    "machineMade": true
+  },
+  "ui.approval.missed": {
+    "text": "No llegó ninguna aprobación en 5 minutos, así que esta solicitud no se envió.",
+    "source": "8ffef5506cd6",
+    "machineMade": true
+  },
+  "ui.approval.ended": {
+    "text": "Cierra esta ventana y vuelve a ClaimGrind.",
+    "source": "68aafc7ccf94",
+    "machineMade": true
+  },
+  "ui.approval.unmatched": {
+    "text": "Este inicio de sesión no corresponde a ninguna solicitud en espera. Vuelve a ClaimGrind e inténtalo de nuevo.",
+    "source": "b124d2f9593d",
+    "machineMade": true
+  },
   "ui.lookingUp": {
     "text": "Consultando…",
     "source": "a84f1079ee0e",

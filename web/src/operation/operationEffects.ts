@@ -31,6 +31,7 @@ import {
 } from "../protocol/recoveryJournal";
 import { readConflict } from "./readConflict";
 import { operationTask } from "../protocol/taskCatalog";
+import { obtainApproval } from "./approval";
 
 type Reply = ApiResult<
   | ServiceResponse<typeof apiEndpoints.operationExecute>
@@ -443,6 +444,8 @@ type EffectContext = Omit<AttemptContext, "journal" | "scope"> & {
   scope: RecoveryScope | undefined;
   reads: Map<string, AbortController>;
   asking: () => Asked;
+  /** The person can approve the request in another window from now on. */
+  approving: (location: string) => void;
 };
 
 const withoutRecovery = ({ identity }: NetworkEffect): DirectAction => ({
@@ -454,39 +457,65 @@ const withoutRecovery = ({ identity }: NetworkEffect): DirectAction => ({
   disclosure: false,
 });
 
-const sendEffect = (
+const sendEffect = async (
   effect: Exclude<NetworkEffect, { kind: "CHECK_OPERATION" }>,
   context: EffectContext,
-): Promise<DirectAction> => {
-  const { journal, scope, reads } = context;
+): Promise<AnsweredEffect> => {
+  const { journal, scope, reads, approving, asking } = context;
+  const credential = asking();
   if (isDisclosureEffect(effect)) {
-    return readDisclosure(effect, reads);
+    return { answer: await readDisclosure(effect, reads), credential };
   }
   if (effect.kind === "PREVIEW") {
-    return ownedNetworkRead(effect.identity, reads, async (signal) =>
+    const answer = await ownedNetworkRead(effect.identity, reads, async (signal) =>
       completion(
         effect,
         await service.preview(effect.source.prepared, effect.identity.credential, signal),
       ),
     );
+    return { answer, credential };
   }
   if (scope === undefined || journal === undefined) {
-    return Promise.resolve(withoutRecovery(effect));
+    return { answer: withoutRecovery(effect), credential };
   }
-  return executeOwnedAttempt(effect, { ...context, scope, journal });
+  if (operationTask(effect.source.prepared.input.task).requiresApproval) {
+    const { identity, source } = effect;
+    const missed = await ownedNetworkRead(identity, reads, (signal) =>
+      obtainApproval(
+        { kind: "CHANGE", submission: source.prepared.input },
+        identity.credential,
+        signal,
+        approving,
+      ),
+    );
+    if (missed !== null) {
+      const answer: DirectAction = {
+        type: "REFUSE",
+        identity,
+        notice: missed,
+        target: null,
+        uncertain: false,
+        disclosure: false,
+      };
+      return { answer, credential };
+    }
+  }
+  // An approval can take longer than an answer may be shown.
+  const sending = asking();
+  const answer = await executeOwnedAttempt(effect, { ...context, scope, journal });
+  return { answer, credential: sending };
 };
 
 /** The answer, and the moment its facts count from. */
-export const runOperationEffect = async (
+export const runOperationEffect = (
   effect: NetworkEffect,
   context: EffectContext,
 ): Promise<AnsweredEffect> => {
-  const credential = context.asking();
   if (effect.kind !== "CHECK_OPERATION") {
-    return { answer: await sendEffect(effect, context), credential };
+    return sendEffect(effect, context);
   }
   const { journal, scope, attempts, current, reads, asking } = context;
   return scope === undefined || journal === undefined
-    ? { answer: withoutRecovery(effect), credential }
+    ? Promise.resolve({ answer: withoutRecovery(effect), credential: asking() })
     : checkOwnedStatus(effect, scope, attempts, journal, current, reads, asking);
 };

@@ -297,7 +297,7 @@ it("clears a typed confirmation when the renewed review differs, and submits not
 it("submits the review on screen while another answer about it is on its way", async () => {
   const clock = leaseClock();
   await openReview();
-  const confirmed = operationRequest(lastBody("operation.preview"));
+  const { operationId: _, ...confirmed } = operationRequest(lastBody("operation.preview"));
   const late = Promise.withResolvers<unknown>();
   answers["operation.preview"] = () => late.promise;
   const sent = Promise.withResolvers<unknown>();
@@ -317,7 +317,7 @@ it("submits the review on screen while another answer about it is on its way", a
   expect(onPage()).not.toContain("Another name");
   expect(screen.queryByRole("button", { name: "Review changes" })).toBeNull();
   expect(calls("operation.execute")).toHaveLength(1);
-  expect(operationRequest(lastBody("operation.execute"))).toEqual(confirmed);
+  expect(operationRequest(lastBody("operation.execute"))).toMatchObject(confirmed);
 });
 
 it("keeps a comparison and the focus through a minute, and shows a further change in it", async () => {

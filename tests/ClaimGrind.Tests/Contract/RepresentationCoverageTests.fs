@@ -21,9 +21,9 @@ let tests =
         "exported endpoint representation coverage"
         [
             testCase
-                "all twenty-seven represented endpoints have nonempty admitted behavioral envelopes and complete outcome discovery"
+                "all twenty-eight represented endpoints have nonempty admitted behavioral envelopes and complete outcome discovery"
                 (fun () ->
-                    Expect.equal Api.all.Length 27 "Adopted endpoint inventory"
+                    Expect.equal Api.all.Length 28 "Adopted endpoint inventory"
 
                     for endpoint in Api.all do
                         let samples = ResponseExamples.samples endpoint.Token

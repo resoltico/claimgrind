@@ -157,6 +157,8 @@ type Refusal =
     | CaseDateRange of upper: CaseDateFilter
     | DisclosureDateRange
     | RegisterMaintenance
+    /// The request needs an approval of its own: none came with it, or one that does not fit it.
+    | ApprovalRequired
 
 module Refusal =
     let revisionConflict revision =
@@ -185,4 +187,5 @@ module Refusal =
         | Refusal.TraversalChanged
         | Refusal.DisclosureDateRange
         | Refusal.CaseDateRange _
-        | Refusal.RegisterMaintenance -> false
+        | Refusal.RegisterMaintenance
+        | Refusal.ApprovalRequired -> false

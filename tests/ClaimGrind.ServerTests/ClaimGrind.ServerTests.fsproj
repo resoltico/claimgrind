@@ -47,6 +47,7 @@
     <Compile Include="CsvExportTests.fs" />
     <Compile Include="WriterTransportTests.fs" />
     <Compile Include="WriterSocketTests.fs" />
+    <Compile Include="ApprovalAdmissionTests.fs" />
     <Compile Include="AuditScheduleTests.fs" />
     <Compile Include="SecurityEventLogTests.fs" />
     <Compile Include="AcceptedMethodsTests.fs" />

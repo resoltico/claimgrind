@@ -52,6 +52,18 @@ let tests =
                              declaration.Consequence)
                             (family, binding, consequence)
                             "Domain declaration semantics")
+            testCase "requests outside the task registry state what they affect" (fun () ->
+                Expect.isEmpty
+                    (CommandTaskId.all
+                     |> List.filter (fun task ->
+                         CommandTaskId.accessEffect task <> AccessEffect.Unaffected))
+                    "Nothing would check an approval for these"
+
+                Expect.equal
+                    (QueryTaskId.all
+                     |> List.filter (fun task -> QueryTaskId.subject task = ReadSubject.Readers))
+                    [ QueryTaskId.DisclosureTrail ]
+                    "The one read that tells who read what")
             testCase "role principal choices retain the independent human-only policy" (fun () ->
                 let both = [ PrincipalKind.Human; PrincipalKind.Service ]
 
@@ -115,7 +127,11 @@ let tests =
                         Api.all
                         |> List.map _.Token
                         |> List.filter (fun token ->
-                            token <> "session" && token <> "session.logout")
+                            not (
+                                List.contains
+                                    token
+                                    [ "session"; "session.logout"; "approval.start" ]
+                            ))
                         |> Set.ofList
                         |> Set.union (set [ "attachment.download"; "attachment.preview" ])
 

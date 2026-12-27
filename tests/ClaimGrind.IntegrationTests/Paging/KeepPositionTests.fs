@@ -55,14 +55,16 @@ let private following label order =
 
 let private openCase fixture (actor: ServiceContext) number name =
     task {
-        let! result = Service.executeSubmission actor (openRequest fixture number name) token
+        let! result =
+            ApprovedService.executeSubmission actor (openRequest fixture number name) token
+
         accepted result |> ignore
     }
 
 let private amend fixture (actor: ServiceContext) number name revision =
     task {
         let! result =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (request
                     fixture
@@ -100,7 +102,7 @@ let private erase fixture (admin: ServiceContext) number name revision =
         acceptedPeople steward
 
         let! erased =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 admin
                 (request fixture number name revision "case.erase" Map.empty)
                 token
@@ -123,7 +125,7 @@ let private registered fixture (admin: ServiceContext) subject number =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! result = Service.executeSubmission admin submission token
+        let! result = ApprovedService.executeSubmission admin submission token
         acceptedPeople result
         return principal
     }
@@ -363,7 +365,7 @@ let private reminders (_: PostgresFixture.Database) (fixture: Fixture) =
         let plan number name due =
             task {
                 let! result =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         actor
                         (Submissions.create
                             "reminder.create"
@@ -421,7 +423,7 @@ let private reminders (_: PostgresFixture.Database) (fixture: Fixture) =
             "Reminders that joined are shown at their place, and the change is reported"
 
         let! completed =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (Submissions.create
                     "reminder.complete"

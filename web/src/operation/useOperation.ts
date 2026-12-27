@@ -396,6 +396,7 @@ const useEffects = (
   const sends = useRef(new Set<OwnSend>());
   const [cancelledTransfer, setCancelledTransfer] = useState<string | null>(null);
   const transfer = transferIdentity(state.delivery.phase, options.upload);
+  const [approval, setApproval] = useState<{ id: string; location: string } | null>(null);
   useLayoutEffect(() => {
     // Another owner is another context generation. A mask hides the owner and ends nothing.
     if (
@@ -481,7 +482,11 @@ const useEffects = (
           current,
           asking: () => askingOf(cache),
           upload: options.upload,
+          approving: (location) => {
+            setApproval({ id: effect.identity.id, location });
+          },
           handoff: () => {
+            setApproval(null);
             dispatch({ type: "HANDOFF", identity: effect.identity });
           },
           beginSend: (attemptId) => {
@@ -491,6 +496,7 @@ const useEffects = (
           },
         }).then(({ answer, credential }) => {
           finishTransfer();
+          setApproval(null);
           // The outcome of a command that was sent is recorded whatever happened meanwhile.
           if ((effect.kind === "EXECUTE" && alive.current) || current()) {
             dispatch({ type: "ANSWERED", answer, credential });
@@ -500,6 +506,16 @@ const useEffects = (
     }
   }, [state, dispatch, options, ownerVerified, cache, reportRefusal, ownSends]);
   return {
+    /** Where the person approves the request that waits for it. */
+    approval:
+      ownerChanged || approval === null
+        ? null
+        : {
+            location: approval.location,
+            cancel: () => {
+              reads.current.get(approval.id)?.abort();
+            },
+          },
     uploadPending: !ownerChanged && transfer !== null,
     uploadCancelling: transfer !== null && transfer === cancelledTransfer,
     cancelUpload: () => {
@@ -833,6 +849,7 @@ const actions = (
     }
     dispatch({
       type: "EXECUTE",
+      operationId: mintOperationId(),
       identity: identity(options, state.disclosed.context.generation),
       painted: painted(),
     });
@@ -1169,7 +1186,7 @@ const admission = (
 /** The reply on screen that can be asked for again, and how. */
 const renewable = (state: OperationState) => {
   const { reviewIdentity, prepared } = operationView(state);
-  const { conflict, read } = state.disclosed;
+  const { conflict, read, review } = state.disclosed;
   const source = operationSource(state.delivery.phase);
   if (conflict !== null) {
     return read !== null || conflict.latest === null
@@ -1183,7 +1200,7 @@ const renewable = (state: OperationState) => {
             ),
         };
   }
-  return reviewIdentity === null || prepared === null || source === null
+  return reviewIdentity === null || prepared === null || source === null || review?.final === true
     ? null
     : {
         shown: reviewIdentity,

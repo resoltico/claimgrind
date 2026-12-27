@@ -27,6 +27,8 @@ open Microsoft.Extensions.Options
 open Microsoft.IdentityModel.Protocols.OpenIdConnect
 open Expecto
 open ClaimGrind.Server
+open ClaimGrind.Application
+open ClaimGrind.Application.Contracts
 
 let private issuerPolicy () =
     let accepted = OidcAuthority.parse "https://issuer.example.test/realms/claimgrind"
@@ -174,6 +176,62 @@ let private emailHintVerification () =
             Expect.isSome result.Email "A supplied address remains a hint"
             Expect.equal result.EmailVerified expected "Only one boolean true verifies the hint"
 
+let private approvingSignIn () =
+    let issuer = Uri "https://issuer.example.test/realms/claimgrind"
+    let integer = ClaimValueTypes.Integer64
+
+    let complete =
+        [
+            Claim("azp", "claimgrind-cli-approval")
+            Claim("sub", "person-1")
+            Claim("typ", "ID")
+            Claim("nonce", "fingerprint")
+            Claim("iat", "1800000010", integer)
+            Claim("auth_time", "1800000000", integer)
+            ClaimGrind.TestSupport.SyntheticMethod.claim ()
+        ]
+
+    let read claims =
+        ClaimsPrincipal(ClaimsIdentity(claims, "verified-provider"))
+        |> PrincipalIdentity.fromApproval
+            issuer
+            "claimgrind-cli-approval"
+            ClaimGrind.TestSupport.SyntheticMethod.accepted
+
+    let without name =
+        complete |> List.filter (fun claim -> claim.Type <> name)
+
+    match read complete with
+    | PresentedApproval.Verified approval ->
+        Expect.equal approval.Fingerprint "fingerprint" "The nonce is the fingerprint"
+
+        Expect.equal
+            approval.SignIn.AuthenticatedAt
+            (DateTimeOffset.FromUnixTimeSeconds 1800000000L)
+            "The sign-in's time, not the token's"
+    | other -> failtestf "A complete approval is read: %A" other
+
+    let unverified = PresentedApproval.Unusable ApprovalProblem.Unverified
+
+    for claims, name in
+        [
+            yield!
+                [ "azp"; "sub"; "typ"; "nonce"; "iat"; "auth_time" ]
+                |> List.map (fun name -> without name, "no " + name)
+            yield Claim("azp", "claimgrind-cli") :: without "azp", "another client"
+            yield Claim("typ", "Bearer") :: without "typ", "an access token"
+            yield Claim("nonce", "another") :: complete, "two fingerprints"
+        ] do
+        Expect.equal (read claims) unverified name
+
+    let unproven = PresentedApproval.Unusable ApprovalProblem.SecondFactorMissing
+    Expect.equal (read (without "amr")) unproven "No method"
+
+    Expect.equal
+        (read (Claim("amr", "recovery") :: without "amr"))
+        unproven
+        "The operator's one-time code approves nothing"
+
 let private middlewareConfiguration () =
     {
         Issuer = Uri("https://issuer.example.test/realms/claimgrind")
@@ -182,6 +240,9 @@ let private middlewareConfiguration () =
         ClientSecret = "synthetic-secret"
         ApiAudience = "claimgrind-api"
         CliClientId = "claimgrind-cli"
+        CliApprovalClientId = "claimgrind-cli-approval"
+        WebApprovalClientId = "claimgrind-web-approval"
+        WebApprovalClientSecret = "synthetic"
         AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
         ServiceClientIds = Set.singleton "service"
     }
@@ -199,6 +260,22 @@ let private middlewarePolicy () =
         provider
             .GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
             .Get(AuthMiddleware.BearerScheme)
+
+    let approval =
+        provider
+            .GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(AuthMiddleware.ApprovalScheme)
+
+    Expect.equal approval.Audience "claimgrind-cli-approval" "An approval has its own audience"
+
+    Expect.equal
+        approval.TokenValidationParameters.ValidAudience
+        "claimgrind-cli-approval"
+        "and no other is accepted"
+
+    Expect.isTrue
+        (obj.ReferenceEquals(bearer.ConfigurationManager, approval.ConfigurationManager))
+        "Approvals and access tokens are checked with the same keys"
 
     let oidc =
         provider
@@ -922,6 +999,7 @@ let tests =
             testCase "human and service principals remain distinct" principalIdentity
             testCase "metadata pins issuer and secure endpoints" metadataValidation
             testCase "bearer principal uses explicit client classification" accessTokenIdentity
+            testCase "an approval needs every claim of its own sign-in" approvingSignIn
             testCase "verified provider email needs a unique boolean claim" emailHintVerification
             testCase "middleware pins OIDC and JWT validation policy" middlewarePolicy
             testCaseTask

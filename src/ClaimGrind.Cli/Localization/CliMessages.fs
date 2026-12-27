@@ -222,6 +222,9 @@ type CliMessage =
     | [<MessageKey("cli.help.schema")>] HelpSchema
     | [<MessageKey("cli.help.version")>] HelpVersion
     | [<MessageKey("cli.browserOpenManually")>] BrowserOpenManually of url: string
+    | [<MessageKey("cli.approvalSignIn")>] ApprovalSignIn of request: string
+    | [<MessageKey("cli.readApprovalSignIn")>] ReadApprovalSignIn of request: string
+    | [<MessageKey("cli.approvalOutsideBatch")>] ApprovalOutsideBatch of command: string
     | [<MessageKey("cli.callbackAccepted")>] CallbackAccepted
     | [<MessageKey("cli.callbackRefused")>] CallbackRefused
     | [<MessageKey("cli.beforeDispatchFailure")>] BeforeDispatchFailure

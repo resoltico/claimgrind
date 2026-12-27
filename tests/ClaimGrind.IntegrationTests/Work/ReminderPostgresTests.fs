@@ -70,7 +70,7 @@ let private deadlineKinds database =
                         plan)
                 |> Option.defaultValue plan
 
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (reminder database.Fixture operation "reminder.create" None fields)
                 token
@@ -81,7 +81,7 @@ let private deadlineKinds database =
         accepted deadline |> ignore
 
         let! completed =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (reminder
                     database.Fixture
@@ -158,7 +158,7 @@ let private deadlineKinds database =
         acceptedPeople steward
 
         let! voided =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (request
                     database.Fixture
@@ -176,7 +176,7 @@ let private deadlineKinds database =
         accepted voided |> ignore
 
         let! erased =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (request database.Fixture 705 "synthetic-a" 2L "case.erase" Map.empty)
                 token
@@ -212,7 +212,7 @@ let private dates database =
 
         for operation, date in [ 100, "0001-01-01"; 101, "9999-12-31" ] do
             let! created =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     actor
                     (reminder
                         (database.Fixture)
@@ -251,7 +251,7 @@ let private dates database =
         let today = (read current).Work.Basis.BusinessDate
 
         let! dueToday =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (reminder
                     (database.Fixture)
@@ -344,7 +344,7 @@ let private dates database =
                     (SubmissionValue.Text "DEADLINE")
 
             let! earlier =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     actor
                     (reminder database.Fixture operation "reminder.create" None values)
                     token
@@ -438,7 +438,7 @@ let private dates database =
             "Read-time due classification never appends synthetic ledger events"
 
         let! cancelledToday =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (reminder
                     (database.Fixture)
@@ -451,7 +451,7 @@ let private dates database =
         accepted cancelledToday |> ignore
 
         let! cancelled =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (reminder
                     (database.Fixture)
@@ -472,7 +472,7 @@ let private dates database =
                 registration
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -488,7 +488,7 @@ let private dates database =
         accepted opened |> ignore
 
         let! planned =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "reminder.create"
@@ -616,7 +616,7 @@ let private atomicRollback database =
         let! actor = populated database
 
         let! initial =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (reminder
                     (database.Fixture)
@@ -649,7 +649,7 @@ let private atomicRollback database =
                     ("Replacement action")
                     ("2027-01-02"))
 
-        let! failed = Service.executeSubmission actor operation token
+        let! failed = ApprovedService.executeSubmission actor operation token
 
         match failed.Outcome with
         | ExecuteResult.Failed _ -> ()
@@ -692,7 +692,7 @@ let private atomicRollback database =
                 "DROP TRIGGER inject_reminder_failure ON claimgrind.reminders; DROP FUNCTION claimgrind.inject_reminder_failure()"
                 [||]
 
-        let! acceptedPair = Service.executeSubmission actor operation token
+        let! acceptedPair = ApprovedService.executeSubmission actor operation token
         let receipt = accepted acceptedPair
 
         match receipt.Subject with
@@ -708,7 +708,7 @@ let private atomicRollback database =
                 "Positive control accepts one fixed correlated pair"
         | other -> failtestf "Expected compound receipt: %A" other
 
-        let! replay = Service.executeSubmission actor operation token
+        let! replay = ApprovedService.executeSubmission actor operation token
 
         match replay.Outcome with
         | ExecuteResult.AlreadyAccepted replay ->
@@ -724,7 +724,7 @@ let private causalEffect database =
         let! actor = populated database
 
         let! planned =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (reminder
                     (database.Fixture)
@@ -739,7 +739,7 @@ let private causalEffect database =
         accepted planned |> ignore
 
         let! completed =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (reminder
                     (database.Fixture)
@@ -793,7 +793,7 @@ let private causalParent database =
         let! actor = populated database
 
         let! other =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -809,7 +809,7 @@ let private causalParent database =
         let other = accepted other |> caseReceipt
 
         let! planned =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (reminder
                     (database.Fixture)
@@ -850,7 +850,7 @@ let private causalRevision database =
         let! actor = populated database
 
         let! planned =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (reminder
                     (database.Fixture)
@@ -865,7 +865,7 @@ let private causalRevision database =
         accepted planned |> ignore
 
         let! completed =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (reminder
                     (database.Fixture)
@@ -909,7 +909,7 @@ let private projectionRepair database =
         let! actor = populated database
 
         let! planned =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (reminder
                     (database.Fixture)
@@ -1030,7 +1030,7 @@ let private casePageOwners database =
         let! actor = populated database
 
         let! updated =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "work.update"
@@ -1047,7 +1047,7 @@ let private casePageOwners database =
         accepted updated |> ignore
 
         let! planned =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (reminder
                     (database.Fixture)
@@ -1153,7 +1153,7 @@ let private currentLookup database =
                 602, "reminder.cancel", Some(id database.Fixture 600, 2L), Map.empty
             ] do
             let! result =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     actor
                     (reminder database.Fixture operation taskName selected values)
                     token
@@ -1176,7 +1176,7 @@ let private currentLookup database =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (actor) submission (token)
+                return! ApprovedService.executeSubmission (actor) submission (token)
             })
 
         acceptedPeople registered
@@ -1246,7 +1246,7 @@ let private currentLookup database =
                 "ReadCase never discloses earlier reminder payloads."
 
         let! other =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -1262,7 +1262,7 @@ let private currentLookup database =
         accepted other |> ignore
 
         let! planned =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "reminder.create"

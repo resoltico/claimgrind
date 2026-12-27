@@ -442,6 +442,11 @@
       "target": null
     },
     {
+      "code": "APPROVAL_REQUIRED",
+      "action": "Approve",
+      "target": null
+    },
+    {
       "code": "REGISTER_MAINTENANCE",
       "action": "ReadCurrent",
       "target": null

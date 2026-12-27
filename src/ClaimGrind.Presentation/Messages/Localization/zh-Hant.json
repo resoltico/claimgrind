@@ -74,6 +74,16 @@
     "source": "819e0906065e",
     "machineMade": true
   },
+  "notice.approvalNeeded": {
+    "text": "此更改需要您核准：您將重新登入，僅核准此請求。",
+    "source": "15ff84d34f97",
+    "machineMade": true
+  },
+  "notice.readApprovalNeeded": {
+    "text": "讀取此內容需要您的核准：您重新登入以核准，然後可以在有限的時間內繼續讀取。",
+    "source": "8841bac35cba",
+    "machineMade": true
+  },
   "notice.changesOwnSignInIdentity": {
     "text": "日後使用目前的身分登入時，將無法開啟此帳戶。",
     "source": "cb71619ca387",
@@ -617,6 +627,11 @@
   "diagnostic.REGISTER_MAINTENANCE": {
     "text": "因維護暫停更改。您仍可查看案件並檢查此前的更改。",
     "source": "432576d29a33",
+    "machineMade": true
+  },
+  "diagnostic.APPROVAL_REQUIRED": {
+    "text": "請重新登入以核准此請求。核准僅對其所針對的那一個請求有效，且僅在幾分鐘內有效。",
+    "source": "e676bac9bf59",
     "machineMade": true
   },
   "diagnostic.REMINDER_ID_REQUIRED": {

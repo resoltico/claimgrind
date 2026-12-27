@@ -78,7 +78,8 @@ module internal HostPaths =
     let login = route authRoutes["login"] "auth.login"
     let signInCallback = route authRoutes["signInCallback"] "auth.callback"
     let signOutCallback = route authRoutes["signOutCallback"] "auth.signout"
-    let authentication = [ login; signInCallback; signOutCallback ]
+    let approvalCallback = route authRoutes["approvalCallback"] "auth.approval"
+    let authentication = [ login; signInCallback; signOutCallback; approvalCallback ]
 
     let all = (health |> List.map _.Route) @ authentication
 

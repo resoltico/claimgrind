@@ -57,7 +57,7 @@ let private freshness (database: PostgresFixture.Database) =
         let! admin = caseWorker database.Fixture
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 admin
                 (((request
                     (database.Fixture)
@@ -93,7 +93,7 @@ let private freshness (database: PostgresFixture.Database) =
                                 ClaimGrind.TestSupport.DomainInputs.actorProfile
                             ))
 
-                    return! Service.executeSubmission (admin) submission (token)
+                    return! ApprovedService.executeSubmission (admin) submission (token)
                 })
 
             acceptedPeople added
@@ -151,7 +151,7 @@ let private freshness (database: PostgresFixture.Database) =
             "An absent actor does not become a NULL pseudo-actor"
 
         let! planned =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 admin
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "reminder.create"
@@ -221,7 +221,7 @@ let private freshness (database: PostgresFixture.Database) =
                         "people.disable"
                         (Map.empty)
 
-                return! Service.executeSubmission (admin) submission (token)
+                return! ApprovedService.executeSubmission (admin) submission (token)
             })
 
         acceptedPeople disabled

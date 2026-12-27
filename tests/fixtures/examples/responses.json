@@ -1888,6 +1888,22 @@
       "valid": true
     },
     {
+      "name": "approval.start-response-0",
+      "endpoint": "approval.start",
+      "value": {
+        "outcome": {
+          "kind": "SUCCEEDED",
+          "data": {
+            "location": "https://issuer.example.test/authorize"
+          },
+          "view": {
+            "regions": []
+          }
+        }
+      },
+      "valid": true
+    },
+    {
       "name": "session.logout-response-0",
       "endpoint": "session.logout",
       "value": {

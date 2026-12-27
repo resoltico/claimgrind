@@ -21,7 +21,9 @@ let private read =
     | other -> failtestf "Expected a readable timeline: %A" other
 
 let private execute owner input =
-    task { let! reply = Service.executeSubmission owner input token in return accepted reply }
+    task {
+        let! reply = ApprovedService.executeSubmission owner input token in return accepted reply
+    }
 
 [<Tests>]
 let tests =

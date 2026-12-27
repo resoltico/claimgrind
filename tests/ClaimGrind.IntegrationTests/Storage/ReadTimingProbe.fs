@@ -45,7 +45,7 @@ let tests =
 
                 for index in 1..128 do
                     let! reply =
-                        Service.executeSubmission
+                        ApprovedService.executeSubmission
                             actor
                             (((request
                                 (database.Fixture)

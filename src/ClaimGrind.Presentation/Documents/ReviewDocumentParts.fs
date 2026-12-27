@@ -160,6 +160,13 @@ module internal ReviewDocumentParts =
                             else
                                 NoticeTone.Warning
                     }
+                if review.RequiresApproval then
+                    {
+                        MessageId = "notice.approvalNeeded"
+                        Arguments = Map.empty
+                        Reason = None
+                        Tone = NoticeTone.Info
+                    }
                 for fact in review.ReviewFacts do
                     match fact with
                     | ReviewFact.PaymentsNeedReview ->

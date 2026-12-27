@@ -19,6 +19,7 @@ module internal CliProfile =
             CliSetting.ServiceUrl, "serviceUrl"
             CliSetting.Issuer, "issuer"
             CliSetting.ClientId, "clientId"
+            CliSetting.ApprovalClientId, "approvalClientId"
             CliSetting.AuthMode, "authMode"
             CliSetting.Language, "language"
             CliSetting.DisplayLocale, "displayLocale"

@@ -41,7 +41,10 @@ const pushed = authorization.searchParams.has("request_uri");
 const mode = process.env.CLAIMGRIND_CLI_TEST_AUTH_MODE;
 const credentialsFile = process.env.CLAIMGRIND_CLI_TEST_CREDENTIALS_FILE;
 const issuerText = process.env.CLAIMGRIND_CLI_TEST_ISSUER;
-const publicClientId = process.env.CLAIMGRIND_CLI_TEST_PUBLIC_CLIENT_ID;
+const clientIds = [
+  process.env.CLAIMGRIND_CLI_TEST_PUBLIC_CLIENT_ID,
+  process.env.CLAIMGRIND_CLI_TEST_APPROVAL_CLIENT_ID,
+].filter(Boolean);
 let currentStage = "start";
 const progress = (stage) => {
   currentStage = stage;
@@ -62,7 +65,7 @@ if (
   authorization.protocol !== "https:" ||
   authorization.origin !== issuer.origin ||
   authorization.pathname !== `${issuer.pathname}/protocol/openid-connect/auth` ||
-  authorization.searchParams.get("client_id") !== publicClientId ||
+  !clientIds.includes(authorization.searchParams.get("client_id")) ||
   (!pushed &&
     (redirect === undefined ||
       !callbackAddress(redirect) ||

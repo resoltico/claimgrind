@@ -59,7 +59,7 @@ let tests =
 
             for index in 0..1 do
                 let opened =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         (core adminPrincipal)
                         ((ClaimGrind.TestSupport.Submissions.createRaw
                             "case.open"
@@ -95,7 +95,11 @@ let tests =
                             "people.register"
                             (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.actorProfile))
 
-                    return! Service.executeSubmission (admin) submission (CancellationToken.None)
+                    return!
+                        ApprovedService.executeSubmission
+                            (admin)
+                            submission
+                            (CancellationToken.None)
                 })
                 |> fun pending -> pending.GetAwaiter().GetResult()
 
@@ -285,7 +289,7 @@ let tests =
             let reminderId = operationId 20
 
             let created =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     (core adminPrincipal)
                     ((ClaimGrind.TestSupport.Submissions.createRaw)
                         "reminder.create"

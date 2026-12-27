@@ -55,7 +55,7 @@ let private submit database owner number principal taskName values =
         let! submission =
             personSubmission fixture.Store (id fixture number) principal None taskName values
 
-        let! reply = Service.executeSubmission owner submission token
+        let! reply = ApprovedService.executeSubmission owner submission token
         acceptedPeople reply
     }
 

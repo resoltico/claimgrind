@@ -190,7 +190,7 @@ let private currentProfileGuard (database: PostgresFixture.Database) =
                         taskName
                         values
 
-                let! reply = Service.executeSubmission owner input token
+                let! reply = ApprovedService.executeSubmission owner input token
                 accepted reply |> ignore
             }
 

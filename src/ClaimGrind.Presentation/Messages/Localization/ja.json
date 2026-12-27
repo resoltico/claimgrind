@@ -74,6 +74,16 @@
     "source": "819e0906065e",
     "machineMade": true
   },
+  "notice.approvalNeeded": {
+    "text": "この変更には承認が必要です。もう一度サインインして、この要求だけを承認します。",
+    "source": "15ff84d34f97",
+    "machineMade": true
+  },
+  "notice.readApprovalNeeded": {
+    "text": "これを読むにはあなたの承認が必要です。再度サインインして承認すると、限られた時間だけ読み続けることができます。",
+    "source": "8841bac35cba",
+    "machineMade": true
+  },
   "notice.changesOwnSignInIdentity": {
     "text": "現在の ID でサインインしても、このアカウントは開けなくなります。",
     "source": "cb71619ca387",
@@ -617,6 +627,11 @@
   "diagnostic.REGISTER_MAINTENANCE": {
     "text": "保守のため変更を停止しています。案件の閲覧と以前の変更の確認は引き続き行えます。",
     "source": "432576d29a33",
+    "machineMade": true
+  },
+  "diagnostic.APPROVAL_REQUIRED": {
+    "text": "この要求を承認するには、もう一度サインインしてください。承認は、その対象となった要求にのみ、数分間だけ有効です。",
+    "source": "e676bac9bf59",
     "machineMade": true
   },
   "diagnostic.REMINDER_ID_REQUIRED": {

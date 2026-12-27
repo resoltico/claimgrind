@@ -27,7 +27,7 @@ let private people fixture number target taskName values =
 
 let private execute service input =
     task {
-        let! reply = Service.executeSubmission service input token
+        let! reply = ApprovedService.executeSubmission service input token
 
         return
             match reply.Outcome with

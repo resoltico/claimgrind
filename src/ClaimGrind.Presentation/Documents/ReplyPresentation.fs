@@ -11,6 +11,8 @@ type RecommendedAction =
     | AskForAccess
     | ReviewLatest
     | RefreshPrecondition
+    /// Sign in again for this one request.
+    | Approve
     | NoneRequired
 
 [<RequireQualifiedAccess>]
@@ -68,6 +70,7 @@ module Refusals =
         | Refusal.RegisterMaintenance
         | Refusal.InvalidCursor
         | Refusal.TraversalChanged -> RecommendedAction.ReadCurrent
+        | Refusal.ApprovalRequired -> RecommendedAction.Approve
         | Refusal.OperationClockUnavailable _
         | Refusal.IdempotencyConflict -> RecommendedAction.StopAndInvestigate
         | Refusal.AttachmentPreviewUnavailable
@@ -102,6 +105,8 @@ module RecommendedAction =
         | AskForAccess -> Some "notice.next.askAccess"
         | ReviewLatest -> Some "notice.next.reviewLatest"
         | RefreshPrecondition -> Some "notice.next.refreshPrecondition"
+        // The refusal itself says what to do.
+        | Approve
         | NoneRequired -> None
 
     let properties action =
@@ -114,6 +119,7 @@ module RecommendedAction =
             | StopAndInvestigate
             | AskForAccess
             | RefreshPrecondition
+            | Approve
             | NoneRequired -> false
 
         {|
@@ -123,6 +129,7 @@ module RecommendedAction =
                 action = ReadCurrent || action = ReviewLatest || action = RefreshPrecondition
             CorrectsInput = action = CorrectInput
             RequestsAccess = action = AskForAccess
+            RequestsApproval = action = Approve
         |}
 
 [<AutoOpen>]

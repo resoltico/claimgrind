@@ -24,7 +24,7 @@ let internal cases fixture (actor: ServiceContext) =
     task {
         for n, reference in [ 10, "Case-c"; 11, "case-A"; 12, "CASE-B" ] do
             let! result =
-                (Service.executeSubmission
+                (ApprovedService.executeSubmission
                     actor
                     (((openRequest fixture n reference)))
                     (CancellationToken.None))
@@ -63,7 +63,8 @@ let internal reader fixture (admin: ServiceContext) =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (admin) submission ((CancellationToken.None))
+                return!
+                    ApprovedService.executeSubmission (admin) submission ((CancellationToken.None))
             }))
 
         acceptedPeople registered
@@ -86,7 +87,7 @@ let internal reader fixture (admin: ServiceContext) =
 let internal createHistory fixture (actor: ServiceContext) =
     task {
         let! opened =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((openRequest fixture 10 "HISTORY-1")))
                 (CancellationToken.None))
@@ -100,7 +101,7 @@ let internal createHistory fixture (actor: ServiceContext) =
                     (registration))
 
             let! amended =
-                (Service.executeSubmission
+                (ApprovedService.executeSubmission
                     actor
                     (((request
                         (fixture)
@@ -138,7 +139,11 @@ let internal registerActors fixture (actor: ServiceContext) =
                                 ClaimGrind.TestSupport.DomainInputs.actorProfile
                             ))
 
-                    return! Service.executeSubmission (actor) submission ((CancellationToken.None))
+                    return!
+                        ApprovedService.executeSubmission
+                            (actor)
+                            submission
+                            ((CancellationToken.None))
                 }))
 
             acceptedPeople registered
@@ -152,7 +157,7 @@ let internal differentHistoryResource
     =
     task {
         let! other =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((openRequest fixture 13 "OTHER")))
                 (CancellationToken.None))
@@ -181,7 +186,7 @@ let internal appendHistory fixture (actor: ServiceContext) =
                     "case.reopen", CaseTransitionInputs.reopened
 
             let! result =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     actor
                     (request fixture (20 + int revision) "LONG-HISTORY" revision taskName inputs)
                     CancellationToken.None

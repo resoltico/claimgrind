@@ -33,7 +33,7 @@ let private seeded database =
         let! actor = populated database
 
         let! work =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "work.update"
@@ -67,7 +67,7 @@ let private seeded database =
                     ("Request the report")
                     ("2027-12-31"))
 
-        let! reminder = Service.executeSubmission actor reminderRequest token
+        let! reminder = ApprovedService.executeSubmission actor reminderRequest token
 
         accepted reminder |> ignore
 
@@ -243,7 +243,7 @@ let private erasedIdentity database =
         | _ -> failtestf "Erasure grant refused: %A" permission
 
         let! erased =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request (database.Fixture) (103) ("synthetic-a") (1L) "case.erase" (Map.empty))))
                 token

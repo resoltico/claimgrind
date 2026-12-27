@@ -129,7 +129,7 @@ let private initialization (database: PostgresFixture.Database) =
         | other -> failtestf "Active owner required: %A" other
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 service
                 (ClaimGrind.TestSupport.Submissions.createRaw
                     "case.open"
@@ -164,7 +164,7 @@ let private initialization (database: PostgresFixture.Database) =
                 "people.eraseProfile"
                 Map.empty
 
-        let! erased = Service.executeSubmission service erase token
+        let! erased = ApprovedService.executeSubmission service erase token
         acceptedPeople erased
 
         let! reopened =

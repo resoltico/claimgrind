@@ -66,10 +66,10 @@ let private casePairs (database: PostgresFixture.Database) =
             ]
 
         for same, left, right in cases do
-            let! first = Service.executeSubmission actor ((left)) token
+            let! first = ApprovedService.executeSubmission actor ((left)) token
             let receipt = accepted first
             let! before = verified database
-            let! replay = Service.executeSubmission actor ((right)) token
+            let! replay = ApprovedService.executeSubmission actor ((right)) token
 
             if same then
                 expectReceipt (replayReceipt replay) receipt "Equivalent amounts/references replay"
@@ -96,7 +96,7 @@ let private peoplePairs (database: PostgresFixture.Database) =
     task {
         let! actor = caseWorker database.Fixture
         let input = opening database.Fixture 9310 "Canonical-Reference" "10.50" "Claimant"
-        let! opened = Service.executeSubmission actor ((input)) token
+        let! opened = ApprovedService.executeSubmission actor ((input)) token
         let parent = accepted opened |> caseReceipt
 
         let target =
@@ -114,7 +114,7 @@ let private peoplePairs (database: PostgresFixture.Database) =
                         "people.register"
                         (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.actorProfile))
 
-                return! Service.executeSubmission (actor) submission (token)
+                return! ApprovedService.executeSubmission (actor) submission (token)
             })
 
         acceptedPeople registered
@@ -144,10 +144,10 @@ let private peoplePairs (database: PostgresFixture.Database) =
                         grant ((CaseReference.format parent.Reference).ToLowerInvariant())
                     ))
 
-            let! first = Service.executeSubmission actor ((left)) token
+            let! first = ApprovedService.executeSubmission actor ((left)) token
             let receipt = accepted first
             let! before = verified database
-            let! replay = Service.executeSubmission actor ((right)) token
+            let! replay = ApprovedService.executeSubmission actor ((right)) token
 
             expectReceipt
                 (replayReceipt replay)
@@ -182,7 +182,7 @@ let private disclosureAndErasure (database: PostgresFixture.Database) =
         let right = opening database.Fixture 9340 "Canonical-private" "10.5" "Claimant"
         let unequal = opening database.Fixture 9340 "Canonical-private" "11" "Claimant"
 
-        let! first = (Service.executeSubmission actor ((left)) (token))
+        let! first = (ApprovedService.executeSubmission actor ((left)) (token))
 
         accepted first |> ignore
 
@@ -203,15 +203,15 @@ let private disclosureAndErasure (database: PostgresFixture.Database) =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (actor) submission ((token))
+                return! ApprovedService.executeSubmission (actor) submission ((token))
             }))
 
         acceptedPeople registered
         let other = core database.Fixture outsider
 
-        let! hiddenEqual = (Service.executeSubmission other ((right)) (token))
+        let! hiddenEqual = (ApprovedService.executeSubmission other ((right)) (token))
 
-        let! hiddenDifferent = (Service.executeSubmission other ((unequal)) (token))
+        let! hiddenDifferent = (ApprovedService.executeSubmission other ((unequal)) (token))
 
         Expect.equal
             hiddenEqual.Outcome
@@ -239,7 +239,7 @@ let private disclosureAndErasure (database: PostgresFixture.Database) =
         acceptedPeople stewardship
 
         let! erased =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -253,7 +253,7 @@ let private disclosureAndErasure (database: PostgresFixture.Database) =
         accepted erased |> ignore
         let! before = verified database
 
-        let! retry = (Service.executeSubmission actor ((right)) (token))
+        let! retry = (ApprovedService.executeSubmission actor ((right)) (token))
 
         Expect.equal
             retry.Outcome
@@ -277,7 +277,7 @@ let private submissionMaps (database: PostgresFixture.Database) =
 
         let opening = opening database.Fixture 9400 "Map-Replay" "10.50" "Claimant"
 
-        let! opened = Service.executeSubmission actor opening token
+        let! opened = ApprovedService.executeSubmission actor opening token
         let parent = accepted opened |> caseReceipt
         let operation = (id database.Fixture 9401).ToString("D")
 
@@ -292,7 +292,7 @@ let private submissionMaps (database: PostgresFixture.Database) =
             raw "\"field:policyNumber\":\"PN-1\",\"field:insurerClaimReference\":\"Changed\""
             |> decode
 
-        let! result = Service.executeSubmission actor first token
+        let! result = ApprovedService.executeSubmission actor first token
         let receipt = accepted result
         let! before = verified database
 
@@ -300,7 +300,7 @@ let private submissionMaps (database: PostgresFixture.Database) =
             raw "\"field:insurerClaimReference\":\"Changed\",\"field:policyNumber\":\"PN-1\""
             |> decode
 
-        let! replay = Service.executeSubmission actor reordered token
+        let! replay = ApprovedService.executeSubmission actor reordered token
 
         expectReceipt
             (replayReceipt replay)
@@ -308,7 +308,7 @@ let private submissionMaps (database: PostgresFixture.Database) =
             "Map member order does not change accepted identity"
 
         let! conflict =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (raw "\"field:insurerClaimReference\":\"Changed\",\"field:policyNumber\":\"PN-2\""
                  |> decode)
@@ -346,7 +346,7 @@ let private submissionMaps (database: PostgresFixture.Database) =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! registered = Service.executeSubmission actor ((command)) token
+        let! registered = ApprovedService.executeSubmission actor ((command)) token
 
         acceptedPeople registered
 
@@ -361,9 +361,9 @@ let private submissionMaps (database: PostgresFixture.Database) =
                 (selected.ToString("D"))
             |> decode
 
-        let! disabled = Service.executeSubmission actor disable token
+        let! disabled = ApprovedService.executeSubmission actor disable token
         let receipt = accepted disabled
-        let! repeated = Service.executeSubmission actor disable token
+        let! repeated = ApprovedService.executeSubmission actor disable token
 
         expectReceipt
             (replayReceipt repeated)

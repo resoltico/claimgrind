@@ -306,7 +306,7 @@ host(http("case.list", {"private-canary": 1}), 400, "INPUT_INVALID", problem=bod
 note("API-3 declared and chunked request bounds, BYTE-1 HTTP lexical controls")
 
 for endpoint, allowed in (
-    ("case.get", "POST"), ("session", "GET"), ("session.logout", "POST"), ("export", "POST"),
+    ("case.get", "POST"), ("session", "GET"), ("session.logout", "POST"), ("approval.start", "POST"), ("export", "POST"),
     ("attachment.upload", "POST"), ("attachment.download", "POST"), ("attachment.preview", "POST"),
     ("/health/live", "GET"), ("/health/ready", "GET"),
     ("/attachment-preview/viewer", "GET, HEAD"),

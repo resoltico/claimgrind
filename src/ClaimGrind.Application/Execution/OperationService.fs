@@ -126,17 +126,63 @@ module internal OperationService =
             | _ -> return Ok refusal, None
         }
 
+    let private requesterId plan =
+        match plan.Frame.Header.Authority with
+        | Authority.Actor id -> ActorId.value id
+        | Authority.Operator -> invalidOp "A command of the host has no requester."
+
+    /// Refuses a plan that lacks the approval it needs. The fingerprint is computed from the request
+    /// that the plan records, never taken from the caller.
+    let private approved (services: ServiceContext) (tx: WriteTx) operation binding inputs plan =
+        if not plan.Frame.Declaration.RequiresApproval then
+            Ok plan
+        else
+            let fingerprint =
+                ApprovalFingerprint.ofRequest
+                    services.InstallationId
+                    services.Principal
+                    operation
+                    plan.Frame.Declaration.Id
+                    binding
+                    inputs
+
+            let refuse problem =
+                Error(ExecutionStop.Unapproved(requesterId plan, problem))
+
+            match services.Approval with
+            | PresentedApproval.Missing -> refuse None
+            | PresentedApproval.Unusable problem -> refuse (Some problem)
+            | PresentedApproval.Verified approval ->
+                match Approvals.problem services.Principal tx.ObservedAt fingerprint approval with
+                | None -> Ok plan
+                | problem -> refuse problem
+
+    /// The only source of a plan that can be committed. The approval is checked last: a repeated
+    /// request needs none, and a request refused for another reason never asks for one.
     let private decide services (tx: WriteTx) selected operation binding inputs verified =
         task {
             let! decisionContext = context services tx true
 
-            match!
-                Engine.prepare tx tx.Head decisionContext selected operation binding inputs verified
-            with
-            | Ok(PreparedDecision.Opening(frame, facts)) ->
-                return! Engine.acceptOpening tx frame facts
-            | Ok(PreparedDecision.Ordinary(plan, _)) -> return Ok plan
-            | Error stop -> return Error stop
+            let! plan =
+                task {
+                    match!
+                        Engine.prepare
+                            tx
+                            tx.Head
+                            decisionContext
+                            selected
+                            operation
+                            binding
+                            inputs
+                            verified
+                    with
+                    | Ok(PreparedDecision.Opening(frame, facts)) ->
+                        return! Engine.acceptOpening tx frame facts
+                    | Ok(PreparedDecision.Ordinary(plan, _)) -> return Ok plan
+                    | Error stop -> return Error stop
+                }
+
+            return plan |> Result.bind (approved services tx operation binding inputs)
         }
 
     let private inTransaction
@@ -152,6 +198,7 @@ module internal OperationService =
 
             match proposed with
             | Error(ExecutionStop.Refused refusal) -> return Verdict.Refuse refusal
+            | Error(ExecutionStop.Unapproved _) -> return Verdict.Refuse Refusal.ApprovalRequired
             | Error(ExecutionStop.Failed fault) -> return Verdict.Fail fault
             | Error(ExecutionStop.AlreadyAccepted record) ->
                 let! receipt, _ = replayReceipt services tx record
@@ -204,6 +251,8 @@ module internal OperationService =
                 return
                     (explained |> Result.map Outcome.Rejected |> Result.defaultWith Outcome.Failed),
                     disclosure
+            | Error(ExecutionStop.Unapproved _) ->
+                return Outcome.Rejected Refusal.ApprovalRequired, None
             | Error(ExecutionStop.Failed fault) -> return Outcome.Failed fault, None
             | Error(ExecutionStop.AlreadyAccepted record) ->
                 let! receipt, disclosure = replayReceipt services tx record
@@ -457,26 +506,75 @@ module internal OperationService =
         | _ -> Error AttachmentInputs.AttachmentLengthProblem.Invalid
 
     let private settle (services: ServiceContext) token selected operation binding inputs verified =
-        services.Store.Write
-            {
-                RequiresEncryption = true
-                Requester = services.RequesterResolved
-                CancellationToken = token
-                Work =
-                    fun tx ->
-                        task {
-                            match!
-                                decide services tx selected operation binding inputs verified
-                            with
-                            | Error(ExecutionStop.Refused refusal) -> return Verdict.Refuse refusal
-                            | Error(ExecutionStop.Failed fault) -> return Verdict.Fail fault
-                            | Error(ExecutionStop.AlreadyAccepted _) -> return Verdict.Replay()
-                            | Ok plan ->
-                                match! Engine.commit tx plan with
-                                | Ok _ -> return Verdict.Proceed()
-                                | Error fault -> return Verdict.Fail fault
-                        }
-            }
+        task {
+            // The transaction may run again, so what its last run observed is reported after it ends.
+            let observed = ref None
+
+            let observe event requester problem =
+                observed.Value <-
+                    Some(
+                        event,
+                        SecurityEventDetail.Approval(
+                            ApprovedRequest.Change(
+                                OperationId.value operation,
+                                (Task.declaration selected).Id
+                            ),
+                            requester,
+                            problem
+                        )
+                    )
+
+            let! result =
+                services.Store.Write
+                    {
+                        RequiresEncryption = true
+                        Requester = services.RequesterResolved
+                        CancellationToken = token
+                        Work =
+                            fun tx ->
+                                task {
+                                    observed.Value <- None
+
+                                    match!
+                                        decide
+                                            services
+                                            tx
+                                            selected
+                                            operation
+                                            binding
+                                            inputs
+                                            verified
+                                    with
+                                    | Error(ExecutionStop.Refused refusal) ->
+                                        return Verdict.Refuse refusal
+                                    | Error(ExecutionStop.Unapproved(requester, problem)) ->
+                                        if problem.IsSome then
+                                            observe SecurityEvent.ApprovalRefused requester problem
+
+                                        return Verdict.Refuse Refusal.ApprovalRequired
+                                    | Error(ExecutionStop.Failed fault) -> return Verdict.Fail fault
+                                    | Error(ExecutionStop.AlreadyAccepted _) ->
+                                        return Verdict.Replay()
+                                    | Ok plan ->
+                                        match! Engine.commit tx plan with
+                                        | Ok _ ->
+                                            if plan.Frame.Declaration.RequiresApproval then
+                                                observe
+                                                    SecurityEvent.ApprovalUsed
+                                                    (requesterId plan)
+                                                    None
+
+                                            return Verdict.Proceed()
+                                        | Error fault -> return Verdict.Fail fault
+                                }
+                    }
+
+            match result, observed.Value with
+            | Ok _, Some(event, detail) -> SecurityEvents.reportWith event [ detail ]
+            | _ -> ()
+
+            return result
+        }
 
     let private releaseReceipt (services: ServiceContext) operation replayed token =
         task {
