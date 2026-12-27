@@ -49,9 +49,19 @@
     "source": "bbb46788e17a",
     "machineMade": true
   },
+  "task.people.endAccess.label": {
+    "text": "إنهاء الوصول الحالي",
+    "source": "c6d30bd2af58",
+    "machineMade": true
+  },
   "task.people.recoverOwner.meaning": {
     "text": "استعد صلاحيات مالك التثبيت لحساب أو سجّل مالكًا جديدًا.",
     "source": "ba92124f89ac",
+    "machineMade": true
+  },
+  "task.people.endAccess.meaning": {
+    "text": "إنهاء كل عمليات تسجيل الدخول الحالية لهذا الحساب. لا تتغير أدواره ولا حالة تمكينه.",
+    "source": "6279f1ab230f",
     "machineMade": true
   },
   "diagnostic.IDENTITY_RESERVED": {
@@ -6477,6 +6487,11 @@
   "task.people.recoverOwner.activity": {
     "text": "تمت استعادة وصول المالك",
     "source": "cc159abcf58d",
+    "machineMade": true
+  },
+  "task.people.endAccess.activity": {
+    "text": "تم إنهاء عمليات تسجيل الدخول السابقة للحساب",
+    "source": "881149ecbe99",
     "machineMade": true
   },
   "label.accountName": {

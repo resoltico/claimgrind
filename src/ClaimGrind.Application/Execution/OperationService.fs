@@ -885,3 +885,12 @@ module internal OperationService =
             operation
             binding
             inputs
+
+    let internal endAccessInTransaction (services: ServiceContext) tx operation binding =
+        inTransaction
+            services
+            tx
+            ClaimGrind.Domain.Tasks.Registry.endAccess
+            operation
+            binding
+            InputMap.empty

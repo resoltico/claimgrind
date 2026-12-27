@@ -36,6 +36,7 @@ let run name synopsis arguments =
                     match command with
                     | Initialize _
                     | RecoverOwner _
+                    | EndAccess _
                     | RotateMasterKey _
                     | RotateEncryptionGeneration _
                     | Rebuild _

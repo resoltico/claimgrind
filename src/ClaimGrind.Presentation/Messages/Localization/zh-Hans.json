@@ -49,9 +49,19 @@
     "source": "bbb46788e17a",
     "machineMade": true
   },
+  "task.people.endAccess.label": {
+    "text": "结束当前访问",
+    "source": "c6d30bd2af58",
+    "machineMade": true
+  },
   "task.people.recoverOwner.meaning": {
     "text": "恢复用户账户的安装所有者权限，或注册新的所有者。",
     "source": "ba92124f89ac",
+    "machineMade": true
+  },
+  "task.people.endAccess.meaning": {
+    "text": "结束此账户目前的所有登录。其角色和启用状态保持不变。",
+    "source": "6279f1ab230f",
     "machineMade": true
   },
   "diagnostic.IDENTITY_RESERVED": {
@@ -6477,6 +6487,11 @@
   "task.people.recoverOwner.activity": {
     "text": "已恢复所有者访问权限",
     "source": "cc159abcf58d",
+    "machineMade": true
+  },
+  "task.people.endAccess.activity": {
+    "text": "已结束账户先前的登录",
+    "source": "881149ecbe99",
     "machineMade": true
   },
   "label.accountName": {

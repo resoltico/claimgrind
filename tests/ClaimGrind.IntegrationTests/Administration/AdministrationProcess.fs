@@ -206,6 +206,16 @@ let invokeWith configureExtra binary connectionFile dataKeyFile arguments expect
 
         use document = JsonDocument.Parse output
         Expect.equal document.RootElement.ValueKind JsonValueKind.Object "Object response"
+
+        match document.RootElement.TryGetProperty "fault" with
+        | true, fault when
+            List.contains
+                (fault.GetString())
+                [ "PERSON_NOT_FOUND"; "OWNER_RECOVERY_REFUSED"; "OWNER_RECOVERY_NAME_REQUIRED" ]
+            ->
+            Expect.equal errors "" "A refused request is not reported as a storage failure"
+        | _ -> ()
+
         return document.RootElement.Clone()
     }
 

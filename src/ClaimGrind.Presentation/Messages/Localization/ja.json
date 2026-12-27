@@ -49,9 +49,19 @@
     "source": "bbb46788e17a",
     "machineMade": true
   },
+  "task.people.endAccess.label": {
+    "text": "現在のアクセスを終了",
+    "source": "c6d30bd2af58",
+    "machineMade": true
+  },
   "task.people.recoverOwner.meaning": {
     "text": "人間のアカウントに設置環境所有者のアクセス権を復元するか、新しい所有者を登録します。",
     "source": "ba92124f89ac",
+    "machineMade": true
+  },
+  "task.people.endAccess.meaning": {
+    "text": "このアカウントの現在のサインインをすべて終了します。役割と有効かどうかは変わりません。",
+    "source": "6279f1ab230f",
     "machineMade": true
   },
   "diagnostic.IDENTITY_RESERVED": {
@@ -6477,6 +6487,11 @@
   "task.people.recoverOwner.activity": {
     "text": "所有者のアクセスを復旧しました",
     "source": "cc159abcf58d",
+    "machineMade": true
+  },
+  "task.people.endAccess.activity": {
+    "text": "アカウントの以前のサインインを終了しました",
+    "source": "881149ecbe99",
     "machineMade": true
   },
   "label.accountName": {

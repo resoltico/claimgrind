@@ -49,9 +49,19 @@
     "source": "bbb46788e17a",
     "machineMade": true
   },
+  "task.people.endAccess.label": {
+    "text": "Izbeigt pašreizējo piekļuvi",
+    "source": "c6d30bd2af58",
+    "machineMade": true
+  },
   "task.people.recoverOwner.meaning": {
     "text": "Atjaunojiet kontsi instalācijas īpašnieka piekļuvi vai reģistrējiet jaunu īpašnieku.",
     "source": "ba92124f89ac",
+    "machineMade": true
+  },
+  "task.people.endAccess.meaning": {
+    "text": "Izbeidziet visas šī konta pašreizējās pierakstīšanās. Tā lomas un tas, vai konts ir iespējots, nemainās.",
+    "source": "6279f1ab230f",
     "machineMade": true
   },
   "diagnostic.IDENTITY_RESERVED": {
@@ -6477,6 +6487,11 @@
   "task.people.recoverOwner.activity": {
     "text": "Atjaunota īpašnieka piekļuve",
     "source": "cc159abcf58d",
+    "machineMade": true
+  },
+  "task.people.endAccess.activity": {
+    "text": "Izbeigtas konta iepriekšējās pierakstīšanās",
+    "source": "881149ecbe99",
     "machineMade": true
   },
   "label.accountName": {

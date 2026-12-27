@@ -45,6 +45,9 @@ module Execution =
             | RecoverOwner input ->
                 let! result = administration.RecoverOwner(input, token)
                 return Replies.ownerRecovery result
+            | EndAccess selector ->
+                let! ended = administration.EndAccess(selector, token)
+                return Replies.accessEnded ended
             | RotateMasterKey keyFile ->
                 match Inputs.replacementKey keyFile with
                 | Error fault -> return Replies.configurationFault fault
@@ -148,7 +151,8 @@ module Execution =
                 let appends =
                     match command with
                     | Initialize _
-                    | RecoverOwner _ -> true
+                    | RecoverOwner _
+                    | EndAccess _ -> true
                     | _ -> false
 
                 Inputs.connection ()

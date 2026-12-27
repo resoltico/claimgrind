@@ -49,9 +49,19 @@
     "source": "bbb46788e17a",
     "machineMade": true
   },
+  "task.people.endAccess.label": {
+    "text": "Finalizar el acceso actual",
+    "source": "c6d30bd2af58",
+    "machineMade": true
+  },
   "task.people.recoverOwner.meaning": {
     "text": "Restablece el acceso de una cuenta como propietaria de la instalación o registra a un nuevo propietario.",
     "source": "ba92124f89ac",
+    "machineMade": true
+  },
+  "task.people.endAccess.meaning": {
+    "text": "Finaliza todos los inicios de sesión actuales de esta cuenta. Sus roles y si está habilitada no cambian.",
+    "source": "6279f1ab230f",
     "machineMade": true
   },
   "diagnostic.IDENTITY_RESERVED": {
@@ -6477,6 +6487,11 @@
   "task.people.recoverOwner.activity": {
     "text": "Se recuperó el acceso del propietario",
     "source": "cc159abcf58d",
+    "machineMade": true
+  },
+  "task.people.endAccess.activity": {
+    "text": "Finalizaron los inicios de sesión anteriores de la cuenta",
+    "source": "881149ecbe99",
     "machineMade": true
   },
   "label.accountName": {

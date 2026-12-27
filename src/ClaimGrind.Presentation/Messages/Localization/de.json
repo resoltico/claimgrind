@@ -49,9 +49,19 @@
     "source": "bbb46788e17a",
     "machineMade": true
   },
+  "task.people.endAccess.label": {
+    "text": "Aktuellen Zugriff beenden",
+    "source": "c6d30bd2af58",
+    "machineMade": true
+  },
   "task.people.recoverOwner.meaning": {
     "text": "Stellen Sie den Zugriff als Installationseigentümer für eine Konto wieder her oder registrieren Sie einen neuen Inhaber.",
     "source": "ba92124f89ac",
+    "machineMade": true
+  },
+  "task.people.endAccess.meaning": {
+    "text": "Alle derzeitigen Anmeldungen dieses Kontos beenden. Seine Rollen und ob es aktiviert ist, bleiben unverändert.",
+    "source": "6279f1ab230f",
     "machineMade": true
   },
   "diagnostic.IDENTITY_RESERVED": {
@@ -6477,6 +6487,11 @@
   "task.people.recoverOwner.activity": {
     "text": "Inhaberzugriff wiederhergestellt",
     "source": "cc159abcf58d",
+    "machineMade": true
+  },
+  "task.people.endAccess.activity": {
+    "text": "Frühere Anmeldungen des Kontos beendet",
+    "source": "881149ecbe99",
     "machineMade": true
   },
   "label.accountName": {

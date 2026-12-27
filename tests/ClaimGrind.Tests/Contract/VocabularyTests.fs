@@ -133,13 +133,13 @@ let tests =
 
                     Expect.hasLength
                         tokens
-                        41
-                        "All ledger declarations, including operator provisioning and recovery"
+                        42
+                        "All ledger declarations, including those of the operator"
 
                     for subject, count in
                         [
                             ActSubject.Case, 14
-                            ActSubject.People, 11
+                            ActSubject.People, 12
                             ActSubject.Work, 1
                             ActSubject.Note, 2
                             ActSubject.Attachment, 2

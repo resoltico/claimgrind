@@ -215,6 +215,11 @@ and keys. For an incompatible register, operator commands report `FORMAT_MISMATC
 `SCHEMA_MISMATCH` according to the failed check. An incompatible witness reports
 `WITNESS_MISMATCH` in owner commands or `RUNTIME_WITNESS_MISMATCH` at Web startup.
 
+There is no import from an incompatible register. Before you replace one, take out what you need with
+the release that wrote it: [CSV files](integrating.md#csv-downloads) of cases, case histories, reports,
+reminders and people's changes, and each attachment on its own. Keep that release, the register, the
+witness and the keys for as long as you may have to look something up.
+
 Settle unconfirmed operations against the installation that received them before replacing it. Keep
 the matching database, keys, build, browser profiles, CLI state, and unresolved operation IDs until
 their outcomes are known. Use an authorized [operation lookup](integrating.md#operation-lookup) if a
@@ -301,6 +306,7 @@ uncertain result. Remote database connections require verified TLS.
 | --- | --- |
 | `initialize ZONE --owner-issuer URL --owner-subject SUBJECT --owner-name NAME` | Record the zone, ledger seal and first owner atomically in the provisioned baseline. |
 | `recover-owner --owner-issuer URL --owner-subject SUBJECT [--owner-name NAME] [--actor-id ID]` | Enable a person, bind the sign-in identity and grant installation Owner. See [Recover owner access](#recover-owner-access). |
+| `end-access --actor-id ID`, or `end-access --issuer URL --subject SUBJECT` | End the access a person has obtained so far. See [End a person's access from the host](#end-a-persons-access-from-the-host). |
 | `head` | Emit a reusable checkpoint with installation, operation prefix/hash and expiry frontier. |
 | `status` | Read identity, formats, zone, policy, head, maintenance, recovery publication generation and counts. |
 | `maintenance acquire GENERATION PAUSE_ID` | Serialize with earlier writes and pause register writes. |
@@ -329,6 +335,25 @@ unchanged and the ledger does not advance. The installation must already have a 
 works during maintenance. Initialization and recovery are recorded as by the
 installation operator. If someone else may hold the owner's tokens, first
 [end their sessions at the provider](#ending-a-persons-access).
+
+## End a person's access from the host
+
+When someone else may hold a person's session or tokens, first
+[end their sessions at the provider](#ending-a-persons-access). A session that is still open there
+hands out new tokens. Then use the administration connection and run:
+
+```sh
+claimgrind-server end-access --actor-id ID
+```
+
+- It ends every browser session and refuses every access token that the person has obtained so far.
+  They can sign in again at once if their account is enabled.
+- It changes neither their roles nor whether the account is enabled, so it suits a disabled account
+  and the only Owner too.
+- `--issuer URL --subject SUBJECT` selects the human account that has this sign-in identity now. An
+  earlier identity selects nobody. Use `--actor-id` for a service account.
+- Each run is recorded as by the installation operator, also when nobody was signed in. It works
+  during maintenance.
 
 Help and version are offline. Use `claimgrind-server version --json` for compiled release identity. Owner failures use a separate bounded envelope,
 with `kind: "OPERATOR_FAULT"` and a `fault` code. Local configuration faults also identify the
@@ -430,7 +455,7 @@ operations. Storage refuses an append through any other login, and an entry that
 login fails every read and `verify` with `LEDGER_ATTRIBUTION`; treat it like `SIGNATURE`.
 
 Set `CLAIMGRIND_LEDGER_KEY_FILE` for the writer to the absolute path of the private key file. Administration
-reads it only for `initialize` and `recover-owner`, which append to the ledger; other owner commands
+reads it only for `initialize`, `recover-owner` and `end-access`, which append to the ledger; other owner commands
 run without it. The writer refuses to start with `RUNTIME_LEDGER_KEY_MISMATCH`, and administration with
 `LEDGER_KEY_MISMATCH`, when the file holds a key other than the pinned one. The local configuration
 command generates `ledger.key` with mode 0600, and both Compose templates mount it read-only.
@@ -553,11 +578,10 @@ valid again at the person's next sign-in, even after their ClaimGrind account wa
    **Device activity** at `/realms/REALM/account`, which also ends offline tokens. An administrator who
    signs one user out ends the sessions but not the offline tokens, which step 4 above stops.
 2. End their ClaimGrind browser sessions, which the provider does not end. Disable the account and
-   enable it again. The last enabled Owner cannot be disabled; have them sign in and use
-   **End my ClaimGrind browser sessions** in Settings.
+   enable it again, or [end their access from the host](#end-a-persons-access-from-the-host), which
+   also works for the last enabled Owner and leaves a disabled account disabled.
 
-An access token already issued stays usable until it expires, five minutes by Keycloak's default,
-unless the account was disabled in step 2.
+Either way, access tokens issued before step 2 are refused from then on.
 
 ### What the provider records
 

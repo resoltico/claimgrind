@@ -25,14 +25,14 @@ let private setMember name value =
 [<Tests>]
 let tests =
     testList
-        "format 3 operation roots"
+        "format 4 operation roots"
         [
             testCase
-                "independently framed public metadata derives the literal format 3 digest"
+                "independently framed public metadata derives the literal format 4 digest"
                 (fun () ->
                     let record = publicRecord ()
                     let root = record.Root
-                    // Independent Python struct/uuid/hashlib calculation: 593 bytes, .NET UTC ticks below.
+                    // Independent Python struct/uuid/hashlib calculation: 584 bytes, .NET UTC ticks below.
                     Expect.equal
                         root.Header.RecordedAt.UtcTicks
                         639297792000000000L
@@ -40,7 +40,7 @@ let tests =
 
                     Expect.equal
                         (EntryHash.toBytes root.Hash |> Convert.ToHexStringLower)
-                        "8d06b92b07fad2307aecc7bfc137b349e983664e76eb8cb9941dbf0c12a82aaa"
+                        "879d39ed26c905f06534a79592a577e099507f62d2612789670a81b465c836a1"
                         "Literal SHA-256 vector"
 
                     Expect.equal
@@ -73,7 +73,7 @@ let tests =
                             (OperationRoot.effectBytes root)
                             []
                             publishedFormat1)
-                        "A published format-1 root cannot restore under format 3"
+                        "A published format-1 root cannot restore under format 4"
 
                     // The same metadata under an earlier unreleased format 3 build, whose trail is unsigned.
                     let unsignedTrail =
@@ -109,7 +109,7 @@ let tests =
                             (OperationRoot.effectBytes root)
                             []
                             unsignedFormat2)
-                        "A format-2 root cannot restore under format 3"
+                        "A format-2 root cannot restore under format 4"
 
                     let earlierFormat13 =
                         EntryHash.ofBytes (
@@ -220,6 +220,25 @@ let tests =
                             []
                             precedingKeyedWitness)
                         "The preceding development format-8 root cannot restore"
+
+                    // The same contents under format 3, claimgrind-format-9-witness-administration, as
+                    // releases 0.3.0 and 0.4.0 write it, by the same independent calculation.
+                    let publishedFormat3 =
+                        EntryHash.ofBytes (
+                            Convert.FromHexString
+                                "8d06b92b07fad2307aecc7bfc137b349e983664e76eb8cb9941dbf0c12a82aaa"
+                        )
+                        |> Option.get
+
+                    Expect.isError
+                        (restoreWith
+                            root.Header
+                            (TaskId.token root.Structure.Task)
+                            (OperationRoot.structureBytes root)
+                            (OperationRoot.effectBytes root)
+                            []
+                            publishedFormat3)
+                        "A published format-3 root cannot restore under format 4"
 
                     let previousGrammar =
                         Convert.FromHexString

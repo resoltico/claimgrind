@@ -27297,7 +27297,7 @@
               "$ref": "#/components/schemas/InstallationOffer"
             },
             "minItems": 0,
-            "maxItems": 12
+            "maxItems": 13
           },
           "basis": {
             "$ref": "#/components/schemas/WorkDateBasis"
@@ -30251,6 +30251,7 @@
               "enum": [
                 "people.provisionOwner",
                 "people.recoverOwner",
+                "people.endAccess",
                 "people.register",
                 "people.grant",
                 "people.revoke",
@@ -30263,7 +30264,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 11
+            "maxItems": 12
           },
           "profileSeed": {
             "oneOf": [
@@ -32011,6 +32012,7 @@
             "enum": [
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",
@@ -34357,6 +34359,7 @@
               "case.erase",
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",
@@ -36471,6 +36474,7 @@
             "enum": [
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",
@@ -36632,6 +36636,7 @@
             "enum": [
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",
@@ -37770,6 +37775,7 @@
               "case.erase",
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",
@@ -37973,7 +37979,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38001,7 +38007,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38035,7 +38041,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38063,7 +38069,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38101,7 +38107,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38131,7 +38137,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38161,7 +38167,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38192,7 +38198,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38217,7 +38223,7 @@
               "const": "CLEAR"
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38248,7 +38254,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38278,7 +38284,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38331,7 +38337,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38359,7 +38365,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38388,7 +38394,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38417,7 +38423,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38448,7 +38454,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38478,7 +38484,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38506,7 +38512,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38534,7 +38540,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38565,7 +38571,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38594,7 +38600,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38622,7 +38628,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38651,7 +38657,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38684,7 +38690,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38717,7 +38723,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38745,7 +38751,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38773,7 +38779,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38812,6 +38818,7 @@
                 "case.erase",
                 "people.provisionOwner",
                 "people.recoverOwner",
+                "people.endAccess",
                 "people.register",
                 "people.grant",
                 "people.revoke",
@@ -38840,7 +38847,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38869,7 +38876,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -40203,6 +40210,7 @@
             "enum": [
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",
@@ -40865,6 +40873,7 @@
               "case.erase",
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",
@@ -42522,7 +42531,7 @@
               "$ref": "#/components/schemas/InstallationOffer"
             },
             "minItems": 0,
-            "maxItems": 12
+            "maxItems": 13
           },
           "actorId": {
             "$ref": "#/components/schemas/Uuid"
@@ -45620,6 +45629,7 @@
               "case.erase",
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",

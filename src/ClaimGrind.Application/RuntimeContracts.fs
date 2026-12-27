@@ -285,6 +285,18 @@ type OwnerRecoveryResult =
     | Recovered of ActorId * OperationId
     | Unchanged of ActorId
 
+/// Whose access to end: a person, or whoever has this sign-in identity now.
+[<RequireQualifiedAccess>]
+type AccessSelector =
+    | Person of ActorId
+    | SignInIdentity of PrincipalKey
+
+type AccessEnded =
+    {
+        ActorId: ActorId
+        OperationId: OperationId
+    }
+
 [<RequireQualifiedAccess>]
 type AdministrationFailure =
     | Fault of OperatorFault

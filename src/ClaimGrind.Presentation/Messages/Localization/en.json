@@ -55,6 +55,10 @@
       "owner"
     ]
   },
+  "task.people.endAccess.label": {
+    "text": "End current access",
+    "terms": []
+  },
   "task.people.recoverOwner.meaning": {
     "text": "Restore installation Owner access for a human account or register a new Owner.",
     "terms": [
@@ -67,6 +71,12 @@
         "term": "register",
         "sense": "Verb for registering an account, rather than the noun for the records of the installation."
       }
+    ]
+  },
+  "task.people.endAccess.meaning": {
+    "text": "End every sign-in this account has now. Its roles stay unchanged, and so does whether it is enabled.",
+    "terms": [
+      "account"
     ]
   },
   "diagnostic.IDENTITY_RESERVED": {
@@ -7182,6 +7192,12 @@
     "text": "Owner access recovered",
     "terms": [
       "owner"
+    ]
+  },
+  "task.people.endAccess.activity": {
+    "text": "Account’s earlier sign-ins ended",
+    "terms": [
+      "account"
     ]
   },
   "label.accountName": {
