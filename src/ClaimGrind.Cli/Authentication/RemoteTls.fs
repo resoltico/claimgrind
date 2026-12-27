@@ -62,7 +62,7 @@ type RemoteTls private (handler: HttpClientHandler, root: X509Certificate2 optio
         | Some _ when not (HttpsOrigins.isLocal endpoint) ->
             Error AccessFailure.TlsTrustRootScopeInvalid
         | Some location ->
-            match PrivateFile.read CliConfigurationLimits.MaximumTrustRootBytes location with
+            match PrivateFile.readPublic CliConfigurationLimits.MaximumTrustRootBytes location with
             | Error _ -> Error AccessFailure.TlsTrustRootUnavailable
             | Ok bytes ->
                 try

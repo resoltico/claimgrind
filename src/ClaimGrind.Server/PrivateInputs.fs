@@ -6,8 +6,8 @@ open System.Security.Cryptography
 open ClaimGrind.HostSecurity
 
 module internal PrivateInputs =
-    let text limit path =
-        match PrivateFile.read limit path with
+    let private decoded (content: Result<byte array, PrivateFileFailure>) =
+        match content with
         | Error reason -> Error reason
         | Ok bytes ->
             try
@@ -17,3 +17,8 @@ module internal PrivateInputs =
                     Error PrivateFileFailure.Unreadable
             finally
                 CryptographicOperations.ZeroMemory(Span<byte>(bytes))
+
+    let text limit path = PrivateFile.read limit path |> decoded
+
+    let publicText limit path =
+        PrivateFile.readPublic limit path |> decoded

@@ -10,7 +10,7 @@ module internal PrivateTrustRoot =
         let invalid () = WebStartupDiagnostics.refuse fault
 
         let pem =
-            match PrivateInputs.text 32768 path with
+            match PrivateInputs.publicText 32768 path with
             | Ok value -> value
             | Error _ -> invalid ()
 

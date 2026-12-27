@@ -1491,7 +1491,8 @@ Keep the issuer, audience, client and TLS restrictions in the
 ## Private configuration
 
 Use absolute paths to bounded, nonempty regular files. Mode 0600 is sufficient; group read is allowed,
-while other-user access and group write/execute refuse. Symlinks follow their final targets. Windows
+while other-user access and group write/execute refuse. A trusted CA certificate is public, so others may
+read it, but it refuses if they may change it. Symlinks follow their final targets. Windows
 private-file admission refuses. Protect containing directories, ownership, ACLs and filesystem administrators;
 the reader cannot freeze a file against a directory writer.
 

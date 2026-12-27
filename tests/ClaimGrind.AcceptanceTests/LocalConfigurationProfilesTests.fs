@@ -344,6 +344,10 @@ let private generated repository configuration (result: BoundedProcessResult) =
             (Path.Combine(configuration, "ca.pem"))
             "Exact quoted public CA path"
 
+        match ClaimGrind.Cli.RemoteTls.Create(Some(value name), Uri(value "serviceUrl")) with
+        | Ok trust -> (trust :> IDisposable).Dispose()
+        | Error refusal -> failtestf "The command line trusts the generated CA: %A" refusal
+
     caScope repository configuration
 
 let private missing _ configuration (result: BoundedProcessResult) =
