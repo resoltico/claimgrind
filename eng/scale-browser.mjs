@@ -35,16 +35,21 @@ try {
     // A passkey page may ask only this virtual device; see web/e2e/virtual-passkey.mjs.
     await context.credentials.install();
     const page = await context.newPage();
+    // The workspace opens first and then sends the person to the provider.
+    const openProvider = async () => {
+      await page.goto(origin + "/people");
+      await page.waitForURL((url) => url.origin !== origin);
+    };
     // The owner's first sign-in opens nothing in ClaimGrind, so it stays out of the measurement.
     if (!ownerEnrolled(config)) {
-      await page.goto(origin + "/people");
+      await openProvider();
       await enrolOwner(page, config, (url) => url.origin === origin);
       await context.clearCookies();
     }
     const destination = origin + "/cases?view=NEEDS_ATTENTION";
     const worklist = page.locator('.worklist[aria-busy="false"] .data-table');
     const signInStart = performance.now();
-    await page.goto(origin + "/people");
+    await openProvider();
     // Includes any wait for an unused authenticator step, up to 30 s.
     await signInOwner(page, config, (url) => url.origin === origin);
     await page
