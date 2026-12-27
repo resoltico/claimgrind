@@ -1911,11 +1911,10 @@ The figures for changes multiply the largest growth measured for one change, on 
 random text, by the budget. Those for uploads do the same with 25 MiB files.
 
 Every read that is answered adds one event to the [disclosure trail](#disclosure-trail), kept for 24
-months. The figures for reads are an upper bound: they take about 310 reads a second, the fastest
-measured. That was one principal repeating the smallest request, `context`, against the in-process test
-server. Through the evaluation stack with the streaming edge, the same principal got at most 152 a
-second, or 88 pages of 50 cases a second; on a busier host with more cases it was about 90 and 35. Your
-host may serve more or fewer.
+months. The figures for reads take the fastest rate measured, about 310 reads a second. That was one
+principal repeating the smallest request, `context`, against the in-process test server. Through the
+evaluation stack with the streaming edge, the same principal got at most 152 a second, or 88 pages of 50
+cases a second; on a busier host with more cases it was about 90 and 35. Your host may serve more or fewer.
 
 There is no budget for reads, because it would hardly slow a disk filling up. To recognise an account
 that reads far more than people do, compare its events in the trail with these:
