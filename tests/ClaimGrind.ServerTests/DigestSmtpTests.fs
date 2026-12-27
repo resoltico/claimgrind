@@ -43,11 +43,11 @@ let private sendsOnlyThroughTls tls =
         | DigestRelayResult.Refused,
           [ {
                 Stage = DigestSendStage.Greeting
-                Cause = DigestSendCause.Tls(errors, _)
+                Cause = DigestSendCause.Tls(errors, chain)
             } ] ->
             Expect.isTrue
                 (errors.HasFlag SslPolicyErrors.RemoteCertificateChainErrors)
-                "The private certificate requires its root"
+                $"The private certificate requires its root, but the handshake reported {errors}; {chain}"
         | other -> failtestf "The private certificate requires its root: %A" other
 
         let! sent = send smtp recipient subject body ct
