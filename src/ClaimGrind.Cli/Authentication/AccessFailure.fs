@@ -15,6 +15,7 @@ type AccessFailure =
     | OidcResponseInvalid
     | OidcTokenEndpointInvalid
     | OidcTokenUnavailable
+    | TlsTrustRootChangeable
     | TlsTrustRootInvalid
     | TlsTrustRootScopeInvalid
     | TlsTrustRootUnavailable

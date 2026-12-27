@@ -94,6 +94,16 @@
     "source": "98249678d137",
     "machineMade": true
   },
+  "cli.configuration.trustRootUnreadable": {
+    "text": "ClaimGrind 无法读取 {setting} 指定的 CA 证书文件。",
+    "source": "c9928a704385",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootChangeable": {
+    "text": "其他人可以写入 {setting} 指定的 CA 证书文件。请取消该文件的组和其他所有人的写入权限。",
+    "source": "f63f364de90b",
+    "machineMade": true
+  },
   "cli.configuration.trustRootInvalid": {
     "text": "{setting} 必须指向有效的 PEM 证书颁发机构证书。",
     "source": "cfbf98c532e4",

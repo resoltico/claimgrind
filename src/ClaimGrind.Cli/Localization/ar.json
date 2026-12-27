@@ -124,6 +124,16 @@
     "source": "98249678d137",
     "machineMade": true
   },
+  "cli.configuration.trustRootUnreadable": {
+    "text": "تعذّر على ClaimGrind قراءة ملف شهادة سلطة التصديق الذي يحدده {setting}.",
+    "source": "c9928a704385",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootChangeable": {
+    "text": "يمكن لآخرين الكتابة في ملف شهادة سلطة التصديق الذي يحدده {setting}. أزل إذن الكتابة عن مجموعة الملف وعن الجميع سواها.",
+    "source": "f63f364de90b",
+    "machineMade": true
+  },
   "cli.configuration.trustRootInvalid": {
     "text": "يجب أن يشير {setting} إلى شهادة صالحة لسلطة تصديق بصيغة PEM.",
     "source": "cfbf98c532e4",

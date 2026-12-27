@@ -113,6 +113,14 @@
     "text": "ClaimGrind could not read the file named by {setting} as a private input file.",
     "terms": []
   },
+  "cli.configuration.trustRootUnreadable": {
+    "text": "ClaimGrind could not read the CA certificate file that {setting} names.",
+    "terms": []
+  },
+  "cli.configuration.trustRootChangeable": {
+    "text": "Others can write to the CA certificate file that {setting} names. Take write access away from its group and everyone else.",
+    "terms": []
+  },
   "cli.configuration.trustRootInvalid": {
     "text": "{setting} must point to a valid PEM certificate authority.",
     "terms": []

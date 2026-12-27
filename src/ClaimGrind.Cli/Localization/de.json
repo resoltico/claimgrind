@@ -94,6 +94,16 @@
     "source": "98249678d137",
     "machineMade": true
   },
+  "cli.configuration.trustRootUnreadable": {
+    "text": "ClaimGrind konnte die über {setting} angegebene CA-Zertifikatsdatei nicht lesen.",
+    "source": "c9928a704385",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootChangeable": {
+    "text": "Andere können in die über {setting} angegebene CA-Zertifikatsdatei schreiben. Entziehen Sie ihrer Gruppe und allen anderen das Schreibrecht.",
+    "source": "f63f364de90b",
+    "machineMade": true
+  },
   "cli.configuration.trustRootInvalid": {
     "text": "{setting} muss auf ein gültiges CA-Zertifikat im PEM-Format verweisen.",
     "source": "cfbf98c532e4",

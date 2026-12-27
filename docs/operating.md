@@ -111,7 +111,7 @@ Prepare these paths under the absolute `CLAIMGRIND_CONFIG_DIR`.
 | `postgres/server.pem`, `postgres/server.key` | PostgreSQL TLS certificate for the `postgres` hostname and its private key. PostgreSQL runs as the image's `postgres` user (UID and GID 999) with no capabilities: give the `postgres` directory and its files to 999 with mode 0700 and 0600, or keep the key root-owned with mode 0640 and group 999. Use an RSA or ECDSA certificate with a SHA-256 or stronger signature; channel binding does not support Ed25519 or RSA-PSS server certificates. |
 | `front/server.pfx` | A passwordless PFX with one private key, its publicly trusted HTTPS leaf certificate for the web origin, and all required intermediate certificates. Give the `front` directory and file to `CLAIMGRIND_FRONT_UID`; nothing else goes in it. |
 | `writer/client.secret` | The confidential browser client's OIDC client secret. |
-| `writer/approval-client.secret` | The secret of the Web app's [approvals client](#approvals). It must differ from `writer/client.secret`. |
+| `writer/approval-client.secret` | The secret of the Web app's [approvals client](#approvals). Use a secret of its own, not that of `writer/client.secret`; nothing checks this. |
 | `writer/runtime.connection`, `writer/ca.pem` | Runtime connection string and the PostgreSQL trust root. Set `Root Certificate=/etc/claimgrind/runtime/ca.pem`. |
 | `writer/auditor.connection` | The `claimgrind_auditor` connection string for [continuous verification](#continuous-verification), with verified TLS and a command timeout long enough for one verification batch. |
 | `administration/admin.connection`, `administration/ca.pem`, `administration/admin.pem`, `administration/admin.key` | Administration connection string, the PostgreSQL trust root, and the administration client certificate and its private key (mode 0600). Set `Root Certificate=/etc/claimgrind/administration/ca.pem;SSL Certificate=/etc/claimgrind/administration/admin.pem;SSL Key=/etc/claimgrind/administration/admin.key`. |
@@ -949,8 +949,8 @@ Startup reports missing required settings.
 
 `CLAIMGRIND_DIGEST_LANGUAGE` is an offered message language and defaults to `en`. For an authenticated
 relay, set `CLAIMGRIND_DIGEST_SMTP_CREDENTIALS_FILE` to a private UTF-8 file with the username on the first
-line and password on the second. Set `CLAIMGRIND_DIGEST_SMTP_CA_CERT_FILE` to a private PEM file
-when the relay uses a private trust root. The relay hostname is verified in both TLS modes.
+line and password on the second. Set `CLAIMGRIND_DIGEST_SMTP_CA_CERT_FILE` to a PEM file that
+only its owner can change when the relay uses a private trust root. The relay hostname is verified in both TLS modes.
 See [Private configuration](#private-configuration) for file admission. A digest worker consumes
 one additional connection pool slot.
 

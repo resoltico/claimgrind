@@ -134,7 +134,9 @@ type RemoteAccessSession
     static member private ConfigurationFailure setting reason =
         match reason with
         | AccessFailure.TlsTrustRootUnavailable ->
-            CliFailure.ConfigurationIssue(setting, ConfigurationIssue.PrivateInputRefused)
+            CliFailure.ConfigurationIssue(setting, ConfigurationIssue.TrustRootUnreadable)
+        | AccessFailure.TlsTrustRootChangeable ->
+            CliFailure.ConfigurationIssue(setting, ConfigurationIssue.TrustRootChangeable)
         | AccessFailure.TlsTrustRootInvalid ->
             CliFailure.ConfigurationIssue(setting, ConfigurationIssue.TrustRootInvalid)
         | AccessFailure.TlsTrustRootScopeInvalid ->

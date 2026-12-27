@@ -94,6 +94,16 @@
     "source": "98249678d137",
     "machineMade": true
   },
+  "cli.configuration.trustRootUnreadable": {
+    "text": "ClaimGrind에서 {setting}의 CA 인증서 파일을 읽지 못했습니다.",
+    "source": "c9928a704385",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootChangeable": {
+    "text": "{setting}의 CA 인증서 파일에 다른 사람도 쓸 수 있습니다. 파일 그룹과 그 외 모든 사용자의 쓰기 권한을 제거하십시오.",
+    "source": "f63f364de90b",
+    "machineMade": true
+  },
   "cli.configuration.trustRootInvalid": {
     "text": "{setting}은(는) 유효한 PEM 형식의 인증 기관 인증서를 가리켜야 합니다.",
     "source": "cfbf98c532e4",

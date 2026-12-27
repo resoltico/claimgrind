@@ -124,6 +124,16 @@
     "source": "98249678d137",
     "machineMade": true
   },
+  "cli.configuration.trustRootUnreadable": {
+    "text": "ClaimGrind nevarēja nolasīt CA sertifikāta failu, ko norāda {setting}.",
+    "source": "c9928a704385",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootChangeable": {
+    "text": "CA sertifikāta failā, ko norāda {setting}, var rakstīt arī citi. Noņemiet rakstīšanas tiesības faila grupai un visiem pārējiem.",
+    "source": "f63f364de90b",
+    "machineMade": true
+  },
   "cli.configuration.trustRootInvalid": {
     "text": "{setting} jānorāda derīgs sertifikācijas iestādes sertifikāts PEM formātā.",
     "source": "cfbf98c532e4",

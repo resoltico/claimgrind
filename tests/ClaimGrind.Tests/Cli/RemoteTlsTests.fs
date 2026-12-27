@@ -1,6 +1,7 @@
 module ClaimGrind.Tests.RemoteTlsTests
 
 open System
+open System.IO
 open System.Security.Cryptography
 open System.Security.Cryptography.X509Certificates
 open Expecto
@@ -89,6 +90,34 @@ let private rootValidityBoundaries () =
         (TlsCertificatePurpose.validRoot signed first.UtcDateTime)
         "Private roots refuse."
 
+let private trustRootFile () =
+    let path =
+        Path.Combine(Path.GetTempPath(), $"claimgrind-root-{Guid.NewGuid():N}.pem")
+
+    let owner = UnixFileMode.UserRead ||| UnixFileMode.UserWrite
+
+    let refusal () =
+        match RemoteTls.Create(Some path, Uri("https://localhost/")) with
+        | Ok value ->
+            (value :> IDisposable).Dispose()
+            failtest "The file holds no certificate"
+        | Error reason -> AccessFailure.token reason
+
+    try
+        Expect.equal (refusal ()) "TLS_TRUST_ROOT_UNAVAILABLE" "A missing file cannot be read"
+        File.WriteAllText(path, "synthetic")
+
+        for mode, expected in
+            [
+                owner ||| UnixFileMode.OtherWrite, "TLS_TRUST_ROOT_CHANGEABLE"
+                owner ||| UnixFileMode.GroupWrite, "TLS_TRUST_ROOT_CHANGEABLE"
+                owner ||| UnixFileMode.OtherRead, "TLS_TRUST_ROOT_INVALID"
+            ] do
+            File.SetUnixFileMode(path, mode)
+            Expect.equal (refusal ()) expected $"Mode {mode}"
+    finally
+        File.Delete path
+
 [<Tests>]
 let tests =
     testList
@@ -96,5 +125,6 @@ let tests =
         [
             testCase "private TLS root validity has exact boundaries" rootValidityBoundaries
             testCase "private test trust root is confined to loopback" trustRootScope
+            testCase "a trust root file is refused with its own reason" trustRootFile
             testCase "issuer TLS leaf requires server purpose" leafPurpose
         ]

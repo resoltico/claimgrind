@@ -190,7 +190,7 @@ module WebSettings =
         | WebSetting.ListenPort -> "Supply a listen port between 1 and 65535."
         | WebSetting.ProbeCaCertFile
         | WebSetting.OidcCaCertFile ->
-            "Supply an absolute path to a PEM certificate authority for the local HTTPS endpoint."
+            "Supply an absolute path to a PEM certificate authority for the local HTTPS endpoint, in a file that only its owner can change."
         | WebSetting.OidcIssuer ->
             "Supply the exact HTTPS issuer identifier published by the identity provider."
         | WebSetting.OidcClientId ->

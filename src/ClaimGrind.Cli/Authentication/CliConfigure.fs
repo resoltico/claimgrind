@@ -130,6 +130,9 @@ module internal CliConfigure =
             name, command + " " + settingName setting + " ID"
         | _, ConfigurationIssue.Missing ->
             (if updates.IsSome then settingName setting else name), connection
+        | (CliSetting.OidcTrustRoot | CliSetting.ServiceTrustRoot),
+          ConfigurationIssue.TrustRootChangeable when read name |> Option.isSome ->
+            name, "chmod go-w \"$" + name + "\""
         | _, _ when updates.IsNone && (read name |> Option.isSome) -> name, "unset " + name
         | (CliSetting.Language | CliSetting.DisplayLocale | CliSetting.ApprovalClientId | CliSetting.OidcTrustRoot | CliSetting.ServiceTrustRoot),
           _ -> profileName, command + " " + settingName setting + " VALUE"

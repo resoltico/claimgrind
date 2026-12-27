@@ -44,6 +44,8 @@ type ConfigurationIssue =
     | AuthModeUnknown
     | AbsolutePathRequired
     | PrivateInputRefused
+    | TrustRootUnreadable
+    | TrustRootChangeable
     | TrustRootInvalid
     | TrustRootRequiresLocalEndpoint
     | LanguageUnknown

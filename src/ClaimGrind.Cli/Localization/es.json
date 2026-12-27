@@ -94,6 +94,16 @@
     "source": "98249678d137",
     "machineMade": true
   },
+  "cli.configuration.trustRootUnreadable": {
+    "text": "ClaimGrind no pudo leer el archivo del certificado de CA indicado en {setting}.",
+    "source": "c9928a704385",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootChangeable": {
+    "text": "Otros pueden escribir en el archivo del certificado de CA indicado en {setting}. Quite el permiso de escritura a su grupo y a todos los demás.",
+    "source": "f63f364de90b",
+    "machineMade": true
+  },
   "cli.configuration.trustRootInvalid": {
     "text": "{setting} debe apuntar a un certificado de autoridad válido en formato PEM.",
     "source": "cfbf98c532e4",

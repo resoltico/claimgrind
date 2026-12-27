@@ -94,6 +94,16 @@
     "source": "98249678d137",
     "machineMade": true
   },
+  "cli.configuration.trustRootUnreadable": {
+    "text": "ClaimGrind 無法讀取 {setting} 指定的 CA 憑證檔案。",
+    "source": "c9928a704385",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootChangeable": {
+    "text": "其他人可以寫入 {setting} 指定的 CA 憑證檔案。請移除該檔案的群組和其他所有人的寫入權限。",
+    "source": "f63f364de90b",
+    "machineMade": true
+  },
   "cli.configuration.trustRootInvalid": {
     "text": "{setting} 必須指向有效的 PEM 憑證授權單位憑證。",
     "source": "cfbf98c532e4",

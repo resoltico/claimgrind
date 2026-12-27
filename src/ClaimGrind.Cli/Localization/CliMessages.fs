@@ -145,6 +145,10 @@ type CliMessage =
         setting: string
     | [<MessageKey("cli.configuration.privateInputRefused")>] ConfigurationPrivateInputRefused of
         setting: string
+    | [<MessageKey("cli.configuration.trustRootUnreadable")>] ConfigurationTrustRootUnreadable of
+        setting: string
+    | [<MessageKey("cli.configuration.trustRootChangeable")>] ConfigurationTrustRootChangeable of
+        setting: string
     | [<MessageKey("cli.configuration.trustRootInvalid")>] ConfigurationTrustRootInvalid of
         setting: string
     | [<MessageKey("cli.configuration.trustRootRequiresLocalEndpoint")>] ConfigurationTrustRootRequiresLocalEndpoint of
@@ -329,6 +333,10 @@ module CliMessages =
             CliMessage.ConfigurationAbsolutePathRequired(setting)
         | ConfigurationIssue.PrivateInputRefused ->
             CliMessage.ConfigurationPrivateInputRefused(setting)
+        | ConfigurationIssue.TrustRootUnreadable ->
+            CliMessage.ConfigurationTrustRootUnreadable(setting)
+        | ConfigurationIssue.TrustRootChangeable ->
+            CliMessage.ConfigurationTrustRootChangeable(setting)
         | ConfigurationIssue.TrustRootInvalid -> CliMessage.ConfigurationTrustRootInvalid(setting)
         | ConfigurationIssue.TrustRootRequiresLocalEndpoint ->
             CliMessage.ConfigurationTrustRootRequiresLocalEndpoint(setting)

@@ -94,6 +94,16 @@
     "source": "98249678d137",
     "machineMade": true
   },
+  "cli.configuration.trustRootUnreadable": {
+    "text": "ClaimGrind は {setting} で指定された CA 証明書ファイルを読み取れませんでした。",
+    "source": "c9928a704385",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootChangeable": {
+    "text": "{setting} で指定された CA 証明書ファイルに、ほかの人も書き込めます。ファイルのグループとその他全員の書き込み権限を外してください。",
+    "source": "f63f364de90b",
+    "machineMade": true
+  },
   "cli.configuration.trustRootInvalid": {
     "text": "{setting} に有効な PEM 形式の認証局証明書を指定してください。",
     "source": "cfbf98c532e4",
