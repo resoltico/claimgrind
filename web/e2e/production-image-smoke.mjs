@@ -7,6 +7,7 @@ import {
   signInOwner,
   verifyReplacedPassword,
 } from "./identity-sign-in.mjs";
+import { passkeyContext } from "./virtual-passkey.mjs";
 import { consumerContractIdentity } from "../../contracts/client.ts";
 
 const [origin, passwordFile] = process.argv.slice(2);
@@ -17,7 +18,7 @@ if (origin === undefined || passwordFile === undefined) {
 const browser = await chromium.launch();
 try {
   // Infrastructure probes separately validate the synthetic certificate chain.
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const context = await passkeyContext(browser, { ignoreHTTPSErrors: true });
   const page = await context.newPage();
   await page.goto(origin);
   await page.waitForURL((url) => url.origin !== origin);

@@ -5,6 +5,7 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { passkeyContext, requireVirtualPasskey } from "./virtual-passkey.mjs";
 
 const files = (configuration) => ({
   password: path.join(configuration, "owner-login.password"),
@@ -50,6 +51,7 @@ export const signInOwner = async (page, configuration, done) => {
   // Without an enrolled authenticator this is the first sign-in, which must demand both steps.
   // A provider that skips one still completes the sign-in, so their absence has to be refused here.
   const pending = new Set(existsSync(paths.secret) ? [] : ["a new password", "an authenticator"]);
+  await requireVirtualPasskey(page);
   await page.locator("#username").fill("owner");
   await page.locator("#password").fill(readFileSync(paths.password, "utf8").trim());
   await Promise.all([page.waitForEvent("load"), page.locator("#kc-login").click()]);
@@ -168,7 +170,7 @@ export const clientsOfferingOfflineTokens = async (context, provider, origin) =>
 
 /** Proves that the provider no longer accepts the password the first sign-in replaced. */
 export const verifyReplacedPassword = async (browser, provider, replaced) => {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const context = await passkeyContext(browser, { ignoreHTTPSErrors: true });
   try {
     const page = await context.newPage();
     await page.goto(cliAuthorization(provider));

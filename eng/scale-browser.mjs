@@ -28,6 +28,8 @@ try {
     viewport: { width: 1280, height: 900 },
   });
   try {
+    // A passkey page may ask only this virtual device; see web/e2e/virtual-passkey.mjs.
+    await context.credentials.install();
     const page = await context.newPage();
     const destination = origin + "/cases?view=NEEDS_ATTENTION";
     const worklist = page.locator('.worklist[aria-busy="false"] .data-table');

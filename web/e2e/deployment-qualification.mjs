@@ -8,6 +8,7 @@ import path from "node:path";
 import process from "node:process";
 import { chromium, expect } from "@playwright/test";
 import { signInOwner } from "./identity-sign-in.mjs";
+import { passkeyContext } from "./virtual-passkey.mjs";
 
 const [root, owned] = process.argv.slice(2);
 const { consumerContractIdentity, presentationLanguages, presentationPseudolanguage } =
@@ -242,7 +243,7 @@ const expectImportConsumed = () => {
   );
 };
 const verifyOtherRealm = async (browser, origin, provider) => {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const context = await passkeyContext(browser, { ignoreHTTPSErrors: true });
   try {
     const login = new URL("/realms/another-realm/protocol/openid-connect/auth", provider);
     login.search = new URLSearchParams({
@@ -606,7 +607,7 @@ const verifyProviderTheme = async (browser, origin, provider, languages) => {
         setTimeout(resolve, 61_000);
       });
     }
-    const context = await browser.newContext({
+    const context = await passkeyContext(browser, {
       ignoreHTTPSErrors: true,
       locale: "en-US",
       viewport: { width: 320, height: 720 },
@@ -656,7 +657,7 @@ const verifyProviderTheme = async (browser, origin, provider, languages) => {
   process.stdout.write(`Rendered identity provider locales: ${languages.join(", ")}.\n`);
 };
 const verifyCliTheme = async (browser, provider) => {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: "en-US" });
+  const context = await passkeyContext(browser, { ignoreHTTPSErrors: true, locale: "en-US" });
   const state = randomBytes(24).toString("base64url");
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
@@ -738,7 +739,7 @@ const qualify = async (origin, provider, ca) => {
     await verifyProviderTheme(browser, origin, provider, languages);
     await verifyCliTheme(browser, provider);
     await verifyOtherRealm(browser, origin, provider);
-    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const context = await passkeyContext(browser, { ignoreHTTPSErrors: true });
     await login(context, origin, provider);
     await verifyWebMark(context, origin);
     progress("owner-context");
