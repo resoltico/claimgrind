@@ -1515,13 +1515,18 @@ test("a rejected session masks the previously disclosed attachments", async ({ p
   const name = "session-canary.png";
   const { row } = await upload(page, panel, name, name, "image/png", png);
   await page.context().clearCookies({ name: "__Host-ClaimGrindSession" });
-  const refusal = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === "/api/attachment.download",
-  );
+  // The page goes by the status and drops the body, so it is read on its way there.
+  const refusal = Promise.withResolvers<Readonly<{ status: number; body: unknown }>>();
+  await page.route("**/api/attachment.download", async (route) => {
+    const response = await route.fetch();
+    refusal.resolve({ status: response.status(), body: await response.json() });
+    await route.fulfill({ response });
+  });
   await chooseAttachmentAction(row, "Download");
-  const response = await refusal;
-  expect(response.status()).toBe(401);
-  expect(await response.json()).toMatchObject({ hostFailure: { code: "SESSION_REJECTED" } });
+  expect(await refusal.promise).toMatchObject({
+    status: 401,
+    body: { hostFailure: { code: "SESSION_REJECTED" } },
+  });
   await expect(row).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Your session ended" })).toBeVisible();
 });

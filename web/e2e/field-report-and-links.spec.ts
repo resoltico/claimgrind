@@ -170,7 +170,10 @@ test("renders both related directions and requires a distinct Owner for Owner re
     expect(notices).toHaveLength(1);
     expect(notices?.[0]?.content).toEqual({
       kind: "NOTICE",
-      notices: [{ messageId: "task.people.changeSignInIdentity.meaning", tone: "INFO" }],
+      notices: [
+        { messageId: "task.people.changeSignInIdentity.meaning", tone: "INFO" },
+        { messageId: "notice.approvalNeeded", tone: "INFO" },
+      ],
     });
     expect(await reviewedPeopleBinding(page, actor)).toEqual(binding);
   }
