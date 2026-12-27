@@ -49,6 +49,7 @@ JAVASCRIPT
 }
 sign_in_callback="$(web_callback signInCallback)"
 approval_callback="$(web_callback approvalCallback)"
+provider_sign_out="$(web_callback providerSignOut)"
 uuid() {
   local hex
   hex="$(openssl rand -hex 16)"
@@ -85,7 +86,7 @@ leaf postgres 'DNS:postgres'
 leaf witness 'DNS:witness'
 leaf identity 'DNS:identity.localhost'
 leaf identity-db 'DNS:identity-db'
-leaf front 'DNS:localhost'
+leaf front 'DNS:claimgrind.localhost'
 rm -f "${configuration}/ca.key"
 # Administration authenticates to PostgreSQL and the witness with one client certificate per role, from
 # its own CA, separate from the server trust root. The certificate CN names the role; the CA key is discarded.
@@ -159,14 +160,14 @@ CONF
 # The realm, with its client secrets, is read once: the identity-import service imports it into
 # the identity database and deletes it. Keycloak itself never mounts this directory.
 node "${root}/deployment/identity-realm.mjs" >"${configuration}/identity-import/claimgrind.json" <<JSON
-{"webOrigin":"https://localhost:${web_port}","signInCallback":"${sign_in_callback}","approvalCallback":"${approval_callback}","webSecret":"${web_secret}","webApprovalSecret":"${web_approval_secret}","serviceSecret":"${service_secret}","ownerSubject":"${owner_subject}","ownerPassword":"${owner_login}","ownerCode":"${owner_code}"}
+{"webOrigin":"https://claimgrind.localhost:${web_port}","signInCallback":"${sign_in_callback}","approvalCallback":"${approval_callback}","providerSignOut":"${provider_sign_out}","webSecret":"${web_secret}","webApprovalSecret":"${web_approval_secret}","serviceSecret":"${service_secret}","ownerSubject":"${owner_subject}","ownerPassword":"${owner_login}","ownerCode":"${owner_code}"}
 JSON
 # The front's settings name no database login, key or identity secret; the writer's name no listener.
 cat >"${configuration}/front.env" <<ENV
 CLAIMGRIND_WEB_CERTIFICATE_PATH=/etc/claimgrind/front/server.pfx
-CLAIMGRIND_WEB_ORIGIN=https://localhost:${web_port}
+CLAIMGRIND_WEB_ORIGIN=https://claimgrind.localhost:${web_port}
 CLAIMGRIND_WEB_LISTEN_ADDRESS=0.0.0.0
-CLAIMGRIND_WEB_LISTEN_PORT=5443
+CLAIMGRIND_WEB_LISTEN_PORT=${web_port}
 CLAIMGRIND_WEB_PROBE_CA_CERT_FILE=/etc/claimgrind/front/ca.pem
 CLAIMGRIND_WRITER_SOCKET=/run/claimgrind-writer/writer.sock
 ENV
@@ -177,7 +178,7 @@ CLAIMGRIND_AUDITOR_CONNECTION_FILE=/etc/claimgrind/runtime/auditor.connection
 CLAIMGRIND_DATA_KEY_FILE=/run/claimgrind/data.key
 CLAIMGRIND_LEDGER_KEY_FILE=/run/claimgrind/ledger.key
 CLAIMGRIND_WEB_KEY_RING_DIRECTORY=/var/lib/claimgrind/key-ring
-CLAIMGRIND_WEB_ORIGIN=https://localhost:${web_port}
+CLAIMGRIND_WEB_ORIGIN=https://claimgrind.localhost:${web_port}
 CLAIMGRIND_WRITER_SOCKET=/run/claimgrind-writer/writer.sock
 CLAIMGRIND_OIDC_ISSUER=https://identity.localhost:${identity_port}/realms/claimgrind
 CLAIMGRIND_OIDC_CLIENT_ID=claimgrind-web
@@ -196,7 +197,7 @@ dotenv_configuration="${configuration//\\/\\\\}"
 dotenv_configuration="${dotenv_configuration//\"/\\\"}"
 dotenv_configuration="${dotenv_configuration//\$/\$\$}"
 printf 'CLAIMGRIND_CONFIG_DIR="%s"\n' "${dotenv_configuration}" >"${configuration}/compose.env"
-printf 'CLAIMGRIND_COMPOSE_PROJECT=%s\nCLAIMGRIND_BUSINESS_ZONE=%s\nCLAIMGRIND_HOST_PORT=%s\nCLAIMGRIND_IDENTITY_PORT=%s\n' "${project}" "${zone}" "${web_port}" "${identity_port}" >>"${configuration}/compose.env"
+printf 'CLAIMGRIND_COMPOSE_PROJECT=%s\nCLAIMGRIND_BUSINESS_ZONE=%s\nCLAIMGRIND_HOST_PORT=%s\nCLAIMGRIND_FRONT_PORT=%s\nCLAIMGRIND_IDENTITY_PORT=%s\n' "${project}" "${zone}" "${web_port}" "${web_port}" "${identity_port}" >>"${configuration}/compose.env"
 # Owner identity is public configuration; initialize mints the operation identity in its transaction.
 dotenv_owner_name="${owner_display_name//\\/\\\\}"
 dotenv_owner_name="${dotenv_owner_name//\"/\\\"}"
@@ -210,7 +211,7 @@ const [configuration, webPort, identityPort] = process.argv.slice(2);
 const profileDirectory = path.join(configuration, "cli", "claimgrind");
 mkdirSync(profileDirectory, { recursive: true, mode: 0o700 });
 writeFileSync(path.join(profileDirectory, "profile.json"), JSON.stringify({
-  serviceUrl: `https://localhost:${webPort}/`,
+  serviceUrl: `https://claimgrind.localhost:${webPort}/`,
   issuer: `https://identity.localhost:${identityPort}/realms/claimgrind`,
   clientId: "claimgrind-cli",
   approvalClientId: "claimgrind-cli-approval",

@@ -12,6 +12,7 @@
 - Run `claimgrind configure --approval-client-id` with the CLI's one; without it the CLI refuses commands that need an approval ([details](docs/integrating.md#cli-configuration)).
 - Send an approval with each request that changes access or erases data, from your own client too; without one it is refused ([details](docs/integrating.md#approve-a-change)).
 - Sign in again to read the access and export log, open then for 30 minutes; your own client sends that approval too ([details](docs/integrating.md#read-the-disclosure-trail-with-an-approval)).
+- Give the primary's connection pool one more place, `2 * CORE_PERMITS + 8` or 16 by default; the writer does not start with fewer ([details](docs/operating.md#request-admission)).
 - Remove `consistentSnapshot` and `--consistent-snapshot` from case and reminder list requests, which now refuse them; `traversal` replaces them ([details](docs/integrating.md#read)).
 
 ### Changes
@@ -20,6 +21,8 @@
 - The evaluation stack's provider keeps sign-ins, factor changes, lockouts and operator changes for 90 days; a new command lists them ([details](docs/operating.md#what-the-provider-records)).
 - The evaluation stack signs people in with a passkey, or a password and an authenticator code, never a password alone ([details](docs/operating.md#second-factors)).
 - Web opens a second window when a change needs your approval and keeps the reviewed form behind it ([details](docs/web-ui.md#approvals)).
+- A sign-out at the identity provider ends the browser sessions of that sign-in; at your own provider, set the address for it ([details](docs/operating.md#sign-outs-at-the-provider)).
+- The evaluation stack opens at `https://claimgrind.localhost:PORT` instead of `https://localhost:PORT` ([details](docs/getting-started.md#sign-in-and-open-cases)).
 - One person can have 20 browser sessions; the next sign-in ends the one used longest ago, not other people's ([details](docs/operating.md#access-review-and-sessions)).
 - A script gives someone new, or someone who lost every factor, a first sign-in to the evaluation stack ([details](docs/operating.md#reset-a-persons-sign-in)).
 - A new host command, `end-access`, ends a person's sessions and tokens without changing their roles ([details](docs/operating.md#end-a-persons-access-from-the-host)).

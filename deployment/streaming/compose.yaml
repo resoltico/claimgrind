@@ -26,6 +26,8 @@ services:
     image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
     environment:
       CLAIMGRIND_PROXY_TLS_NAME: ${CLAIMGRIND_PROXY_TLS_NAME:?}
+      # The evaluation front listens on its public port, the production one on this default.
+      CLAIMGRIND_FRONT_PORT: ${CLAIMGRIND_FRONT_PORT:-5443}
     networks: [edge]
     ports:
       - target: 8443

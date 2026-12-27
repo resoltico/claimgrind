@@ -69,9 +69,9 @@ def seed(cli, environment, start, count):
 
 def request(origin, tls, path, headers, body):
     target = urlsplit(origin)
-    if target.scheme != "https" or target.hostname not in ("localhost", "identity.localhost"):
+    if target.scheme != "https" or target.hostname not in ("claimgrind.localhost", "identity.localhost"):
         raise ValueError("The probe requires a loopback HTTPS evaluation installation.")
-    # The evaluation identity listens on the local port and presents an identity.localhost SAN.
+    # Both evaluation services listen on local ports and present their own names.
     with_connection = http.client.HTTPSConnection(target.hostname, target.port, context=tls, timeout=300)
     try:
         with_connection.request("POST", target.path + path, body=body, headers=headers)

@@ -15,7 +15,7 @@ server {
     error_log /dev/null;
 
     resolver 127.0.0.11 valid=5s ipv6=off;
-    set $claimgrind_upstream web:5443;
+    set $claimgrind_upstream web:${CLAIMGRIND_FRONT_PORT};
     proxy_ssl_server_name on;
     proxy_ssl_name ${CLAIMGRIND_PROXY_TLS_NAME};
     proxy_ssl_verify on;

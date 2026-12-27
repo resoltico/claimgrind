@@ -260,6 +260,7 @@ export const importedRealm = ({
   webOrigin,
   signInCallback,
   approvalCallback,
+  providerSignOut,
   webSecret,
   webApprovalSecret,
   serviceSecret,
@@ -322,6 +323,10 @@ export const importedRealm = ({
       attributes: {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": `${webOrigin}/`,
+        // The provider tells ClaimGrind of each sign-out here and names the session. An approval joins
+        // the session of the sign-in before it, so the clients for approvals need no address.
+        "backchannel.logout.url": `${webOrigin}${providerSignOut}`,
+        "backchannel.logout.session.required": "true",
       },
       protocolMappers: [methodsMapper],
     },
@@ -380,6 +385,7 @@ const printRealm = () => {
     "webOrigin",
     "signInCallback",
     "approvalCallback",
+    "providerSignOut",
     "webSecret",
     "webApprovalSecret",
     "serviceSecret",

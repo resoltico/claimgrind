@@ -40,7 +40,9 @@ users have narrower grants.
 The server runs as two processes. The internet-facing front terminates TLS, serves the browser
 documents and relays API, sign-in and readiness requests over a Unix socket. It holds no database
 login, key, key ring or identity client secret, runs as its own user, and reaches no network but its
-listener's. The writer accepts socket connections only from the front's exact user and group, never
+listener's. In the evaluation stack it also shares an internal network with the identity provider,
+which reports sign-outs there; so a compromised front could reach the provider's HTTPS port, which
+the host publishes anyway. The writer accepts socket connections only from the front's exact user and group, never
 root, in a socket directory only the writer can change. A front running as the writer's user could
 read every writer key, so production must run them as separate users; the writer reports a shared
 user at startup as `PEER_SHARES_WRITER_USER`. The writer takes the scheme and
@@ -80,6 +82,19 @@ choice of filters for 30 minutes, so a stolen session cannot open the trail.
   [Ending their access](docs/operating.md#end-a-persons-access-from-the-host) still works.
 - Before 0.6.0 the ledger does not prove that a change was approved. The writer's
   [security events](docs/operating.md#continuous-verification) name each approval used or refused.
+
+## What a sign-out at the identity provider ends
+
+A provider that is set up to report sign-outs ends the matching ClaimGrind browser sessions within
+moments. Do not rely on it to cut someone off:
+
+- Keycloak reports nothing when an account is disabled or deleted there, and never repeats a message
+  that was lost. [Operations](docs/operating.md#sign-outs-at-the-provider) lists the cases.
+- CLI access tokens already issued work until they expire.
+- Anyone who can reach the server can send such messages. A forged one is refused by its signature
+  before it reaches the database, but a flood of them can keep out a genuine one.
+- Whoever controls the provider or its signing keys can end any browser session, as they can already sign
+  in as anyone.
 
 ## Threat model and current limits
 

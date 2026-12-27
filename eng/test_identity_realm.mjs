@@ -13,6 +13,7 @@ const newRealm = importedRealm({
   webOrigin: "https://claimgrind.test",
   signInCallback: "/signin-oidc",
   approvalCallback: "/signin-approval",
+  providerSignOut: "/signout-backchannel",
   webSecret: "synthetic",
   webApprovalSecret: "synthetic-approval",
   serviceSecret: "synthetic",
@@ -45,6 +46,19 @@ test("every step that takes a credential names its method for a session's whole 
     ["auth-otp-form", "otp"],
     ["auth-recovery-authn-code-form", "recovery"],
   ]);
+});
+
+test("the provider reports a sign-out with its session, once for each session", () => {
+  assert.deepEqual(
+    newRealm.clients
+      .filter(({ attributes }) => attributes?.["backchannel.logout.url"] !== undefined)
+      .map(({ clientId, attributes }) => [
+        clientId,
+        attributes["backchannel.logout.url"],
+        attributes["backchannel.logout.session.required"],
+      ]),
+    [["claimgrind-web", "https://claimgrind.test/signout-backchannel", "true"]],
+  );
 });
 
 test("the imported owner may use the provider's account page", () => {

@@ -12,9 +12,9 @@ import {
 const require = createRequire(new URL("../web/package.json", import.meta.url));
 const { firefox } = require("playwright");
 const [config, origin] = process.argv.slice(2);
-if (config === undefined || !/^https:\/\/localhost:\d+$/u.test(origin ?? "")) {
+if (config === undefined || !/^https:\/\/claimgrind\.localhost:\d+$/u.test(origin ?? "")) {
   throw new Error(
-    "Usage: node eng/scale-browser.mjs CONFIG https://localhost:PORT",
+    "Usage: node eng/scale-browser.mjs CONFIG https://claimgrind.localhost:PORT",
   );
 }
 

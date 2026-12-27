@@ -202,11 +202,14 @@ services:
       - --https-certificate-file=/etc/claimgrind-identity/server.pem
       - --https-certificate-key-file=/etc/claimgrind-identity/server.key
       - --hostname=https://identity.localhost:${CLAIMGRIND_IDENTITY_PORT:-5444}
+      # The front's certificate comes from this configuration's own CA.
+      - --truststore-paths=/etc/claimgrind-identity/ca.pem
     # The identity provider shares no network with either ClaimGrind database.
     networks:
       identity:
         aliases: [identity.localhost]
       identity-storage:
+      sign-out:
     ports:
       - 127.0.0.1:${CLAIMGRIND_IDENTITY_PORT:-5444}:${CLAIMGRIND_IDENTITY_PORT:-5444}
     volumes:
@@ -452,7 +455,8 @@ services:
       DOTNET_DbgEnableMiniDump: "0"
       DOTNET_EnableDiagnostics: "0"
     ports:
-      - 127.0.0.1:${CLAIMGRIND_HOST_PORT:-5443}:5443
+      # The same port inside and outside, so that the provider reaches the front under its public name.
+      - 127.0.0.1:${CLAIMGRIND_HOST_PORT:-5443}:${CLAIMGRIND_HOST_PORT:-5443}
     volumes:
       - type: bind
         source: ${CLAIMGRIND_CONFIG_DIR}/front
@@ -467,7 +471,10 @@ services:
         read_only: true
         volume:
           nocopy: true
-    networks: [edge]
+    networks:
+      edge:
+      sign-out:
+        aliases: [claimgrind.localhost]
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
     read_only: true
@@ -489,7 +496,7 @@ services:
     restart: unless-stopped
 
 networks:
-  # The front reaches the writer only through its socket, and nothing else at all. Without
+  # The front reaches the writer only through its socket. Without
   # masquerading, a Linux engine still publishes its port but gives it no route out. Docker
   # Desktop ignores this option; see docs/operating.md.
   edge:
@@ -501,6 +508,9 @@ networks:
   # The identity provider publishes its port to the host, so this network is not internal.
   identity:
   identity-storage:
+    internal: true
+  # The provider tells the front of each sign-out: only these two join, and it has no route out.
+  sign-out:
     internal: true
 
 volumes:

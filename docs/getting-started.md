@@ -61,7 +61,8 @@ Web is the HTTPS front; the `writer` service holds the database logins, keys and
 relays to it. The evaluation Compose startup waits for the witness and the identity provider before starting the writer;
 `identity-import` stays listed as exited once it has loaded the realm. The HTTPS host
 reports local readiness separately from [identity readiness](operating.md#access-review-and-sessions).
-PostgreSQL has no host port and the identity management listener listens on container loopback. The service uses a read-only root/configuration, bounded temporary
+Web and the identity provider share an internal network of their own, on which the provider
+[reports sign-outs](operating.md#sign-outs-at-the-provider). PostgreSQL has no host port and the identity management listener listens on container loopback. The service uses a read-only root/configuration, bounded temporary
 storage and a protected persistent key ring. Tickets live in PostgreSQL.
 
 Configuration generation refuses existing paths and paths containing carriage returns or line feeds.
@@ -86,14 +87,14 @@ expire after 30 days and the CA after 31 days; retain hostname and certificate c
 Use an installed Firefox. On Linux, for example:
 
 ```sh
-firefox --no-remote --profile "$claimgrind_config/browser-profile" https://localhost:7443/
+firefox --no-remote --profile "$claimgrind_config/browser-profile" https://claimgrind.localhost:7443/
 ```
 
 On macOS, the usual installed application is:
 
 ```sh
 /Applications/Firefox.app/Contents/MacOS/firefox --no-remote \
-  --profile "$claimgrind_config/browser-profile" https://localhost:7443/
+  --profile "$claimgrind_config/browser-profile" https://claimgrind.localhost:7443/
 ```
 
 If Firefox is not installed, the locked Playwright Firefox is the fallback. It uses the same isolated
@@ -108,7 +109,7 @@ else
   (cd web && npm exec -- playwright install firefox)
 fi
 claimgrind_firefox="$(cd web && node --input-type=module -e 'import { firefox } from "playwright"; console.log(firefox.executablePath());')"
-"$claimgrind_firefox" --no-remote --profile "$claimgrind_config/browser-profile" https://localhost:7443/
+"$claimgrind_firefox" --no-remote --profile "$claimgrind_config/browser-profile" https://claimgrind.localhost:7443/
 ```
 
 ### Chrome or Chromium
@@ -122,9 +123,10 @@ Its name constraints admit only `localhost` and its subdomains and exactly `post
 certificates. A CA imported from a configuration created before this release has no such limits
 and a retained key: remove it from **Installed by you** and create a new configuration.
 
-Open both `https://localhost:7443/` and `https://identity.localhost:7444/realms/claimgrind`
+Open both `https://claimgrind.localhost:7443/` and `https://identity.localhost:7444/realms/claimgrind`
 using the ports chosen above. Both must load without a certificate warning. Keep certificate and hostname
-checks enabled; do not use certificate-error bypass flags. If browser policy prevents importing the CA,
+checks enabled; do not use certificate-error bypass flags. The two names keep
+each service's cookies apart from those of other local applications. If browser policy prevents importing the CA,
 use the isolated Firefox profile above or obtain administrator-managed trust.
 
 This manual path changes browser trust, unlike the isolated Firefox profile created by setup.
@@ -137,7 +139,7 @@ openssl x509 -in "$claimgrind_config/ca.pem" -noout -fingerprint -sha256
 
 ## Sign in and open Cases
 
-Open Cases at `https://localhost:7443/cases` in the trusted browser chosen above. A fresh visit opens
+Open Cases at `https://claimgrind.localhost:7443/cases` in the trusted browser chosen above. A fresh visit opens
 the identity provider directly. Sign in as `owner`. Read its generated password and one-time code
 locally from `owner-login.password` and `owner-login.code` in the configuration directory. Keep credentials out of
 commands, logs and public reports. The identity provider is
@@ -264,7 +266,7 @@ claimgrind_automation() {
     XDG_STATE_HOME="$claimgrind_config/automation-state" \
     CLAIMGRIND_OIDC_CLIENT_SECRET_FILE="$claimgrind_config/service-client.secret" command claimgrind "$@"
 }
-claimgrind_automation configure --service-url https://localhost:7443 \
+claimgrind_automation configure --service-url https://claimgrind.localhost:7443 \
   --issuer https://identity.localhost:7444/realms/claimgrind \
   --client-id claimgrind-service --auth-mode automation \
   --service-trust-root-file "$claimgrind_config/ca.pem" \

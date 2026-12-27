@@ -272,7 +272,7 @@ let private caScope root configuration =
                 "postgres", "postgres", "witness"
                 "witness", "witness", "postgres"
                 "identity", "identity.localhost", "localhost"
-                "front", "localhost", "identity.localhost"
+                "front", "claimgrind.localhost", "identity.localhost"
             ] do
             Expect.isTrue (validates directory name) $"The {directory} leaf validates for {name}"
 
@@ -329,7 +329,7 @@ let private generated repository configuration (result: BoundedProcessResult) =
     let value (name: string) =
         root.GetProperty(name).GetString() |> nonNull
 
-    Expect.equal (value "serviceUrl") "https://localhost:7181/" "Configured Web port"
+    Expect.equal (value "serviceUrl") "https://claimgrind.localhost:7181/" "Configured Web port"
 
     Expect.equal
         (value "issuer")

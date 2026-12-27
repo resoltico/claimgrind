@@ -344,14 +344,16 @@ let private assertFront (services: JsonElement) =
         ] do
         Expect.isFalse (names.Contains secret) $"The front is not given {secret}"
 
+/// The front's listener gives it no route out: Linux engines publish its port without masquerading
+/// its outbound traffic.
+let private assertFrontNetworks expected (document: JsonDocument) =
+    let front = document.RootElement.GetProperty("services").GetProperty("web")
+
     let networks =
         front.GetProperty("networks").EnumerateObject() |> Seq.map _.Name |> Set.ofSeq
 
-    Expect.equal networks (set [ "edge" ]) "The front reaches no network but its listener's"
+    Expect.equal networks expected "The front reaches no other network"
 
-/// The front's only network gives it no route out: Linux engines publish its port without
-/// masquerading its outbound traffic.
-let private assertFrontEgress (document: JsonDocument) =
     let edge = document.RootElement.GetProperty("networks").GetProperty("edge")
     let mutable internal' = Unchecked.defaultof<JsonElement>
 
@@ -366,6 +368,29 @@ let private assertFrontEgress (document: JsonDocument) =
             .GetString())
         ("false": string | null)
         "The front's network masquerades no outbound traffic"
+
+/// Only the evaluation's identity provider reaches its front from inside, to report sign-outs.
+let private assertEvaluationFront (document: JsonDocument) =
+    assertFrontNetworks (set [ "edge"; "sign-out" ]) document
+
+    let onSignOut =
+        document.RootElement.GetProperty("services").EnumerateObject()
+        |> Seq.filter (fun service ->
+            match service.Value.TryGetProperty "networks" with
+            | true, networks -> networks.TryGetProperty("sign-out") |> fst
+            | false, _ -> false)
+        |> Seq.map _.Name
+        |> Set.ofSeq
+
+    Expect.equal onSignOut (set [ "identity"; "web" ]) "Only the provider meets the front there"
+
+    Expect.isTrue
+        (document.RootElement
+            .GetProperty("networks")
+            .GetProperty("sign-out")
+            .GetProperty("internal")
+            .GetBoolean())
+        "The network for the provider's sign-outs has no route out"
 
 let private assertDataKeyMounts directory (document: JsonDocument) =
     let services = document.RootElement.GetProperty("services")
@@ -399,7 +424,6 @@ let private assertDataKeyMounts directory (document: JsonDocument) =
             "The configured path matches the mounted path"
 
     assertFront services
-    assertFrontEgress document
 
 
 let private literalComposePaths directory (document: JsonDocument) =
@@ -448,6 +472,7 @@ let private literalComposePaths directory (document: JsonDocument) =
         "Configured subject is the realm identity"
 
     assertDataKeyMounts (configuration directory) document
+    assertEvaluationFront document
     let services = document.RootElement.GetProperty("services")
     let root = ClaimGrind.TestSupport.RepositoryRoot.find ()
 
@@ -862,7 +887,7 @@ let private composePaths directory =
                 $"{service} does not wait on administration"
 
         assertFront services
-        assertFrontEgress serving
+        assertEvaluationFront serving
         assertStartOrder services
         assertSocketVolume serving
 
@@ -898,6 +923,7 @@ let private composePaths directory =
                 $"{service.Name} leaves the logging driver to the operator"
 
         assertDataKeyMounts "/srv/claimgrind/config" productionDocument
+        assertFrontNetworks (set [ "edge" ]) productionDocument
         assertSocketVolume productionDocument
     }
 

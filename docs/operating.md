@@ -92,7 +92,8 @@ closed, as when the writer serves the client directly.
 Set the public web origin and OIDC client settings for your issuer. Register the confidential
 browser client's redirect URI at the web origin plus the sign-in callback in the
 [host authentication paths](../deployment/host-auth-routes.json), and its post-logout redirect
-URI at the web origin plus `/`. The issuer must advertise an HTTPS `end_session_endpoint` in
+URI at the web origin plus `/`. Have the provider [report sign-outs](#sign-outs-at-the-provider) to the
+same client. The issuer must advertise an HTTPS `end_session_endpoint` in
 discovery metadata. Keep logout query parameters out of identity-provider and proxy logs because
 the request carries an ID token hint. Configure the native client and API audience for CLI access. See [CLI use](integrating.md#cli-use).
 Set `CLAIMGRIND_OIDC_ACCEPTED_AMR` to the methods that prove a second factor at your provider; the
@@ -705,11 +706,72 @@ valid again at the person's next sign-in, even after their ClaimGrind account wa
    **Device activity** at `/realms/REALM/account`, which also ends offline tokens. The page shows that
    button only when more than one session is open. An administrator who signs one user out ends the
    sessions but not the offline tokens, which step 4 above stops.
-2. End their ClaimGrind browser sessions, which the provider does not end. Disable the account and
-   enable it again, or [end their access from the host](#end-a-persons-access-from-the-host), which
+2. End their access to ClaimGrind. A provider that [reports sign-outs](#sign-outs-at-the-provider)
+   usually ends their browser sessions with step 1, but not for certain, and never their CLI access
+   tokens. Disable the account and enable it again, or
+   [end their access from the host](#end-a-persons-access-from-the-host), which
    also works for the last enabled Owner and leaves a disabled account disabled.
 
 Either way, access tokens issued before step 2 are refused from then on.
+
+### Sign-outs at the provider
+
+When someone signs out at the identity provider, or its administrator signs them out, the provider
+can tell ClaimGrind, which then ends the browser sessions that came from that sign-in. An open page
+asks for a new sign-in at its next request. The evaluation stack is set up for this.
+
+**This is a convenience, not the way to cut someone off.** For someone who must lose access now,
+disable their ClaimGrind account or [end their access from the host](#end-a-persons-access-from-the-host).
+Keycloak 26.8.4 sends nothing when:
+
+- an administrator disables or deletes the account, or resets its password;
+- an administrator signs out everyone in the realm at once;
+- a session at the provider reaches its maximum age;
+- the session is an offline one.
+
+It also sends each message only once. If ClaimGrind cannot be reached or answers with an error, the
+message is lost, and Keycloak logs `KC-SERVICES0057: Logout for client 'claimgrind-web' failed`. The
+browser session then lasts until its [normal limits](#token-profile-and-clock).
+
+**CLI access tokens are not ended.** The CLI cannot renew one after the sign-out, but one already
+issued works until it expires. The provider's setting decides how long that takes; Keycloak's
+default is 5 minutes. For immediate effect, use `end-access`.
+
+Which sessions end depends on what the message names:
+
+| The message names | These browser sessions end |
+|---|---|
+| A session, with or without the person | Those from that session at the provider |
+| Only the person | All of that person's |
+
+- If the ID token of a sign-in had no `sid`, only a message that names the person alone ends that
+  browser session.
+- A message about a session that arrives in the instant in which its sign-in is being stored, one
+  database transaction, misses it. The browser session then keeps its normal limits.
+- A message that names only the person can also end a newer session if it arrives late or twice.
+
+With your own provider, set this on the Web client, and on no other client:
+
+- the back-channel logout address: the web origin plus the `providerSignOut` path in the
+  [host authentication paths](../deployment/host-auth-routes.json);
+- in Keycloak, **Backchannel logout session required**, so that each message names its session.
+
+The provider must reach that address over HTTPS and trust its certificate. In Keycloak, add a private
+CA with `--truststore-paths`. If a proxy stands in front of ClaimGrind, let it admit only the
+provider to this path: many messages at once can keep out a genuine one.
+
+ClaimGrind follows OpenID Connect Back-Channel Logout 1.0 and requires of each message:
+
+- a form POST with one `logout_token`, at most 16 KB in all;
+- the header type `logout+jwt`, which the standard only recommends;
+- a signature with one of the provider's published keys and an algorithm that is accepted for ID tokens;
+- `iss` as configured, and the Web client's ID as the only `aud`;
+- `iat` at most 5 minutes old, and an `exp` that has not passed; clocks may differ by a minute;
+- the `events` member for back-channel logout, a `jti` and no `nonce`;
+- `sid`, `sub` or both.
+
+It answers 200 also when no session matched, and never says why it refused a message; the
+[security events](#continuous-verification) do.
 
 ### What the provider records
 
@@ -765,7 +827,8 @@ Set the signed access-token claim `claimgrind_principal` to `human` on the CLI c
 on each allowed machine client. Use a provider-owned constant mapper. Access tokens carry
 `typ=Bearer`, `azp`, and integer Unix-second `iat`. If present, `client_id` must match `azp`.
 The human CLI token additionally carries integer `auth_time` and immutable `sub`. The Web ID token
-carries `typ=ID`, `sub`, `iat` and `auth_time`. Enable failed-login throttling or temporary lockout
+carries `typ=ID`, `sub`, `iat` and `auth_time`, and should carry `sid`, by which a
+[sign-out at the provider](#sign-outs-at-the-provider) finds the browser session. Enable failed-login throttling or temporary lockout
 at the identity provider. Restrict client scope and role mappings to those ClaimGrind needs; do not
 allow full scope. See the [evaluation realm](../deployment/identity-realm.mjs).
 
@@ -794,9 +857,9 @@ across hosts, though previously admitted work may finish. Session deadlines surv
 or key failures close authentication; inspect sanitized diagnostics.
 
 A browser session ends after 30 minutes without a request, and 8 hours after `auth_time` at the latest.
-The identity provider does not tell ClaimGrind when it ends a session or disables an account, so
-ClaimGrind browser sessions stay usable until those limits. To cut them off at once, use the
-session-ending actions below.
+A [sign-out at the identity provider](#sign-outs-at-the-provider) can end it sooner. Disabling an account
+there does not, so its ClaimGrind browser sessions stay usable until those limits. To cut them off at
+once, use the session-ending actions below.
 
 One person can have 20 browser sessions at a time. The next sign-in ends the one that was used
 longest ago; other people's sessions are not affected. Sessions that can do nothing yet, because the
@@ -1605,7 +1668,8 @@ files. Set `CLAIMGRIND_PROXY_TLS_DIR` to a private directory containing only the
 `nginx` user (UID and GID 101) with no capabilities and a read-only root: give that directory and
 its files to UID 101 with modes 0700 and 0600. Its TLS 1.2 suites are limited to forward-secret AEAD,
 as on the server. nginx logs that its `user` directive is ignored; that is expected.
-Set `CLAIMGRIND_PROXY_TLS_NAME` to the host name of the public origin, which the ClaimGrind
+The edge reaches the front on port `CLAIMGRIND_FRONT_PORT`, which an evaluation's `compose.env` sets
+and which is 5443 otherwise. Set `CLAIMGRIND_PROXY_TLS_NAME` to the host name of the public origin, which the ClaimGrind
 server certificate names; the front answers no other TLS server name. The edge listens
 on `CLAIMGRIND_HOST_PORT` and preserves the configured public Host through verified upstream TLS.
 Set the production port and bind address explicitly.

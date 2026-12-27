@@ -244,7 +244,26 @@ verify_database_network() {
     printf 'Only the identity provider may reach its database, on an internal network.\n' >&2
     return 1
   fi
+  # The front and the provider meet on a network of their own, and nobody else is on it.
+  local sign_out_network sign_out_internal sign_out_members expected_members
+  sign_out_network="$(grep -Fx "${web_networks}" <<<"${identity_networks}" || true)"
+  sign_out_internal=false
+  if [[ "${sign_out_network}" =~ ^[0-9a-f]{64}$ ]]; then
+    sign_out_internal="$(docker network inspect --format '{{.Internal}}' "${sign_out_network}")"
+  fi
+  if [[ "${sign_out_internal}" != true ]]; then
+    printf 'The front and the identity provider must share exactly one network, an internal one.\n' >&2
+    return 1
+  fi
+  sign_out_members="$(docker network inspect --format '{{range $id, $value := .Containers}}{{println $id}}{{end}}' \
+    "${sign_out_network}" | sed '/^$/d' | sort)"
+  expected_members="$(printf '%s\n' "${web}" "${identity}" | sort)"
+  if [[ "${sign_out_members}" != "${expected_members}" ]]; then
+    printf 'Only the front and the identity provider may join the sign-out network.\n' >&2
+    return 1
+  fi
   echo 'The storage network is internal; only the writer joins it beside the databases.'
+  echo 'The identity provider reaches the front on an internal network that nobody else joins.'
   echo 'The identity database is on its own internal network with the identity provider alone.'
   database_image="$(docker inspect --format '{{.Config.Image}}' "${database}")"
   # The probe runs as postgres so it can read the private password bind. Only its CA is public.
@@ -389,16 +408,23 @@ verify_owner_commands() {
 # The front's network gives no route out. Docker Desktop does not apply the masquerade option, so
 # only a Linux engine can show it; the Compose configuration test checks the option everywhere.
 verify_front_egress() {
-  local engine web edge reach answer
+  local engine web networks network internal edge reach answer
   engine="$(docker info --format '{{.OperatingSystem}}')"
   if [[ "${engine}" == *"Docker Desktop"* ]]; then
     echo 'Front egress not checked: Docker Desktop does not apply the masquerade option.'
     return 0
   fi
   web="$("${compose[@]}" ps --quiet web)"
-  edge="$(docker inspect --format '{{range $name, $value := .NetworkSettings.Networks}}{{println $name}}{{end}}' \
-    "${web}" | sed '/^$/d')"
-  [[ "${edge}" != *$'\n'* && -n "${edge}" ]]
+  networks="$(networks_of "${web}")"
+  edge=""
+  while IFS= read -r network; do
+    internal="$(docker network inspect --format '{{.Internal}}' "${network}")"
+    if [[ "${internal}" != true ]]; then
+      [[ -z "${edge}" ]]
+      edge="${network}"
+    fi
+  done <<<"${networks}"
+  [[ -n "${edge}" ]]
   reach=(docker run --rm --pull never --read-only --user 65534 --cap-drop ALL "${probe_image}" python -c '
 import socket, sys
 try:
@@ -446,7 +472,7 @@ wait_for_writer() {
 public_readiness() {
   local status
   status="$(curl --silent --show-error --max-time 12 --cacert "${config}/ca.pem" \
-    --output "${work}/public-ready.response" --write-out '%{http_code}' "https://localhost:${web_port}/health/ready" || true)"
+    --output "${work}/public-ready.response" --write-out '%{http_code}' "https://claimgrind.localhost:${web_port}/health/ready" || true)"
   if [[ -s "${work}/public-ready.response" ]]; then
     printf '%s body\n' "${status}"
   else
@@ -524,7 +550,7 @@ verify_witness_readiness() {
   "${compose[@]}" restart web
   for _ in $(seq 1 30); do
     status="$(curl --silent --max-time 12 --cacert "${config}/ca.pem" --output /dev/null \
-      --write-out '%{http_code}' "https://localhost:${web_port}/health/live" || true)"
+      --write-out '%{http_code}' "https://claimgrind.localhost:${web_port}/health/live" || true)"
     [[ "${status}" == 200 ]] && break
     sleep 2
   done
@@ -812,7 +838,7 @@ compose=(docker compose --project-name "${evaluation_project}"
 # Preflight the production database provisioning before building the candidate runtime image.
 export CLAIMGRIND_SERVER_SHA256=0000000000000000000000000000000000000000000000000000000000000000
 export CLAIMGRIND_BIND_ADDRESS=127.0.0.1
-export CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN="https://localhost:${web_port}"
+export CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN="https://claimgrind.localhost:${web_port}"
 production=(docker compose --project-name "claimgrind-smoke-$(basename "${work}" | tr '[:upper:]_.' '[:lower:]--')" \
   --env-file "${config}/compose.env" --env-file "${config}/writer.env" -f "${build_source}/deployment/production/compose.yaml")
 verify_interrupted_bootstrap "${production[@]}"
@@ -829,33 +855,33 @@ if [[ -n "${administration}" ]]; then
 fi
 bash "${root}/eng/check-server-image.sh" "${evaluation_project}-runtime"
 curl --fail --silent --show-error --max-time 15 --cacert "${config}/ca.pem" \
-  "https://localhost:${web_port}/SOURCE.tar.gz" -o "${work}/served-source.tar.gz"
+  "https://claimgrind.localhost:${web_port}/SOURCE.tar.gz" -o "${work}/served-source.tar.gz"
 "${compose[@]}" exec -T web cat /app/wwwroot/SOURCE.tar.gz >"${work}/packaged-source.tar.gz"
 cmp "${work}/served-source.tar.gz" "${work}/packaged-source.tar.gz"
 # The Linux front negotiates TLS 1.3, or TLS 1.2 with forward-secret AEAD suites only, and sends
 # COEP and no HSTS for its local origin. OpenSSL, which setup requires, can pin each version and
 # suite; some system curl builds cannot.
 front_handshake() {
-  openssl s_client -connect "localhost:${web_port}" -servername localhost -CAfile "${config}/ca.pem" \
+  openssl s_client -connect "localhost:${web_port}" -servername claimgrind.localhost -CAfile "${config}/ca.pem" \
     -verify_return_error -brief "$@" </dev/null 2>&1
 }
 # The transcript of a handshake the front must refuse: OpenSSL's failing exit is that refusal, so
 # only a transcript that shows a negotiated protocol fails the check.
 front_refusal() {
-  openssl s_client -connect "localhost:${web_port}" -servername localhost -CAfile "${config}/ca.pem" \
+  openssl s_client -connect "localhost:${web_port}" -servername claimgrind.localhost -CAfile "${config}/ca.pem" \
     -verify_return_error -brief "$@" </dev/null 2>&1 || true
 }
 # One TLS 1.2 request for /health/live; "R" first asks openssl to renegotiate before sending it.
 front_live_tls12() {
   {
     [[ "$1" == renegotiate ]] && { printf 'R\n'; sleep 2; }
-    printf 'GET /health/live HTTP/1.1\r\nHost: localhost:%s\r\nConnection: close\r\n\r\n' "${web_port}"
+    printf 'GET /health/live HTTP/1.1\r\nHost: claimgrind.localhost:%s\r\nConnection: close\r\n\r\n' "${web_port}"
     sleep 3
-  } | openssl s_client -connect "localhost:${web_port}" -servername localhost -CAfile "${config}/ca.pem" \
+  } | openssl s_client -connect "localhost:${web_port}" -servername claimgrind.localhost -CAfile "${config}/ca.pem" \
     -verify_return_error -tls1_2 -ign_eof 2>&1 | grep -c '^HTTP/1.1 200' || true
 }
 verify_front_tls() {
-  local url="https://localhost:${web_port}" handshake answer refusal=0
+  local url="https://claimgrind.localhost:${web_port}" handshake answer refusal=0
   front_handshake -tls1_3 | grep -F 'Protocol version: TLSv1.3' >/dev/null
   front_handshake -tls1_2 -cipher ECDHE-RSA-AES256-GCM-SHA384 | grep -F 'Protocol version: TLSv1.2' >/dev/null
   handshake="$(front_refusal -tls1_2 -cipher ECDHE-RSA-AES128-SHA)"
@@ -902,7 +928,7 @@ verify_front_tls() {
 # GET /api/session without a contract header: the route's own answer, after the client share.
 session_answer() {
   curl --silent --output "$1" --write-out '%{http_code}' --max-time 5 \
-    --cacert "${config}/ca.pem" "https://localhost:${web_port}/api/session" || true
+    --cacert "${config}/ca.pem" "https://claimgrind.localhost:${web_port}/api/session" || true
 }
 
 verify_client_share() {
@@ -929,7 +955,7 @@ verify_client_share() {
     docker run --rm --interactive --network "${network}" --read-only --user 65534 --cap-drop ALL \
     --mount "type=bind,source=${root}/eng/slow-clients.py,target=/probe/slow-clients.py,readonly" \
     --mount "type=bind,source=${work}/slow-ca.pem,target=/probe/ca.pem,readonly" \
-    "${probe_image}" python3 -I /probe/slow-clients.py web 5443 /probe/ca.pem "localhost:${web_port}" 300 30 \
+    "${probe_image}" python3 -I /probe/slow-clients.py web "${web_port}" /probe/ca.pem "claimgrind.localhost:${web_port}" 300 30 \
     >"${work}/slow-clients.json" 2>"${work}/slow-clients.err" &
   attack=$!
   sleep 8
@@ -974,7 +1000,7 @@ verify_privileged_refusal() {
 }
 
 verify_cold_identity_dependency() {
-  local url="https://localhost:${web_port}" status
+  local url="https://claimgrind.localhost:${web_port}" status
   "${compose[@]}" stop identity
   "${compose[@]}" restart writer
   # Web's health status lags a writer restart; wait until readiness passes through the front again.
@@ -1305,6 +1331,13 @@ verify_killed_reset_finished() {
 }
 
 verify_killed_reset_finished
+
+# The evaluation stack serves again, as delivered: its provider alone knows where to report a sign-out.
+"${production[@]}" stop web writer
+start
+node "${build_source}/web/e2e/provider-sign-out-smoke.mjs" "${config}" \
+  "https://identity.localhost:${identity_port}" "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}"
+echo 'A sign-out at the provider ends that browser alone, also after an approval; signing out all devices on the account page of the imported owner ends every one.'
 
 # Last, because it discards the identity database: the realm file was consumed by the first
 # import, so an identity database lost under a kept configuration must keep the identity service,

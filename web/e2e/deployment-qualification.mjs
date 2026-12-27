@@ -928,7 +928,7 @@ try {
     120_000,
   );
   project = settings().CLAIMGRIND_COMPOSE_PROJECT;
-  const origin = `https://localhost:${webPort}`;
+  const origin = `https://claimgrind.localhost:${webPort}`;
   writeOtherRealm(origin, otherRealmName);
   progress("build-and-start");
   command(
