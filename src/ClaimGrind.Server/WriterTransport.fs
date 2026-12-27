@@ -504,8 +504,8 @@ module WriterTransport =
                 content.Headers.ContentLength <- request.ContentLength
                 message.Content <- content
                 // The writer can refuse from the headers alone and close. A body on its way would then
-                // fail to send, and its failure would hide the refusal.
-                message.Headers.ExpectContinue <- Nullable true
+                // fail to send, and its failure would hide the refusal. One declared empty sends nothing.
+                message.Headers.ExpectContinue <- Nullable(request.ContentLength <> Nullable 0L)
 
             let repeated = ResizeArray()
 

@@ -60,6 +60,27 @@ type private Dripping() =
 
     override _.SerializeToStreamAsync(stream, _, token) = send stream token
 
+/// A body whose length is declared, sent some time after the headers.
+type private Late(bytes: byte array) =
+    inherit HttpContent()
+
+    let send (stream: Stream) (token: Threading.CancellationToken) =
+        task {
+            do! stream.FlushAsync token
+            do! Task.Delay(200, token)
+            do! stream.WriteAsync(bytes, token)
+        }
+        :> Task
+
+    override _.TryComputeLength(length) =
+        length <- int64 bytes.Length
+        true
+
+    override _.SerializeToStreamAsync(stream, _) =
+        send stream Threading.CancellationToken.None
+
+    override _.SerializeToStreamAsync(stream, _, token) = send stream token
+
 /// Every connection to the writer that refused an upload without receiving it, until it ends.
 /// HttpClient sends a body of at most 1,024 bytes after a refusal, and then keeps the connection.
 let private refusing = Collections.Concurrent.ConcurrentDictionary<string, unit>()
@@ -704,6 +725,42 @@ let private oversizedBody =
                                 excesses.Length
                                 "The writer sees the headers and asks for the body"
                         })
+    }
+
+/// Over HTTP/2 a client can declare an empty body and end it only later, so that the front relays
+/// the request while the body still looks open.
+let private emptyBodyEndedLate =
+    testTask "the front asks the writer for a body unless its declared length is zero" {
+        do!
+            withPairOn (Some(int64 Limits.MaximumRequestBytes, http2)) (self ()) (fun http _ _ ->
+                task {
+                    for body, asks in [ [||], false; "{}"B, true ] do
+                        use request =
+                            new HttpRequestMessage(
+                                HttpMethod.Post,
+                                "/api/echo",
+                                Version = HttpVersion.Version20,
+                                VersionPolicy = HttpVersionPolicy.RequestVersionExact,
+                                Content = new Late(body)
+                            )
+
+                        use! response = http.SendAsync request
+                        let! reply = response.Content.ReadAsStringAsync()
+                        Expect.equal (int response.StatusCode) 200 reply
+                        use seen = JsonDocument.Parse reply
+                        let seen = seen.RootElement
+
+                        Expect.equal
+                            (seen.GetProperty("bodyLength").GetInt32())
+                            body.Length
+                            "The body the writer received"
+
+                        Expect.equal
+                            (seen.GetProperty("headers").EnumerateArray()
+                             |> Seq.exists (fun name -> name.GetString() = "expect"))
+                            asks
+                            $"Whether the front asked for {body.Length} bytes"
+                })
     }
 
 /// One front, with a client that asks before it sends over HTTP/1.1 and one over HTTP/2.
@@ -1863,6 +1920,7 @@ let tests =
             refusedCallback
             challenge
             oversizedBody
+            emptyBodyEndedLate
             chunkedBodyAtLimit
             refusedUploads
             refusedStillSending
