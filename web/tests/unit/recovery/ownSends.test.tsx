@@ -267,6 +267,7 @@ it.each([
   const sent = runOperationEffect(
     {
       kind: "EXECUTE",
+      sentBefore: false,
       identity: {
         owner: { ...recoveryScope, sessionEpoch: 0 },
         id: attemptId,

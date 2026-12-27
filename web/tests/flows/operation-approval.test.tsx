@@ -44,6 +44,8 @@ const ApprovedChange = () => {
 
 let sent: { path: string; body: string }[];
 let start: () => Response;
+/** What the server answers instead of recording, for each send in turn. */
+let unrecorded: (() => Response | Promise<Response>)[];
 let replace: ReturnType<typeof vi.fn>;
 let close: ReturnType<typeof vi.fn>;
 let open: ReturnType<typeof vi.fn>;
@@ -52,6 +54,7 @@ const executed = () => bodies("/api/operation.execute");
 
 beforeEach(() => {
   sent = [];
+  unrecorded = [];
   start = () =>
     response("approval.start", {
       outcome: { kind: "SUCCEEDED", data: { location: provider }, view: { regions: [] } },
@@ -82,6 +85,10 @@ beforeEach(() => {
           }),
         );
       }
+      const instead = path === "/api/operation.execute" ? unrecorded.shift() : undefined;
+      if (instead !== undefined) {
+        return Promise.resolve(instead());
+      }
       const reply = peopleAcceptance(prepareRequest("operation.execute", request));
       if (reply.kind !== "outcome") {
         throw new Error("People acceptance fixture required");
@@ -90,7 +97,10 @@ beforeEach(() => {
     }),
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 /** Long enough for a request that must not come. */
 const pause = () =>
@@ -199,4 +209,83 @@ it("closes the window and says why when no approval can be started", async () =>
   });
   expect(replace).not.toHaveBeenCalled();
   expect(executed()).toEqual([]);
+});
+
+const lost = () => Promise.reject(new TypeError("The reply was lost."));
+const refusal = (messageId: "APPROVAL_REQUIRED" | "OPERATION_ID_OUT_OF_WINDOW") => () =>
+  response("operation.execute", {
+    representation: "HUMAN",
+    operationId: approving().operationId,
+    outcome: {
+      kind: "REJECTED",
+      rejection: {
+        kind: "REFUSED",
+        advice: {
+          message: { messageId: `diagnostic.${messageId}`, arguments: [] },
+          action: messageId === "APPROVAL_REQUIRED" ? "APPROVE" : "CORRECT_INPUT",
+        },
+      },
+    },
+  });
+/** Approves a change whose reply is lost, and sends it again. Answers with the request it was. */
+const sendAgain = async () => {
+  const user = await confirm();
+  await waiting();
+  const request = JSON.stringify(approving());
+  announceApprovalEnd(approving().operationId);
+  await user.click(await screen.findByRole("button", { name: "Send again" }));
+  return { user, request };
+};
+
+it("sends a change that was recorded again without another approval", async () => {
+  unrecorded = [lost];
+  const { request } = await sendAgain();
+  await screen.findByText("Recorded once");
+  expect(executed()).toEqual([request, request]);
+  expect(open).toHaveBeenCalledOnce();
+  expect(bodies("/api/approval.start")).toHaveLength(1);
+});
+
+it("asks for no approval of a request that is refused for another reason", async () => {
+  unrecorded = [lost, refusal("OPERATION_ID_OUT_OF_WINDOW")];
+  const { request } = await sendAgain();
+  expect(await screen.findByText(/^This change was prepared too long ago/u)).toBeVisible();
+  await pause();
+  expect(executed()).toEqual([request, request]);
+  expect(open).toHaveBeenCalledOnce();
+  expect(bodies("/api/approval.start")).toHaveLength(1);
+});
+
+it("asks once where a change sent again needs an approval, through the link if no window opens", async () => {
+  unrecorded = [lost, refusal("APPROVAL_REQUIRED")];
+  const user = await confirm();
+  await waiting();
+  const request = JSON.stringify(approving());
+  // So long after the click the browser may open none.
+  open.mockReturnValue(null);
+  announceApprovalEnd(approving().operationId);
+  await user.click(await screen.findByRole("button", { name: "Send again" }));
+  expect(await waiting()).toHaveFocus();
+  expect(screen.getByRole("link", { name: "Open the sign-in window" })).toHaveAttribute(
+    "href",
+    provider,
+  );
+  expect(JSON.stringify(approving())).toBe(request);
+  expect(executed()).toEqual([request, request]);
+  announceApprovalEnd(approving().operationId);
+  await screen.findByText("Recorded once");
+  expect(executed()).toEqual([request, request, request]);
+  expect(bodies("/api/approval.start")).toHaveLength(2);
+});
+
+it("still offers to send again after the person cancels the approval", async () => {
+  unrecorded = [lost, refusal("APPROVAL_REQUIRED")];
+  const { user, request } = await sendAgain();
+  await waiting();
+  await user.click(getButton("Cancel"));
+  expect(await screen.findByRole("button", { name: "Send again" })).toBeEnabled();
+  expect(executed()).toEqual([request, request]);
+  await waitFor(() => {
+    expect(screen.getByRole("heading", { name: /^We could not confirm whether/u })).toHaveFocus();
+  });
 });

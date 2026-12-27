@@ -48,6 +48,7 @@ it.each([
     const { answer: decision } = await runOperationEffect(
       {
         kind: "EXECUTE",
+        sentBefore: false,
         identity: {
           owner: { ...scope, sessionEpoch: 0 },
           id: attemptId,

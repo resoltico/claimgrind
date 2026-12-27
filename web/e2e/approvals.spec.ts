@@ -194,3 +194,59 @@ test("an approved change is refused when the account changed meanwhile, and the 
   await expect(review.contact).toBeEditable();
   await expect(review.contact).toHaveValue(typed);
 });
+
+/** Sends the approved change once, and loses its answer before or after the server recorded it. */
+const loseFirstSend = async (page: Page, review: Review, recorded: boolean) => {
+  await page.route(
+    "**/api/operation.execute",
+    async (route) => {
+      if (recorded) {
+        await route.fetch();
+      }
+      await route.abort("failed");
+    },
+    { times: 1 },
+  );
+  await approve(await askApproval(page, review));
+  const sendAgain = page.getByRole("button", { name: "Send again", exact: true });
+  await expect(sendAgain).toBeEnabled({ timeout: 30_000 });
+  return sendAgain;
+};
+
+test("a change whose answer was lost is sent again without another approval if it is recorded @engine", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const review = await reviewContact(page);
+  const sendAgain = await loseFirstSend(page, review, true);
+  let windows = 0;
+  page.on("popup", () => {
+    windows += 1;
+  });
+  await sendAgain.press("Enter");
+  await expect(review.form).toHaveCount(0);
+  await expect(page.locator("body")).toContainText(typed);
+  expect(windows).toBe(0);
+  const { executed } = review.requests;
+  expect(executed).toHaveLength(2);
+  expect(executed[1]).toBe(executed[0]);
+});
+
+test("a change that never arrived is approved once more under the same ID @engine", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const review = await reviewContact(page);
+  const sendAgain = await loseFirstSend(page, review, false);
+  // As if the approval had ended meanwhile. While it lasts, no other one is asked for.
+  await page.context().clearCookies({ name: /ClaimGrindApproval/u });
+  await sendAgain.press("Enter");
+  // After the round trip the browser may open no window by itself. The link always does.
+  await expect(review.waiting).toBeVisible();
+  await approveByLink(page, review);
+  await expect(review.form).toHaveCount(0);
+  await expect(page.locator("body")).toContainText(typed);
+  const { executed } = review.requests;
+  expect(executed).toHaveLength(3);
+  expect(new Set(executed).size).toBe(1);
+});

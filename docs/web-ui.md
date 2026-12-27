@@ -140,6 +140,11 @@ another one. **Cancel**, or five minutes without an approval, returns to the for
 nothing is sent. If the account changed meanwhile, the change is refused and can be reviewed against the
 latest state.
 
+If the answer to an approved change is lost, **Send again** first sends the same request without asking. A
+change that was recorded shows its receipt, and one that can no longer be sent says so. Only if the server
+answers that it still needs an approval does the page ask for one, and then it sends the same request once more.
+Because the browser may open no window by then, the link opens it.
+
 **Access and export log** asks in the same way before it shows anything. **Approve and show** opens the
 window; then the pages of that choice of filters stay readable for 30 minutes from the sign-in. At the end the
 entries leave the page and the button returns, and a new approval goes on at the same page. Other

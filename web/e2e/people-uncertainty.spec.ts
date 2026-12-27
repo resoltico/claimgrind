@@ -106,13 +106,15 @@ const expectNobodysData = async (page: Page) => {
 
 const refusedRetry = async (page: Page, bytes: Buffer) => {
   const pending = await pauseJsonReply(page, "operation.execute");
-  await approveInWindow(
-    page,
-    () => page.getByRole("button", { name: ui("en", "ui.retryExact"), exact: true }).click(),
-    "synthetic-steward",
-  );
+  let windows = 0;
+  page.on("popup", () => {
+    windows += 1;
+  });
+  await page.getByRole("button", { name: ui("en", "ui.retryExact"), exact: true }).click();
   const captured = await pending.ready;
   expect(captured.bytes.equals(bytes)).toBe(true);
+  // The refusal comes before anybody is asked for an approval.
+  expect(windows).toBe(0);
   expect(captured.reply.outcome).toMatchObject({
     kind: "REJECTED",
     rejection: {

@@ -247,6 +247,7 @@ const execute = (
       kind: "EXECUTE",
       identity,
       source,
+      sentBefore: phase.kind === "UNRESOLVED",
     },
   );
 };

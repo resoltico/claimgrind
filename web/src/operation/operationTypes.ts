@@ -106,6 +106,8 @@ export type OperationEffect =
       kind: "EXECUTE";
       identity: EffectIdentity;
       source: LocalSource;
+      /** Under the same ID, without an answer that says what became of it. */
+      sentBefore: boolean;
     }
   | {
       kind: "CHECK_OPERATION";

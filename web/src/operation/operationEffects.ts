@@ -1,4 +1,4 @@
-import { replyKinds, unwitnessedRetryAfterSeconds } from "@contracts/client";
+import { recommendedActions, replyKinds, unwitnessedRetryAfterSeconds } from "@contracts/client";
 import { recoveryLookup, type RecoveryReply } from "../recovery/recoveryLookup";
 import {
   apiEndpoints,
@@ -457,6 +457,12 @@ const withoutRecovery = ({ identity }: NetworkEffect): DirectAction => ({
   disclosure: false,
 });
 
+/** Whether the server would record the request if the person approved it. */
+const requiresApproval = (answer: DirectAction): boolean =>
+  answer.type === "REFUSE" &&
+  answer.rejection !== undefined &&
+  recommendedActions[answer.rejection.advice.action].requestsApproval;
+
 const sendEffect = async (
   effect: Exclude<NetworkEffect, { kind: "CHECK_OPERATION" }>,
   context: EffectContext,
@@ -478,32 +484,43 @@ const sendEffect = async (
   if (scope === undefined || journal === undefined) {
     return { answer: withoutRecovery(effect), credential };
   }
-  if (operationTask(effect.source.prepared.input.task).requiresApproval) {
-    const { identity, source } = effect;
-    const missed = await ownedNetworkRead(identity, reads, (signal) =>
-      obtainApproval(
-        { kind: "CHANGE", submission: source.prepared.input },
-        identity.credential,
-        signal,
-        approving,
-      ),
-    );
-    if (missed !== null) {
-      const answer: DirectAction = {
-        type: "REFUSE",
-        identity,
-        notice: missed,
-        target: null,
-        uncertain: false,
-        disclosure: false,
-      };
-      return { answer, credential };
+  const send = async (): Promise<AnsweredEffect> => {
+    // An approval can take longer than an answer may be shown.
+    const sending = asking();
+    const answer = await executeOwnedAttempt(effect, { ...context, scope, journal });
+    return { answer, credential: sending };
+  };
+  if (effect.sentBefore) {
+    // It may be recorded, or its ID too old by now. Neither needs the person to sign in.
+    const answered = await send();
+    if (!requiresApproval(answered.answer)) {
+      return answered;
     }
+  } else if (!operationTask(effect.source.prepared.input.task).requiresApproval) {
+    return send();
   }
-  // An approval can take longer than an answer may be shown.
-  const sending = asking();
-  const answer = await executeOwnedAttempt(effect, { ...context, scope, journal });
-  return { answer, credential: sending };
+  const { identity, source } = effect;
+  const missed = await ownedNetworkRead(identity, reads, (signal) =>
+    obtainApproval(
+      { kind: "CHANGE", submission: source.prepared.input },
+      identity.credential,
+      signal,
+      approving,
+    ),
+  );
+  return missed === null
+    ? send()
+    : {
+        answer: {
+          type: "REFUSE",
+          identity,
+          notice: missed,
+          target: null,
+          uncertain: false,
+          disclosure: false,
+        },
+        credential,
+      };
 };
 
 /** The answer, and the moment its facts count from. */
