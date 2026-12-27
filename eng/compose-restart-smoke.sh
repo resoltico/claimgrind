@@ -362,7 +362,7 @@ verify_front_isolation() {
   web_user="$(docker inspect --format '{{.Config.User}}' "${web}")"
   [[ "${web_user}" == "${front_uid}:"* ]]
   settings="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "${web}")"
-  if grep -E '^CLAIMGRIND_(CONNECTION|WITNESS_CONNECTION|DATA_KEY|LEDGER_KEY|OIDC_CLIENT_SECRET|DIGEST_SMTP_CREDENTIALS)_FILE=|^CLAIMGRIND_WEB_KEY_RING_DIRECTORY=' <<<"${settings}"; then
+  if grep -E '^CLAIMGRIND_(CONNECTION|WITNESS_CONNECTION|DATA_KEY|LEDGER_KEY|OIDC_CLIENT_SECRET|OIDC_WEB_APPROVAL_CLIENT_SECRET|DIGEST_SMTP_CREDENTIALS)_FILE=|^CLAIMGRIND_WEB_KEY_RING_DIRECTORY=' <<<"${settings}"; then
     printf 'The Web front was given a secret setting.\n' >&2
     return 1
   fi
@@ -1139,6 +1139,9 @@ node "${build_source}/web/e2e/second-factor-smoke.mjs" "https://identity.localho
   "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${config}"/sign-in-*.txt
 echo "ClaimGrind opens for a passkey and for an authenticator code, in the browser and with a CLI token, and never for a password or a one-time code alone."
 
+node "${build_source}/web/e2e/approval-smoke.mjs" "${config}" \
+  "https://identity.localhost:${identity_port}" "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}"
+
 # Runs one statement in the identity database as its administrator.
 identity_database() {
   "${compose[@]}" exec -T identity-db psql -XqwAt -v ON_ERROR_STOP=1 -h /var/run/postgresql \
@@ -1248,6 +1251,26 @@ fi
 node "${build_source}/web/e2e/changed-realm-smoke.mjs" "${config}" \
   "https://identity.localhost:${identity_port}" "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}"
 echo 'A reset refuses a realm that an operator weakened and changes nothing; the checks above see a realm that lets a password alone in, and ClaimGrind refuses that password.'
+
+# The writer names why it refused each of the approvals above. It holds the second line for a minute.
+verify_approval_refusals() {
+  local log="${work}/approvals.log" cause
+  for _ in $(seq 1 45); do
+    "${production[@]}" logs --no-log-prefix writer 2>&1 | grep -F '"APPROVAL_REFUSED"' >"${log}" || true
+    ! grep -Fq '"SECOND_FACTOR_MISSING"' "${log}" || ! grep -Fq '"OTHER_REQUEST"' "${log}" || break
+    sleep 2
+  done
+  for cause in SECOND_FACTOR_MISSING OTHER_REQUEST; do
+    grep -Fq "\"${cause}\"" "${log}" || {
+      printf 'The writer refused no approval for %s.\n' "${cause}" >&2
+      cat "${log}" >&2
+      return 1
+    }
+  done
+  echo 'An approval with a one-time code is refused after a sign-in with an authenticator app, and so is one for another request.'
+}
+
+verify_approval_refusals
 
 setup_clients() {
   identity_database "SELECT count(*) FROM client WHERE client_id LIKE 'claimgrind-setup-%'"

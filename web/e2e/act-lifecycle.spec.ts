@@ -143,17 +143,21 @@ test("shows both historical parties in one opening Activity row until erasure", 
     ) {
       throw new Error("Expected a case erasure review.");
     }
-    await applyPeople(steward, {
-      operationId: operationId(),
-      task: "case.erase",
-      binding: {
-        kind: "CASE",
-        target,
-        expectedRevision: review.outcome.data.revision,
-        erasureReviewToken: review.outcome.data.erasureReviewToken,
+    await applyPeople(
+      steward,
+      {
+        operationId: operationId(),
+        task: "case.erase",
+        binding: {
+          kind: "CASE",
+          target,
+          expectedRevision: review.outcome.data.revision,
+          erasureReviewToken: review.outcome.data.erasureReviewToken,
+        },
+        inputs: {},
       },
-      inputs: {},
-    });
+      "synthetic-steward",
+    );
   } finally {
     await context.close();
   }

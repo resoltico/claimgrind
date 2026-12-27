@@ -14,6 +14,7 @@
     "e2e/production-image-smoke.mjs",
     "e2e/changed-realm-smoke.mjs",
     "e2e/second-factor-smoke.mjs",
+    "e2e/approval-smoke.mjs",
     "e2e/failed-sign-ins-smoke.mjs",
     "../contracts/*.ts",
     "src/protocol/schema.ts",

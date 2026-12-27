@@ -4,8 +4,11 @@ import {
   endpoints,
   matchesApplicationReplyStatus,
 } from "@contracts/client";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { operationId } from "../src/operation/operationId";
 import { type Page } from "@playwright/test";
+import { approveRequest } from "./approvals";
 import { browserRequest, progress, sessionToken, installationId } from "./session-helpers";
 type Principals = Readonly<{
   issuer: string;
@@ -44,12 +47,17 @@ export const syntheticPrincipals = async (): Promise<Principals> => {
   }
   return source as Principals;
 };
-export const applyPeople = async (page: Page, body: RequestByEndpoint["operation.execute"]) => {
+export const applyPeople = async (
+  page: Page,
+  body: RequestByEndpoint["operation.execute"],
+  username?: string,
+) => {
   const endpoint = endpoints.find((entry) => entry.id === "operation.execute");
   if (endpoint === undefined) {
     throw new Error("Synthetic people endpoint is missing.");
   }
   const bytes = JSON.stringify(body);
+  await approveRequest(page, body, username);
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const antiforgery = await sessionToken(page);
     const reply = await browserRequest(page, endpoint.path, {
@@ -114,4 +122,28 @@ export const selectedActor = async (
     cursor = payload.outcome.data.nextCursor;
   } while (cursor !== null);
   throw new Error("Synthetic principal is not registered.");
+};
+
+const issuer = "https://synthetic-issuer.example/";
+/** Registers a person nobody signs in as, for a test to change. */
+export const registerAccount = async (page: Page) => {
+  const name = `Account ${randomUUID().slice(0, 8)}`;
+  await applyPeople(page, {
+    operationId: operationId(),
+    task: "people.register",
+    binding: { kind: "PEOPLE", expectedRevision: 0 },
+    inputs: {
+      "input:principal.kind": "HUMAN",
+      "input:principal.issuer": issuer,
+      "input:principal.subject": name,
+      "input:profile.displayName": name,
+      "input:profile.contact": "before@example.test",
+    },
+  });
+  return { name, actorId: await selectedActor(page, { kind: "HUMAN", issuer, subject: name }) };
+};
+/** Opens the form for `name` from the open account. */
+export const accountAct = async (page: Page, name: string) => {
+  await page.locator(".actor-actions").getByRole("button", { name, exact: true }).click();
+  return page.getByRole("dialog", { name, exact: true });
 };

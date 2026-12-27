@@ -2258,6 +2258,7 @@
           "data": {
             "review": {
               "task": "people.admit",
+              "requiresApproval": true,
               "target": {
                 "kind": "PERSON",
                 "actor": null

@@ -11605,6 +11605,34 @@
               ],
               "default": "DATA"
             }
+          },
+          {
+            "name": "ClaimGrind-Approval",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2147483647
+            }
+          },
+          {
+            "name": "ClaimGrind-Approval-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "name": "ClaimGrind-Approval-Proof",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2147483647
+            }
           }
         ],
         "security": [
@@ -11619,6 +11647,16 @@
         "responses": {
           "200": {
             "description": "HTTP 200",
+            "headers": {
+              "ClaimGrind-Approval-Proof": {
+                "required": false,
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2147483647
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {

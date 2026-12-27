@@ -50,6 +50,37 @@ cookie and bearer token itself.
 The primary runtime credential can also write the `actors` and `grants` access projections; an
 altered row grants nothing and fails the request that reads it, as described below.
 
+## What an approval protects
+
+A change to someone's access, a case erasure and every other change that cannot be undone needs an
+[approval](docs/operating.md#approvals): the person signs in again, with a second factor, for that one
+request. So whoever holds only a stolen session or access token cannot make such a change. They can
+still read what the person may read and make ordinary changes in their name until it ends.
+
+Reading the [disclosure trail](docs/operating.md#disclosure-trail) needs one as well. It covers one
+choice of filters for 30 minutes, so a stolen session cannot open the trail.
+
+- The identity provider's page tells you that you are approving a high-impact change, but not which
+  one. If the ClaimGrind web server itself is compromised, it could show you one change and submit
+  another.
+- The command line fixes exactly what is submitted, so the web server cannot change it afterwards. But
+  the names it shows you also come through that server, so they could be wrong. Compare the ID it shows
+  with one you know from elsewhere.
+- A compromised web server can make at most one such change each time someone completes an approval,
+  and only as that person. After an approval to read the disclosure trail it can read all of the trail
+  that the person may read, for 30 minutes.
+- The approval to read the disclosure trail is not tied to one session. Until its 30 minutes end, the
+  same person may use it after signing in again. It never replaces a valid session or the Auditor role.
+- Only people are asked. **Whoever holds the secret of a service account with the Auditor role can read
+  the whole disclosure trail without an approval.** Give that role to a service account only if you need
+  it, and protect and rotate its secret.
+- An approval does not stop someone who has the password and the second factor, or malware on the
+  device while the person approves.
+- While the identity provider is down, nobody can approve anything, disabling someone included.
+  [Ending their access](docs/operating.md#end-a-persons-access-from-the-host) still works.
+- Before 0.6.0 the ledger does not prove that a change was approved. The writer's
+  [security events](docs/operating.md#continuous-verification) name each approval used or refused.
+
 ## Threat model and current limits
 
 ClaimGrind's security target names five adversaries. The last column states what this revision

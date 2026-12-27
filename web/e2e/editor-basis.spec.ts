@@ -166,17 +166,21 @@ for (const scenario of scenarios) {
         ) {
           throw new Error("Expected an authorized erasure review.");
         }
-        await applyPeople(steward, {
-          operationId: operationId(),
-          task: "case.erase",
-          binding: {
-            kind: "CASE",
-            target,
-            expectedRevision: reviewed.outcome.data.revision,
-            erasureReviewToken: reviewed.outcome.data.erasureReviewToken,
+        await applyPeople(
+          steward,
+          {
+            operationId: operationId(),
+            task: "case.erase",
+            binding: {
+              kind: "CASE",
+              target,
+              expectedRevision: reviewed.outcome.data.revision,
+              erasureReviewToken: reviewed.outcome.data.erasureReviewToken,
+            },
+            inputs: {},
           },
-          inputs: {},
-        });
+          "synthetic-steward",
+        );
         await page.bringToFront();
         await expect(page.locator("body")).not.toContainText("Colleague's policy number", {
           timeout: 22_000,

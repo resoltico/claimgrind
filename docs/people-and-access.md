@@ -162,7 +162,8 @@ bytes; starting a different change requires a new identifier and a fresh review.
 ## Read the disclosure trail
 
 An Auditor with an installation-wide grant can open **Access and export log** or run
-`claimgrind disclosure trail`. Rows show the current account name and a readable case reference
+`claimgrind disclosure trail`. You sign in again to [approve](operating.md#approvals) the reading, and
+can then read on with the same filters for 30 minutes. Rows show the current account name and a readable case reference
 when available. Row details keep the recorded identifiers. The trail includes reads of itself.
 See [disclosure trail operations](operating.md#disclosure-trail).
 

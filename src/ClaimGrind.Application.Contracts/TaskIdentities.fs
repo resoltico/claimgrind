@@ -82,7 +82,7 @@ module QueryTaskId =
         | QueryTaskId.DisclosureTrail -> ReadSubject.Readers
 
     /// Whether a person must approve the read by signing in again.
-    let requiresApproval (_: QueryTaskId) = false
+    let requiresApproval task = subject task = ReadSubject.Readers
 
 [<RequireQualifiedAccess>]
 type CommandTaskId =

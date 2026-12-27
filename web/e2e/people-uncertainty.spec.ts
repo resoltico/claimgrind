@@ -3,6 +3,7 @@ import { selectedActor, applyPeople, syntheticPrincipals } from "./people-setup"
 import { operationId as mintOperationId } from "../src/operation/operationId";
 import { startPeopleCreation, chooseChoice, goToView } from "./workspace-navigation";
 import { freshLoginWorkflowTimeout } from "./admission-window";
+import { approveInWindow, reviewedContent } from "./approvals";
 import { recoveryRecords } from "./recovery-storage";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page, type BrowserContext } from "./fixtures";
@@ -71,20 +72,28 @@ const prepareAdmission = async (page: Page, issuer: string, subject: string) => 
     pending.release();
   }
 };
-const uncertainAdmission = async (page: Page, prepared: { bytes: Buffer; operationId: string }) => {
+/** Returns the request that was sent, whose ID the approval gave it. */
+const uncertainAdmission = async (page: Page, prepared: { bytes: Buffer }) => {
   const pending = await pauseJsonReply(page, "operation.execute", true);
   try {
-    await page.getByRole("dialog").locator("button[data-confirm-operation]").click();
+    await approveInWindow(
+      page,
+      () => page.getByRole("dialog").locator("button[data-confirm-operation]").click(),
+      "synthetic-steward",
+    );
     const captured = await pending.ready;
-    expect(captured.bytes.equals(prepared.bytes)).toBe(true);
+    expect(reviewedContent(captured.bytes.toString("utf8"))).toEqual(
+      reviewedContent(prepared.bytes.toString("utf8")),
+    );
     expect(captured.reply.outcome.kind).toBe("ACCEPTED");
-    expect(captured.reply.operationId).toBe(prepared.operationId);
+    pending.release();
+    await expect(
+      page.getByRole("button", { name: ui("en", "ui.retryExact"), exact: true }),
+    ).toBeVisible();
+    return { bytes: captured.bytes, operationId: captured.reply.operationId };
   } finally {
     pending.release();
   }
-  await expect(
-    page.getByRole("button", { name: ui("en", "ui.retryExact"), exact: true }),
-  ).toBeVisible();
 };
 
 const expectNobodysData = async (page: Page) => {
@@ -97,7 +106,11 @@ const expectNobodysData = async (page: Page) => {
 
 const refusedRetry = async (page: Page, bytes: Buffer) => {
   const pending = await pauseJsonReply(page, "operation.execute");
-  await page.getByRole("button", { name: ui("en", "ui.retryExact"), exact: true }).click();
+  await approveInWindow(
+    page,
+    () => page.getByRole("button", { name: ui("en", "ui.retryExact"), exact: true }).click(),
+    "synthetic-steward",
+  );
   const captured = await pending.ready;
   expect(captured.bytes.equals(bytes)).toBe(true);
   expect(captured.reply.outcome).toMatchObject({
@@ -226,22 +239,20 @@ test("people review and uncertainty survive locale changes while refusal clears 
     // Keep this delivery uncertain so the test can exercise the exact retry after revocation.
     await steward.route("**/api/operation.get", (route) => {
       const lookup = route.request().postDataJSON() as { operationId?: string };
-      return lookup.operationId === prepared.operationId
+      return writes.some((sent) => sent.includes(`"${lookup.operationId}"`))
         ? route.abort("connectionfailed")
         : route.continue();
     });
-    await uncertainAdmission(steward, prepared);
+    const sent = await uncertainAdmission(steward, prepared);
     await expect
       .poll(() => recoveryRecords(steward))
-      .toEqual([
-        expect.objectContaining({ operationId: prepared.operationId, act: "people.admit" }),
-      ]);
+      .toEqual([expect.objectContaining({ operationId: sent.operationId, act: "people.admit" })]);
     expect(JSON.stringify(await recoveryRecords(steward))).not.toContain(subject);
-    expect(writes).toEqual([prepared.bytes.toString("utf8")]);
+    expect(writes).toEqual([sent.bytes.toString("utf8")]);
     await ownerGrant(page, false);
     ownsTemporaryGrant = false;
-    await refusedRetry(steward, prepared.bytes);
-    expect(writes).toEqual([prepared.bytes.toString("utf8"), prepared.bytes.toString("utf8")]);
+    await refusedRetry(steward, sent.bytes);
+    expect(writes).toEqual([sent.bytes.toString("utf8"), sent.bytes.toString("utf8")]);
     // The page stays behind the unfinished request, without anyone's data.
     await expect(
       steward.locator('section[aria-labelledby="people-title"] .actor-identity'),

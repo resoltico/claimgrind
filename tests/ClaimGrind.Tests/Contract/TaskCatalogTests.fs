@@ -52,6 +52,33 @@ let tests =
                              declaration.Consequence)
                             (family, binding, consequence)
                             "Domain declaration semantics")
+            testCase "commands on access, identity or without return require an approval" (fun () ->
+                // Stated here on its own, from the threat model, not derived from the declarations.
+                Expect.equal
+                    (ClaimGrind.Domain.Tasks.Registry.clientDeclarations
+                     |> List.filter _.RequiresApproval
+                     |> List.map (fun task -> TaskId.token task.Id)
+                     |> Set.ofList)
+                    (set
+                        [
+                            "case.erase"
+                            "people.admit"
+                            "people.changeSignInIdentity"
+                            "people.disable"
+                            "people.enable"
+                            "people.eraseProfile"
+                            "people.grant"
+                            "people.register"
+                            "people.revoke"
+                            "people.setProfile"
+                        ])
+                    "Client commands that a stolen session alone must not carry out"
+
+                Expect.isEmpty
+                    (ClaimGrind.Domain.Tasks.Registry.declarations
+                     |> List.filter (fun task ->
+                         task.Exposure = TaskExposure.Operator && task.RequiresApproval))
+                    "The host's commands have no sign-in to repeat")
             testCase "requests outside the task registry state what they affect" (fun () ->
                 Expect.isEmpty
                     (CommandTaskId.all

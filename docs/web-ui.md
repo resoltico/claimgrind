@@ -130,6 +130,21 @@ The further changes in a comparison after a conflict work the same way. Their fi
 refused command. The case report differs: it moves forwards only and restarts when the facts behind its
 totals change.
 
+## Approvals
+
+A change that needs an [approval](operating.md#approvals) is reviewed first. Confirming it opens the
+identity provider in a second window, and the page with the reviewed form stays open. The person signs in
+there with the account they use in ClaimGrind. The window closes by itself, and the page sends exactly
+the reviewed request. If the browser opens no window, or the person closes it, the page's link opens
+another one. **Cancel**, or five minutes without an approval, returns to the form with its entries, and
+nothing is sent. If the account changed meanwhile, the change is refused and can be reviewed against the
+latest state.
+
+**Access and export log** asks in the same way before it shows anything. **Approve and show** opens the
+window; then the pages of that choice of filters stay readable for 30 minutes from the sign-in. At the end the
+entries leave the page and the button returns, and a new approval goes on at the same page. Other
+filters, and a reload, need an approval of their own.
+
 ## Lifetime of private views
 
 Private endpoint views start masked when the document is hidden or the browser reports it is

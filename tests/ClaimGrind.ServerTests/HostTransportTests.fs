@@ -515,20 +515,37 @@ let private peoplePreview () =
         let! status, response =
             host.Call("operation.execute", input, token, representation = Representation.Human)
 
-        Expect.equal status 200 "Execute the exact reviewed command through HUMAN first"
+        Expect.equal status 200 "A refusal is a reply"
 
         match Codec.decode 100000 Api.operationExecute.Output response with
         | Ok(RepresentationReply.Human {
                                            OperationId = id
-                                           Outcome = HumanExecuteResult.Accepted document
+                                           Outcome = HumanExecuteResult.Rejected(HumanRejection.Refused advice)
                                        }) ->
-            Expect.equal id fresh "First acceptance echoes the reviewed command"
+            Expect.equal id fresh "The refusal echoes the reviewed command"
 
-            Expect.isTrue
-                (document.Screen.Regions
-                 |> List.exists (fun region -> region.Role = RegionRole.Facts))
-                "The first accepted people receipt contains its facts"
-        | _ -> failtest "Expected first HUMAN acceptance"
+            Expect.equal
+                advice.Message.MessageId
+                "diagnostic.APPROVAL_REQUIRED"
+                "The session alone does not carry out what was reviewed"
+        | other -> failtestf "Expected a request for an approval: %A" other
+
+        Expect.equal fixture.EntryCount original "The refused command records nothing"
+
+        let submission =
+            match Codec.decode 100000 Api.operationExecute.Input input with
+            | Ok value -> value
+            | Error problem -> failtestf "The synthetic command decodes: %A" problem
+
+        let principal =
+            PrincipalKey.human oidc.Issuer.AbsoluteUri "synthetic-human"
+            |> Result.defaultWith (string >> failtest)
+
+        let! _ =
+            ClaimGrind.TestSupport.ApprovedService.executeSubmission
+                (fixture.Actor principal)
+                submission
+                System.Threading.CancellationToken.None
 
         let! dataStatus, data = host.Call("operation.execute", input, token)
         Expect.equal dataStatus 200 "Observe the same accepted command through DATA"

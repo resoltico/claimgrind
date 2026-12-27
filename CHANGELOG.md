@@ -8,6 +8,10 @@
 - Upgrade your own Keycloak to 26.8.4 or later: before it, a password alone can pass over an owed second factor ([details](docs/operating.md#access-review-and-sessions), CVE-2026-133221).
 - Have your own provider state the sign-in methods and give everyone a passkey or a second factor; without one, nobody gets in ([details](docs/operating.md#second-factors)).
 - Set `CLAIMGRIND_OIDC_ACCEPTED_AMR` to the methods that count as a second factor; the writer does not start without it ([details](docs/operating.md#second-factors)).
+- Create two clients for approvals at your own provider, one for the CLI and one for the Web app; the writer does not start without their settings ([details](docs/operating.md#approvals)).
+- Run `claimgrind configure --approval-client-id` with the CLI's one; without it the CLI refuses commands that need an approval ([details](docs/integrating.md#cli-configuration)).
+- Send an approval with each request that changes access or erases data, from your own client too; without one it is refused ([details](docs/integrating.md#approve-a-change)).
+- Sign in again to read the access and export log, open then for 30 minutes; your own client sends that approval too ([details](docs/integrating.md#read-the-disclosure-trail-with-an-approval)).
 - Remove `consistentSnapshot` and `--consistent-snapshot` from case and reminder list requests, which now refuse them; `traversal` replaces them ([details](docs/integrating.md#read)).
 
 ### Changes
@@ -15,6 +19,7 @@
 - The front and the writer limit their log lines per minute and count further ones, naming the busiest people, so a flood cannot push out the rest ([details](docs/operating.md#startup-and-health)).
 - The evaluation stack's provider keeps sign-ins, factor changes, lockouts and operator changes for 90 days; a new command lists them ([details](docs/operating.md#what-the-provider-records)).
 - The evaluation stack signs people in with a passkey, or a password and an authenticator code, never a password alone ([details](docs/operating.md#second-factors)).
+- Web opens a second window when a change needs your approval and keeps the reviewed form behind it ([details](docs/web-ui.md#approvals)).
 - A script gives someone new, or someone who lost every factor, a first sign-in to the evaluation stack ([details](docs/operating.md#reset-a-persons-sign-in)).
 - A new host command, `end-access`, ends a person's sessions and tokens without changing their roles ([details](docs/operating.md#end-a-persons-access-from-the-host)).
 - The server logs the stage and cause of a digest mail that the relay did not accept, as `digest_send_failure` ([details](docs/operating.md#daily-reminder-digest)).

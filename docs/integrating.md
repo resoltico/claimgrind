@@ -127,7 +127,7 @@ For a direct HTTPS client:
 2. Use the endpoint's declared method and representation header.
 3. Send the current contract identity and installation binding where the endpoint requires them.
 4. Complete the declared authentication and antiforgery requirements before dispatch. A change that
-   needs an [approval](operating.md) carries it as `ClaimGrind-Approval`, one ID token
+   needs an [approval](operating.md#approvals) carries it as `ClaimGrind-Approval`, one ID token
    beside the bearer token; without a valid one it is answered `APPROVAL_REQUIRED` and records nothing.
    See [Approve a change](#approve-a-change). A person who reads the disclosure trail
    [needs one too](#read-the-disclosure-trail-with-an-approval).
@@ -150,7 +150,7 @@ has its receipt, needs none.
 
 1. Choose the operation ID and fix the whole request. Preview it.
 2. Compute the request's fingerprint, as below.
-3. Have the person sign in with the [approvals client](operating.md): the authorization code
+3. Have the person sign in with the [approvals client](operating.md#approvals): the authorization code
    flow with S256 PKCE, `scope=openid`, `prompt=login`, `max_age=0` and the fingerprint as `nonce`.
 4. Send the request unchanged, with the person's own bearer token and the ID token of that sign-in in
    `ClaimGrind-Approval`. The approval counts for five minutes and for that person only.
@@ -1097,7 +1097,7 @@ Scalar usage errors name the rejected option or operand, its supplied value and 
 line. The next line gives the relevant help command. Malformed collection diagnostics identify
 the structural problem without repeating private record contents.
 
-A command that needs an [approval](operating.md) is reviewed first. If the service would
+A command that needs an [approval](operating.md#approvals) is reviewed first. If the service would
 record it, the CLI writes the command and the exact IDs it will send to stderr and opens the browser for
 the approval. Compare those IDs with ones you know from elsewhere, because names come from the service.
 An approval that fails emits a `NOT_SENT` frame with step `APPROVAL`. `batch` never asks: such a line
@@ -1205,7 +1205,7 @@ arguments and `claimgrind help configuration` for the profile location and envir
 Supply an HTTPS service origin, with an optional trailing slash. ClaimGrind uses and stores the
 canonical origin. Copy the OIDC issuer identifier exactly as published by discovery, including
 case and any trailing slash. ClaimGrind uses a parsed HTTPS URL for transport and compares the
-configured identifier verbatim with discovery. For [approvals](operating.md), name the
+configured identifier verbatim with discovery. For [approvals](operating.md#approvals), name the
 provider's client for them with `--approval-client-id`. Without it, the CLI asks for no approval and does
 not send a command that needs one. Keep client secrets outside the profile in a private file and set
 `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` to its absolute path for automation.

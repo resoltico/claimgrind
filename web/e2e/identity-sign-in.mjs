@@ -168,6 +168,62 @@ export const signInOwner = async (page, configuration, done) => {
   );
 };
 
+/** Signs the enrolled owner in with the password and an operator's one-time code, until `done(url)`. */
+export const signInOwnerWithCode = async (page, configuration, code, done) => {
+  const choice = "[role=button]:has-text('One-time code')";
+  const steps = [
+    passwordStep(page, "owner", readFileSync(files(configuration).password, "utf8").trim()),
+    codeStep(page, code),
+    // The provider asks for the authenticator first and offers the code as another way.
+    { name: "the choice of factor", field: choice, answer: () => submit(page, choice) },
+    {
+      name: "another way",
+      field: "#try-another-way",
+      answer: () => submit(page, "#try-another-way"),
+    },
+  ];
+  const shown = await answerPages(page, steps, done);
+  requireSteps(shown.toSorted(), steps.map(({ name }) => name).toSorted());
+};
+
+/**
+ * The first sign-in of someone whom reset-sign-in.mjs --create gave `password` and `code`: it
+ * registers a passkey on the page's virtual device. Returns the password it set.
+ */
+export const enrolPasskey = async (page, { username, password, code }, done) => {
+  let current;
+  const steps = [
+    passwordStep(page, username, password),
+    codeStep(page, code),
+    newPasswordStep(page, (replacement) => {
+      current = replacement;
+    }),
+    {
+      name: "a new passkey",
+      field: "#registerWebAuthn",
+      answer: async () => {
+        // The page asks for the passkey's label.
+        page.once("dialog", (dialog) => void dialog.accept("Synthetic passkey"));
+        await submit(page, "#registerWebAuthn");
+      },
+    },
+    {
+      // The script creates an account without these.
+      name: "an email address and a name",
+      field: "#email",
+      answer: async () => {
+        await page.locator("#email").fill(`${username}@example.test`);
+        await page.locator("#firstName").fill("Synthetic");
+        await page.locator("#lastName").fill("Person");
+        await submit(page, "#kc-submit");
+      },
+    },
+  ];
+  const shown = await answerPages(page, steps, done);
+  requireSteps(shown.toSorted(), steps.map(({ name }) => name).toSorted());
+  return current;
+};
+
 /** Signs in with the passkey on the page's virtual device, until `done(url)`. */
 export const signInWithPasskey = async (page, done) => {
   const steps = ["#claimgrind-passkey-button", "#authenticateWebAuthnButton"].map((button) => ({

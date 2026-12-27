@@ -111,6 +111,7 @@ Prepare these paths under the absolute `CLAIMGRIND_CONFIG_DIR`.
 | `postgres/server.pem`, `postgres/server.key` | PostgreSQL TLS certificate for the `postgres` hostname and its private key. PostgreSQL runs as the image's `postgres` user (UID and GID 999) with no capabilities: give the `postgres` directory and its files to 999 with mode 0700 and 0600, or keep the key root-owned with mode 0640 and group 999. Use an RSA or ECDSA certificate with a SHA-256 or stronger signature; channel binding does not support Ed25519 or RSA-PSS server certificates. |
 | `front/server.pfx` | A passwordless PFX with one private key, its publicly trusted HTTPS leaf certificate for the web origin, and all required intermediate certificates. Give the `front` directory and file to `CLAIMGRIND_FRONT_UID`; nothing else goes in it. |
 | `writer/client.secret` | The confidential browser client's OIDC client secret. |
+| `writer/approval-client.secret` | The secret of the Web app's [approvals client](#approvals). It must differ from `writer/client.secret`. |
 | `writer/runtime.connection`, `writer/ca.pem` | Runtime connection string and the PostgreSQL trust root. Set `Root Certificate=/etc/claimgrind/runtime/ca.pem`. |
 | `writer/auditor.connection` | The `claimgrind_auditor` connection string for [continuous verification](#continuous-verification), with verified TLS and a command timeout long enough for one verification batch. |
 | `administration/admin.connection`, `administration/ca.pem`, `administration/admin.pem`, `administration/admin.key` | Administration connection string, the PostgreSQL trust root, and the administration client certificate and its private key (mode 0600). Set `Root Certificate=/etc/claimgrind/administration/ca.pem;SSL Certificate=/etc/claimgrind/administration/admin.pem;SSL Key=/etc/claimgrind/administration/admin.key`. |
@@ -619,6 +620,43 @@ In the evaluation realm, and as a recommendation for your own:
   that it exists; the provider's events do. [Resetting the sign-in](#reset-a-persons-sign-in) ends a
   lockout, and so does **Unlock** on the user's page in Keycloak's administration console.
 
+### Approvals
+
+A change to someone's access, a case erasure and every other change that cannot be undone needs an
+approval: the person signs in again, with a second factor, for that one request. An approval counts
+for five minutes after its sign-in, for the person who gave it, and for exactly the request it was
+given for. So whoever holds only a stolen session or access token cannot make such a change.
+
+A person who reads the [disclosure trail](#disclosure-trail) needs an approval too, for one choice of
+filters. It lets them turn the pages for 30 minutes from its sign-in; then they approve again and go on
+at the same place. A service account is not asked.
+
+Approvals have clients of their own at the provider, so that its page can say what the sign-in is
+for. With your own provider, create both:
+
+- `CLAIMGRIND_OIDC_CLI_APPROVAL_CLIENT_ID` names the one for the command line: a public client with the
+  same redirect address as the CLI client.
+- `CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_ID` names the one for the Web app: a confidential client with a
+  secret of its own in `writer/approval-client.secret`. Its redirect address is the web origin plus the
+  approval callback in the [host authentication paths](../deployment/host-auth-routes.json).
+
+Both need these properties:
+
+- Authorization code with S256 PKCE.
+- The same sign-in flow and method mapper as the other clients. It must ask for credentials every
+  time, and state only the methods of the sign-in it just asked for.
+- No `claimgrind_principal` and no ClaimGrind API audience, so that its tokens open nothing.
+- No refresh tokens and no `offline_access`.
+
+The provider returns the ID token with the `nonce` of the request, as OpenID Connect
+requires. Have your sign-in page tell people that they are approving an action, as the evaluation
+realm's does. It cannot say which one. The CLI needs its client in its
+[profile](integrating.md#cli-configuration).
+
+While the provider is down, nobody can approve anything, so disabling someone is not possible either.
+You can still [end their access](#end-a-persons-access-from-the-host); disable their account at the
+provider before it comes back, or in ClaimGrind once it has.
+
 ### Reset a person's sign-in
 
 On an evaluation stack, use this for someone new, for someone who lost every passkey and
@@ -834,6 +872,17 @@ The Web account picker searches while you type and retains the
 selected account without searching its display label again. Follow the continuation to review
 further pages. Open a row’s details or use `--details` in the CLI to see complete identifiers.
 Each authorized page read adds a trail-read event.
+
+A person needs an [approval](#approvals) to read the trail. **Whoever holds the secret of a service
+account with the Auditor role can read the whole trail without one**, because a second factor cannot
+protect a secret. Give that role to a service account only if you need it, and protect and
+[rotate](#credential-exposure-and-replacement) its secret.
+
+One approval covers one choice of filters for 30 minutes from its sign-in. The time does not grow with
+use, and a restart of the writer does not end it. A new sign-in of the same person may use it until its
+end; a session that ended, or a person who lost the role, reads nothing with it. With `--all`, the CLI
+stops with the cursor when the time ends part-way; what it wrote stays valid, and the same command with
+`--cursor` goes on after a new approval.
 
 The trail covers case details and work, lists and searches, people reads, operation receipts,
 attachments, exports, and attributable refusals. Refused selectors leave no case or attachment
@@ -1502,7 +1551,7 @@ See [CLI use](integrating.md#cli-use) for settings and overrides.
 
 ### Credential exposure and replacement
 
-If the primary runtime, auditor or witness runtime database credential or confidential Web OIDC client secret may
+If the primary runtime, auditor or witness runtime database credential or a confidential Web OIDC client secret may
 have been exposed, isolate every affected writer and let admitted work drain. Keep the
 database, witness, key ring and recovery evidence intact. Replacing a mounted file alone does not
 revoke the credential held by its database or identity provider.
@@ -1511,7 +1560,8 @@ revoke the credential held by its database or identity provider.
    credential. Coordinate every writer that uses it. Keep secret values out of command lines,
    logs and incident reports.
 2. Replace the corresponding private file named by `CLAIMGRIND_CONNECTION_FILE`,
-   `CLAIMGRIND_AUDITOR_CONNECTION_FILE`, `CLAIMGRIND_WITNESS_CONNECTION_FILE` or `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` on every affected
+   `CLAIMGRIND_AUDITOR_CONNECTION_FILE`, `CLAIMGRIND_WITNESS_CONNECTION_FILE`,
+   `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` or `CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_SECRET_FILE` on every affected
    host. Admit its permissions as in [Private configuration](#private-configuration), then restart
    the writer with the provider and file changes in agreement.
 3. After replacing a primary runtime credential, run `claimgrind-server verify --checkpoint FILE`
@@ -1886,7 +1936,15 @@ person's stored sign-in, enabled state, credential boundary or roles differ from
 its `details` give the `actor` ID, and that person's requests are refused. `SECOND_FACTOR_MISSING`
 counts browser sign-ins and CLI requests that proved no
 [second factor](#second-factors); it names nobody. A few are normal while people set one up. Many after
-a change at the provider mean that it no longer states the methods. Alert on
+a change at the provider mean that it no longer states the methods. `APPROVAL_USED` counts the
+[approvals](#approvals) with which a change was recorded or the disclosure trail was opened, and
+`APPROVAL_REFUSED` those that did not count for the request they came with; a request without one is not
+counted. A page read later under the same approval is not counted either, nor is a proof that has ended,
+but one that fails its check is, as `UNVERIFIED`. Their `details` give the
+`operation` of a change or the `approval` ID of a read, the `actor` ID, the `command` or read and, when
+refused, the `cause`: `UNVERIFIED`,
+`SECOND_FACTOR_MISSING`, `EXPIRED`, `OTHER_PERSON` or `OTHER_REQUEST`. A held line names at most 100
+refused ones and counts them all. Alert on
 `ACCESS_REQUEST_UNVERIFIED`, `WITNESS_UNAVAILABLE`, `IDENTITY_TRUST_LOST`, `PERSON_DIVERGED` and
 `PEER_SHARES_WRITER_USER`; treat `ISSUER_CHANGED` as a possible compromise or misconfiguration, not an
 outage; confirm each

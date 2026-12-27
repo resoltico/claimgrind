@@ -29,6 +29,7 @@
     <Compile Include="PrivilegedProcessTests.fs" />
     <Compile Include="OidcLiveBrowser.fs" />
     <Compile Include="OidcLiveApi.fs" />
+    <Compile Include="OidcLiveApproval.fs" />
     <Compile Include="OidcHostFixture.fs" />
     <Compile Include="CliIdentityClient.fs" />
     <Compile Include="OidcLiveTests.fs" />

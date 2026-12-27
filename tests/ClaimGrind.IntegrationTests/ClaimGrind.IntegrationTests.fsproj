@@ -72,6 +72,8 @@
     <Compile Include="Storage/DurableVocabularyTests.fs" />
     <Compile Include="People/ActorProfilesPostgresTests.fs" />
     <Compile Include="People/AdmitPostgresTests.fs" />
+    <Compile Include="People/ApprovalTests.fs" />
+    <Compile Include="People/ReadApprovalTests.fs" />
     <Compile Include="People/PeopleDirectoryPostgresTests.fs" />
     <Compile Include="Operations/ActorReceiptReadPostgresTests.fs" />
     <Compile Include="People/RequesterContextTests.fs" />

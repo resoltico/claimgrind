@@ -562,6 +562,20 @@ let internal peopleEvidence fixture actor =
         let! registered =
             send 30 owner "people.register" (Submissions.profile DomainInputs.actorProfile)
 
+        let! unapproved =
+            task {
+                let! submission =
+                    personSubmission
+                        fixture.Store
+                        (id fixture 29)
+                        service
+                        None
+                        "people.register"
+                        (Submissions.profile DomainInputs.actorProfile)
+
+                return! Service.executeSubmission actor submission ct
+            }
+
         let! unknown = send 31 service "people.disable" Map.empty
         let! last = send 32 owner "people.disable" Map.empty
 
@@ -601,6 +615,7 @@ let internal peopleEvidence fixture actor =
         return
             [
                 refused registered
+                refused unapproved
                 refused unknown
                 refused last
                 refused human

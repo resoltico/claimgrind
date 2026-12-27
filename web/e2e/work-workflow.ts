@@ -1,5 +1,10 @@
 import { parseRoute } from "../src/routing/routes";
-import { type ResponseFor, endpoints, type RequestByEndpoint } from "@contracts/client";
+import {
+  approvalIdHeader,
+  type ResponseFor,
+  endpoints,
+  type RequestByEndpoint,
+} from "@contracts/client";
 import { chooseOption } from "./workspace-navigation";
 import { ui } from "./localization-support";
 import type { ReviewIdentity } from "./case-workflow";
@@ -175,6 +180,7 @@ export const workRequest = async <K extends keyof RequestByEndpoint>(
   endpoint: K,
   body: RequestByEndpoint[K],
   access?: { installationId: string; token: string },
+  approvalId?: string,
 ) => {
   const token = access?.token ?? (await sessionToken(page));
   const entry = endpoints.find((value) => value.id === endpoint)!;
@@ -183,6 +189,7 @@ export const workRequest = async <K extends keyof RequestByEndpoint>(
     headers: {
       "Content-Type": "application/json",
       "X-ClaimGrind-Antiforgery": token,
+      ...(approvalId === undefined ? {} : { [approvalIdHeader]: approvalId }),
       ...(entry.requiresInstallation
         ? {
             "ClaimGrind-Installation":

@@ -45,7 +45,10 @@ type TaskDeclaration =
 
     /// Whoever requests such a command signs in again for that one command. Operator commands run on
     /// the host, where no sign-in exists.
-    member _.RequiresApproval = false
+    member this.RequiresApproval =
+        this.Exposure = TaskExposure.Client
+        && (this.AccessEffect <> AccessEffect.Unaffected
+            || this.Consequence = Consequence.Irreversible)
 
     member this.ActivityHeadline = "task." + TaskId.token this.Id + ".activity"
 

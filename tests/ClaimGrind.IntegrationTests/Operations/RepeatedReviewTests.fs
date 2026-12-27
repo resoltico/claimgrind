@@ -57,7 +57,7 @@ let private everyReview () =
         acceptedPeople steward
 
         let! peer =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request fixture 6 "REVIEW-PEER" 0L "case.open" Map.empty)
                 token
@@ -65,6 +65,7 @@ let private everyReview () =
         accepted peer |> ignore
         let preview = ApiRoutes.route (ActorEndpoint.Operation OperationEndpoint.Preview)
         let mutable reviewed = Set.empty
+        let mutable unapprovedRefused = Set.empty
 
         /// Reviews a task twice, compares the replies, then carries it out for the next step.
         let step (submission: OperationSubmission) =
@@ -103,6 +104,17 @@ let private everyReview () =
                     [ "outcome.review.document.basis.observation.observedAt" ]
                     $"{name} differs only in the time at which it was read"
 
+                // A stolen session can send everything but the approval.
+                if (Registry.findDeclaration submission.Task |> Option.get).RequiresApproval then
+                    let! unapproved = Service.executeSubmission owner submission token
+
+                    Expect.equal
+                        unapproved.Outcome
+                        (ExecuteResult.Rejected Refusal.ApprovalRequired)
+                        $"{name} needs an approval"
+
+                    unapprovedRefused <- Set.add name unapprovedRefused
+
                 let! reply =
                     if name = "attachment.add" then
                         Service.executeAttachmentUpload
@@ -111,7 +123,7 @@ let private everyReview () =
                             (System.ReadOnlyMemory(Encoding.UTF8.GetBytes "abc"))
                             token
                     else
-                        Service.executeSubmission owner submission token
+                        ApprovedService.executeSubmission owner submission token
 
                 match reply.Outcome with
                 | ExecuteResult.Accepted _ -> ()
@@ -358,10 +370,12 @@ let private everyReview () =
             reviewed
             (Registry.clientDeclarations |> List.map (_.Id >> TaskId.token) |> Set.ofList)
             "Every task that a client can review has a step above"
+
+        Expect.equal unapprovedRefused.Count 10 "Each command that needs an approval was refused"
     }
 
 [<Tests>]
 let tests =
     testCaseAsync
-        "a review of any task asked for twice differs only in its time"
+        "a review of any task asked for twice differs only in its time, and what needs an approval is refused without one"
         (async { do! everyReview () |> Async.AwaitTask })

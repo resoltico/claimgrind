@@ -152,6 +152,51 @@ let private qualify
                 cookies
                 core.CaseId
 
+        stage "approval"
+        // Not the browser of the sign-ins above: its cookies are this person's own.
+        use approving = AuthMiddleware.syntheticTrustHandler server.Root
+        approving.UseCookies <- true
+        use browser = new HttpClient(approving, Timeout = TimeSpan.FromSeconds 30.)
+
+        do!
+            OidcLiveApproval.qualify
+                configuration.Issuer.AbsoluteUri
+                browser
+                host.Client
+                credentials.RootElement
+                core
+                (ClaimGrind.Domain.PrincipalKey.human
+                    configuration.Issuer.AbsoluteUri
+                    IdentityRealm.ownerSubject
+                 |> Result.defaultWith (string >> invalidOp))
+
+        stage "approval of the disclosure trail"
+
+        do!
+            OidcLiveApproval.qualifyTrail
+                configuration.Issuer.AbsoluteUri
+                browser
+                host.Client
+                credentials.RootElement
+                core
+                (ClaimGrind.Domain.PrincipalKey.human
+                    configuration.Issuer.AbsoluteUri
+                    IdentityRealm.ownerSubject
+                 |> Result.defaultWith (string >> invalidOp))
+
+        stage "approval in the browser"
+        // The first session is as old as the installation, too early to prove anything to it.
+        let! session = login host.Client browser credentials.RootElement ignore
+
+        do!
+            OidcLiveApproval.qualifyBrowser
+                configuration.Issuer.AbsoluteUri
+                browser
+                host.Client
+                credentials.RootElement
+                session
+                core
+
         stage "CLI client credentials"
         do! CliIdentityClient.qualify server host.Client core.InstallationId core.CaseId stage token
         stage "signing-key rotation"

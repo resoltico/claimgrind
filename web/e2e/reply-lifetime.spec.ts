@@ -1,3 +1,4 @@
+import { approveInWindow, reviewedContent } from "./approvals";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import {
@@ -100,8 +101,10 @@ test("a review keeps its typed confirmation and focus for 40 seconds and then su
     const submitted = page.waitForRequest((request) =>
       request.url().endsWith("/api/operation.execute"),
     );
-    await confirm.click();
-    expect((await submitted).postDataJSON()).toEqual(requests[0]);
+    await approveInWindow(page, () => confirm.click(), "synthetic-steward");
+    expect(reviewedContent((await submitted).postData())).toEqual(
+      reviewedContent(JSON.stringify(requests[0])),
+    );
     await expect(dialog).toHaveCount(0);
   } finally {
     await context.close();
