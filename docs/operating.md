@@ -1716,6 +1716,21 @@ on its own interval. The started and finished counters describe admission events
 samples during a collector outage. Alert when `claimgrind.witness.available` is 0; see
 [witness distance and outages](#witness-distance-and-outages).
 
+`claimgrind.sessions.ended` counts browser sessions by why they ended:
+
+| `reason` | Why |
+| --- | --- |
+| `logout` | The person signed out |
+| `expired` | The idle limit or the 8 hours were over |
+| `person-limit` | The person signed in a 21st time |
+| `provider-sign-out` | The identity provider reported a sign-out |
+| `accepted-methods-changed` | `CLAIMGRIND_OIDC_ACCEPTED_AMR` was changed |
+| `invalid` | The account was disabled, changed or restored since, or the stored session no longer opens |
+
+An ended session is counted when the writer next meets it: at a request, a sign-in or the regular
+cleanup. Sessions that someone ends in ClaimGrind for themselves or for another account are not
+counted here.
+
 ## Request admission
 
 Each writer admits at most 256 requests at once, and each front relays at most 256. One client
