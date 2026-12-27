@@ -363,6 +363,8 @@ export const importedRealm = ({
       emailVerified: true,
       firstName: "Local",
       lastName: "Owner",
+      // An import gives nobody the realm's default role, and the account page refuses whoever lacks it.
+      realmRoles: [`default-roles-${realmName}`],
       requiredActions: ["UPDATE_PASSWORD", "CONFIGURE_TOTP"],
       credentials: [
         { type: "password", value: ownerPassword, temporary: true },

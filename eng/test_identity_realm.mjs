@@ -47,6 +47,13 @@ test("every step that takes a credential names its method for a session's whole 
   ]);
 });
 
+test("the imported owner may use the provider's account page", () => {
+  assert.deepEqual(
+    newRealm.users.map(({ username, realmRoles }) => [username, realmRoles]),
+    [["owner", ["default-roles-claimgrind"]]],
+  );
+});
+
 // Every set of steps that completes a flow: each required one, and one of its alternatives.
 const waysThrough = (flows, alias) => {
   const steps = flows.find((flow) => flow.alias === alias).authenticationExecutions;

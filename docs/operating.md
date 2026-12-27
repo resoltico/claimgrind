@@ -702,8 +702,9 @@ Do these in this order, at the provider first. A session that is still open ther
 valid again at the person's next sign-in, even after their ClaimGrind account was disabled and enabled.
 
 1. End their sessions at the provider. In Keycloak the person uses **Sign out all devices** under
-   **Device activity** at `/realms/REALM/account`, which also ends offline tokens. An administrator who
-   signs one user out ends the sessions but not the offline tokens, which step 4 above stops.
+   **Device activity** at `/realms/REALM/account`, which also ends offline tokens. The page shows that
+   button only when more than one session is open. An administrator who signs one user out ends the
+   sessions but not the offline tokens, which step 4 above stops.
 2. End their ClaimGrind browser sessions, which the provider does not end. Disable the account and
    enable it again, or [end their access from the host](#end-a-persons-access-from-the-host), which
    also works for the last enabled Owner and leaves a disabled account disabled.

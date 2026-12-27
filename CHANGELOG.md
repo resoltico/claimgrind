@@ -36,6 +36,7 @@
 
 - Closing a dialog opened from another within half a second returns keyboard focus to its button; opening a dialog now focuses its title, and opening a calendar the chosen day or today.
 - The CLI and the server accept a CA certificate file that others may read, such as the one the evaluation setup creates; one that others may change is refused, and the CLI says why.
+- The owner of an evaluation stack can open the provider's account page, and so register a passkey and see their sessions there.
 - A CLI query with `--all` whose first page is refused no longer says that it stopped at a cursor.
 - The CLI explains a refusal caused by a wrong device clock or an expired operation instead of failing while it prints the text.
 - The filter panel of the case and reminder lists stays open, with its choices, when it is opened before the list has finished loading.
