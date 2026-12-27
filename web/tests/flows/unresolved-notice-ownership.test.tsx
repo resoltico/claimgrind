@@ -513,7 +513,10 @@ it("completes an in-flight identity check across invalidation without surfacing 
   await waitFor(async () => {
     expect(await testJournal.list(recoveryScope)).toEqual([]);
   });
-  expect(get).toHaveBeenCalledTimes(2);
+  // The record is gone before the page has drawn that and asks for the receipt.
+  await waitFor(() => {
+    expect(get).toHaveBeenCalledTimes(2);
+  });
   expect(document.querySelector('[data-state="RECORDED"]')).toBeVisible();
   expect(screen.queryByText("CC-9114-03WS-D48B-CH82-28")).toBeNull();
   expect(screen.queryByRole("link", { name: "Open case" })).toBeNull();
