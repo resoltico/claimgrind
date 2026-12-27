@@ -8,7 +8,7 @@ export const realmName = "claimgrind";
 
 // As long as ClaimGrind honours one sign-in, in seconds. Until a session at the provider ends, a new
 // sign-in in the same browser also renews the sign-in time that its older tokens report.
-const sessionMaximumSeconds = 28_800;
+export const sessionMaximumSeconds = 28_800;
 
 // What the provider records about sign-ins: successful ones, their ends, changed and removed factors,
 // lockouts, and every change an operator makes, without its values. A failed sign-in needs no account,
@@ -22,12 +22,13 @@ const recordedEvents = [
 ];
 const eventRetentionSeconds = 90 * 86_400;
 
-// The sign-in flow of both clients. A step names either Keycloak's authenticator or a nested flow.
+// The sign-in flow of both clients. A step names either Keycloak's authenticator or a nested flow, and
+// the method that its success adds to the token's `amr` claim.
 const signInFlow = {
   alias: "claimgrind sign-in",
   description: "Password and second factor at every sign-in; never an existing session",
   steps: [
-    { requirement: "REQUIRED", authenticator: "auth-username-password-form" },
+    { requirement: "REQUIRED", authenticator: "auth-username-password-form", method: "pwd" },
     {
       requirement: "CONDITIONAL",
       flow: {
@@ -35,12 +36,42 @@ const signInFlow = {
         description: "Asked of every account that has enrolled one",
         steps: [
           { requirement: "REQUIRED", authenticator: "conditional-user-configured" },
-          { requirement: "REQUIRED", authenticator: "auth-otp-form" },
+          { requirement: "REQUIRED", authenticator: "auth-otp-form", method: "otp" },
         ],
       },
     },
   ],
 };
+
+// Keycloak states a method only until its maximum age has passed since its use. The default is none at
+// all, so that even the first token can lack it; a session's whole life is the longest that is needed.
+const stepConfiguration = ({ method }) =>
+  method === undefined
+    ? undefined
+    : {
+        alias: `claimgrind method ${method}`,
+        config: {
+          "default.reference.value": method,
+          "default.reference.maxAge": String(sessionMaximumSeconds),
+        },
+      };
+
+const stepsWithin = (flow) =>
+  flow.steps.flatMap((step) => (step.flow ? stepsWithin(step.flow) : [step]));
+
+// Names the methods of the sign-in in the ID token and the access token.
+const methodsMapper = {
+  name: "claimgrind-methods",
+  protocol: "openid-connect",
+  protocolMapper: "oidc-amr-mapper",
+  config: {
+    "id.token.claim": "true",
+    "access.token.claim": "true",
+    "userinfo.token.claim": "false",
+  },
+};
+
+export const signInClients = ["claimgrind-web", "claimgrind-cli"];
 
 const signInFlowId = "5f0f1d9e-6d0c-4c52-9a53-0e4c4a1d7f01";
 const signInScopes = {
@@ -58,7 +89,12 @@ const importedFlows = (flow, topLevel) => [
     topLevel,
     builtIn: false,
     authenticationExecutions: flow.steps.map((step, index) => ({
-      ...(step.flow ? { flowAlias: step.flow.alias } : { authenticator: step.authenticator }),
+      ...(step.flow
+        ? { flowAlias: step.flow.alias }
+        : {
+            authenticator: step.authenticator,
+            authenticatorConfig: stepConfiguration(step)?.alias,
+          }),
       authenticatorFlow: step.flow !== undefined,
       requirement: step.requirement,
       priority: (index + 1) * 10,
@@ -134,6 +170,7 @@ export const importedRealm = ({
   otpPolicyPeriod: 30,
   otpPolicyCodeReusable: false,
   authenticationFlows: importedFlows(signInFlow, true),
+  authenticatorConfig: stepsWithin(signInFlow).flatMap((step) => stepConfiguration(step) ?? []),
   clients: [
     {
       clientId: "claimgrind-web",
@@ -149,6 +186,7 @@ export const importedRealm = ({
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": `${webOrigin}/`,
       },
+      protocolMappers: [methodsMapper],
     },
     {
       clientId: "claimgrind-cli",
@@ -160,7 +198,7 @@ export const importedRealm = ({
       directAccessGrantsEnabled: false,
       redirectUris: ["http://127.0.0.1"],
       attributes: { "pkce.code.challenge.method": "S256" },
-      protocolMappers: apiMappers("human"),
+      protocolMappers: [...apiMappers("human"), methodsMapper],
     },
     {
       clientId: "claimgrind-service",
