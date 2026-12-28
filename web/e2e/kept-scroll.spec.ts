@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "./fixtures";
-import { openCase } from "./case-workflow";
+import { openCase, reviewDraft, startClose } from "./case-workflow";
 import { openAuthenticated } from "./session-helpers";
 
 const show = async (page: Page, state: "hidden" | "visible") => {
@@ -97,28 +97,41 @@ test("a page returns to its place after its tab was hidden, also under a dialog 
 test("focus stays in a dialog whose focused part was away with its facts @engine", async ({
   page,
 }) => {
-  const { fact } = await scrolledCase(page);
-  const opener = page
-    .locator(".case-timeline-panel")
-    .getByRole("button", { name: "View details", exact: true })
-    .last();
-  await opener.click();
+  await scrolledCase(page);
+  await startClose(page);
+  const { operationId } = await reviewDraft(page);
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText(fact);
-  const technical = dialog.locator("details").first();
-  await technical.locator("summary").click();
-  await expect(technical.locator("summary")).toBeFocused();
+  const technical = dialog.locator("details.screen-details");
+  const summary = technical.locator("summary");
+  const title = dialog.getByRole("heading").first();
+  // A review takes focus to its title a frame after it opened, unless the person did something.
+  await summary.click();
+  await expect(technical).toHaveAttribute("open", "");
+  // WebKit does not focus what is clicked.
+  await summary.focus();
+  await expect(summary).toBeFocused();
+  // The browser reports opened details with its next frame.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      }),
+  );
   const release = await holdAnswers(page);
   await show(page, "hidden");
-  await expect(dialog.locator("details")).toHaveCount(0);
-  await expect(dialog.getByRole("heading").first()).toBeFocused();
+  await expect(technical).toHaveCount(0);
+  await expect(title).toBeFocused();
   await show(page, "visible");
   release();
   await expect(technical).toHaveAttribute("open", "");
-  await expect(dialog.getByRole("heading").first()).toBeFocused();
+  await expect(technical).toContainText(operationId);
+  await expect(title).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await expect(opener).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Discard these draft changes?" })).toBeVisible();
   await page.unrouteAll({ behavior: "wait" });
 });
 
