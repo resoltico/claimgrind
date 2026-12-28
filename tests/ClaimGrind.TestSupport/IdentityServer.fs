@@ -106,9 +106,13 @@ let private optimizedImage =
         let path = Path.Combine(context.FullName, "Dockerfile")
         let image = pinnedImage ()
 
+        let run = Guid.NewGuid().ToString("N")
+
+        // Removing an image also removes its unnamed layers. The label keeps this run from building on
+        // those of another, which can end and remove them at any moment.
         File.WriteAllText(
             path,
-            $"FROM {image}\nRUN /opt/keycloak/bin/kc.sh build --db=dev-file --cache=local\n"
+            $"FROM {image}\nLABEL claimgrind.identity-test={run}\nRUN /opt/keycloak/bin/kc.sh build --db=dev-file --cache=local\n"
         )
 
         try
@@ -116,7 +120,7 @@ let private optimizedImage =
 
             let configured =
                 ImageFromDockerfileBuilder()
-                    .WithName("claimgrind-identity-test:" + Guid.NewGuid().ToString("N"))
+                    .WithName("claimgrind-identity-test:" + run)
                     .WithDockerfileDirectory(context.FullName)
                     .WithDeleteIfExists(false)
                     .WithCleanUp(true)
