@@ -58,6 +58,7 @@
 - An open review, comparison or receipt no longer leaves after 15 seconds; a review keeps the typed confirmation unless a fact in it changed.
 - Downloads, exports and uploads that take longer than a few seconds finish while the page checks access; one that ends without a file says so.
 - An open attachment preview stays while the case still offers it, and closes as soon as it does not ([details](docs/web-ui.md#lifetime-of-private-views)).
+- A page returns to where you had scrolled after its tab was hidden or the browser was offline ([details](docs/web-ui.md#lifetime-of-private-views)).
 - A PDF preview also finishes loading while it is scrolled out of view, instead of ending in an error after 20 seconds.
 - The attachment list of a case keeps your place and focus when someone adds or withdraws a file.
 - Why a check of an unconfirmed change failed shows with that change and stays until it is answered; before, an answer about another change removed it.

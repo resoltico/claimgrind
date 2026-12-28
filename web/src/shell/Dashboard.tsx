@@ -16,6 +16,7 @@ import { isDisclosureRefused } from "../api/outcomes";
 import { OperationFeedback, receiptOutcomeMessage } from "../features/operation/ReceiptFeedback";
 import { useWorkspaceMutationLock } from "../hooks/useWorkspaceMutationLock";
 import { DetailsProvider } from "../ui/Details";
+import { useKeptScroll } from "./useKeptScroll";
 import { ScreenView } from "../ui/ScreenView";
 import { SettingsWorkspace } from "../features/settings/SettingsWorkspace";
 
@@ -132,7 +133,10 @@ const routeFocusTarget = (root: HTMLElement, id: string | null) => {
     active instanceof HTMLElement && dialog?.contains(active) === true ? active : dialog;
   return { element: requested ?? settled ?? heading, restored: requested !== null };
 };
-const moveRouteFocus = (element: HTMLElement, scrollY: number | null) => {
+const moveRouteFocus = (
+  element: HTMLElement,
+  { scrollY, scroll }: { scrollY: number | null; scroll: boolean },
+) => {
   const closed = element.closest<HTMLDetailsElement>("details:not([open])");
   if (closed !== null) {
     closed.open = true;
@@ -140,7 +144,7 @@ const moveRouteFocus = (element: HTMLElement, scrollY: number | null) => {
   if (element.matches("h1,h2,h3")) {
     element.tabIndex = -1;
   }
-  element.focus({ preventScroll: scrollY !== null });
+  element.focus({ preventScroll: scrollY !== null || !scroll });
   if (scrollY !== null) {
     window.scrollTo(0, scrollY);
   }
@@ -208,7 +212,11 @@ const useRouteHeading = (
         return false;
       }
       intent.complete = false;
-      const moved = moveRouteFocus(element, restored ? scrollY : null);
+      // Only a new page starts at its title. After a mask, the reader stays where they were.
+      const moved = moveRouteFocus(element, {
+        scrollY: restored ? scrollY : null,
+        scroll: !replacedHeading,
+      });
       intent.complete = moved.complete;
       intent.heading = moved.heading;
       return moved.complete;
@@ -674,6 +682,7 @@ export const Dashboard = ({ offlineSettings = null }: { offlineSettings?: HTMLEl
       setRouteFocusOwner(null);
     };
   }, [focusScope]);
+  useKeptScroll(focusScope);
   const lockOwner = matchingLockOwner(owner, session, requester);
   const feedback = useAcceptedOperation(
     requester,

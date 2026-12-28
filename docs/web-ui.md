@@ -235,6 +235,10 @@ An open attachment preview stays as long as the renewed list of attachments stil
 Its bytes are not asked for again. They leave memory when the preview closes, when the list no longer offers it, when the page is
 left and when access is refused.
 
+A masked page is short, so it moves to its top, where it says what it waits for. Once it has all its answers, or
+their failures, it returns to where the person had scrolled. It stays where it is if they scrolled, pressed a key or
+moved the focus meanwhile, after a refusal, for another person, on another page, or if it became too short.
+
 A read that was refused before and is refused again masks nothing. After a new refusal, each view is
 asked once more, and those still granted return.
 

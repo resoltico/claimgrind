@@ -300,7 +300,19 @@ export class EndpointCache {
     });
   }
 
+  private readonly maskListeners = new Set<() => void>();
+  /** Reports that access is about to be checked, while the page still shows its facts. */
+  subscribeMask = (listener: () => void) => {
+    this.maskListeners.add(listener);
+    return () => {
+      this.maskListeners.delete(listener);
+    };
+  };
+
   changeDisplay = (active: boolean): void => {
+    this.maskListeners.forEach((listener) => {
+      listener();
+    });
     this.displayOpen = active;
     this.maskDisplay();
   };

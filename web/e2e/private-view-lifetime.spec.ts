@@ -49,6 +49,10 @@ test("a delayed timer cannot keep private views visible past the foreground dead
   const dialog = page.getByRole("dialog", { name: "View details", exact: true });
   await expect(dialog).toContainText(fact);
   await expect(workspace.locator("iframe")).toHaveCount(1);
+  // Someone who left the preview below the window finds it finished when they return to it.
+  await page.evaluate(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  });
 
   const prepared = Promise.withResolvers<boolean>();
   const release = Promise.withResolvers<void>();
@@ -98,7 +102,6 @@ test("a delayed timer cannot keep private views visible past the foreground dead
     release.resolve();
     await expect(dialog).toContainText(fact);
     await expect(workspace).toContainText(fact);
-    // The page starts at its top again, so the preview finishes while it is out of view.
     await expect(row.locator("iframe")).not.toBeInViewport();
     await expect(row.locator('[role="status"]')).toHaveText("Page 1 of 1");
   } finally {
