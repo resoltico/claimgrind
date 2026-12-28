@@ -21,10 +21,48 @@ module internal ShellKeys =
             || (key.Key = ConsoleKey.D && control)
             || (isUnix && key.Key = ConsoleKey.D2 && key.KeyChar = '\u0000' && control))
 
+/// How far a terminal wraps an edited line.
+module internal ShellLineRows =
+    /// The row of the cursor after `text`, counted from the row where it began. A full row wraps only
+    /// when the next character comes. Every code point counts alone, so a terminal that joins some of
+    /// them, as in an emoji, uses no more rows than this.
+    let cursor columns (text: string) =
+        let mutable row = 0
+        let mutable column = 0
+
+        for rune in text.EnumerateRunes() do
+            if rune.Value = int '\n' then
+                row <- row + 1
+                column <- 0
+            else
+                let cells = max 0 (Wcwidth.UnicodeCalculator.GetWidth(rune.ToString()))
+
+                if column + cells > columns then
+                    row <- row + 1
+                    column <- cells
+                else
+                    column <- column + cells
+
+        row
+
+    /// The console tells no width when the output is not a terminal; nothing wraps there.
+    let consoleColumns () =
+        try
+            let width = Console.WindowWidth
+            if width > 0 then width else Int32.MaxValue
+        with :? IO.IOException ->
+            Int32.MaxValue
+
 /// One input worker owns ReadKey throughout the shell, including a cancelled or idle prompt.
 type internal ShellTerminal
-    (write: string -> unit, maximumCharacters: int, ?readKey: unit -> ConsoleKeyInfo) =
+    (
+        write: string -> unit,
+        maximumCharacters: int,
+        ?readKey: unit -> ConsoleKeyInfo,
+        ?columns: unit -> int
+    ) =
     let readKey = defaultArg readKey (fun () -> Console.ReadKey true)
+    let columns = defaultArg columns ShellLineRows.consoleColumns
     let gate = obj ()
     let requested = new SemaphoreSlim(0, 1)
     let history = ResizeArray<string>()
@@ -34,12 +72,33 @@ type internal ShellTerminal
     let mutable position = 0
     let mutable draft = ""
     let mutable activePrompt = ""
+    /// The prompt and the escaped line as they are on the screen, and the width they were written at.
+    let shown = StringBuilder()
+    let mutable shownColumns = 0
     let mutable disposed = false
     /// The console gives no more keys, so nothing would complete a later read.
     let mutable ended = false
 
+    let show (text: string) =
+        shown.Append text |> ignore
+        shownColumns <- columns ()
+        text
+
+    /// Not every terminal wraps its text again after a resize. The larger count then leaves no old line,
+    /// but it can take rows of earlier output with it.
     let redraw () =
-        write ("\r\u001b[2K" + activePrompt + TerminalText.data (buffer.ToString()))
+        let text = shown.ToString()
+
+        let rows =
+            max (ShellLineRows.cursor shownColumns text) (ShellLineRows.cursor (columns ()) text)
+
+        shown.Clear() |> ignore
+
+        write (
+            (if rows > 0 then $"\u001b[{rows}A" else "")
+            + "\r\u001b[J"
+            + show (activePrompt + TerminalText.data (buffer.ToString()))
+        )
 
     let complete value =
         let receiver = pending
@@ -98,9 +157,9 @@ type internal ShellTerminal
                 && buffer.Length > 1
                 && Char.IsHighSurrogate buffer[buffer.Length - 2]
             then
-                write (TerminalText.data (buffer.ToString(buffer.Length - 2, 2)))
+                write (show (TerminalText.data (buffer.ToString(buffer.Length - 2, 2))))
             else
-                write (TerminalText.data (string character))
+                write (show (TerminalText.data (string character)))
 
     let key (key: ConsoleKeyInfo) =
         match key.Key with
@@ -138,7 +197,7 @@ type internal ShellTerminal
 
     do Task.Run(Action worker) |> ignore
 
-    member _.Read(keepHistory, prompt) =
+    let read keepHistory prompt isShown =
         lock gate (fun () ->
             if pending.IsSome then
                 invalidOp "Only one shell input read may be active."
@@ -152,8 +211,11 @@ type internal ShellTerminal
             draft <- ""
             buffer.Clear() |> ignore
             activePrompt <- prompt
+            shown.Clear() |> ignore
 
-            if prompt.Length > 0 then
+            let prompt = show prompt
+
+            if prompt.Length > 0 && not isShown then
                 write prompt
 
             if ended then
@@ -162,6 +224,11 @@ type internal ShellTerminal
                 requested.Release() |> ignore
 
             completion.Task)
+
+    member _.Read(keepHistory, prompt) = read keepHistory prompt false
+
+    /// The question is on the screen already, and an edited answer writes it again.
+    member _.ReadAnswer question = read false question true
 
     member _.CancelRead() =
         lock gate (fun () ->

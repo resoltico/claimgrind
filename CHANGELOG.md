@@ -47,6 +47,7 @@
 - The CLI explains a refusal caused by a wrong device clock or an expired operation instead of failing while it prints the text.
 - Stopping the CLI while it prints the reply to a recorded change exits 3 and names the change, instead of 130 as if nothing was sent ([details](docs/integrating.md#cli-use)).
 - In a terminal, a CLI command whose action is blocked or not offered for a case says why, instead of only "Not recorded.".
+- In the CLI shell, Backspace and the arrow keys no longer print a line longer than the window again and again, or wipe a question that asks for a confirmation.
 - The filter panel of the case and reminder lists stays open, with its choices, when it is opened before the list has finished loading.
 - A page whose loading ends late, such as with a slow image, keeps its facts instead of blanking and reading them all a second time.
 - Pages renew private facts before their 15 seconds end instead of blanking; a failed refresh keeps the rows until then and says so ([details](docs/web-ui.md#lifetime-of-private-views)).

@@ -612,6 +612,16 @@ let private interruptConfirmation beforeReader terminate =
                         fun history prompt ->
                             reads.Add history
                             console.Read history prompt
+                    ReadAnswer =
+                        fun question ->
+                            reads.Add false
+
+                            Expect.stringEnds
+                                question
+                                " to confirm: "
+                                "The terminal knows the question that an edited answer writes again"
+
+                            console.ReadAnswer question
                     Errors = errors
                 },
                 processor
