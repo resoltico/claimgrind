@@ -364,6 +364,65 @@ let private unknownKeyRefreshBounded () =
         Expect.equal handler.Observed.Length (2 * loaded) "The floor restarts at each fetch"
     }
 
+/// Answers like the handler below it, but only once the test lets it.
+type private HeldHandler(inner: HttpMessageHandler) =
+    inherit HttpMessageHandler()
+    let next = new HttpMessageInvoker(inner, false)
+    member val Hold = Task.CompletedTask with get, set
+
+    override this.SendAsync(request, token) =
+        task {
+            do! this.Hold.WaitAsync token
+            return! next.SendAsync(request, token)
+        }
+
+/// Whoever looks for an unknown key while the provider is asked must wait for its answer. The keys at
+/// hand would refuse a message that the provider has just signed with a new one.
+let private searchesShareOneAnswer () =
+    task {
+        let authority = Uri "https://synthetic.example/"
+        let clock = Clock()
+        use discovery = new DiscoveryHandler(authority, true)
+        use handler = new HeldHandler(discovery)
+
+        use issuer =
+            new IssuerMetadata(configuration authority, new HttpClient(handler, false), clock)
+
+        let! _ = issuer.Get CancellationToken.None
+        let loaded = discovery.Observed.Length
+        let searchers = 8
+        let rounds = 500
+        let mutable early = 0
+
+        for _ in 1..rounds do
+            clock.Advance 3L
+            let held = TaskCompletionSource()
+            handler.Hold <- held.Task
+            use together = new Barrier(searchers)
+            let searches = Array.zeroCreate<Task> searchers
+
+            let threads =
+                [
+                    for index in 0 .. searchers - 1 ->
+                        Thread(fun () ->
+                            together.SignalAndWait()
+                            searches[index] <- issuer.Seek CancellationToken.None)
+                ]
+
+            threads |> List.iter _.Start()
+            threads |> List.iter _.Join()
+            early <- early + (searches |> Array.filter _.IsCompleted |> Array.length)
+            held.SetResult()
+            do! Task.WhenAll searches
+
+        Expect.equal early 0 "Nobody is answered before the provider"
+
+        Expect.equal
+            discovery.Observed.Length
+            (loaded * (rounds + 1))
+            "The provider is asked once each time"
+    }
+
 [<Tests>]
 let tests =
     testList
@@ -376,6 +435,9 @@ let tests =
                 do! trustLost ()
             }
             testTask "a stalled body reaches a bounded dependency outcome" { do! suspendedBody () }
+            testTask "searches for an unknown key at one instant share the provider's answer" {
+                do! searchesShareOneAnswer ()
+            }
             testTask "unknown-key refresh requests are rate limited" {
                 do! unknownKeyRefreshBounded ()
             }

@@ -213,71 +213,74 @@ type internal IssuerMetadata
             return Result.mapError fst result
         }
 
-    let get force (token: CancellationToken) =
+    /// The answer at hand, or the one the provider is asked for. It never waits.
+    let request force =
+        lock sync (fun () ->
+            let elapsed = clock.GetElapsedTime checkedAt
+
+            let usable =
+                match cached with
+                | Some(Ok _) ->
+                    elapsed < TimeSpan.FromMinutes 2.
+                    && (not refresh || elapsed < TimeSpan.FromSeconds 2.)
+                | Some(Error _) -> elapsed < TimeSpan.FromSeconds 2.
+                | None -> false
+
+            match disposed, force, usable, active with
+            | true, _, _, _ -> Task.FromResult(Error OidcDependencyFailure.Unavailable)
+            | false, false, true, _ -> Task.FromResult cached.Value
+            | false, _, _, Some current -> current
+            | false, _, _, None ->
+                let refreshRequested = refresh
+                refresh <- false
+
+                let pending =
+                    TaskCompletionSource<Result<OpenIdConnectConfiguration, OidcDependencyFailure>>(
+                        TaskCreationOptions.RunContinuationsAsynchronously
+                    )
+
+                active <- Some pending.Task
+                let work = fetch ()
+
+                task {
+                    try
+                        let! result = work
+
+                        lock sync (fun () ->
+                            // A network observation must not invalidate previously trusted keys
+                            // that ordinary authentication is still allowed to reuse.
+                            if
+                                not force
+                                || refreshRequested
+                                || Result.isOk result
+                                || not (cached |> Option.exists Result.isOk)
+                            then
+                                cached <- Some result
+                                checkedAt <- clock.GetTimestamp()
+
+                            active <- None
+                            pending.SetResult result)
+                    with error ->
+                        lock sync (fun () ->
+                            active <- None
+                            pending.SetException error)
+                }
+                |> ignore
+
+                pending.Task)
+
+    let answered (request: Task<Result<OpenIdConnectConfiguration, OidcDependencyFailure>>) token =
         task {
-            token.ThrowIfCancellationRequested()
-
-            let request =
-                lock sync (fun () ->
-                    let elapsed = clock.GetElapsedTime checkedAt
-
-                    let usable =
-                        match cached with
-                        | Some(Ok _) ->
-                            elapsed < TimeSpan.FromMinutes 2.
-                            && (not refresh || elapsed < TimeSpan.FromSeconds 2.)
-                        | Some(Error _) -> elapsed < TimeSpan.FromSeconds 2.
-                        | None -> false
-
-                    match disposed, force, usable, active with
-                    | true, _, _, _ -> Task.FromResult(Error OidcDependencyFailure.Unavailable)
-                    | false, false, true, _ -> Task.FromResult cached.Value
-                    | false, _, _, Some current -> current
-                    | false, _, _, None ->
-                        let refreshRequested = refresh
-                        refresh <- false
-
-                        let pending =
-                            TaskCompletionSource<
-                                Result<OpenIdConnectConfiguration, OidcDependencyFailure>
-                             >(
-                                TaskCreationOptions.RunContinuationsAsynchronously
-                            )
-
-                        active <- Some pending.Task
-                        let work = fetch ()
-
-                        task {
-                            try
-                                let! result = work
-
-                                lock sync (fun () ->
-                                    // A network observation must not invalidate previously trusted keys
-                                    // that ordinary authentication is still allowed to reuse.
-                                    if
-                                        not force
-                                        || refreshRequested
-                                        || Result.isOk result
-                                        || not (cached |> Option.exists Result.isOk)
-                                    then
-                                        cached <- Some result
-                                        checkedAt <- clock.GetTimestamp()
-
-                                    active <- None
-                                    pending.SetResult result)
-                            with error ->
-                                lock sync (fun () ->
-                                    active <- None
-                                    pending.SetException error)
-                        }
-                        |> ignore
-
-                        pending.Task)
-
             try
                 return! request.WaitAsync(TimeSpan.FromSeconds 6., clock, token)
             with :? TimeoutException ->
                 return Error OidcDependencyFailure.Unavailable
+        }
+
+    let get force (token: CancellationToken) =
+        task {
+            token.ThrowIfCancellationRequested()
+            return! answered (request force) token
         }
 
     let mutable soughtAt: int64 option = None
@@ -295,18 +298,23 @@ type internal IssuerMetadata
 
     /// Looks for a key the trusted ones lack. The provider is asked at most every 2 seconds, however
     /// many ask; in between, the answer is what is already known.
-    member this.Seek(token: CancellationToken) =
-        let asks =
-            lock sync (fun () ->
-                match soughtAt with
-                | Some last when clock.GetElapsedTime last < TimeSpan.FromSeconds 2. ->
-                    // One that asked already may still be waiting for the answer.
-                    active.IsSome
-                | _ ->
-                    soughtAt <- Some(clock.GetTimestamp())
-                    true)
+    member _.Seek(token: CancellationToken) =
+        task {
+            token.ThrowIfCancellationRequested()
 
-        get asks token
+            // Who asks and what the others then find is decided in one step.
+            let pending =
+                lock sync (fun () ->
+                    match soughtAt with
+                    | Some last when clock.GetElapsedTime last < TimeSpan.FromSeconds 2. ->
+                        // One that asked already may still be waiting for the answer.
+                        request active.IsSome
+                    | _ ->
+                        soughtAt <- Some(clock.GetTimestamp())
+                        request true)
+
+            return! answered pending token
+        }
 
     member _.Get(token) = get false token
     member _.GetFresh(token) = get true token
