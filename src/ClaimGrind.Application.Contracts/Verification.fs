@@ -237,11 +237,34 @@ module FullAuditRecord =
         | FullAuditRecord.Unverified
         | FullAuditRecord.BeyondLedger -> now
 
+/// Which condition of the ledger anchor failed, so that an operator can tell a rolled-back primary
+/// from a rewritten ledger. It is logged, never recorded or shown to a reader.
+[<RequireQualifiedAccess>]
+type LedgerAnchorBreach =
+    /// The witness does not hold this installation.
+    | NotEnrolled
+    /// The register pins another ledger key than the witness.
+    | OtherLedgerKey
+    | EntryMissing
+    | EntryDiffers
+    /// The primary has flushed less than a position it acknowledged.
+    | PrimaryBehind
+
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module LedgerAnchorBreach =
+    let vocabulary =
+        Vocabulary.ofUnion<LedgerAnchorBreach> "breach" TokenCasing.ScreamingSnake None
+
+    let token = Vocabulary.token vocabulary
+
 /// A divergence is recorded and pauses the register until an operator resumes it.
 [<RequireQualifiedAccess>]
 type AuditOutcome =
     | Passed
-    | Diverged of VerificationDivergence * maintenanceGeneration: int64
+    | Diverged of
+        VerificationDivergence *
+        breach: LedgerAnchorBreach option *
+        maintenanceGeneration: int64
 
 type ProjectionRebuildReport =
     {

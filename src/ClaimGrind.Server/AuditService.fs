@@ -53,12 +53,13 @@ type internal AuditService
                         check = AuditCheck.token kind
                         elapsedMilliseconds = elapsed
                     |}
-            | AuditOutcome.Diverged(found, generation) ->
+            | AuditOutcome.Diverged(found, breach, generation) ->
                 write
                     {|
                         kind = "auditDiverged"
                         check = AuditCheck.token kind
                         finding = VerificationFinding.token found.Finding
+                        breach = breach |> Option.map LedgerAnchorBreach.token |> Option.toObj
                         sequence = found.Sequence |> Option.map Sequence.value |> Option.toNullable
                         maintenanceGeneration = generation
                     |}

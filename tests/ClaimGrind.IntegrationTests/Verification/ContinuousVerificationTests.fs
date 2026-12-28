@@ -81,7 +81,7 @@ let private authorityTamperPauses database =
             let! outcome = auditor.Check AuditCheck.Authority DateTimeOffset.UtcNow token
 
             match outcome with
-            | AuditOutcome.Diverged(found, generation) ->
+            | AuditOutcome.Diverged(found, _, generation) ->
                 Expect.equal
                     found.Finding
                     VerificationFinding.PeopleProjection
@@ -109,7 +109,7 @@ let private authorityTamperPauses database =
             let! again = auditor.Check AuditCheck.Authority DateTimeOffset.UtcNow token
 
             match outcome, again with
-            | AuditOutcome.Diverged(_, first), AuditOutcome.Diverged(_, second) ->
+            | AuditOutcome.Diverged(_, _, first), AuditOutcome.Diverged(_, _, second) ->
                 Expect.equal second first "An active pause is kept, not replaced"
             | _ -> failtest "The tamper is still present"
 
@@ -147,7 +147,7 @@ let private fullTamperPauses database =
             let! record = auditor.LastFull token
 
             match record, full with
-            | FullAuditRecord.Completed audit, AuditOutcome.Diverged(found, _) ->
+            | FullAuditRecord.Completed audit, AuditOutcome.Diverged(found, _, _) ->
                 Expect.equal
                     audit.Diverged
                     (Some found.Finding)

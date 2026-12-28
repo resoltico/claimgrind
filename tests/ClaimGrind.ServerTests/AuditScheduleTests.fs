@@ -103,6 +103,46 @@ let tests =
                     Expect.isTrue ran $"Start {restart} ran the overdue full verification"
             }
 
+            testTask "a broken ledger anchor is logged with the condition that failed" {
+                let found =
+                    {
+                        Sequence = None
+                        Finding = VerificationFinding.LedgerAnchor
+                        Attachment = None
+                    }
+
+                use sink = new StringWriter()
+
+                let logged breach =
+                    task {
+                        use service =
+                            new AuditService(
+                                (fun _ _ _ -> Task.FromResult AuditOutcome.Passed),
+                                (fun _ _ ->
+                                    Task.FromResult(AuditOutcome.Diverged(found, breach, 1L))),
+                                (fun _ -> Task.FromResult FullAuditRecord.Missing),
+                                (fun _ -> Task.FromResult false),
+                                hour,
+                                TimeSpan.FromHours 24.,
+                                TimeProvider.System,
+                                sink
+                            )
+
+                        do! service.Startup CancellationToken.None
+                    }
+
+                do! logged (Some LedgerAnchorBreach.PrimaryBehind)
+                do! logged None
+
+                let breaches =
+                    sink.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                    |> Array.map (fun line ->
+                        use document = System.Text.Json.JsonDocument.Parse line
+                        document.RootElement.GetProperty("breach").GetString())
+
+                Expect.equal breaches [| "PRIMARY_BEHIND"; null |] "Each line names its condition"
+            }
+
             testTask "the authority check runs as soon as a pause is observed to end" {
                 let! checks = authorityAfterPause 2 (TimeSpan.FromSeconds 7.)
                 Expect.equal checks 1 "One authority check follows the end of the pause"

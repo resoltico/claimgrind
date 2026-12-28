@@ -88,6 +88,7 @@
 
 - The evaluation stack runs Keycloak 26.8.4, where a password alone no longer passes over a second factor that is still owed (CVE-2026-133221).
 - A page left alone ends its session after 30 minutes; before, its own refreshes kept it for up to 8 hours ([details](docs/operating.md#access-review-and-sessions)).
+- A read or change during the writer's regular check no longer makes a sound register look rolled back, which paused it (GHSA-pv3c-jp8p-jwgj, [details](docs/operating.md#continuous-verification)).
 - MailKit 5.2.0 and MimeKit.Core 5.2.0 bring the security fixes of their 5.1.1 and 5.2.0 releases to the digest mail that the server sends.
 
 ### Contributors

@@ -2057,7 +2057,10 @@ resume maintenance or read the seal key, sessions or browser flows.
 - Every digest is authorized only for an address that equals the recipient's accepted history.
 
 Each run writes one event to standard error: `auditPassed`, `auditUnavailable` with the check and
-error type, `auditScheduleUnverified`, `auditScheduleBeyondLedger`, or `auditDiverged` with the check, the finding and the maintenance generation. A
+error type, `auditScheduleUnverified`, `auditScheduleBeyondLedger`, or `auditDiverged` with the check, the finding and the maintenance generation. For
+`LEDGER_ANCHOR` found by the authority check, `breach` names the condition: `ENTRY_MISSING` or
+`ENTRY_DIFFERS` (the register does not hold the anchored entry), `PRIMARY_BEHIND` (the primary has
+flushed less than it acknowledged), `OTHER_LEDGER_KEY` or `NOT_ENROLLED`. A
 divergence is recorded permanently in `claimgrind.divergences` and pauses register writes in the
 same transaction, as [register-write maintenance](#register-write-maintenance) describes; further
 detections keep the same pause. Alert on `auditDiverged`, `auditUnavailable` and both `auditSchedule*` events. To recover,

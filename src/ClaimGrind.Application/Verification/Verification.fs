@@ -541,23 +541,22 @@ module internal Verification =
                     [| box witnessed.LedgerSequence |]
                     token
 
-            let held =
-                match rows with
-                | [ row ] ->
-                    DatabaseSession.value<byte array> 0 row = witnessed.LedgerHash
-                    && DatabaseSession.value<byte array> 1 row = witnessed.LedgerPublicKey
-                | _ -> false
-
             return
-                if held && not witnessed.Behind then
-                    Ok()
-                else
-                    Error
-                        {
-                            Sequence = Sequence.create witnessed.LedgerSequence
-                            Finding = VerificationFinding.LedgerAnchor
-                            Attachment = None
-                        }
+                match rows with
+                | [ row ] when DatabaseSession.value<byte array> 1 row <> witnessed.LedgerPublicKey ->
+                    Error LedgerAnchorBreach.OtherLedgerKey
+                | [ row ] when DatabaseSession.value<byte array> 0 row <> witnessed.LedgerHash ->
+                    Error LedgerAnchorBreach.EntryDiffers
+                | [ _ ] -> Ok()
+                | _ -> Error LedgerAnchorBreach.EntryMissing
+        }
+
+    /// Every breach is one finding at the anchored position; only the writer's log names which.
+    let internal ledgerAnchorDivergence (witnessed: DisclosureTrailVerification.Witnessed) =
+        {
+            Sequence = Sequence.create witnessed.LedgerSequence
+            Finding = VerificationFinding.LedgerAnchor
+            Attachment = None
         }
 
     let private verified
@@ -609,7 +608,15 @@ module internal Verification =
                         | Ok() ->
                             let! anchored =
                                 match witnessed with
-                                | Some witnessed -> ledgerAnchored connection witnessed token
+                                | Some witnessed ->
+                                    task {
+                                        let! anchored = ledgerAnchored connection witnessed token
+
+                                        return
+                                            anchored
+                                            |> Result.mapError (fun _ ->
+                                                ledgerAnchorDivergence witnessed)
+                                    }
                                 | None -> System.Threading.Tasks.Task.FromResult(Ok())
 
                             match anchored with
@@ -663,11 +670,7 @@ module internal Verification =
                         Baseline.require connection token)
 
                 let! witnessed =
-                    DisclosureTrailVerification.witnessed
-                        witness
-                        installation.InstallationId
-                        None
-                        token
+                    DisclosureTrailVerification.witnessed witness installation.InstallationId token
 
                 // A configured witness that never enrolled this installation witnesses nothing.
                 return
@@ -726,19 +729,9 @@ module internal Verification =
                         })
         }
 
-    /// A PostgreSQL log sequence number in its text form, as an ordered value.
-    let private lsn (text: string) =
-        match text.Split '/' with
-        | [| high; low |] ->
-            (UInt64.Parse(high, Globalization.NumberStyles.HexNumber) <<< 32)
-            + UInt64.Parse(low, Globalization.NumberStyles.HexNumber)
-        | _ -> raise (RecordCorruptException "Invalid log sequence number.")
-
     /// What an owner's verify adds with the recovery witness: the witness must hold this database
     /// as its active primary, and the flushed position it recorded must not lie beyond the
-    /// primary's. The primary is read after the witness answered: a position the witness recorded
-    /// was flushed before it answered, and a primary's flushed position never moves back, so a
-    /// writer acknowledging meanwhile cannot make an honest witness look ahead.
+    /// primary's, which is read after the witness answered.
     /// `named` is the restore transition the operator named. Only that one, open at the witness,
     /// stands in for the comparison; any other open transition leaves the register unanchored.
     let witnessAgreement
@@ -794,10 +787,10 @@ module internal Verification =
                     && DatabaseSession.value<int64> 2 row = primary.SystemId
                     && DatabaseSession.value<string> 3 row = primary.Timeline
                     ->
-                    match DatabaseSession.optional<string> 4 row with
-                    | Some recorded when lsn recorded > lsn primary.Flushed ->
+                    if WitnessPrimary.behind (DatabaseSession.optional<string> 4 row) primary then
                         WitnessAgreement.WitnessDiverged
-                    | _ -> WitnessAgreement.Agrees
+                    else
+                        WitnessAgreement.Agrees
                 | _ -> WitnessAgreement.Unanchored
         }
 

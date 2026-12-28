@@ -88,7 +88,9 @@ module internal ContinuousVerification =
 
     /// Checks that the register still holds the ledger position and the newest disclosure trail
     /// position the recovery witness anchored, and that the primary is not behind a position it
-    /// acknowledged, then anchors the current head there. `observedAt` decides, as in the full
+    /// acknowledged, then anchors the current head there. The witness is read first, the primary
+    /// and the register afterwards, so nothing acknowledged meanwhile looks lost. A breach of the
+    /// ledger anchor comes with the condition that failed. `observedAt` decides, as in the full
     /// verification, whether a pruned trail's oldest row is past retention. A witness that refuses or cannot be reached is a failure to check, not a
     /// divergence; the next check retries.
     let anchor
@@ -106,21 +108,28 @@ module internal ContinuousVerification =
                 DatabaseSession.read runtime token (fun connection ->
                     WitnessPrimary.read connection token)
 
+            let! witnessed =
+                DisclosureTrailVerification.witnessed
+                    witness.Source
+                    installation.InstallationId
+                    token
+
             let! primary = refresh ()
 
             if not (WitnessPrimary.samePrimary admitted primary) then
                 raise (InvalidOperationException "The primary is not the one the writer admitted.")
 
-            let! witnessed =
-                DisclosureTrailVerification.witnessed
-                    witness.Source
-                    installation.InstallationId
-                    (Some primary.Flushed)
-                    token
-
             match witnessed with
-            | None -> return Error(divergence VerificationFinding.LedgerAnchor)
+            | None ->
+                return
+                    Error(
+                        divergence VerificationFinding.LedgerAnchor,
+                        Some LedgerAnchorBreach.NotEnrolled
+                    )
             | Some witnessed ->
+                let breached breach =
+                    Verification.ledgerAnchorDivergence witnessed, Some breach
+
                 let! checkedHead =
                     DatabaseSession.read auditor token (fun connection ->
                         task {
@@ -135,7 +144,16 @@ module internal ContinuousVerification =
                                     observedAt
                                     token
 
-                            let anchored = ledger |> Result.bind (fun () -> trail)
+                            let anchored =
+                                ledger
+                                |> Result.bind (fun () ->
+                                    if WitnessPrimary.behind witnessed.Flushed primary then
+                                        Error LedgerAnchorBreach.PrimaryBehind
+                                    else
+                                        Ok())
+                                |> Result.mapError breached
+                                |> Result.bind (fun () ->
+                                    trail |> Result.mapError (fun found -> found, None))
 
                             let! rows =
                                 DatabaseSession.rows
