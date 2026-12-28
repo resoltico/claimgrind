@@ -1151,8 +1151,10 @@ not stop later frames.
 An uncertain write, cancellation, unexpected internal failure, output failure, or an oversized
 line without a bounded delimiter stops processing. Earlier complete frames remain readable. A
 closed or incomplete stdout causes failure. If the reply confirmed recording, the CLI exits 3 and
-reports the recorded operation ID on stderr. A write with no conclusive reply preserves exit 4 and
-recovery guidance. Pre-dispatch cancellation exits 130 and an unexpected internal failure exits 70.
+reports the recorded operation ID on stderr. SIGINT or SIGTERM while such a reply is written does the
+same; in the shell, Ctrl-C then returns to the command prompt. A write with no conclusive reply
+preserves exit 4 and recovery guidance. Cancellation before dispatch or during a read exits 130,
+because that request can have changed nothing. An unexpected internal failure exits 70.
 Authentication failure before dispatch exits 3 with its cause in a `NOT_SENT` frame. Supply an
 unused file path for attachment downloads. An occupied or invalid path, including `--output -`,
 is refused before authentication with exit 64.

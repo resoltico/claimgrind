@@ -45,6 +45,7 @@
 - The owner of an evaluation stack can open the provider's account page, and so register a passkey and see their sessions there.
 - A CLI query with `--all` whose first page is refused no longer says that it stopped at a cursor.
 - The CLI explains a refusal caused by a wrong device clock or an expired operation instead of failing while it prints the text.
+- Stopping the CLI while it prints the reply to a recorded change exits 3 and names the change, instead of 130 as if nothing was sent ([details](docs/integrating.md#cli-use)).
 - The filter panel of the case and reminder lists stays open, with its choices, when it is opened before the list has finished loading.
 - A page whose loading ends late, such as with a slow image, keeps its facts instead of blanking and reading them all a second time.
 - Pages renew private facts before their 15 seconds end instead of blanking; a failed refresh keeps the rows until then and says so ([details](docs/web-ui.md#lifetime-of-private-views)).

@@ -152,27 +152,102 @@ let private partialOutputKnowledge () =
             code
             "Both output sinks can fail without changing the verdict"
 
+let private recorded invocation =
+    let operation = Frames.operationId invocation |> Option.get
+
+    let receipt =
+        ClaimGrind.TestSupport.HandlerStub.receipt operation "CC-XE9K-MAK4-MB6P-FXMR-33"
+
+    CliReply.result
+        invocation
+        (CliReplies.writeData
+            Api.operationExecute
+            {
+                OperationId = operation
+                Outcome = ExecuteResult.Accepted receipt
+            })
+    |> CaseBuilders.accepted
+
+/// Gives the signal once a part of the reply is out.
+type private InterruptedOutput(signal: unit -> unit) =
+    inherit MemoryStream()
+    let mutable given = false
+
+    override _.Write(bytes: ReadOnlySpan<byte>) =
+        base.Write(bytes.Slice(0, bytes.Length / 2))
+
+        if not given then
+            given <- true
+            signal ()
+
+        base.Write(bytes.Slice(bytes.Length / 2))
+
+let private interruptedReply () =
+    for endpoint, reply, code in
+        [
+            "operation.execute", recorded, 3
+            "case.get", (fun _ -> CliReply.local CliFailure.ServiceUnavailable), 130
+        ] do
+        use errors = new MemoryStream()
+        let codes = ResizeArray<int>()
+        let mutable interrupt = fun () -> 0
+
+        use output =
+            new InterruptedOutput(fun () ->
+                codes.Add(interrupt ())
+                codes.Add(interrupt ()))
+
+        let delivery = FrameDelivery(output, errors, "en")
+        interrupt <- delivery.Interrupt
+        let invocation = frame endpoint
+        delivery.BeginFrame()
+        delivery.BeforeDispatch invocation
+        delivery.Write(reply invocation)
+
+        Expect.sequenceEqual codes [ code; code ] $"{endpoint}: the exit code of each signal"
+
+        let expected =
+            if code = 3 then
+                let operation = Frames.operationId invocation |> Option.get
+                "Change recorded (" + operation.ToString("D") + ").\n"
+            else
+                ""
+
+        Expect.equal
+            (Encoding.UTF8.GetString(errors.ToArray()))
+            expected
+            $"{endpoint}: a recorded change is reported once, and a read has nothing to report"
+
+let private interruptedAfterReply () =
+    use output = new MemoryStream()
+    use errors = new MemoryStream()
+    let delivery = FrameDelivery(output, errors, "en")
+    let invocation = frame "operation.execute"
+    delivery.BeginFrame()
+    delivery.BeforeDispatch invocation
+    delivery.Write(recorded invocation)
+
+    Expect.equal
+        (delivery.Interrupt())
+        0
+        "The complete reply said that the change is recorded, so 130 would deny it"
+
+    Expect.isEmpty (errors.ToArray()) "A delivered reply needs no notice"
+    use next = new MemoryStream()
+    let following = FrameDelivery(next, errors, "en")
+    following.BeginFrame()
+    following.BeforeDispatch invocation
+    following.Write(recorded invocation)
+    following.BeginFrame()
+    Expect.equal (following.Interrupt()) 130 "The next request was not sent"
+
 let private recordedOutputFailure () =
     use output = new BrokenOutput()
     use errors = new MemoryStream()
     let delivery = FrameDelivery(output, errors, "en")
     let invocation = frame "operation.execute"
     let operation = Frames.operationId invocation |> Option.get
-
-    let receipt =
-        ClaimGrind.TestSupport.HandlerStub.receipt operation "CC-XE9K-MAK4-MB6P-FXMR-33"
-
-    let reply =
-        CliReply.result
-            invocation
-            (CliReplies.writeData
-                Api.operationExecute
-                {
-                    OperationId = operation
-                    Outcome = ExecuteResult.Accepted receipt
-                })
-        |> CaseBuilders.accepted
-
+    let reply = recorded invocation
     delivery.BeginFrame()
     delivery.BeforeDispatch invocation
 
@@ -489,6 +564,8 @@ let tests =
                 "partial stdout and stderr failures preserve delivery knowledge"
                 partialOutputKnowledge
             testCase "an accepted reply survives a closed stdout as recorded" recordedOutputFailure
+            testCase "a signal during a reply reports a recorded change" interruptedReply
+            testCase "a signal after a whole reply does not deny its change" interruptedAfterReply
             testCase "bounded documents and NDJSON reject invalid frames before I/O" readerBounds
             testCase
                 "uncertainty ends a session before another frame can overwrite exit four"
