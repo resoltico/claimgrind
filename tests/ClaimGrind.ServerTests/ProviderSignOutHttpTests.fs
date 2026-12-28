@@ -247,26 +247,29 @@ let private newKey (http: HttpClient) (provider: Provider) (store: Store) curren
 
 let private flood (http: HttpClient) (provider: Provider) (store: Store) (current: SigningKey) =
     task {
-        let! known = post http (valid current (now ())) |> status
-        Expect.equal known 200 "The provider's keys are known"
+        let! first = post http (valid current (now ())) |> status
+        Expect.equal first 200 "The provider's keys are known"
         use forger = new SigningKey(current.Name)
-        let held = TaskCompletionSource()
-        provider.Hold <- held.Task
 
-        let strangers =
+        // Making keys takes seconds on a slow computer, and the server waits only 5 for the provider.
+        let unknown =
             [
                 for index in 1..40 do
                     use stranger = new SigningKey($"unknown-{index}")
-                    post http (valid stranger (now ())) |> status
+                    valid stranger (now ())
             ]
+
+        let forgeries = [ for _ in 1..200 -> valid forger (now ()) ]
+        let held = TaskCompletionSource()
+        provider.Hold <- held.Task
+        let strangers = unknown |> List.map (post http >> status)
 
         use deadline = new CancellationTokenSource(TimeSpan.FromSeconds 5.)
 
         while strangers |> List.filter _.IsCompleted |> List.length < 32 do
             do! Task.Delay(10, deadline.Token)
 
-        let forged = [ for _ in 1..200 -> post http (valid forger (now ())) |> status ]
-
+        let forged = forgeries |> List.map (post http >> status)
         let genuine = post http (valid current (now ())) |> status
         let! answered = genuine.WaitAsync(TimeSpan.FromSeconds 2.)
         Expect.equal answered 200 "A genuine message still ends its session"
