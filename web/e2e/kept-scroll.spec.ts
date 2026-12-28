@@ -121,6 +121,9 @@ test("focus stays in a dialog whose focused part was away with its facts @engine
         });
       }),
   );
+  const place = () => page.locator(".work-dialog").evaluate((node) => Math.round(node.scrollTop));
+  const before = await place();
+  expect(before).toBeGreaterThan(0);
   const release = await holdAnswers(page);
   await show(page, "hidden");
   await expect(technical).toHaveCount(0);
@@ -130,6 +133,7 @@ test("focus stays in a dialog whose focused part was away with its facts @engine
   await expect(technical).toHaveAttribute("open", "");
   await expect(technical).toContainText(operationId);
   await expect(title).toBeFocused();
+  await expect.poll(place).toBe(before);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Discard these draft changes?" })).toBeVisible();
   await page.unrouteAll({ behavior: "wait" });

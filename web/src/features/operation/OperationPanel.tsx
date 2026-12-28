@@ -627,7 +627,8 @@ export const OperationPanel = (supplied: Props) => {
     model.reviewIdentity ?? null,
     reviewVisible(model, visible, props.offered),
     model.phase === "EDITING",
-    model.masked,
+    // The page can be shown again before the facts of the review are back.
+    model.masked || (model.review === null && model.reviewStep !== null),
   );
   const recorded = model.phase === "RECORDED";
   const selection = useFieldSelection(JSON.stringify([model.task.id, model.bindingSource]));
