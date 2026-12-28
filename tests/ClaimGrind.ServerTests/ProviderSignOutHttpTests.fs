@@ -328,31 +328,53 @@ let private outageDuringSearch (http: HttpClient) (provider: Provider) (store: S
 
 /// Keycloak waits 5 seconds for an answer and does not repeat its message.
 let private senderLeaves (http: HttpClient) (provider: Provider) (store: Store) current =
+    /// Sends a message, gives up while the server waits for the provider, and then goes on.
+    let holds count key (waiting: unit -> Task<unit>) proceed message =
+        task {
+            use patience = new CancellationTokenSource()
+
+            use content =
+                new FormUrlEncodedContent([ KeyValuePair("logout_token", valid key (now ())) ])
+
+            let sent = http.PostAsync(HostPaths.providerSignOut.Path, content, patience.Token)
+            do! waiting ()
+            patience.Cancel()
+            Expect.equal store.Asked.Length (count - 1) "The message still waits"
+            proceed ()
+
+            // This host's client returns only once the server has finished with the request.
+            let! left =
+                task {
+                    try
+                        use! _ = sent
+                        return false
+                    with :? OperationCanceledException ->
+                        return true
+                }
+
+            Expect.isTrue left "The sender stopped waiting"
+            Expect.equal store.Asked.Length count message
+        }
+
     task {
-        let! known = post http (valid current (now ())) |> status
-        Expect.equal known 200 "The first message brings the provider's keys"
-        use next = new SigningKey("next")
-        provider.Keys <- [ current; next ]
-        use patience = new CancellationTokenSource(TimeSpan.FromMilliseconds 300.)
+        let held = TaskCompletionSource()
+        provider.Hold <- held.Task
 
-        let content =
-            new FormUrlEncodedContent([ KeyValuePair("logout_token", valid next (now ())) ])
-
-        let! left =
+        let asked () =
             task {
-                try
-                    use! _ = http.PostAsync(HostPaths.providerSignOut.Path, content, patience.Token)
+                use deadline = new CancellationTokenSource(TimeSpan.FromSeconds 10.)
 
-                    return false
-                with :? OperationCanceledException ->
-                    return true
+                while provider.Fetches = 0 do
+                    do! Task.Delay(10, deadline.Token)
             }
 
-        Expect.isTrue left "The sender stopped waiting"
-        use deadline = new CancellationTokenSource(TimeSpan.FromSeconds 10.)
+        do! holds 1 current asked held.SetResult "A message holds that waited for the first keys"
 
-        while store.Asked.Length < 2 do
-            do! Task.Delay(20, deadline.Token)
+        use next = new SigningKey("next")
+        provider.Keys <- [ current; next ]
+        // The next question is not put before 2 seconds have passed.
+        let soon () = task { do! Task.Delay 300 }
+        do! holds 2 next soon ignore "A message holds that waited for a new key"
     }
 
 let private flood (http: HttpClient) (provider: Provider) (store: Store) (current: SigningKey) =

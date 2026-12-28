@@ -42,7 +42,6 @@ type internal ProviderSignOutEndpoint
         | OidcDependencyFailure.Unavailable -> HostFailureReason.IdentityProviderUnavailable
         | OidcDependencyFailure.Untrusted -> HostFailureReason.IdentityProviderUntrusted
 
-    // A sender that stops waiting for the answer does not take its message back.
     let seek (message: SignOutToken.Unproven) =
         task {
             use _wait = AdmissionLease.observeWait AdmissionGate.SignOutKeys
@@ -60,12 +59,14 @@ type internal ProviderSignOutEndpoint
                     |> Result.mapError unavailable
         }
 
-    let keysFor (message: SignOutToken.Unproven) token =
+    // A sender that stops waiting for the answer does not take its message back, so neither wait for
+    // the provider ends with the request. Each has its own bound.
+    let keysFor (message: SignOutToken.Unproven) =
         task {
             let! known =
                 match metadata.Current with
                 | Some current -> Task.FromResult(Ok current)
-                | None -> metadata.Get token
+                | None -> metadata.Get CancellationToken.None
 
             match known with
             | Error failure -> return Error(unavailable failure)
@@ -114,7 +115,7 @@ type internal ProviderSignOutEndpoint
                 with
                 | Error problem -> return refused problem
                 | Ok message ->
-                    match! keysFor message context.RequestAborted with
+                    match! keysFor message with
                     | Error reason -> return Error reason
                     | Ok [] -> return refused SignOutProblem.KeyUnknown
                     | Ok keys ->
