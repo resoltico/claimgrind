@@ -116,7 +116,8 @@ export const useSession = (
   const checking = useRef<Promise<SessionCheck> | null>(null);
   /** The session this page works in. The browser may meanwhile hold another. */
   const named = useRef<string | null>(null);
-  const doubtedOperation = useRef<string | undefined>(undefined);
+  /** A refused credential that no question to the server covers yet. */
+  const doubted = useRef<{ operation: string | undefined } | null>(null);
 
   /** Text belongs to the session it was typed in, so another one first puts it away. */
   const adopt = useCallback(
@@ -218,8 +219,13 @@ export const useSession = (
    * that another tab replaced has ended here like any other. The page then goes on in the new one.
    */
   const confirm = (): Promise<SessionCheck> => {
+    if (checking.current !== null) {
+      return checking.current;
+    }
     const askedAt = epoch.current;
-    checking.current ??= service
+    const asked = doubted.current;
+    doubted.current = null;
+    checking.current = service
       .session()
       .then((result): SessionCheck => {
         const value = snapshot(result);
@@ -230,7 +236,7 @@ export const useSession = (
           return "OPEN";
         }
         if (epoch.current === askedAt) {
-          endSession(askedAt, doubtedOperation.current);
+          endSession(askedAt, asked?.operation ?? doubted.current?.operation);
           if (value.authenticated) {
             void refresh();
           }
@@ -239,13 +245,17 @@ export const useSession = (
       })
       .finally(() => {
         checking.current = null;
-        doubtedOperation.current = undefined;
+        // The answer may be older than a refusal that came meanwhile, so that one is asked about too.
+        if (doubted.current !== null && epoch.current === askedAt) {
+          void confirm();
+        }
+        doubted.current = null;
       });
     return checking.current;
   };
   const doubt = useEffectEvent((credential: string, operation?: string) => {
     if (state.kind === "authenticated" && credential === state.token) {
-      doubtedOperation.current ??= operation;
+      doubted.current = { operation: doubted.current?.operation ?? operation };
       void confirm();
     }
   });

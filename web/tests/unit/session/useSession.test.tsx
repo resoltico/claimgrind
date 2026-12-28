@@ -330,6 +330,29 @@ it("asks about a refused credential and keeps the page when its session lives", 
   expect(suspendDraft).not.toHaveBeenCalled();
 });
 
+it("asks again about a refusal that came while an earlier answer was on its way", async () => {
+  const { fetch, suspendDraft, result } = await openPage();
+  const earlier = Promise.withResolvers<Response>();
+  fetch.mockReturnValueOnce(earlier.promise);
+  fetch.mockImplementation(() =>
+    Promise.resolve(session({ ...replacement, antiforgeryToken: "second" })),
+  );
+  await act(async () => {
+    const check = result.current.end.confirm();
+    // Another tab replaces the session after the server answered and before the answer is here.
+    reportSessionDoubt("first");
+    reportSessionDoubt("first", "refused-change");
+    earlier.resolve(session({ authenticated: true, antiforgeryToken: "later" }));
+    await expect(check).resolves.toBe("OPEN");
+  });
+  await waitFor(() => {
+    expect(result.current.state).toMatchObject({ kind: "authenticated", token: "second" });
+  });
+  expect(suspendDraft).toHaveBeenCalledExactlyOnceWith(1, "refused-change");
+  // The page opened, the earlier question, the one about the refusals, and the new session.
+  expect(fetch).toHaveBeenCalledTimes(4);
+});
+
 it("keeps a page whose doubt cannot be settled, and asks again at the next refusal", async () => {
   const { fetch, suspendDraft, result } = await openPage();
   fetch.mockRejectedValueOnce(new TypeError("offline"));
