@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { chooseOption } from "../support/choice-entry";
-import { render as renderRaw, renderHook } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useRef } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { render, screen } from "../support/presentation-test-support";
+import { chromeCatalogs, coreCatalogs } from "../support/authored-catalogs";
+import { render, screen, waitFor } from "../support/presentation-test-support";
 import { SettingsPanel } from "../../src/features/settings/SettingsPanel";
 import { usePresentation } from "../../src/presentation/context";
 import { Message } from "../../src/presentation/Message";
@@ -175,20 +178,48 @@ it("announces unsaved preferences in the chosen language without blocking the sw
   expect(document.querySelector('[aria-live="polite"]')?.textContent).not.toBe("");
 });
 
+/** Runs the page's script anew, with the language's authored texts in place of the service's. */
+const signInRecovery = async (language: "en" | "lv") => {
+  const page = new DOMParser().parseFromString(
+    readFileSync(resolve(import.meta.dirname, "../../auth-recovery.html"), "utf8"),
+    "text/html",
+  );
+  document.body.replaceChildren(...page.body.childNodes);
+  vi.resetModules();
+  const { installLanguage } = await import("../../src/presentation/languageCatalog");
+  installLanguage(language, coreCatalogs[language], chromeCatalogs[language]);
+  await import("../../src/authRecovery");
+};
+
 it("reports incompatible preferences even on the standalone sign-in recovery page", async () => {
   const unreadable = '{"version":2}';
   localStorage.setItem(preferenceKey, unreadable);
-  renderRaw(
-    <main>
-      <h1 id="sign-in-incomplete">Sign-in could not be completed.</h1>
-      <a id="restart-sign-in" href="/auth/login">
-        Restart sign-in
-      </a>
-    </main>,
-  );
-  await import("../../src/authRecovery");
+  await signInRecovery("en");
   expect(await screen.findByRole("status")).toHaveTextContent("cannot read your saved preferences");
   expect(localStorage.getItem(preferenceKey)).toBe(unreadable);
+});
+
+it("translates every text of the standalone sign-in recovery page", async () => {
+  localStorage.setItem(
+    preferenceKey,
+    JSON.stringify({
+      version: 1,
+      language: "lv",
+      displayLocale: "en-GB",
+      mode: "system",
+      accent: "blue",
+    }),
+  );
+  await signInRecovery("lv");
+  await waitFor(() => {
+    expect(document.documentElement.lang).toBe("lv");
+  });
+  const shown = [...document.querySelectorAll("main > *")].map(({ textContent }) => textContent);
+  expect(shown).toEqual([
+    chromeCatalogs.lv["ui.signInIncomplete"],
+    chromeCatalogs.lv["ui.restartSignIn"],
+    coreCatalogs.lv["host.recoveryReload"],
+  ]);
 });
 
 it("requires an explicit presentation provider instead of silently using ambient locale", () => {
