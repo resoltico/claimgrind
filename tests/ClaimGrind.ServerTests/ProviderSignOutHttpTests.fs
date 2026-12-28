@@ -15,6 +15,7 @@ open Microsoft.AspNetCore.TestHost
 open Microsoft.Extensions.Logging
 open ClaimGrind.Domain
 open ClaimGrind.Application
+open ClaimGrind.Application.Contracts
 open ClaimGrind.Server
 open ClaimGrind.Server.Composition
 open ClaimGrind.ServerTests.LogoutTokens
@@ -23,11 +24,20 @@ open ClaimGrind.TestSupport
 /// A provider whose published keys, health and pace the test decides.
 type private Provider() =
     inherit HttpMessageHandler()
-    let mutable fetches = 0
+    let asked = Collections.Concurrent.ConcurrentQueue<int64>()
     member val Keys: SigningKey list = [] with get, set
     member val Down = false with get, set
+    /// Holds the replies. One with the keys has them as they were when it was asked.
     member val Hold = Task.CompletedTask with get, set
-    member _.Fetches = fetches
+    member _.Fetches = asked.Count
+
+    /// The shortest time between two questions, each of which starts with the discovery. It is read
+    /// here a little after the server put them.
+    member _.ShortestPause =
+        List.ofSeq asked
+        |> List.pairwise
+        |> List.map Diagnostics.Stopwatch.GetElapsedTime
+        |> List.min
 
     override this.SendAsync(request, token) =
         task {
@@ -35,14 +45,15 @@ type private Provider() =
                 (nonNull request.RequestUri).AbsolutePath.EndsWith "/openid-configuration"
 
             if discovery then
-                Interlocked.Increment &fetches |> ignore
+                asked.Enqueue(Diagnostics.Stopwatch.GetTimestamp())
 
+            let published = this.Keys
             do! this.Hold.WaitAsync token
 
             if this.Down then
                 return raise (HttpRequestException "Synthetic outage")
             else
-                let keys = this.Keys |> List.map _.Jwk |> String.concat ","
+                let keys = published |> List.map _.Jwk |> String.concat ","
 
                 let text =
                     if discovery then
@@ -237,12 +248,111 @@ let private newKey (http: HttpClient) (provider: Provider) (store: Store) curren
         Expect.equal rotated 200 "A key published since is found"
         Expect.equal provider.Fetches 2 "By asking the provider once"
 
-        for _ in 1..20 do
-            let! refused = post http (valid unknown (now ())) |> status
-            Expect.equal refused 400 "A key nobody published proves nothing"
+        for _ in 1..3 do
+            let! refused =
+                [ for _ in 1..6 -> post http (valid unknown (now ())) |> status ]
+                |> Task.WhenAll
 
-        Expect.equal provider.Fetches 2 "Unknown keys do not make it ask again at once"
+            Expect.allEqual refused 400 "A key nobody published proves nothing"
+
+        Expect.isLessThanOrEqual provider.Fetches 5 "Messages that wait together share a question"
+
+        Expect.isGreaterThanOrEqual
+            provider.ShortestPause
+            (TimeSpan.FromSeconds 1.95)
+            "The provider is asked at most every 2 seconds"
+
         Expect.equal store.Asked.Length 2 "Only proven messages reach the store"
+    }
+
+/// The provider signs with a new key after it has answered a question that is still on its way.
+let private newerThanQuestion (http: HttpClient) (provider: Provider) (store: Store) current =
+    task {
+        let! known = post http (valid current (now ())) |> status
+        Expect.equal known 200 "The first message brings the provider's keys"
+        use next = new SigningKey("next")
+        use unknown = new SigningKey("unknown")
+        let held = TaskCompletionSource()
+        provider.Hold <- held.Task
+        let first = post http (valid unknown (now ())) |> status
+        use deadline = new CancellationTokenSource(TimeSpan.FromSeconds 5.)
+
+        while provider.Fetches < 2 do
+            do! Task.Delay(10, deadline.Token)
+
+        // The held reply is the discovery. The next one has the keys, still without the new one.
+        let keysHeld = TaskCompletionSource()
+        provider.Hold <- keysHeld.Task
+        held.SetResult()
+        do! Task.Delay 300
+        provider.Keys <- [ current; next ]
+        let genuine = post http (valid next (now ())) |> status
+        do! Task.Delay 300
+        provider.Hold <- Task.CompletedTask
+        keysHeld.SetResult()
+        let! refused = first
+        Expect.equal refused 400 "Nobody published this key"
+        let! answered = genuine
+        Expect.equal answered 200 "An answer from before the message says nothing about its key"
+        Expect.equal store.Asked.Length 2 "The genuine message reached the store"
+    }
+
+let private outageDuringSearch (http: HttpClient) (provider: Provider) (store: Store) current =
+    task {
+        let! known = post http (valid current (now ())) |> status
+        Expect.equal known 200 "The first message brings the provider's keys"
+        use next = new SigningKey("next")
+        provider.Keys <- [ current; next ]
+        provider.Down <- true
+        let blamed = Collections.Concurrent.ConcurrentQueue<SecurityEvent>()
+
+        use _events =
+            Runtime.subscribeSecurityEvents (fun value ->
+                if value.Event = SecurityEvent.ProviderSignOutRefused then
+                    blamed.Enqueue value.Event)
+
+        for _ in 1..2 do
+            let! refused =
+                [ for _ in 1..3 -> post http (valid next (now ())) |> status ] |> Task.WhenAll
+
+            Expect.allEqual refused 503 "The provider is away, and the messages are not to blame"
+
+        Expect.isEmpty blamed "Nor does the security log blame them"
+        let! trusted = post http (valid current (now ())) |> status
+        Expect.equal trusted 200 "The keys at hand still serve"
+        provider.Down <- false
+        let! found = post http (valid next (now ())) |> status
+        Expect.equal found 200 "The key is found once the provider is back"
+        Expect.equal store.Asked.Length 3 "Only proven messages reach the store"
+    }
+
+/// Keycloak waits 5 seconds for an answer and does not repeat its message.
+let private senderLeaves (http: HttpClient) (provider: Provider) (store: Store) current =
+    task {
+        let! known = post http (valid current (now ())) |> status
+        Expect.equal known 200 "The first message brings the provider's keys"
+        use next = new SigningKey("next")
+        provider.Keys <- [ current; next ]
+        use patience = new CancellationTokenSource(TimeSpan.FromMilliseconds 300.)
+
+        let content =
+            new FormUrlEncodedContent([ KeyValuePair("logout_token", valid next (now ())) ])
+
+        let! left =
+            task {
+                try
+                    use! _ = http.PostAsync(HostPaths.providerSignOut.Path, content, patience.Token)
+
+                    return false
+                with :? OperationCanceledException ->
+                    return true
+            }
+
+        Expect.isTrue left "The sender stopped waiting"
+        use deadline = new CancellationTokenSource(TimeSpan.FromSeconds 10.)
+
+        while store.Asked.Length < 2 do
+            do! Task.Delay(20, deadline.Token)
     }
 
 let private flood (http: HttpClient) (provider: Provider) (store: Store) (current: SigningKey) =
@@ -251,7 +361,7 @@ let private flood (http: HttpClient) (provider: Provider) (store: Store) (curren
         Expect.equal first 200 "The provider's keys are known"
         use forger = new SigningKey(current.Name)
 
-        // Making keys takes seconds on a slow computer, and the server waits only 5 for the provider.
+        // Making keys takes seconds on a slow computer, and the server waits only 14 for the provider.
         let unknown =
             [
                 for index in 1..40 do
@@ -286,7 +396,13 @@ let private flood (http: HttpClient) (provider: Provider) (store: Store) (curren
             "The others with an unknown key are refused at once"
 
         Expect.equal store.Asked.Length 2 "Only the genuine messages reached the store"
-        Expect.equal provider.Fetches 2 "The provider was asked once more"
+        // One message can come first and be asked about alone.
+        Expect.isLessThanOrEqual provider.Fetches 3 "The messages that waited share a question"
+
+        Expect.isGreaterThanOrEqual
+            provider.ShortestPause
+            (TimeSpan.FromSeconds 1.95)
+            "The provider is asked at most every 2 seconds"
     }
 
 let private logged (http: HttpClient) _ (store: Store) current =
@@ -363,6 +479,13 @@ let tests =
             testCaseAsync "is answered by its proof alone" (within answers)
             testCaseAsync "is refused while keys or sessions are unavailable" (within failures)
             testCaseAsync "with a new key asks the provider once" (within newKey)
+            testCaseAsync
+                "with a key newer than the question under way waits for the next one"
+                (within newerThanQuestion)
+            testCaseAsync
+                "with a new key during an outage is not blamed"
+                (within outageDuringSearch)
+            testCaseAsync "holds although its sender stopped waiting" (within senderLeaves)
             testCaseAsync "is heard during a flood of forged ones" (within flood)
             testCaseAsync "leaves a bounded log" (within logged)
         ]

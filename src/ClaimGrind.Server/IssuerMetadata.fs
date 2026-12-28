@@ -51,24 +51,56 @@ module internal AuthDependencyFailure =
         | null -> None
         | unexpected -> tryFind unexpected.InnerException
 
+type private IssuerAnswer = Result<OpenIdConnectConfiguration, OidcDependencyFailure>
+
+/// One question to the provider. The instant is when it was put, so that its age says what it can
+/// have seen.
+[<NoComparison; ReferenceEquality>]
+type private IssuerQuestion =
+    {
+        PutAt: int64
+        Answer: Task<IssuerAnswer>
+    }
+
+[<NoComparison; NoEquality>]
+type private IssuerKnowledge =
+    {
+        /// The last trusted metadata and when it was read. Only its age ends it.
+        Trusted: (OpenIdConnectConfiguration * int64) option
+        /// The latest question, whether or not it is answered.
+        Latest: IssuerQuestion option
+        /// A handler met a key it does not know.
+        RenewalWanted: bool
+        /// Those who can only use an answer to a question that is still to be put.
+        Searching: TaskCompletionSource<IssuerAnswer> option
+        /// Trust was established and has not been reported lost since.
+        Established: bool
+        Disposed: bool
+    }
+
 /// The interactive and bearer handlers share one bounded issuer/configuration/key cache.
 /// Freshness uses elapsed time; wall clock changes do not extend cached trust.
 type internal IssuerMetadata
     (configuration: OidcConfiguration, client: HttpClient, clock: TimeProvider) =
     let sync = obj ()
-    let mutable cached = None
-    let mutable checkedAt = 0L
-    let mutable refresh = false
 
-    let mutable active: Task<Result<OpenIdConnectConfiguration, OidcDependencyFailure>> option =
-        None
+    /// How long trusted metadata serves without another answer.
+    let trustedFor = TimeSpan.FromMinutes 2.
 
-    let mutable disposed = false
-    let lifetime = new CancellationTokenSource()
+    /// Between two questions to the provider, however many ask.
+    let betweenQuestions = TimeSpan.FromSeconds 2.
     let fetchBudget = TimeSpan.FromSeconds 5.
+    let lifetime = new CancellationTokenSource()
 
-    // Trust was established and has not been reported lost since.
-    let mutable trusted = false
+    let mutable knowledge =
+        {
+            Trusted = None
+            Latest = None
+            RenewalWanted = false
+            Searching = None
+            Established = false
+            Disposed = false
+        }
 
     let retrieve (uri: Uri) (clientError: int -> IdentityTrustCause) token =
         task {
@@ -193,131 +225,197 @@ type internal IssuerMetadata
     /// Reports the loss of established trust once, with its cause; an outage loses no trust.
     let fetch () =
         task {
-            let! result = fetchEvidence ()
+            let! result =
+                task {
+                    try
+                        // Also a provider that ignores the cancellation leaves the question answered.
+                        return!
+                            fetchEvidence().WaitAsync(fetchBudget + TimeSpan.FromSeconds 1., clock)
+                    with :? TimeoutException ->
+                        return Error(OidcDependencyFailure.Unavailable, None)
+                }
+
+            let established = Result.isOk result
 
             match result with
-            | Ok _ -> lock sync (fun () -> trusted <- true)
             | Error(OidcDependencyFailure.Untrusted, Some cause) ->
                 let lost =
                     lock sync (fun () ->
-                        let was = trusted
-                        trusted <- false
+                        let was = knowledge.Established
+                        knowledge <- { knowledge with Established = false }
                         was)
 
                 if lost then
                     ClaimGrind.Application.Runtime.reportSecurityEventWith
                         ClaimGrind.Application.Contracts.SecurityEvent.IdentityTrustLost
                         [ ClaimGrind.Application.SecurityEventDetail.IdentityTrust cause ]
-            | Error _ -> ()
+            | _ when established ->
+                lock sync (fun () -> knowledge <- { knowledge with Established = true })
+            | _ -> ()
 
             return Result.mapError fst result
         }
 
-    /// The answer at hand, or the one the provider is asked for. It never waits.
-    let request force =
-        lock sync (fun () ->
-            let elapsed = clock.GetElapsedTime checkedAt
+    let trusted () =
+        match knowledge.Trusted with
+        | Some(metadata, readAt) when
+            not knowledge.Disposed && clock.GetElapsedTime readAt < trustedFor
+            ->
+            Some metadata
+        | _ -> None
 
-            let usable =
-                match cached with
-                | Some(Ok _) ->
-                    elapsed < TimeSpan.FromMinutes 2.
-                    && (not refresh || elapsed < TimeSpan.FromSeconds 2.)
-                | Some(Error _) -> elapsed < TimeSpan.FromSeconds 2.
-                | None -> false
+    /// How long until the provider may be asked again.
+    let pause () =
+        match knowledge.Latest with
+        | Some latest -> betweenQuestions - clock.GetElapsedTime latest.PutAt
+        | None -> TimeSpan.Zero
 
-            match disposed, force, usable, active with
-            | true, _, _, _ -> Task.FromResult(Error OidcDependencyFailure.Unavailable)
-            | false, false, true, _ -> Task.FromResult cached.Value
-            | false, _, _, Some current -> current
-            | false, _, _, None ->
-                let refreshRequested = refresh
-                refresh <- false
+    let waiting () =
+        knowledge.Latest |> Option.exists (fun latest -> not latest.Answer.IsCompleted)
 
-                let pending =
-                    TaskCompletionSource<Result<OpenIdConnectConfiguration, OidcDependencyFailure>>(
-                        TaskCreationOptions.RunContinuationsAsynchronously
-                    )
+    // These run under the lock. Whoever changes what is known decides there what follows from it.
 
-                active <- Some pending.Task
-                let work = fetch ()
+    /// Puts the next question. Everybody who waited for one gets its answer.
+    let rec put () =
+        let answer =
+            TaskCompletionSource<IssuerAnswer> TaskCreationOptions.RunContinuationsAsynchronously
 
+        let searching = knowledge.Searching
+
+        knowledge <-
+            { knowledge with
+                Latest =
+                    Some
+                        {
+                            PutAt = clock.GetTimestamp()
+                            Answer = answer.Task
+                        }
+                RenewalWanted = false
+                Searching = None
+            }
+
+        let work = fetch ()
+
+        task {
+            let! result =
                 task {
                     try
                         let! result = work
-
-                        lock sync (fun () ->
-                            // A network observation must not invalidate previously trusted keys
-                            // that ordinary authentication is still allowed to reuse.
-                            if
-                                not force
-                                || refreshRequested
-                                || Result.isOk result
-                                || not (cached |> Option.exists Result.isOk)
-                            then
-                                cached <- Some result
-                                checkedAt <- clock.GetTimestamp()
-
-                            active <- None
-                            pending.SetResult result)
+                        return Choice1Of2 result
                     with error ->
-                        lock sync (fun () ->
-                            active <- None
-                            pending.SetException error)
+                        return Choice2Of2 error
+                }
+
+            lock sync (fun () ->
+                let settle (one: TaskCompletionSource<IssuerAnswer>) =
+                    match result with
+                    | Choice1Of2 result -> one.TrySetResult result |> ignore
+                    | Choice2Of2 error -> one.TrySetException error |> ignore
+
+                match result with
+                | Choice1Of2(Ok metadata) ->
+                    knowledge <-
+                        { knowledge with
+                            Trusted = Some(metadata, clock.GetTimestamp())
+                        }
+                | _ -> ()
+
+                settle answer
+                Option.iter settle searching
+                proceed ())
+        }
+        |> ignore
+
+        answer.Task
+
+    /// Puts the question that a search waits for, as soon as the provider may be asked again.
+    and proceed () =
+        if knowledge.Searching.IsSome && not (waiting ()) then
+            let pause = pause ()
+
+            if pause <= TimeSpan.Zero then
+                put () |> ignore
+            else
+                // A timer counts whole milliseconds, and a part of one would be no wait at all.
+                let pause = TimeSpan.FromMilliseconds(ceil pause.TotalMilliseconds)
+
+                task {
+                    try
+                        do! Task.Delay(pause, clock, lifetime.Token)
+                        lock sync proceed
+                    with :? OperationCanceledException ->
+                        ()
                 }
                 |> ignore
 
-                pending.Task)
+    let refused = Task.FromResult<IssuerAnswer>(Error OidcDependencyFailure.Unavailable)
 
-    let answered (request: Task<Result<OpenIdConnectConfiguration, OidcDependencyFailure>>) token =
+    /// The latest answer, or the one to a question put now if the provider may be asked again.
+    let ask () =
+        match knowledge.Latest with
+        | _ when knowledge.Disposed -> refused
+        | Some latest when waiting () || pause () > TimeSpan.Zero -> latest.Answer
+        | _ -> put ()
+
+    /// The trusted keys at hand, without waiting for the provider, even where a sign-in has asked for
+    /// newer ones.
+    member _.Current = lock sync trusted
+
+    /// Looks for a key that the trusted ones lack, for at most this long. Only an answer to a question
+    /// put after the search began can show that the provider does not publish the key.
+    member _.Seek(longest: TimeSpan) =
         task {
+            let answer =
+                lock sync (fun () ->
+                    match knowledge.Searching with
+                    | _ when knowledge.Disposed -> refused
+                    | Some searching -> searching.Task
+                    | None ->
+                        let searching =
+                            TaskCompletionSource<IssuerAnswer>
+                                TaskCreationOptions.RunContinuationsAsynchronously
+
+                        knowledge <-
+                            { knowledge with
+                                Searching = Some searching
+                            }
+
+                        proceed ()
+                        searching.Task)
+
             try
-                return! request.WaitAsync(TimeSpan.FromSeconds 6., clock, token)
+                return! answer.WaitAsync(longest, clock)
             with :? TimeoutException ->
                 return Error OidcDependencyFailure.Unavailable
         }
 
-    let get force (token: CancellationToken) =
-        task {
-            token.ThrowIfCancellationRequested()
-            return! answered (request force) token
-        }
-
-    let mutable soughtAt: int64 option = None
-
-    /// The trusted keys at hand, without waiting for the provider, even where a sign-in has asked for
-    /// newer ones.
-    member _.Current =
-        lock sync (fun () ->
-            match cached with
-            | Some(Ok metadata) when
-                not disposed && clock.GetElapsedTime checkedAt < TimeSpan.FromMinutes 2.
-                ->
-                Some metadata
-            | _ -> None)
-
-    /// Looks for a key the trusted ones lack. The provider is asked at most every 2 seconds, however
-    /// many ask; in between, the answer is what is already known.
-    member _.Seek(token: CancellationToken) =
+    /// The trusted metadata. A failed renewal does not end the trust that is left.
+    member _.Get(token: CancellationToken) =
         task {
             token.ThrowIfCancellationRequested()
 
-            // Who asks and what the others then find is decided in one step.
-            let pending =
+            let answer =
                 lock sync (fun () ->
-                    match soughtAt with
-                    | Some last when clock.GetElapsedTime last < TimeSpan.FromSeconds 2. ->
-                        // One that asked already may still be waiting for the answer.
-                        request active.IsSome
-                    | _ ->
-                        soughtAt <- Some(clock.GetTimestamp())
-                        request true)
+                    match trusted () with
+                    | Some metadata when
+                        not knowledge.RenewalWanted
+                        || (not (waiting ()) && pause () > TimeSpan.Zero)
+                        ->
+                        Task.FromResult(Ok metadata)
+                    | _ -> ask ())
 
-            return! answered pending token
+            match! answer.WaitAsync token with
+            | Ok metadata -> return Ok metadata
+            | Error failure ->
+                return lock sync trusted |> Option.map Ok |> Option.defaultValue (Error failure)
         }
 
-    member _.Get(token) = get false token
-    member _.GetFresh(token) = get true token
+    /// What the provider says now, or said less than 2 seconds ago.
+    member _.GetFresh(token: CancellationToken) =
+        task {
+            token.ThrowIfCancellationRequested()
+            return! (lock sync ask).WaitAsync token
+        }
 
     member _.Client = client
 
@@ -331,19 +429,33 @@ type internal IssuerMetadata
                 | Error failure -> return raise (OidcDependencyException failure)
             }
 
-        member _.RequestRefresh() = lock sync (fun () -> refresh <- true)
+        member _.RequestRefresh() =
+            lock sync (fun () -> knowledge <- { knowledge with RenewalWanted = true })
 
     interface IDisposable with
         member _.Dispose() =
-            let release =
+            let searching =
                 lock sync (fun () ->
-                    if disposed then
-                        false
+                    if knowledge.Disposed then
+                        None
                     else
-                        disposed <- true
-                        true)
+                        let searching = knowledge.Searching
 
-            if release then
+                        knowledge <-
+                            { knowledge with
+                                Disposed = true
+                                Searching = None
+                            }
+
+                        Some searching)
+
+            match searching with
+            | None -> ()
+            | Some searching ->
+                searching
+                |> Option.iter (fun one ->
+                    one.TrySetResult(Error OidcDependencyFailure.Unavailable) |> ignore)
+
                 lifetime.Cancel()
                 client.Dispose()
                 lifetime.Dispose()

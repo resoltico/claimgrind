@@ -738,6 +738,13 @@ It also sends each message only once. If ClaimGrind cannot be reached or answers
 message is lost, and Keycloak logs `KC-SERVICES0057: Logout for client 'claimgrind-web' failed`. The
 browser session then lasts until its [normal limits](#token-profile-and-clock).
 
+A message signed with a key that ClaimGrind does not know waits, for at most 14 seconds, until the
+provider has been asked for its keys again, which happens at most every 2 seconds. Keycloak gives up
+after 5 seconds and logs the failure, but the message still counts if its key is then found. At most
+eight messages wait like this. While they do, another one with an unknown key gets HTTP 429 at once and
+is lost; messages with a known key are not affected. If the provider does not answer, the reply is HTTP
+503, and the [request log](#monitoring) names the provider, not the message.
+
 **CLI access tokens are not ended.** The CLI cannot renew one after the sign-out, but one already
 issued works until it expires. The provider's setting decides how long that takes; Keycloak's
 default is 5 minutes. For immediate effect, use `end-access`.

@@ -34,6 +34,12 @@ module internal AdmissionPolicy =
 
     /// Messages that name a signing key nobody knows and wait for the provider's keys.
     let unknownSignOutKeys = 8
+
+    /// How long such a message waits for an answer that the provider gives after the message came: the
+    /// pause between two questions, one that is still running, and its own. Keycloak has given up by
+    /// then, but what its message said still holds. With the wait for the store it stays below the
+    /// front's `relayDeadline` and the example edge's `proxy_read_timeout`.
+    let signOutKeyWait = TimeSpan.FromSeconds 14.
     let signOutMessageBytes = 16 * 1024
     let primaryObservation = 1
     let housekeeping = 1

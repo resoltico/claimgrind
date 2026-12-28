@@ -37,7 +37,13 @@ type internal ProviderSignOutEndpoint
         with :? InvalidDataException ->
             None
 
-    let seek (message: SignOutToken.Unproven) token =
+    let unavailable =
+        function
+        | OidcDependencyFailure.Unavailable -> HostFailureReason.IdentityProviderUnavailable
+        | OidcDependencyFailure.Untrusted -> HostFailureReason.IdentityProviderUntrusted
+
+    // A sender that stops waiting for the answer does not take its message back.
+    let seek (message: SignOutToken.Unproven) =
         task {
             use _wait = AdmissionLease.observeWait AdmissionGate.SignOutKeys
             use admission = seeking.AttemptAcquire 1
@@ -46,10 +52,12 @@ type internal ProviderSignOutEndpoint
                 return Error HostFailureReason.RateLimited
             else
                 use _active = AdmissionLease.observeWork AdmissionGate.SignOutKeys
+                let! found = metadata.Seek AdmissionPolicy.signOutKeyWait
 
-                match! metadata.Seek token with
-                | Ok found -> return Ok(message.Candidates found.SigningKeys)
-                | Error _ -> return Error HostFailureReason.IdentityProviderUnavailable
+                return
+                    found
+                    |> Result.map (fun found -> message.Candidates found.SigningKeys)
+                    |> Result.mapError unavailable
         }
 
     let keysFor (message: SignOutToken.Unproven) token =
@@ -60,13 +68,10 @@ type internal ProviderSignOutEndpoint
                 | None -> metadata.Get token
 
             match known with
-            | Error OidcDependencyFailure.Unavailable ->
-                return Error HostFailureReason.IdentityProviderUnavailable
-            | Error OidcDependencyFailure.Untrusted ->
-                return Error HostFailureReason.IdentityProviderUntrusted
+            | Error failure -> return Error(unavailable failure)
             | Ok current ->
                 match message.Candidates current.SigningKeys with
-                | [] when message.NamesKey -> return! seek message token
+                | [] when message.NamesKey -> return! seek message
                 | keys -> return Ok keys
         }
 

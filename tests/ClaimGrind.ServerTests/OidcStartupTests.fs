@@ -376,52 +376,161 @@ type private HeldHandler(inner: HttpMessageHandler) =
             return! next.SendAsync(request, token)
         }
 
-/// Whoever looks for an unknown key while the provider is asked must wait for its answer. The keys at
-/// hand would refuse a message that the provider has just signed with a new one.
+/// Whoever looks for an unknown key needs an answer to a question put after the search began. The
+/// keys at hand, or on their way, would refuse a message that the provider has just signed with a new
+/// one.
 let private searchesShareOneAnswer () =
     task {
         let authority = Uri "https://synthetic.example/"
-        let clock = Clock()
         use discovery = new DiscoveryHandler(authority, true)
         use handler = new HeldHandler(discovery)
 
         use issuer =
-            new IssuerMetadata(configuration authority, new HttpClient(handler, false), clock)
+            new IssuerMetadata(
+                configuration authority,
+                new HttpClient(handler, false),
+                TimeProvider.System
+            )
 
         let! _ = issuer.Get CancellationToken.None
-        let loaded = discovery.Observed.Length
-        let searchers = 8
-        let rounds = 500
-        let mutable early = 0
+        let perQuestion = discovery.Observed.Length
+        let mutable questions = 1
 
-        for _ in 1..rounds do
-            clock.Advance 3L
-            let held = TaskCompletionSource()
-            handler.Hold <- held.Task
-            use together = new Barrier(searchers)
-            let searches = Array.zeroCreate<Task> searchers
+        let searchTogether () =
+            use together = new Barrier(32)
+            let searches = Array.zeroCreate<Task> 32
 
             let threads =
                 [
-                    for index in 0 .. searchers - 1 ->
+                    for index in 0..31 ->
                         Thread(fun () ->
                             together.SignalAndWait()
-                            searches[index] <- issuer.Seek CancellationToken.None)
+                            searches[index] <- issuer.Seek(TimeSpan.FromSeconds 14.))
                 ]
 
             threads |> List.iter _.Start()
             threads |> List.iter _.Join()
-            early <- early + (searches |> Array.filter _.IsCompleted |> Array.length)
-            held.SetResult()
-            do! Task.WhenAll searches
+            searches
 
-        Expect.equal early 0 "Nobody is answered before the provider"
+        // At once after a question, and while another is on its way.
+        for before in [ ignore; (fun () -> Thread.Sleep 2100) ] do
+            before ()
+            let held = TaskCompletionSource()
+            handler.Hold <- held.Task
+            let asked = issuer.GetFresh CancellationToken.None
+
+            if not asked.IsCompleted then
+                questions <- questions + 1
+
+            let searches = searchTogether ()
+            handler.Hold <- Task.CompletedTask
+            held.SetResult()
+            let! _ = asked
+            let early = searches |> Array.filter _.IsCompleted |> Array.length
+            Expect.equal early 0 "No answer from before the search counts"
+            do! Task.WhenAll searches
+            questions <- questions + 1
+
+        Expect.equal questions 4 "One of the rounds met a question under way"
 
         Expect.equal
             discovery.Observed.Length
-            (loaded * (rounds + 1))
-            "The provider is asked once each time"
+            (perQuestion * questions)
+            "Searches at one instant share one question"
     }
+
+let private searchIsBounded () =
+    task {
+        let authority = Uri "https://synthetic.example/"
+        use discovery = new DiscoveryHandler(authority, true)
+
+        let issuer =
+            new IssuerMetadata(
+                configuration authority,
+                new HttpClient(discovery, false),
+                TimeProvider.System
+            )
+
+        let! _ = issuer.Get CancellationToken.None
+        discovery.Suspend <- true
+        let elapsed = Diagnostics.Stopwatch.StartNew()
+        let! bounded = issuer.Seek(TimeSpan.FromMilliseconds 200.)
+
+        // The question it waits for is put after 2 seconds at the earliest.
+        Expect.isLessThan
+            elapsed.Elapsed
+            (TimeSpan.FromSeconds 1.5)
+            "The search does not wait for the provider"
+
+        Expect.equal
+            (Result.map ignore bounded)
+            (Error OidcDependencyFailure.Unavailable)
+            "The search ends at its bound"
+
+        let ending = issuer.Seek(TimeSpan.FromSeconds 14.)
+        (issuer :> IDisposable).Dispose()
+        let! ended = ending.WaitAsync(TimeSpan.FromSeconds 5.)
+
+        Expect.equal
+            (Result.map ignore ended)
+            (Error OidcDependencyFailure.Unavailable)
+            "The end of the host ends it too"
+    }
+
+/// A token that names an unknown key asks for newer keys. If the provider is away just then, the
+/// trusted ones must go on serving everybody else.
+let private failedRenewalKeepsTrust () =
+    task {
+        let authority = Uri "https://synthetic.example/"
+        let clock = Clock()
+        use handler = new DiscoveryHandler(authority, true)
+
+        use issuer =
+            new IssuerMetadata(configuration authority, new HttpClient(handler, false), clock)
+
+        let manager =
+            issuer
+            :> Microsoft.IdentityModel.Protocols.IConfigurationManager<
+                Microsoft.IdentityModel.Protocols.OpenIdConnect.OpenIdConnectConfiguration
+                >
+
+        let! _ = manager.GetConfigurationAsync CancellationToken.None
+        handler.Unavailable <- true
+
+        for _ in 1..5 do
+            clock.Advance 3L
+            manager.RequestRefresh()
+            let! served = issuer.Get CancellationToken.None
+            Expect.isOk served "The trusted keys serve until they are too old"
+
+        clock.Advance 121L
+        let! expired = issuer.Get CancellationToken.None
+        Expect.isError expired "Then nothing is trusted without the provider"
+    }
+
+/// The waits for keys and for the store end before the front and the example edge give up.
+let private waitsEndBeforeProxies () =
+    let edge =
+        IO.File.ReadAllLines(
+            IO.Path.Combine(
+                ClaimGrind.TestSupport.RepositoryRoot.find (),
+                "deployment/streaming/nginx.conf.template"
+            )
+        )
+        |> Array.pick (fun line ->
+            match line.Trim().Split ' ' with
+            | [| "proxy_read_timeout"; value |] ->
+                Some(TimeSpan.FromSeconds(float (value.TrimEnd(';', 's'))))
+            | _ -> None)
+
+    // Reading the message ends after 10 seconds at the latest, and asking for the first keys after 6.
+    let longest =
+        TimeSpan.FromSeconds 16.
+        + AdmissionPolicy.signOutKeyWait
+        + AdmissionPolicy.providerSignOutWait
+
+    Expect.isLessThan longest edge "The edge waits longer"
+    Expect.isLessThan longest AdmissionPolicy.relayDeadline "The front waits longer"
 
 [<Tests>]
 let tests =
@@ -438,6 +547,11 @@ let tests =
             testTask "searches for an unknown key at one instant share the provider's answer" {
                 do! searchesShareOneAnswer ()
             }
+            testTask "a search for an unknown key ends at its bound or with the host" {
+                do! searchIsBounded ()
+            }
+            testTask "a failed renewal keeps the trusted keys" { do! failedRenewalKeepsTrust () }
+            testCase "waits for a sign-out end before the proxies give up" waitsEndBeforeProxies
             testTask "unknown-key refresh requests are rate limited" {
                 do! unknownKeyRefreshBounded ()
             }
