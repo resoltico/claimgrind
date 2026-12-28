@@ -52,6 +52,24 @@ const pdfName = "coloured-pages.pdf";
 const documentPanel = (page: Page) =>
   page.getByRole("region", { name: "Attachments", exact: true });
 
+/**
+ * Takes the session away from the page and holds its other requests until the returned release. The
+ * page may check anything at any time, and the first refused request ends the session on screen.
+ */
+const loseSessionBefore = async (page: Page, path: string) => {
+  const refused = Promise.withResolvers<void>();
+  await page.route(
+    ({ pathname }) => pathname.startsWith("/api/") && pathname !== path,
+    async (route) => {
+      await refused.promise;
+      // The page gives up its other requests once the session ended.
+      await route.continue().catch(() => undefined);
+    },
+  );
+  await page.context().clearCookies({ name: "__Host-ClaimGrindSession" });
+  return refused.resolve;
+};
+
 const attachmentInFreshDisplay = async (
   page: Page,
   marker: string,
@@ -1514,7 +1532,7 @@ test("a rejected session masks the previously disclosed attachments", async ({ p
   const panel = page.getByRole("region", { name: "Attachments", exact: true });
   const name = "session-canary.png";
   const { row } = await upload(page, panel, name, name, "image/png", png);
-  await page.context().clearCookies({ name: "__Host-ClaimGrindSession" });
+  const release = await loseSessionBefore(page, "/api/attachment.download");
   // The page goes by the status and drops the body, so it is read on its way there.
   const refusal = Promise.withResolvers<Readonly<{ status: number; body: unknown }>>();
   await page.route("**/api/attachment.download", async (route) => {
@@ -1527,6 +1545,7 @@ test("a rejected session masks the previously disclosed attachments", async ({ p
     status: 401,
     body: { hostFailure: { code: "SESSION_REJECTED" } },
   });
+  release();
   await expect(row).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Your session ended" })).toBeVisible();
 });
@@ -1543,13 +1562,14 @@ test("a large upload after the session ended asks for a new sign-in and leaves n
   await pick.setInputFiles({ name: "large.bin", mimeType: "application/octet-stream", buffer });
   const consent = page.getByRole("dialog").locator("button[data-confirm-operation]");
   await expect(consent).toBeEnabled();
-  await page.context().clearCookies({ name: "__Host-ClaimGrindSession" });
+  const release = await loseSessionBefore(page, "/api/attachment.upload");
   const refusal = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/attachment.upload",
   );
   await consent.click();
   const response = await refusal;
   expect(response.status()).toBe(401);
+  release();
   await expect(page.getByRole("heading", { name: "Your session ended" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
   await expect.poll(() => recoveryRecords(page)).toEqual([]);
@@ -1730,6 +1750,7 @@ test("masks the case workspace when an admitted attachment list rejects the sess
   await openCase(page, `ATTACH-LIST-${randomUUID().slice(0, 8)}`);
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
+  let releaseOthers: (() => void) | null = null;
   const upstream = Promise.withResolvers<unknown>();
   await page.route("**/api/case.attachments", async (route) => {
     entered.resolve();
@@ -1752,12 +1773,13 @@ test("masks the case workspace when an admitted attachment list rejects the sess
   await entered.promise;
   try {
     await expect(facts).toBeVisible();
-    await page.context().clearCookies({ name: "__Host-ClaimGrindSession" });
+    releaseOthers = await loseSessionBefore(page, "/api/case.attachments");
   } finally {
     release.resolve();
   }
   const refusal = await attempt;
   expect(refusal.status()).toBe(401);
+  releaseOthers?.();
   expect(await upstream.promise).toMatchObject({ hostFailure: { code: "SESSION_REJECTED" } });
   await expect(facts).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Your session ended" })).toBeVisible();
