@@ -174,6 +174,7 @@ type Identity
                 (nonNull parameters.HostConfig).Memory <- 2L * 1024L * 1024L * 1024L)
             .WithTmpfsMount("/opt/keycloak/data/h2")
             .WithPortBinding(8443, true)
+            .WithCreateParameterModifier(FixturePorts.publish)
             .WithEnvironment("KC_BOOTSTRAP_ADMIN_USERNAME", "synthetic-admin")
             .WithEnvironment("KC_BOOTSTRAP_ADMIN_PASSWORD", adminPassword)
             .WithResourceMapping(

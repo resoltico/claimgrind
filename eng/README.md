@@ -85,6 +85,8 @@ exact embedded source bytes. The installation format is owned by [InstallationFo
 For simultaneous published acceptance processes on one development host, set
 `CLAIMGRIND_ACCEPTANCE_PORT_RANGE=FIRST-LAST` to a different inclusive range for each process.
 Use disjoint ranges within 10000–32767. Each fixture still skips restricted, ephemeral and occupied ports.
+Test containers take their host ports from the same range, on 127.0.0.1 only
+([reservation](../tests/ClaimGrind.TestSupport/FixturePorts.fs)); a taken port stops the container's start.
 
 See the [glossary](../docs/glossary.md) for project terminology.
 

@@ -13,6 +13,7 @@
     <Compile Include="RepositoryRoot.fs" />
     <Compile Include="CliProcessEnvironment.fs" />
     <Compile Include="BoundedProcess.fs" />
+    <Compile Include="FixturePorts.fs" />
     <Compile Include="OutputControls.fs" />
     <Compile Include="PublishedClientClosure.fs" />
     <Compile Include="ReleaseTargets.fs" />

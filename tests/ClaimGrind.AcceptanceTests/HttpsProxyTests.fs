@@ -8,6 +8,7 @@ open System.Text
 open System.Threading
 open System.Threading.Tasks
 open Expecto
+open ClaimGrind.TestSupport
 open Microsoft.AspNetCore.Builder
 open Microsoft.AspNetCore.Hosting
 open Microsoft.AspNetCore.Http
@@ -19,9 +20,9 @@ let private bodyFraming =
         (async {
             let directory = Directory.CreateTempSubdirectory "claimgrind-relay-"
             use certificate = FixtureFiles.certificate ()
-            use backendPort = FixtureFiles.port ()
+            use backendPort = FixturePorts.port ()
             let backend = backendPort.Http
-            use originPort = FixtureFiles.port ()
+            use originPort = FixturePorts.port ()
             let origin = originPort.Https
             let csv = Encoding.UTF8.GetBytes "reference,action\r\nSYNTHETIC,'+α reminder\r\n"
             let original = Encoding.UTF8.GetBytes "{}"
@@ -157,9 +158,9 @@ let private forwardingLifetime =
             let directory = Directory.CreateTempSubdirectory "claimgrind-relay-"
             use certificate = FixtureFiles.certificate ()
             use leaf = FixtureFiles.serverCertificate certificate
-            use backendPort = FixtureFiles.port ()
+            use backendPort = FixturePorts.port ()
             let backend = backendPort.Https
-            use originPort = FixtureFiles.port ()
+            use originPort = FixturePorts.port ()
             let origin = originPort.Https
 
             let entered =

@@ -87,6 +87,7 @@
     <Compile Include="Storage/ProjectionSchemaTests.fs" />
     <Compile Include="Fixtures/FixtureDisposalTests.fs" />
     <Compile Include="Storage/PostgresReadinessTests.fs" />
+    <Compile Include="Storage/ContainerPortTests.fs" />
     <Compile Include="Storage/StoreTests.fs" />
     <Compile Include="Work/WorklistFixtures.fs" />
     <Compile Include="Work/WorklistQueryTests.fs" />

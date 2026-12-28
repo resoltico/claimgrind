@@ -25,6 +25,7 @@ let private database (image: string) initdbArguments runId =
         .WithLabel("claimgrind.test-run", runId)
         .WithTmpfsMount("/var/lib/postgresql")
         .WithCommand("-c", "fsync=on")
+        .WithCreateParameterModifier(FixturePorts.publish)
         .WithWaitStrategy(ClaimGrind.TestSupport.PostgresReadiness.strategy ())
         .Build()
 
@@ -485,8 +486,8 @@ type Fixture(?corePermits: int) =
             resource
 
         try
-            let originPort = hold (FixtureFiles.port ())
-            let backendPort = hold (FixtureFiles.port ())
+            let originPort = hold (FixturePorts.port ())
+            let backendPort = hold (FixturePorts.port ())
 
             let identity =
                 new IdentityServer.Identity(
@@ -706,7 +707,7 @@ type Fixture(?corePermits: int) =
 
     member _.WithAdditionalWeb(action: (unit -> unit) * (unit -> unit) -> Task<'Value>) =
         task {
-            use additionalPort = FixtureFiles.port ()
+            use additionalPort = FixturePorts.port ()
             let additionalBackend = additionalPort.Https
             let settings = Dictionary<string, string>()
 
