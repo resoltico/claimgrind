@@ -1,4 +1,4 @@
-import { isNarrativeCreationId } from "../../operation/metadata";
+import { isNarrativeCreationId, narrativeCreationInput } from "../../operation/metadata";
 import { useInlineNoteDraft, type NoteIntent } from "../case/InlineNoteDraft";
 import {
   allActions,
@@ -7,11 +7,12 @@ import {
 } from "../../operation/affordances";
 import { hasCaseAction, sameCaseAction } from "../../operation/operationConflict";
 import type { MutationLockChange } from "../../hooks/useWorkspaceMutationLock";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { TaskId, OperationBinding } from "@contracts/client";
 import type { OperationReceipt, CurrentCase } from "../../protocol/types";
 
 import type { FormValues } from "../../protocol/forms";
+import { operationEntry } from "../../protocol/operationCatalog";
 import { useCredential } from "../../session/SessionContext";
 import { useOperation } from "../../operation/useOperation";
 import type { OperationOpening } from "../../operation/opening";
@@ -115,6 +116,14 @@ export const WorkOperation = ({
     },
     [cache, caseId, onRecorded],
   );
+  const noteInput = narrativeCreationInput(operationEntry({ subject, kind }))?.id;
+  const typed = useMemo(
+    () =>
+      noteIntent === undefined || noteInput === undefined
+        ? undefined
+        : { [noteInput]: noteIntent.text },
+    [noteInput, noteIntent],
+  );
   const model = useOperation({
     subject,
     upload,
@@ -126,6 +135,7 @@ export const WorkOperation = ({
     credential,
     affordance,
     prefill,
+    typed,
     binding,
     targetIdentity,
     onLockChange,

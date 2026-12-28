@@ -43,6 +43,7 @@ export const createDraft = (
   owner: OwnerScope | null,
   affordance: OperationAffordance | null,
   caseBasis: OperationDraft["caseBasis"] = null,
+  typed: FormValues = {},
 ): OperationDraft => {
   const values = operationEntry(entry).inputs.some(
     (input) => input.id === submissionSelection.scopeInput,
@@ -61,7 +62,7 @@ export const createDraft = (
     binding,
     values,
     baseline: values,
-    entered: new Set(),
+    entered: new Set(Object.keys(typed)),
     dateEntries: {},
     generation: 0,
     pendingDiscard: null,

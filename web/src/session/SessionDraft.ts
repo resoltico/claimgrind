@@ -7,6 +7,7 @@ import {
   type FormValues,
 } from "../protocol/forms";
 import type { OwnerScope, PrincipalScope } from "../protocol/ownerScope";
+import type { ChangeFate } from "../protocol/delivery";
 
 export type AuthoredDraft = Readonly<{
   owner: OwnerScope;
@@ -14,7 +15,7 @@ export type AuthoredDraft = Readonly<{
   values: FormValues;
   omitted: ReadonlyArray<string>;
   dates: DateEntryDrafts;
-  restorable: boolean;
+  /** The change that carries this text, once there is one. */
   operationId?: string | undefined;
 }>;
 
@@ -37,9 +38,15 @@ const authoredText = (value: FormValue): string[] => {
 };
 
 export class SessionDraft {
-  private current: AuthoredDraft | null = null;
+  /** What the forms of this session hold, each under its own key. */
+  private readonly open = new Map<string, AuthoredDraft>();
+  /** What forms held that the person left while their change was on its way. */
+  private leaving: ReadonlyArray<AuthoredDraft> = [];
   /** What earlier sessions of the same person left, until a form takes it back. */
   private kept: ReadonlyArray<AuthoredDraft> = [];
+  /** Kept drafts that a form has read. Its next record shows that it holds the text. */
+  private readonly resumed = new WeakSet<AuthoredDraft>();
+  private readonly fates = new Map<string, ChangeFate>();
   private readonly listeners = new Set<() => void>();
 
   private keep(drafts: ReadonlyArray<AuthoredDraft>) {
@@ -49,6 +56,10 @@ export class SessionDraft {
     }
   }
 
+  private fateOf({ operationId }: AuthoredDraft) {
+    return operationId === undefined ? undefined : this.fates.get(operationId);
+  }
+
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {
@@ -56,26 +67,43 @@ export class SessionDraft {
     };
   };
 
-  suspend = (epoch: number, refusedOperation?: string) => {
-    const draft = this.current;
-    this.current = null;
-    const kept =
-      draft?.owner.sessionEpoch === epoch
-        ? [...this.kept.filter(({ key }) => key !== draft.key), draft]
-        : this.kept;
-    // The server refused this one before it did anything, so its form may take the text back.
-    const unsent = kept.find(
-      ({ operationId }) => operationId !== undefined && operationId === refusedOperation,
+  suspend = (epoch: number) => {
+    const ended = [...this.leaving, ...this.open.values()].filter(
+      (draft) => draft.owner.sessionEpoch === epoch && this.fateOf(draft) !== "RECORDED",
     );
-    this.keep(
-      unsent === undefined
-        ? kept
-        : [...kept.filter((entry) => entry !== unsent), { ...unsent, restorable: true }],
-    );
+    this.open.clear();
+    this.leaving = [];
+    if (ended.length > 0) {
+      this.keep([...this.kept, ...ended]);
+    }
+  };
+
+  /** What became of a change, before or after the session ended. */
+  learn = (operationId: string, fate: ChangeFate) => {
+    this.fates.set(operationId, fate);
+    const carries = (draft: AuthoredDraft) => draft.operationId === operationId;
+    // Text that is recorded needs no keeping. An open form shows what became of it.
+    if (fate === "RECORDED" && this.leaving.some(carries)) {
+      this.leaving = this.leaving.filter((draft) => !carries(draft));
+    }
+    if (fate === "RECORDED" && this.kept.some(carries)) {
+      this.keep(this.kept.filter((draft) => !carries(draft)));
+    }
+  };
+
+  /** The person left the form. Only a change that is on its way still needs its text. */
+  release = (key: string) => {
+    const draft = this.open.get(key);
+    this.open.delete(key);
+    if (draft !== undefined && this.fateOf(draft) === "SENT") {
+      this.leaving = [...this.leaving, draft];
+    }
   };
 
   clear = () => {
-    this.current = null;
+    this.open.clear();
+    this.leaving = [];
+    this.fates.clear();
     this.keep([]);
   };
 
@@ -84,11 +112,8 @@ export class SessionDraft {
   };
 
   admit = (owner: PrincipalScope) => {
-    if (
-      [this.current, ...this.kept].some(
-        (draft) => draft !== null && !sameAccount(draft.owner, owner),
-      )
-    ) {
+    const held = [...this.open.values(), ...this.leaving, ...this.kept];
+    if (held.some((draft) => !sameAccount(draft.owner, owner))) {
       this.clear();
     }
   };
@@ -97,8 +122,10 @@ export class SessionDraft {
     this.admit(draft.owner);
     // The form that opened again for the same entry has taken the kept text back.
     const takenBack = this.kept.find(
-      ({ key, restorable, owner }) =>
-        restorable && key === draft.key && owner.sessionEpoch !== draft.owner.sessionEpoch,
+      (kept) =>
+        this.resumed.has(kept) &&
+        kept.key === draft.key &&
+        kept.owner.sessionEpoch !== draft.owner.sessionEpoch,
     );
     if (takenBack !== undefined) {
       this.keep(this.kept.filter((kept) => kept !== takenBack));
@@ -108,23 +135,28 @@ export class SessionDraft {
       draft.omitted.length > 0 ||
       Object.keys(draft.dates).length > 0
     ) {
-      this.current = draft;
-    } else if (
-      this.current?.key === draft.key &&
-      this.current.owner.sessionEpoch === draft.owner.sessionEpoch
-    ) {
-      this.current = null;
+      this.open.set(draft.key, draft);
+    } else {
+      this.open.delete(draft.key);
     }
   };
 
+  /** The latest text of this form that no change on its way carries. */
   resume = (owner: OwnerScope, key: string) => {
     this.admit(owner);
-    return (
-      this.kept.find(
-        (draft) =>
-          draft.key === key && draft.restorable && draft.owner.sessionEpoch !== owner.sessionEpoch,
-      ) ?? null
-    );
+    const draft = this.kept
+      .filter(
+        (kept) =>
+          kept.key === key &&
+          this.fateOf(kept) !== "SENT" &&
+          kept.owner.sessionEpoch !== owner.sessionEpoch,
+      )
+      .at(-1);
+    if (draft === undefined) {
+      return null;
+    }
+    this.resumed.add(draft);
+    return draft;
   };
 
   /** The same list until it changes. It says that there is text, not whose or what it is. */

@@ -101,10 +101,7 @@ const unconfirmedLogout: OpenNotice = {
   diagnostic: { code: "LOGOUT_UNCONFIRMED", phase: null },
 };
 
-export const useSession = (
-  clearDraft?: () => void,
-  suspendDraft?: (epoch: number, refusedOperation?: string) => void,
-) => {
+export const useSession = (clearDraft?: () => void, suspendDraft?: (epoch: number) => void) => {
   const [state, setState] = useState<SessionState>({ kind: "loading", epoch: 0 });
   const epoch = useRef(0);
   const requestSerial = useRef(0);
@@ -116,8 +113,8 @@ export const useSession = (
   const checking = useRef<Promise<SessionCheck> | null>(null);
   /** The session this page works in. The browser may meanwhile hold another. */
   const named = useRef<string | null>(null);
-  /** A refused credential that no question to the server covers yet. */
-  const doubted = useRef<{ operation: string | undefined } | null>(null);
+  /** The epoch whose credential was refused, until a question to the server covers it. */
+  const doubted = useRef<number | null>(null);
 
   /** Text belongs to the session it was typed in, so another one first puts it away. */
   const adopt = useCallback(
@@ -184,13 +181,13 @@ export const useSession = (
   }, [refresh]);
 
   const endSession = useCallback(
-    (endedEpoch: number, refusedOperation?: string) => {
+    (endedEpoch: number) => {
       if (signingOut.current || ended.current) {
         return;
       }
       ended.current = true;
       forgetSessionEnd();
-      suspendDraft?.(endedEpoch, refusedOperation);
+      suspendDraft?.(endedEpoch);
       requestSerial.current += 1;
       read.current?.abort();
       setState({ kind: "ended", epoch: nextEpoch(epoch) });
@@ -202,9 +199,9 @@ export const useSession = (
     if (state.kind !== "authenticated") {
       return;
     }
-    return observeSessionLoss((credential, refusedOperation) => {
+    return observeSessionLoss((credential) => {
       if (credential === state.token) {
-        endSession(state.epoch, refusedOperation);
+        endSession(state.epoch);
       }
     });
   }, [state, endSession]);
@@ -223,7 +220,6 @@ export const useSession = (
       return checking.current;
     }
     const askedAt = epoch.current;
-    const asked = doubted.current;
     doubted.current = null;
     checking.current = service
       .session()
@@ -236,7 +232,7 @@ export const useSession = (
           return "OPEN";
         }
         if (epoch.current === askedAt) {
-          endSession(askedAt, asked?.operation ?? doubted.current?.operation);
+          endSession(askedAt);
           if (value.authenticated) {
             void refresh();
           }
@@ -246,23 +242,23 @@ export const useSession = (
       .finally(() => {
         checking.current = null;
         // The answer may be older than a refusal that came meanwhile, so that one is asked about too.
-        if (doubted.current !== null && epoch.current === askedAt) {
+        if (doubted.current === epoch.current) {
           void confirm();
         }
         doubted.current = null;
       });
     return checking.current;
   };
-  const doubt = useEffectEvent((credential: string, operation?: string) => {
+  const doubt = useEffectEvent((credential: string) => {
     if (state.kind === "authenticated" && credential === state.token) {
-      doubted.current = { operation: doubted.current?.operation ?? operation };
+      doubted.current = state.epoch;
       void confirm();
     }
   });
   useEffect(
     () =>
-      observeSessionDoubt((credential, operation) => {
-        doubt(credential, operation);
+      observeSessionDoubt((credential) => {
+        doubt(credential);
       }),
     [],
   );

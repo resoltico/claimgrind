@@ -9,6 +9,7 @@ import { prepareRequest } from "../../../src/protocol/preparedRequest";
 import type { RecoveryJournal, RecoveryRecord } from "../../../src/protocol/recoveryJournal";
 import { JournalContext } from "../../../src/recovery/JournalContext";
 import { RecoveryProvider, useRecovery } from "../../../src/recovery/RecoveryContext";
+import { observeChange } from "../../../src/session/sessionLoss";
 import { current } from "../../support/operation-form.fixtures";
 import { preview } from "../../support/operation-hook.fixtures";
 import {
@@ -118,6 +119,28 @@ const afterNextListing = () =>
   });
 const listedOrShown = (views: ReadonlyArray<Recovery>) =>
   views.filter(({ operations, finals }) => operations.length + Object.keys(finals).length > 0);
+
+const refused: Executed = {
+  kind: "hostFailure",
+  status: 401,
+  failure: { code: "SESSION_REJECTED", phase: "NOT_STARTED" },
+};
+it.each([
+  { reply: "refused", told: ["SENT", "NOT_RECORDED"] },
+  { reply: "lost", told: ["SENT"] },
+  { reply: "accepted", told: ["SENT", "RECORDED"] },
+] as const)("tells what became of a change whose first sending was $reply", async (row) => {
+  const told: string[] = [];
+  const stop = observeChange((id, fate) => {
+    told.push(`${id} ${fate}`);
+  });
+  const { change, answer, leave } = await sending();
+  const replies = { refused, lost, accepted: acceptedReply(change.operationId) };
+  await answer(0, replies[row.reply]);
+  leave();
+  stop();
+  expect(told).toEqual(row.told.map((fate) => `${change.operationId} ${fate}`));
+});
 
 it("neither checks nor lists a change while its page sends it, nor once the page has the result", async () => {
   const { shown, editor, get, change, answer } = await sending();

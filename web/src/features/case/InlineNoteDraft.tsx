@@ -88,11 +88,19 @@ const useOwnedNoteDraft = (owner: Owner | null): { state: State; retained: Draft
         values: draft.text === "" ? {} : { "input:noteText": draft.text },
         omitted: [],
         dates: {},
-        restorable: draft.operationId === null,
         operationId: draft.operationId ?? undefined,
       });
     }
   }, [draft, owner, sessionDraft]);
+  const held = draft === null ? null : noteKey(draft.caseId);
+  useLayoutEffect(
+    () => () => {
+      if (held !== null) {
+        sessionDraft?.release(held);
+      }
+    },
+    [held, sessionDraft],
+  );
   const observe = useCallback(
     (caseId: string) => {
       if (owner === null) {

@@ -303,7 +303,7 @@ it("tells its own session from another one that lives in the browser", async () 
     .mockReturnValueOnce(next.promise);
   await expect(act(() => result.current.end.confirm())).resolves.toBe("ENDED");
   expect(result.current.state).toEqual({ kind: "ended", epoch: 2 });
-  expect(suspendDraft).toHaveBeenCalledExactlyOnceWith(1, undefined);
+  expect(suspendDraft).toHaveBeenCalledExactlyOnceWith(1);
   await act(async () => {
     next.resolve(session({ ...replacement, antiforgeryToken: "second" }));
     await next.promise;
@@ -341,16 +341,39 @@ it("asks again about a refusal that came while an earlier answer was on its way"
     const check = result.current.end.confirm();
     // Another tab replaces the session after the server answered and before the answer is here.
     reportSessionDoubt("first");
-    reportSessionDoubt("first", "refused-change");
     earlier.resolve(session({ authenticated: true, antiforgeryToken: "later" }));
     await expect(check).resolves.toBe("OPEN");
   });
   await waitFor(() => {
     expect(result.current.state).toMatchObject({ kind: "authenticated", token: "second" });
   });
-  expect(suspendDraft).toHaveBeenCalledExactlyOnceWith(1, "refused-change");
-  // The page opened, the earlier question, the one about the refusals, and the new session.
+  expect(suspendDraft).toHaveBeenCalledExactlyOnceWith(1);
+  // The page opened, the earlier question, the one about the refusal, and the new session.
   expect(fetch).toHaveBeenCalledTimes(4);
+});
+
+it("asks about a refusal of the credential that a refresh brought during an earlier question", async () => {
+  const { fetch, result } = await openPage();
+  const earlier = Promise.withResolvers<Response>();
+  fetch
+    .mockReturnValueOnce(earlier.promise)
+    .mockResolvedValueOnce(session({ authenticated: true, antiforgeryToken: "renewed" }));
+  fetch.mockImplementation(() =>
+    Promise.resolve(session({ ...replacement, antiforgeryToken: "second" })),
+  );
+  act(() => {
+    void result.current.end.confirm();
+  });
+  await act(() => result.current.refresh());
+  expect(result.current.state).toMatchObject({ kind: "authenticated", token: "renewed" });
+  await act(async () => {
+    reportSessionDoubt("renewed");
+    earlier.resolve(session({ authenticated: true, antiforgeryToken: "later" }));
+    await earlier.promise;
+  });
+  await waitFor(() => {
+    expect(result.current.state).toMatchObject({ kind: "authenticated", token: "second" });
+  });
 });
 
 it("keeps a page whose doubt cannot be settled, and asks again at the next refusal", async () => {
@@ -368,8 +391,8 @@ it("keeps a page whose doubt cannot be settled, and asks again at the next refus
     Promise.resolve(session({ ...replacement, antiforgeryToken: "second" })),
   );
   await waitFor(() => {
-    reportSessionDoubt("first", "refused-change");
-    expect(suspendDraft).toHaveBeenCalledWith(1, "refused-change");
+    reportSessionDoubt("first");
+    expect(suspendDraft).toHaveBeenCalledWith(1);
   });
   await waitFor(() => {
     expect(result.current.state).toMatchObject({ kind: "authenticated", token: "second" });

@@ -15,7 +15,6 @@ const entry = {
   values: { "input:text": "Kept words" },
   omitted: [],
   dates: {},
-  restorable: true,
 };
 const show = (store: SessionDraft, reader: typeof owner | null) =>
   render(
@@ -66,7 +65,9 @@ it("shows nothing once the form has taken the text back", () => {
   show(store, owner);
   wait(500);
   act(() => {
-    store.record({ ...entry, owner: { ...entry.owner, sessionEpoch: 2 } });
+    const reopened = { ...entry.owner, sessionEpoch: 2 };
+    store.resume(reopened, entry.key);
+    store.record({ ...entry, owner: reopened });
   });
   wait(5_000);
   expect(screen.queryByText("Kept words")).toBeNull();

@@ -10,6 +10,7 @@ import {
   type ServiceResponse,
 } from "../api/service";
 import { isDisclosureRefused } from "../api/outcomes";
+import { reportChange } from "../session/sessionLoss";
 import type { Asked } from "../hooks/endpointCache";
 import type { OwnSend } from "../recovery/ownSends";
 import type {
@@ -20,7 +21,7 @@ import type {
   OperationEffect,
   Renewal,
 } from "./operationTypes";
-import { changeConsequence } from "../protocol/delivery";
+import { changeConsequence, changeFate } from "../protocol/delivery";
 import {
   journalBeforeSend,
   recoveryRecordFormat,
@@ -332,12 +333,11 @@ const sendOwnedAttempt = async (
     owned,
     () => stillCurrent() && signal?.aborted !== true,
     async (publication) => {
-      const firstWrite = publication === "inserted";
       context.handoff();
       if (upload !== undefined && signal === undefined) {
         throw new Error("Attachment upload requires an owned cancellation signal.");
       }
-      const send = (first: boolean) =>
+      const deliver = () =>
         upload !== undefined && signal !== undefined
           ? service.uploadAttachment(
               executing.source.prepared,
@@ -345,16 +345,24 @@ const sendOwnedAttempt = async (
               effect.identity.credential,
               scope.installationId,
               signal,
-              first,
             )
           : service.execute(
               executing.source.prepared,
               effect.identity.credential,
               scope.installationId,
-              first,
             );
+      const { operationId } = executing.source.prepared.input;
+      const send = async (order: "first" | "repeated") => {
+        reportChange(operationId, "SENT");
+        const reply = await deliver();
+        const fate = changeFate(reply, order);
+        if (fate !== null) {
+          reportChange(operationId, fate);
+        }
+        return reply;
+      };
       const active = () => stillCurrent() && signal?.aborted !== true;
-      let reply = await send(firstWrite);
+      let reply = await send(publication === "inserted" ? "first" : "repeated");
       // The same request confirms a change the recovery witness has not yet anchored.
       if (changeConsequence(reply).settlement === "UNWITNESSED" && active()) {
         await new Promise<void>((resolve) => {
@@ -363,7 +371,7 @@ const sendOwnedAttempt = async (
         if (active()) {
           // A resend that does not settle the operation, such as a refusal before writing,
           // must not replace the reply that says the change was recorded.
-          const resent = await send(false);
+          const resent = await send("repeated");
           if (changeConsequence(resent).settlesRecovery) {
             reply = resent;
           }

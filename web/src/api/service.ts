@@ -1,9 +1,9 @@
-import { hostFailureConsequence } from "../protocol/delivery";
+import { changeFate, hostFailureConsequence } from "../protocol/delivery";
 import { waitUntil } from "../utils/waitUntil";
 import { captureBusinessDateObserver, type BusinessDateScope } from "./businessDateObservation";
 import type { PreparedRequest } from "../protocol/preparedRequest";
-import { sendHttp } from "./transport";
-import { reportSessionDoubt, reportSessionLoss } from "../session/sessionLoss";
+import { reportCredentialRefusal, sendHttp } from "./transport";
+import { reportChange } from "../session/sessionLoss";
 import { responseBytes } from "./responseBytes";
 import type { ApiResult, EndpointOutcome, ServiceResponse } from "../protocol/types";
 import { withinResponseDeadline } from "./responseDeadline";
@@ -193,24 +193,6 @@ const retryRateLimited = async <T>(
   return signal.aborted ? first : request();
 };
 
-const reportOwnedSessionLoss = (
-  response: Response,
-  signal: AbortSignal,
-  reply: ApiResult<unknown>,
-  credential: string | undefined,
-  preparationId: string | undefined,
-) => {
-  if (signal.aborted || credential === undefined || preparationId === undefined) {
-    return;
-  }
-  const refusal = reply.kind === "hostFailure" ? reply.failure.code : null;
-  if (response.status === 401) {
-    reportSessionLoss(credential, refusal === "SESSION_REJECTED" ? preparationId : undefined);
-  } else if (response.status === 403) {
-    reportSessionDoubt(credential, refusal === "ANTIFORGERY_REJECTED" ? preparationId : undefined);
-  }
-};
-
 /** What a request for a read that needs an approval shows, and who learns what came of it. */
 export type PresentedApproval = Readonly<{
   headers: Readonly<Record<string, string>>;
@@ -264,7 +246,6 @@ function send<K extends EndpointId, R extends Representation>(
   input: RequestByEndpoint[K] | undefined,
   installationId: string | undefined,
   representation: R,
-  preparationId?: string,
   approval?: PresentedApproval,
 ): Promise<ApiResult<ServiceResponse<K, R>>>;
 function send<K extends EndpointId>(
@@ -275,7 +256,6 @@ function send<K extends EndpointId>(
   input: RequestByEndpoint[K] | undefined,
   installationId?: string,
   representation: Representation = "HUMAN",
-  preparationId?: string,
   approval?: PresentedApproval,
 ): Promise<ApiResult<ServiceResponse<K, Representation>>> {
   if (signal.aborted) {
@@ -321,17 +301,10 @@ function send<K extends EndpointId>(
     }
     try {
       const { response, reply } = await retryRateLimited(async () => {
-        const attempted = await sendHttp(
-          endpoint,
-          headers,
-          body,
-          deliveredSignal,
-          preparationId !== undefined,
-        );
+        const attempted = await sendHttp(endpoint, headers, body, deliveredSignal);
         const decoded = await result(id, attempted, deliveredSignal, input, representation);
         return { response: attempted, reply: decoded };
       }, deliveredSignal);
-      reportOwnedSessionLoss(response, deliveredSignal, reply, credential, preparationId);
       if (!signal.aborted && !deliveredSignal.aborted && reply.kind === "outcome") {
         observeDate(reply.value);
       }
@@ -381,7 +354,6 @@ function request<K extends EndpointId>(
         body,
         installationId,
         representation,
-        undefined,
         approval,
       ),
     signal,
@@ -420,7 +392,6 @@ const uploadAttachment = (
   credential: string,
   installationId: string,
   callerSignal: AbortSignal,
-  firstWrite = false,
 ): Promise<ApiResult<ServiceResponse<"operation.execute">>> =>
   withinResponseDeadline(
     async (signal, admit) => {
@@ -456,7 +427,8 @@ const uploadAttachment = (
             },
             form,
             signal,
-            firstWrite,
+            // The page may cancel the transfer when its session ends, so the reply is read before.
+            false,
           );
           const decoded = await result(
             prepared.endpoint,
@@ -477,13 +449,9 @@ const uploadAttachment = (
           };
         }
         admit(reply);
-        reportOwnedSessionLoss(
-          response,
-          signal,
-          reply,
-          credential,
-          firstWrite ? prepared.input.operationId : undefined,
-        );
+        if (!signal.aborted) {
+          reportCredentialRefusal(response, credential);
+        }
         if (!signal.aborted && reply.kind === "outcome") {
           observeDate(reply.value);
         }
@@ -536,7 +504,14 @@ export const service = {
     credential: string,
     installationId: string | undefined,
     signal?: AbortSignal,
-  ) => request("operation.get", credential, { operationId }, signal, installationId),
+  ) =>
+    request("operation.get", credential, { operationId }, signal, installationId).then((reply) => {
+      const fate = changeFate(reply);
+      if (fate !== null) {
+        reportChange(operationId, fate);
+      }
+      return reply;
+    }),
   preview: (
     prepared: PreparedRequest<"operation.execute">,
     credential: string,
@@ -552,7 +527,6 @@ export const service = {
           prepared.input,
           undefined,
           "HUMAN",
-          prepared.input.operationId,
         ),
       signal,
     ),
@@ -560,7 +534,6 @@ export const service = {
     prepared: PreparedRequest<"operation.execute">,
     credential: string,
     installationId: string | undefined,
-    firstWrite = false,
   ) =>
     withinResponseDeadline((owned) =>
       send(
@@ -571,7 +544,6 @@ export const service = {
         prepared.input,
         installationId,
         "HUMAN",
-        firstWrite ? prepared.input.operationId : undefined,
       ),
     ),
 };

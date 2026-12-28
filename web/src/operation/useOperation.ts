@@ -81,6 +81,8 @@ type Options = {
   subject: ReturnType<typeof operationTask>["subject"];
   upload?: File | undefined;
   prefill?: FormValues | undefined;
+  /** What the person typed on the page that opened the form, which keeps it. */
+  typed?: FormValues | undefined;
   /** The person that the page shows, and whether an answer may show them now. */
   selectedPerson?: { actorId: string; observed: boolean } | null;
   binding?: OperationBinding | undefined;
@@ -203,6 +205,7 @@ const fresh = (
       context.owner,
       affordance ?? null,
       options.current,
+      options.typed,
     ),
     disclosed: {
       review: null,
@@ -979,21 +982,18 @@ const resolveOperationOptions = (
     ...(recoveryScope === undefined ? {} : { recoveryScope }),
   };
 };
-const draftOperationId = (phase: OperationState["delivery"]["phase"]) => {
-  switch (phase.kind) {
-    case "PREVIEWING":
-    case "PREPARING":
-    case "SUBMITTING":
-      return phase.source.prepared.input.operationId;
-    default:
-      return undefined;
-  }
-};
+const draftOperationId = (phase: OperationState["delivery"]["phase"]) =>
+  phase.kind === "EDITING" ? undefined : phase.source.prepared.input.operationId;
 
-/** What the person entered, without anything that the form was opened with. */
-const ownEntries = ({ values, baseline, dateEntries }: OperationState["draft"]) => ({
+/** What the person entered here, without anything that the form was opened with. */
+const ownEntries = (
+  { values, baseline, dateEntries }: OperationState["draft"],
+  typed: FormValues | undefined,
+) => ({
   values: Object.fromEntries(
-    Object.entries(values).filter(([field, value]) => value !== baseline[field]),
+    Object.entries(values).filter(
+      ([field, value]) => value !== baseline[field] && value !== typed?.[field],
+    ),
   ),
   omitted: Object.keys(baseline).filter((field) => !Object.hasOwn(values, field)),
   dates: dateEntries,
@@ -1002,6 +1002,7 @@ const useSessionDraft = (
   state: OperationState,
   dispatch: Dispatch,
   { ownerVerified, ownerChanged }: ReturnType<typeof operationOwnership>,
+  typed: FormValues | undefined,
 ) => {
   const store = useContext(SessionDraftContext);
   const restored = useRef<string | null>(null);
@@ -1043,11 +1044,16 @@ const useSessionDraft = (
       key,
       ...(delivery.phase.kind === "RECORDED"
         ? { values: {}, omitted: [], dates: {} }
-        : ownEntries(draft)),
-      restorable: delivery.phase.kind === "EDITING" || delivery.phase.kind === "REVIEWING",
+        : ownEntries(draft, typed)),
       operationId: draftOperationId(delivery.phase),
     });
-  }, [delivery.phase, dispatch, draft, key, owner, ownerVerified, store]);
+  }, [delivery.phase, dispatch, draft, key, owner, ownerVerified, store, typed]);
+  useLayoutEffect(
+    () => () => {
+      store?.release(key);
+    },
+    [key, store],
+  );
 };
 
 const useObservedCase = (
@@ -1420,7 +1426,7 @@ export const useOperation = (supplied: Options) => {
   const [state, dispatch] = useReducer(operationReducer, options, fresh);
   const ownership = operationOwnership(state, options, contextEpoch);
   const { ownerVerified, ownerChanged } = ownership;
-  useSessionDraft(state, dispatch, ownership);
+  useSessionDraft(state, dispatch, ownership, options.typed);
   const cache = useEndpointCache();
   // Facts leave the page when a mask begins, also where no other reader of the page renders.
   const [, expireReply] = useReducer((count: number) => count + 1, 0);
