@@ -35,6 +35,7 @@ import { oldestReading, readClocks, type RefreshResult } from "../hooks/displayL
 import { useEndpointCache, useHeldFacts } from "../hooks/EndpointProvider";
 import { useRecoveryJournal } from "./JournalContext";
 import { subscribeRecovery } from "./indexedJournal";
+import { claimAttempt, attemptsBeingSent } from "./attemptLock";
 import { createOwnSends } from "./ownSends";
 import {
   sameRecoveryScope,
@@ -385,6 +386,21 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
         observed.add(record.attemptId);
       },
     };
+    /**
+     * The page that sent the change may have settled it after it was listed here. While the journal
+     * cannot be read, nothing is checked, and the next listing reports the reason.
+     */
+    const stillListed = async (record: RecoveryRecord) => {
+      try {
+        const known = [
+          await journal.list(owner.scope),
+          (await journal.confirmed?.(owner.scope)) ?? [],
+        ].flat();
+        return known.some(({ attemptId }) => attemptId === record.attemptId);
+      } catch {
+        return false;
+      }
+    };
     const enqueue = (
       record: RecoveryRecord,
       automatic: boolean,
@@ -409,8 +425,20 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
         return;
       }
       scheduled.set(record.attemptId, { automatic, request });
-      update((previous) => ({ ...previous, busy: record.attemptId }));
-      void checkAttempt(record, workspace, signal, attemptCurrent, automatic).finally(() => {
+      const checking = (checkSignal: AbortSignal) => {
+        const stillCurrent = () => !checkSignal.aborted && attemptCurrent();
+        update((previous) => ({ ...previous, busy: record.attemptId }));
+        return checkAttempt(record, workspace, checkSignal, stillCurrent, automatic);
+      };
+      const checked =
+        leadership === undefined
+          ? checking(signal)
+          : claimAttempt(record, signal, async (claimed) => {
+              if (await stillListed(record)) {
+                await checking(claimed);
+              }
+            });
+      void checked.finally(() => {
         scheduled.delete(record.attemptId);
         update((previous) => ({
           ...previous,
@@ -498,8 +526,13 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
     };
     const run = () => {
       void discover("attempts", async (issue) => {
-        pendingRecords = (await journal.list(owner.scope, issue)).filter((record) =>
-          sameRecoveryScope(owner.scope, record),
+        // Asked on both sides of the listing: a change may be sent or settled during it.
+        const sentBefore = await attemptsBeingSent();
+        const listed = await journal.list(owner.scope, issue);
+        const sentAfter = await attemptsBeingSent();
+        pendingRecords = listed.filter(
+          (record) =>
+            sameRecoveryScope(owner.scope, record) && !sentBefore(record) && !sentAfter(record),
         );
       });
       void discover("confirmations", async (issue) => {

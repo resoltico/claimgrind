@@ -441,6 +441,7 @@ const executeOwnedAttempt = async (
   }
   const sending = context.beginSend(record.attemptId);
   try {
+    await sending.claimed;
     return await sendOwnedAttempt(effect, context, record, sending);
   } finally {
     sending.handOver();

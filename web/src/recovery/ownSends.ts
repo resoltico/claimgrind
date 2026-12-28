@@ -1,5 +1,9 @@
+import { holdAttempt } from "./attemptLock";
+
 /** A change that a page of this tab is sending. The page reports what became of it. */
 export type OwnSend = {
+  /** Resolves once other tabs leave the change alone. Only then may the journal show it. */
+  readonly claimed: Promise<void>;
   /** Whether the page still answers for the change. */
   readonly held: () => boolean;
   /** The page knows the result, so recovery never lists the change. */
@@ -23,17 +27,21 @@ export const createOwnSends = () => {
   return {
     begin: (attemptId: string): OwnSend => {
       let held = true;
+      const lock = holdAttempt(attemptId);
       withheld.add(attemptId);
       changed();
       return {
+        claimed: lock.held,
         held: () => held,
         // The attempt stays withheld: a listing read before it left the journal may still name it.
         settle: () => {
           held = false;
+          lock.release();
         },
         handOver: () => {
           if (held) {
             held = false;
+            lock.release();
             withheld.delete(attemptId);
             changed();
           }

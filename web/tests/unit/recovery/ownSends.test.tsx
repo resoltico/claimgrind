@@ -1,6 +1,6 @@
 import { setTimeout } from "node:timers/promises";
 import { act, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { service } from "../../../src/api/service";
 import { EndpointCache } from "../../../src/hooks/endpointCache";
 import { runOperationEffect } from "../../../src/operation/operationEffects";
@@ -17,8 +17,14 @@ import {
   pendingLookup,
   recordedLookup,
 } from "../../support/operation-lookup.fixtures";
+import { fakeLocks } from "../../support/fake-locks";
 import { render, testWorkspaceIdentity } from "../../support/presentation-test-support";
-import { clearRecoveryFixtures, recoveryScope, testJournal } from "../../support/recovery.fixtures";
+import {
+  clearRecoveryFixtures,
+  recoveryRecord,
+  recoveryScope,
+  testJournal,
+} from "../../support/recovery.fixtures";
 
 type Recovery = ReturnType<typeof useRecovery>;
 type Executed = Awaited<ReturnType<typeof service.execute>>;
@@ -119,6 +125,110 @@ const afterNextListing = () =>
   });
 const listedOrShown = (views: ReadonlyArray<Recovery>) =>
   views.filter(({ operations, finals }) => operations.length + Object.keys(finals).length > 0);
+
+describe("with the browser's locks", () => {
+  const withLocks = () => {
+    const locks = fakeLocks();
+    Object.defineProperty(navigator, "locks", { configurable: true, value: locks });
+    return locks;
+  };
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "locks");
+  });
+  const attemptLock = (attemptId: string) => `claimgrind-recovery-attempt:${attemptId}`;
+  const senders = async (locks: LockManager, attemptId: string) =>
+    ((await locks.query()).held ?? []).filter(
+      ({ name, mode }) => name === attemptLock(attemptId) && mode === "exclusive",
+    ).length;
+
+  it("holds a change from before the journal shows it until the page has the result", async () => {
+    const locks = withLocks();
+    const atPut: number[] = [];
+    const { put } = testJournal;
+    vi.spyOn(journal, "put").mockImplementation(async (record) => {
+      atPut.push(await senders(locks, record.attemptId));
+      return put(record);
+    });
+    const { editor, change, answer } = await sending();
+    expect(atPut).toEqual([1]);
+    expect(await senders(locks, change.attemptId)).toBe(1);
+    await answer(0, acceptedReply(change.operationId));
+    await waitFor(() => {
+      expect(editor().phase).toBe("RECORDED");
+    });
+    expect(await senders(locks, change.attemptId)).toBe(0);
+  });
+
+  it.each([
+    { listing: "names the tab that sends", hidden: false },
+    { listing: "is older than the send", hidden: true },
+  ])("does not check a change of another tab when the listing $listing", async ({ hidden }) => {
+    const locks = withLocks();
+    const change = recoveryRecord();
+    const release = Promise.withResolvers<void>();
+    void locks.request(attemptLock(change.attemptId), () => release.promise);
+    if (hidden) {
+      vi.spyOn(locks, "query").mockResolvedValue({ held: [], pending: [] });
+    }
+    const get = vi
+      .spyOn(service, "operationGet")
+      .mockImplementation((id) => Promise.resolve(recordedLookup(id)));
+    await testJournal.put(change);
+    const page = workspace();
+    await afterNextListing();
+    expect(get).not.toHaveBeenCalled();
+    if (!hidden) {
+      expect(listedOrShown(page.shown)).toEqual([]);
+    }
+    await act(async () => {
+      release.resolve();
+      await release.promise;
+    });
+    await waitFor(
+      () => {
+        expect(page.latest().finals).toHaveProperty(change.attemptId);
+      },
+      { timeout: 5_000 },
+    );
+  });
+
+  it.each([
+    { sent: "a change", record: {}, within: 100_000, after: 105_000 },
+    {
+      sent: "an upload",
+      record: { subject: "ATTACHMENT", act: "attachment.add" },
+      within: 460_000,
+      after: 465_000,
+    },
+  ] as const)("checks $sent once its page has held it longer than a send takes", async (row) => {
+    const locks = withLocks();
+    const change = { ...recoveryRecord(), ...row.record };
+    const release = Promise.withResolvers<void>();
+    void locks.request(attemptLock(change.attemptId), () => release.promise);
+    const get = vi
+      .spyOn(service, "operationGet")
+      .mockImplementation((id) => Promise.resolve(recordedLookup(id)));
+    let passed = 0;
+    const clock = performance.now.bind(performance);
+    vi.spyOn(performance, "now").mockImplementation(() => clock() + passed);
+    await testJournal.put(change);
+    const page = workspace();
+    await afterNextListing();
+    passed = row.within - 5_000;
+    await afterNextListing();
+    expect(get).not.toHaveBeenCalled();
+    expect(listedOrShown(page.shown)).toEqual([]);
+    passed = row.after;
+    await waitFor(
+      () => {
+        expect(page.latest().finals).toHaveProperty(change.attemptId);
+      },
+      { timeout: 5_000 },
+    );
+    expect(await senders(locks, change.attemptId)).toBe(1);
+    release.resolve();
+  });
+});
 
 const refused: Executed = {
   kind: "hostFailure",

@@ -902,6 +902,16 @@ operation's elapsed lifetime do not establish coverage. See [Backups and restore
 
 In Web, a visible tab renews a 2.5-second automatic-recovery lease for its account and
 installation. Hiding, suspending, or closing the tab lets another visible tab take over.
+The tab that sends a change holds a browser lock for it from before it is saved until it has the
+answer or gives up, so other tabs neither list nor look up that change meanwhile. The browser frees
+the lock when the tab closes or crashes, and another tab then takes over. Each request of a send ends
+by itself at its deadline: 20 seconds for a change and 200 seconds for an upload. In a browser without such
+locks, another tab may look the change up early, which changes nothing.
+A browser that suspends the sending tab may keep its lock although none of its deadlines run. Another
+tab therefore stops waiting once it has seen the lock for longer than a send can take: 101 seconds
+for a change and 461 seconds for an upload. That covers two requests with their deadlines, the second
+between them, and a minute for the late timers of a hidden page. The tab then lists the change and
+looks it up. When the suspended tab wakes, it reports its own result as usual.
 Each identity keeps its backoff. A lookup renews a three-second permit while its tab can
 run. If the permit expires, another tab can make the same read under its own authorization,
 even if the original network request has yet to finish. Recovery discards replies from
