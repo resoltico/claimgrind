@@ -77,21 +77,30 @@ test("a delayed timer cannot keep private views visible past the foreground dead
       return {
         elapsed: performance.now() - start,
         visible: document.visibilityState === "visible",
-        staleFact: document.body.textContent.includes(marker),
+        // Texts, names, titles and every other attribute, of the dialog too.
+        staleFact: document.documentElement.outerHTML.includes(marker),
+        staleValue: [...document.querySelectorAll("input, textarea")].some((field) =>
+          (field as HTMLInputElement | HTMLTextAreaElement).value.includes(marker),
+        ),
         retainedPreview: document.querySelector(".case-workspace iframe") !== null,
       };
     }, fact);
     expect(afterFrames.elapsed).toBeGreaterThan(15_000);
     expect(afterFrames.visible).toBe(true);
     expect(afterFrames.staleFact).toBe(false);
+    expect(afterFrames.staleValue).toBe(false);
     expect(afterFrames.retainedPreview).toBe(false);
     expect(await prepared.promise).toBe(true);
-    await expect(page.locator("body")).not.toContainText(fact);
+    // The dialog stays, but holds nothing for anyone who reads it, and no frame shows the file.
     await expect(dialog.getByRole("status")).toHaveText("Loading…");
+    expect(await page.content()).not.toContain(fact);
+    expect(page.frames()).toHaveLength(1);
     release.resolve();
     await expect(dialog).toContainText(fact);
     await expect(workspace).toContainText(fact);
-    await expect(workspace.locator("iframe")).toHaveCount(0);
+    // The page starts at its top again, so the preview finishes while it is out of view.
+    await expect(row.locator("iframe")).not.toBeInViewport();
+    await expect(row.locator('[role="status"]')).toHaveText("Page 1 of 1");
   } finally {
     release.resolve();
   }
