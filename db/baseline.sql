@@ -1493,10 +1493,15 @@ CREATE TABLE claimgrind.browser_flows (
 );
 CREATE INDEX browser_flows_expiry ON claimgrind.browser_flows(expires_at);
 
+-- Ending sessions also refuses the sign-ins that began before it and have not completed. A cut names a
+-- person, a session at the identity provider, or both; it applies to a sign-in that has all it names.
 CREATE TABLE claimgrind.browser_session_cuts (
-    principal_key text COLLATE "C" PRIMARY KEY CHECK (principal_key ~ '^[0-9a-f]{64}$'),
+    principal_key text COLLATE "C" CHECK (principal_key ~ '^[0-9a-f]{64}$'),
+    provider_session text COLLATE "C" CHECK (provider_session ~ '^[0-9a-f]{64}$'),
     position bigint NOT NULL CHECK (position > 0),
-    expires_at timestamptz NOT NULL CHECK (isfinite(expires_at))
+    expires_at timestamptz NOT NULL CHECK (isfinite(expires_at)),
+    CHECK (principal_key IS NOT NULL OR provider_session IS NOT NULL),
+    CONSTRAINT browser_session_cuts_named UNIQUE NULLS NOT DISTINCT (principal_key,provider_session)
 );
 CREATE INDEX browser_session_cuts_expiry ON claimgrind.browser_session_cuts(expires_at);
 

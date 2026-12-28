@@ -758,8 +758,8 @@ Which sessions end depends on what the message names:
 
 - If the ID token of a sign-in had no `sid`, only a message that names the person alone ends that
   browser session.
-- A message about a session that arrives in the instant in which its sign-in is being stored, one
-  database transaction, misses it. The browser session then keeps its normal limits.
+- A message also refuses the sign-ins under way that it names, so a sign-in cannot complete after
+  the provider ended its session. The person signs in again.
 - A message that names only the person can also end a newer session if it arrives late or twice.
 
 With your own provider, set this on the Web client, and on no other client:

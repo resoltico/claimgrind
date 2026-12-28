@@ -128,32 +128,147 @@ let private endsExactly database (store: ISessionStore) =
             Expect.equal unchanged remaining $"{message}: the others stay after the repetition"
     }
 
+let private refuses attempt =
+    task {
+        try
+            let! _ = attempt ()
+            return false
+        with :? Security.Authentication.AuthenticationException ->
+            return true
+    }
+
+/// A sign-in under way when the message arrives is refused if the message names it, and only then.
 let private signInUnderWay database (store: ISessionStore) =
     task {
-        do! clear database
-        let! before = store.StartFlow token
-        let! others = store.StartFlow token
-        let! ended = store.EndFromProvider(ProviderSignOut.Person anna, token)
-        Expect.isEmpty ended.Ended "The person has no session yet"
+        let sessions =
+            [
+                "anna/first", anna, Some "first"
+                "anna/second", anna, Some "second"
+                "anna/none", anna, None
+                "berta/first", berta, Some "first"
+            ]
 
-        let! refused =
-            task {
-                try
-                    let! _ = complete store anna (Some "first") before
-                    return false
-                with :? Security.Authentication.AuthenticationException ->
-                    return true
-            }
+        for signOut, refused in
+            [
+                ProviderSignOut.Person anna, [ "anna/first"; "anna/second"; "anna/none" ]
+                ProviderSignOut.Session(tag "first", None), [ "anna/first"; "berta/first" ]
+                ProviderSignOut.Session(tag "first", Some anna), [ "anna/first" ]
+                ProviderSignOut.Session(tag "third", None), []
+            ] do
+            do! clear database
+            let started = ResizeArray()
 
-        Expect.isTrue refused "A sign-in that started before the sign-out cannot complete"
-        let! other = complete store berta (Some "first") others |> SessionResults.value
-        let! again = signIn store anna (Some "third")
-        let! remaining = live store [ "berta", other; "anna", again ]
+            for name, principal, provider in sessions do
+                let! flow = store.StartFlow token
+                started.Add(name, principal, provider, flow)
 
-        Expect.equal
-            remaining
-            [ "berta"; "anna" ]
-            "Another person's sign-in and a later one of the same person complete"
+            let! ended = store.EndFromProvider(signOut, token)
+            Expect.isEmpty ended.Ended $"{signOut}: no session exists yet"
+            let found = ResizeArray()
+
+            for name, principal, provider, flow in started do
+                let! wasRefused = refuses (fun () -> complete store principal provider flow)
+
+                if wasRefused then
+                    found.Add name
+
+            Expect.equal
+                (List.ofSeq found)
+                refused
+                $"{signOut}: exactly the sign-ins it names are refused"
+
+            let again = ResizeArray()
+
+            for name, principal, provider in sessions do
+                let! key = signIn store principal provider
+                again.Add(name, key)
+
+            let! remaining = live store (List.ofSeq again)
+
+            Expect.equal
+                remaining
+                (sessions |> List.map (fun (name, _, _) -> name))
+                $"{signOut}: a sign-in that starts later completes"
+    }
+
+/// A sign-in and the sign-out of its session meet in the database, in both orders. The one that
+/// comes second waits for the first; either way no session of that sign-in is left.
+let private signInAndSignOutMeet (database: PostgresFixture.Database) (store: ISessionStore) =
+    let waiting (expected: int64) =
+        task {
+            use! connection = database.OwnerSource.OpenConnectionAsync()
+            let elapsed = Diagnostics.Stopwatch.StartNew()
+            let mutable found = -1L
+
+            while found <> expected do
+                let! rows =
+                    DatabaseSession.rows
+                        connection
+                        """SELECT count(*) FROM pg_catalog.pg_locks l
+                           JOIN pg_catalog.pg_stat_activity a USING (pid)
+                           WHERE NOT l.granted AND a.datname=current_database()"""
+                        [||]
+                        token
+
+                found <- DatabaseSession.value<int64> 0 (List.exactlyOne rows)
+
+                if found <> expected then
+                    if elapsed.Elapsed > TimeSpan.FromSeconds 2. then
+                        failtestf
+                            "%d transactions wait for the order row instead of %d"
+                            found
+                            expected
+
+                    do! Threading.Tasks.Task.Delay 5
+        }
+
+    /// Both queue for the order row in this order, and then run.
+    let meet signInFirst =
+        task {
+            do! clear database
+            let! flow = store.StartFlow token
+            use! holder = database.OwnerSource.OpenConnectionAsync()
+            use! transaction = holder.BeginTransactionAsync()
+            let! _ = SessionRows.lockOrder holder token
+
+            let mutable completion = None
+            let mutable signOut = None
+
+            let start isSignIn =
+                if isSignIn then
+                    completion <- Some(complete store anna (Some "first") flow)
+                else
+                    signOut <-
+                        Some(
+                            store.EndFromProvider(ProviderSignOut.Session(tag "first", None), token)
+                        )
+
+            start signInFirst
+            do! waiting 1L
+            start (not signInFirst)
+            do! waiting 2L
+            do! transaction.CommitAsync()
+
+            let! ended = signOut.Value
+            let! refused = refuses (fun () -> completion.Value)
+            use! connection = database.OwnerSource.OpenConnectionAsync()
+
+            let! rows =
+                DatabaseSession.rows
+                    connection
+                    "SELECT count(*) FROM claimgrind.sessions"
+                    [||]
+                    token
+
+            return
+                ended.Ended.Length, refused, DatabaseSession.value<int64> 0 (List.exactlyOne rows)
+        }
+
+    task {
+        let! signInFirst = meet true
+        Expect.equal signInFirst (1, false, 0L) "A sign-in stored first is ended by the sign-out"
+        let! signOutFirst = meet false
+        Expect.equal signOutFirst (0, true, 0L) "A sign-in that comes second is refused"
     }
 
 let private renewalKeepsTheName database (store: ISessionStore) =
@@ -271,6 +386,7 @@ let private suite () =
 
             do! endsExactly database store
             do! signInUnderWay database store
+            do! signInAndSignOutMeet database store
             do! renewalKeepsTheName database store
             do! namesTheAccount database store
             do! takesTurns database store

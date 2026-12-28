@@ -154,20 +154,45 @@ module internal SessionRows =
             return ()
         }
 
-    let terminate connection position (instant: DateTimeOffset) (keys: string array) token =
+    /// Refuses the sign-ins under way that have everything a cut names: the person, the session at
+    /// the provider, or both. Sign-ins that start later are not concerned. Callers hold the order row,
+    /// so a sign-in either stored its session before this, and the caller ends it, or finds the cut.
+    let private cut
+        connection
+        (position: int64)
+        (instant: DateTimeOffset)
+        (principals: string option array)
+        (provider: string option)
+        token
+        =
         task {
             do! pruneFlows connection instant token
 
             let! _ =
                 DatabaseSession.execute
                     connection
-                    """INSERT INTO claimgrind.browser_session_cuts(principal_key,position,expires_at)
-                       SELECT key,$1,greatest($2,(SELECT max(expires_at) FROM claimgrind.browser_flows))
+                    """INSERT INTO claimgrind.browser_session_cuts(principal_key,provider_session,position,expires_at)
+                       SELECT key,$4,$1,greatest($2,(SELECT max(expires_at) FROM claimgrind.browser_flows))
                        FROM unnest($3::text[]) key
-                       ON CONFLICT (principal_key) DO UPDATE SET position=EXCLUDED.position,
+                       ON CONFLICT ON CONSTRAINT browser_session_cuts_named DO UPDATE SET position=EXCLUDED.position,
                            expires_at=greatest(browser_session_cuts.expires_at,EXCLUDED.expires_at)"""
-                    [| box position; box (instant + flowLifetime); box keys |]
+                    [|
+                        box position
+                        box (instant + flowLifetime)
+                        box (principals |> Array.map Option.toObj)
+                        DatabaseSession.parameter provider
+                    |]
                     token
+
+            return ()
+        }
+
+    let cutProviderSession connection position instant provider principal token =
+        cut connection position instant [| principal |] (Some provider) token
+
+    let terminate connection position (instant: DateTimeOffset) (keys: string array) token =
+        task {
+            do! cut connection position instant (keys |> Array.map Some) None token
 
             return!
                 count
@@ -367,14 +392,18 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                                             connection
                                             """DELETE FROM claimgrind.browser_flows f
                                                        WHERE flow_id=$1 AND expires_at > $2
-                                                       AND f.position > coalesce(
-                                                           (SELECT position FROM claimgrind.browser_session_cuts
-                                                            WHERE principal_key=$3),0)
+                                                       AND NOT EXISTS (
+                                                           SELECT FROM claimgrind.browser_session_cuts c
+                                                           WHERE c.position >= f.position
+                                                           AND ((c.principal_key=$3 AND c.provider_session IS NULL)
+                                                             OR (c.principal_key=$3 AND c.provider_session=$4)
+                                                             OR (c.principal_key IS NULL AND c.provider_session=$4)))
                                                        RETURNING position"""
                                             [|
                                                 box completed.Flow
                                                 box instant
                                                 box (PrincipalKey.naturalKey principal)
+                                                DatabaseSession.parameter completed.ProviderSession
                                             |]
                                             token
 
@@ -623,8 +652,10 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                         let! _ = Transactions.configure connection Transactions.timeouts token
                         do! Baseline.requireExpected installation connection token
                         FailureDiagnostics.phase FailurePhase.Session
-                        // The order row keeps this wholly before or after a sign-in that completes now.
-                        let! _ = SessionRows.lockOrder connection token
+                        // The order row keeps this wholly before or after a sign-in that completes now:
+                        // one stored before is found here, and a later one finds the cut.
+                        let! position = SessionRows.advanceOrder connection token
+                        let! instant = SessionRows.now connection token
 
                         let find condition parameters =
                             DatabaseSession.rows
@@ -634,19 +665,29 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                                 parameters
                                 token
 
-                        let endFound rows =
-                            SessionRows.endRows
-                                connection
-                                (rows |> List.map (DatabaseSession.value<string> 0))
-                                token
+                        let endProviderSession tag principal rows =
+                            task {
+                                do!
+                                    SessionRows.cutProviderSession
+                                        connection
+                                        position
+                                        instant
+                                        tag
+                                        principal
+                                        token
+
+                                return!
+                                    SessionRows.endRows
+                                        connection
+                                        (rows |> List.map (DatabaseSession.value<string> 0))
+                                        token
+                            }
 
                         let! rows, ended =
                             match signOut with
                             | ProviderSignOut.Person person ->
                                 task {
                                     let key = PrincipalKey.naturalKey person
-                                    let! position = SessionRows.advanceOrder connection token
-                                    let! instant = SessionRows.now connection token
                                     let! rows = find "principal_key=$1" [| box key |]
 
                                     let! ended =
@@ -662,17 +703,19 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                             | ProviderSignOut.Session(tag, None) ->
                                 task {
                                     let! rows = find "provider_session=$1" [| box tag |]
-                                    let! ended = endFound rows
+                                    let! ended = endProviderSession tag None rows
                                     return rows, ended
                                 }
                             | ProviderSignOut.Session(tag, Some person) ->
                                 task {
+                                    let key = PrincipalKey.naturalKey person
+
                                     let! rows =
                                         find
                                             "provider_session=$1 AND principal_key=$2"
-                                            [| box tag; box (PrincipalKey.naturalKey person) |]
+                                            [| box tag; box key |]
 
-                                    let! ended = endFound rows
+                                    let! ended = endProviderSession tag (Some key) rows
                                     return rows, ended
                                 }
 
