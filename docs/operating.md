@@ -2037,8 +2037,9 @@ resume maintenance or read the seal key, sessions or browser flows.
   behind the anchor, as by a volume or snapshot restore outside
   [Backups and restore](#backups-and-restore), is reported as `LEDGER_ANCHOR`, whatever WAL was
   written since. Each disclosure and digest acknowledgement also anchors the committed head, so a
-  rollback is detected if it loses any write the witness acknowledged in either way. While the
-  finding holds, the register serves no case, and each start finds it again from the witness.
+  rollback is detected if it loses any write the witness acknowledged in either way. The pause stops
+  changes. A register that is really behind also serves no case, because the witness refuses its
+  acknowledgements, and each start finds it again from the witness.
   It also confirms that the disclosure trail still holds the newest position the witness anchored
   in its current trail generation, with the hash the witness recorded; a trail rolled back behind
   it, or cut past it, is reported as `DISCLOSURE_ANCHOR` before the writer is ready. Only retention
