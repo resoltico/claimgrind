@@ -22,6 +22,53 @@ let private endsEveryRead () =
             Expect.equal line ShellLine.End $"The {prompt} ends"
     }
 
+/// Text and then the end-of-input keys that Unix gives for a closed terminal, Ctrl-Space or Ctrl-D.
+let private endKeysAfterText () =
+    task {
+        for name, character, virtualKey in
+            [
+                "read-zero key", '\u0000', ConsoleKey.D2
+                "EOF character", '\u0004', enum<ConsoleKey> 0
+            ] do
+            for closed in [ true; false ] do
+                for question in [ true; false ] do
+                    let keys =
+                        [
+                            for letter in "yes" ->
+                                ConsoleKeyInfo(letter, enum<ConsoleKey> 0, false, false, false)
+                        ]
+                        @ [
+                            ConsoleKeyInfo(character, virtualKey, false, false, true)
+                            ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false)
+                        ]
+                        |> Queue
+
+                    use terminal =
+                        new ShellTerminal(
+                            ignore,
+                            10,
+                            keys.Dequeue,
+                            (fun () -> 80),
+                            (fun () -> closed)
+                        )
+
+                    let read () =
+                        if question then
+                            terminal.ReadAnswer "Continue? "
+                        else
+                            terminal.Read(true, "> ")
+
+                    let! line = read().WaitAsync(TimeSpan.FromSeconds 5.)
+                    let case = $"{name}, terminal closed: {closed}, question: {question}"
+
+                    if not closed then
+                        Expect.equal line (ShellLine.Text "yes") $"{case}: the line is kept"
+                    else
+                        Expect.equal line ShellLine.End $"{case}: nothing on the line is used"
+                        let! next = terminal.Read(true, "> ").WaitAsync(TimeSpan.FromSeconds 5.)
+                        Expect.equal next ShellLine.End $"{case}: the next prompt ends too"
+    }
+
 /// A terminal that wraps like the common ones: a full row wraps only when the next character comes,
 /// a wide character that does not fit starts the next row, and a resize wraps the text again or, as in
 /// xterm, leaves every row as it is and cuts what does not fit.
@@ -346,6 +393,9 @@ let tests =
             testTask "an edited answer keeps its question" { do! keepsTheQuestion () }
             testTask "a recalled line replaces a longer one" { do! recallsOnce () }
             testTask "a resize while typing leaves no old line" { do! resizesWhileTyping () }
+            testTask "an end-of-input key after text ends the shell only when the terminal closed" {
+                do! endKeysAfterText ()
+            }
             testTask "every read ends after the console stopped giving keys" {
                 do! endsEveryRead ()
             }

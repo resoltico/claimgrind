@@ -49,6 +49,7 @@
 - In a terminal, a CLI command whose action is blocked or not offered says so with the reason the service gives, instead of only "Not recorded.".
 - When an account stops offering an action while the page asks whether to start it, the page says so instead of only closing the question.
 - In the CLI shell, Backspace and the arrow keys no longer print a line longer than the window again and again, or wipe a question that asks for a confirmation.
+- On macOS, the CLI shell ends when its terminal closes with text on the line, instead of running on at full processor load where no hang-up signal reaches it.
 - The notice after a recorded change comes back into view when the window changes its width, not when only its height changes, as a phone's browser may do while you scroll.
 - The filter panel of the case and reminder lists stays open, with its choices, when it is opened before the list has finished loading.
 - A page whose loading ends late, such as with a slow image, keeps its facts instead of blanking and reading them all a second time.

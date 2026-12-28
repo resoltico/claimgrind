@@ -1,6 +1,7 @@
 namespace ClaimGrind.Cli
 
 open System
+open System.Runtime.InteropServices
 open System.Text
 open System.Threading
 open System.Threading.Tasks
@@ -20,6 +21,39 @@ module internal ShellKeys =
         && (key.KeyChar = '\u0004'
             || (key.Key = ConsoleKey.D && control)
             || (isUnix && key.Key = ConsoleKey.D2 && key.KeyChar = '\u0000' && control))
+
+module internal ShellInput =
+    [<Struct; StructLayout(LayoutKind.Sequential)>]
+    type private PollRequest =
+        {
+            Descriptor: int
+            Events: int16
+            mutable Returned: int16
+        }
+
+    [<Literal>]
+    let private Readable = 0x1s
+
+    [<Literal>]
+    let private HangUp = 0x10s
+
+    [<DllImport("libc", EntryPoint = "poll")>]
+    extern int private poll(PollRequest& request, unativeint count, int timeout)
+
+    /// Whether the terminal behind standard input has closed. On macOS `isatty` still says yes then,
+    /// and `poll` reports the hang-up only when it is also asked for input.
+    let isClosed () =
+        if OperatingSystem.IsWindows() then
+            false
+        else
+            let mutable request =
+                {
+                    Descriptor = 0
+                    Events = Readable
+                    Returned = 0s
+                }
+
+            poll (&request, 1un, 0) = 1 && request.Returned &&& HangUp <> 0s
 
 /// How far a terminal wraps an edited line.
 module internal ShellLineRows =
@@ -59,10 +93,12 @@ type internal ShellTerminal
         write: string -> unit,
         maximumCharacters: int,
         ?readKey: unit -> ConsoleKeyInfo,
-        ?columns: unit -> int
+        ?columns: unit -> int,
+        ?terminalClosed: unit -> bool
     ) =
     let readKey = defaultArg readKey (fun () -> Console.ReadKey true)
     let columns = defaultArg columns ShellLineRows.consoleColumns
+    let terminalClosed = defaultArg terminalClosed ShellInput.isClosed
     let gate = obj ()
     let requested = new SemaphoreSlim(0, 1)
     let history = ResizeArray<string>()
@@ -161,6 +197,9 @@ type internal ShellTerminal
             else
                 write (show (TerminalText.data (string character)))
 
+    let isEndOfInput isEmpty key =
+        ShellKeys.isEndOfInput (not (OperatingSystem.IsWindows())) isEmpty key
+
     let key (key: ConsoleKeyInfo) =
         match key.Key with
         | ConsoleKey.Enter -> accepted ()
@@ -168,8 +207,13 @@ type internal ShellTerminal
         | ConsoleKey.Tab -> append '\t'
         | ConsoleKey.UpArrow when remember -> recall -1
         | ConsoleKey.DownArrow when remember -> recall 1
-        | _ when ShellKeys.isEndOfInput (not (OperatingSystem.IsWindows())) (buffer.Length = 0) key ->
+        | _ when isEndOfInput (buffer.Length = 0) key ->
             write "\n"
+            complete ShellLine.End
+        // A closed terminal gives the end-of-input key again and again; a person pressing it keeps the line.
+        | _ when isEndOfInput true key && terminalClosed () ->
+            buffer.Clear() |> ignore
+            ended <- true
             complete ShellLine.End
         | _ when not (Char.IsControl key.KeyChar) -> append key.KeyChar
         | _ -> ()
