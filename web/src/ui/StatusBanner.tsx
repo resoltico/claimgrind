@@ -28,8 +28,12 @@ export const StatusBanner = ({
         heading?.focus();
       }
     };
+    // A new width moves the text above. A height alone changes while a phone's reader scrolls.
+    let width = window.innerWidth;
     const reveal = () => {
-      if (element?.contains(element.ownerDocument.activeElement) === true) {
+      const before = width;
+      width = window.innerWidth;
+      if (width !== before && element?.contains(element.ownerDocument.activeElement) === true) {
         element.scrollIntoView?.({ block: "nearest" });
       }
     };
