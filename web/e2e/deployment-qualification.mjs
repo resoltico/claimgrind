@@ -27,6 +27,12 @@ const progress = (value) => {
   stage = value;
   writeFileSync(path.join(owned, "deployment.progress"), `${stage}\n`, { mode: 0o600 });
 };
+/** Notes which lines of these scripts failed. An error's own text can hold private data; they cannot. */
+const recordPlace = (error) => {
+  const frames = String(error?.stack).matchAll(/\/web\/e2e\/([a-z-]+\.mjs:\d+):\d+/gu);
+  const place = [...frames].slice(0, 6).map(([, frame]) => frame);
+  writeFileSync(path.join(owned, "deployment.place"), `${place.join(" ")}\n`, { mode: 0o600 });
+};
 const command = (executable, args, timeout = 1_200_000, expectedExit = 0) => {
   // Compose interpolation must never select an operator's existing configuration or project.
   const environment = Object.fromEntries(
@@ -953,8 +959,9 @@ try {
   progress("owner-login");
   await qualify(origin, provider, ca);
   progress("qualified");
-} catch {
+} catch (error) {
   failed = true;
+  recordPlace(error);
   process.stderr.write(`Fresh deployment qualification failed during ${stage}.\n`);
   if (project !== undefined) {
     try {
