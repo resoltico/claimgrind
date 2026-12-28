@@ -77,19 +77,42 @@ const DialogFooter = ({
   ) : null;
 };
 /**
- * Focuses the title of an opened dialog unless something in the dialog already has focus.
+ * Focuses the title of an opened dialog unless something in the dialog already has focus, and again
+ * when the element with focus leaves the dialog, as with its facts, and focus rests nowhere.
  *
  * Without focus inside it, react-aria focuses the dialog itself and again 500 ms later, which takes
  * focus from the control that opened an inner dialog when that one closes at that moment. Rendered
  * last in the dialog, so that its content focuses first and react-aria, in the parent, looks afterwards.
+ * It learns of a removed element from `focusout`, which Firefox and WebKit do not send then. Focus
+ * would stay on the page, where Escape does not reach the dialog.
  */
-const InitialFocus = ({ title }: { title: RefObject<HTMLElement | null> }) => {
+const TitleFocus = ({ title }: { title: RefObject<HTMLElement | null> }) => {
   useEffect(() => {
-    const heading = title.current;
-    const dialog = heading?.closest('[role="dialog"]') ?? null;
-    if (heading !== null && dialog !== null && !hasOwnFocus(dialog)) {
-      heading.focus({ preventScroll: true });
+    const dialog = title.current?.closest('[role="dialog"]') ?? null;
+    if (dialog === null) {
+      return;
     }
+    const focusTitle = () => {
+      title.current?.focus({ preventScroll: true });
+    };
+    if (!hasOwnFocus(dialog)) {
+      focusTitle();
+    }
+    let last = document.activeElement;
+    const remember = () => {
+      last = document.activeElement;
+    };
+    const removal = new MutationObserver(() => {
+      if (!dialog.contains(last) && document.activeElement === document.body) {
+        focusTitle();
+      }
+    });
+    dialog.addEventListener("focusin", remember);
+    removal.observe(dialog, { childList: true, subtree: true });
+    return () => {
+      dialog.removeEventListener("focusin", remember);
+      removal.disconnect();
+    };
   }, [title]);
   return null;
 };
@@ -183,7 +206,7 @@ export const Dialog = ({
           >
             {footer}
           </DialogFooter>
-          <InitialFocus title={titleRef} />
+          <TitleFocus title={titleRef} />
         </DialogMemory>
       )}
     </AriaDialog>

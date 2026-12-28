@@ -94,6 +94,34 @@ test("a page returns to its place after its tab was hidden, also under a dialog 
   }
 });
 
+test("focus stays in a dialog whose focused part was away with its facts @engine", async ({
+  page,
+}) => {
+  const { fact } = await scrolledCase(page);
+  const opener = page
+    .locator(".case-timeline-panel")
+    .getByRole("button", { name: "View details", exact: true })
+    .last();
+  await opener.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(fact);
+  const technical = dialog.locator("details").first();
+  await technical.locator("summary").click();
+  await expect(technical.locator("summary")).toBeFocused();
+  const release = await holdAnswers(page);
+  await show(page, "hidden");
+  await expect(dialog.locator("details")).toHaveCount(0);
+  await expect(dialog.getByRole("heading").first()).toBeFocused();
+  await show(page, "visible");
+  release();
+  await expect(technical).toHaveAttribute("open", "");
+  await expect(dialog.getByRole("heading").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 test("a page returns to its place once the browser is online again @engine", async ({ page }) => {
   const { fact, place } = await scrolledCase(page);
   await page.context().setOffline(true);

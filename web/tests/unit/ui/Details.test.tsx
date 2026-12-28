@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLayoutEffect } from "react";
 import { expect, it } from "vitest";
@@ -52,13 +52,17 @@ it("keeps what was opened inside it while its facts are away, until it closes", 
   expect(inside(dialog)).toEqual([false, false]);
   await userEvent.click(dialog.querySelector("summary")!);
   expect(inside(dialog)).toEqual([true, false]);
+  expect(document.activeElement).toBe(dialog.querySelector("summary"));
   view.rerender(<Pending />);
   expect(dialog).not.toHaveTextContent("inner");
+  await waitFor(() => {
+    expect(document.activeElement).toBe(within(dialog).getByRole("heading"));
+  });
   view.rerender(source);
   await waitFor(() => {
     expect(inside(dialog)).toEqual([true, false]);
-    expect(dialog.contains(document.activeElement)).toBe(true);
   });
+  expect(document.activeElement).toBe(within(dialog).getByRole("heading"));
   await userEvent.keyboard("{Escape}");
   await waitFor(() => {
     expect(dialog.isConnected).toBe(false);
