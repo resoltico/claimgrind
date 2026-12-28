@@ -328,19 +328,26 @@ let private outageDuringSearch (http: HttpClient) (provider: Provider) (store: S
 
 /// Keycloak waits 5 seconds for an answer and does not repeat its message.
 let private senderLeaves (http: HttpClient) (provider: Provider) (store: Store) current =
-    /// Sends a message, gives up while the server waits for the provider, and then goes on.
-    let holds count key (waiting: unit -> Task<unit>) proceed message =
+    /// Sends a message, gives up once the provider was asked because of it, and lets the provider answer.
+    let holds count key message =
         task {
+            let reply = TaskCompletionSource()
+            provider.Hold <- reply.Task
             use patience = new CancellationTokenSource()
 
             use content =
                 new FormUrlEncodedContent([ KeyValuePair("logout_token", valid key (now ())) ])
 
             let sent = http.PostAsync(HostPaths.providerSignOut.Path, content, patience.Token)
-            do! waiting ()
+            use deadline = new CancellationTokenSource(TimeSpan.FromSeconds 10.)
+
+            // Before that, the server may still be reading the message, and a sender can take it back.
+            while provider.Fetches < count do
+                do! Task.Delay(10, deadline.Token)
+
             patience.Cancel()
             Expect.equal store.Asked.Length (count - 1) "The message still waits"
-            proceed ()
+            reply.SetResult()
 
             // This host's client returns only once the server has finished with the request.
             let! left =
@@ -357,24 +364,10 @@ let private senderLeaves (http: HttpClient) (provider: Provider) (store: Store) 
         }
 
     task {
-        let held = TaskCompletionSource()
-        provider.Hold <- held.Task
-
-        let asked () =
-            task {
-                use deadline = new CancellationTokenSource(TimeSpan.FromSeconds 10.)
-
-                while provider.Fetches = 0 do
-                    do! Task.Delay(10, deadline.Token)
-            }
-
-        do! holds 1 current asked held.SetResult "A message holds that waited for the first keys"
-
+        do! holds 1 current "A message holds that waited for the first keys"
         use next = new SigningKey("next")
         provider.Keys <- [ current; next ]
-        // The next question is not put before 2 seconds have passed.
-        let soon () = task { do! Task.Delay 300 }
-        do! holds 2 next soon ignore "A message holds that waited for a new key"
+        do! holds 2 next "A message holds that waited for a new key"
     }
 
 let private flood (http: HttpClient) (provider: Provider) (store: Store) (current: SigningKey) =
