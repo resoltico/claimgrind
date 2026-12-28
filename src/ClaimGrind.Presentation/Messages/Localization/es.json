@@ -3664,6 +3664,11 @@
     "source": "78dafa13c3bd",
     "machineMade": true
   },
+  "label.actionNotCurrentlyOffered": {
+    "text": "Esta acción no está disponible actualmente.",
+    "source": "793484a81b6a",
+    "machineMade": true
+  },
   "task.case.correctPayment.label": {
     "text": "Corregir asiento de pago",
     "source": "22b058e234e0",

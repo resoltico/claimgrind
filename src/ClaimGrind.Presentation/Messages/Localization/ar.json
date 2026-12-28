@@ -3799,6 +3799,11 @@
     "source": "78dafa13c3bd",
     "machineMade": true
   },
+  "label.actionNotCurrentlyOffered": {
+    "text": "هذا الإجراء غير متاح حالياً.",
+    "source": "793484a81b6a",
+    "machineMade": true
+  },
   "task.case.correctPayment.label": {
     "text": "تصحيح قيد دفعة",
     "source": "22b058e234e0",

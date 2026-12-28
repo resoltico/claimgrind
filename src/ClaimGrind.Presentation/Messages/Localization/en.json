@@ -4316,6 +4316,10 @@
       "case"
     ]
   },
+  "label.actionNotCurrentlyOffered": {
+    "text": "This action is not currently offered.",
+    "terms": []
+  },
   "task.case.correctPayment.label": {
     "text": "Correct payment entry",
     "terms": [

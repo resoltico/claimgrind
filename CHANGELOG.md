@@ -46,7 +46,8 @@
 - A CLI query with `--all` whose first page is refused no longer says that it stopped at a cursor.
 - The CLI explains a refusal caused by a wrong device clock or an expired operation instead of failing while it prints the text.
 - Stopping the CLI while it prints the reply to a recorded change exits 3 and names the change, instead of 130 as if nothing was sent ([details](docs/integrating.md#cli-use)).
-- In a terminal, a CLI command whose action is blocked or not offered for a case says why, instead of only "Not recorded.".
+- In a terminal, a CLI command whose action is blocked or not offered says so with the reason the service gives, instead of only "Not recorded.".
+- When an account stops offering an action while the page asks whether to start it, the page says so instead of only closing the question.
 - In the CLI shell, Backspace and the arrow keys no longer print a line longer than the window again and again, or wipe a question that asks for a confirmation.
 - The notice after a recorded change comes back into view when the window changes its width, not when only its height changes, as a phone's browser may do while you scroll.
 - The filter panel of the case and reminder lists stays open, with its choices, when it is opened before the list has finished loading.

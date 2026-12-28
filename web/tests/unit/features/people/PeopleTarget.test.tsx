@@ -297,6 +297,7 @@ it("withdraws the question when the account no longer offers what was chosen", a
   await waitFor(() => {
     expect(f.target().model.pendingDiscard).toBeNull();
   });
+  expect(f.target().lapsed).toBe(true);
   expect(f.target().model.bindingSource).toHaveProperty("actorId", firstId);
 });
 it("does not turn a choice made in one account's form into an action on the account shown", async () => {

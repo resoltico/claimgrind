@@ -233,6 +233,11 @@ const WithdrawnForm = ({ withdrawn }: { withdrawn: boolean }) =>
       <NoticeView value={localNotice("resourceUnavailable")} />
     </p>
   ) : null;
+/** Says why the question whether to start an action on the account shown is gone. */
+const LapsedChoice = ({ lapsed }: { lapsed: boolean }) => {
+  const p = usePresentation();
+  return lapsed ? <p role="alert">{p.text("label.actionNotCurrentlyOffered")}</p> : null;
+};
 const usePeopleWorkspace = (disclosure: Disclosure, target: PeopleTarget) => {
   const route = useContentRoute();
   const selectedActorId = route.screen === "people" && route.actorId !== "" ? route.actorId : null;
@@ -401,6 +406,7 @@ const PeopleWorkspace = ({
             actions={
               <>
                 <WithdrawnForm withdrawn={editor.withdrawn} />
+                <LapsedChoice lapsed={target.lapsed} />
                 <ActorActions
                   target={target}
                   busy={model.busy}

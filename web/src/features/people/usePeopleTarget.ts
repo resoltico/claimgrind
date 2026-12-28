@@ -172,6 +172,8 @@ const useReleasedAccountForm = (
  */
 const useChosenAction = (model: OperationModel, source: Snapshot | null, epoch: string) => {
   const [intent, setIntent] = useState<Intent | null>(null);
+  /** Where the question left because the account stopped offering what the person chose. */
+  const [lapsedOn, setLapsedOn] = useState<string | null>(null);
   const { pendingDiscard: next, requestDiscard } = model;
   const shown = source?.document.subject.actorId;
   const action = (task: string) => {
@@ -182,14 +184,18 @@ const useChosenAction = (model: OperationModel, source: Snapshot | null, epoch: 
       : source?.actions.find((candidate) => candidate.task === task);
   };
   const choose = (actorId: string | undefined, task: string) => {
+    setLapsedOn(null);
     setIntent(actorId === undefined ? null : { epoch, actorId, task });
     requestDiscard(task);
   };
   const canStart = next === null || !needsAccount(next) || action(next) !== undefined;
   // The account no longer offers what the person chose, so there is nothing left to confirm.
-  const lapsed = !canStart && shown !== undefined && shown === intent?.actorId;
+  const lapsed = !canStart && shown === intent?.actorId ? shown : undefined;
+  if (lapsed !== undefined && lapsedOn !== lapsed) {
+    setLapsedOn(lapsed);
+  }
   useEffect(() => {
-    if (lapsed) {
+    if (lapsed !== undefined) {
       requestDiscard(null);
     }
   }, [lapsed, requestDiscard]);
@@ -197,6 +203,7 @@ const useChosenAction = (model: OperationModel, source: Snapshot | null, epoch: 
     action,
     canStart,
     choose,
+    lapsed: lapsedOn !== null && lapsedOn === shown,
     forget: () => {
       setIntent(null);
     },
@@ -325,6 +332,8 @@ export const usePeopleTarget = (
       },
     },
     canStartNext: chosen.canStart,
+    /** The account shown stopped offering what the person was asked about. */
+    lapsed: chosen.lapsed,
     begin,
     admissionBound,
     selectionCurrent,

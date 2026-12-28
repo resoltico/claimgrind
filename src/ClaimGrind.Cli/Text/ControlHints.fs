@@ -161,22 +161,18 @@ module internal ControlHints =
             " "
             (CommandGrammar.commandText task :: named @ rows @ scope @ suffix @ operands)
 
+    let private adviceText (rendering: RenderingContext) (advice: HumanAdvice) =
+        advice.Message.Arguments
+        |> Map.map (fun _ -> TextDescriptorValue.argument rendering)
+        |> MessageCatalogs.render rendering.Language advice.Message.MessageId
+
     let private actionText labelCommands (rendering: RenderingContext) (value: Affordance) =
         let task = TaskId.token value.Task
         let label = ReplyTextFormat.label rendering value.LabelId
 
         match value.Blocked with
         | Some _ when not labelCommands -> []
-        | Some advice ->
-            let args =
-                advice.Message.Arguments
-                |> Map.map (fun _ -> TextDescriptorValue.argument rendering)
-
-            [
-                label
-                + ": "
-                + MessageCatalogs.render rendering.Language advice.Message.MessageId args
-            ]
+        | Some advice -> [ label + ": " + adviceText rendering advice ]
         | None ->
             let values, suffix =
                 match value.Control with
@@ -273,11 +269,19 @@ module internal ControlHints =
     let action rendering value = actionText true rendering value
     let commandLines rendering value = actionText false rendering value
 
-    /// A case document leaves out an action that the core does not offer.
-    let notOffered rendering task =
+    /// A document leaves out an action that the core does not offer, and may say why elsewhere.
+    let notOffered rendering task binding refusal =
+        let reason =
+            match refusal, binding with
+            | Some advice, _ -> adviceText rendering advice
+            | None, OperationBinding.CaseNew _
+            | None, OperationBinding.People _ ->
+                ReplyTextFormat.label rendering "label.actionNotCurrentlyOffered"
+            | None, _ -> ReplyTextFormat.label rendering "label.actionNotOffered"
+
         ReplyTextFormat.label rendering ("task." + TaskId.token task + ".label")
         + ": "
-        + ReplyTextFormat.label rendering "label.actionNotOffered"
+        + reason
 
     let private query task input suffix =
         match input with
