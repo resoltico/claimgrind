@@ -16,6 +16,7 @@ import { render, screen } from "../../../support/presentation-test-support";
 import { CaseDetail } from "../../../../src/features/case/CaseDetail";
 import { definition } from "../../../support/service-ui.fixtures";
 beforeEach(() => vi.stubGlobal("fetch", vi.fn()));
+const linkTarget = { kind: "ID", caseId: caseSubject.caseId } as const;
 const UnsupportedAction = ({ unavailable }: { unavailable: () => void }) => {
   useEffect(unavailable, [unavailable]);
   return null;
@@ -140,4 +141,55 @@ it("shows Core-offered alternatives when an unavailable act has no recommendatio
     expect.any(String),
   );
   expect(callout.querySelector(".primary")).toBeNull();
+});
+
+it.each([
+  ["without", []],
+  ["with", [operationAffordance("note.add", { kind: "NOTE", target: linkTarget })]],
+])("offers what a link offers to someone %s the right to add notes", async (_name, actions) => {
+  const linkId = "80000000-0000-4000-8000-000000000001";
+  const current = caseDocumentInput(
+    { actions, history: "NONE" },
+    {
+      regions: [
+        ...caseIdentityScreen.regions,
+        {
+          role: "RELATED_CASES",
+          content: {
+            kind: "TABLE",
+            columns: [
+              {
+                key: "reference",
+                labelId: "label.details",
+                prominence: "PRIMARY",
+                joins: null,
+                isMoney: false,
+              },
+            ],
+            rows: [
+              {
+                key: linkId,
+                actions: [
+                  operationAffordance("link.remove", { kind: "LINK", target: linkTarget, linkId }),
+                ],
+                values: [{ kind: "TEXT", value: "Related" }],
+              },
+            ],
+          },
+        },
+      ],
+    },
+  );
+  vi.mocked(fetch).mockResolvedValueOnce(response("case.get", current));
+  render(
+    <CaseDetail
+      target={linkTarget}
+      reloadSignal={0}
+      definition={definition.catalog}
+      onBack={vi.fn()}
+      onAct={vi.fn()}
+    />,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Actions for Related" }));
+  expect(screen.getByRole("menuitem", { name: /Remove/u })).not.toHaveAttribute("aria-disabled");
 });

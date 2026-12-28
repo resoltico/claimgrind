@@ -116,7 +116,8 @@ it.each([
         caseId: current.subject.caseId,
         current,
         disclosureAvailable: available,
-        attachmentAuthoringAvailable: false,
+        authoringAvailable: false,
+        noteAuthoringAvailable: available,
         onChanged: changed,
         onLockChange: vi.fn(),
       });

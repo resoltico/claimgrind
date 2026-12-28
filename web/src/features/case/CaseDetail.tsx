@@ -109,7 +109,7 @@ const CurrentPresentation = ({
   onMutationLockChange,
   disclosureAvailable,
   authoringAvailable,
-  attachmentAuthoringAvailable,
+  noteOffered,
   timeline,
   onAct,
 }: {
@@ -121,7 +121,8 @@ const CurrentPresentation = ({
   onChanged: () => void;
   disclosureAvailable: boolean;
   authoringAvailable: boolean;
-  attachmentAuthoringAvailable: boolean;
+  /** Kept while access is checked, so that the field with the typed note stays. */
+  noteOffered: boolean;
   onMutationLockChange: MutationLockChange;
   onAct: CaseDetailProps["onAct"];
 }) => {
@@ -132,7 +133,7 @@ const CurrentPresentation = ({
     onLockChange: onMutationLockChange,
     disclosureAvailable,
     authoringAvailable,
-    attachmentAuthoringAvailable,
+    noteAuthoringAvailable: authoringAvailable && noteOffered,
   });
   const payments = useListOpening(
     current === null ? null : `${current.subject.caseId}:${current.subject.revision}`,
@@ -548,8 +549,8 @@ const CaseDisclosure = ({
           current={lookup}
           timeline={timeline}
           disclosureAvailable={lookup !== null}
-          authoringAvailable={authoringAvailable && retainedNoteOffer}
-          attachmentAuthoringAvailable={authoringAvailable}
+          authoringAvailable={authoringAvailable}
+          noteOffered={retainedNoteOffer}
           view={state?.screen ?? null}
           onChanged={current.revalidate}
           onMutationLockChange={onMutationLockChange}

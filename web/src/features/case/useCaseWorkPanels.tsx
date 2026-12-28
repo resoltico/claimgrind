@@ -120,14 +120,14 @@ export const useCaseWorkPanels = ({
   onChanged,
   onLockChange,
   disclosureAvailable,
-  authoringAvailable = disclosureAvailable,
-  attachmentAuthoringAvailable,
+  authoringAvailable,
+  noteAuthoringAvailable,
 }: {
   caseId: string;
   current: CurrentCase | null;
   disclosureAvailable: boolean;
-  authoringAvailable?: boolean;
-  attachmentAuthoringAvailable: boolean;
+  authoringAvailable: boolean;
+  noteAuthoringAvailable: boolean;
   onChanged: () => void;
   onLockChange: MutationLockChange;
 }) => {
@@ -262,7 +262,7 @@ export const useCaseWorkPanels = ({
       caseId={caseId}
       current={current}
       disclosureAvailable={disclosureAvailable}
-      authoringAvailable={authoringAvailable}
+      authoringAvailable={noteAuthoringAvailable}
       editing={editor !== null}
       onAdd={(intent) => {
         const input =
@@ -298,7 +298,7 @@ export const useCaseWorkPanels = ({
       caseId={caseId}
       current={current}
       disclosureAvailable={disclosureAvailable}
-      authoringAvailable={attachmentAuthoringAvailable}
+      authoringAvailable={authoringAvailable}
       editing={editor !== null}
       onAdd={(action, captured) => {
         open(
