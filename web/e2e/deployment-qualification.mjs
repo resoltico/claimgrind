@@ -1,5 +1,5 @@
 import http from "node:http";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import https from "node:https";
@@ -112,15 +112,25 @@ const qualifyIdentityMemory = () => {
     throw new Error("The owned identity container does not retain its memory bound.");
   }
 };
-const port = () =>
-  new Promise((resolve, reject) => {
+// The restart frees the port for a moment. The system and Docker give out higher ones to others, who
+// could take it then.
+const port = async (attempts = 20) => {
+  const candidate = randomInt(20_000, 30_000);
+  const free = await new Promise((resolve, reject) => {
     const server = net.createServer();
-    server.on("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const selected = server.address().port;
-      server.close((error) => (error ? reject(error) : resolve(selected)));
+    server.on("error", (error) => (error.code === "EADDRINUSE" ? resolve(false) : reject(error)));
+    server.listen(candidate, "127.0.0.1", () => {
+      server.close((error) => (error ? reject(error) : resolve(true)));
     });
   });
+  if (free) {
+    return candidate;
+  }
+  if (attempts === 1) {
+    throw new Error("No free port was found for the deployment.");
+  }
+  return port(attempts - 1);
+};
 const settings = () =>
   Object.fromEntries(
     readFileSync(path.join(configuration, "compose.env"), "utf8")
@@ -410,6 +420,20 @@ const login = async (context, origin, provider) => {
     await page.close();
   }
 };
+// Every system has its own font. A wide one shows on each of them what does not fit a narrow screen.
+// Browsers draw a lone `monospace` smaller, but not when it is named twice.
+const verifyProviderWidth = async (page) => {
+  const beyond = () =>
+    page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - innerWidth));
+  expect(await beyond()).toBe(0);
+  const wide = await page.addStyleTag({
+    content: "* { font-family: monospace, monospace !important; }",
+  });
+  expect(await beyond()).toBe(0);
+  await wide.evaluate((style) => {
+    style.remove();
+  });
+};
 const verifyProviderAppearance = async (page, dark) => {
   await page.keyboard.press("Tab");
   const username = page.locator("#username");
@@ -430,7 +454,6 @@ const verifyProviderAppearance = async (page, dark) => {
         style.outlineColor,
       ];
     })(),
-    overflow: document.documentElement.scrollWidth > innerWidth,
     sheets: [...document.styleSheets].map(({ href }) => href),
   }));
   expect(appearance.token).toBe(dark ? "#a0c6fe" : "#0f52ab");
@@ -444,7 +467,6 @@ const verifyProviderAppearance = async (page, dark) => {
     dark ? "rgb(160, 198, 254)" : "rgb(32, 104, 203)",
   ]);
   if (
-    appearance.overflow ||
     appearance.sheets.findIndex((url) => url?.endsWith("/css/styles.css")) < 0 ||
     appearance.sheets.findIndex((url) => url?.endsWith("/css/styles.css")) >=
       appearance.sheets.findIndex((url) => url?.endsWith("/css/claimgrind.css"))
@@ -660,6 +682,7 @@ const verifyProviderTheme = async (browser, origin, provider, languages) => {
       await expect(page.locator("#password")).toHaveAttribute("autocomplete", "current-password");
       await expect(page.locator("#kc-login")).toBeVisible();
       await verifyProviderAppearance(page, language === "ar");
+      await verifyProviderWidth(page);
       await verifyMarkResponse(await brandedMark);
       await verifyProviderBrand(page, language);
       passkeyLabels.add(await verifyPasskeyButton(page));

@@ -80,6 +80,9 @@ ${variables("dark")}
   color: var(--cc-text-primary);
   border: 1px solid var(--cc-border-control);
 }
+/* Keycloak keeps a button on one line. In some languages and fonts that is wider than a phone. */
+.pf-v5-c-login .pf-v5-c-button { white-space: normal; }
+.pf-v5-c-login__main { overflow-wrap: anywhere; }
 .pf-v5-c-login__container {
   grid-template-columns: minmax(0, 34rem);
   padding-inline: ${space};
