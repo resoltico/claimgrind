@@ -193,20 +193,23 @@ module Execution =
                         )
         }
 
-    /// Runs the command, answering within a bound once the operator asked to cancel it. A command
-    /// still running then is abandoned: the process answers and exits, which closes its
-    /// connections, so the server rolls back whatever was not committed.
-    let run (token: CancellationToken) (stopped: System.Threading.Tasks.Task) command =
+    /// The result of the work, or the answer of an abandoned command once the bound has passed since
+    /// the operator asked to cancel it.
+    let answerWithin
+        (clock: TimeProvider)
+        (stopped: System.Threading.Tasks.Task)
+        (work: System.Threading.Tasks.Task<'reply>)
+        abandoned
+        =
         task {
-            let work = execute token command
-
             let abandonment =
                 task {
                     do! stopped
 
                     do!
                         System.Threading.Tasks.Task.Delay(
-                            ClaimGrind.Application.Administration.Administration.CancellationAnswer
+                            ClaimGrind.Application.Administration.Administration.CancellationAnswer,
+                            clock
                         )
                 }
 
@@ -219,5 +222,12 @@ module Execution =
             if Object.ReferenceEquals(first, work) then
                 return! work
             else
-                return reply (ClaimGrind.Application.Administration.Administration.Abandoned())
+                return abandoned ()
         }
+
+    /// Runs the command, answering within a bound once the operator asked to cancel it. A command
+    /// still running then is abandoned: the process answers and exits, which closes its
+    /// connections, so the server rolls back whatever was not committed.
+    let run (token: CancellationToken) stopped command =
+        answerWithin TimeProvider.System stopped (execute token command) (fun () ->
+            reply (ClaimGrind.Application.Administration.Administration.Abandoned()))
