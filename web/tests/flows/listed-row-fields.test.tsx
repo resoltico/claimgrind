@@ -5,6 +5,7 @@ import { render, screen } from "../support/presentation-test-support";
 it("renders a supplied additional date without consulting business field declarations", () => {
   render(
     <DataTable
+      list="ROWS"
       view={{
         kind: "TABLE",
         sections: [],
@@ -30,6 +31,7 @@ it("renders a supplied additional date without consulting business field declara
 it("keeps headers for an empty page", () => {
   render(
     <DataTable
+      list="ROWS"
       view={{
         kind: "TABLE",
         sections: [],

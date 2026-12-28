@@ -60,7 +60,7 @@ export const NoticeView = ({ value }: { value: OutcomeNotice }) => {
           <span className="recovery-state" data-state="RECORDED">
             {p.text("label.recorded")}
           </span>
-          <TechnicalDetails>
+          <TechnicalDetails subject={`operation ${value.operationId}`}>
             <IdentifierValue value={value.operationId} />
             <CopyValue label={p.fieldLabel("operationId")} value={value.operationId} />
           </TechnicalDetails>

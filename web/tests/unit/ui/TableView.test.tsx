@@ -8,6 +8,7 @@ import { render, screen } from "../../support/presentation-test-support";
 it("renders supplied columns and cells without field knowledge", async () => {
   const rendered = render(
     <DataTable
+      list="ROWS"
       onAction={() => undefined}
       view={{
         kind: "TABLE",

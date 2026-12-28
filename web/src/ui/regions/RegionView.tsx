@@ -27,6 +27,11 @@ const RegionActions = ({
     compact
   />
 );
+/** A page can show the details of two documents, whose entries differ. */
+const detailsSubject = ({ role, content }: Region) =>
+  content.kind === "ENTRIES"
+    ? [role, ...content.entries.map((entry) => entry.key)].join(" ")
+    : role;
 export const RegionView = ({
   region,
   timeZone = "UTC",
@@ -58,7 +63,7 @@ export const RegionView = ({
   );
   if (region.role === "DETAILS") {
     return (
-      <TechnicalDetails className="screen-details">
+      <TechnicalDetails subject={detailsSubject(region)} className="screen-details">
         {body}
         {actions}
       </TechnicalDetails>

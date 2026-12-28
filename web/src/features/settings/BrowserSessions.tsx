@@ -1,5 +1,5 @@
 import { changeConsequence } from "../../protocol/delivery";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Ref, type RefObject } from "react";
 import {
   type Affordance,
   type HumanDocument,
@@ -43,6 +43,7 @@ import {
 import { operationId } from "../../operation/operationId";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
+import { restoreLostFocus } from "../../ui/dialog-focus";
 import { ScreenView } from "../../ui/ScreenView";
 
 type SessionAction = Extract<
@@ -52,12 +53,26 @@ type SessionAction = Extract<
       typeof apiEndpoints.terminateOwnSessions | typeof apiEndpoints.terminatePersonSessions;
   }
 >;
+/** What a command does to whom. It names no private fact, so an open dialog may keep it. */
+type Offer = Readonly<{
+  task: SessionAction["task"];
+  labelId: string;
+  /** The account whose sessions end, or null for the person's own. */
+  actorId: string | null;
+  available: boolean;
+}>;
+const sessionOffer = ({ task, labelId, blocked, binding: { request } }: SessionAction): Offer => ({
+  task,
+  labelId,
+  actorId: request.command === apiEndpoints.terminateOwnSessions ? null : request["input:actorId"],
+  available: blocked === null,
+});
 const sessionAction = (action: Affordance): action is SessionAction =>
   action.task === apiEndpoints.terminateOwnSessions ||
   action.task === apiEndpoints.terminatePersonSessions;
 const sendTermination = (
   ask: AskPrivately,
-  action: SessionAction,
+  offer: Offer,
   attempt: TerminationAttempt,
   mode: "cut" | "settle" | "retirement",
   signal: AbortSignal,
@@ -67,11 +82,11 @@ const sendTermination = (
     ...(mode === "settle" ? { "input:settleOnly": true } : {}),
     ...(mode === "retirement" ? { "input:confirmRetirement": true } : {}),
   };
-  return action.binding.request.command === apiEndpoints.terminateOwnSessions
+  return offer.actorId === null
     ? ask(apiEndpoints.terminateOwnSessions, input, signal, attempt.installationId)
     : ask(
         apiEndpoints.terminatePersonSessions,
-        { ...input, "input:actorId": action.binding.request["input:actorId"] },
+        { ...input, "input:actorId": offer.actorId },
         signal,
         attempt.installationId,
       );
@@ -157,14 +172,17 @@ const FeedbackView = ({
   );
 };
 type Props = {
-  actions: ReadonlyArray<Affordance>;
+  /** Null while no answer is shown. An open dialog waits for the next one. */
+  actions: ReadonlyArray<Affordance> | null;
   scope?: SessionTerminationScope | undefined;
   disabled?: boolean;
   onDisclosureRefused?: ((notice?: OpenNotice) => void) | undefined;
 };
 type ActionProps = {
-  action: SessionAction;
+  offer: Offer;
   scope: SessionTerminationScope;
+  /** The answer that offers the command is on the page. */
+  shown: boolean;
   disabled: boolean;
   onDisclosureRefused: Props["onDisclosureRefused"];
 };
@@ -323,7 +341,7 @@ const keepsAttempt = (feedback: Feedback, resume: boolean) =>
   feedback.kind === "unknown" || (resume && feedback.kind === "failed");
 
 const useTerminationRequest = (
-  action: SessionAction,
+  offer: Offer,
   key: string,
   onDisclosureRefused: Props["onDisclosureRefused"],
 ) => {
@@ -374,7 +392,7 @@ const useTerminationRequest = (
     };
     // Retirement uses the same action authority and ordering without issuing a cut.
     const confirmRetirement = async () => {
-      const answer = await sendTermination(ask, action, attempt, "retirement", controller.signal);
+      const answer = await sendTermination(ask, offer, attempt, "retirement", controller.signal);
       return (
         current() &&
         answer.read(
@@ -398,7 +416,7 @@ const useTerminationRequest = (
     }
     const answer: PrivateAnswer<Reply> = await sendTermination(
       ask,
-      action,
+      offer,
       attempt,
       resume ? "settle" : "cut",
       controller.signal,
@@ -420,12 +438,9 @@ const useTerminationRequest = (
   };
 };
 
-const useTermination = ({ action, scope, disabled, onDisclosureRefused }: ActionProps) => {
+const useTermination = ({ offer, scope, shown, disabled, onDisclosureRefused }: ActionProps) => {
   const { state: session } = useSessionContext();
-  const binding = action.binding.request;
-  const target =
-    binding.command === apiEndpoints.terminateOwnSessions ? "self" : binding["input:actorId"];
-  const lane = terminationScope(scope, target);
+  const lane = terminationScope(scope, offer.actorId ?? "self");
   const key = `${session.epoch}:${JSON.stringify(lane)}`;
   const [state, setState] = useState<{ key: string; phase: Phase }>({
     key,
@@ -447,11 +462,10 @@ const useTermination = ({ action, scope, disabled, onDisclosureRefused }: Action
   const outsideWindow = (attempt: TerminationAttempt) =>
     !expired(attempt) && expiredAt(attempt.id, currentScope.observedAt);
   const busy = phase.kind === "pending";
-  const ready = !disabled && !busy && action.blocked === null && recovery.kind === "available";
-  const send = useTerminationRequest(action, key, onDisclosureRefused);
+  const ready = shown && !disabled && !busy && offer.available && recovery.kind === "available";
+  const send = useTerminationRequest(offer, key, onDisclosureRefused);
   const kept = useKeptAnswer<Reply>();
-  // These commands are on the page only while the answer that offers them is shown.
-  const notice = useViewNotice(true);
+  const notice = useViewNotice(shown);
   const change = (next: Phase) => {
     setState({ key, phase: next });
   };
@@ -508,6 +522,7 @@ const useTermination = ({ action, scope, disabled, onDisclosureRefused }: Action
     result.observe();
   };
   return {
+    shown,
     recovered,
     other,
     expired,
@@ -590,7 +605,15 @@ const SavedTerminations = ({ model }: { model: TerminationModel }) => {
   );
 };
 
-const TerminationChoices = ({ model, label }: { model: TerminationModel; label: string }) => {
+const TerminationChoices = ({
+  model,
+  label,
+  startRef,
+}: {
+  model: TerminationModel;
+  label: string;
+  startRef: Ref<HTMLButtonElement>;
+}) => {
   const p = usePresentation();
   const { recovered, other, damaged, ready, unavailable, open } = model;
   const startsNew = recovered.length > 0 || other || damaged;
@@ -603,6 +626,7 @@ const TerminationChoices = ({ model, label }: { model: TerminationModel; label: 
       {damaged ? <p role="status">{p.text("ui.terminationRecoveryDamaged")}</p> : null}
       {unavailable ? <p role="alert">{p.text("ui.recoveryListingUnavailable")}</p> : null}
       <Button
+        ref={startRef}
         variant="secondary"
         isDisabled={!ready}
         onPress={() => {
@@ -650,18 +674,45 @@ const PreparationNotice = ({ phase }: { phase: Phase }) => {
   return problem === undefined ? null : <p role="alert">{p.text(problem)}</p>;
 };
 
+const TerminationMeaning = ({
+  model,
+  meaningId,
+}: {
+  model: TerminationModel;
+  meaningId: string;
+}) => {
+  const p = usePresentation();
+  const confirmation = confirmationFor(model.phase);
+  return (
+    <>
+      <p>
+        {confirmation?.resume === true
+          ? p.text("ui.resumeTerminationDescription")
+          : renderCatalogKey(p, meaningId)}
+      </p>
+      {confirmation?.resume === false && model.recovered.length > 0 ? (
+        <p>{p.text("ui.newTerminationDescription")}</p>
+      ) : null}
+      <PreparationNotice phase={model.phase} />
+      {model.shown ? null : <p role="status">{p.text("ui.loading")}</p>}
+    </>
+  );
+};
+
 const TerminationDialog = ({
   model,
   label,
   meaningId,
+  startRef,
 }: {
   model: TerminationModel;
   label: string;
   meaningId: string;
+  startRef: RefObject<HTMLButtonElement | null>;
 }) => {
   const p = usePresentation();
   const heading = useRef<HTMLElement | null>(null);
-  const { phase, busy, expired, ready, recovered, close, confirm } = model;
+  const { shown, phase, busy, expired, ready, close, confirm } = model;
   const feedback = phase.kind === "answered" ? phase.feedback : null;
   const confirmation = confirmationFor(phase);
   const settlement = confirmation?.resume === true;
@@ -678,6 +729,7 @@ const TerminationDialog = ({
   const onOpenChange = (open: boolean) => {
     if (!open && !busy) {
       close();
+      restoreLostFocus(() => startRef.current);
     }
   };
 
@@ -692,18 +744,12 @@ const TerminationDialog = ({
       isDismissable={!busy}
       onOpenChange={onOpenChange}
       footer={
-        <Button isDisabled={!enabled} onPress={commit}>
+        <Button isDisabled={shown && !enabled} isWaiting={!shown} onPress={commit}>
           {settlement ? p.text("ui.resumeTermination") : label}
         </Button>
       }
     >
-      <p>
-        {settlement ? p.text("ui.resumeTerminationDescription") : renderCatalogKey(p, meaningId)}
-      </p>
-      {confirmation?.resume === false && recovered.length > 0 ? (
-        <p>{p.text("ui.newTerminationDescription")}</p>
-      ) : null}
-      <PreparationNotice phase={phase} />
+      <TerminationMeaning model={model} meaningId={meaningId} />
       {feedback === null ? null : (
         <FeedbackView feedback={feedback} document={model.document} notice={model.notice} />
       )}
@@ -714,11 +760,12 @@ const TerminationDialog = ({
 const TerminationAction = (props: ActionProps) => {
   const model = useTermination(props);
   const p = usePresentation();
-  const definition = taskDefinitions.find((value) => value.id === props.action.task)!;
-  const label = renderCatalogKey(p, props.action.labelId);
+  const start = useRef<HTMLButtonElement>(null);
+  const definition = taskDefinitions.find((value) => value.id === props.offer.task)!;
+  const label = renderCatalogKey(p, props.offer.labelId);
   return (
     <>
-      <TerminationChoices model={model} label={label} />
+      {props.shown ? <TerminationChoices model={model} label={label} startRef={start} /> : null}
       {model.phase.kind === "answered" && model.phase.feedback.kind === "completed" ? (
         <FeedbackView
           feedback={model.phase.feedback}
@@ -726,7 +773,12 @@ const TerminationAction = (props: ActionProps) => {
           notice={model.notice}
         />
       ) : null}
-      <TerminationDialog model={model} label={label} meaningId={definition.meaningId} />
+      <TerminationDialog
+        model={model}
+        label={label}
+        meaningId={definition.meaningId}
+        startRef={start}
+      />
     </>
   );
 };
@@ -739,29 +791,35 @@ export const BrowserSessionCommands = ({
 }: Props) => {
   const requester = useRequesterDocument();
   const admitted = scope ?? requester?.subject.terminationScope;
-  return admitted === undefined ? null : (
-    <>
-      {actions.filter(sessionAction).map((action) => (
-        <TerminationAction
-          key={action.task}
-          action={action}
-          scope={admitted}
-          disabled={disabled}
-          onDisclosureRefused={onDisclosureRefused}
-        />
-      ))}
-    </>
-  );
+  const current =
+    actions === null || admitted === undefined
+      ? null
+      : { scope: admitted, offers: actions.filter(sessionAction).map(sessionOffer) };
+  const [kept, setKept] = useState(current);
+  if (current !== null && JSON.stringify(current) !== JSON.stringify(kept)) {
+    setKept(current);
+  }
+  const offered = current ?? kept;
+  return offered?.offers.map((offer) => (
+    <TerminationAction
+      key={offer.task}
+      offer={offer}
+      scope={offered.scope}
+      shown={current !== null}
+      disabled={disabled}
+      onDisclosureRefused={onDisclosureRefused}
+    />
+  ));
 };
 export const OwnBrowserSessions = () => {
   const supplied = useRequesterDocument();
   const context = useEndpoint(apiEndpoints.context, {}, supplied === null);
   const outcome = context.value?.outcome;
   const document = supplied ?? (outcome?.kind === "SUCCEEDED" ? outcome.document : null);
-  return document === null ? null : (
+  return (
     <BrowserSessionCommands
-      actions={document.actions}
-      scope={document.subject.kind === "REQUESTER" ? document.subject.terminationScope : undefined}
+      actions={document?.actions ?? null}
+      scope={document?.subject.kind === "REQUESTER" ? document.subject.terminationScope : undefined}
     />
   );
 };

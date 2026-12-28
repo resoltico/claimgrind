@@ -15,8 +15,10 @@ const Content = ({
   copyReferences,
   avatars,
   emptyId,
+  role,
   ...interaction
 }: RegionInteraction & {
+  role: Region["role"];
   content: RegionContent;
   timeZone: string;
   copy: boolean;
@@ -43,7 +45,15 @@ const Content = ({
       );
     }
     case "TABLE":
-      return <DataTable view={content} timeZone={timeZone} emptyId={emptyId} {...interaction} />;
+      return (
+        <DataTable
+          list={role}
+          view={content}
+          timeZone={timeZone}
+          emptyId={emptyId}
+          {...interaction}
+        />
+      );
     case "STAGES":
       return <Stepper content={content} timeZone={timeZone} {...interaction} />;
     case "CODES":
@@ -57,7 +67,15 @@ const Content = ({
         />
       );
     case "TIMELINE":
-      return <Timeline content={content} timeZone={timeZone} emptyId={emptyId} {...interaction} />;
+      return (
+        <Timeline
+          list={role}
+          content={content}
+          timeZone={timeZone}
+          emptyId={emptyId}
+          {...interaction}
+        />
+      );
   }
 };
 /** What a region says, without its frame and its actions. */
@@ -68,6 +86,7 @@ export const RegionBody = ({
   ...interaction
 }: RegionInteraction & { region: Region; timeZone: string; copyReferences?: boolean }) => (
   <Content
+    role={region.role}
     emptyId={region.emptyId}
     content={region.content}
     timeZone={timeZone}

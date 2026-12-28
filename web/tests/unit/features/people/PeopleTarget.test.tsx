@@ -244,7 +244,7 @@ const chosenOnSecond = async (
   );
   await act(() =>
     Promise.try(() => {
-      const [action] = f.target().actions;
+      const [action] = f.target().actions ?? [];
       f.target().begin(requireOperationAffordance(action));
     }),
   );

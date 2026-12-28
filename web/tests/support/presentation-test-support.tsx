@@ -11,6 +11,7 @@ import { activeRequester as requester } from "./human-requester.fixtures";
 import { SessionContext } from "../../src/session/SessionContext";
 import { EndpointProvider } from "../../src/hooks/EndpointProvider";
 import { screen, render as testingRender, type RenderOptions } from "@testing-library/react";
+import { DetailsProvider } from "../../src/ui/Details";
 import type { ReactElement, ReactNode } from "react";
 import { PresentationProvider } from "../../src/presentation/PresentationProvider";
 export { fireEvent, screen, waitFor } from "@testing-library/react";
@@ -69,7 +70,9 @@ export const TestProviders = ({ children }: { children: ReactNode }) => (
           <InlineNoteDraftProvider owner={testWorkspaceIdentity}>
             <RequesterContext value={requester}>
               <WorkspaceViewsContext value={testWorkspaceViews}>
-                <TestFeedback>{children}</TestFeedback>
+                <DetailsProvider>
+                  <TestFeedback>{children}</TestFeedback>
+                </DetailsProvider>
               </WorkspaceViewsContext>
             </RequesterContext>
           </InlineNoteDraftProvider>

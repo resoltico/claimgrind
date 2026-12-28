@@ -330,7 +330,8 @@ export const usePeopleTarget = (
     selectionCurrent,
     observe,
     offered: source?.actions.map((action) => action.task) ?? [],
-    actions: source === null ? [] : documentActions(source.document),
+    /** Null while no answer about the account is shown. */
+    actions: source === null ? null : documentActions(source.document),
     person: actorBound ? source.document : null,
     mode: targetMode(actorId, fixed, model),
   };

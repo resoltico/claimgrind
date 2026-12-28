@@ -50,6 +50,8 @@
 - Pages renew private facts before their 15 seconds end instead of blanking; a failed refresh keeps the rows until then and says so ([details](docs/web-ui.md#lifetime-of-private-views)).
 - A click no longer goes missing when the page checks access or renews what it shows between press and release ([details](docs/web-ui.md#lifetime-of-private-views)).
 - An open editor keeps its text, focus and step while access is checked ([details](docs/web-ui.md#lifetime-of-private-views)).
+- An open account, the details of an entry and the dialog that ends sessions also stay while access is checked, without their facts; a request to end sessions then finishes instead of being cancelled.
+- Someone who may not add notes to a case can still use the actions on its related cases that they are allowed.
 - An open review, comparison or receipt no longer leaves after 15 seconds; a review keeps the typed confirmation unless a fact in it changed.
 - Downloads, exports and uploads that take longer than a few seconds finish while the page checks access; one that ends without a file says so.
 - An open attachment preview stays while the case still offers it, and closes as soon as it does not ([details](docs/web-ui.md#lifetime-of-private-views)).

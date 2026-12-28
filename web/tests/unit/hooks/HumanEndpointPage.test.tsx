@@ -99,6 +99,8 @@ const Neighbour = ({ refresh }: { refresh: () => Promise<RefreshResult> }) => {
   }, [cache, refresh]);
   return null;
 };
+/** What the page showed after each render, and whether the cache then counted it as answered. */
+const rendered: { items: string; answered: boolean | undefined }[] = [];
 const Harness = ({ actorId }: { actorId: string }) => {
   const input = useCallback(
     (cursor: string | null) => ({
@@ -115,6 +117,9 @@ const Harness = ({ actorId }: { actorId: string }) => {
     current = page;
     endpoints = provided ?? undefined;
   }, [page, provided]);
+  useEffect(() => {
+    rendered.push({ items: page.items.join(","), answered: provided?.isAnswered() });
+  });
   return (
     <>
       <output data-testid="items">{page.items.join(",")}</output>
@@ -633,3 +638,28 @@ it.each([
     expect(screen.getByTestId("refresh").textContent).toBe(sample.failed);
   },
 );
+
+it("counts as unanswered from the invalidation of its page until the next answer", async () => {
+  const next = Promise.withResolvers<Response>();
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(response(reply("before")));
+  fetch.mockReturnValueOnce(next.promise);
+  vi.stubGlobal("fetch", fetch);
+  render(<Harness actorId={caseA} />);
+  await waitFor(() => {
+    expect(screen.getByTestId("items")).toHaveTextContent("before");
+  });
+  rendered.length = 0;
+  act(() => {
+    endpoints!.invalidate();
+  });
+  expect(rendered).toContainEqual({ items: "", answered: false });
+  expect(rendered).not.toContainEqual({ items: "", answered: true });
+  await act(async () => {
+    next.resolve(response(reply("after")));
+    await next.promise;
+  });
+  await waitFor(() => {
+    expect(endpoints!.isAnswered()).toBe(true);
+  });
+  expect(screen.getByTestId("items")).toHaveTextContent("after");
+});

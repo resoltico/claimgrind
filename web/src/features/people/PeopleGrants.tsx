@@ -59,6 +59,8 @@ const grantPage = (
 type GrantPage = NonNullable<ReturnType<typeof grantPage>>;
 type Props = {
   actorId: string;
+  /** The facts may be shown. Without that the dialog stays open and empty. */
+  available?: boolean;
   onBack: () => void;
   onDisclosureRefused: (notice?: OpenNotice) => void;
   onActor?: ((answer: PrivateAnswer<PersonDocument>) => void) | undefined;
@@ -87,6 +89,14 @@ const useActorGrants = (actorId: string, onDisclosureRefused: Props["onDisclosur
     undefined,
     continuationKey,
   );
+};
+const useShownGrants = (
+  actorId: string,
+  available: boolean,
+  onDisclosureRefused: Props["onDisclosureRefused"],
+) => {
+  const page = useActorGrants(actorId, onDisclosureRefused);
+  return available ? page : { ...page, page: null, view: null, loading: true };
 };
 const PersonContents = ({
   page,
@@ -211,8 +221,16 @@ const PersonTitle = ({ caption, timeZone }: { caption: Value | undefined; timeZo
     <PresentedValue value={caption} timeZone={timeZone} avatar />
   );
 };
+const SettingsVisit = () => {
+  const p = usePresentation();
+  const settings = useSettingsDetour();
+  return settings === null ? null : (
+    <IconButton icon="settings" label={p.text("ui.settings")} onPress={settings.visit} />
+  );
+};
 export const PeopleGrants = ({
   actorId,
+  available = true,
   onBack,
   onDisclosureRefused,
   onActor,
@@ -222,7 +240,7 @@ export const PeopleGrants = ({
 }: Props) => {
   const p = usePresentation();
   const settings = useSettingsDetour();
-  const page = useActorGrants(actorId, onDisclosureRefused);
+  const page = useShownGrants(actorId, available, onDisclosureRefused);
   const document = page.page?.document ?? null;
   const answer = page.page?.answer ?? null;
   useEffect(() => {
@@ -240,9 +258,7 @@ export const PeopleGrants = ({
       closeLabel={p.text("ui.close")}
       headerEnd={
         <div className="actions">
-          {settings === null ? null : (
-            <IconButton icon="settings" label={p.text("ui.settings")} onPress={settings.visit} />
-          )}
+          <SettingsVisit />
           <IconButton icon="close" label={p.text("ui.close")} onPress={onBack} />
         </div>
       }

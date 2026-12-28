@@ -320,6 +320,7 @@ const EntryChoiceRows = ({
     return rows.length === 0 ? null : (
       <div key={role} className="entry-choices">
         <DataTable
+          list={role}
           view={{ kind: "TABLE", columns: content.columns, rows }}
           timeZone={page.basis.timeZone}
           renderControls={(row) => {
@@ -767,10 +768,12 @@ export const RoutedContent = ({
   caseAuthoringAvailable = caseAvailable,
   caseNavigation,
   onFind,
+  ...access
 }: EditorCallbacks & {
   route: Route;
   refresh: number;
   peopleAvailable?: boolean;
+  unanswered?: boolean;
   caseAvailable?: boolean;
   caseAuthoringAvailable?: boolean;
   onFind?: ComponentProps<typeof CaseDetailType>["onFind"];
@@ -798,7 +801,9 @@ export const RoutedContent = ({
       if (route.actorId !== "" && !usableSelectionId(route.actorId)) {
         return <AccountSelectionRecovery />;
       }
-      return <PeoplePanel onLockChange={setLocked} disclosureAvailable={peopleAvailable} />;
+      return (
+        <PeoplePanel onLockChange={setLocked} disclosureAvailable={peopleAvailable} {...access} />
+      );
     default:
       return <AreaContent route={route} setLocked={setLocked} caseAvailable={caseAvailable} />;
   }

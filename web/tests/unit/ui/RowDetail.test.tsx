@@ -150,6 +150,7 @@ it("renders exact endpoint-supplied details and typed event arguments without a 
 it("keeps supplied historical contact and mixed role scope facts in generic row details", async () => {
   render(
     <DataTable
+      list="ROWS"
       view={{
         ...suppliedTable,
         rows: suppliedTable.rows.map((row) => ({
@@ -205,6 +206,7 @@ it("keeps supplied historical contact and mixed role scope facts in generic row 
 it("retains supplied page facts when the table has no rows", () => {
   const result = render(
     <DataTable
+      list="ROWS"
       view={{
         kind: "TABLE",
         columns: [],

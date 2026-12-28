@@ -114,6 +114,7 @@ const ContextStatus = ({
 };
 const SelectedActorGrants = ({
   actorId,
+  available,
   refused,
   onActor,
   open,
@@ -124,6 +125,7 @@ const SelectedActorGrants = ({
   open: boolean;
   actions: ReactNode;
   actorId: string | null;
+  available: boolean;
   refused: (notice?: OpenNotice) => void;
   onActor: (actor: PrivateAnswer<PersonDocument>) => void;
 }) =>
@@ -131,6 +133,7 @@ const SelectedActorGrants = ({
     <PeopleGrants
       key={actorId}
       actorId={actorId}
+      available={available}
       open={open}
       actions={actions}
       onRevoke={onRevoke}
@@ -148,6 +151,7 @@ const PeopleDirectory = ({
   selectedActorId,
   disclosure,
   available,
+  unanswered,
   onSelect,
   onActor,
   open,
@@ -162,29 +166,33 @@ const PeopleDirectory = ({
   selectedActorId: string | null;
   disclosure: Disclosure;
   available: boolean;
+  unanswered: boolean;
   onSelect: (id: string) => void;
   onActor: (actor: PrivateAnswer<PersonDocument>) => void;
 }) => {
-  if (!available) {
+  if (!available && !unanswered) {
     return null;
   }
   return (
     <>
       <SelectedActorGrants
         actorId={selectedActorId}
+        available={available}
         refused={disclosure.refused}
         onActor={onActor}
         open={open}
         actions={actions}
         onRevoke={onRevoke}
       />
-      <PeopleListing
-        titleId="people-title"
-        onSelect={onSelect}
-        onDisclosureRefused={disclosure.refused}
-        onDisclosureRestored={disclosure.restored}
-        search={search}
-      />
+      {available ? (
+        <PeopleListing
+          titleId="people-title"
+          onSelect={onSelect}
+          onDisclosureRefused={disclosure.refused}
+          onDisclosureRestored={disclosure.restored}
+          search={search}
+        />
+      ) : null}
     </>
   );
 };
@@ -295,6 +303,7 @@ const PeopleWorkspace = ({
   model,
   disclosure,
   disclosureAvailable,
+  unanswered,
   target,
   editor,
   before,
@@ -306,6 +315,7 @@ const PeopleWorkspace = ({
   model: OperationModel;
   disclosure: Disclosure;
   disclosureAvailable: boolean;
+  unanswered: boolean;
   target: PeopleTarget;
 }) => {
   const p = usePresentation();
@@ -405,6 +415,7 @@ const PeopleWorkspace = ({
             }}
             disclosure={disclosure}
             available={disclosureAvailable}
+            unanswered={unanswered}
             search={search}
             onSelect={setSelectedActorId}
             onActor={onActor}
@@ -448,6 +459,7 @@ type PeopleLayoutProps = {
   target: PeopleTarget;
   disclosure: Disclosure;
   disclosureAvailable: boolean;
+  unanswered: boolean;
   onClose: () => void;
 };
 const PeopleUnavailable = ({
@@ -493,6 +505,7 @@ const PeopleLayout = ({
   disclosure,
   onClose,
   disclosureAvailable,
+  unanswered,
   target,
   editor,
   search,
@@ -516,6 +529,7 @@ const PeopleLayout = ({
       model={model}
       disclosure={disclosure}
       disclosureAvailable={disclosureAvailable}
+      unanswered={unanswered}
       target={target}
       editor={editor}
       before={before}
@@ -543,6 +557,8 @@ const PeopleLayout = ({
 type PeoplePanelProps = {
   onLockChange: MutationLockChange;
   disclosureAvailable?: boolean;
+  /** Access is not known for the moment. The account that is open stays open without its facts. */
+  unanswered?: boolean;
 };
 const usePeopleActions = (
   model: OperationModel,
@@ -706,6 +722,7 @@ const PeopleEditorPanel = (props: PeoplePanelProps) => {
       }}
       onClose={navigation.close}
       disclosureAvailable={props.disclosureAvailable ?? true}
+      unanswered={props.unanswered ?? false}
     />
   );
 };

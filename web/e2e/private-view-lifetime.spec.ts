@@ -87,9 +87,10 @@ test("a delayed timer cannot keep private views visible past the foreground dead
     expect(afterFrames.retainedPreview).toBe(false);
     expect(await prepared.promise).toBe(true);
     await expect(page.locator("body")).not.toContainText(fact);
+    await expect(dialog.getByRole("status")).toHaveText("Loading…");
     release.resolve();
+    await expect(dialog).toContainText(fact);
     await expect(workspace).toContainText(fact);
-    await expect(dialog).toHaveCount(0);
     await expect(workspace.locator("iframe")).toHaveCount(0);
   } finally {
     release.resolve();

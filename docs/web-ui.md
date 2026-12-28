@@ -186,6 +186,10 @@ starts from a masked form, and hidden values reach neither a request, a message 
 draft. A request already under way goes on. While the name of a chosen person is hidden, the picker
 shows "Account" instead.
 
+An open account, the details of an entry and the dialog that ends sessions stay open in the same way, without
+their facts. The details of an entry close once the page has all its answers, or their failures, and nothing on it
+shows that entry any more. Only one source on a page fills the dialog.
+
 While masked, the page keeps the facts of an open editor in memory. They leave it when access is refused,
 to a view or to a request of the form itself, when the case is erased, and when the session ends or another requester signs in, also in a hidden page. What the
 person entered stays, and so does the text of a command that they already sent.

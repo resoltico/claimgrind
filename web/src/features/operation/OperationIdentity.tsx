@@ -22,7 +22,7 @@ export const OperationIdentity = ({
   const p = usePresentation();
   const regions = technicalRegions(view);
   return (
-    <TechnicalDetails className="screen-details">
+    <TechnicalDetails subject={`operation ${operationId}`} className="screen-details">
       {regions.length > 0 ? (
         regions.map((region) => (
           <RegionBody key={region.role} region={region} timeZone={timeZone} />

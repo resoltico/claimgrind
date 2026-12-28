@@ -99,7 +99,7 @@ const UnknownOperation = ({ model }: { model: OperationModel }) => {
           }}
         />
       </h2>
-      <TechnicalDetails>
+      <TechnicalDetails subject="operation">
         <OperationMetadata metadata={metadata} />
       </TechnicalDetails>
       {model.recoveryOnly ? null : <p>{p.text("ui.retryExactDescription")}</p>}

@@ -717,6 +717,7 @@ const AttachmentRows = ({
       : undefined;
   return (
     <DataTable
+      list="ATTACHMENTS"
       view={table}
       timeZone={zone}
       emptyId={emptyId ?? "empty.attachments"}

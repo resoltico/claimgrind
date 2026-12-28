@@ -103,11 +103,14 @@ export const AccessState = ({
   locked,
   onCheck,
   feedback,
+  unanswered,
 }: {
   requester: RequesterDocument;
   locked: boolean;
   onCheck: () => void;
   feedback: { message: OpenNotice | null; loading: boolean };
+  /** The page stands as the last answer left it, without its facts and controls. */
+  unanswered: boolean;
 }) => {
   const p = usePresentation();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -158,7 +161,7 @@ export const AccessState = ({
           {p.text("ui.accessState.check")}
         </Button>
         <BrowserSessionCommands
-          actions={requester.actions}
+          actions={unanswered ? null : requester.actions}
           scope={requester.subject.terminationScope}
           disabled={locked || feedback.loading}
         />

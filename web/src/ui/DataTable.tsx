@@ -1,4 +1,4 @@
-import { Fragment, useContext, useId, useState, type ReactNode } from "react";
+import { Fragment, useContext, useId, type ReactNode } from "react";
 import {
   sectionCountMessages,
   taskDefinitions,
@@ -17,7 +17,7 @@ import { ActionMenu } from "./ActionMenu";
 import { Button } from "./Button";
 import { ChipList, chipValues } from "./ChipList";
 import { chipTone } from "./Chip";
-import { Dialog } from "./Dialog";
+import { detailsOrigin, ListDetails, useDetails } from "./Details";
 import { EmptyState } from "./EmptyState";
 import { SectionsView } from "./SectionsView";
 import { SuppliedMessage } from "./SuppliedMessage";
@@ -32,6 +32,8 @@ type IndexedColumn = TableContent["columns"][number] & { index: number };
 type Column = IndexedColumn & { joined: ReadonlyArray<IndexedColumn> };
 type Value = RegionRow["values"][number];
 type TableProps = RegionInteraction & {
+  /** Tells this table from the others on the same page. */
+  list: string;
   view: TableContent;
   timeZone?: string;
   emptyId?: string | undefined;
@@ -202,6 +204,7 @@ const SecondaryCells = ({
 };
 
 const TableRowControls = ({
+  list,
   row,
   caption,
   recommendationCaption,
@@ -211,6 +214,7 @@ const TableRowControls = ({
   onAction,
   showDetails,
 }: RegionInteraction & {
+  list: string;
   row: RegionRow;
   caption: string;
   recommendationCaption: string;
@@ -256,7 +260,7 @@ const TableRowControls = ({
   }
   return (
     <td className="data-table-controls">
-      <div className="data-table-actions">
+      <div className="data-table-actions" {...detailsOrigin(list, row.key)}>
         {recommended === undefined || onAction === undefined ? null : (
           <Button
             id={primary}
@@ -296,7 +300,7 @@ const RowControls = (props: Parameters<typeof TableRowControls>[0]) =>
     <TableRowControls {...props} />
   ) : (
     <td className="data-table-controls">
-      <div className="data-table-actions">
+      <div className="data-table-actions" {...detailsOrigin(props.list, props.row.key)}>
         {props.renderControls(props.row, () => {
           props.showDetails(props.row.key);
         })}
@@ -305,6 +309,7 @@ const RowControls = (props: Parameters<typeof TableRowControls>[0]) =>
   );
 
 const DataRow = ({
+  list,
   row,
   columns,
   timeZone,
@@ -312,6 +317,7 @@ const DataRow = ({
   showDetails,
   ...interaction
 }: RegionInteraction & {
+  list: string;
   row: RegionRow;
   columns: ReadonlyArray<Column>;
   timeZone: string;
@@ -369,6 +375,7 @@ const DataRow = ({
       })}
       {controls ? (
         <RowControls
+          list={list}
           row={row}
           caption={caption}
           recommendationCaption={recommendationCaption}
@@ -404,6 +411,7 @@ const DataGridBody = ({
   );
 
 const DataGrid = ({
+  list,
   view,
   timeZone,
   showDetails,
@@ -431,6 +439,7 @@ const DataGrid = ({
   const renderRow = (row: RegionRow) => (
     <Fragment key={row.key}>
       <DataRow
+        list={list}
         row={row}
         columns={columns}
         timeZone={timeZone}
@@ -506,48 +515,21 @@ const DataGrid = ({
   );
 };
 
-const TableDetails = ({
-  row,
-  timeZone,
-  onClose,
-  actions,
-}: {
-  row: RegionRow | undefined;
-  timeZone: string;
-  onClose: () => void;
-  actions: TableProps["renderDetailActions"];
-}) => {
-  const p = usePresentation();
-  const detail = row?.detail;
-  return (
-    <Dialog
-      title={p.text("ui.viewDetails")}
-      closeLabel={p.text("ui.close")}
-      isOpen={detail !== undefined}
-      isDismissable
-      onOpenChange={(open) => {
-        if (!open) {
-          onClose();
-        }
-      }}
-    >
-      {row?.detail === undefined ? null : (
-        <>
-          {row.detail.summary === null ? null : (
-            <p>
-              <SuppliedMessage message={row.detail.summary} timeZone={timeZone} />
-            </p>
-          )}
-          <SectionsView sections={row.detail.highlights} timeZone={timeZone} />
-          <SectionsView sections={row.detail.sections} timeZone={timeZone} />
-          {actions?.(row)}
-        </>
+const RowDetails = ({ row, timeZone }: { row: RegionRow; timeZone: string }) =>
+  row.detail === undefined ? null : (
+    <>
+      {row.detail.summary === null ? null : (
+        <p>
+          <SuppliedMessage message={row.detail.summary} timeZone={timeZone} />
+        </p>
       )}
-    </Dialog>
+      <SectionsView sections={row.detail.highlights} timeZone={timeZone} />
+      <SectionsView sections={row.detail.sections} timeZone={timeZone} />
+    </>
   );
-};
 
 export const DataTable = ({
+  list,
   view,
   timeZone = "UTC",
   sectionLink,
@@ -556,15 +538,24 @@ export const DataTable = ({
   renderDetailActions,
   ...interaction
 }: TableProps) => {
-  const [detailKey, setDetailKey] = useState<string | null>(null);
-  const detailRow = view.rows.find((row) => row.key === detailKey);
+  const p = usePresentation();
+  const { open } = useDetails();
+  const showDetails = (key: string) => {
+    open(list, key, p.text("ui.viewDetails"));
+  };
   return (
     <>
       {view.meter === undefined ? null : <MoneyMeter meter={view.meter} timeZone={timeZone} />}
       {view.rows.length === 0 && emptyId !== undefined ? (
         <EmptyState messageId={emptyId} />
       ) : (
-        <DataGrid view={view} timeZone={timeZone} showDetails={setDetailKey} {...interaction} />
+        <DataGrid
+          list={list}
+          view={view}
+          timeZone={timeZone}
+          showDetails={showDetails}
+          {...interaction}
+        />
       )}
       {!showTableSections || view.sections === undefined ? null : (
         <SectionsView
@@ -574,14 +565,14 @@ export const DataTable = ({
           {...(sectionLink === undefined ? {} : { link: sectionLink })}
         />
       )}
-      <TableDetails
-        row={detailRow}
-        timeZone={timeZone}
-        onClose={() => {
-          setDetailKey(null);
-        }}
-        actions={renderDetailActions}
-      />
+      <ListDetails list={list} items={view.rows}>
+        {(row) => (
+          <>
+            <RowDetails row={row} timeZone={timeZone} />
+            {renderDetailActions?.(row)}
+          </>
+        )}
+      </ListDetails>
     </>
   );
 };

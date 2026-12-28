@@ -31,7 +31,7 @@ export const ActorActions = ({
   <fieldset className="actor-actions" disabled={busy}>
     <TaskControls
       compact
-      actions={target.actions.filter(isOperationAffordance)}
+      actions={(target.actions ?? []).filter(isOperationAffordance)}
       onAction={(action) => {
         if (isOperationAffordance(action)) {
           target.begin(action);

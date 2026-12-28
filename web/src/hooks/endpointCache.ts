@@ -238,10 +238,38 @@ export class EndpointCache {
   /** Every mounted view that shows private facts registers here; the oldest one ends the lease. */
   registerView = (view: PrivateView) => {
     this.views.add(view);
+    this.viewsChanged();
     return () => {
       this.views.delete(view);
+      this.viewsChanged();
     };
   };
+
+  private readonly viewListeners = new Set<() => void>();
+  /** Reports that views came or left, or got another answer. */
+  subscribeViews = (listener: () => void) => {
+    this.viewListeners.add(listener);
+    return () => {
+      this.viewListeners.delete(listener);
+    };
+  };
+  /** A view that keeps its answer itself calls this once it shows another one. */
+  viewsChanged = (): void => {
+    this.viewListeners.forEach((listener) => {
+      listener();
+    });
+  };
+  /**
+   * Whether every view on the page has its answer, a failure included: what the page does not show
+   * now is then not on its way either.
+   */
+  isAnswered = (): boolean =>
+    this.displayOpen &&
+    this.available() &&
+    [...this.views].every((view) => {
+      const answer = view.answer();
+      return view.refresh === null || (answer !== null && !this.masked.has(answer.sent));
+    });
 
   display = (): number => this.displayGeneration;
   admitsDisplay = (generation: number): boolean =>
@@ -608,6 +636,7 @@ export class EndpointCache {
     entry.listeners.forEach((listener) => {
       listener();
     });
+    this.viewsChanged();
   }
   fetch = (
     key: string,

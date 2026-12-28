@@ -133,8 +133,12 @@ const usePage = <R extends EndpointOutcome, T, P extends Page<T>>({
 }: PageReader<R, P>) => {
   /** Whose reads still count; null once the view is gone. */
   const activeOwner = useRef<string | null>(owner);
+  /** When the page on screen was requested. A shown failure has no facts. */
+  const answer = useRef<PrivateAnswer | null>(null);
   useLayoutEffect(() => {
     activeOwner.current = owner;
+    // It answered a read of the owner before. Nothing shows it any more.
+    answer.current = null;
     return () => {
       activeOwner.current = null;
     };
@@ -153,8 +157,6 @@ const usePage = <R extends EndpointOutcome, T, P extends Page<T>>({
   const previousPage = useRef<P | null>(null);
   const controller = useRef<AbortController | null>(null);
   const pending = useRef<{ cursor: string | null; task: Promise<void> } | null>(null);
-  /** When the page on screen was requested. A shown failure has no facts. */
-  const answer = useRef<PrivateAnswer | null>(null);
 
   const show = useCallback(
     (read: PlaceRead<R>, page: P | null) => {
@@ -509,6 +511,10 @@ export const useEndpointPage = <K extends ReaderEndpoint, T, P extends Page<T>>(
     approval,
   });
   useLayoutEffect(() => cache.registerView(view), [cache, view]);
+  useLayoutEffect(() => {
+    cache.viewsChanged();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Tells of each other answer that the view shows.
+  }, [cache, shown]);
   const presented = useMemo(() => presentShown(shown), [shown]);
   return {
     ...presented,
