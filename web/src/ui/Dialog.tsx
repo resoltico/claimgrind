@@ -16,7 +16,12 @@ import { Icon } from "./icons";
 import { Button } from "./Button";
 import { hasOwnFocus } from "./dialog-focus";
 
-export const InsideDialog = createContext(false);
+/** What was opened inside the dialog around this, if any. It outlives the facts, not the dialog. */
+export const InsideDialog = createContext<RefObject<Set<string>> | null>(null);
+const DialogMemory = ({ children }: { children: ReactNode }) => {
+  const opened = useRef(new Set<string>());
+  return <InsideDialog value={opened}>{children}</InsideDialog>;
+};
 
 type Props = {
   bodyRef?: (node: HTMLDivElement | null) => void;
@@ -131,7 +136,7 @@ export const Dialog = ({
       data-navigation-guard={navigationGuard === true ? "" : undefined}
     >
       {({ close }) => (
-        <InsideDialog value>
+        <DialogMemory>
           <div className="ui-dialog-header">
             <div className="ui-dialog-heading">
               <div className="ui-dialog-title-group">
@@ -179,7 +184,7 @@ export const Dialog = ({
             {footer}
           </DialogFooter>
           <InitialFocus title={titleRef} />
-        </InsideDialog>
+        </DialogMemory>
       )}
     </AriaDialog>
   );

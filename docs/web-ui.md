@@ -188,7 +188,8 @@ shows "Account" instead.
 
 An open account, the details of an entry and the dialog that ends sessions stay open in the same way, without
 their facts. The details of an entry close once the page has all its answers, or their failures, and nothing on it
-shows that entry any more. Only one source on a page fills the dialog.
+shows that entry any more. Only one source on a page fills the dialog. Technical details that were open
+inside a dialog are open again when its facts return, until the dialog closes.
 
 While masked, the page keeps the facts of an open editor in memory. They leave it when access is refused,
 to a view or to a request of the form itself, when the case is erased, and when the session ends or another requester signs in, also in a hidden page. What the

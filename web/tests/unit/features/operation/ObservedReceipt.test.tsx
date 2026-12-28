@@ -262,7 +262,9 @@ it.each([
           }),
       ),
     );
-    render(<InsideDialog value={inDialog}>{workspace()}</InsideDialog>);
+    render(
+      <InsideDialog value={inDialog ? { current: new Set() } : null}>{workspace()}</InsideDialog>,
+    );
     const invalidate = screen.getByText("Invalidate observations");
     fireEvent.click(screen.getByText("Retain accepted identity"));
     const opener = screen.getByText("Technical details");

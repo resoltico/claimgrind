@@ -1,3 +1,4 @@
+import { InlineDetails } from "../../ui/TechnicalDetails";
 import type { ReviewStep } from "../../operation/reviewStep";
 import { objectIdentity } from "../../utils/objectIdentity";
 import { SuppliedMessage } from "../../ui/SuppliedMessage";
@@ -273,10 +274,9 @@ const ReviewFacts = ({
       </p>
       <ScreenView view={review.document.screen} roles={["DETAILS"]} timeZone={basis.timeZone} />
       {review.presentation.changes.some((entry) => entry.prominence === "DETAIL") ? (
-        <details className="review-request">
-          <summary>{p.text("label.technicalDetails")}</summary>
+        <InlineDetails subject="review" className="review-request">
           <ReviewPresentation value={review.presentation} timeZone={basis.timeZone} technical />
-        </details>
+        </InlineDetails>
       ) : null}
       <p className="review-advisory">{p.text("ui.unchangedUntilSubmit")}</p>
     </>

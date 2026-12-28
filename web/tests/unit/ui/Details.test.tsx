@@ -22,6 +22,50 @@ it("closes when its source leaves a page that waits for no answer", async () => 
   });
 });
 
+/** A view of the page that has no answer, so that the dialog waits for its source. */
+const Pending = () => {
+  const cache = useEndpointCache()!;
+  useLayoutEffect(
+    () =>
+      cache.registerView({
+        key: "pending",
+        leads: false,
+        answer: () => null,
+        refresh: () => Promise.resolve({ kind: "RENEWED" }),
+      }),
+    [cache],
+  );
+  return null;
+};
+
+it("keeps what was opened inside it while its facts are away, until it closes", async () => {
+  const source = (
+    <TechnicalDetails subject="operation">
+      <TechnicalDetails subject="identity">inner</TechnicalDetails>
+      <TechnicalDetails subject="other">another</TechnicalDetails>
+    </TechnicalDetails>
+  );
+  const view = render(source);
+  const dialog = await opened();
+  const inside = (dialogNow: HTMLElement) =>
+    [...dialogNow.querySelectorAll("details")].map((details) => details.open);
+  expect(inside(dialog)).toEqual([false, false]);
+  await userEvent.click(dialog.querySelector("summary")!);
+  expect(inside(dialog)).toEqual([true, false]);
+  view.rerender(<Pending />);
+  expect(dialog).not.toHaveTextContent("inner");
+  view.rerender(source);
+  await waitFor(() => {
+    expect(inside(dialog)).toEqual([true, false]);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => {
+    expect(dialog.isConnected).toBe(false);
+  });
+  expect(inside(await opened())).toEqual([false, false]);
+});
+
 it("waits for its source while a view has no answer, and closes when the answer lacks it", async () => {
   let answer: ReturnType<PrivateView["answer"]> = null;
   let answered = () => undefined as void;

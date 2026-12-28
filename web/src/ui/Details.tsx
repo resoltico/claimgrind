@@ -10,6 +10,7 @@ import {
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { useEndpointCache } from "../hooks/EndpointProvider";
@@ -19,9 +20,10 @@ import { Dialog, InsideDialog } from "./Dialog";
 import { restoreLostFocus } from "./dialog-focus";
 
 type Opened = Readonly<{ list: string; item: string; title: string; path: string }>;
+type Outlet = Readonly<{ element: HTMLElement; inside: RefObject<Set<string>> | null }>;
 type DetailsDialog = Readonly<{
   opened: Opened | null;
-  outlet: HTMLElement | null;
+  outlet: Outlet | null;
   /** The one source on the page whose details the dialog shows. */
   source: string | null;
   open: (list: string, item: string, title: string, source?: string) => void;
@@ -65,6 +67,18 @@ const Awaited = ({ isFilled, onGone }: { isFilled: () => boolean; onGone: () => 
   return <p role="status">{p.text("ui.loading")}</p>;
 };
 
+/** Where the source on the page puts its details, with the memory of the dialog around them. */
+const DetailsOutlet = ({ onReady }: { onReady: (outlet: Outlet | null) => void }) => {
+  const inside = useContext(InsideDialog);
+  const attach = useCallback(
+    (element: HTMLElement | null) => {
+      onReady(element === null ? null : { element, inside });
+    },
+    [onReady, inside],
+  );
+  return <div ref={attach} />;
+};
+
 /**
  * Owns the dialog with the details of something on the page. A mask takes the facts from the page
  * and with them the row that was opened, but the dialog stays and shows them again once they return.
@@ -74,7 +88,7 @@ export const DetailsProvider = ({ children }: { children: ReactNode }) => {
   const cache = useEndpointCache();
   const path = useSyncExternalStore(subscribeRoute, routeSnapshot);
   const [chosen, setChosen] = useState<Opened | null>(null);
-  const [outlet, setOutlet] = useState<HTMLElement | null>(null);
+  const [outlet, setOutlet] = useState<Outlet | null>(null);
   const [source, setSource] = useState<string | null>(null);
   /** The source that has the dialog, and the one whose control opened it, while that is there. */
   const filling = useRef<{ by: string | null; openedFrom: string | null }>({
@@ -122,7 +136,7 @@ export const DetailsProvider = ({ children }: { children: ReactNode }) => {
           }
         }}
       >
-        <div ref={setOutlet} />
+        <DetailsOutlet onReady={setOutlet} />
         {source === null ? <Awaited isFilled={isFilled} onGone={close} /> : null}
       </Dialog>
     </DetailsContext>
@@ -159,5 +173,8 @@ export const ListDetails = <T extends { readonly key: string }>({
   useLayoutEffect(() => (found ? fill(id) : undefined), [found, fill, id]);
   return item === undefined || shown !== id || outlet === null
     ? null
-    : createPortal(<InsideDialog value>{children(item)}</InsideDialog>, outlet);
+    : createPortal(
+        <InsideDialog value={outlet.inside}>{children(item)}</InsideDialog>,
+        outlet.element,
+      );
 };
