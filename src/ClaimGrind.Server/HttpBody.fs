@@ -126,7 +126,7 @@ module HttpBody =
                 HttpProtocol.IsHttp2 context.Request.Protocol
                 && not context.RequestAborted.IsCancellationRequested
             then
-                let bodies = context.RequestServices.GetRequiredService<RefusedBodies>()
+                let bodies = context.RequestServices.GetRequiredService<RefusedBodies<string>>()
 
                 match
                     bodies.TryAcquire(ClientAddress.partition context.Connection.RemoteIpAddress)
@@ -151,6 +151,44 @@ module HttpBody =
                     with
                     | :? OperationCanceledException
                     | :? IOException -> ()
+        }
+
+    /// Receives and discards the rest of a transfer that the writer refused part-way, after its reply is
+    /// written. The front passes a reply on only once it has sent the whole body, and Kestrel receives
+    /// what a handler leaves for a few seconds only; a slower client would lose the reason.
+    ///
+    /// The transfer's own deadline ends this, and one more maximum body bounds one without a declared
+    /// length. The caller has given back its transfer place; the request keeps its ingress slot, its
+    /// principal's request slot and one of the refused bodies' own places. Without such a place the
+    /// connection ends as Kestrel ends it.
+    let internal receiveRefusedTransfer
+        (principal: PrincipalKey)
+        (maximum: int)
+        (context: HttpContext)
+        (deadline: CancellationToken)
+        =
+        task {
+            let bodies =
+                context.RequestServices.GetRequiredService<RefusedBodies<PrincipalKey>>()
+
+            match bodies.TryAcquire principal with
+            | None -> ()
+            | Some lease ->
+                use _lease = lease
+
+                try
+                    do! context.Response.Body.FlushAsync deadline
+                    let buffer = Array.zeroCreate<byte> 8192
+                    let mutable remaining = maximum
+                    let mutable more = true
+
+                    while more && remaining > 0 do
+                        let! count = context.Request.Body.ReadAsync(Memory<byte> buffer, deadline)
+                        more <- count > 0
+                        remaining <- remaining - count
+                with
+                | :? OperationCanceledException
+                | :? IOException -> ()
         }
 
     let readRequest limit (context: HttpContext) =

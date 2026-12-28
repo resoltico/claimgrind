@@ -103,6 +103,25 @@ type private DeferredBody(release: Task, bytes: byte array) =
             }
         )
 
+/// A client that sends the first bytes at once and the end only when released.
+type private PausingBody(first: byte array, release: Task) =
+    inherit MemoryStream(first)
+    override _.CanSeek = false
+
+    override this.ReadAsync(buffer: byte array, offset, count, token) =
+        this.ReadAsync(Memory<byte>(buffer, offset, count), token).AsTask()
+
+    override this.ReadAsync(buffer: Memory<byte>, token) =
+        ValueTask<int>(
+            task {
+                match this.Read buffer.Span with
+                | 0 ->
+                    do! release.WaitAsync token
+                    return 0
+                | count -> return count
+            }
+        )
+
 let private parse (value: string) token =
     task {
         use body = new ChunkedBody(Encoding.UTF8.GetBytes value)
@@ -777,6 +796,75 @@ let private authenticatedTransferLimit () =
         let! secondAborted = waitingSecond
         Expect.isTrue secondAborted "The second blocked client also cancels"
         do! waitForSlot secondKey true
+    }
+
+let private refusedSlowUpload () =
+    task {
+        use host = new TestServerFixture.Host(true)
+        let! first = browserTransfer host "refused-slow-first"
+        let! second = browserTransfer host "refused-slow-second"
+        let! other = browserTransfer host "refused-slow-other"
+        let server = host.Services.GetRequiredService<IServer>() :?> TestServer
+        let wait = TimeSpan.FromSeconds 5.
+
+        let released =
+            TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
+
+        let invalid =
+            part "wrong" "manifest.json" "application/json" "" "{}"
+            |> Encoding.ASCII.GetBytes
+
+        /// The refusal's status, and its text once the exchange has ended.
+        let refuse browser =
+            task {
+                let! context =
+                    (directUpload
+                        server
+                        browser
+                        (new PausingBody(invalid, released.Task))
+                        ignore
+                        CancellationToken.None)
+                        .WaitAsync
+                        wait
+
+                Expect.equal context.Response.StatusCode 400 "The refusal precedes the body's end"
+
+                return
+                    task {
+                        use reader = new StreamReader(context.Response.Body)
+                        return! reader.ReadToEndAsync()
+                    }
+            }
+
+        try
+            let! refusedFirst = refuse first
+            let! refusedSecond = refuse second
+            // Two transfers are the whole process's places, and one is all that a person has.
+            let! refusedOther = refuse other
+            let received = ResizeArray [ refusedFirst; refusedSecond; refusedOther ]
+
+            for _ in 2 .. AdmissionPolicy.refusedBodiesPerOwner do
+                let! again = refuse first
+                received.Add again
+
+            let! beyond = refuse first
+            let! reply = beyond.WaitAsync wait
+            Expect.stringContains reply "INPUT_INVALID" "A person's further refusal ends at once"
+
+            for exchange in received do
+                Expect.isFalse exchange.IsCompleted "The service still receives this body"
+
+            released.TrySetResult() |> ignore
+
+            for exchange in received do
+                let! reply = exchange.WaitAsync wait
+                Expect.stringContains reply "INPUT_INVALID" "The reason"
+
+            let! after = refuse first
+            let! _ = after.WaitAsync wait
+            Expect.isEmpty host.HandlerStub.Calls "No refused upload was dispatched"
+        finally
+            released.TrySetResult() |> ignore
     }
 
 let private oversizedUnread () =
@@ -1871,6 +1959,9 @@ let tests =
             testCaseTask
                 "two authenticated uploads exclude a third until cancellation"
                 authenticatedTransferLimit
+            testCaseTask
+                "a refused upload that is still arriving takes no transfer place"
+                refusedSlowUpload
             testCaseTask "delivers exact bytes with complete-object HTTP headers" delivery
             testCaseTask
                 "ephemeral HTTPS Kestrel admits exact-max chunked payload and rejects over limits"

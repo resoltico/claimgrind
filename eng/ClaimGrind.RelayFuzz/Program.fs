@@ -184,7 +184,7 @@ let private host configure (pipeline: WebApplication -> unit) =
     task {
         let builder = WebApplication.CreateBuilder()
         builder.Logging.ClearProviders() |> ignore
-        builder.Services.AddSingleton<RefusedBodies>() |> ignore
+        builder.Services.AddSingleton<RefusedBodies<string>>() |> ignore
 
         builder.WebHost.ConfigureKestrel(Action<KestrelServerOptions> configure)
         |> ignore

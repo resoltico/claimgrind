@@ -274,6 +274,14 @@ module internal AttachmentRoutes =
                                         deadline.Token.ThrowIfCancellationRequested()
 
                                     do! send (RouteSupport.hostFailure context reason)
+                                    lease.Dispose()
+
+                                    do!
+                                        HttpBody.receiveRefusedTransfer
+                                            identity
+                                            (AttachmentTransport.maximumUploadBytes manifestLimit)
+                                            context
+                                            deadline.Token
                                 | Ok input ->
                                     deadline.Token.ThrowIfCancellationRequested()
 

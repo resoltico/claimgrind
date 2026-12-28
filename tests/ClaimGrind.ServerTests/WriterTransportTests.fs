@@ -87,6 +87,10 @@ let private refusing = Collections.Concurrent.ConcurrentDictionary<string, unit>
 
 /// An upload the writer refuses from its headers, refuses part-way through the body or accepts
 /// whole, through the production limits and refusals. `wait` delays it by that many milliseconds.
+let private uploader =
+    PrincipalKey.human "https://identity.example/" "synthetic-uploader"
+    |> Result.defaultWith (string >> failtest)
+
 let private refusableUpload (context: HttpContext) =
     task {
         let connection = context.Connection.Id
@@ -112,18 +116,27 @@ let private refusableUpload (context: HttpContext) =
                 do! context.Request.Body.ReadExactlyAsync(Memory(Array.zeroCreate<byte> 4096))
             }
 
+        let refusePartWay reason =
+            task {
+                do! started ()
+                do! refuse reason
+
+                do!
+                    HttpBody.receiveRefusedTransfer
+                        uploader
+                        (AttachmentTransport.maximumUploadBytes Limits.MaximumRequestBytes)
+                        context
+                        context.RequestAborted
+            }
+
         match string context.Request.Query["refuse"] with
         | "headers" ->
             if context.Request.ContentLength.GetValueOrDefault() > 1024L then
                 refusing[connection] <- ()
 
             do! refuse HostFailureReason.ContractMismatch
-        | "invalid" ->
-            do! started ()
-            do! refuse HostFailureReason.InputInvalid
-        | "large" ->
-            do! started ()
-            do! refuse HostFailureReason.BodyTooLarge
+        | "invalid" -> do! refusePartWay HostFailureReason.InputInvalid
+        | "large" -> do! refusePartWay HostFailureReason.BodyTooLarge
         | _ ->
             HttpBody.setTransportLimit
                 (AttachmentTransport.maximumUploadBytes Limits.MaximumRequestBytes)
@@ -144,6 +157,7 @@ let private startWriter
     task {
         let builder = WebApplication.CreateBuilder()
         builder.Logging.ClearProviders() |> ignore
+        builder.Services.AddSingleton<RefusedBodies<PrincipalKey>>() |> ignore
 
         builder.WebHost.ConfigureKestrel(fun options ->
             options.Limits.MaxRequestHeadersTotalSize <- WriterTransport.writerHeaderBytes
@@ -304,7 +318,7 @@ let private startFrontWithin
 
         builder.Services.AddSingleton<DynamicIngress>() |> ignore
         builder.Services.AddSingleton<ClientRequests>() |> ignore
-        builder.Services.AddSingleton<RefusedBodies>() |> ignore
+        builder.Services.AddSingleton<RefusedBodies<string>>() |> ignore
         let application = builder.Build()
         let client = new WriterTransport.Client(socket)
 
@@ -1061,10 +1075,7 @@ let private refusalsLeaveSlots =
                     let held = sending ()
                     Expect.equal (List.sum held) AdmissionPolicy.refusedBodies "In the process"
 
-                    Expect.equal
-                        (List.max held)
-                        AdmissionPolicy.refusedBodiesPerClient
-                        "Per client"
+                    Expect.equal (List.max held) AdmissionPolicy.refusedBodiesPerOwner "Per client"
 
                     for uploads in connections do
                         uploads.Dispose()
@@ -1132,6 +1143,7 @@ let private refusedPartWay =
     }
 
 /// The writer refuses after the first bytes, while the front still waits for the client's next ones.
+/// The pause is longer than Kestrel's own wait for the rest of a body that a handler leaves.
 let private refusedWhilePausing =
     testTask "an upload refused while its client pauses keeps its reason and fails nothing" {
         use log = new StringWriter()
@@ -1145,7 +1157,7 @@ let private refusedWhilePausing =
                             AttachmentTransport.uploadPath + "?refuse=invalid",
                             Version = HttpVersion.Version20,
                             VersionPolicy = HttpVersionPolicy.RequestVersionExact,
-                            Content = new HalvedBody(20_000_000, Task.Delay 1000)
+                            Content = new HalvedBody(20_000_000, Task.Delay 7000)
                         )
 
                     use! response = http.SendAsync request

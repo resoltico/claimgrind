@@ -16,10 +16,10 @@ module internal AdmissionPolicy =
     let perClient = 32
     /// How long the front lets a refused request go on sending its body after the reply.
     let refusedBodyWait = TimeSpan.FromSeconds 2.
-    /// Such requests in the process and from one client. Each holds an ingress slot, so without a bound
-    /// of their own a few clients could fill every slot with refusals.
+    /// Such requests in the process, and from one client or principal. Each holds an ingress slot, so
+    /// without a bound of their own a few of them could fill every slot with refusals.
     let refusedBodies = 32
-    let refusedBodiesPerClient = 4
+    let refusedBodiesPerOwner = 4
     let inFlightPerPrincipal = 16
     let cookieAuthentication = 2
     let authenticationQueueWait = TimeSpan.FromSeconds 2.
@@ -270,33 +270,34 @@ type internal ClientRequests() =
     /// Clients holding at least one slot.
     member _.Clients = lock sync (fun () -> counts.Count)
 
-/// Refused requests whose body the front still receives, within a bound of their own.
-type internal RefusedBodies() =
+/// Refused requests whose body is still received, within a bound of their own. The front counts them by
+/// client, and the writer by principal.
+type internal RefusedBodies<'Owner when 'Owner: comparison>() =
     let sync = obj ()
-    let mutable counts: Map<string, int> = Map.empty
+    let mutable counts: Map<'Owner, int> = Map.empty
 
-    member _.TryAcquire(client: string) =
+    member _.TryAcquire(owner: 'Owner) =
         let accepted =
             lock sync (fun () ->
-                let count = Map.tryFind client counts |> Option.defaultValue 0
+                let count = Map.tryFind owner counts |> Option.defaultValue 0
 
                 if
-                    count = AdmissionPolicy.refusedBodiesPerClient
+                    count = AdmissionPolicy.refusedBodiesPerOwner
                     || (counts |> Map.fold (fun total _ held -> total + held) 0) =
                         AdmissionPolicy.refusedBodies
                 then
                     false
                 else
-                    counts <- Map.add client (count + 1) counts
+                    counts <- Map.add owner (count + 1) counts
                     true)
 
         if accepted then
             Some(
                 AdmissionLease.once (fun () ->
                     lock sync (fun () ->
-                        match counts[client] with
-                        | 1 -> counts <- Map.remove client counts
-                        | count -> counts <- Map.add client (count - 1) counts))
+                        match counts[owner] with
+                        | 1 -> counts <- Map.remove owner counts
+                        | count -> counts <- Map.add owner (count - 1) counts))
             )
         else
             None

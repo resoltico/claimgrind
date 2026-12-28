@@ -76,9 +76,12 @@ Send `Expect: 100-continue` with an attachment upload over HTTP/1.1, and send th
 host answers 100: a client that is still sending when a refusal closes the connection can lose the
 reply. HTTP/2 needs no such header. After a refusal the host still receives and discards an HTTP/2
 body for up to two seconds, for a limited number of refusals at once ([request
-admission](operating.md#request-admission)). A client whose body proves invalid part-way, or during
-a shutdown, gets `INTERNAL` with `STARTED_UNCONFIRMED` instead of the reason if it needs more than
-about five seconds to send the rest; look the operation up before you repeat it.
+admission](operating.md#request-admission)). When an attachment upload proves invalid part-way, the
+host receives and discards the rest, at most until the transfer's deadline, and the client then gets
+the reason. In three cases a client that needs more than about five seconds to send the rest still
+gets `INTERNAL` with `STARTED_UNCONFIRMED` instead: during a shutdown, when any other body proves
+invalid part-way, and beyond the number of such uploads that the host receives at once, four for one
+principal and 32 in all. Look the operation up before you repeat it.
 
 Actor API `INPUT_INVALID` replies can carry a `problem` with a closed reason. A `HEADER` problem
 names the declared header. A `BODY` problem supplies a JSON pointer, with the empty pointer denoting
