@@ -801,9 +801,22 @@ let private authenticatedTransferLimit () =
 let private refusedSlowUpload () =
     task {
         use host = new TestServerFixture.Host(true)
-        let! first = browserTransfer host "refused-slow-first"
-        let! second = browserTransfer host "refused-slow-second"
-        let! other = browserTransfer host "refused-slow-other"
+        let admission = host.Services.GetRequiredService<AttachmentTransferAdmission>()
+
+        let signedIn subject =
+            task {
+                let! browser = browserTransfer host subject
+
+                let key =
+                    PrincipalKey.human TestServerFixture.oidc.Issuer.AbsoluteUri subject
+                    |> Result.defaultWith (string >> failtest)
+
+                return key, browser
+            }
+
+        let! first = signedIn "refused-slow-first"
+        let! second = signedIn "refused-slow-second"
+        let! other = signedIn "refused-slow-other"
         let server = host.Services.GetRequiredService<IServer>() :?> TestServer
         let wait = TimeSpan.FromSeconds 5.
 
@@ -815,19 +828,32 @@ let private refusedSlowUpload () =
             |> Encoding.ASCII.GetBytes
 
         /// The refusal's status, and its text once the exchange has ended.
-        let refuse browser =
+        let refuse (key, browser) =
             task {
+                let mutable freeBeforeReply = false
+
+                let observeStart (request: HttpRequest) =
+                    request.HttpContext.Response.OnStarting(fun () ->
+                        match admission.TryAcquire key with
+                        | Some place ->
+                            place.Dispose()
+                            freeBeforeReply <- true
+                        | None -> ()
+
+                        Task.CompletedTask)
+
                 let! context =
                     (directUpload
                         server
                         browser
                         (new PausingBody(invalid, released.Task))
-                        ignore
+                        observeStart
                         CancellationToken.None)
                         .WaitAsync
                         wait
 
                 Expect.equal context.Response.StatusCode 400 "The refusal precedes the body's end"
+                Expect.isTrue freeBeforeReply "The transfer place is free before the reply starts"
 
                 return
                     task {

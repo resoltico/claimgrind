@@ -273,8 +273,9 @@ module internal AttachmentRoutes =
                                     if reason <> HostFailureReason.RuntimeStopping then
                                         deadline.Token.ThrowIfCancellationRequested()
 
-                                    do! send (RouteSupport.hostFailure context reason)
+                                    // Before the reply: whoever reads it may send the next transfer at once.
                                     lease.Dispose()
+                                    do! send (RouteSupport.hostFailure context reason)
 
                                     do!
                                         HttpBody.receiveRefusedTransfer
