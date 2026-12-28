@@ -106,6 +106,12 @@ type private DeferredBody(release: Task, bytes: byte array) =
 /// A client that sends the first bytes at once and the end only when released.
 type private PausingBody(first: byte array, release: Task) =
     inherit MemoryStream(first)
+
+    let awaited =
+        TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
+
+    /// Ends once the service waits for the bytes after the first ones.
+    member _.Awaited = awaited.Task
     override _.CanSeek = false
 
     override this.ReadAsync(buffer: byte array, offset, count, token) =
@@ -116,6 +122,7 @@ type private PausingBody(first: byte array, release: Task) =
             task {
                 match this.Read buffer.Span with
                 | 0 ->
+                    awaited.TrySetResult() |> ignore
                     do! release.WaitAsync token
                     return 0
                 | count -> return count
@@ -827,10 +834,11 @@ let private refusedSlowUpload () =
             part "wrong" "manifest.json" "application/json" "" "{}"
             |> Encoding.ASCII.GetBytes
 
-        /// The refusal's status, and its text once the exchange has ended.
+        /// Checks the refusal's status, and gives its body and its text once the exchange has ended.
         let refuse (key, browser) =
             task {
                 let mutable freeBeforeReply = false
+                let body = new PausingBody(invalid, released.Task)
 
                 let observeStart (request: HttpRequest) =
                     request.HttpContext.Response.OnStarting(fun () ->
@@ -843,37 +851,42 @@ let private refusedSlowUpload () =
                         Task.CompletedTask)
 
                 let! context =
-                    (directUpload
-                        server
-                        browser
-                        (new PausingBody(invalid, released.Task))
-                        observeStart
-                        CancellationToken.None)
-                        .WaitAsync
+                    (directUpload server browser body observeStart CancellationToken.None).WaitAsync
                         wait
 
                 Expect.equal context.Response.StatusCode 400 "The refusal precedes the body's end"
                 Expect.isTrue freeBeforeReply "The transfer place is free before the reply starts"
 
-                return
+                let text =
                     task {
                         use reader = new StreamReader(context.Response.Body)
                         return! reader.ReadToEndAsync()
                     }
+
+                return body, text
+            }
+
+        /// A refusal whose body the service still receives. It takes the place for that after its
+        /// reply, so the next upload could otherwise take it first.
+        let refuseReceiving browser =
+            task {
+                let! body, text = refuse browser
+                do! body.Awaited.WaitAsync wait
+                return text
             }
 
         try
-            let! refusedFirst = refuse first
-            let! refusedSecond = refuse second
+            let! refusedFirst = refuseReceiving first
+            let! refusedSecond = refuseReceiving second
             // Two transfers are the whole process's places, and one is all that a person has.
-            let! refusedOther = refuse other
+            let! refusedOther = refuseReceiving other
             let received = ResizeArray [ refusedFirst; refusedSecond; refusedOther ]
 
             for _ in 2 .. AdmissionPolicy.refusedBodiesPerOwner do
-                let! again = refuse first
+                let! again = refuseReceiving first
                 received.Add again
 
-            let! beyond = refuse first
+            let! _, beyond = refuse first
             let! reply = beyond.WaitAsync wait
             Expect.stringContains reply "INPUT_INVALID" "A person's further refusal ends at once"
 
@@ -886,7 +899,7 @@ let private refusedSlowUpload () =
                 let! reply = exchange.WaitAsync wait
                 Expect.stringContains reply "INPUT_INVALID" "The reason"
 
-            let! after = refuse first
+            let! _, after = refuse first
             let! _ = after.WaitAsync wait
             Expect.isEmpty host.HandlerStub.Calls "No refused upload was dispatched"
         finally
