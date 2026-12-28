@@ -1,32 +1,26 @@
 // @vitest-environment node
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-import { spawnSync } from "node:child_process";
 import { expect, it } from "vitest";
 
-const evaluate = (expression: string): unknown => {
-  const module = pathToFileURL(resolve("scripts/private-facts.mjs")).href;
-  const result = spawnSync(
-    process.execPath,
-    [
-      "--input-type=module",
-      "-e",
-      `import * as check from ${JSON.stringify(module)}; process.stdout.write(JSON.stringify(${expression}));`,
-    ],
-    { encoding: "utf8" },
-  );
-  expect(result.status, result.stderr).toBe(0);
-  return JSON.parse(result.stdout);
+// The script belongs to another TypeScript project, so its types are stated here.
+const script = pathToFileURL(resolve("scripts/private-facts.mjs")).href;
+const { missingReactNames, privateFactFindings } = (await import(script)) as {
+  missingReactNames: (types: string, repeated: string) => string[];
+  privateFactFindings: (
+    output: string,
+    read: (path: string) => string,
+    holders: Record<string, Record<string, string>>,
+  ) => string[];
 };
+
 const source = `const Page = () => {
   const [opened, setOpened] = useState<Document | null>(null);
   const [copied, setCopied] = useState<Document | null>(null);
 };`;
 const refusal = (line: number) => `src/Page.tsx(${line},31): error TS2554: Expected 2 arguments.`;
 const findings = (output: string[], holders: Record<string, Record<string, string>>) =>
-  evaluate(
-    `check.privateFactFindings(${JSON.stringify(output.join("\n"))}, () => ${JSON.stringify(source)}, ${JSON.stringify(holders)})`,
-  ) as string[];
+  privateFactFindings(output.join("\n"), () => source, holders);
 const opened = { "src/Page.tsx": { opened: "It has a reason." } };
 
 it("admits a declared holder", () => {
@@ -63,9 +57,7 @@ it.each([
     function useState<S>(): S;
 }
 `;
-  const found = evaluate(
-    `check.missingReactNames(${JSON.stringify(types)}, ${JSON.stringify(repeated)})`,
-  ) as string[];
+  const found = missingReactNames(types, repeated);
   for (const name of missing) {
     expect(found).toContain(`private-facts/named-react.d.ts does not repeat React's "${name}".`);
   }
@@ -73,5 +65,5 @@ it.each([
 });
 
 it("refuses types of React in a shape it cannot read", () => {
-  expect(evaluate('check.missingReactNames("export type Key = string;", "")')).toHaveLength(1);
+  expect(missingReactNames("export type Key = string;", "")).toHaveLength(1);
 });
