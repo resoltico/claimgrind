@@ -296,9 +296,17 @@ module internal InteractiveReview =
         |> Result.defaultWith (fun () ->
             invalidOp "A supplied affordance and acquired values form a declared submission.")
 
-    let private unavailable console (draft: InteractiveDraft) =
-        MessageCatalogs.renderCli draft.Language CliMessage.NotRecorded
-        |> fun text -> console.Write(Encoding.UTF8.GetBytes(text + "\n"))
+    let private unavailable console (draft: InteractiveDraft) action =
+        let reason =
+            match action, draft.Input.Binding with
+            | Some action, _ -> ControlHints.action draft.Rendering action
+            // The documents of an installation and of an account do not say why they offer no action.
+            | None, OperationBinding.CaseNew _
+            | None, OperationBinding.People _ -> []
+            | None, _ -> [ ControlHints.notOffered draft.Rendering draft.Input.Task ]
+
+        for line in reason @ [ MessageCatalogs.renderCli draft.Language CliMessage.NotRecorded ] do
+            console.Write(Encoding.UTF8.GetBytes(line + "\n"))
 
         ExitCode.value ExitCode.Rejected
 
@@ -313,7 +321,7 @@ module internal InteractiveReview =
                 installation
                 (HumanReview.observedCase document)
                 token
-        | _ -> Task.FromResult(unavailable console draft)
+        | action -> Task.FromResult(unavailable console draft action)
 
     let rec private readPages
         newId
@@ -352,7 +360,7 @@ module internal InteractiveReview =
                                 (withCursor input cursor)
                                 withCursor
                                 token
-                    | None -> return unavailable console draft
+                    | None -> return unavailable console draft None
             | _ ->
                 transport.Deliver frame response
                 return response.ExitCode
@@ -455,7 +463,7 @@ module internal InteractiveReview =
                 (fun request _ -> request)
                 token
         | OperationBinding.CaseNew _
-        | OperationBinding.People(None, _) -> Task.FromResult(unavailable console draft)
+        | OperationBinding.People(None, _) -> Task.FromResult(unavailable console draft None)
 
     let private runValidated newId console transport (draft: InteractiveDraft) token =
         task {

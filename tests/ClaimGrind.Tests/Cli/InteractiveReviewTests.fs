@@ -21,6 +21,8 @@ type private Scenario =
     | ReadRefused
     | PreviewRefused
     | Stale
+    | Blocked
+    | NotOffered
 
 [<NoEquality; NoComparison>]
 type private Harness =
@@ -101,6 +103,32 @@ let private caseReply =
 
                     Inputs.offeredTask (TaskId.token task) binding Map.empty)
             )
+    }
+
+/// The core offers the closing as blocked, or not at all.
+let private withoutClosing scenario =
+    let isClosing task = task = TaskId.ofLiteral "case.close"
+
+    let offers =
+        caseReply.Advice.Offers
+        |> List.choose (function
+            | TaskOffer.Available(task, _, _) when isClosing task && scenario = Scenario.NotOffered ->
+                None
+            | TaskOffer.Available(task, binding, availability) when
+                isClosing task && scenario = Scenario.Blocked
+                ->
+                TaskOffer.Available(
+                    task,
+                    binding,
+                    { availability with
+                        Blocked = Some(Refusal.Case(CaseRefusal.NotOffered CaseRequirement.Closed))
+                    }
+                )
+                |> Some
+            | offer -> Some offer)
+
+    { caseReply with
+        Advice = CaseAdvice.withOffers offers caseReply.Advice
     }
 
 let private review =
@@ -187,7 +215,7 @@ let private harness language answer scenario =
                                               Revision = Revision.first
                                           }
                                   })
-                              |> Option.defaultValue caseReply
+                              |> Option.defaultValue (withoutClosing scenario)
                           ))
                      |> HumanReplies.read HumanCaseDocument.ofCore
                      |> RepresentationReply.Human)
@@ -637,6 +665,40 @@ let tests =
 
                 Expect.equal (h.Generated()) 0 "No reviewed operation was created"
                 Expect.equal (h.ReadCount()) 0 "A refusal cannot invite consent")
+            testCase "an unavailable action says why before nothing is recorded" (fun () ->
+                for language, scenario, reason in
+                    [
+                        "en",
+                        Scenario.Blocked,
+                        "Close the case: This action is unavailable. The case must be closed. Review the latest case."
+                        "en",
+                        Scenario.NotOffered,
+                        "Close the case: This action is not currently offered for this case."
+                    ] do
+                    let h = harness (RenderingContext.forLanguage language) (Some "y") scenario
+
+                    Expect.equal
+                        (run
+                            [ "case"; "close"; "--outcome"; "other"; "CC-5NRH-CGNQ-4TR4-80B2-30" ]
+                            h)
+                        2
+                        "It is a refusal"
+
+                    // The console of a review is stdout. Without a terminal there is no review: the
+                    // command then needs a revision and ends as a usage error on stderr.
+                    Expect.sequenceEqual
+                        h.Prompts
+                        [ reason + "\n"; "Not recorded.\n" ]
+                        "The reason of the core comes first"
+
+                    Expect.isEmpty h.Text "No reply is printed as an answer to the command"
+
+                    Expect.equal
+                        (endpoints h)
+                        [ "context"; "case.get" ]
+                        "Nothing is sent to learn the reason"
+
+                    Expect.equal (h.ReadCount()) 0 "Nothing can be confirmed")
             testCase "a refused preview stops before confirmation or execute" (fun () ->
                 let h =
                     harness (RenderingContext.forLanguage "en") (Some "y") Scenario.PreviewRefused

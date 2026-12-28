@@ -273,6 +273,12 @@ module internal ControlHints =
     let action rendering value = actionText true rendering value
     let commandLines rendering value = actionText false rendering value
 
+    /// A case document leaves out an action that the core does not offer.
+    let notOffered rendering task =
+        ReplyTextFormat.label rendering ("task." + TaskId.token task + ".label")
+        + ": "
+        + ReplyTextFormat.label rendering "label.actionNotOffered"
+
     let private query task input suffix =
         match input with
         | JsonValue.Object members ->
