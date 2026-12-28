@@ -40,6 +40,8 @@ type Entry = {
   listeners: Set<() => void>;
   controller: AbortController | null;
   pending: Promise<ApiResult<EndpointOutcome>> | null;
+  /** The place of the newest request among all requests of the cache. */
+  order: number;
   request: ((signal: AbortSignal) => Promise<ApiResult<EndpointOutcome>>) | null;
   /** Names what is read, across the generations of a page. */
   read: string;
@@ -213,6 +215,9 @@ export class EndpointCache {
   private round: Promise<RefreshResult> | null = null;
   private nextRound: Promise<RefreshResult> | null = null;
   private roundEnded: ClockReading | null = null;
+  /** How many requests were sent so far, and how many of them came before the round under way. */
+  private requests = 0;
+  private tooEarly = 0;
   private failures = 0;
   private heldBack: {
     from: ClockReading;
@@ -316,7 +321,7 @@ export class EndpointCache {
       this.waitingReply() === null &&
       refreshDue(this.shownViews(), readClocks())
     ) {
-      void this.startRound(privateDisplayLifetimeMs - displayRefreshMs);
+      void this.startRound("BEFORE_DEADLINE");
     }
   };
 
@@ -327,24 +332,32 @@ export class EndpointCache {
   refreshOnReturn = async (): Promise<void> => {
     await this.round;
     if (this.round === null && this.nextRound === null && this.waitingReply() === null) {
-      await this.startRound(0);
+      await this.startRound("NOW");
     }
   };
 
   /** Requests fresh access now. A caller during a refresh gets the one that starts after it. */
   revalidate = (): Promise<RefreshResult> => {
     if (this.round === null) {
-      return this.startRound(0);
+      return this.startRound("NOW");
     }
     this.nextRound ??= this.round.then(() => {
       this.nextRound = null;
-      return this.startRound(0);
+      return this.startRound("NOW");
     });
     return this.nextRound;
   };
 
-  private startRound(minimumAgeMs: number): Promise<RefreshResult> {
-    const round = this.refreshViews(minimumAgeMs).finally(() => {
+  /**
+   * Before a deadline, views whose answer is young are left alone, and a request already under way
+   * serves. Someone who asks now may do so because something changed, so an answer to an earlier
+   * request does not count.
+   */
+  private startRound(reason: "BEFORE_DEADLINE" | "NOW"): Promise<RefreshResult> {
+    this.tooEarly = reason === "NOW" ? this.requests : 0;
+    const round = this.refreshViews(
+      reason === "NOW" ? 0 : privateDisplayLifetimeMs - displayRefreshMs,
+    ).finally(() => {
       this.round = null;
       this.roundEnded = readClocks();
     });
@@ -567,6 +580,7 @@ export class EndpointCache {
         listeners: new Set(),
         controller: null,
         pending: null,
+        order: 0,
         request: null,
         read: key,
       };
@@ -624,7 +638,7 @@ export class EndpointCache {
     request: (signal: AbortSignal) => Promise<ApiResult<EndpointOutcome>>,
   ): Promise<RefreshResult> => {
     const entry = this.entry(key);
-    const { result: answered, previous } = entry.snapshot;
+    const { result: answered, previous, loading } = entry.snapshot;
     const shown = answered === null ? previous : previousOutcome(answered);
     const judge = (result: ApiResult<EndpointOutcome>): RefreshResult => {
       const judged = refreshResult(result);
@@ -634,9 +648,15 @@ export class EndpointCache {
       }
       return judged;
     };
-    // A request already under way, as after an invalidation, answers for this refresh too.
-    const result = await (entry.pending ??
-      this.send(entry, request, (reply) => shown === null || judge(reply).kind === "RENEWED"));
+    // One already under way, as after an invalidation, serves unless it was sent too early. The one
+    // that takes its place must then end the loading, whatever its answer.
+    const underWay = entry.order > this.tooEarly ? entry.pending : null;
+    const result = await (underWay ??
+      this.send(
+        entry,
+        request,
+        (reply) => loading || shown === null || judge(reply).kind === "RENEWED",
+      ));
     return result === superseded ? { kind: "SUPERSEDED" } : judge(result);
   };
   private send(
@@ -649,6 +669,8 @@ export class EndpointCache {
     entry.controller?.abort();
     const controller = new AbortController();
     entry.controller = controller;
+    this.requests += 1;
+    entry.order = this.requests;
     const sent = readClocks();
     const receive = (result: ApiResult<EndpointOutcome>): ApiResult<EndpointOutcome> => {
       if (entry.controller !== controller || controller.signal.aborted) {

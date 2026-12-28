@@ -268,49 +268,105 @@ describe("the refresh", () => {
 });
 
 describe("an answer already under way when a refresh starts", () => {
-  const underWay = async () => {
+  /** A view asked again after an invalidation, while another one is on screen. */
+  const underWay = async (...later: Reply[]) => {
     const cache = new EndpointCache();
     const other = await show(cache, "other");
     const held = Promise.withResolvers<Reply>();
-    const view = await show(cache, "asked again", [answered(), held.promise]);
+    const view = await show(cache, "asked again", [answered(), held.promise, ...later]);
+    pass(displayRefreshMs - 1);
     cache.invalidate();
-    void cache.fetch("other", other.request);
     void cache.fetch("asked again", view.request);
-    await settle();
-    expect(other.shown()).toBe(true);
-    const round = cache.revalidate();
-    await settle();
-    return { cache, other, view, held, round };
+    return { cache, other, view, held };
   };
 
-  it("masks every view at once if it is a refusal", async () => {
-    const { other, view, held, round } = await underWay();
-    held.resolve(refused);
-    expect(await round).toEqual({ kind: "WITHDRAWN" });
-    expect(view.request).toHaveBeenCalledTimes(2);
-    expect(other.shown()).toBe(false);
+  describe("before the deadline", () => {
+    const due = async () => {
+      const started = await underWay();
+      pass(1);
+      started.cache.refreshWhenDue();
+      await settle();
+      return started;
+    };
+
+    it("masks every view at once if it is a refusal", async () => {
+      const { other, view, held } = await due();
+      held.resolve(refused);
+      await settle();
+      expect(view.request).toHaveBeenCalledTimes(2);
+      expect(other.shown()).toBe(false);
+    });
+
+    it("holds the next refresh back if the server is busy", async () => {
+      const { cache, other, view, held } = await due();
+      held.resolve(busy(5_000));
+      await settle();
+      const asked = other.request.mock.calls.length;
+      pass(4_999);
+      await cache.refreshOnReturn();
+      expect(view.request).toHaveBeenCalledTimes(2);
+      expect(other.request).toHaveBeenCalledTimes(asked);
+      pass(1);
+      await cache.refreshOnReturn();
+      expect(other.request).toHaveBeenCalledTimes(asked + 1);
+    });
+
+    it("renews the view without a second request if it is good", async () => {
+      const { other, view, held } = await due();
+      held.resolve(answered());
+      await settle();
+      expect(view.request).toHaveBeenCalledTimes(2);
+      expect(other.shown()).toBe(true);
+    });
   });
 
-  it("holds the next refresh back if the server is busy", async () => {
-    const { cache, other, view, held, round } = await underWay();
-    held.resolve(busy(5_000));
-    expect(await round).toEqual({ kind: "FAILED", reply: busy(5_000) });
-    const asked = other.request.mock.calls.length;
-    pass(4_999);
-    await cache.refreshOnReturn();
-    expect(view.request).toHaveBeenCalledTimes(2);
-    expect(other.request).toHaveBeenCalledTimes(asked);
-    pass(1);
-    await cache.refreshOnReturn();
-    expect(other.request).toHaveBeenCalledTimes(asked + 1);
-  });
+  // What was asked before may not show what changed since, such as a recorded change.
+  describe("for someone who asks now", () => {
+    const newer = { ...activeRequester, displayName: "Newer" };
 
-  it("renews the view without a second request if it is good", async () => {
-    const { other, view, held, round } = await underWay();
-    held.resolve(answered());
-    expect(await round).toEqual({ kind: "RENEWED" });
-    expect(view.request).toHaveBeenCalledTimes(2);
-    expect(other.shown()).toBe(true);
+    it.each(["revalidate", "refreshOnReturn"] as const)(
+      "does not count, however late it arrives: %s",
+      async (ask) => {
+        const { cache, view, held } = await underWay(answered(newer));
+        const round = cache[ask]();
+        await settle();
+        expect(view.request).toHaveBeenCalledTimes(3);
+        held.resolve(answered());
+        await round;
+        expect(cache.snapshot("asked again").result).toEqual(answered(newer));
+        expect(cache.snapshot("asked again").loading).toBe(false);
+      },
+    );
+
+    it.each([
+      ["no answer", unreachable],
+      ["a busy server", busy(5_000)],
+    ])("leaves nothing loading after %s", async (_name, reply) => {
+      const { cache, held } = await underWay(reply);
+      expect(await cache.revalidate()).toEqual({ kind: "FAILED", reply });
+      held.resolve(answered());
+      await settle();
+      expect(cache.snapshot("asked again")).toMatchObject({ result: reply, loading: false });
+    });
+
+    it("counts if it was itself asked for during the refresh", async () => {
+      const cache = new EndpointCache();
+      const first = Promise.withResolvers<Reply>();
+      const leading = await show(cache, "requester", [answered(), first.promise], true);
+      const view = await show(cache, "case");
+      const round = cache.revalidate();
+      await settle();
+      expect(leading.request).toHaveBeenCalledTimes(2);
+      const held = Promise.withResolvers<Reply>();
+      const opened = vi.fn(() => held.promise);
+      void cache.fetch("case", opened, true);
+      first.resolve(answered());
+      await settle();
+      held.resolve(answered());
+      expect(await round).toEqual({ kind: "RENEWED" });
+      expect(opened).toHaveBeenCalledTimes(1);
+      expect(view.request).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
