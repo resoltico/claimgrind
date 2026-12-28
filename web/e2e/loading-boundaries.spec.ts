@@ -132,6 +132,15 @@ test("offline Settings navigation guard preserves raw entry, review identity and
   await expect(page.locator(".network-status")).toHaveText(
     "The browser is offline. Draft text stays in this tab.",
   );
+  // Playwright's own tree still holds what is inert, so the browser's tree is asked.
+  const session = await page.context().newCDPSession(page);
+  const { nodes } = await session.send("Accessibility.getFullAXTree");
+  const readable = (role: string, name: string) =>
+    nodes.filter((node) => !node.ignored && node.role?.value === role && node.name?.value === name)
+      .length;
+  expect(readable("dialog", "Open a case")).toBe(1);
+  expect(readable("button", "Settings")).toBe(1);
+  expect(readable("StaticText", "The browser is offline. Draft text stays in this tab.")).toBe(1);
   // The editor stays open, so its own Settings button leads there.
   await expect(amount).toHaveValue("1,234");
   await page.getByRole("dialog").getByRole("button", { name: "Settings", exact: true }).click();
@@ -164,4 +173,15 @@ test("offline Settings navigation guard preserves raw entry, review identity and
   await expect(review.getByRole("checkbox")).toHaveCount(0);
   await expect(review.locator("button[data-confirm-operation]")).toBeEnabled();
   expect(executions).toEqual([]);
+});
+
+test("Settings opened from an editor takes focus and gives it back @engine", async ({ page }) => {
+  await openAuthenticated(page);
+  await startOpen(page, `SETTINGS-FOCUS-${randomUUID().slice(0, 8)}`);
+  const editor = page.getByRole("dialog", { name: "Open a case", exact: true });
+  await editor.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeFocused();
+  await page.locator("[data-return-workspace]").press("Enter");
+  await expect(editor.locator(":focus")).toHaveCount(1);
 });

@@ -187,10 +187,12 @@ const useRouteHeading = (
     }
     const { id, scrollY } = intent;
     const focus = () => {
-      // A departing sheet or guard can still own focus during the route render.
+      // A departing dialog, sheet or guard can still own focus during the route render.
       if (
         loading ||
-        document.querySelector("[data-navigation-guard], .shell-more, .find-dialog") !== null
+        document.querySelector(
+          ".ui-dialog-overlay[data-exiting], [data-navigation-guard], .shell-more, .find-dialog",
+        ) !== null
       ) {
         return false;
       }

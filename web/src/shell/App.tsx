@@ -79,35 +79,28 @@ const SessionEntry = () => {
   return route.screen === "missing" ? <MissingPage /> : <SessionFeedback />;
 };
 
-const OfflineWorkspace = ({
-  authenticated,
-  settingsOutlet,
-}: {
-  authenticated: boolean;
-  settingsOutlet: Ref<HTMLDivElement>;
-}) => {
+/** Its place is always there, also over an open dialog, or a change would go unheard. */
+const NetworkStatus = ({ online }: { online: boolean }) => (
+  <p className="network-status" role="status" data-react-aria-top-layer="true">
+    {online ? null : <Message id="ui.browserOffline" />}
+  </p>
+);
+const OfflineSettings = ({ settingsOutlet }: { settingsOutlet: Ref<HTMLDivElement> }) => {
   const route = useRoute();
   return (
-    <>
-      <p className="network-status" role="status">
-        <Message id="ui.browserOffline" />
-      </p>
-      {authenticated && (
-        <div className="offline-settings">
-          {route.screen !== "settings" && (
-            <Button
-              variant="secondary"
-              onPress={() => {
-                navigate("/settings");
-              }}
-            >
-              <Message id="ui.settings" />
-            </Button>
-          )}
-          <div ref={settingsOutlet} />
-        </div>
+    <div className="offline-settings">
+      {route.screen !== "settings" && (
+        <Button
+          variant="secondary"
+          onPress={() => {
+            navigate("/settings");
+          }}
+        >
+          <Message id="ui.settings" />
+        </Button>
       )}
-    </>
+      <div ref={settingsOutlet} />
+    </div>
   );
 };
 const hasWorkspace = ({ kind }: ReturnType<typeof useSessionContext>["state"]) =>
@@ -126,9 +119,8 @@ const SessionContent = () => {
   }
   return (
     <>
-      {!online && (
-        <OfflineWorkspace authenticated={authenticated} settingsOutlet={setOfflineSettings} />
-      )}
+      <NetworkStatus online={online} />
+      {!online && authenticated ? <OfflineSettings settingsOutlet={setOfflineSettings} /> : null}
       <div hidden={!active} inert={!active}>
         <DocumentTitleScope active={active}>
           {established && hasWorkspace(state) ? (
