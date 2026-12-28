@@ -66,6 +66,7 @@
 - `attachment add` in the CLI shows why the server refused a large file instead of an uncertain result.
 - A menu opened just as the notice of a recorded change appears stays open; the notice no longer takes the focus from it.
 - If the identity provider fails while the server renews its signing keys, the server goes on with those it read in the last 2 minutes.
+- The CLI shell ends instead of hanging at its prompt when the console fails during a confirmation.
 - A refused owner recovery or attachment repair no longer logs a `storageFailure` beside its answer; the log keeps those for real faults.
 
 ### Security

@@ -4,6 +4,21 @@ open System
 open Expecto
 open ClaimGrind.Cli
 
+let private endsEveryRead () =
+    task {
+        use terminal =
+            new ShellTerminal(
+                ignore,
+                10,
+                (fun () -> raise (InvalidOperationException "No console"))
+            )
+
+        // The first may be a question in the middle of a command; the prompt follows it.
+        for prompt in [ "question"; "prompt" ] do
+            let! line = terminal.Read(false, prompt).WaitAsync(TimeSpan.FromSeconds 5.)
+            Expect.equal line ShellLine.End $"The {prompt} ends"
+    }
+
 [<Tests>]
 let tests =
     testList
@@ -49,4 +64,7 @@ let tests =
                     Expect.isFalse
                         (ShellKeys.isEndOfInput true false eof)
                         "EOF cannot discard draft text")
+            testTask "every read ends after the console stopped giving keys" {
+                do! endsEveryRead ()
+            }
         ]

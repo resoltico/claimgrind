@@ -22,7 +22,9 @@ module internal ShellKeys =
             || (isUnix && key.Key = ConsoleKey.D2 && key.KeyChar = '\u0000' && control))
 
 /// One input worker owns ReadKey throughout the shell, including a cancelled or idle prompt.
-type internal ShellTerminal(write: string -> unit, maximumCharacters: int) =
+type internal ShellTerminal
+    (write: string -> unit, maximumCharacters: int, ?readKey: unit -> ConsoleKeyInfo) =
+    let readKey = defaultArg readKey (fun () -> Console.ReadKey true)
     let gate = obj ()
     let requested = new SemaphoreSlim(0, 1)
     let history = ResizeArray<string>()
@@ -33,6 +35,8 @@ type internal ShellTerminal(write: string -> unit, maximumCharacters: int) =
     let mutable draft = ""
     let mutable activePrompt = ""
     let mutable disposed = false
+    /// The console gives no more keys, so nothing would complete a later read.
+    let mutable ended = false
 
     let redraw () =
         write ("\r\u001b[2K" + activePrompt + TerminalText.data (buffer.ToString()))
@@ -120,14 +124,17 @@ type internal ShellTerminal(write: string -> unit, maximumCharacters: int) =
                 requested.Wait()
 
                 while active () do
-                    let received = Console.ReadKey true
+                    let received = readKey ()
 
                     lock gate (fun () ->
                         if pending.IsSome then
                             key received)
         with
         | :? InvalidOperationException
-        | :? IO.IOException -> lock gate (fun () -> complete ShellLine.End)
+        | :? IO.IOException ->
+            lock gate (fun () ->
+                ended <- true
+                complete ShellLine.End)
 
     do Task.Run(Action worker) |> ignore
 
@@ -149,7 +156,9 @@ type internal ShellTerminal(write: string -> unit, maximumCharacters: int) =
             if prompt.Length > 0 then
                 write prompt
 
-            if requested.CurrentCount = 0 then
+            if ended then
+                complete ShellLine.End
+            elif requested.CurrentCount = 0 then
                 requested.Release() |> ignore
 
             completion.Task)
