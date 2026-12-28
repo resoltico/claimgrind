@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   EndpointProvider,
   useDisplayGeneration,
@@ -34,10 +34,34 @@ const Fixture = () => {
   );
 };
 
+/** Every event after which the provider may ask again, in the order of a test. */
+const heard: string[] = [];
+const events = ["pageshow", "pagehide", "focus", "online", "offline", "visibilitychange"];
+const hear = ({ type, isTrusted }: Event) => {
+  heard.push(`${type} at ${performance.now().toFixed(1)}${isTrusted ? "" : " (by a script)"}`);
+};
+const listening = { capture: true };
+beforeEach(() => {
+  heard.length = 0;
+  events.forEach((type) => {
+    window.addEventListener(type, hear, listening);
+  });
+});
 afterEach(() => {
+  events.forEach((type) => {
+    window.removeEventListener(type, hear, listening);
+  });
   vi.restoreAllMocks();
   read.mockClear();
 });
+/** A second read was once seen on a CI runner only. The message then names what asked for it. */
+const expectOneRead = () => {
+  const state = `${document.readyState}, ${document.visibilityState}`;
+  expect(
+    read,
+    `Events: ${heard.join(", ") || "none"}; the page is ${state}`,
+  ).toHaveBeenCalledOnce();
+};
 
 it("admits the visible online control", async () => {
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
@@ -48,7 +72,7 @@ it("admits the visible online control", async () => {
     </EndpointProvider>,
   );
   expect(await screen.findByText("PRIVATE_RESULT")).toBeInTheDocument();
-  expect(read).toHaveBeenCalledOnce();
+  expectOneRead();
 });
 
 it("reads once although the page load ends after the first answer", async () => {
@@ -60,7 +84,7 @@ it("reads once although the page load ends after the first answer", async () => 
   expect(await screen.findByText("PRIVATE_RESULT")).toBeInTheDocument();
   fireEvent(window, new PageTransitionEvent("pageshow", { persisted: false }));
   expect(screen.getByText("PRIVATE_RESULT")).toBeInTheDocument();
-  expect(read).toHaveBeenCalledOnce();
+  expectOneRead();
 });
 
 it("masks a page that was left and reads again when it returns", async () => {
@@ -72,7 +96,7 @@ it("masks a page that was left and reads again when it returns", async () => {
   expect(await screen.findByText("PRIVATE_RESULT")).toBeInTheDocument();
   fireEvent(window, new PageTransitionEvent("pagehide", { persisted: true }));
   expect(screen.getByText("masked")).toBeInTheDocument();
-  expect(read).toHaveBeenCalledOnce();
+  expectOneRead();
   fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
   expect(await screen.findByText("PRIVATE_RESULT")).toBeInTheDocument();
   expect(read).toHaveBeenCalledTimes(2);
@@ -100,7 +124,7 @@ it.each([
       window.dispatchEvent(new Event("online"));
     });
     expect(await screen.findByText("PRIVATE_RESULT")).toBeInTheDocument();
-    expect(read).toHaveBeenCalledOnce();
+    expectOneRead();
   },
 );
 
