@@ -130,13 +130,14 @@ let internal invoke
 
     CliDriverCompletion.run 90_000 Console.Error progress expected (fun () ->
         CliInvocationEvidence.run expected Console.Error progress (fun () ->
-            ProcessRunner.dotnetUntilLost
-                (fun () -> CliInvocationEvidence.signInLost progress)
-                90_000
-                fixture.Cli
-                arguments
-                environment
-                (Some source)))
+            CliSignInProgress.watched progress (fun lost ->
+                ProcessRunner.dotnetUnlessAbandoned
+                    lost
+                    90_000
+                    fixture.Cli
+                    arguments
+                    environment
+                    (Some source))))
 
 let run (fixture: PublishedFixture.Fixture) environment source code =
     invoke fixture environment [ "call" ] source code |> parse code

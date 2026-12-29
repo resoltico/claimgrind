@@ -525,17 +525,17 @@ let private requireWrongStateDelivery
     =
     let progress = environment["CLAIMGRIND_CLI_TEST_PROGRESS_FILE"]
     let timer = System.Diagnostics.Stopwatch.StartNew()
-    let mutable stage = CliInvocationEvidence.readStage progress
+    let mutable stage = CliSignInProgress.readStage progress
 
     while stage <> "wrong-state-delivered" && timer.Elapsed < TimeSpan.FromSeconds 5. do
         System.Threading.Thread.Sleep 10
-        stage <- CliInvocationEvidence.readStage progress
+        stage <- CliSignInProgress.readStage progress
 
     Expect.equal
         stage
         "wrong-state-delivered"
         ("The provider-issued code must reach the wrong-state control; browserReturn="
-         + CliInvocationEvidence.browserReturn (Some progress))
+         + CliSignInProgress.browserReturn (Some progress))
 
 let private inputBoundaries fixture =
     let malformed =

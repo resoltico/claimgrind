@@ -26,6 +26,7 @@
     <Compile Include="HttpsProxyTests.fs" />
     <Compile Include="PublishedSessionTests.fs" />
     <Compile Include="CliBrowserReturnEvidence.fs" />
+    <Compile Include="CliSignInProgress.fs" />
     <Compile Include="CliInvocationEvidence.fs" />
     <Compile Include="CliDriverCompletion.fs" />
     <Compile Include="CliCalls.fs" />
@@ -37,6 +38,7 @@
     <Compile Include="PublishedDiagnosticTests.fs" />
     <Compile Include="CliSetupTests.fs" />
     <Compile Include="CliDriverCompletionTests.fs" />
+    <Compile Include="CliSignInProgressTests.fs" />
     <Compile Include="DifferentClient.fs" />
     <Compile Include="PublishedAssets.fs" />
     <Compile Include="RejectedDrafts.fs" />

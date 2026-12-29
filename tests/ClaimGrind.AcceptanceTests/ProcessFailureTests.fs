@@ -114,11 +114,12 @@ let private controls () =
     Expect.isFalse deadline.CleanupFailed "The owned quiet child completed cleanup"
 
     let timer = Stopwatch.StartNew()
+    use lost = new CancellationTokenSource(200)
 
     let abandoned =
         try
-            BoundedProcess.runUntilLost
-                (fun () -> timer.ElapsedMilliseconds > 200L)
+            BoundedProcess.runUnlessAbandoned
+                lost.Token
                 (start "printf synthetic-out; exec sleep 20" false)
                 None
                 64

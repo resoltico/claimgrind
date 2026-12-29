@@ -131,9 +131,10 @@ module BoundedProcess =
         let readers = [| output :> Task; errors :> Task; writing :> Task |]
         readers, Task.WhenAll(Array.append readers [| exited |]), output, errors
 
-    /// Runs a process that waits for something outside it, and ends it early once that is lost for good.
-    let runUntilLost
-        (lost: unit -> bool)
+    /// Runs a process that waits for something outside it. Cancelling `abandoned` says that this can no
+    /// longer come, and ends the process early.
+    let runUnlessAbandoned
+        (abandoned: CancellationToken)
         (start: ProcessStartInfo)
         input
         maximum
@@ -143,19 +144,8 @@ module BoundedProcess =
             invalidArg (nameof maximum) "Test process bounds must be positive."
 
         use expiry = new CancellationTokenSource(timeoutMilliseconds)
-        use abandoned = new CancellationTokenSource()
 
-        use ended =
-            CancellationTokenSource.CreateLinkedTokenSource(expiry.Token, abandoned.Token)
-
-        let watch =
-            task {
-                while not ended.IsCancellationRequested do
-                    do! Task.Delay(100, ended.Token)
-
-                    if lost () then
-                        abandoned.Cancel()
-            }
+        use ended = CancellationTokenSource.CreateLinkedTokenSource(expiry.Token, abandoned)
 
         use deadline = CancellationTokenSource.CreateLinkedTokenSource(ended.Token)
         use child = new Process(StartInfo = start)
@@ -165,46 +155,38 @@ module BoundedProcess =
         let mutable started = false
 
         try
-            try
-                started <- child.Start()
+            started <- child.Start()
 
-                if not started then
-                    invalidOp "Test process could not start."
+            if not started then
+                invalidOp "Test process could not start."
 
-                let active, completed, output, errors = execute child input stdout stderr deadline
-                readers <- active
-                completed.WaitAsync(ended.Token).GetAwaiter().GetResult()
+            let active, completed, output, errors = execute child input stdout stderr deadline
+            readers <- active
+            completed.WaitAsync(ended.Token).GetAwaiter().GetResult()
 
-                if not (stop child started readers) then
-                    invalidOp "Test process cleanup was incomplete."
+            if not (stop child started readers) then
+                invalidOp "Test process cleanup was incomplete."
 
-                {
-                    ExitCode = child.ExitCode
-                    StandardOutput = output.Result
-                    StandardError = errors.Result
-                }
-            with _ ->
-                let kind =
-                    match failureKind maximum expiry.IsCancellationRequested stdout stderr with
-                    | Delivery when abandoned.IsCancellationRequested -> Abandoned
-                    | kind -> kind
+            {
+                ExitCode = child.ExitCode
+                StandardOutput = output.Result
+                StandardError = errors.Result
+            }
+        with _ ->
+            let kind =
+                match failureKind maximum expiry.IsCancellationRequested stdout stderr with
+                | Delivery when abandoned.IsCancellationRequested -> Abandoned
+                | kind -> kind
 
-                deadline.Cancel()
+            deadline.Cancel()
 
-                raise (
-                    captureFailure kind stdout.Snapshot stderr.Snapshot (fun () ->
-                        stop child started readers)
-                )
-        finally
-            abandoned.Cancel()
-
-            try
-                watch.GetAwaiter().GetResult()
-            with :? OperationCanceledException ->
-                ()
+            raise (
+                captureFailure kind stdout.Snapshot stderr.Snapshot (fun () ->
+                    stop child started readers)
+            )
 
     let run start input maximum timeoutMilliseconds =
-        runUntilLost (fun () -> false) start input maximum timeoutMilliseconds
+        runUnlessAbandoned CancellationToken.None start input maximum timeoutMilliseconds
 
 [<NoEquality; NoComparison>]
 type ServiceLogSnapshot =
