@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The evaluation stack’s sign-in page names ClaimGrind and uses one word for signing in, in every language; Latvian texts in Web and the CLI now use that word too.
+
 ### Contributors
 
 - Install Node 26.15.1; the frontend checks and builds refuse another version.
